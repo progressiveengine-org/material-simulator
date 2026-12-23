@@ -84,7 +84,7 @@ MetalCuttingResult evaluateMetalCutting(
   const double diff_guard = std::clamp(std::sqrt(alpha_th / 1.0e-5), 0.35, 3.0);
   out.serration_index = (dt_norm * 2.8) / diff_guard;
   out.serrated_chip = (out.serration_index >= 0.85);
-  out.spark_emission = (out.tool_chip_temp_k >= 950.0) && (mat.melting_point_k >= 1300.0);
+  out.spark_emission = (out.tool_chip_temp_k >= 950.0) && (jc.T_melt_k >= 1300.0);
 
   // Altintas-Budak analytical chatter stability critical axial depth b_lim
   const double k_t = std::max(1.0e8, out.specific_cutting_energy_j_m3);
