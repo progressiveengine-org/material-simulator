@@ -28,6 +28,7 @@ add_library(ms_core STATIC
   src/materials/constitutive_models.cpp
   src/materials/material_registry.cpp
   src/physics/bending_crack_forecast.cpp
+  src/physics/civil_asphalt_blast_solver.cpp
   src/physics/progressive_fracture_solver.cpp
   src/physics/ballistics_armor_solver.cpp
   src/physics/drivetrain_gear_solver.cpp
@@ -39,9 +40,16 @@ add_library(ms_core STATIC
   src/render/pe_scene_bridge.cpp
   src/wasm/ms_wasm_api.cpp
 )
-target_include_directories(ms_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_include_directories(ms_core PUBLIC
+  "${CMAKE_CURRENT_SOURCE_DIR}/src"
+  "${CMAKE_CURRENT_SOURCE_DIR}/include"
+)
 target_compile_definitions(ms_core PUBLIC MS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_options(ms_core PRIVATE ${MS_WARN})
+
+# Clean additive CMake target for downstream Progressive Engine simulators
+# (driving-simulator.cpp, body-simulator, and custom multiphysics apps).
+add_library(pe_physics_mat ALIAS ms_core)
 
 find_package(Threads REQUIRED)
 target_link_libraries(ms_core PUBLIC Threads::Threads)
@@ -70,9 +78,11 @@ if(MS_TESTS)
       pe_offscreen_render_and_registry_test
       continuum_fem_fracture_test
       multiphysics_continuum_test
-      mpm_and_3d_plasticity_test)
+      mpm_and_3d_plasticity_test
+      civil_asphalt_blast_test
+      pe_physics_mat_facade_test)
     add_executable(ms_${t} tests/${t}.cpp)
-    target_link_libraries(ms_${t} PRIVATE ms_core)
+    target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})
     add_test(NAME ms_${t} COMMAND ms_${t})
   endforeach()

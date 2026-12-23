@@ -24,6 +24,11 @@ jobs:
           sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 install -y -q --fix-missing \
             ninja-build pkg-config zlib1g-dev libpng-dev libegl-dev libgles-dev libharfbuzz-dev g++-14
 
+      - name: Verify Progressive Engine submodule zero-breakage
+        run: |
+          test -z "$(git -C external/progressive-engine status --porcelain)"
+          echo "Progressive Engine submodule untouched (zero breakage verified)."
+
       - name: Configure & build
         env:
           CC: gcc-14
@@ -78,6 +83,7 @@ jobs:
             src/materials/constitutive_models.cpp \
             src/materials/material_registry.cpp \
             src/physics/bending_crack_forecast.cpp \
+            src/physics/civil_asphalt_blast_solver.cpp \
             src/physics/progressive_fracture_solver.cpp \
             src/physics/ballistics_armor_solver.cpp \
             src/physics/drivetrain_gear_solver.cpp \
@@ -108,7 +114,11 @@ jobs:
             const laserT = mod.ccall("ms_eval_laser_peak_temp_k", "number", ["number", "number", "number"], [1600, 12, 0.4]);
             const tetT = mod.ccall("ms_eval_tet3d_plastic_temp_k", "number", ["string", "number"], ["al_6061_t6", -0.05]);
             const mpmEp = mod.ccall("ms_eval_mpm_impact_plastic_strain", "number", ["string", "number"], ["al_6061_t6", 350.0]);
-            console.log({ beta, pen, sfWood, rubStress, femTip, laserT, tetT, mpmEp });
+            const rcSf = mod.ccall("ms_eval_rc_slab_sf", "number", ["number", "number", "number", "number"], [1.8, 0.18, 12.0, 5.0]);
+            const rutHot = mod.ccall("ms_eval_asphalt_rut_mm", "number", ["number", "number", "number", "number"], [140.0, 28.8, 50.0, 100000.0]);
+            const jwlGpa = mod.ccall("ms_eval_jwl_pressure_gpa", "number", ["string", "number", "number"], ["tnt", 0.7317, 8.817]);
+            const blastKpa = mod.ccall("ms_eval_he_blast_overpressure_kpa", "number", ["string", "number", "number"], ["tnt", 1.0, 2.0]);
+            console.log({ beta, pen, sfWood, rubStress, femTip, laserT, tetT, mpmEp, rcSf, rutHot, jwlGpa, blastKpa });
             if (!(beta > 0.295 && beta < 0.310)) throw new Error("Bad CRT beta: " + beta);
             if (!(pen > 500 && pen < 900)) throw new Error("Bad APFSDS pen: " + pen);
             if (!(sfWood > 2.0 && sfWood < 10.0)) throw new Error("Bad timber SF: " + sfWood);
@@ -117,7 +127,11 @@ jobs:
             if (!(laserT > 600)) throw new Error("Bad laser T: " + laserT);
             if (!(tetT > 296.0 && tetT < 340.0)) throw new Error("Bad Tet3D plastic T: " + tetT);
             if (!(mpmEp > 0.10)) throw new Error("Bad MLS-MPM plastic strain: " + mpmEp);
-            console.log("WASM smoke verification PASSED (8/8 C++26 physics bridges active)");
+            if (!(rcSf > 2.5 && rcSf < 5.0)) throw new Error("Bad RC slab SF: " + rcSf);
+            if (!(rutHot > 15.0)) throw new Error("Bad hot asphalt rut: " + rutHot);
+            if (!(jwlGpa > 20.0 && jwlGpa < 22.0)) throw new Error("Bad JWL TNT CJ pressure: " + jwlGpa);
+            if (!(blastKpa > 180.0 && blastKpa < 240.0)) throw new Error("Bad TNT blast overpressure: " + blastKpa);
+            console.log("WASM smoke verification PASSED (12/12 C++26 physics bridges active)");
           })();
           JS
 

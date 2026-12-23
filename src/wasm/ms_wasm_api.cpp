@@ -11,6 +11,7 @@
 #include "materials/material_spec.h"
 #include "physics/ballistics_armor_solver.h"
 #include "physics/bending_crack_forecast.h"
+#include "physics/civil_asphalt_blast_solver.h"
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
@@ -218,6 +219,52 @@ MS_WASM_EXPORT double ms_eval_mpm_impact_plastic_strain(
   ms::MlsMpm2DSolver mpm(*mat, cfg);
   mpm.addParticleBox(0.0875, 0.016, 0.025, 0.060, 6, 14, 0.0, -std::abs(impact_speed_m_s));
   return mpm.step(0.00016).max_plastic_strain;
+}
+
+MS_WASM_EXPORT double ms_eval_rc_slab_sf(
+    double span_m,
+    double thickness_m,
+    double rebar_diam_mm,
+    double surface_load_kpa) {
+  ms::RcSlabSpec spec;
+  spec.span_m = span_m;
+  spec.thickness_m = thickness_m;
+  spec.rebar_diameter_m = rebar_diam_mm * 1e-3;
+  spec.surface_load_pa = surface_load_kpa * 1e3;
+  return ms::evaluateReinforcedConcreteSlab(spec).safety_factor;
+}
+
+MS_WASM_EXPORT double ms_eval_asphalt_rut_mm(
+    double axle_load_kn,
+    double speed_kmh,
+    double temp_c,
+    double cycles) {
+  ms::AsphaltPavementSpec spec;
+  spec.axle_load_n = axle_load_kn * 1e3;
+  spec.vehicle_speed_m_s = speed_kmh / 3.6;
+  spec.pavement_temp_k = temp_c + 273.15;
+  spec.load_cycles = cycles;
+  return ms::evaluateAsphaltPronyRutting(spec).rut_depth_mm;
+}
+
+MS_WASM_EXPORT double ms_eval_jwl_pressure_gpa(
+    const char* explosive_id,
+    double rel_vol_v,
+    double energy_gj_m3) {
+  if (explosive_id == nullptr) return -1.0;
+  const auto* exp = ms::findJwlExplosive(explosive_id);
+  if (exp == nullptr) return -1.0;
+  return ms::evaluateJwlPressurePa(*exp, rel_vol_v, energy_gj_m3 * 1e9) * 1e-9;
+}
+
+MS_WASM_EXPORT double ms_eval_he_blast_overpressure_kpa(
+    const char* explosive_id,
+    double charge_kg,
+    double standoff_m) {
+  if (explosive_id == nullptr) return -1.0;
+  const auto* exp = ms::findJwlExplosive(explosive_id);
+  if (exp == nullptr) return -1.0;
+  return ms::evaluateHeBlastAndMott(*exp, charge_kg, charge_kg * 2.0, 0.155, 0.014, standoff_m).incident_overpressure_pa * 1e-3;
 }
 
 }  // extern "C"

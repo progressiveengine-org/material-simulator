@@ -85,13 +85,17 @@
 
   async function loadLocale(lang) {
     const safeLang = (lang === "ru") ? "ru" : "en";
-    try {
-      const resp = await fetch(`../l10n/ui/${safeLang}.json`);
-      if (resp.ok) {
-        i18n = await resp.json();
+    i18n = {};
+    for (const url of [`l10n/ui/${safeLang}.json`, `../l10n/ui/${safeLang}.json`]) {
+      try {
+        const resp = await fetch(url);
+        if (resp.ok) {
+          i18n = await resp.json();
+          break;
+        }
+      } catch (_e) {
+        // Try next relative path
       }
-    } catch (_e) {
-      i18n = {};
     }
     document.documentElement.lang = safeLang;
     document.getElementById("locale-select").value = safeLang;
@@ -1416,6 +1420,238 @@
     }
   }
 
+  // --- Tab 9: MLS-MPM Taylor Impact, 3D Tet4 Plasticity, Prony Asphalt & RC/JWL Blast ---
+  let mpmAnim = 0;
+  let wasmCacheKey = "";
+  let wasmCacheVal = {};
+
+  function cachedWasm(key, fn) {
+    if (!wasmMod) return null;
+    if (wasmCacheKey === key && wasmCacheVal[key] !== undefined) return wasmCacheVal[key];
+    const v = fn();
+    wasmCacheKey = key;
+    wasmCacheVal[key] = v;
+    return v;
+  }
+
+  function renderMpmContinuum() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (running) mpmAnim = (mpmAnim + 0.012) % 1.0;
+
+    const mode = document.getElementById("inp-mpm-mode").value;
+    const p1 = parseFloat(document.getElementById("inp-mpm-p1").value);
+    const p2 = parseFloat(document.getElementById("inp-mpm-p2").value);
+    const p3 = parseFloat(document.getElementById("inp-mpm-p3").value);
+
+    if (mode === "mpm_taylor") {
+      // 2D MLS-MPM Taylor-Anvil impact & 3D Tet4 J2 Plasticity (Al 6061-T6)
+      const vImp = p1;
+      const tetStrainPct = Math.min(15, Math.max(1, p2));
+      const wPair = cachedWasm(`mpm_${vImp}_${tetStrainPct}`, () => ({
+        ep: wasmCall("ms_eval_mpm_impact_plastic_strain", ["string", "number"], ["al_6061_t6", vImp]),
+        tetT: wasmCall("ms_eval_tet3d_plastic_temp_k", ["string", "number"], ["al_6061_t6", -tetStrainPct / 100]),
+      }));
+      const maxEp = (wPair && wPair.ep !== null) ? wPair.ep : Math.max(0.05, 0.000018 * vImp * vImp);
+      const tetTempK = (wPair && wPair.tetT !== null) ? wPair.tetT : (AMBIENT_K + 1.15 * tetStrainPct);
+      const mushRatio = 1 + Math.min(2.2, 0.72 * Math.sqrt(maxEp));
+      const shortRatio = Math.max(0.55, 1 - 0.22 * Math.sqrt(maxEp));
+      const peakTempK = Math.min(925.15, AMBIENT_K + 295 * Math.min(2.2, maxEp));
+
+      // Rigid steel anvil floor
+      const anvilY = 470;
+      ctx.fillStyle = "#30363d";
+      ctx.fillRect(90, anvilY, 340, 32);
+      ctx.strokeStyle = "#58a6ff";
+      ctx.beginPath(); ctx.moveTo(90, anvilY); ctx.lineTo(430, anvilY); ctx.stroke();
+
+      // Animated MLS-MPM particle cloud striking anvil and mushrooming laterally
+      const flight = Math.min(1, mpmAnim / 0.28);
+      const deform = mpmAnim > 0.28 ? Math.min(1, (mpmAnim - 0.28) / 0.72) : 0;
+      const cx = 260;
+      const baseH = 220 * (1 - deform * (1 - shortRatio));
+      const baseW = 86;
+      const yBottom = anvilY - (1 - flight) * 140;
+      const nx = 8, ny = 18;
+
+      for (let iy = 0; iy < ny; iy++) {
+        const vFrac = iy / (ny - 1); // 0 = impact nose, 1 = tail
+        const flare = 1 + deform * (mushRatio - 1) * Math.exp(-3.4 * vFrac);
+        const rowW = baseW * flare;
+        const py = yBottom - 6 - vFrac * baseH;
+        const localEp = deform * maxEp * Math.exp(-2.8 * vFrac);
+        for (let ix = 0; ix < nx; ix++) {
+          const uFrac = (ix / (nx - 1)) - 0.5;
+          const px = cx + uFrac * rowW;
+          const spall = localEp > 1.35 && Math.abs(uFrac) > 0.35;
+          const hU = Math.min(1, localEp / 0.8);
+          ctx.fillStyle = spall
+            ? "#ff453a"
+            : `rgb(${Math.round(88 + 167 * hU)}, ${Math.round(166 - 25 * hU)}, ${Math.round(255 - 190 * hU)})`;
+          ctx.beginPath(); ctx.arc(px, py, 4.2, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      // Right half: 3D Tet4 J2 Plasticity vs Elastic Stress-Strain Chart
+      const gx = 480, gy = 85, gw = 380, gh = 360;
+      ctx.strokeStyle = "#30363d"; ctx.strokeRect(gx, gy, gw, gh);
+      ctx.fillStyle = "#8b949e"; ctx.font = "12px monospace";
+      ctx.fillText("2D MLS-MPM Al 6061-T6 Taylor Impact", 105, 58);
+      ctx.fillText("3D Tet4 J2 Plastic Return-Mapping (MPa vs %)", gx + 6, gy - 12);
+
+      // Dashed pure-elastic reference
+      ctx.strokeStyle = "#484f58"; ctx.setLineDash([5, 4]); ctx.beginPath();
+      ctx.moveTo(gx, gy + gh);
+      ctx.lineTo(gx + gw * 0.25, gy + gh - gh * 0.95);
+      ctx.stroke(); ctx.setLineDash([]);
+
+      // Solid J2 hardened flow curve
+      ctx.strokeStyle = "#ffa657"; ctx.lineWidth = 2.6; ctx.beginPath();
+      for (let i = 0; i <= 40; i++) {
+        const eps = (i / 40) * 0.15;
+        const sigMpa = eps < 0.0047 ? (68900 * eps) : (324 + 600 * (eps - 0.0047));
+        const x = gx + (eps / 0.15) * gw;
+        const y = gy + gh - Math.min(1, sigMpa / 600) * gh;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Current 3D Tet4 operating point
+      const opEps = tetStrainPct / 100;
+      const opSig = 324 + 600 * Math.max(0, opEps - 0.0047);
+      ctx.fillStyle = "#58f0ff";
+      ctx.beginPath();
+      ctx.arc(gx + (opEps / 0.15) * gw, gy + gh - Math.min(1, opSig / 600) * gh, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      updateTelemetry([
+        ["MPM Peak eps_p", maxEp.toFixed(2)],
+        ["MPM Peak Temp (K)", `${peakTempK.toFixed(1)} K`],
+        ["Mushroom Width", `${mushRatio.toFixed(2)} x`],
+        ["3D Tet4 Temp (K)", `${tetTempK.toFixed(2)} K`],
+      ], maxEp > 1.0 ? "warn" : "safe", t("ui.status_mpm_active", "MLS-MPM PLASTIC FLOW & HEATING ACTIVE"));
+    } else if (mode === "asphalt_rut") {
+      // Viscoelastic-Viscoplastic Asphalt Pavement Rutting (Prony + WLF, DriveSim-ready)
+      const axleKn = Math.max(40, Math.min(220, p1 * 0.4));
+      const tempC = Math.max(5, Math.min(60, p2));
+      const speedKmh = Math.max(10, p3);
+      const cycles = 100000;
+
+      const dtK = (tempC + 273.15) - AMBIENT_K;
+      const logAt = Math.max(-5, Math.min(6, (-19 * dtK) / Math.max(10, 92 + dtK)));
+      const aT = Math.pow(10, logAt);
+      const tPulse = (2 * 0.15) / (speedKmh / 3.6);
+      const tRed = tPulse / aT;
+      const terms = [[1800e6, 0.002], [2400e6, 0.025], [2100e6, 0.35], [1200e6, 8.0]];
+      let eEff = 180e6;
+      for (const [ei, ti] of terms) eEff += ei * Math.exp(-tRed / ti);
+
+      const wasmRut = cachedWasm(`rut_${axleKn}_${speedKmh}_${tempC}`, () =>
+        wasmCall("ms_eval_asphalt_rut_mm", ["number", "number", "number", "number"], [axleKn, speedKmh, tempC, cycles])
+      );
+      const p0 = (0.5 * axleKn * 1e3) / (Math.PI * 0.15 * 0.15);
+      const sigZ = p0 * (1 - Math.pow(1 / (1 + (0.15 / 0.07) ** 2), 1.5));
+      const epsEl = sigZ / eEff;
+      const rutMm = wasmRut !== null
+        ? wasmRut
+        : (140 * epsEl * Math.pow(10, -3.35412) * Math.pow(tempC, 1.5606) * Math.pow(cycles, 0.4791) * (1 + 0.35 * (p0 / 700e3)) * 0.85);
+      const rutFail = rutMm >= 12.5;
+
+      // Cross-section of 3-layer road (HMA asphalt surface + aggregate base + subgrade)
+      const rx = 80, rw = 740, roadY = 300;
+      const rutPx = Math.min(48, rutMm * 1.4);
+      ctx.fillStyle = "#5c4a38"; ctx.fillRect(rx, roadY + 135, rw, 80); // Subgrade
+      ctx.fillStyle = "#484f58"; ctx.fillRect(rx, roadY + 75, rw, 60);  // Granular base
+
+      // Deformed HMA asphalt layer with dual wheel-track ruts
+      ctx.fillStyle = "#1f242c";
+      ctx.beginPath();
+      ctx.moveTo(rx, roadY + 75);
+      for (let i = 0; i <= 80; i++) {
+        const u = i / 80;
+        const x = rx + u * rw;
+        const d1 = Math.exp(-(((u - 0.35) / 0.07) ** 2));
+        const d2 = Math.exp(-(((u - 0.65) / 0.07) ** 2));
+        const heave = 0.25 * (Math.exp(-(((u - 0.50) / 0.07) ** 2)));
+        ctx.lineTo(x, roadY + (d1 + d2 - heave) * rutPx);
+      }
+      ctx.lineTo(rx + rw, roadY + 75);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = rutFail ? "#f85149" : "#58a6ff";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Animated heavy truck dual tires rolling across wheel paths
+      const wheelX = rx + 60 + mpmAnim * (rw - 120);
+      ctx.fillStyle = "#161b22";
+      ctx.strokeStyle = "#e6edf3";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(wheelX, roadY - 52, 52, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#8b949e"; ctx.font = "12px monospace";
+      ctx.fillText(`DriveSim Asphalt Prony+WLF Cross-Section (Axle=${axleKn.toFixed(0)} kN, T=${tempC} C, v=${speedKmh} km/h)`, rx, 62);
+
+      updateTelemetry([
+        ["Asphalt E(T,v) (MPa)", (eEff * 1e-6).toFixed(0)],
+        ["Rut Depth @100k (mm)", rutMm.toFixed(2)],
+        ["Tire Contact (kPa)", (p0 * 1e-3).toFixed(0)],
+        ["WLF Shift log10(aT)", logAt.toFixed(2)],
+      ], rutFail ? "danger" : (rutMm > 6 ? "warn" : "safe"),
+      rutFail ? t("ui.status_rut_fail", "ASPHALT RUTTING FAILURE (>= 12.5 mm)") : t("ui.status_rut_ok", "PAVEMENT RUTTING WITHIN SERVICE LIMIT"));
+    } else {
+      // Reinforced Concrete Slab (CDP + B500B Rebar) & JWL / Mott HE Blast
+      const surfKpa = Math.max(2, p1 * 0.08);
+      const chargeKg = Math.max(0.5, p2 * 0.5);
+      const standoffM = Math.max(1.5, p3 * 0.25);
+
+      const wasmBundle = cachedWasm(`rcblast_${surfKpa.toFixed(1)}_${chargeKg.toFixed(1)}_${standoffM.toFixed(1)}`, () => ({
+        rcSf: wasmCall("ms_eval_rc_slab_sf", ["number", "number", "number", "number"], [1.8, 0.18, 12.0, surfKpa]),
+        jwlGpa: wasmCall("ms_eval_jwl_pressure_gpa", ["string", "number", "number"], ["tnt", 0.7317, 8.817]),
+        blastKpa: wasmCall("ms_eval_he_blast_overpressure_kpa", ["string", "number", "number"], ["tnt", chargeKg, standoffM]),
+      }));
+
+      const z = standoffM / Math.cbrt(chargeKg);
+      const psKpa = (wasmBundle && wasmBundle.blastKpa !== null)
+        ? wasmBundle.blastKpa
+        : (101.325 * (808 * (1 + (z / 4.5) ** 2)) / (Math.sqrt(1 + (z / 0.048) ** 2) * Math.sqrt(1 + (z / 0.32) ** 2) * Math.sqrt(1 + (z / 1.35) ** 2)));
+      const jwlGpa = (wasmBundle && wasmBundle.jwlGpa !== null) ? wasmBundle.jwlGpa : 21.0;
+      const rcSf = (wasmBundle && wasmBundle.rcSf !== null) ? wasmBundle.rcSf : (51.9 / (0.5 * (surfKpa + 4.41) * 1.8 * 1.8));
+
+      // Draw Reinforced Concrete Cantilever Slab + Rebar Cage on Left
+      const sx = 95, sy = 250, sw = 320, sh = 74;
+      ctx.fillStyle = "#30363d"; ctx.fillRect(45, 130, 50, 290);
+      ctx.fillStyle = rcSf < 1 ? "#8e2a2a" : (rcSf < 2 ? "#7a5b1e" : "#484f58");
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.strokeStyle = "#e6edf3"; ctx.lineWidth = 2; ctx.strokeRect(sx, sy, sw, sh);
+      // B500B steel rebar layer near top tension zone
+      ctx.strokeStyle = "#58f0ff"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(sx - 20, sy + 16); ctx.lineTo(sx + sw - 12, sy + 16); ctx.stroke();
+
+      // Expanding Kinney-Graham / JWL spherical blast wave on Right
+      const bx = 660, by = 285;
+      const waveR = 20 + mpmAnim * 195;
+      const glow = ctx.createRadialGradient(bx, by, 4, bx, by, waveR);
+      glow.addColorStop(0, "rgba(255,245,200,0.95)");
+      glow.addColorStop(0.55, "rgba(255,130,45,0.45)");
+      glow.addColorStop(1, "rgba(255,70,50,0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(bx, by, waveR, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#ff7b72"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(bx, by, waveR, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.fillStyle = "#8b949e"; ctx.font = "12px monospace";
+      ctx.fillText(`RC Slab B500B Rebar (q=${surfKpa.toFixed(1)} kPa) | JWL TNT Blast (${chargeKg.toFixed(1)} kg @ ${standoffM.toFixed(1)} m)`, 70, 58);
+
+      const severe = rcSf < 1.2 || psKpa > 100;
+      updateTelemetry([
+        ["RC Rebar Slab SF", rcSf > 99 ? ">99" : rcSf.toFixed(2)],
+        ["TNT JWL P_CJ (GPa)", jwlGpa.toFixed(2)],
+        ["Blast P_s (kPa)", psKpa.toFixed(1)],
+        ["Scaled Dist Z", z.toFixed(2)],
+      ], severe ? "danger" : "safe",
+      severe ? t("ui.status_blast_high", "HIGH BLAST OVERPRESSURE / RC CRACKING") : t("ui.status_safe", "INTACT / SAFE"));
+    }
+  }
+
   function updateTelemetry(pairs, statusKind, customText) {
     telemetryEl.innerHTML = pairs.map(([k, v]) =>
       `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`
@@ -1471,6 +1707,7 @@
       document.getElementById("panel-crt").classList.toggle("hidden", activeTab !== "crt");
       document.getElementById("panel-hpdc").classList.toggle("hidden", activeTab !== "hpdc");
       document.getElementById("panel-multiphysics").classList.toggle("hidden", activeTab !== "multiphysics");
+      document.getElementById("panel-mpm").classList.toggle("hidden", activeTab !== "mpm");
       document.getElementById("canvas-hint").classList.toggle("hidden", activeTab !== "masonry");
     });
   });
@@ -1492,6 +1729,7 @@
     crtTrail = [];
     crtPhase = 0;
     hpdcAnim = 0;
+    mpmAnim = 0;
     resetThermalPlate();
   });
   document.getElementById("locale-select").addEventListener("change", (e) => loadLocale(e.target.value));
@@ -1526,7 +1764,11 @@
   bindVal("inp-mp-p1", "val-mp-p1", 0);
   bindVal("inp-mp-p2", "val-mp-p2", 0);
   bindVal("inp-mp-p3", "val-mp-p3", 0);
+  bindVal("inp-mpm-p1", "val-mpm-p1", 0);
+  bindVal("inp-mpm-p2", "val-mpm-p2", 0);
+  bindVal("inp-mpm-p3", "val-mpm-p3", 0);
   document.getElementById("inp-mp-mode").addEventListener("change", resetThermalPlate);
+  document.getElementById("inp-mpm-mode").addEventListener("change", () => { mpmAnim = 0; });
 
   // Detect browser locale automatically
   const langs = navigator.languages || [navigator.language || "en"];
@@ -1549,7 +1791,8 @@
     else if (activeTab === "drivetrain") renderDrivetrain();
     else if (activeTab === "crt") renderCrt();
     else if (activeTab === "hpdc") renderHpdc();
-    else renderMultiphysics();
+    else if (activeTab === "multiphysics") renderMultiphysics();
+    else renderMpmContinuum();
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);

@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "physics/ballistics_armor_solver.h"
+#include "physics/civil_asphalt_blast_solver.h"
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
@@ -146,6 +147,19 @@ struct MpmParticlesPeScene {
 
 /// Synchronizes MLS-MPM particle coordinates and plastic-strain/spall vertex colors in-place.
 void syncMpmParticlePEScene(MpmParticlesPeScene& pe_scene, const MlsMpm2DSolver& sim);
+
+/// Live 3D Progressive Engine scene graph for a Reinforced Concrete (RC) slab with rebar cage.
+struct RcSlabPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Mesh> concrete_slab;
+  std::shared_ptr<fs::Group> rebar_group;
+  std::shared_ptr<fs::LineSegments> crack_lines;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+/// Builds a 3D Progressive Engine scene showing the concrete slab, embedded B500B rebar bars,
+/// and CDP flexural crack lines when the applied moment exceeds cracking moment M_cr.
+[[nodiscard]] RcSlabPeScene buildRcSlabPEScene(const RcSlabSpec& spec, const RcSlabResult& res);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

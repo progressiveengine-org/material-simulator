@@ -35,6 +35,7 @@
     <button class="tab" data-tab="crt" data-i18n="showcase.multiphysics_crt">Working CRT Television &amp; Electron Optics</button>
     <button class="tab" data-tab="hpdc" data-i18n="showcase.hpdc">HPDC Die Casting &amp; Solidification</button>
     <button class="tab" data-tab="multiphysics" data-i18n="showcase.multiphysics_lab">Laser/Solder, Timber &amp; Mullins Rubber</button>
+    <button class="tab" data-tab="mpm" data-i18n="showcase.mpm_continuum">MLS-MPM Impact, Pavement &amp; JWL Blast</button>
   </nav>
 
   <main class="workspace">
@@ -229,6 +230,30 @@
         <label class="field">
           <span><span id="lbl-mp-p3">Moisture (%) / Solder Mode / Mu (MPa)</span>: <strong id="val-mp-p3">12</strong></span>
           <input id="inp-mp-p3" type="range" min="4" max="28" step="1" value="12" />
+        </label>
+      </div>
+
+      <!-- MLS-MPM Taylor Impact, 3D Tet4 Plasticity, Prony Asphalt & RC/JWL Blast controls -->
+      <div id="panel-mpm" class="control-panel hidden">
+        <label class="field">
+          <span data-i18n="ui.mpm_submode">Continuum / Field Module</span>
+          <select id="inp-mpm-mode">
+            <option value="mpm_taylor">2D MLS-MPM Taylor Impact &amp; 3D Tet4 Plasticity</option>
+            <option value="asphalt_rut">Asphalt Pavement Prony+WLF Rutting (DriveSim)</option>
+            <option value="rc_blast">RC Rebar Slab (CDP) &amp; JWL/Mott HE Blast</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span id="lbl-mpm-p1">Impact Vel (m/s) / Axle (kN) / Load (kPa)</span>: <strong id="val-mpm-p1">350</strong></span>
+          <input id="inp-mpm-p1" type="range" min="100" max="600" step="10" value="350" />
+        </label>
+        <label class="field">
+          <span><span id="lbl-mpm-p2">Tet4 Strain (%) / Asphalt Temp (C) / Charge (kg)</span>: <strong id="val-mpm-p2">5</strong></span>
+          <input id="inp-mpm-p2" type="range" min="1" max="60" step="1" value="5" />
+        </label>
+        <label class="field">
+          <span><span id="lbl-mpm-p3">Speed (km/h) / Standoff (m) / Scale</span>: <strong id="val-mpm-p3">10</strong></span>
+          <input id="inp-mpm-p3" type="range" min="2" max="100" step="1" value="10" />
         </label>
       </div>
 

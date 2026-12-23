@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+name: Deploy Web Physics Lab (C++26 WASM) to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build-pages:
+    name: Build C++26 WASM & stage Web Physics Lab
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Emscripten SDK
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+
+      - name: Compile C++26 Physics Core to WebAssembly (.wasm)
+        run: |
+          mkdir -p site/wasm site/l10n/ui
+          cp web/index.html web/styles.css web/app.js site/
+          cp l10n/ui/*.json site/l10n/ui/
+          em++ -O2 -std=c++23 -Wall -Wextra -Wno-unused-parameter \
+            -DMS_HAS_PROGRESSIVE_ENGINE=0 \
+            -Isrc \
+            src/materials/material_catalog.cpp \
+            src/materials/constitutive_models.cpp \
+            src/materials/material_registry.cpp \
+            src/physics/bending_crack_forecast.cpp \
+            src/physics/civil_asphalt_blast_solver.cpp \
+            src/physics/progressive_fracture_solver.cpp \
+            src/physics/ballistics_armor_solver.cpp \
+            src/physics/drivetrain_gear_solver.cpp \
+            src/physics/crt_electron_optics_solver.cpp \
+            src/physics/hpdc_solidification_solver.cpp \
+            src/physics/continuum_fem_fracture_solver.cpp \
+            src/physics/multiphysics_continuum_extensions.cpp \
+            src/physics/mpm_and_3d_plasticity_solver.cpp \
+            src/wasm/ms_wasm_api.cpp \
+            -sMODULARIZE=1 \
+            -sEXPORT_NAME=createMaterialSimWasm \
+            -sALLOW_MEMORY_GROWTH=1 \
+            -sEXPORTED_RUNTIME_METHODS='["ccall","cwrap"]' \
+            -o site/wasm/ms_physics.js
+          ls -lh site/ site/wasm/ site/l10n/ui/
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy-pages:
+    name: Deploy to GitHub Pages
+    needs: build-pages
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

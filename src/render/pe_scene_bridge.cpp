@@ -697,6 +697,85 @@ void syncMpmParticlePEScene(MpmParticlesPeScene& pe_scene, const MlsMpm2DSolver&
   }
 }
 
+RcSlabPeScene buildRcSlabPEScene(const RcSlabSpec& spec, const RcSlabResult& res) {
+  RcSlabPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_rc_slab_scene";
+  out.scene->background = fs::Color(0x0b1018);
+
+  out.scene->add(fs::hemisphereLight(fs::Color(0xe6f0ff), fs::Color(0x28303b), 0.75));
+  auto sun = fs::directionalLight(fs::Color(0xffffff), 1.05);
+  sun->position.set(2.5, 4.0, 3.0);
+  out.scene->add(sun);
+
+  const double L = std::max(0.2, spec.span_m);
+  const double b = std::max(0.2, spec.width_m);
+  const double h = std::max(0.06, spec.thickness_m);
+
+  // Concrete slab colored by safety factor / CDP tension damage
+  const std::uint32_t slab_hex = res.collapsed ? 0xf85149u : (res.cracked ? 0xd29922u : 0x8b949eu);
+  auto slab_geo = fs::boxGeometry(L, h, b);
+  auto slab_mat = fs::lambert({.color = fs::Color(slab_hex), .name = "rc_concrete_slab"});
+  out.concrete_slab = fs::make<fs::Mesh>(slab_geo, slab_mat);
+  out.concrete_slab->position.set(0.5 * L, 0.5 * h, 0.0);
+  out.concrete_slab->userData["safety_factor"] = res.safety_factor;
+  out.concrete_slab->userData["cdp_tension_damage"] = res.cdp_tension_damage;
+  out.concrete_slab->userData["crack_width_mm"] = res.crack_width_mm;
+  out.scene->add(out.concrete_slab);
+
+  // Tension-zone B500B steel rebar longitudinal bars (top zone for cantilever, bottom for simple span)
+  out.rebar_group = fs::make<fs::Group>();
+  out.rebar_group->name = "rc_rebar_cage";
+  const int n_bars = std::max(2, static_cast<int>(std::round(b / std::max(0.05, spec.rebar_spacing_m))));
+  const double bar_r = std::max(0.003, 0.5 * spec.rebar_diameter_m);
+  const double bar_y = spec.is_cantilever
+      ? std::max(0.02, h - spec.cover_m - bar_r)
+      : std::min(h - 0.02, spec.cover_m + bar_r);
+  auto bar_geo = fs::cylinderGeometry(bar_r, bar_r, L * 0.96, 10);
+  auto bar_mat = fs::phong({.color = fs::Color(0xc9d1d9u), .shininess = 60.0, .name = "b500b_rebar"});
+  constexpr double kHalfPi = 1.5707963267948966;
+
+  for (int i = 0; i < n_bars; ++i) {
+    const double u = (n_bars > 1) ? (static_cast<double>(i) / static_cast<double>(n_bars - 1)) : 0.5;
+    const double z_pos = -0.45 * b + u * (0.90 * b);
+    auto bar = fs::make<fs::Mesh>(bar_geo, bar_mat);
+    bar->name = "rebar_" + std::to_string(i);
+    bar->rotation.z = kHalfPi;
+    bar->position.set(0.5 * L, bar_y, z_pos);
+    out.rebar_group->add(bar);
+  }
+  out.scene->add(out.rebar_group);
+
+  // Flexural crack lines near cantilever root (or midspan) when M_ed > M_cr
+  auto crack_geo = fs::make<fs::BufferGeometry>();
+  std::vector<float> coords;
+  if (res.cracked) {
+    const int n_cracks = 4;
+    for (int k = 0; k < n_cracks; ++k) {
+      const float x_c = static_cast<float>(spec.is_cantilever ? (0.06 * L + k * 0.08 * L) : (0.35 * L + k * 0.10 * L));
+      const float y_top = static_cast<float>(h + 0.003);
+      const float y_bot = static_cast<float>(std::max(0.0, h * (1.0 - 0.65 * res.cdp_tension_damage)));
+      const float z_face = static_cast<float>(0.5 * b + 0.003);
+      coords.push_back(x_c); coords.push_back(y_top); coords.push_back(z_face);
+      coords.push_back(x_c); coords.push_back(y_bot); coords.push_back(z_face);
+    }
+  }
+  auto pos_attr = fs::attr(std::move(coords), 3);
+  crack_geo->setAttribute("position", std::move(pos_attr));
+  auto crack_mat = fs::lineBasic({.color = fs::Color(0xff7b72u), .name = "rc_cdp_cracks"});
+  out.crack_lines = fs::make<fs::LineSegments>(crack_geo, crack_mat);
+  out.crack_lines->visible = res.cracked;
+  out.scene->add(out.crack_lines);
+
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.05, 50.0);
+  out.camera->position.set(0.5 * L, 0.65 * L, std::max(1.8, L * 1.4));
+  out.camera->lookAt(0.5 * L, 0.5 * h, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+  out.scene->updateMatrixWorld(true);
+  return out;
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

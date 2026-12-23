@@ -14,6 +14,7 @@
   "showcase.multiphysics_crt": "Электромагнетизм и рабочий ЭЛТ-телевизор",
   "showcase.hpdc": "Литьё под давлением (HPDC) и пресс-форма",
   "showcase.multiphysics_lab": "Лазер/пайка, древесина и резина Маллинза",
+  "showcase.mpm_continuum": "MLS-MPM удар, асфальт и JWL-взрыв",
   "showcase.quantum": "Многомасштабный атомистический и квантовый мост",
   "ui.safety_factor": "Запас прочности",
   "ui.crack_risk": "Риск трещинообразования",
@@ -67,5 +68,10 @@
   "ui.status_thermal_ok": "ТЕМПЕРАТУРА НИЖЕ ПЛАВЛЕНИЯ",
   "ui.status_mullins": "АКТИВЕН ГИСТЕРЕЗИС МАЛЛИНЗА",
   "ui.wasm_active": "Ядро C++26 WASM активно",
-  "ui.wasm_fallback": "JS-зеркало (WASM опционально)"
+  "ui.wasm_fallback": "JS-зеркало (WASM опционально)",
+  "ui.mpm_submode": "Континуальный модуль",
+  "ui.status_mpm_active": "АКТИВНОЕ ПЛАСТИЧЕСКОЕ ТЕЧЕНИЕ MLS-MPM",
+  "ui.status_rut_fail": "КРИТИЧЕСКАЯ КОЛЕЯ АСФАЛЬТА (>= 12.5 мм)",
+  "ui.status_rut_ok": "КОЛЕЕОБРАЗОВАНИЕ В ПРЕДЕЛАХ НОРМЫ",
+  "ui.status_blast_high": "ВЫСОКОЕ ДАВЛЕНИЕ ВЗРЫВА / ТРЕЩИНЫ ЖБ"
 }
