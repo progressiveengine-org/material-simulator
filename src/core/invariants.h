@@ -36,6 +36,7 @@ struct PhysicalInvariants {
   static constexpr double kMinTemperatureK = 0.0;
   static constexpr double kDefaultAmbientK = 293.15; // 20 C
   static constexpr double kDefaultGravityMS2 = 9.80665;
+  static constexpr double kStandardAtmospherePa = 101325.0; // CODATA 2022 1 atm
 };
 
 [[nodiscard]] inline constexpr bool isFinitePositive(double v) noexcept {
