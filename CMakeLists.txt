@@ -33,6 +33,7 @@ add_library(ms_core STATIC
   src/physics/drivetrain_gear_solver.cpp
   src/physics/crt_electron_optics_solver.cpp
   src/physics/hpdc_solidification_solver.cpp
+  src/physics/continuum_fem_fracture_solver.cpp
   src/render/pe_scene_bridge.cpp
   src/wasm/ms_wasm_api.cpp
 )
@@ -64,7 +65,8 @@ if(MS_TESTS)
       progressive_fracture_test
       ballistics_drivetrain_test
       crt_hpdc_pe_scene_test
-      pe_offscreen_render_and_registry_test)
+      pe_offscreen_render_and_registry_test
+      continuum_fem_fracture_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE ms_core)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

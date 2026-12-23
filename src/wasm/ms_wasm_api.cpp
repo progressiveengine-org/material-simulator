@@ -11,6 +11,7 @@
 #include "materials/material_spec.h"
 #include "physics/ballistics_armor_solver.h"
 #include "physics/bending_crack_forecast.h"
+#include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/hpdc_solidification_solver.h"
@@ -131,6 +132,28 @@ MS_WASM_EXPORT double ms_eval_hpdc_thermal_shock_mpa(
   spec.pour_temp_k = pour_temp_c + 273.15;
   spec.mold_initial_temp_k = mold_temp_c + 273.15;
   return ms::evaluateHpdcCasting(spec).h13_mold_thermal_shock_mpa;
+}
+
+MS_WASM_EXPORT double ms_eval_fem2d_cantilever_tip_mm(
+    const char* material_id,
+    double length_m,
+    double height_m,
+    double top_pressure_pa,
+    int high_precision) {
+  if (material_id == nullptr) return -1.0;
+  const auto* mat = ms::findSeedMaterial(material_id);
+  if (mat == nullptr) return -1.0;
+  ms::ContinuumBeam2DConfig cfg;
+  cfg.length_m = length_m;
+  cfg.height_m = height_m;
+  cfg.depth_m = 1.0;
+  cfg.nx = high_precision ? 20 : 12;
+  cfg.ny = high_precision ? 5 : 3;
+  cfg.enable_fracture = false;
+  cfg.top_surface_pressure_pa = top_pressure_pa;
+  cfg.mode = high_precision ? ms::SimulationMode::HighPrecision : ms::SimulationMode::RealTime;
+  ms::ContinuumFem2DSolver solver(*mat, cfg);
+  return solver.relaxToEquilibrium(high_precision ? 6000 : 2500, 1e-4).tip_deflection_m * 1000.0;
 }
 
 }  // extern "C"

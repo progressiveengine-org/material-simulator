@@ -412,6 +412,105 @@ void syncDrivetrainGearPEScene(
   }
 }
 
+ContinuumFem2DPeScene buildContinuumFem2DPEScene(
+    const ContinuumFem2DSolver& sim,
+    double displacement_exaggeration) {
+  ContinuumFem2DPeScene out{};
+  const auto& cfg = sim.config();
+
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_continuum_fem_scene";
+  out.scene->background = fs::Color(0x0c1118);
+
+  out.scene->add(fs::hemisphereLight(fs::Color(0xe6f0ff), fs::Color(0x28323e), 0.85));
+  auto sun = fs::directionalLight(fs::Color(0xffffff), 1.0);
+  sun->position.set(1.2, 1.8, 2.5);
+  out.scene->add(sun);
+
+  // Clamped support wall behind x = 0
+  auto wall_geo = fs::boxGeometry(0.18, cfg.height_m * 3.2, std::max(0.12, cfg.depth_m * 0.25));
+  auto wall_mat = fs::lambert({.color = fs::Color(0x30363d), .name = "cantilever_anchor_wall"});
+  out.anchor_wall = fs::make<fs::Mesh>(wall_geo, wall_mat);
+  out.anchor_wall->name = "cantilever_anchor_wall";
+  out.anchor_wall->position.set(-0.09, 0.5 * cfg.height_m, 0.0);
+  out.scene->add(out.anchor_wall);
+
+  // Dynamic vertex-colored continuum FEM mesh
+  auto mesh_geo = fs::make<fs::BufferGeometry>();
+  auto mesh_mat = fs::basic({.vertexColors = true, .side = fs::Side::Double, .name = "continuum_fem_stress_mat"});
+  out.continuum_mesh = fs::make<fs::Mesh>(mesh_geo, mesh_mat);
+  out.continuum_mesh->name = "continuum_fem_mesh";
+  out.scene->add(out.continuum_mesh);
+
+  const double cx = 0.45 * cfg.length_m;
+  const double cy = 0.45 * cfg.height_m;
+  const double dist = std::max(1.2, cfg.length_m * 1.45);
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.02, 50.0);
+  out.camera->position.set(cx, cy, dist);
+  out.camera->lookAt(cx, cy, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncContinuumFem2DPEScene(out, sim, displacement_exaggeration);
+  return out;
+}
+
+void syncContinuumFem2DPEScene(
+    ContinuumFem2DPeScene& pe_scene,
+    const ContinuumFem2DSolver& sim,
+    double displacement_exaggeration) {
+  if (!pe_scene.continuum_mesh || !pe_scene.continuum_mesh->geometry) return;
+  const auto& nodes = sim.nodes();
+  const auto& elems = sim.elements();
+  const double exag = std::max(1.0, displacement_exaggeration);
+
+  std::vector<float> pos;
+  std::vector<float> norm;
+  std::vector<float> col;
+  pos.reserve(elems.size() * 9);
+  norm.reserve(elems.size() * 9);
+  col.reserve(elems.size() * 9);
+
+  for (const auto& el : elems) {
+    // Physically open the crack by omitting completely severed (D >= 0.99) elements
+    if (el.fractured) continue;
+    // Map element fracture damage & Safety Factor to linear sRGB vertex color
+    std::uint32_t hex = safetyFactorToHexColor(el.safety_factor, false);
+    if (el.damage > 0.15) {
+      hex = 0xf85149u;  // Active cohesive crack process zone
+    }
+    const fs::Color c(hex);
+    for (int v = 0; v < 3; ++v) {
+      const auto& nd = nodes[el.nodes[static_cast<std::size_t>(v)]];
+      const double vx = nd.x0 + (nd.x - nd.x0) * exag;
+      const double vy = nd.y0 + (nd.y - nd.y0) * exag;
+      pos.push_back(static_cast<float>(vx));
+      pos.push_back(static_cast<float>(vy));
+      pos.push_back(0.02f);
+      norm.push_back(0.0f);
+      norm.push_back(0.0f);
+      norm.push_back(1.0f);
+      col.push_back(static_cast<float>(c.r));
+      col.push_back(static_cast<float>(c.g));
+      col.push_back(static_cast<float>(c.b));
+    }
+  }
+
+  auto pos_attr = fs::attr(std::move(pos), 3);
+  pos_attr->setDynamic();
+  auto norm_attr = fs::attr(std::move(norm), 3);
+  auto col_attr = fs::attr(std::move(col), 3);
+  col_attr->setDynamic();
+
+  pe_scene.continuum_mesh->geometry->setAttribute("position", std::move(pos_attr));
+  pe_scene.continuum_mesh->geometry->setAttribute("normal", std::move(norm_attr));
+  pe_scene.continuum_mesh->geometry->setAttribute("color", std::move(col_attr));
+
+  if (pe_scene.scene) {
+    pe_scene.scene->updateMatrixWorld(true);
+  }
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

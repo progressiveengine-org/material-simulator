@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "physics/ballistics_armor_solver.h"
+#include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/progressive_fracture_solver.h"
@@ -92,6 +93,26 @@ void syncDrivetrainGearPEScene(
     DrivetrainGearPeScene& pe_scene,
     const GearPairSpec& gear,
     double pinion_angle_rad);
+
+/// Live 3D Progressive Engine scene graph for a deformed & fracturing 2D/3D continuum FEM mesh.
+struct ContinuumFem2DPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Mesh> anchor_wall;
+  std::shared_ptr<fs::Mesh> continuum_mesh;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+/// Builds a 3D Progressive Engine scene rendering a `ContinuumFem2DSolver` triangular mesh
+/// with live per-vertex stress/Safety-Factor/fracture-damage colors.
+[[nodiscard]] ContinuumFem2DPeScene buildContinuumFem2DPEScene(
+    const ContinuumFem2DSolver& sim,
+    double displacement_exaggeration = 1.0);
+
+/// Synchronizes deformed nodal coordinates and per-element stress/damage vertex colors in-place.
+void syncContinuumFem2DPEScene(
+    ContinuumFem2DPeScene& pe_scene,
+    const ContinuumFem2DSolver& sim,
+    double displacement_exaggeration = 1.0);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

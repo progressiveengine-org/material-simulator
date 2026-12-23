@@ -1,0 +1,125 @@
+{
+  "schema_version": "1.0.0",
+  "wave": "wave09_xpbd_fem_timber_glass_rubber_fracture_bench",
+  "description": "Wave 9 pushing every remaining domain below 100 records past 110+ and supporting Track 1 continuum FEM/XPBD/fracture solvers: M02 (XPBD, co-rotational FEM, MLS-MPM, phase-field & peridynamics), M03 (orthotropic wood/timber pine/spruce/oak/CLT), M07 (soda-lime/tempered glass & technical ceramics crack branching), M08 (hyperelastic rubber Ogden/Mooney-Rivlin/Mullins/Prony), and M16 (SENB/Kalthoff-Winkler/notched beam fracture benchmarks).",
+  "domains": [
+    {
+      "id": "M02",
+      "key": "xpbd_corotational_fem_mpm_phasefield_numerics",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"extended position based dynamics\" OR all:\"XPBD\" AND (all:\"elastic\" OR all:\"compliance\" OR all:\"FEM\")",
+          "all:\"co-rotational\" OR all:\"corotational\" AND all:\"finite element\" AND (all:\"polar decomposition\" OR all:\"nonlinear\")",
+          "all:\"phase-field\" AND all:\"fracture\" AND (all:\"Griffith\" OR all:\"length scale\" OR all:\"tensile split\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"phase-field\" AND \"fracture\" AND \"Griffith\" AND \"finite element\"",
+          "\"material point method\" AND \"MPM\" AND \"fracture\" AND \"elastoplastic\""
+        ],
+        "osti": [
+          "phase field fracture Griffith energy release rate finite element",
+          "peridynamics brittle fracture crack branching benchmark"
+        ],
+        "ntrs": [
+          "corotational finite element nonlinear beam shell buckling"
+        ]
+      }
+    },
+    {
+      "id": "M03",
+      "key": "orthotropic_timber_wood_pine_oak_clt_moisture",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"wood\" OR all:\"timber\" AND all:\"orthotropic\" AND (all:\"elastic\" OR all:\"shear modulus\" OR all:\"moisture\")",
+          "all:\"cross-laminated timber\" OR all:\"glulam\" AND (all:\"bending\" OR all:\"fracture\" OR all:\"strength\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"pine\" AND \"wood\" AND \"orthotropic\" AND \"elastic modulus\"",
+          "\"spruce\" AND \"timber\" AND \"fracture energy\" AND \"moisture\"",
+          "\"oak\" AND \"timber\" AND \"compressive strength\" AND \"bending\""
+        ],
+        "osti": [
+          "orthotropic wood timber elastic constants moisture content",
+          "cross laminated timber bending shear strength stiffness"
+        ],
+        "ntrs": [
+          "orthotropic wood composite laminate elastic modulus"
+        ]
+      }
+    },
+    {
+      "id": "M07",
+      "key": "glass_tempered_dynamic_crack_branching_ceramics",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"soda-lime glass\" OR all:\"tempered glass\" AND (all:\"crack\" OR all:\"fracture\" OR all:\"branching\" OR all:\"fragmentation\")",
+          "all:\"silicon carbide\" OR all:\"boron carbide\" OR all:\"alumina\" AND (all:\"fracture toughness\" OR all:\"Hugoniot\" OR all:\"JH-2\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"soda-lime glass\" AND \"fracture toughness\" AND \"crack velocity\"",
+          "\"tempered glass\" AND \"residual stress\" AND \"fragmentation\"",
+          "\"silicon carbide\" AND \"alumina\" AND \"fracture toughness\" AND \"hardness\""
+        ],
+        "osti": [
+          "soda lime glass dynamic fracture crack branching speed",
+          "boron carbide silicon carbide Hugoniot elastic limit ceramic"
+        ],
+        "ntrs": [
+          "fused silica soda lime glass fracture toughness impact"
+        ]
+      }
+    },
+    {
+      "id": "M08",
+      "key": "hyperelastic_rubber_ogden_mullins_viscoelastic",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"Mullins effect\" AND (all:\"rubber\" OR all:\"elastomer\" OR all:\"hyperelastic\")",
+          "all:\"Ogden\" OR all:\"Yeoh\" OR all:\"Arruda-Boyce\" AND all:\"elastomer\" AND all:\"strain\""
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"Mullins effect\" AND \"rubber\" AND \"hyperelastic\" AND \"Ogden\"",
+          "\"Prony series\" AND \"viscoelastic\" AND \"rubber\" AND \"relaxation\""
+        ],
+        "osti": [
+          "Ogden Mooney-Rivlin hyperelastic elastomer Mullins damage",
+          "viscoelastic Prony series rubber damping modulus"
+        ],
+        "ntrs": [
+          "elastomer rubber hyperelastic seal Ogden test"
+        ]
+      }
+    },
+    {
+      "id": "M16",
+      "key": "fracture_benchmarks_senb_kalthoff_brazilian_notched",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"Kalthoff\" OR all:\"Winkler\" AND all:\"fracture\" AND (all:\"impact\" OR all:\"crack\" OR all:\"phase-field\")",
+          "all:\"three-point bending\" AND all:\"notched\" AND (all:\"concrete\" OR all:\"fracture energy\") AND all:\"benchmark\""
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"Brazilian disk\" AND \"tensile strength\" AND \"fracture toughness\"",
+          "\"single edge notched\" AND \"three-point bending\" AND \"fracture energy\""
+        ],
+        "osti": [
+          "Kalthoff Winkler dynamic fracture benchmark crack angle",
+          "notched concrete beam three point bending fracture energy benchmark"
+        ],
+        "ntrs": [
+          "compact tension single edge notched bend fracture toughness benchmark"
+        ]
+      }
+    }
+  ]
+}
