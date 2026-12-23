@@ -1,0 +1,37 @@
+{
+  "wave_size": 6,
+  "papers_per_stateful_worker": 2,
+  "max_chunks_per_paper": 4,
+  "articles_processed": 35,
+  "articles_failed": 0,
+  "failed_papers": [],
+  "verified_records": 294,
+  "rejected_quote_mismatch": 4,
+  "rejected_non_latin": 57,
+  "verification_pass_rate": 0.8282,
+  "total_wall_clock_sec": 310.94,
+  "sec_per_article": 8.88,
+  "waves": [
+    {
+      "wave": 1,
+      "workers": 6,
+      "articles": 12,
+      "wall_clock_sec": 91.99,
+      "sec_per_article": 7.67
+    },
+    {
+      "wave": 2,
+      "workers": 6,
+      "articles": 12,
+      "wall_clock_sec": 92.55,
+      "sec_per_article": 7.71
+    },
+    {
+      "wave": 3,
+      "workers": 6,
+      "articles": 11,
+      "wall_clock_sec": 112.27,
+      "sec_per_article": 10.21
+    }
+  ]
+}

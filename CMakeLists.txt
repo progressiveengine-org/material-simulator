@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Material Simulator - Real-time & high-precision multiphysics materials simulator
+# built on Progressive Engine (C++26, Native + WebAssembly).
+
+cmake_minimum_required(VERSION 3.20)
+project(material-simulator VERSION 0.1.0 LANGUAGES CXX C)
+
+set(CMAKE_CXX_STANDARD 26)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+option(MS_TESTS "Build Material Simulator unit tests" ON)
+option(MS_WITH_ENGINE "Link Progressive Engine submodule when initialized" ON)
+
+set(MS_WARN -Wall -Wextra -Wpedantic -Wno-unused-parameter)
+
+set(MS_ENGINE_AVAILABLE FALSE)
+if(MS_WITH_ENGINE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/external/progressive-engine/CMakeLists.txt")
+  set(PE_TESTS OFF CACHE BOOL "Disable Progressive Engine tests in host build" FORCE)
+  add_subdirectory(external/progressive-engine)
+  set(MS_ENGINE_AVAILABLE TRUE)
+endif()
+
+add_library(ms_core STATIC
+  src/materials/material_catalog.cpp
+)
+target_include_directories(ms_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_compile_options(ms_core PRIVATE ${MS_WARN})
+
+find_package(Threads REQUIRED)
+target_link_libraries(ms_core PUBLIC Threads::Threads)
+
+if(MS_ENGINE_AVAILABLE AND TARGET pe_core)
+  target_link_libraries(ms_core PUBLIC pe_core)
+  target_compile_definitions(ms_core PUBLIC MS_HAS_PROGRESSIVE_ENGINE=1)
+else()
+  target_compile_definitions(ms_core PUBLIC MS_HAS_PROGRESSIVE_ENGINE=0)
+endif()
+
+if(MS_TESTS)
+  enable_testing()
+  add_executable(ms_material_invariants_test tests/material_invariants_test.cpp)
+  target_link_libraries(ms_material_invariants_test PRIVATE ms_core)
+  target_compile_options(ms_material_invariants_test PRIVATE ${MS_WARN})
+  add_test(NAME ms_material_invariants_test COMMAND ms_material_invariants_test)
+endif()

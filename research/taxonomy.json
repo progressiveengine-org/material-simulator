@@ -1,0 +1,427 @@
+{
+  "schema_version": "1.0.0",
+  "project": "material-simulator",
+  "license": "AGPL-3.0-only",
+  "domains": [
+    {
+      "id": "M01",
+      "key": "continuum_solid_mechanics_constitutive",
+      "tier": 1,
+      "title": "Continuum Solid Mechanics & Constitutive Laws",
+      "queries": {
+        "arxiv": [
+          "all:\"Johnson-Cook\" AND all:\"constitutive\" AND all:\"plasticity\"",
+          "all:\"hyperelastic\" AND all:\"viscoelastic\" AND all:\"constitutive model\""
+        ],
+        "openalex": [
+          "Johnson Cook constitutive model plasticity parameters metals",
+          "hyperelastic constitutive models Mooney Rivlin Ogden rubber",
+          "Drucker Prager Mohr Coulomb elastoplasticity geomaterials"
+        ],
+        "europepmc": [
+          "\"constitutive model\" AND \"viscoelastic\" AND \"Young's modulus\""
+        ],
+        "osti": [
+          "Johnson-Cook constitutive plasticity parameters",
+          "Gurson Tvergaard Needleman ductile damage model"
+        ],
+        "ntrs": [
+          "constitutive model plasticity strain rate metals"
+        ]
+      }
+    },
+    {
+      "id": "M02",
+      "key": "fracture_damage_failure_mechanics",
+      "tier": 1,
+      "title": "Fracture Mechanics, Continuum Damage, Phase-Field & Peridynamics",
+      "queries": {
+        "arxiv": [
+          "all:\"phase-field\" AND all:\"brittle fracture\" AND all:\"dynamic\"",
+          "all:\"peridynamics\" AND all:\"fracture\" AND all:\"impact\""
+        ],
+        "openalex": [
+          "phase field modeling brittle dynamic fracture crack branching",
+          "peridynamics state-based fracture mechanics impact damage",
+          "cohesive zone model fracture energy tensile failure"
+        ],
+        "europepmc": [
+          "\"fracture toughness\" AND \"crack propagation\" AND \"finite element\""
+        ],
+        "osti": [
+          "peridynamics fracture mechanics Sandia Silling",
+          "phase field dynamic fracture toughness"
+        ],
+        "ntrs": [
+          "fracture toughness Paris law fatigue crack growth"
+        ]
+      }
+    },
+    {
+      "id": "M03",
+      "key": "computational_solvers_realtime_offline",
+      "tier": 1,
+      "title": "Real-Time & High-Precision Solvers (XPBD, FEM, MPM, DEM, IPC)",
+      "queries": {
+        "arxiv": [
+          "all:\"MLS-MPM\" OR (all:\"material point method\" AND all:\"fracture\")",
+          "all:\"XPBD\" OR (all:\"incremental potential contact\" AND all:\"elastodynamics\")"
+        ],
+        "openalex": [
+          "material point method MPM large deformation fracture simulation",
+          "extended position based dynamics XPBD real-time elastic simulation",
+          "discrete element method bonded particle fracture concrete masonry"
+        ],
+        "europepmc": [],
+        "osti": [
+          "material point method continuum mechanics impact",
+          "incremental potential contact finite element"
+        ],
+        "ntrs": [
+          "finite element explicit dynamics contact impact solver"
+        ]
+      }
+    },
+    {
+      "id": "M04",
+      "key": "structural_architecture_civil_geotech",
+      "tier": 1,
+      "title": "Architecture, Masonry, Concrete, Timber, Piles & Asphalt Pavements",
+      "queries": {
+        "arxiv": [
+          "all:\"masonry\" AND all:\"collapse\" AND (all:\"discrete element\" OR all:\"finite element\")",
+          "all:\"reinforced concrete\" AND all:\"progressive collapse\""
+        ],
+        "openalex": [
+          "brick masonry mortar compressive shear bond strength discrete element collapse",
+          "reinforced concrete damaged plasticity progressive building collapse",
+          "asphalt pavement viscoelastic viscoplastic rutting fatigue cracking heavy load",
+          "structural timber orthotropic elastic strength pile foundation soil interaction"
+        ],
+        "europepmc": [
+          "\"masonry\" AND \"compressive strength\" AND \"mortar\" AND \"brick\""
+        ],
+        "osti": [
+          "reinforced concrete impact progressive collapse",
+          "soil structure interaction pile foundation"
+        ],
+        "ntrs": [
+          "structural collapse finite element concrete timber"
+        ]
+      }
+    },
+    {
+      "id": "M05",
+      "key": "ballistics_armor_shock_hypervelocity",
+      "tier": 1,
+      "title": "Ballistics, Armor Penetration, Shock EOS & Fragmentation",
+      "queries": {
+        "arxiv": [
+          "all:\"ballistic\" AND all:\"penetration\" AND all:\"armor\"",
+          "all:\"Mie-Gruneisen\" AND all:\"shock\" AND all:\"spall\""
+        ],
+        "openalex": [
+          "ballistic penetration rolled homogeneous armor steel Johnson Cook projectile",
+          "ceramic composite armor silicon carbide Johnson Holmquist JH-2 impact",
+          "high explosive fragmentation Mott distribution JWL equation of state",
+          "explosive reactive armor shaped charge jet penetration"
+        ],
+        "europepmc": [
+          "\"ballistic\" AND \"Kevlar\" AND \"armor\" AND \"impact\""
+        ],
+        "osti": [
+          "Mie-Gruneisen equation of state Hugoniot shock spall",
+          "JWL equation of state detonation fragmentation",
+          "ballistic penetration ceramic armor CTH hydrocode"
+        ],
+        "ntrs": [
+          "hypervelocity impact Tillotson equation of state spallation",
+          "ballistic impact Kevlar composite shield penetration"
+        ]
+      }
+    },
+    {
+      "id": "M06",
+      "key": "metals_metallurgy_automotive_tribology",
+      "tier": 1,
+      "title": "Metals, Metallurgy, Automotive Drivetrains, Wear & Fatigue",
+      "queries": {
+        "arxiv": [
+          "all:\"Archard\" AND all:\"wear\" AND all:\"contact\"",
+          "all:\"gear\" AND all:\"contact stress\" AND all:\"fatigue\""
+        ],
+        "openalex": [
+          "automotive gear differential tooth contact stress Hertzian fatigue ISO 6336",
+          "Archard wear coefficient steel sliding friction tribology temperature",
+          "engine block cylinder head thermo-mechanical fatigue aluminum cast iron"
+        ],
+        "europepmc": [
+          "\"Archard\" AND \"wear\" AND \"friction\" AND \"alloy\""
+        ],
+        "osti": [
+          "tribology Archard wear sliding friction steel",
+          "thermo-mechanical fatigue cast iron aluminum alloy engine"
+        ],
+        "ntrs": [
+          "gear tooth bending contact fatigue transmission tribology"
+        ]
+      }
+    },
+    {
+      "id": "M07",
+      "key": "ceramics_glass_concrete_composites",
+      "tier": 1,
+      "title": "Glass, Technical Ceramics & Fiber Composites",
+      "queries": {
+        "arxiv": [
+          "all:\"soda-lime glass\" AND all:\"fracture\" AND all:\"crack\"",
+          "all:\"carbon fiber\" AND all:\"delamination\" AND all:\"composite\""
+        ],
+        "openalex": [
+          "soda lime tempered laminated glass dynamic fracture toughness crack branching",
+          "silicon carbide boron carbide alumina ceramic ballistic strength JH-2",
+          "CFRP Kevlar UHMWPE laminate Hashin failure delamination impact"
+        ],
+        "europepmc": [
+          "\"silicon carbide\" AND \"fracture toughness\" AND \"elastic modulus\""
+        ],
+        "osti": [
+          "glass fracture toughness soda-lime shock wave",
+          "silicon carbide boron carbide ceramic strength"
+        ],
+        "ntrs": [
+          "composite laminate delamination impact Hashin failure"
+        ]
+      }
+    },
+    {
+      "id": "M08",
+      "key": "polymers_elastomers_paper_fibers_ropes",
+      "tier": 1,
+      "title": "Rubbers, Polymers, Paper/Cellulose & Fibrous Ropes/Cables",
+      "queries": {
+        "arxiv": [
+          "all:\"Cosserat rod\" AND (all:\"rope\" OR all:\"yarn\" OR all:\"cable\")",
+          "all:\"paper\" AND all:\"fracture\" AND all:\"fiber network\""
+        ],
+        "openalex": [
+          "vulcanized natural rubber Mullins effect hyperelastic tire asphalt friction",
+          "paper cellulose fiber network tensile tearing creasing moisture mechanics",
+          "braided rope cable yarn mechanics Cosserat rod tensile failure"
+        ],
+        "europepmc": [
+          "\"cellulose\" AND \"paper\" AND \"tensile strength\" AND \"moisture\""
+        ],
+        "osti": [
+          "elastomer hyperelastic rubber Mullins viscoelastic"
+        ],
+        "ntrs": [
+          "elastomer rubber viscoelasticity rope cable tensile"
+        ]
+      }
+    },
+    {
+      "id": "M09",
+      "key": "thermodynamics_heat_phase_change_combustion",
+      "tier": 1,
+      "title": "Heat Transfer, Phase Change, Soldering, Combustion & Sparks",
+      "queries": {
+        "arxiv": [
+          "all:\"Stefan problem\" AND all:\"melting\" AND all:\"phase change\"",
+          "all:\"solder\" AND all:\"wetting\" AND all:\"melting\""
+        ],
+        "openalex": [
+          "Sn-Ag-Cu lead-free solder melting wetting intermetallic joint strength thermal",
+          "Stefan phase change melting solidification heat conduction enthalpy method",
+          "pyrophoric metal sparks oxidation impact combustion steel titanium"
+        ],
+        "europepmc": [
+          "\"lead-free solder\" AND \"intermetallic\" AND \"thermal\""
+        ],
+        "osti": [
+          "Stefan phase change melting solidification thermal conductivity",
+          "metal particle combustion ignition spark oxidation"
+        ],
+        "ntrs": [
+          "thermal ablation phase change melting heat transfer"
+        ]
+      }
+    },
+    {
+      "id": "M10",
+      "key": "manufacturing_cnc_laser_machining",
+      "tier": 1,
+      "title": "5-Axis CNC Milling, Metal Cutting & Laser Processing",
+      "queries": {
+        "arxiv": [
+          "all:\"laser\" AND all:\"ablation\" AND all:\"metal\" AND all:\"thermal\"",
+          "all:\"milling\" AND all:\"cutting force\" AND all:\"chip formation\""
+        ],
+        "openalex": [
+          "five-axis CNC milling cutting force chip formation Oxley Johnson Cook",
+          "laser metal cutting keyhole welding ablation heat transfer absorption",
+          "metal machining tool wear flank crater Usui temperature"
+        ],
+        "europepmc": [
+          "\"laser ablation\" AND \"metal\" AND \"thermal\" AND \"melting\""
+        ],
+        "osti": [
+          "laser keyhole melting metal absorption simulation",
+          "metal cutting chip formation finite element"
+        ],
+        "ntrs": [
+          "laser welding ablation thermal modeling metal"
+        ]
+      }
+    },
+    {
+      "id": "M11",
+      "key": "fluid_dynamics_fsi_multiphase_acoustics",
+      "tier": 1,
+      "title": "Blast Waves, Multiphase FSI, Granular Flow & Vibro-Acoustics",
+      "queries": {
+        "arxiv": [
+          "all:\"blast wave\" AND all:\"fluid-structure interaction\"",
+          "all:\"granular\" AND all:\"collapse\" AND all:\"MPM\""
+        ],
+        "openalex": [
+          "blast wave fluid structure interaction concrete steel response",
+          "modal sound synthesis brittle fracture impact acoustics physics"
+        ],
+        "europepmc": [],
+        "osti": [
+          "blast wave fluid structure interaction shock",
+          "granular flow continuum model debris"
+        ],
+        "ntrs": [
+          "fluid structure interaction compressible shock acoustics"
+        ]
+      }
+    },
+    {
+      "id": "M12",
+      "key": "electromagnetism_optics_plasma_crt",
+      "tier": 2,
+      "title": "Electromagnetism, Magnetism, Electron Beams, Plasma & CRT Physics",
+      "queries": {
+        "arxiv": [
+          "all:\"FDTD\" AND all:\"Maxwell\" AND all:\"dispersive\"",
+          "all:\"particle-in-cell\" AND all:\"electron beam\" AND all:\"deflection\""
+        ],
+        "openalex": [
+          "Jiles Atherton ferromagnetic hysteresis eddy current Joule heating FEM",
+          "cathode ray tube electron gun thermionic emission magnetic deflection phosphor",
+          "dielectric breakdown electrical arc plasma discharge modeling"
+        ],
+        "europepmc": [],
+        "osti": [
+          "particle-in-cell electron beam thermionic emission",
+          "eddy current Joule heating ferromagnetic hysteresis"
+        ],
+        "ntrs": [
+          "electron beam thermionic cathode magnetic deflection phosphor"
+        ]
+      }
+    },
+    {
+      "id": "M13",
+      "key": "chemistry_corrosion_electrochemistry_reactions",
+      "tier": 2,
+      "title": "Chemistry, Corrosion, Electrochemistry & Reactive Force Fields",
+      "queries": {
+        "arxiv": [
+          "all:\"ReaxFF\" AND (all:\"oxidation\" OR all:\"corrosion\" OR all:\"combustion\")"
+        ],
+        "openalex": [
+          "ReaxFF reactive force field metal oxidation corrosion combustion",
+          "galvanic corrosion steel electrochemical kinetics phase field"
+        ],
+        "europepmc": [
+          "\"ReaxFF\" AND \"oxidation\" AND \"molecular dynamics\""
+        ],
+        "osti": [
+          "ReaxFF reactive force field oxidation corrosion",
+          "electrochemical corrosion phase field steel"
+        ],
+        "ntrs": [
+          "corrosion oxidation kinetics aerospace alloy"
+        ]
+      }
+    },
+    {
+      "id": "M14",
+      "key": "microstructure_crystal_plasticity_md",
+      "tier": 2,
+      "title": "Crystal Plasticity (CPFEM), Dislocations & Molecular Dynamics",
+      "queries": {
+        "arxiv": [
+          "all:\"crystal plasticity\" AND all:\"finite element\" AND all:\"polycrystal\"",
+          "all:\"embedded atom method\" AND all:\"fracture\" AND all:\"molecular dynamics\""
+        ],
+        "openalex": [
+          "crystal plasticity finite element method CPFEM polycrystal slip systems",
+          "embedded atom method EAM molecular dynamics metal dislocation fracture"
+        ],
+        "europepmc": [],
+        "osti": [
+          "LAMMPS embedded atom method dislocation plasticity",
+          "crystal plasticity finite element polycrystal"
+        ],
+        "ntrs": [
+          "crystal plasticity polycrystal fatigue microstructure"
+        ]
+      }
+    },
+    {
+      "id": "M15",
+      "key": "quantum_mechanics_dft_solid_state",
+      "tier": 2,
+      "title": "Quantum Mechanics, Density Functional Theory (DFT) & Solid-State Physics",
+      "queries": {
+        "arxiv": [
+          "all:\"density functional theory\" AND all:\"elastic constants\" AND all:\"alloys\"",
+          "all:\"ab initio\" AND all:\"phonons\" AND all:\"thermal conductivity\""
+        ],
+        "openalex": [
+          "density functional theory elastic tensor high-throughput Materials Project",
+          "ab initio DFT phonon thermal conductivity electronic band structure"
+        ],
+        "europepmc": [],
+        "osti": [
+          "density functional theory elastic constants Materials Project",
+          "Kohn-Sham DFT pseudopotential solid state physics"
+        ],
+        "ntrs": [
+          "density functional theory elastic properties alloy"
+        ]
+      }
+    },
+    {
+      "id": "M16",
+      "key": "open_databases_standards_validation_benchmarks",
+      "tier": 1,
+      "title": "Open Material Databases, Engineering Standards & Experimental Benchmarks",
+      "queries": {
+        "arxiv": [
+          "all:\"Materials Project\" AND all:\"elastic\" AND all:\"database\"",
+          "all:\"OpenKIM\" AND all:\"interatomic potentials\""
+        ],
+        "openalex": [
+          "Materials Project elastic properties dataset open materials database",
+          "OpenKIM repository interatomic potentials molecular simulation",
+          "Taylor impact test benchmark Johnson Cook validation steel copper"
+        ],
+        "europepmc": [
+          "\"Materials Project\" AND \"database\" AND \"materials\""
+        ],
+        "osti": [
+          "Materials Project elastic tensor open database",
+          "Taylor anvil impact test validation benchmark"
+        ],
+        "ntrs": [
+          "material property database aerospace metals composites benchmark"
+        ]
+      }
+    }
+  ]
+}

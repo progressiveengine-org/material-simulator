@@ -1,0 +1,18 @@
+{
+  "locale": "en",
+  "app.title": "Material Simulator",
+  "app.subtitle": "Multiphysics & Materials Behavior Engine on Progressive Engine",
+  "mode.realtime": "Real-Time Mode (Interactive)",
+  "mode.precision": "High-Precision Mode (Target Tolerance)",
+  "showcase.architecture": "Architecture & Progressive Collapse",
+  "showcase.ballistics": "Armor & Ballistics Lab",
+  "showcase.automotive": "Automotive Drivetrain & Wear",
+  "showcase.fracture": "Brittle, Soft & Fibrous Materials",
+  "showcase.manufacturing": "5-Axis CNC, Laser & Soldering",
+  "showcase.multiphysics_crt": "Electromagnetism & Working CRT TV",
+  "showcase.quantum": "Multiscale Atomistic & Quantum Bridge",
+  "ui.safety_factor": "Safety Factor",
+  "ui.stress_mpa": "Stress (MPa)",
+  "ui.temperature_k": "Temperature (K)",
+  "ui.damage": "Damage Index"
+}

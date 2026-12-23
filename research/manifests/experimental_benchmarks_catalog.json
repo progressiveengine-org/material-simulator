@@ -1,0 +1,114 @@
+{
+  "schema_version": "1.0.0",
+  "description": "Quantitative experimental and real-world physical validation benchmarks across all Material Simulator showcases. Used to validate both Real-Time Mode approximations and High-Precision Offline Mode convergence.",
+  "benchmarks": [
+    {
+      "id": "BENCH-M04-01",
+      "domain_id": "M04",
+      "showcase": "architecture",
+      "title": "Unreinforced Clay Brick Masonry Wall In-Plane Shear & Progressive Collapse",
+      "measurable_targets": [
+        "initial mortar cracking load (kN)",
+        "diagonal shear crack angle (deg)",
+        "post-peak softening curve and sequential collapse sequence"
+      ],
+      "reference_standard": "EN 1996-1-1 / Vermeltfoort-Raijmakers ETH/TU Eindhoven shear wall benchmark"
+    },
+    {
+      "id": "BENCH-M04-02",
+      "domain_id": "M04",
+      "showcase": "architecture",
+      "title": "Heavy Axle Rolling Load on Viscoelastic-Viscoplastic Asphalt Pavement",
+      "measurable_targets": [
+        "surface vertical deflection basin (mm)",
+        "permanent rut depth vs axle passes",
+        "bottom-up fatigue cracking initiation cycles"
+      ],
+      "reference_standard": "FHWA Accelerated Loading Facility (ALF) / AASHTO MEPDG"
+    },
+    {
+      "id": "BENCH-M05-01",
+      "domain_id": "M05",
+      "showcase": "ballistics",
+      "title": "Taylor Anvil Impact Test (OFHC Copper & AISI 4340 Steel)",
+      "measurable_targets": [
+        "final deformed cylinder length L_f / L_0",
+        "mushroomed foot diameter D_f / D_0",
+        "plastic strain contour & adiabatic temperature rise"
+      ],
+      "reference_standard": "Johnson & Cook (1985) / Wilkins & Guinan (1973)"
+    },
+    {
+      "id": "BENCH-M05-02",
+      "domain_id": "M05",
+      "showcase": "ballistics",
+      "title": "Oblique RHA Steel & Ceramic/Composite Armor Perforation (V50 & Spall Cone)",
+      "measurable_targets": [
+        "ballistic limit velocity V50 (m/s) vs obliquity (0-60 deg)",
+        "residual projectile velocity & mass loss",
+        "behind-armor spall cone angle & fragment velocity distribution"
+      ],
+      "reference_standard": "Borvik et al. Weldox/RHA perforation series & Anderson-Walker ceramic dwell benchmarks"
+    },
+    {
+      "id": "BENCH-M06-01",
+      "domain_id": "M06",
+      "showcase": "automotive",
+      "title": "Automotive Differential & Helical Gear Tooth Hertz Contact, Wear & Root Fatigue",
+      "measurable_targets": [
+        "maximum Hertzian contact pressure p_H (MPa)",
+        "tooth root bending stress sigma_F (MPa)",
+        "flash contact temperature rise (K) and Archard wear depth per 1e6 cycles"
+      ],
+      "reference_standard": "ISO 6336-2 / ISO 6336-3 / AGMA 2001-D04"
+    },
+    {
+      "id": "BENCH-M07-01",
+      "domain_id": "M07",
+      "showcase": "fracture",
+      "title": "Dynamic Crack Branching in Annealed & Tempered Soda-Lime Glass Plates",
+      "measurable_targets": [
+        "terminal crack propagation speed (~1450-1580 m/s, ~0.45 c_R)",
+        "branching angle (25-35 deg)",
+        "fragment size distribution vs residual surface tempering stress"
+      ],
+      "reference_standard": "Kalthoff-Winkler / Bobaru & Zhang dynamic glass branching benchmarks"
+    },
+    {
+      "id": "BENCH-M10-01",
+      "domain_id": "M10",
+      "showcase": "manufacturing",
+      "title": "Orthogonal & 5-Axis End-Milling Cutting Forces, Chip Morphology & Tool Temperature",
+      "measurable_targets": [
+        "cutting and thrust force components F_c, F_t (N)",
+        "shear plane angle & serrated chip pitch (Ti-6Al-4V / AISI 1045)",
+        "peak tool-chip interface temperature (K)"
+      ],
+      "reference_standard": "Altintas / Oxley orthogonal cutting & CIRP machining benchmarks"
+    },
+    {
+      "id": "BENCH-M12-01",
+      "domain_id": "M12",
+      "showcase": "multiphysics_crt",
+      "title": "End-to-End Working Cathode-Ray Tube (CRT) Television Multiphysics Benchmark",
+      "measurable_targets": [
+        "Richardson-Dushman cathode thermionic beam current vs heater temperature",
+        "electrostatic lens spot focus diameter at phosphor screen (mm)",
+        "magnetic deflection yoke beam sweep linearity & landing accuracy across shadow mask",
+        "vacuum glass envelope static atmospheric stress & safety factor"
+      ],
+      "reference_standard": "First-principles Maxwell + Lorentz PIC + vacuum elasticity + P22 phosphor emission"
+    },
+    {
+      "id": "BENCH-M15-01",
+      "domain_id": "M15",
+      "showcase": "quantum",
+      "title": "Ab-Initio DFT Elastic Tensor Upscaling to Macroscopic Continuum Constants",
+      "measurable_targets": [
+        "single-crystal C11, C12, C44 (GPa) for Fe, Al, Cu, Si, SiC",
+        "Voigt-Reuss-Hill polycrystalline bulk/shear modulus error vs experimental NIST values (< 5%)"
+      ],
+      "reference_standard": "Materials Project (de Jong et al. 2015) & OpenKIM verification benchmarks"
+    }
+  ]
+}
