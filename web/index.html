@@ -29,6 +29,8 @@
     <button class="tab active" data-tab="masonry" data-i18n="showcase.architecture">Architecture &amp; Progressive Collapse</button>
     <button class="tab" data-tab="press" data-i18n="showcase.press_machines">Hydraulic Press &amp; Fracture Lab</button>
     <button class="tab" data-tab="bending" data-i18n="showcase.bending">Bending, Balcony Slab &amp; Crack Forecast</button>
+    <button class="tab" data-tab="ballistics" data-i18n="showcase.ballistics">Armor &amp; Ballistics Lab</button>
+    <button class="tab" data-tab="drivetrain" data-i18n="showcase.automotive">Automotive Drivetrain &amp; Wear</button>
   </nav>
 
   <main class="workspace">
@@ -101,6 +103,60 @@
         <label class="field">
           <span><span data-i18n="ui.surface_load_kpa">Surface Load (kPa)</span>: <strong id="val-surf-load">4.0</strong></span>
           <input id="inp-surf-load" type="range" min="0" max="20" step="0.5" value="4.0" />
+        </label>
+      </div>
+
+      <!-- Ballistics & Armor controls -->
+      <div id="panel-ballistics" class="control-panel hidden">
+        <label class="field">
+          <span data-i18n="ui.projectile">Projectile</span>
+          <select id="inp-proj">
+            <option value="120mm_apfsds_wha">120mm APFSDS Long Rod (WHA, 1680 m/s)</option>
+            <option value="120mm_heat_mp">120mm HEAT Shaped Charge (Cu Jet)</option>
+            <option value="30x173_apds">30mm APDS-T (WHA, 1385 m/s)</option>
+            <option value="127x99_m2_ap">12.7x99mm (.50 BMG) M2 AP</option>
+            <option value="762x51_m993_ap">7.62x51mm M993 AP (WC Core)</option>
+            <option value="9x19_fmj">9x19mm Parabellum FMJ</option>
+            <option value="155mm_he_m107">155mm M107 HE Fragmentation</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.armor_preset">Armor Stack</span>
+          <select id="inp-armor">
+            <option value="tank_rha_400">400 mm RHA Tank Plate</option>
+            <option value="tank_chobham_era">Composite Ceramic + ERA + 350 mm RHA</option>
+            <option value="apc_rha_45">45 mm RHA Light Armor</option>
+            <option value="body_lvl4">Level IV Body Armor (10 mm SiC + 12 mm UHMWPE)</option>
+            <option value="body_soft">Soft Kevlar Vest (14 mm Aramid)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.range_m">Target Range (m)</span>: <strong id="val-range">1000</strong></span>
+          <input id="inp-range" type="range" min="10" max="3000" step="10" value="1000" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.obliquity_deg">Impact Obliquity (deg)</span>: <strong id="val-obliq">30</strong></span>
+          <input id="inp-obliq" type="range" min="0" max="80" step="1" value="30" />
+        </label>
+      </div>
+
+      <!-- Automotive Differential / Gear Wear controls -->
+      <div id="panel-drivetrain" class="control-panel hidden">
+        <label class="field">
+          <span><span data-i18n="ui.torque_nm">Differential Input Torque (N*m)</span>: <strong id="val-torque">450</strong></span>
+          <input id="inp-torque" type="range" min="50" max="3000" step="25" value="450" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.rpm">Pinion Speed (RPM)</span>: <strong id="val-rpm">2500</strong></span>
+          <input id="inp-rpm" type="range" min="200" max="7000" step="100" value="2500" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.friction_mu">Tooth Friction Coefficient</span>: <strong id="val-fric">0.06</strong></span>
+          <input id="inp-fric" type="range" min="0.02" max="0.35" step="0.01" value="0.06" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.module_mm">Gear Module (mm)</span>: <strong id="val-mod">4.0</strong></span>
+          <input id="inp-mod" type="range" min="2.0" max="8.0" step="0.5" value="4.0" />
         </label>
       </div>
 

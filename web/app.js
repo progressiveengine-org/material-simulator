@@ -510,6 +510,273 @@
     ], crackRisk >= 1.0 ? "danger" : (crackRisk >= 0.65 ? "warn" : "safe"));
   }
 
+  // --- Ballistics & Armor Lab (1-to-1 mirror of ballistics_armor_solver.cpp) ---
+  const PROJECTILES = {
+    "9x19_fmj":        { type: "fmj",    d: 0.009,  L: 0.015, m: 0.0080, rho: 11340, v0: 360,  cd: 0.28, he: 0 },
+    "762x51_m993_ap":  { type: "ap",     d: 0.0056, L: 0.026, m: 0.0082, rho: 15200, v0: 910,  cd: 0.24, he: 0 },
+    "127x99_m2_ap":    { type: "ap",     d: 0.0108, L: 0.048, m: 0.0459, rho: 7850,  v0: 890,  cd: 0.23, he: 0 },
+    "30x173_apds":     { type: "apfsds", d: 0.016,  L: 0.095, m: 0.230,  rho: 17600, v0: 1385, cd: 0.19, he: 0 },
+    "120mm_apfsds_wha":{ type: "apfsds", d: 0.024,  L: 0.672, m: 4.60,   rho: 17600, v0: 1680, cd: 0.14, he: 0 },
+    "120mm_heat_mp":   { type: "heat",   d: 0.105,  L: 0.420, m: 13.5,   rho: 8930,  v0: 1140, cd: 0.30, he: 1.8 },
+    "155mm_he_m107":   { type: "he",     d: 0.155,  L: 0.605, m: 43.2,   rho: 7850,  v0: 827,  cd: 0.27, he: 6.86 },
+  };
+
+  const ARMOR_PRESETS = {
+    tank_rha_400: [
+      { name: "RHA Steel", t: 0.40, rho: 7850, s: 950e6, color: "#4e5d6c" },
+    ],
+    tank_chobham_era: [
+      { name: "ERA Tile", t: 0.05, rho: 4200, s: 600e6, era: true, eff: 0.65, color: "#9e6a03" },
+      { name: "SiC Ceramic", t: 0.06, rho: 3160, s: 3900e6, ceramic: true, color: "#388bfd" },
+      { name: "RHA Hull", t: 0.35, rho: 7850, s: 950e6, color: "#4e5d6c" },
+    ],
+    apc_rha_45: [
+      { name: "RHA 45mm", t: 0.045, rho: 7850, s: 950e6, color: "#4e5d6c" },
+    ],
+    body_lvl4: [
+      { name: "SiC Plate", t: 0.010, rho: 3160, s: 3900e6, ceramic: true, color: "#388bfd" },
+      { name: "UHMWPE", t: 0.012, rho: 970, s: 2600e6, color: "#2ea043" },
+    ],
+    body_soft: [
+      { name: "Kevlar", t: 0.014, rho: 1440, s: 2900e6, color: "#d29922" },
+    ],
+  };
+
+  let balAnim = 0;
+
+  function evalBallisticsWeb() {
+    const p = PROJECTILES[document.getElementById("inp-proj").value];
+    const stack = ARMOR_PRESETS[document.getElementById("inp-armor").value];
+    const rangeM = parseFloat(document.getElementById("inp-range").value);
+    const obliq = parseFloat(document.getElementById("inp-obliq").value);
+    const cosT = Math.max(0.12, Math.cos(obliq * Math.PI / 180));
+
+    // Exterior drag integration
+    const area = 0.25 * Math.PI * p.d * p.d;
+    const dt = highPrecision ? 0.001 : 0.004;
+    let x = 0, vx = p.v0, vy = 0, tm = 0;
+    while (x < rangeM && tm < 25 && vx > 15) {
+      const v = Math.hypot(vx, vy);
+      const M = v / 340.29;
+      const mult = M < 0.75 ? 1 : (M < 1.15 ? 1 + 1.35 * Math.sin(0.5 * Math.PI * (M - 0.75) / 0.4) : 1.25 + 1.1 / Math.sqrt(M));
+      const aDrag = (0.5 * 1.225 * v * v * p.cd * mult * area) / p.m;
+      vx -= aDrag * (vx / v) * dt;
+      vy -= (G + aDrag * (vy / v)) * dt;
+      x += vx * dt;
+      tm += dt;
+    }
+    const vImp = Math.hypot(vx, vy);
+    const ke = 0.5 * p.m * vImp * vImp;
+
+    let los = 0, rhaEq = 0, eraMult = 1.0, hasCer = false;
+    for (const ly of stack) {
+      const l = ly.t / cosT;
+      los += l;
+      if (ly.era) {
+        if (p.type === "heat") eraMult *= (1 - ly.eff);
+        else if (p.type === "apfsds") eraMult *= (1 - 0.35 * ly.eff);
+        rhaEq += 0.15 * l;
+        continue;
+      }
+      let me = Math.sqrt(ly.rho / 7850) * Math.sqrt(ly.s / 950e6);
+      if (ly.ceramic) { hasCer = true; me *= (p.type === "apfsds" ? 1.35 : 1.85); }
+      rhaEq += l * me;
+    }
+
+    const critRico = p.type === "apfsds" ? 78 : (p.type === "heat" ? 80 : (p.type === "ap" ? 72 : 65));
+    const rico = obliq >= critRico && p.type !== "he";
+    let penM = 0, v50 = 9999;
+    if (!rico) {
+      if (p.type === "apfsds") {
+        const ld = Math.max(4, p.L / p.d);
+        const ldF = 1 / Math.tanh(0.283 + 0.0656 * ld);
+        const cTerm = 9.2e5 * (17600 / Math.max(4000, p.rho));
+        const coeff = 0.994 * ldF * Math.sqrt(p.rho / 7850) * eraMult;
+        penM = p.L * coeff * Math.exp(-cTerm / (vImp * vImp));
+        const tr = rhaEq / Math.max(1e-5, p.L * coeff);
+        v50 = (tr > 0 && tr < 0.99) ? Math.sqrt(-cTerm / Math.log(tr)) : vImp * 3;
+      } else if (p.type === "heat") {
+        penM = 5.5 * p.d * eraMult;
+        v50 = 0;
+      } else if (p.type === "he") {
+        penM = 0.035 * Math.cbrt(Math.max(0.01, p.he));
+        v50 = 1500;
+      } else {
+        const bonus = p.type === "ap" ? 1.45 : 0.62;
+        penM = bonus * 0.0022 * Math.pow(ke, 0.72) / Math.pow(p.d * 1000, 1.08) * 1e-3;
+        v50 = penM > 1e-6 ? vImp * Math.pow(rhaEq / penM, 1 / 1.44) : 0;
+      }
+    }
+    const perf = !rico && penM > rhaEq;
+    const vRes = perf ? (p.type === "heat" ? 4500 * Math.sqrt(Math.max(0, 1 - rhaEq / Math.max(1e-5, penM))) : 0.92 * Math.sqrt(Math.max(0, vImp * vImp - v50 * v50))) : 0;
+    const frags = p.type === "he" ? Math.round((p.m - p.he) / 0.012) : (perf ? Math.round(Math.min(260, 12 + 1800 * los)) : 0);
+    return { p, stack, obliq, vImp, ke, los, rhaEq, penM, v50, vRes, rico, perf, hasCer, frags };
+  }
+
+  function renderBallistics() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (running) balAnim = (balAnim + 0.014) % 1.0;
+    const res = evalBallisticsWeb();
+    const cx = 470, cy = 280;
+    const rad = res.obliq * Math.PI / 180;
+
+    // Draw sloped multi-layer armor stack
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rad);
+    const totalVisW = 130;
+    const sumT = res.stack.reduce((s, l) => s + l.t, 0);
+    let xOff = -totalVisW / 2;
+    for (const ly of res.stack) {
+      const lw = Math.max(16, (ly.t / Math.max(1e-4, sumT)) * totalVisW);
+      ctx.fillStyle = ly.color;
+      ctx.fillRect(xOff, -170, lw - 2, 340);
+      ctx.strokeStyle = "#0d1117";
+      ctx.strokeRect(xOff, -170, lw - 2, 340);
+      xOff += lw;
+    }
+    ctx.restore();
+
+    // Draw incoming projectile trajectory & terminal outcome
+    const impactX = cx - 45;
+    if (balAnim < 0.45) {
+      const u = balAnim / 0.45;
+      const px = 60 + u * (impactX - 60);
+      ctx.strokeStyle = "#f0883e";
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(px - 44, cy); ctx.lineTo(px, cy); ctx.stroke();
+    } else {
+      const u = (balAnim - 0.45) / 0.55;
+      // Impact flash & sparks
+      ctx.fillStyle = `rgba(255, 190, 60, ${Math.max(0, 1 - u * 1.4)})`;
+      ctx.beginPath(); ctx.arc(impactX, cy, 12 + u * 35, 0, Math.PI * 2); ctx.fill();
+
+      if (res.rico) {
+        const rx = impactX + Math.cos(-2 * rad) * u * 260;
+        const ry = cy - Math.abs(Math.sin(rad)) * u * 260 - 40 * u;
+        ctx.strokeStyle = "#e3b341";
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(impactX, cy); ctx.lineTo(rx, ry); ctx.stroke();
+      } else if (res.perf) {
+        // Perforation jet + behind-armor spall cone & fragments
+        const exitX = cx + 65;
+        ctx.strokeStyle = "#ff7b72";
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(impactX, cy); ctx.lineTo(exitX + u * 260, cy); ctx.stroke();
+        for (let k = -6; k <= 6; k++) {
+          const ang = k * 0.065;
+          const dist = u * (210 + (Math.abs(k) % 3) * 35);
+          ctx.fillStyle = k % 2 === 0 ? "#ff7b72" : "#ffa657";
+          ctx.fillRect(exitX + Math.cos(ang) * dist, cy + Math.sin(ang) * dist, 4, 4);
+        }
+      } else {
+        // Stopped / ceramic dwell radial shatter cloud backward
+        for (let k = -5; k <= 5; k++) {
+          const ang = Math.PI + k * 0.16;
+          const dist = u * 110;
+          ctx.fillStyle = res.hasCer ? "#79c0ff" : "#ffa657";
+          ctx.fillRect(impactX + Math.cos(ang) * dist, cy + Math.sin(ang) * dist, 4, 4);
+        }
+      }
+    }
+
+    const stKind = res.perf ? "danger" : (res.rico ? "warn" : "safe");
+    const stText = res.perf
+      ? t("ui.status_perforated", "ARMOR PERFORATED — SPALL CONE ACTIVE")
+      : (res.rico ? t("ui.status_ricochet", "RICOCHET AT OBLIQUE ANGLE") : t("ui.status_stopped", "PROJECTILE STOPPED / DEFEATED"));
+
+    updateTelemetry([
+      ["Impact Vel (m/s)", res.vImp.toFixed(0)],
+      ["Penetration / LOS (mm)", `${(res.penM * 1000).toFixed(0)} / ${(res.rhaEq * 1000).toFixed(0)}`],
+      ["Residual Vel (m/s)", res.vRes.toFixed(0)],
+      ["Spall / Mott Frags", `${res.frags}`],
+    ], stKind, stText);
+  }
+
+  // --- Automotive Differential / Gear Wear Lab (1-to-1 mirror of drivetrain_gear_solver.cpp) ---
+  let gearAngle = 0;
+
+  function renderDrivetrain() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const mat = MATERIALS.steel_4340_drivetrain;
+    const T = parseFloat(document.getElementById("inp-torque").value);
+    const rpm = parseFloat(document.getElementById("inp-rpm").value);
+    const mu = parseFloat(document.getElementById("inp-fric").value);
+    const mN = parseFloat(document.getElementById("inp-mod").value) * 1e-3;
+
+    const z1 = 17, z2 = 41, u = z2 / z1, b = 0.032;
+    const alpha = 20 * Math.PI / 180, beta = 15 * Math.PI / 180;
+    const d1 = (mN / Math.cos(beta)) * z1;
+    const r1 = 0.5 * d1;
+    const ft = (T / r1) * 1.25;
+    const vPitch = (rpm * 2 * Math.PI / 60) * r1;
+    const eStar = mat.E / (2 * (1 - mat.nu * mat.nu));
+    const rho1 = r1 * Math.sin(alpha) / Math.cos(beta);
+    const rEq = (rho1 * rho1 * u) / (rho1 * (1 + u));
+    const fn = ft / (Math.cos(alpha) * Math.cos(beta));
+    const wn = fn / b;
+    const aH = Math.sqrt((4 * wn * rEq) / (Math.PI * eStar));
+    const pH = (2 * wn) / (Math.PI * aH);
+    const sigmaF = (ft / (b * mN)) * (2.15 + 14 / z1) * (1 - 15 / 120);
+    const bM = Math.sqrt(44.5 * mat.rho * mat.cp);
+    const flashDT = (0.78 * mu * wn * 0.25 * vPitch) / (bM * Math.sqrt(Math.max(1e-9, 2 * aH * Math.max(0.05, vPitch * Math.sin(alpha)))));
+    const peakTempK = 353.15 + flashDT;
+    const wearUm = ((1.5e-5 * fn * 0.15 * mN * 1e6) / 3.5e9) / (b * 2.2 * mN) * 1e6;
+    const sfBend = mat.sy / Math.max(1, sigmaF);
+    const scuff = peakTempK > 473.15;
+    const rootFail = sfBend < 1.0;
+
+    if (running) gearAngle += (rpm / 60) * 0.012;
+
+    const drawGear = (cx, cy, radPx, teeth, ang, color) => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      for (let i = 0; i < teeth * 2; i++) {
+        const a = (i / (teeth * 2)) * Math.PI * 2;
+        const r = i % 2 === 0 ? radPx + 10 : radPx - 6;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#8b949e";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = "#0d1117";
+      ctx.beginPath(); ctx.arc(0, 0, radPx * 0.28, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    };
+
+    const r1Px = 88, r2Px = 178;
+    const gx1 = 300, gx2 = gx1 + r1Px + r2Px + 2, gy = 280;
+    drawGear(gx1, gy, r1Px, 17, gearAngle, rootFail ? "#8e2a2a" : "#30363d");
+    drawGear(gx2, gy, r2Px, 34, -gearAngle * 0.5 + 0.09, "#21262d");
+
+    // Glowing Hertzian mesh contact & Blok flash-temperature zone
+    const meshX = gx1 + r1Px + 1;
+    const hotFrac = Math.min(1, flashDT / 160);
+    const grad = ctx.createRadialGradient(meshX, gy, 3, meshX, gy, 34 + hotFrac * 24);
+    grad.addColorStop(0, `rgba(255, ${Math.round(230 - 180 * hotFrac)}, 60, 0.95)`);
+    grad.addColorStop(1, "rgba(255, 80, 30, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(meshX, gy, 34 + hotFrac * 24, 0, Math.PI * 2); ctx.fill();
+
+    const stKind = (scuff || rootFail) ? "danger" : (sfBend < 1.5 ? "warn" : "safe");
+    const stTxt = (scuff || rootFail)
+      ? t("ui.status_gear_fail", "SCUFFING OR TOOTH ROOT FRACTURE RISK")
+      : t("ui.status_safe", "INTACT / SAFE");
+
+    updateTelemetry([
+      ["Hertz p_H (MPa)", (pH * 1e-6).toFixed(0)],
+      ["Root Bending (MPa)", (sigmaF * 1e-6).toFixed(0)],
+      [t("ui.temperature_k", "Temperature (K)"), `${peakTempK.toFixed(1)} K`],
+      ["Wear / 1M cyc (um)", wearUm.toFixed(1)],
+    ], stKind, stTxt);
+  }
+
   function updateTelemetry(pairs, statusKind, customText) {
     telemetryEl.innerHTML = pairs.map(([k, v]) =>
       `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`
@@ -555,6 +822,8 @@
       document.getElementById("panel-masonry").classList.toggle("hidden", activeTab !== "masonry");
       document.getElementById("panel-press").classList.toggle("hidden", activeTab !== "press");
       document.getElementById("panel-bending").classList.toggle("hidden", activeTab !== "bending");
+      document.getElementById("panel-ballistics").classList.toggle("hidden", activeTab !== "ballistics");
+      document.getElementById("panel-drivetrain").classList.toggle("hidden", activeTab !== "drivetrain");
       document.getElementById("canvas-hint").classList.toggle("hidden", activeTab !== "masonry");
     });
   });
@@ -589,6 +858,12 @@
   bindVal("inp-span", "val-span", 2);
   bindVal("inp-thick", "val-thick", 0);
   bindVal("inp-surf-load", "val-surf-load", 1);
+  bindVal("inp-range", "val-range", 0);
+  bindVal("inp-obliq", "val-obliq", 0);
+  bindVal("inp-torque", "val-torque", 0);
+  bindVal("inp-rpm", "val-rpm", 0);
+  bindVal("inp-fric", "val-fric", 2);
+  bindVal("inp-mod", "val-mod", 1);
 
   // Detect browser locale automatically
   const langs = navigator.languages || [navigator.language || "en"];
@@ -605,7 +880,9 @@
     }
     if (activeTab === "masonry") renderMasonry();
     else if (activeTab === "press") renderPress();
-    else renderBending();
+    else if (activeTab === "bending") renderBending();
+    else if (activeTab === "ballistics") renderBallistics();
+    else renderDrivetrain();
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);

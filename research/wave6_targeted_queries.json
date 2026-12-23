@@ -1,0 +1,146 @@
+{
+  "schema_version": "1.0.0",
+  "wave": "wave06_solvers_ceramics_thermal_fsi_chem_cpfem",
+  "description": "Targeted Wave 6 balancing under-represented domains: M03 (XPBD/MPM/DEM/IPC/GPU solvers), M07 (glass/ceramics/CFRP/Kevlar laminates), M09 (Stefan melting, soldering, thermal shock, sparks), M11 (blast FSI, granular collapse, modal acoustics), M13 (corrosion, electrochemistry, polymer aging, ReaxFF), and M14 (CPFEM, dislocation dynamics, EAM/MEAM MD).",
+  "domains": [
+    {
+      "id": "M03",
+      "key": "xpbd_mpm_dem_ipc_gpu_solvers",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"incremental potential contact\" OR (all:\"position based dynamics\" AND all:\"elastic\")",
+          "all:\"material point method\" AND (all:\"GPU\" OR all:\"fracture\" OR all:\"MLS-MPM\")",
+          "all:\"discrete element method\" AND (all:\"GPU\" OR all:\"bonded\" OR all:\"fracture\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"material point method\" AND \"fracture\" AND \"large deformation\""
+        ],
+        "osti": [
+          "material point method fracture impact simulation GPU",
+          "discrete element method bonded particle rock concrete fracture"
+        ],
+        "ntrs": [
+          "material point method finite element explicit impact solver"
+        ]
+      }
+    },
+    {
+      "id": "M07",
+      "key": "glass_ceramics_cfrp_kevlar_delamination",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"boron carbide\" OR all:\"silicon carbide\" AND (all:\"fracture\" OR all:\"ballistic\" OR all:\"Hugoniot\")",
+          "all:\"glass\" AND (all:\"crack branching\" OR all:\"fracture toughness\" OR all:\"dynamic fracture\")",
+          "all:\"composite laminate\" AND (all:\"delamination\" OR all:\"Hashin\" OR all:\"impact\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"boron carbide\" AND \"silicon carbide\" AND \"hardness\" AND \"fracture toughness\"",
+          "\"carbon fiber\" AND \"delamination\" AND \"impact\" AND \"Hashin\""
+        ],
+        "osti": [
+          "boron carbide silicon carbide alumina ceramic strength fracture",
+          "carbon fiber epoxy composite delamination impact failure"
+        ],
+        "ntrs": [
+          "composite laminate impact delamination Hashin cohesive zone"
+        ]
+      }
+    },
+    {
+      "id": "M09",
+      "key": "stefan_melting_soldering_thermal_shock_combustion",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"melting\" AND all:\"solidification\" AND (all:\"enthalpy\" OR all:\"Stefan\" OR all:\"phase change\")",
+          "all:\"thermal shock\" AND (all:\"ceramic\" OR all:\"glass\" OR all:\"fracture\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"Sn-Ag-Cu\" AND \"intermetallic\" AND \"shear strength\" AND \"solder\"",
+          "\"thermal shock\" AND \"fracture\" AND \"ceramic\" AND \"conductivity\""
+        ],
+        "osti": [
+          "thermal shock fracture ceramic metal heat transfer",
+          "metal combustion ignition aluminum titanium iron oxidation"
+        ],
+        "ntrs": [
+          "thermal shock ablation melting heat conductivity ceramic"
+        ]
+      }
+    },
+    {
+      "id": "M11",
+      "key": "blast_fsi_cavitation_granular_acoustics",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"blast\" AND (all:\"fluid-structure interaction\" OR all:\"shock wave\" AND all:\"plate\")",
+          "all:\"sound synthesis\" AND (all:\"modal\" OR all:\"fracture\" OR all:\"impact\" AND all:\"rigid\")",
+          "all:\"cavitation\" AND (all:\"erosion\" OR all:\"collapse\" AND all:\"shock\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"blast wave\" AND \"shock\" AND \"pressure\" AND \"plate\""
+        ],
+        "osti": [
+          "blast wave fluid structure interaction plate deformation",
+          "granular flow collapse impact continuum model"
+        ],
+        "ntrs": [
+          "blast shock fluid structure interaction acoustic vibration"
+        ]
+      }
+    },
+    {
+      "id": "M13",
+      "key": "corrosion_electrochemistry_oxidation_reaxff",
+      "tier": 2,
+      "queries": {
+        "arxiv": [
+          "all:\"corrosion\" AND (all:\"phase-field\" OR all:\"galvanic\" OR all:\"pitting\") AND all:\"steel\"",
+          "all:\"ReaxFF\" AND (all:\"aluminum\" OR all:\"silicon\" OR all:\"epoxy\" OR all:\"polymer\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"phase-field\" AND \"corrosion\" AND \"pitting\" AND \"steel\"",
+          "\"galvanic corrosion\" AND \"aluminum\" AND \"steel\" AND \"kinetics\""
+        ],
+        "osti": [
+          "phase field pitting corrosion steel electrochemical kinetics",
+          "ReaxFF molecular dynamics oxidation polymer degradation"
+        ],
+        "ntrs": [
+          "galvanic corrosion aluminum steel aerospace kinetics"
+        ]
+      }
+    },
+    {
+      "id": "M14",
+      "key": "cpfem_dislocations_eam_multiscale",
+      "tier": 2,
+      "queries": {
+        "arxiv": [
+          "all:\"crystal plasticity\" AND (all:\"slip\" OR all:\"polycrystal\" OR all:\"CRSS\") AND all:\"steel\"",
+          "all:\"dislocation dynamics\" AND (all:\"yield\" OR all:\"strain hardening\" OR all:\"FCC\")",
+          "all:\"quasicontinuum\" OR (all:\"FE2\" AND all:\"multiscale\" AND all:\"plasticity\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"crystal plasticity\" AND \"finite element\" AND \"yield\" AND \"slip\""
+        ],
+        "osti": [
+          "crystal plasticity finite element polycrystal slip hardening",
+          "discrete dislocation dynamics yield strength FCC BCC"
+        ],
+        "ntrs": [
+          "crystal plasticity polycrystal fatigue microstructure slip"
+        ]
+      }
+    }
+  ]
+}

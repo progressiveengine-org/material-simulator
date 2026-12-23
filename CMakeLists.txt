@@ -29,6 +29,8 @@ add_library(ms_core STATIC
   src/materials/material_registry.cpp
   src/physics/bending_crack_forecast.cpp
   src/physics/progressive_fracture_solver.cpp
+  src/physics/ballistics_armor_solver.cpp
+  src/physics/drivetrain_gear_solver.cpp
   src/wasm/ms_wasm_api.cpp
 )
 target_include_directories(ms_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -47,7 +49,7 @@ endif()
 
 if(MS_TESTS)
   enable_testing()
-  foreach(t material_invariants_test constitutive_models_test progressive_fracture_test)
+  foreach(t material_invariants_test constitutive_models_test progressive_fracture_test ballistics_drivetrain_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE ms_core)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})
