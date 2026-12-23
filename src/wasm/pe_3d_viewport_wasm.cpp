@@ -307,8 +307,7 @@ struct Pe3DViewportApp {
     if (active_scene == 0 && masonry_sim && masonry_pe.wall_group && masonry_pe.camera) {
       fs::Raycaster ray;
       ray.setFromCamera(fs::Vector2(ndc_x, ndc_y), *masonry_pe.camera);
-      std::vector<fs::Intersection> hits;
-      ray.intersectObjects(masonry_pe.wall_group->children, false, hits);
+      const auto hits = ray.intersectObjects(masonry_pe.wall_group->children, false);
       if (!hits.empty()) {
         for (std::size_t i = 0; i < masonry_pe.brick_meshes.size(); ++i) {
           if (masonry_pe.brick_meshes[i].get() == hits.front().object) {
