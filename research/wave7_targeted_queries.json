@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0.0",
+  "wave": "wave07_benchmarks_hpdc_crt_jc_asphalt",
+  "description": "Wave 7 pushing consolidated verified catalog beyond 2,000 records: M16 (validation benchmarks, NIST/AFLOW/OQMD/Taylor anvil), M01 (Johnson-Cook/Steinberg-Guinan/Zerilli-Armstrong/GTN/Ogden tables), M10 (HPDC AlSi9Cu3/A356/H13 thermal fatigue & casting), M12 (CRT thermionic cathodes, magnetic deflection, P22 phosphors, vacuum glass), and M04 (asphalt rutting & piles).",
+  "domains": [
+    {
+      "id": "M16",
+      "key": "validation_benchmarks_databases_taylor_standards",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"Taylor impact\" OR all:\"Taylor anvil\" AND (all:\"copper\" OR all:\"steel\" OR all:\"aluminum\")",
+          "all:\"AFLOW\" OR all:\"OQMD\" AND (all:\"elastic\" OR all:\"bulk modulus\" OR all:\"thermal\")",
+          "all:\"benchmark\" AND all:\"fracture\" AND (all:\"phase-field\" OR all:\"peridynamics\" OR all:\"MPM\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"Materials Project\" AND \"elastic\" AND \"bulk modulus\"",
+          "\"Taylor impact\" AND \"Johnson-Cook\" AND \"strain rate\""
+        ],
+        "osti": [
+          "Taylor impact test benchmark validation copper steel",
+          "AFLOW OQMD Materials Project elastic properties benchmark"
+        ],
+        "ntrs": [
+          "material property benchmark validation tensile fracture aerospace"
+        ]
+      }
+    },
+    {
+      "id": "M01",
+      "key": "constitutive_tables_jc_za_gtn_ogden",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"Zerilli-Armstrong\" OR all:\"Steinberg-Guinan\" AND (all:\"flow stress\" OR all:\"constitutive\")",
+          "all:\"Gurson\" AND all:\"void\" AND (all:\"ductile fracture\" OR all:\"plasticity\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"Gurson\" AND \"ductile fracture\" AND \"void\" AND \"steel\"",
+          "\"Mooney-Rivlin\" AND \"Ogden\" AND \"hyperelastic\" AND \"rubber\""
+        ],
+        "osti": [
+          "Steinberg-Guinan Preston-Tonks-Wallace constitutive parameters metals",
+          "Gurson Tvergaard Needleman ductile damage steel aluminum"
+        ],
+        "ntrs": [
+          "hyperelastic constitutive Ogden Mooney-Rivlin elastomer"
+        ]
+      }
+    },
+    {
+      "id": "M10",
+      "key": "hpdc_mold_die_casting_h13_solidification",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"hot tearing\" OR all:\"hot cracking\" AND (all:\"solidification\" OR all:\"aluminum\" OR all:\"casting\")",
+          "all:\"injection molding\" AND (all:\"filling\" OR all:\"cooling\" OR all:\"viscosity\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"H13\" AND \"die casting\" AND \"thermal fatigue\" AND \"steel\"",
+          "\"A356\" AND \"casting\" AND \"solidification\" AND \"porosity\""
+        ],
+        "osti": [
+          "aluminum alloy solidification hot tearing mushy zone",
+          "H13 tool steel thermal fatigue die casting"
+        ],
+        "ntrs": [
+          "A356 aluminum casting porosity fatigue strength"
+        ]
+      }
+    },
+    {
+      "id": "M12",
+      "key": "crt_cathodoluminescence_lorentz_deflection_em",
+      "tier": 2,
+      "queries": {
+        "arxiv": [
+          "all:\"Boris\" AND all:\"particle-in-cell\" AND (all:\"relativistic\" OR all:\"electron beam\")",
+          "all:\"cathodoluminescence\" AND (all:\"ZnS\" OR all:\"phosphor\" OR all:\"Y2O2S\" OR all:\"electron beam\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"cathodoluminescence\" AND \"phosphor\" AND \"electron beam\""
+        ],
+        "osti": [
+          "relativistic Boris pusher particle-in-cell electron beam",
+          "cathodoluminescence phosphor screen electron beam efficiency"
+        ],
+        "ntrs": [
+          "cathode ray tube phosphor electron beam magnetic deflection"
+        ]
+      }
+    },
+    {
+      "id": "M04",
+      "key": "asphalt_rutting_piles_geotechnical_bearing",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"asphalt\" AND (all:\"fatigue\" OR all:\"cracking\" OR all:\"creep\" OR all:\"modulus\")",
+          "all:\"pile\" AND (all:\"bearing capacity\" OR all:\"settlement\" OR all:\"soil\") AND all:\"finite element\""
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"asphalt\" AND \"dynamic modulus\" AND \"rutting\" AND \"pavement\""
+        ],
+        "osti": [
+          "pile foundation bearing capacity soil finite element",
+          "asphalt binder modulus cracking pavement"
+        ],
+        "ntrs": []
+      }
+    }
+  ]
+}

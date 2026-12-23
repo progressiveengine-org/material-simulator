@@ -12,6 +12,7 @@
   "showcase.bending": "Bending, Balcony Slab & Crack Forecast",
   "showcase.manufacturing": "5-Axis CNC, Vacuum Table, Laser & Soldering",
   "showcase.multiphysics_crt": "Electromagnetism & Working CRT TV",
+  "showcase.hpdc": "HPDC Die Casting & Solidification",
   "showcase.quantum": "Multiscale Atomistic & Quantum Bridge",
   "ui.safety_factor": "Safety Factor",
   "ui.crack_risk": "Crack Initiation Risk",
@@ -45,5 +46,19 @@
   "ui.rpm": "Pinion Speed (RPM)",
   "ui.friction_mu": "Tooth Friction Coefficient",
   "ui.module_mm": "Gear Module (mm)",
-  "ui.status_gear_fail": "SCUFFING OR TOOTH ROOT FRACTURE RISK"
+  "ui.status_gear_fail": "SCUFFING OR TOOTH ROOT FRACTURE RISK",
+  "ui.crt_anode_kv": "Ultor Anode Voltage (kV)",
+  "ui.crt_cathode_k": "Oxide Cathode Temp (K)",
+  "ui.crt_yoke_by": "Horizontal Yoke B_y (mT)",
+  "ui.crt_yoke_bx": "Vertical Yoke B_x (mT)",
+  "ui.crt_auto_raster": "Auto-Raster TV Deflection Sweep",
+  "ui.status_crt_ok": "PHOSPHOR RASTER ACTIVE",
+  "ui.status_crt_clip": "BEAM CLIPPED DEFLECTION FUNNEL",
+  "ui.status_crt_cold": "CATHODE TOO COLD FOR EMISSION",
+  "ui.hpdc_pressure_mpa": "Injection Pressure (MPa)",
+  "ui.hpdc_pour_c": "AlSi9Cu3 Melt Pour Temp (C)",
+  "ui.hpdc_mold_c": "H13 Die Preheat Temp (C)",
+  "ui.hpdc_wall_mm": "Casting Wall Thickness (mm)",
+  "ui.status_hpdc_ok": "SOUND HIGH-PRESSURE DIE CASTING",
+  "ui.status_hpdc_defect": "COLD SHUT OR HOT-TEARING RISK"
 }

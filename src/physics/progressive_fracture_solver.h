@@ -84,6 +84,7 @@ class MasonryWallSimulator {
   /// Advances mechanics and progressive fracture by `dt_s` seconds.
   MasonryStepSummary step(double dt_s);
 
+  [[nodiscard]] const MasonryWallConfig& config() const noexcept { return cfg_; }
   [[nodiscard]] const std::vector<MasonryBrickState>& bricks() const noexcept { return bricks_; }
   [[nodiscard]] const std::vector<MortarBond>& bonds() const noexcept { return bonds_; }
 

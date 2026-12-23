@@ -11,7 +11,9 @@
 #include "materials/material_spec.h"
 #include "physics/ballistics_armor_solver.h"
 #include "physics/bending_crack_forecast.h"
+#include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
+#include "physics/hpdc_solidification_solver.h"
 #include "physics/progressive_fracture_solver.h"
 
 #ifdef __EMSCRIPTEN__
@@ -82,6 +84,53 @@ MS_WASM_EXPORT double ms_eval_gear_hertz_mpa(
   gear.input_rpm = rpm;
   gear.friction_coeff = friction_coeff;
   return ms::evaluateGearPairStressWear(*mat, *wf, gear).hertz_contact_pressure_pa * 1e-6;
+}
+
+MS_WASM_EXPORT double ms_eval_crt_beta(double anode_voltage_v) {
+  ms::CrtTubeSpec tube;
+  tube.anode_voltage_v = anode_voltage_v;
+  return ms::simulateCrtElectronBeam(tube, 0.0, 0.0, 40).relativistic_beta;
+}
+
+MS_WASM_EXPORT double ms_eval_crt_landing_x_mm(
+    double anode_voltage_v,
+    double yoke_by_mt) {
+  ms::CrtTubeSpec tube;
+  tube.anode_voltage_v = anode_voltage_v;
+  return ms::simulateCrtElectronBeam(tube, 0.0, yoke_by_mt * 1e-3, 120).landing_x_m * 1000.0;
+}
+
+MS_WASM_EXPORT double ms_eval_crt_lumens(
+    double anode_voltage_v,
+    double cathode_temp_k,
+    double yoke_bx_mt,
+    double yoke_by_mt) {
+  ms::CrtTubeSpec tube;
+  tube.anode_voltage_v = anode_voltage_v;
+  tube.cathode_temp_k = cathode_temp_k;
+  return ms::simulateCrtElectronBeam(tube, yoke_bx_mt * 1e-3, yoke_by_mt * 1e-3, 120).phosphor_luminous_flux_lm;
+}
+
+MS_WASM_EXPORT double ms_eval_hpdc_porosity_pct(
+    double injection_pressure_mpa,
+    double pour_temp_c,
+    double mold_temp_c,
+    double wall_thickness_mm) {
+  ms::HpdcProcessSpec spec;
+  spec.injection_pressure_pa = injection_pressure_mpa * 1e6;
+  spec.pour_temp_k = pour_temp_c + 273.15;
+  spec.mold_initial_temp_k = mold_temp_c + 273.15;
+  spec.wall_thickness_m = wall_thickness_mm * 1e-3;
+  return ms::evaluateHpdcCasting(spec).predicted_porosity_pct;
+}
+
+MS_WASM_EXPORT double ms_eval_hpdc_thermal_shock_mpa(
+    double pour_temp_c,
+    double mold_temp_c) {
+  ms::HpdcProcessSpec spec;
+  spec.pour_temp_k = pour_temp_c + 273.15;
+  spec.mold_initial_temp_k = mold_temp_c + 273.15;
+  return ms::evaluateHpdcCasting(spec).h13_mold_thermal_shock_mpa;
 }
 
 }  // extern "C"

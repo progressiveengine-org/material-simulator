@@ -31,6 +31,9 @@ add_library(ms_core STATIC
   src/physics/progressive_fracture_solver.cpp
   src/physics/ballistics_armor_solver.cpp
   src/physics/drivetrain_gear_solver.cpp
+  src/physics/crt_electron_optics_solver.cpp
+  src/physics/hpdc_solidification_solver.cpp
+  src/render/pe_scene_bridge.cpp
   src/wasm/ms_wasm_api.cpp
 )
 target_include_directories(ms_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -40,8 +43,14 @@ target_compile_options(ms_core PRIVATE ${MS_WARN})
 find_package(Threads REQUIRED)
 target_link_libraries(ms_core PUBLIC Threads::Threads)
 
-if(MS_ENGINE_AVAILABLE AND TARGET pe_core)
-  target_link_libraries(ms_core PUBLIC pe_core)
+if(MS_ENGINE_AVAILABLE AND TARGET pe_engine)
+  target_include_directories(ms_core SYSTEM PUBLIC "${PE_INCLUDE_DIR}")
+  if(APPLE)
+    target_link_libraries(ms_core PUBLIC ${PE_LAYERS})
+  else()
+    string(REPLACE ";" "," ms_pe_group "${PE_LAYERS}")
+    target_link_libraries(ms_core PUBLIC "$<LINK_GROUP:RESCAN,${ms_pe_group}>")
+  endif()
   target_compile_definitions(ms_core PUBLIC MS_HAS_PROGRESSIVE_ENGINE=1)
 else()
   target_compile_definitions(ms_core PUBLIC MS_HAS_PROGRESSIVE_ENGINE=0)
@@ -49,7 +58,12 @@ endif()
 
 if(MS_TESTS)
   enable_testing()
-  foreach(t material_invariants_test constitutive_models_test progressive_fracture_test ballistics_drivetrain_test)
+  foreach(t
+      material_invariants_test
+      constitutive_models_test
+      progressive_fracture_test
+      ballistics_drivetrain_test
+      crt_hpdc_pe_scene_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE ms_core)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

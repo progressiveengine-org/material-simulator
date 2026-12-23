@@ -777,6 +777,363 @@
     ], stKind, stTxt);
   }
 
+  // --- Working CRT Television & Electron Optics Lab (1-to-1 mirror of crt_electron_optics_solver.cpp) ---
+  let crtPhase = 0;
+  let crtTrail = [];
+
+  function simulateCrtWeb(anodeV, cathodeK, bxT, byT) {
+    const C0 = 299792458.0;
+    const QE = 1.602176634e-19;
+    const ME = 9.1093837139e-31;
+    const KB = 1.380649e-23;
+    const EPS0 = 8.8541878188e-12;
+    const ATM = 101325.0;
+
+    const T = Math.max(300, cathodeK);
+    const jRd = 1.0e4 * T * T * Math.exp(Math.max(-200, -(1.65 * QE) / (KB * T)));
+    const iRd = jRd * 1.5e-6;
+    const jCl = (4 / 9) * EPS0 * Math.sqrt((2 * QE) / ME) * Math.pow(45.0, 1.5) / (0.0005 * 0.0005);
+    const iCl = jCl * 1.5e-6;
+    const iBeam = Math.min(iRd, iCl);
+
+    const vAn = Math.max(100, anodeV);
+    const gamma = 1 + (QE * vAn) / (ME * C0 * C0);
+    const beta = Math.sqrt(Math.max(0, 1 - 1 / (gamma * gamma)));
+    const v0 = beta * C0;
+
+    const screenZ = 0.36;
+    const yokeStart = 0.08;
+    const yokeEnd = 0.14;
+    const halfW = 0.24;
+    const halfH = 0.18;
+
+    const steps = highPrecision ? 220 : 100;
+    const dt = ((screenZ / Math.max(1, v0)) * 1.45) / steps;
+    const qGm = -QE / (gamma * ME);
+
+    let x = 0, y = 0, z = 0;
+    let vx = 0, vy = 0, vz = v0;
+    const traj = [{ x, y, z }];
+
+    for (let i = 0; i < steps; i++) {
+      const inYoke = z >= yokeStart && z <= yokeEnd;
+      const bx = inYoke ? bxT : 0;
+      const by = inYoke ? byT : 0;
+      const tx = 0.5 * qGm * dt * bx;
+      const ty = 0.5 * qGm * dt * by;
+      const t2 = tx * tx + ty * ty;
+      const sx = (2 * tx) / (1 + t2);
+      const sy = (2 * ty) / (1 + t2);
+      const vpx = vx - vz * ty;
+      const vpy = vy + vz * tx;
+      const vpz = vz + (vx * ty - vy * tx);
+      vx = vx - vpz * sy;
+      vy = vy + vpz * sx;
+      vz = vz + (vpx * sy - vpy * sx);
+
+      const px = x, py = y, pz = z;
+      x += vx * dt;
+      y += vy * dt;
+      z += vz * dt;
+      if (z >= screenZ && vz > 0) {
+        const a = (screenZ - pz) / Math.max(1e-12, z - pz);
+        x = px + a * (x - px);
+        y = py + a * (y - py);
+        z = screenZ;
+        traj.push({ x, y, z });
+        break;
+      }
+      traj.push({ x, y, z });
+      if (z < 0 || Math.abs(x) > halfW * 2.5 || Math.abs(y) > halfH * 2.5) break;
+    }
+
+    const hit = Math.abs(z - screenZ) < 1e-4 && Math.abs(x) <= halfW && Math.abs(y) <= halfH;
+    const powerW = iBeam * vAn;
+    const lumens = hit ? powerW * 24.0 : 0;
+    const shortSpan = 2 * Math.min(halfW, halfH);
+    const vacStressMpa = (0.308 * ATM * shortSpan * shortSpan / (0.014 * 0.014)) * 1e-6;
+    return { iBeam, gamma, beta, x, y, hit, powerW, lumens, vacStressMpa, halfW, halfH, screenZ, yokeStart, yokeEnd, traj };
+  }
+
+  function renderCrt() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const anodeV = parseFloat(document.getElementById("inp-crt-kv").value) * 1000;
+    const cathodeK = parseFloat(document.getElementById("inp-crt-temp").value);
+    const autoRaster = document.getElementById("inp-crt-raster").checked;
+
+    let byT = parseFloat(document.getElementById("inp-crt-by").value) * 1e-3;
+    let bxT = parseFloat(document.getElementById("inp-crt-bx").value) * 1e-3;
+
+    if (autoRaster) {
+      if (running) crtPhase += 0.06;
+      const lineFrac = ((crtPhase * 3.2) % 2.0) - 1.0;
+      const fieldFrac = Math.sin(crtPhase * 0.22);
+      byT = lineFrac * 0.0085;
+      bxT = fieldFrac * 0.0065;
+    }
+
+    const res = simulateCrtWeb(anodeV, cathodeK, bxT, byT);
+    if (res.hit) {
+      crtTrail.push({ x: res.x, y: res.y });
+      if (crtTrail.length > 90) crtTrail.shift();
+    }
+
+    // Left half: Side-view evacuated CRT funnel + gun + yoke + Boris electron trajectory
+    const z0 = 70, zSpan = 320, midY = 285;
+    const toSx = (z) => z0 + (z / res.screenZ) * zSpan;
+    const toSy = (xOrY) => midY - xOrY * 520;
+
+    // Glass envelope outline
+    ctx.strokeStyle = "#484f58";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(z0 - 25, midY - 24);
+    ctx.lineTo(toSx(res.yokeStart), midY - 26);
+    ctx.lineTo(toSx(res.screenZ), midY - 145);
+    ctx.lineTo(toSx(res.screenZ) + 12, midY - 145);
+    ctx.lineTo(toSx(res.screenZ) + 12, midY + 145);
+    ctx.lineTo(toSx(res.screenZ), midY + 145);
+    ctx.lineTo(toSx(res.yokeStart), midY + 26);
+    ctx.lineTo(z0 - 25, midY + 24);
+    ctx.closePath();
+    ctx.stroke();
+
+    // Heated oxide cathode glow
+    const hot = Math.min(1, Math.max(0, (cathodeK - 800) / 500));
+    ctx.fillStyle = `rgb(${Math.round(140 + 115 * hot)}, ${Math.round(40 + 150 * hot)}, 30)`;
+    ctx.fillRect(z0 - 18, midY - 10, 14, 20);
+
+    // Copper magnetic deflection yoke coils
+    ctx.fillStyle = "#b87333";
+    ctx.fillRect(toSx(res.yokeStart), midY - 42, toSx(res.yokeEnd) - toSx(res.yokeStart), 16);
+    ctx.fillRect(toSx(res.yokeStart), midY + 26, toSx(res.yokeEnd) - toSx(res.yokeStart), 16);
+
+    // Relativistic Boris electron beam trajectory (horizontal plane projection x(z))
+    ctx.strokeStyle = res.hit ? "#58f0ff" : "#f85149";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    res.traj.forEach((pt, idx) => {
+      const px = toSx(pt.z);
+      const py = toSy(pt.x);
+      if (idx === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+
+    ctx.fillStyle = "#8b949e";
+    ctx.font = "12px monospace";
+    ctx.fillText("Side View: Vacuum Funnel + Boris Yoke Deflection", 50, 56);
+
+    // Right half: Front-view 4:3 P22 Phosphor CRT Screen
+    const scX = 465, scY = 105, scW = 390, scH = 292;
+    ctx.fillStyle = "#08120c";
+    ctx.fillRect(scX, scY, scW, scH);
+    ctx.strokeStyle = "#30363d";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(scX, scY, scW, scH);
+
+    // Subtle phosphor grid
+    ctx.strokeStyle = "rgba(63, 185, 80, 0.16)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(scX + scW / 2, scY); ctx.lineTo(scX + scW / 2, scY + scH);
+    ctx.moveTo(scX, scY + scH / 2); ctx.lineTo(scX + scW, scY + scH / 2);
+    ctx.stroke();
+
+    // Phosphor persistence raster trail
+    const brightness = Math.min(1, res.lumens / 350);
+    for (let i = 1; i < crtTrail.length; i++) {
+      const a = crtTrail[i - 1], b = crtTrail[i];
+      if (Math.abs(a.x - b.x) > 0.15) continue;
+      const alpha = (i / crtTrail.length) * Math.max(0.18, brightness);
+      ctx.strokeStyle = `rgba(110, 255, 145, ${alpha.toFixed(2)})`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(scX + ((a.x / res.halfW) * 0.5 + 0.5) * scW, scY + (0.5 - (a.y / res.halfH) * 0.5) * scH);
+      ctx.lineTo(scX + ((b.x / res.halfW) * 0.5 + 0.5) * scW, scY + (0.5 - (b.y / res.halfH) * 0.5) * scH);
+      ctx.stroke();
+    }
+
+    if (res.hit) {
+      const dotX = scX + ((res.x / res.halfW) * 0.5 + 0.5) * scW;
+      const dotY = scY + (0.5 - (res.y / res.halfH) * 0.5) * scH;
+      const glow = ctx.createRadialGradient(dotX, dotY, 2, dotX, dotY, 18 + 14 * brightness);
+      glow.addColorStop(0, "rgba(220, 255, 230, 0.98)");
+      glow.addColorStop(0.4, `rgba(90, 255, 130, ${Math.max(0.3, brightness).toFixed(2)})`);
+      glow.addColorStop(1, "rgba(0, 255, 90, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(dotX, dotY, 18 + 14 * brightness, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.fillStyle = "#8b949e";
+    ctx.fillText("Front View: 4:3 P22 Phosphor Screen", scX + 8, scY - 12);
+
+    const cold = res.iBeam < 1e-4;
+    const stKind = !res.hit ? "danger" : (cold ? "warn" : "safe");
+    const stTxt = !res.hit
+      ? t("ui.status_crt_clip", "BEAM CLIPPED DEFLECTION FUNNEL")
+      : (cold ? t("ui.status_crt_cold", "CATHODE TOO COLD FOR EMISSION") : t("ui.status_crt_ok", "PHOSPHOR RASTER ACTIVE"));
+
+    updateTelemetry([
+      ["Relativistic beta (v/c)", res.beta.toFixed(4)],
+      ["Beam Current (mA)", (res.iBeam * 1e3).toFixed(2)],
+      ["Phosphor Flux (lm)", res.lumens.toFixed(0)],
+      ["Vacuum Glass Stress (MPa)", res.vacStressMpa.toFixed(1)],
+    ], stKind, stTxt);
+  }
+
+  // --- High-Pressure Die Casting (HPDC) & Mold Solidification Lab (mirror of hpdc_solidification_solver.cpp) ---
+  let hpdcAnim = 0;
+
+  function renderHpdc() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (running) hpdcAnim = (hpdcAnim + 0.008) % 1.0;
+
+    const dp = parseFloat(document.getElementById("inp-hpdc-p").value) * 1e6;
+    const tPourK = parseFloat(document.getElementById("inp-hpdc-tpour").value) + 273.15;
+    const tMoldK = parseFloat(document.getElementById("inp-hpdc-tmold").value) + 273.15;
+    const wallM = parseFloat(document.getElementById("inp-hpdc-wall").value) * 1e-3;
+
+    const rhoL = 2500, rhoS = 2740, muMelt = 0.0018;
+    const tLiq = 863.15, tSol = 798.15, Lf = 3.89e5, cp = 960;
+    const htc = 12000, gateT = 0.002, gateA = 1.6e-4, cavV = 4.5e-4;
+
+    const vGate = 0.62 * Math.sqrt((2 * dp) / rhoL);
+    const re = (rhoL * vGate * 2 * gateT) / muMelt;
+    const fillTime = cavV / Math.max(1e-9, vGate * gateA);
+
+    const halfWall = 0.5 * wallM;
+    const totalH = Lf + cp * Math.max(0, tPourK - tSol);
+    const dTmold = Math.max(20, 0.5 * (tLiq + tSol) - tMoldK);
+    const solidTime = (rhoS * halfWall * totalH) / (htc * dTmold);
+
+    const volShrink = ((rhoS - rhoL) / rhoS) * 100;
+    const pComp = 1 / (1 + dp / 25e6);
+    const airEnt = vGate > 45 ? 0.045 * (vGate - 45) : 0.01 * vGate;
+    const porosity = Math.min(18, Math.max(0.05, volShrink * 0.45 * pComp + airEnt));
+    const hotTearIdx = ((tLiq - tSol) / 85) * (1 + 0.6 * pComp) * (dTmold / 450);
+    const surfJump = 0.55 * Math.max(0, tPourK - tMoldK);
+    const shockMpa = ((210e9 * 11.5e-6 * surfJump) / (1 - 0.30)) * 1e-6;
+    const coldShut = fillTime > 0.35 * solidTime;
+    const hotTear = hotTearIdx >= 1.0;
+
+    // Left half: Schematic H13 Steel Die Cavity + Animated Fill & Stefan Crust Solidification
+    const mx = 75, my = 95, mw = 310, mh = 370;
+    ctx.fillStyle = "#30363d";
+    ctx.fillRect(mx, my, mw, mh);
+    ctx.strokeStyle = "#8b949e";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(mx, my, mw, mh);
+
+    // Inner casting cavity + shot runner
+    const cx = mx + 52, cy = my + 48, cw = mw - 104, ch = mh - 96;
+    ctx.fillStyle = "#0d1117";
+    ctx.fillRect(cx, cy, cw, ch);
+    ctx.fillRect(mx, cy + ch - 26, 54, 18); // Ingate slot
+
+    const fillPhase = Math.min(1, hpdcAnim / 0.32);
+    const solidPhase = hpdcAnim > 0.32 ? Math.min(1, (hpdcAnim - 0.32) / 0.68) : 0;
+
+    // Shot runner molten aluminum stream
+    ctx.fillStyle = "#ff9f43";
+    ctx.fillRect(mx, cy + ch - 26, 54 * Math.min(1, hpdcAnim / 0.08), 18);
+
+    // Filled liquid alloy rising in cavity
+    const fillH = ch * fillPhase;
+    ctx.fillStyle = "#ff7f2a";
+    ctx.fillRect(cx, cy + ch - fillH, cw, fillH);
+
+    // Stefan-Chvorinov inward-growing solidifying aluminum crust from H13 die walls
+    if (solidPhase > 0) {
+      const crust = Math.min(cw / 2, solidPhase * (cw / 2));
+      ctx.fillStyle = "#b9c4cf";
+      ctx.fillRect(cx, cy, cw, Math.min(ch, crust));
+      ctx.fillRect(cx, cy + ch - Math.min(ch, crust), cw, Math.min(ch, crust));
+      ctx.fillRect(cx, cy, crust, ch);
+      ctx.fillRect(cx + cw - crust, cy, crust, ch);
+
+      // Mushy-zone hot-tearing fissure warning in core
+      if (hotTear && solidPhase > 0.5) {
+        ctx.strokeStyle = "#f85149";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(cx + cw * 0.48, cy + ch * 0.25);
+        ctx.lineTo(cx + cw * 0.53, cy + ch * 0.50);
+        ctx.lineTo(cx + cw * 0.47, cy + ch * 0.75);
+        ctx.stroke();
+      }
+    }
+
+    // Porosity micro-void dots proportional to predicted_porosity_pct
+    const poreDots = Math.min(28, Math.round(porosity * 3.2));
+    if (fillPhase > 0.6) {
+      ctx.fillStyle = "#090d12";
+      for (let i = 0; i < poreDots; i++) {
+        const px = cx + 24 + ((i * 53) % (cw - 48));
+        const py = cy + 24 + ((i * 79) % (ch - 48));
+        ctx.beginPath(); ctx.arc(px, py, 2.2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    ctx.fillStyle = "#8b949e";
+    ctx.font = "12px monospace";
+    ctx.fillText(`H13 Steel Die Cutaway (Re=${(re / 1e5).toFixed(1)}e5)`, mx, my - 12);
+
+    // Right half: Solidified Crust Fraction vs Time & Thermal Shock Gauge
+    const gx = 450, gy = 95, gw = 400, gh = 260;
+    ctx.strokeStyle = "#30363d";
+    ctx.strokeRect(gx, gy, gw, gh);
+    ctx.fillStyle = "#8b949e";
+    ctx.fillText("Solidified Fraction f_s(t) vs Time (s)", gx + 8, gy - 12);
+
+    const tMax = Math.max(0.5, solidTime * 1.25);
+    ctx.strokeStyle = "#58a6ff";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    for (let i = 0; i <= 60; i++) {
+      const frac = i / 60;
+      const tCur = frac * tMax;
+      const fs = Math.min(1, tCur / Math.max(1e-4, solidTime));
+      const px = gx + frac * gw;
+      const py = gy + gh - fs * gh;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    // Fill-time vertical marker
+    const fx = gx + Math.min(1, fillTime / tMax) * gw;
+    ctx.strokeStyle = coldShut ? "#f85149" : "#3fb950";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(fx, gy); ctx.lineTo(fx, gy + gh); ctx.stroke();
+    ctx.fillStyle = coldShut ? "#ff7b72" : "#7ee787";
+    ctx.fillText(`t_fill=${(fillTime * 1000).toFixed(1)}ms`, Math.min(gx + gw - 120, fx + 6), gy + 20);
+
+    // H13 Thermal Shock bar below chart
+    const bx = gx, by = gy + gh + 44, bw = gw, bh = 28;
+    ctx.fillStyle = "#21262d";
+    ctx.fillRect(bx, by, bw, bh);
+    const shockRatio = Math.min(1, shockMpa / 1200);
+    ctx.fillStyle = shockMpa > 950 ? "#f85149" : (shockMpa > 750 ? "#d29922" : "#3fb950");
+    ctx.fillRect(bx, by, bw * shockRatio, bh);
+    ctx.strokeStyle = "#30363d";
+    ctx.strokeRect(bx, by, bw, bh);
+    ctx.fillStyle = "#e6edf3";
+    ctx.fillText(`H13 Die Thermal Shock: ${shockMpa.toFixed(0)} MPa (RDG Hot-Tear Idx: ${hotTearIdx.toFixed(2)})`, bx, by - 8);
+
+    const stKind = (coldShut || hotTear) ? "danger" : (porosity > 4.0 ? "warn" : "safe");
+    const stTxt = (coldShut || hotTear)
+      ? t("ui.status_hpdc_defect", "COLD SHUT OR HOT-TEARING RISK")
+      : t("ui.status_hpdc_ok", "SOUND HIGH-PRESSURE DIE CASTING");
+
+    updateTelemetry([
+      ["Gate Vel / Fill", `${vGate.toFixed(0)} m/s / ${(fillTime * 1e3).toFixed(1)} ms`],
+      ["Solidification (s)", `${solidTime.toFixed(2)} s`],
+      ["Porosity (%)", `${porosity.toFixed(2)} %`],
+      ["H13 Shock (MPa)", `${shockMpa.toFixed(0)} MPa`],
+    ], stKind, stTxt);
+  }
+
   function updateTelemetry(pairs, statusKind, customText) {
     telemetryEl.innerHTML = pairs.map(([k, v]) =>
       `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`
@@ -824,6 +1181,8 @@
       document.getElementById("panel-bending").classList.toggle("hidden", activeTab !== "bending");
       document.getElementById("panel-ballistics").classList.toggle("hidden", activeTab !== "ballistics");
       document.getElementById("panel-drivetrain").classList.toggle("hidden", activeTab !== "drivetrain");
+      document.getElementById("panel-crt").classList.toggle("hidden", activeTab !== "crt");
+      document.getElementById("panel-hpdc").classList.toggle("hidden", activeTab !== "hpdc");
       document.getElementById("canvas-hint").classList.toggle("hidden", activeTab !== "masonry");
     });
   });
@@ -842,6 +1201,9 @@
   document.getElementById("btn-reset").addEventListener("click", () => {
     resetMasonry();
     resetPress();
+    crtTrail = [];
+    crtPhase = 0;
+    hpdcAnim = 0;
   });
   document.getElementById("locale-select").addEventListener("change", (e) => loadLocale(e.target.value));
   document.getElementById("inp-press-mat").addEventListener("change", resetPress);
@@ -864,6 +1226,14 @@
   bindVal("inp-rpm", "val-rpm", 0);
   bindVal("inp-fric", "val-fric", 2);
   bindVal("inp-mod", "val-mod", 1);
+  bindVal("inp-crt-kv", "val-crt-kv", 1);
+  bindVal("inp-crt-temp", "val-crt-temp", 0);
+  bindVal("inp-crt-by", "val-crt-by", 1);
+  bindVal("inp-crt-bx", "val-crt-bx", 1);
+  bindVal("inp-hpdc-p", "val-hpdc-p", 0);
+  bindVal("inp-hpdc-tpour", "val-hpdc-tpour", 0);
+  bindVal("inp-hpdc-tmold", "val-hpdc-tmold", 0);
+  bindVal("inp-hpdc-wall", "val-hpdc-wall", 1);
 
   // Detect browser locale automatically
   const langs = navigator.languages || [navigator.language || "en"];
@@ -882,7 +1252,9 @@
     else if (activeTab === "press") renderPress();
     else if (activeTab === "bending") renderBending();
     else if (activeTab === "ballistics") renderBallistics();
-    else renderDrivetrain();
+    else if (activeTab === "drivetrain") renderDrivetrain();
+    else if (activeTab === "crt") renderCrt();
+    else renderHpdc();
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
