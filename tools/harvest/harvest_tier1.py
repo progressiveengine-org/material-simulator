@@ -445,11 +445,17 @@ def harvest_ntrs(db: VaultDB, domain: Dict[str, Any], size: int) -> int:
     return total
 
 
-def round_robin_by_domain(rows: List[Any], limit: int) -> List[Any]:
+def round_robin_by_domain(rows: List[Any], limit: int, allowed_domains: Optional[set[str]] = None) -> List[Any]:
     by_dom: Dict[str, List[Any]] = {}
     for r in rows:
         doms = json.loads(r["domain_ids_json"] or '["M01"]')
-        d = doms[0] if doms else "M01"
+        if allowed_domains is not None:
+            matched = [d for d in doms if d in allowed_domains]
+            if not matched:
+                continue
+            d = matched[0]
+        else:
+            d = doms[0] if doms else "M01"
         by_dom.setdefault(d, []).append(r)
     selected: List[Any] = []
     seen = set()
@@ -479,9 +485,12 @@ def download_oa_fulltexts(
     max_ntrs: int,
     max_xml: int,
     min_free_gb: float = 3.5,
+    allowed_domains: Optional[set[str]] = None,
+    prefer_recent_upsert: bool = False,
 ) -> Dict[str, int]:
     """Download balanced per-domain OA full texts while respecting local disk floor."""
     stats = {"arxiv_pdf": 0, "osti_pdf": 0, "ntrs_pdf": 0, "epmc_xml": 0, "stopped_low_disk": 0}
+    order_clause = "updated_utc DESC, tier ASC, year DESC" if prefer_recent_upsert else "tier ASC, year DESC"
 
     def has_disk_headroom() -> bool:
         free_gb = shutil.disk_usage(str(vault_dir)).free / (1024 ** 3)
@@ -491,20 +500,21 @@ def download_oa_fulltexts(
             return False
         return True
 
-    # 1. arXiv PDFs (balanced across all 16 domains)
+    # 1. arXiv PDFs
     arxiv_cands = db.conn.execute(
-        """
+        f"""
         SELECT paper_key, arxiv_id, domain_ids_json, year
         FROM papers
         WHERE is_oa = 1 AND arxiv_id IS NOT NULL AND arxiv_id != '' AND download_status != 'downloaded'
-        ORDER BY tier ASC, year DESC
-        LIMIT 250
+        ORDER BY {order_clause}
+        LIMIT 300
         """
     ).fetchall()
-    for r in round_robin_by_domain(arxiv_cands, max_arxiv):
+    for r in round_robin_by_domain(arxiv_cands, max_arxiv, allowed_domains):
         if not has_disk_headroom():
             break
-        dom = (json.loads(r["domain_ids_json"] or '["M01"]'))[0]
+        doms = json.loads(r["domain_ids_json"] or '["M01"]')
+        dom = next((d for d in doms if allowed_domains is None or d in allowed_domains), doms[0])
         year = str(r["year"] or "unknown")
         aid = str(r["arxiv_id"]).strip()
         rel = Path("papers") / dom / year / f"arxiv_{aid.replace('/', '_')}" / "main.pdf"
@@ -521,18 +531,19 @@ def download_oa_fulltexts(
 
     # 2. OSTI.gov DOE Public Technical Reports (Sandia / LANL / LLNL / ORNL)
     osti_cands = db.conn.execute(
-        """
+        f"""
         SELECT paper_key, osti_id, pdf_url, domain_ids_json, year
         FROM papers
         WHERE is_oa = 1 AND osti_id IS NOT NULL AND osti_id != '' AND pdf_url != '' AND download_status != 'downloaded'
-        ORDER BY tier ASC, year DESC
-        LIMIT 250
+        ORDER BY {order_clause}
+        LIMIT 300
         """
     ).fetchall()
-    for r in round_robin_by_domain(osti_cands, max_osti):
+    for r in round_robin_by_domain(osti_cands, max_osti, allowed_domains):
         if not has_disk_headroom():
             break
-        dom = (json.loads(r["domain_ids_json"] or '["M01"]'))[0]
+        doms = json.loads(r["domain_ids_json"] or '["M01"]')
+        dom = next((d for d in doms if allowed_domains is None or d in allowed_domains), doms[0])
         year = str(r["year"] or "unknown")
         oid = str(r["osti_id"]).strip()
         rel = Path("papers") / dom / year / f"osti_{oid}" / "main.pdf"
@@ -546,18 +557,19 @@ def download_oa_fulltexts(
 
     # 3. NASA NTRS Public Reports
     ntrs_cands = db.conn.execute(
-        """
+        f"""
         SELECT paper_key, ntrs_id, pdf_url, domain_ids_json, year
         FROM papers
         WHERE is_oa = 1 AND ntrs_id IS NOT NULL AND ntrs_id != '' AND pdf_url != '' AND download_status != 'downloaded'
-        ORDER BY tier ASC, year DESC
-        LIMIT 200
+        ORDER BY {order_clause}
+        LIMIT 250
         """
     ).fetchall()
-    for r in round_robin_by_domain(ntrs_cands, max_ntrs):
+    for r in round_robin_by_domain(ntrs_cands, max_ntrs, allowed_domains):
         if not has_disk_headroom():
             break
-        dom = (json.loads(r["domain_ids_json"] or '["M01"]'))[0]
+        doms = json.loads(r["domain_ids_json"] or '["M01"]')
+        dom = next((d for d in doms if allowed_domains is None or d in allowed_domains), doms[0])
         year = str(r["year"] or "unknown")
         nid = str(r["ntrs_id"]).strip()
         rel = Path("papers") / dom / year / f"ntrs_{nid}" / "main.pdf"
@@ -571,18 +583,19 @@ def download_oa_fulltexts(
 
     # 4. Europe PMC JATS XML full texts
     epmc_cands = db.conn.execute(
-        """
+        f"""
         SELECT paper_key, pmcid, domain_ids_json, year
         FROM papers
         WHERE is_oa = 1 AND xml_available = 1 AND pmcid IS NOT NULL AND download_status != 'downloaded'
-        ORDER BY tier ASC, cited_by_count DESC
-        LIMIT 150
+        ORDER BY {order_clause}, cited_by_count DESC
+        LIMIT 200
         """
     ).fetchall()
-    for r in round_robin_by_domain(epmc_cands, max_xml):
+    for r in round_robin_by_domain(epmc_cands, max_xml, allowed_domains):
         if not has_disk_headroom():
             break
-        dom = (json.loads(r["domain_ids_json"] or '["M01"]'))[0]
+        doms = json.loads(r["domain_ids_json"] or '["M01"]')
+        dom = next((d for d in doms if allowed_domains is None or d in allowed_domains), doms[0])
         year = str(r["year"] or "unknown")
         pmcid = str(r["pmcid"]).strip().upper()
         if pmcid.isdigit():

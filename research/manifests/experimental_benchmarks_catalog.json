@@ -77,7 +77,7 @@
     {
       "id": "BENCH-M10-01",
       "domain_id": "M10",
-      "showcase": "manufacturing",
+      "showcase": "press_machines",
       "title": "Orthogonal & 5-Axis End-Milling Cutting Forces, Chip Morphology & Tool Temperature",
       "measurable_targets": [
         "cutting and thrust force components F_c, F_t (N)",
@@ -85,6 +85,53 @@
         "peak tool-chip interface temperature (K)"
       ],
       "reference_standard": "Altintas / Oxley orthogonal cutting & CIRP machining benchmarks"
+    },
+    {
+      "id": "BENCH-M10-02",
+      "domain_id": "M10",
+      "showcase": "press_machines",
+      "title": "Multi-Hundred-Ton Hydraulic Press Crushing, Upsetting, Buckling & Crack Forecast",
+      "measurable_targets": [
+        "force-displacement curve F(d) up to 500-2000 tons (kN vs mm)",
+        "barreling ratio & ductile shear-band / brittle shatter initiation load",
+        "elastic-plastic Euler/inelastic column buckling load & adiabatic temperature rise"
+      ],
+      "reference_standard": "ASTM E9 compression testing / Kobayashi-Oh-Altan upsetting & forging benchmarks"
+    },
+    {
+      "id": "BENCH-M10-03",
+      "domain_id": "M10",
+      "showcase": "press_machines",
+      "title": "Sheet Metal V-Die Bending, Springback & Outer-Fiber Crack Initiation Forecast",
+      "measurable_targets": [
+        "punch force vs stroke (kN)",
+        "springback angle delta_theta after unloading (deg)",
+        "minimum bend radius R/t for crack-free forming vs Forming Limit Diagram (FLD)"
+      ],
+      "reference_standard": "NUMISHEET bending & springback benchmark series / ISO 7438 bend test"
+    },
+    {
+      "id": "BENCH-M10-04",
+      "domain_id": "M10",
+      "showcase": "press_machines",
+      "title": "High-Pressure Die Casting (HPDC) & Injection Molding Filling, Solidification & Shrinkage",
+      "measurable_targets": [
+        "mold fill front progression time & gate velocity (m/s)",
+        "entrapped air / shrinkage porosity volume fraction (%)",
+        "solidification time, hot-tearing susceptibility index & post-ejection warpage (mm)"
+      ],
+      "reference_standard": "NADCA HPDC AlSi9Cu3 / H13 thermal die fatigue & Cross-WLF injection molding benchmarks"
+    },
+    {
+      "id": "BENCH-M10-05",
+      "domain_id": "M10",
+      "showcase": "press_machines",
+      "title": "Vacuum Clamping Table Holding Force & Vacuum Thermoforming Wall Thinning",
+      "measurable_targets": [
+        "maximum lateral cutting force before workpiece slip under Delta P <= 101.3 kPa",
+        "thermoformed polymer sheet thickness distribution h(x, y) over deep male/female mold"
+      ],
+      "reference_standard": "Coulomb-gasket vacuum chuck mechanics & ABS/PMMA vacuum drape forming benchmarks"
     },
     {
       "id": "BENCH-M12-01",

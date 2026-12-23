@@ -1,0 +1,128 @@
+{
+  "schema_version": "1.0.0",
+  "wave": "wave02_press_casting_bending_constitutive",
+  "description": "Targeted Wave 2 queries focusing on hydraulic press crushing/forging, sheet bending/springback & crack prediction, high-pressure die casting & press molds, vacuum tables/thermoforming, plus high-value Johnson-Cook/JH-2/ballistic armor/masonry/automotive gear tables.",
+  "domains": [
+    {
+      "id": "M10",
+      "key": "hydraulic_press_forging_bending_casting_vacuum",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"sheet metal\" AND (all:\"springback\" OR all:\"bending\") AND all:\"finite element\"",
+          "all:\"die casting\" AND (all:\"solidification\" OR all:\"porosity\" OR all:\"mold filling\")",
+          "all:\"injection molding\" AND (all:\"warpage\" OR all:\"shrinkage\" OR all:\"Cross-WLF\")",
+          "all:\"thermoforming\" AND (all:\"polymer\" OR all:\"sheet\" OR all:\"vacuum\")"
+        ],
+        "openalex": [
+          "hydraulic press metal forging upsetting barreling ductile fracture finite element",
+          "high pressure die casting HPDC aluminum mold filling solidification shrinkage porosity hot tearing",
+          "sheet metal V-die bending springback forming limit diagram FLD crack prediction",
+          "injection molding polymer Cross-WLF viscosity mold filling warpage residual stress",
+          "vacuum thermoforming polymer sheet thickness distribution vacuum clamping chuck machining"
+        ],
+        "europepmc": [
+          "\"die casting\" AND \"solidification\" AND \"porosity\" AND \"aluminum\"",
+          "\"springback\" AND \"bending\" AND \"sheet metal\" AND \"finite element\""
+        ],
+        "osti": [
+          "metal forming forging stamping springback finite element",
+          "die casting mold filling solidification shrinkage porosity",
+          "sheet bending ductile fracture forming limit"
+        ],
+        "ntrs": [
+          "sheet metal forming bending springback fracture buckling",
+          "casting solidification shrinkage hot tearing aluminum"
+        ]
+      }
+    },
+    {
+      "id": "M02",
+      "key": "crack_prediction_bending_buckling",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"crack initiation\" AND all:\"bending\" AND (all:\"phase-field\" OR all:\"cohesive\")",
+          "all:\"buckling\" AND all:\"fracture\" AND all:\"compression\" AND all:\"crushing\""
+        ],
+        "openalex": [
+          "three-point bending crack initiation propagation fracture toughness finite element",
+          "inelastic buckling plastic collapse compression cylinder crushing energy absorption"
+        ],
+        "europepmc": [
+          "\"three-point bending\" AND \"fracture toughness\" AND \"crack propagation\""
+        ],
+        "osti": [
+          "ductile fracture crack initiation bending compression",
+          "buckling collapse compression finite element"
+        ],
+        "ntrs": [
+          "buckling collapse compression crack growth bending"
+        ]
+      }
+    },
+    {
+      "id": "M05",
+      "key": "armor_ballistics_jc_jh2_eos",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"Johnson-Cook\" AND (all:\"4340\" OR all:\"RHA\" OR all:\"ballistic\" OR all:\"Taylor\")",
+          "all:\"Johnson-Holmquist\" OR (all:\"silicon carbide\" AND all:\"ballistic\" AND all:\"penetration\")"
+        ],
+        "openalex": [
+          "Johnson Cook fracture parameters AISI 4340 RHA steel Ti-6Al-4V Al 6061",
+          "Johnson Holmquist JH-2 ceramic SiC Al2O3 B4C constitutive ballistic parameters"
+        ],
+        "europepmc": [],
+        "osti": [
+          "Johnson-Cook parameters 4340 steel copper aluminum Taylor impact",
+          "Johnson-Holmquist silicon carbide boron carbide ballistic impact"
+        ],
+        "ntrs": [
+          "Johnson-Cook material parameters ballistic impact steel aluminum"
+        ]
+      }
+    },
+    {
+      "id": "M04",
+      "key": "masonry_concrete_asphalt_bending_cracks",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"concrete\" AND all:\"crushing\" AND all:\"compression\" AND all:\"fracture\""
+        ],
+        "openalex": [
+          "clay brick masonry compression crushing mortar bond fracture energy",
+          "reinforced concrete slab balcony bending deflection crack width punching shear"
+        ],
+        "europepmc": [],
+        "osti": [
+          "concrete crushing compression triaxial strength fracture"
+        ],
+        "ntrs": []
+      }
+    },
+    {
+      "id": "M06",
+      "key": "automotive_differential_gears_press_dies",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"Hertzian contact\" AND (all:\"gear\" OR all:\"rolling contact fatigue\")"
+        ],
+        "openalex": [
+          "H13 tool steel die casting thermal fatigue heat checking wear hardness",
+          "bevel helical gear differential tooth root bending Hertzian stress pitting"
+        ],
+        "europepmc": [],
+        "osti": [
+          "tool steel H13 die casting thermal fatigue wear"
+        ],
+        "ntrs": [
+          "gear tooth bending stress contact fatigue pitting"
+        ]
+      }
+    }
+  ]
+}

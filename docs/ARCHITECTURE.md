@@ -48,8 +48,9 @@ Every material is defined by a composable, provenance-tracked SI parameter bundl
    - **Mie-Gruneisen** Hugoniot EOS for shocked metals/ceramics, **Tillotson** EOS for hypervelocity vaporization/expansion, **Jones-Wilkins-Lee (JWL)** EOS for high-explosive detonation products, and ideal/real-gas EOS for blast waves and plasma.
 5. **Wear, Cyclic Fatigue & Environmental Degradation**:
    - **Archard adhesive/abrasive wear** law, Hertzian subsurface rolling-contact fatigue, **S-N / Basquin / Coffin-Manson** stress/strain-life, **Paris-Erdogan** fatigue crack growth, Miner cumulative damage, moisture softening (paper/timber/soil), and electrochemical corrosion/oxidation kinetics.
-6. **Thermal, Phase-Change & Manufacturing**:
+6. **Thermal, Phase-Change, Molding & Manufacturing**:
    - Temperature-dependent `k(T)`, `c_p(T)`, `alpha(T)`, Stefan enthalpy melting/solidification/vaporization, Beer-Lambert optical/laser absorption, Oxley/Merchant chip-formation cutting mechanics (5-axis CNC), solder wetting/intermetallic growth (`Sn-Ag-Cu`, `Sn-Pb`), and Arrhenius pyrolysis/combustion/pyrophoric spark oxidation.
+   - Bulk metal forming & press mechanics (upsetting, forging, stamping, V-die sheet bending, springback, Forming Limit Diagrams `FLD`, die stress/wear), **High-Pressure Die Casting (`HPDC`) & Polymer Injection Molding** (non-Newtonian Cross-WLF / molten alloy mold filling, air entrapment/porosity, solidification shrinkage, hot tearing, thermal die checking), and **Vacuum Tables & Vacuum Thermoforming** (atmospheric differential clamping `Delta P <= 101.3 kPa`, gasket compression, slip/lift-off threshold, heated polymer drape thinning).
 7. **Electromagnetic, Optical & Electronic**:
    - Frequency-dependent complex permittivity `epsilon(omega)`, permeability `mu(B, H)` with **Jiles-Atherton** ferromagnetic hysteresis, electrical conductivity `sigma(T)`, Lorentz forces, Richardson-Dushman thermionic emission, electron-beam optics, and phosphor cathodoluminescence spectra.
 
@@ -68,9 +69,11 @@ Each engineering domain is structured as a modular sub-simulator sharing one cor
 3. **Automotive & Mechanical Engineering Showcase (`showcase_automotive`)**:
    - Parametric involute gears, inter-axle differentials, transmission shafts, splines, rolling bearings, brake discs, and cylinder blocks.
    - Solves torque load paths, tooth root bending & Hertz contact pressure, sliding friction heating, thermal distortion, Archard surface wear, and multi-million-cycle fatigue life.
-4. **Fragile, Soft & Fibrous Materials + Manufacturing (`showcase_manufacturing`)**:
-   - Glass/ceramic shatter lab, elastomer tire/seal compression, paper creasing/tearing/wetting, multi-strand Cosserat rope braiding & snapping.
-   - Interactive 5-axis CNC end-mill cutting path solver, continuous/pulsed laser cutter/welder, and soldering iron with flux wetting and PCB thermal profile.
+4. **Hydraulic Press, Molds, Casting & Industrial Machine Shop (`showcase_press_machines`)**:
+   - **Multi-Hundred-Ton Hydraulic Press & Virtual UTM**: Configurable platen tonnage (`10 t` to `2,000+ t`), speed, and interchangeable dies (flat anvil, V-die, punch, shear, extrusion) crushing arbitrary solids and assemblies with live **crack-initiation forecasts**, elastic/plastic **bending and buckling**, real-time force-displacement curves, explosive brittle shatter (glass, hardened bearing steel, ceramics), ductile barreling/heating (copper, aluminum, mild steel), and progressive crushing (bricks, concrete, timber, stacked paper).
+   - **Press Molds, Die Casting & Injection Molding**: Mold cavity design for high-pressure die casting (`AlSi9Cu3`/`Zamak` into `H13` tool steel) and polymer injection/compression molding — simulating melt filling (`pe_fluids`), air venting/porosity, Stefan solidification shrinkage, warpage, hot-tearing crack forecasts, and mold stress/thermal fatigue.
+   - **Vacuum Tables, Sheet Bending, 5-Axis CNC, Laser & Soldering**: Atmospheric vacuum clamping tables/chucks (seal force vs cutting-force slip prediction), vacuum thermoforming of heated plastic sheets over 3D molds, press-brake sheet bending with K-factor & springback, 5-axis CNC end-milling, continuous/pulsed laser cutting/welding, and soldering iron flux/wetting/PCB thermal limits.
+   - **Fragile, Soft & Fibrous Materials**: Glass/ceramic shatter lab, elastomer tire/seal compression, paper creasing/tearing/wetting, and multi-strand Cosserat rope braiding & snapping.
 5. **Electromagnetism & Working CRT Television Benchmark (`showcase_em_crt`)**:
    - Coupled magnetostatics/FDTD + electron-gun PIC simulation of a complete working **Cathode-Ray Tube Television**: heated filament, Wehnelt control grid, electrostatic focusing anodes, horizontal/vertical magnetic deflection yoke coils, evacuated glass funnel/faceplate mechanical stress, shadow mask thermal doming, and phosphor emission rendering an actual live raster image.
 6. **Multiscale Atomistic & Quantum Bridge (`showcase_quantum`)**:

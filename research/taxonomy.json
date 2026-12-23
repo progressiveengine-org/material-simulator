@@ -249,28 +249,37 @@
     },
     {
       "id": "M10",
-      "key": "manufacturing_cnc_laser_machining",
+      "key": "manufacturing_presses_molds_cnc_laser",
       "tier": 1,
-      "title": "5-Axis CNC Milling, Metal Cutting & Laser Processing",
+      "title": "Hydraulic Presses, Forging, Bending, Die Casting, Molds, Vacuum Tables, 5-Axis CNC & Laser",
       "queries": {
         "arxiv": [
           "all:\"laser\" AND all:\"ablation\" AND all:\"metal\" AND all:\"thermal\"",
-          "all:\"milling\" AND all:\"cutting force\" AND all:\"chip formation\""
+          "all:\"milling\" AND all:\"cutting force\" AND all:\"chip formation\"",
+          "all:\"sheet metal\" AND (all:\"springback\" OR all:\"bending\") AND all:\"finite element\"",
+          "all:\"die casting\" AND (all:\"solidification\" OR all:\"porosity\" OR all:\"mold filling\")"
         ],
         "openalex": [
           "five-axis CNC milling cutting force chip formation Oxley Johnson Cook",
           "laser metal cutting keyhole welding ablation heat transfer absorption",
-          "metal machining tool wear flank crater Usui temperature"
+          "metal machining tool wear flank crater Usui temperature",
+          "hydraulic press bulk metal forging upsetting barreling ductile fracture finite element",
+          "high pressure die casting HPDC aluminum mold filling solidification shrinkage porosity hot tearing",
+          "sheet metal V-die bending springback forming limit diagram FLD crack prediction",
+          "vacuum thermoforming polymer sheet drape thinning vacuum clamping table machining"
         ],
         "europepmc": [
           "\"laser ablation\" AND \"metal\" AND \"thermal\" AND \"melting\""
         ],
         "osti": [
           "laser keyhole melting metal absorption simulation",
-          "metal cutting chip formation finite element"
+          "metal cutting chip formation finite element",
+          "metal forming forging stamping springback finite element",
+          "die casting mold filling solidification shrinkage porosity"
         ],
         "ntrs": [
-          "laser welding ablation thermal modeling metal"
+          "laser welding ablation thermal modeling metal",
+          "sheet metal forming bending springback fracture buckling"
         ]
       }
     },

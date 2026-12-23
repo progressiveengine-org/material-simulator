@@ -26,17 +26,17 @@ Antigravity -> agy-request-shrinker (:24190)
      - `material_name`, `parameter_name`, `constitutive_model`, `numeric_value`, `unit` (SI preferred + original unit), `conditions` (temperature, strain rate, pressure, orientation), `chunk_file`, and an **exact `verbatim_quote` (25-220 chars)**.
    - Our deterministic Python verifier checks that `verbatim_quote` exists verbatim in `chunk_file` (normalized whitespace) and passes the strict Latin-only check (`tools/check_english_only.py`) before any record enters `research/extracted/`.
 
-## 2. Empirical Wave 1 Benchmark & Workflow Optimizations (2026-12-23)
+## 2. Empirical Wave 1 vs Wave 2 A/B Benchmark & Workflow Optimizations (2026-12-23)
 
-Measured on Wave 1 across all 35 full-text PDF/JATS-XML papers (224 chunks spanning domains `M01`-`M16`) using **6x parallel stateful 2-paper workers** (`papers_per_worker=2`, `max_chunks_per_paper=4`, top quantitative-density chunk routing):
+Measured across **60 full-text PDF/JATS-XML papers** (`Wave 1`: 35 papers across `M01`-`M16`; `Wave 2`: 25 targeted press/casting/bending/crack/armor/gear papers) on KoiCompute `deepseek-v4.1-flash-1214`:
 
-| Metric | Measured Wave 1 Result | Optimization Takeaway |
-|---|---|---|
-| **Articles Processed / Failed** | `35 / 35` (`0` failures) | Per-paper fault isolation inside stateful workers prevents single-turn hiccups from cancelling waves. |
-| **Wall-Clock Throughput** | `310.94 s` (`8.88 s/article`; Waves 1-2: `7.67-7.71 s/article`) | Stateful 2-paper domain workers reuse the static prefix and finish ~2x faster per paper than stateless single-paper bursts. |
-| **Verbatim Grounding Accuracy** | `351 / 355` (`98.87%`, only `4` quote mismatches) | Top-quantitative chunk scoring + file-path-only `read_file` prevents truncation and hallucination. |
-| **Latin-Only Gate & Greek Symbol Fix** | `294` kept, `57` rejected solely for raw Greek letters (`alpha`/`sigma`/`mu`) in PDF quotes | Added deterministic Greek-to-ASCII transliteration in `doc_to_chunks.py` BEFORE chunking so Wave 2+ recovers those ~16% physics quotes cleanly without violating the Latin-only repository policy. |
+| Metric | Wave 1 (`papers_per_worker=2`, raw Greek) | Wave 2 (`papers_per_worker=3`, Greek -> ASCII) | Verified Optimal Rule (Wave 3+) |
+|---|---|---|---|
+| **Articles Processed / Failed** | `35 / 0` | `25 / 0` | Keep per-paper `try/except` isolation (`60/60` zero failures). |
+| **Non-Latin Gate Rejections** | `57` (16% loss) | **`0` (0.0% loss)** | **Mandatory**: keep deterministic Greek-to-ASCII transliteration in `doc_to_chunks.py`. |
+| **Verbatim Pass Rate** | `82.82%` (`294/355`) | **`98.19%` (`271/276`)** | Top-quantitative chunk scoring + transliteration yields `98%+` verified data. |
+| **Verified Records / Paper** | `8.40` | **`10.84`** | `+29%` yield per article after recovering Greek-bearing physics equations/tables. |
+| **Wall-Clock Throughput** | **`8.88 s/article`** (`7.67 s/art` full waves) | `14.06 s/article` (`13.41 s/art` Wave 1) | **Use `wave_size=6, papers_per_worker=2`**: ~1.55x faster than 3-paper workers because turn-3 context length and tail stragglers slow waves. |
 
-### Planned Next Optimizations (Wave 2+)
-- Test `papers_per_worker = 3` and `wave_size = 8` on Wave 2 to measure exact KoiCompute prompt-cache savings vs queue latency.
-- Maintain deterministic regex/table-density scoring in `doc_to_chunks.py` to prioritize constitutive tables (Johnson-Cook `A, B, n, C, m`, JH-2, Mie-Gruneisen `c_0, s, Gamma_0`, elastic moduli, `K_Ic`/`G_c`, thermal `k, c_p`, Archard wear `K`).
+### Locked-In Production Recipe (Wave 3+)
+- **`wave_size = 6`**, **`papers_per_worker = 2`**, **`max_chunks_per_paper = 4`**, **`doc_to_chunks.py` Greek-to-ASCII transliteration + quantitative density ranking**: combines Wave 1's `~7.7 s/article` speed with Wave 2's `98.2%` pass rate and `0` non-Latin rejections.

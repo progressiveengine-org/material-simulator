@@ -12,8 +12,8 @@ Milestones are gated strictly by verifiable technical deliverables, physical val
 - [x] Provision `material-simulator-vault/` on the 30 TB Google Drive archive and verify rolling local-buffer `.tar.gz` flush & eviction (`Wave 1`: 295 files, `101.57 MiB` verified & evicted).
 - [x] Run Wave 1 multi-source open-access literature harvesting across **arXiv**, **OpenAlex**, **Europe PMC**, **OSTI.gov (US DOE: Sandia/LANL/LLNL/ORNL)**, and **NASA NTRS** across all 16 domains (`797` unique records, `35` full texts chunked).
 - [x] Build and maintain exhaustive **Paywall Acquisition Wishlist** (`paywall_wishlist.jsonl`, `paywall_wishlist.csv`, `paywall_wishlist_report.md`) covering closed-access papers (`21`), canonical engineering handbooks (`20`: ASM, Roark, Zukas, Hazell, Eurocodes, ISO 6336, Jackson, Kittel, Ashby, Martin), and standards.
-- [x] Execute & benchmark Wave 1 KoiCompute `deepseek-v4.1-flash-1214` subagent waves (`35/35` articles, `0` failures, `294` verbatim-verified parameters across `M01`-`M16`, `8.88 s/article`) into `research/extracted/`.
-- [ ] Run Wave 2+ deep targeted harvesting (high-citation armor/ballistics, masonry/asphalt, automotive differential/gearbox, CNC/laser/soldering, CRT, ReaxFF/DFT) and expand curated parameter tables.
+- [x] Execute & benchmark Wave 1 + Wave 2 KoiCompute `deepseek-v4.1-flash-1214` subagent waves (`60/60` articles, `0` failures, `565` verbatim-verified parameters across `M01`-`M16`; Wave 2 achieved `98.19%` pass rate and `0` non-Latin rejections) into `research/extracted/`.
+- [ ] Run Wave 3+ deep targeted harvesting (high-citation hydraulic press crushing, HPDC/injection molding, vacuum clamping, asphalt, automotive differential/gearbox, 5-axis CNC/laser/soldering, CRT PIC, ReaxFF/DFT) and ingest open databases (`Materials Project`, `NIST`, `OpenKIM`, `CODATA`).
 - [ ] Curate a structured catalog of real-world experimental benchmarks & reference videos (e.g., high-speed armor impact, glass fracture, masonry collapse, CNC cutting) for Phase 3-6 validation.
 
 ## Phase 2 — Universal `pe_materials` Database & Dual-Mode C++26 Solver Core (`pe_physics_mat`)
@@ -41,13 +41,15 @@ Milestones are gated strictly by verifiable technical deliverables, physical val
 - [ ] Couple Hertzian contact stress, tooth root bending (ISO 6336 / AGMA validation), sliding friction heat generation, thermal expansion/clearance loss, Archard wear volume evolution, and S-N / Paris-law cyclic fatigue life prediction.
 - [ ] Export real-time calibrated wear/heat/strength models upstream into **DriveSim**.
 
-## Phase 6 — Flagship Showcase 4: Fragile/Soft/Fibrous Materials & Precision Manufacturing
-- [ ] Implement high-fidelity brittle fracture for annealed, tempered, and laminated glass & technical ceramics (dynamic crack branching, dicing, optical caustics/reflections via `pe_gi`).
-- [ ] Implement hyperelastic/viscoelastic elastomers (rubber tires/seals with Mullins effect), anisotropic paper/cardboard (folding, creasing, tearing, moisture softening), and Cosserat-rod fibrous ropes/cables/braids (strand slip and snapping).
-- [ ] Implement subtractive & thermal manufacturing sub-simulators:
-  - **5-Axis CNC Milling**: toolpath engagement, chip formation, cutting forces, chatter vibration, tool wear, and thermal heating.
-  - **Laser Material Processing**: Beer-Lambert absorption, cutting, keyhole welding, pulsed ablation, and plasma plume.
-  - **Soldering Iron Lab**: heat conduction, rosin flux wetting, `Sn-Ag-Cu`/`Sn-Pb` melting/capillary fillet flow, intermetallic bonding, and PCB delamination limits.
+## Phase 6 — Flagship Showcase 4: Hydraulic Presses, Molds, Casting, Machines & Fragile/Soft Materials
+- [ ] Implement **Multi-Hundred-Ton Hydraulic Press & Virtual UTM Lab**: configurable tonnage (`10 t - 2,000+ t`), interchangeable dies (flat anvil, V-die, stamping punch, extrusion), real-time force-displacement curves, live **crack-initiation and bending/buckling forecast overlays**, ductile barreling/heating, explosive hardened-steel/glass shatter, and brick/wood/paper-stack crushing.
+- [ ] Implement **Press Molds, High-Pressure Die Casting (`HPDC`) & Polymer Injection Molding**: coupled melt flow (`pe_fluids`), air entrapment/porosity, Stefan solidification shrinkage, residual stress/warpage, hot-tearing crack prediction, and H13 tool-steel mold thermal/mechanical stress.
+- [ ] Implement **Industrial Machine Tools & Fixturing**:
+  - **Vacuum Tables / Chucks & Vacuum Thermoforming**: atmospheric differential clamping (`Delta P <= 101.3 kPa`), gasket seal physics, slip/lift-off checks under machining loads, and heated polymer sheet drape thinning over 3D molds.
+  - **Press Brakes & Sheet Metal Forming**: V-die bending, neutral-axis shift, springback compensation, wrinkling/tearing Forming Limit Diagrams (`FLD`), and outer-bend crack forecasts.
+  - **5-Axis CNC Milling & Lathes**: toolpath engagement, chip formation, cutting forces, chatter vibration, tool wear, and thermal heating.
+  - **Laser Material Processing & Soldering Iron Lab**: Beer-Lambert absorption, cutting, keyhole welding, pulsed ablation, rosin flux wetting, `Sn-Ag-Cu`/`Sn-Pb` melting/capillary fillet flow, intermetallic bonding, and PCB delamination limits.
+- [ ] Implement high-fidelity brittle fracture for annealed, tempered, and laminated glass & technical ceramics (dynamic crack branching, dicing, optical caustics via `pe_gi`), hyperelastic elastomers (rubber tires/seals with Mullins effect), anisotropic paper/cardboard (folding, creasing, tearing, moisture softening), and Cosserat-rod fibrous ropes/cables.
 
 ## Phase 7 — Full Multiphysics: Electromagnetism, Optics, Plasma & Working CRT TV Benchmark
 - [ ] Implement coupled Maxwell FDTD/FEM solvers: electrostatics, magnetostatics, Jiles-Atherton ferromagnetic hysteresis, eddy currents, Joule heating, Lorentz forces, dielectric breakdown/arcing, and compressible gas/plasma dynamics.
