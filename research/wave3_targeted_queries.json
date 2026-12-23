@@ -1,0 +1,142 @@
+{
+  "schema_version": "1.0.0",
+  "wave": "wave03_deep_constitutive_hpdc_crt_asphalt_dft",
+  "description": "Deep Wave 3 targeted queries filling high-priority constitutive parameter tables across HPDC/molds, hydraulic forging/bending, Johnson-Cook/JH-2/Mie-Gruneisen/JWL ballistics, asphalt pavements, automotive gears/differentials, soldering/laser/CNC, CRT electron optics, and ReaxFF/DFT upscaling.",
+  "domains": [
+    {
+      "id": "M05",
+      "key": "ballistics_jc_jh2_mie_gruneisen_jwl",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"Johnson-Cook\" AND (all:\"Ti-6Al-4V\" OR all:\"Al6061\" OR all:\"OFHC\" OR all:\"copper\")",
+          "all:\"Mie-Gruneisen\" AND (all:\"Hugoniot\" OR all:\"shock\") AND all:\"equation of state\"",
+          "all:\"JWL\" AND all:\"detonation\" AND all:\"equation of state\""
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"Johnson-Cook\" AND \"Ti-6Al-4V\" AND \"strain rate\"",
+          "\"ballistic\" AND \"silicon carbide\" AND \"ceramic\" AND \"armor\""
+        ],
+        "osti": [
+          "Johnson-Cook copper 4340 steel tungsten parameters",
+          "JWL equation of state explosive detonation parameters",
+          "spall strength tantalum copper aluminum shock compression"
+        ],
+        "ntrs": [
+          "hypervelocity impact Whipple shield aluminum ballistic limit"
+        ]
+      }
+    },
+    {
+      "id": "M10",
+      "key": "hpdc_forging_bending_cnc_laser_solder",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"forging\" AND all:\"plasticity\" AND all:\"finite element\" AND all:\"die\"",
+          "all:\"orthogonal cutting\" AND all:\"chip\" AND all:\"Johnson-Cook\"",
+          "all:\"keyhole\" AND all:\"laser\" AND all:\"melting\" AND all:\"simulation\""
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"high-pressure die casting\" AND \"aluminum\" AND \"porosity\"",
+          "\"Sn-Ag-Cu\" AND \"solder\" AND \"wetting\" AND \"intermetallic\""
+        ],
+        "osti": [
+          "laser powder bed keyhole melt pool simulation",
+          "high pressure die casting aluminum solidification",
+          "sheet metal springback forming limit finite element"
+        ],
+        "ntrs": [
+          "solder joint thermal fatigue Sn-Ag-Cu reliability"
+        ]
+      }
+    },
+    {
+      "id": "M04",
+      "key": "asphalt_masonry_timber_piles",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"asphalt\" AND (all:\"viscoelastic\" OR all:\"rutting\" OR all:\"pavement\")",
+          "all:\"timber\" AND all:\"orthotropic\" AND all:\"fracture\"",
+          "all:\"pile foundation\" AND all:\"soil-structure interaction\""
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"asphalt\" AND \"rutting\" AND \"viscoelastic\" AND \"modulus\"",
+          "\"brick masonry\" AND \"mortar\" AND \"compressive strength\" AND \"shear\""
+        ],
+        "osti": [
+          "concrete damaged plasticity triaxial fracture parameters"
+        ],
+        "ntrs": []
+      }
+    },
+    {
+      "id": "M06",
+      "key": "gears_differentials_engine_wear_fatigue",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"spur gear\" OR all:\"helical gear\" AND all:\"contact stress\"",
+          "all:\"Archard\" AND all:\"wear\" AND all:\"finite element\""
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"Hertzian\" AND \"contact stress\" AND \"gear\" AND \"fatigue\"",
+          "\"Archard\" AND \"wear coefficient\" AND \"steel\" AND \"friction\""
+        ],
+        "osti": [
+          "rolling contact fatigue bearing steel Hertzian stress",
+          "thermo-mechanical fatigue cast iron aluminum cylinder"
+        ],
+        "ntrs": [
+          "spur gear bending fatigue contact stress transmission"
+        ]
+      }
+    },
+    {
+      "id": "M12",
+      "key": "crt_electron_gun_magnetics_em_fdtd",
+      "tier": 2,
+      "queries": {
+        "arxiv": [
+          "all:\"thermionic emission\" AND all:\"electron gun\" AND all:\"space charge\"",
+          "all:\"Jiles-Atherton\" AND all:\"hysteresis\" AND all:\"ferromagnetic\"",
+          "all:\"phosphor\" AND all:\"cathodoluminescence\" AND all:\"electron beam\""
+        ],
+        "openalex": [],
+        "europepmc": [],
+        "osti": [
+          "electron gun thermionic cathode space charge optics",
+          "Jiles-Atherton ferromagnetic hysteresis eddy current"
+        ],
+        "ntrs": [
+          "thermionic cathode electron gun beam focusing deflection"
+        ]
+      }
+    },
+    {
+      "id": "M15",
+      "key": "dft_elastic_tensors_reaxff_chemistry",
+      "tier": 2,
+      "queries": {
+        "arxiv": [
+          "all:\"elastic constants\" AND all:\"DFT\" AND (all:\"C11\" OR all:\"Voigt-Reuss-Hill\")",
+          "all:\"ReaxFF\" AND all:\"iron\" AND (all:\"oxidation\" OR all:\"corrosion\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"density functional theory\" AND \"elastic constants\" AND \"bulk modulus\""
+        ],
+        "osti": [
+          "high-throughput DFT elastic tensor Materials Project",
+          "ReaxFF oxidation iron aluminum steel molecular dynamics"
+        ],
+        "ntrs": []
+      }
+    }
+  ]
+}

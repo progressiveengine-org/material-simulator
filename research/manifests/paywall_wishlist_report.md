@@ -33,7 +33,7 @@ items below require institutional access, authorized preprints, or individual pu
 | `P1` | M13, M09 | 2022 | textbook | Atkins' Physical Chemistry (12th Edition) | Peter Atkins; Julio de Paula; James Keeler | Oxford University Press (978-0-19-884781-6) | Thermochemistry, phase equilibria, electrochemistry, corrosion kinetics, and reaction dynamics. |
 | `P2` | M01, M16 | 2016 | textbook | Materials Selection in Mechanical Design (5th Edition) | Michael F. Ashby | Butterworth-Heinemann (978-0-08-100599-6) | Cross-family material property charts (Ashby plots) spanning metals, ceramics, polymers, elastomers, foams, woods, and composites. |
 
-## 2. Harvested Closed-Access Journal Articles (21 total, Top 120 by Citations)
+## 2. Harvested Closed-Access Journal Articles (23 total, Top 120 by Citations)
 
 | Priority | Domains | Year | Citations | Title | Authors | Venue | DOI / Link |
 |---|---|---:|---:|---|---|---|---|
@@ -76,6 +76,12 @@ items below require institutional access, authorized preprints, or individual pu
 
 | `P1` | M07 | 2023 | 25 | High‐velocity impact resistance and energy absorption behavior of Carbon‐Kevlar hybrid composite laminates | Jianbo Sun; Chao Wang; Sai Zhao; Junchao Cao et al. | Polymer Composites | https://doi.org/10.1002/pc.27820 |
 > **Abstract (10.1002/pc.27820)**: This study investigated the high‐velocity impact behavior of composite plates with different hybrid ratios and structural configurations through experimental and numerical simulation studies. The results showed that the critical penetration velocity of the composite plate generally increases with an increase in the volume fraction of aramid fibers. The high‐velocity impact finite element model developed in this study accurately simulated the high
+
+| `P1` | M05 | 2026 | 0 | The Integration of Aramid Fabric Rear Walls Into the New Non-Optimum Whipple Shield Ballistic Limit Equation | Christopher J Cline, II; Bruce Alan Davis; Zachery Howell; Christopher W Seay | Conference Paper | https://ntrs.nasa.gov/citations/20260006055 |
+> **Abstract (ntrs:20260006055)**: Aramid fabrics, such as Kevlar®, are frequently employed enhancements to add to micrometeoroid and orbital debris (MMOD) shielding. Quantifying the ballistic performance of such shields that use aramids in addition to metallic walls, or shields that are purely constructed of aramids, is complicated by the historic dearth of dedicated ballistic limit equations for these materials. Further, ever changing formulations and continued development of co
+
+| `P1` | M06 | 2007 | 0 | Investigation of Low-Cycle Bending Fatigue of AISI 9310 Steel Spur Gears | Handschuh, Robert F.; Krantz, Timothy L.; Lerch, Bradley A.; Burke, Christopher S. | Conference Paper | https://ntrs.nasa.gov/citations/20070022441 |
+> **Abstract (ntrs:20070022441)**: An investigation of the low-cycle bending fatigue of spur gears made from AISI 9310 gear steel was completed. Tests were conducted using the single-tooth bending method to achieve crack initiation and propagation. Tests were conducted on spur gears in a fatigue test machine using a dedicated gear test fixture. Test loads were applied at the highest point of single tooth contact. Gear bending stresses for a given testing load were calculated using
 
 | `P1` | M09 | 2003 | 0 | Lunar and Planetary Science XXXIV | Lunar and Planetary Institute | Conference Proceedings | https://ntrs.nasa.gov/citations/20030110578 |
 > **Abstract (ntrs:20030110578)**: The 34th Lunar and Planetary Science Conference was held March 17-21, 2003. Topics included planetary exploration, crater research on Mars, Earth, Moon, and other planets or satellites, imaging techniques and image analysis, age determination, albedo studies, petrographic studies, isotope composition studies, instrument design, sampling methods, landform analysis, asteroids, impact analysis, impact melts, and related research.

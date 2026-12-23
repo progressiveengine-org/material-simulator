@@ -1,0 +1,933 @@
+{
+  "dataset": "OpenKIM Interatomic Potential Single-Crystal Cubic Elastic Constants",
+  "source_url": "https://openkim.org/",
+  "license": "OpenKIM-CC0-Public-Data",
+  "raw_sha256": "37e5481c37424d71090e777f8fb6ac0a5e8c06c63c680df6838bcfa92164f97a",
+  "total_raw_records": 300,
+  "elements_covered": [
+    "Ag",
+    "Al",
+    "Au",
+    "Cr",
+    "Cu",
+    "Fe",
+    "Mo",
+    "Ni",
+    "Pb",
+    "Si",
+    "Ta",
+    "W"
+  ],
+  "records": [
+    {
+      "element": "Ag",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 158.315,
+      "c12_gpa": 123.514,
+      "c44_gpa": 74.73,
+      "bulk_modulus_voigt_gpa": 135.114,
+      "openkim_model": "EAM_Dynamo_AcklandTichyVitek_1987_Ag__MO_212700056563_006",
+      "openkim_uuid": "TE_800990874257_006-and-MO_212700056563_006-1757997213-tr"
+    },
+    {
+      "element": "Ag",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 158.315,
+      "c12_gpa": 123.514,
+      "c44_gpa": 74.73,
+      "bulk_modulus_voigt_gpa": 135.114,
+      "openkim_model": "EAM_Dynamo_AcklandTichyVitek_1987v2_Ag__MO_055919219575_001",
+      "openkim_uuid": "TE_800990874257_006-and-MO_055919219575_001-1765781407-tr"
+    },
+    {
+      "element": "Ag",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 123.31,
+      "c12_gpa": 121.098,
+      "c44_gpa": 71.131,
+      "bulk_modulus_voigt_gpa": 121.835,
+      "openkim_model": "EAM_Dynamo_HaleWongZimmerman_2008PairHybrid_PdAgH__MO_104806802344_006",
+      "openkim_uuid": "TE_800990874257_006-and-MO_104806802344_006-1768280237-tr"
+    },
+    {
+      "element": "Ag",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 123.31,
+      "c12_gpa": 121.098,
+      "c44_gpa": 71.131,
+      "bulk_modulus_voigt_gpa": 121.835,
+      "openkim_model": "EAM_Dynamo_HaleWongZimmerman_2008PairMorse_PdAgH__MO_108983864770_006",
+      "openkim_uuid": "TE_800990874257_006-and-MO_108983864770_006-1765822985-tr"
+    },
+    {
+      "element": "Ag",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 123.361,
+      "c12_gpa": 121.147,
+      "c44_gpa": 71.147,
+      "bulk_modulus_voigt_gpa": 121.885,
+      "openkim_model": "EAM_Dynamo_WilliamsMishinHamilton_2006_Ag__MO_131620013077_006",
+      "openkim_uuid": "TE_800990874257_006-and-MO_131620013077_006-1751907085-tr"
+    },
+    {
+      "element": "Ag",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 123.361,
+      "c12_gpa": 121.147,
+      "c44_gpa": 71.147,
+      "bulk_modulus_voigt_gpa": 121.885,
+      "openkim_model": "EAM_Dynamo_WilliamsMishinHamilton_2006_CuAg__MO_128703483589_006",
+      "openkim_uuid": "TE_800990874257_006-and-MO_128703483589_006-1765367713-tr"
+    },
+    {
+      "element": "Ag",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 121.07,
+      "c12_gpa": 118.781,
+      "c44_gpa": 72.119,
+      "bulk_modulus_voigt_gpa": 119.544,
+      "openkim_model": "EAM_Dynamo_WuTrinkle_2009_CuAg__MO_270337113239_006",
+      "openkim_uuid": "TE_800990874257_006-and-MO_270337113239_006-1755852122-tr"
+    },
+    {
+      "element": "Ag",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 115.206,
+      "c12_gpa": 88.244,
+      "c44_gpa": 79.209,
+      "bulk_modulus_voigt_gpa": 97.231,
+      "openkim_model": "MEAM_LAMMPS_GaoOteroAouadi_2013_AgTaO__MO_112077942578_002",
+      "openkim_uuid": "TE_800990874257_006-and-MO_112077942578_002-1683704028-tr"
+    },
+    {
+      "element": "Al",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 61.296,
+      "c12_gpa": 55.501,
+      "c44_gpa": 33.229,
+      "bulk_modulus_voigt_gpa": 57.433,
+      "openkim_model": "EAM_IMD_SchopfBrommerFrigan_2012_AlMnPd__MO_878712978062_003",
+      "openkim_uuid": "TE_143620255826_006-and-MO_878712978062_003-1562878484-tr"
+    },
+    {
+      "element": "Al",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 32.41,
+      "c12_gpa": 13.478,
+      "c44_gpa": 22.181,
+      "bulk_modulus_voigt_gpa": 19.789,
+      "openkim_model": "EMT_Asap_Standard_JacobsenStoltzeNorskov_1996_AlAgAuCuNiPdPt__MO_115316750986_001",
+      "openkim_uuid": "TE_143620255826_006-and-MO_115316750986_001-1562878490-tr"
+    },
+    {
+      "element": "Al",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 46.015,
+      "c12_gpa": 15.263,
+      "c44_gpa": 22.985,
+      "bulk_modulus_voigt_gpa": 25.514,
+      "openkim_model": "EMT_Asap_Standard_JacobsenStoltzeNorskov_1996_Al__MO_623376124862_001",
+      "openkim_uuid": "TE_143620255826_006-and-MO_623376124862_001-1562878491-tr"
+    },
+    {
+      "element": "Al",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 81.611,
+      "c12_gpa": 73.495,
+      "c44_gpa": 73.807,
+      "bulk_modulus_voigt_gpa": 76.2,
+      "openkim_model": "Morse_Shifted_GirifalcoWeizer_1959HighCutoff_Al__MO_140175748626_004",
+      "openkim_uuid": "TE_143620255826_006-and-MO_140175748626_004-1584992755-tr"
+    },
+    {
+      "element": "Al",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 83.166,
+      "c12_gpa": 70.67,
+      "c44_gpa": 70.941,
+      "bulk_modulus_voigt_gpa": 74.835,
+      "openkim_model": "Morse_Shifted_GirifalcoWeizer_1959LowCutoff_Al__MO_411898953661_004",
+      "openkim_uuid": "TE_143620255826_006-and-MO_411898953661_004-1585040867-tr"
+    },
+    {
+      "element": "Al",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 82.342,
+      "c12_gpa": 73.22,
+      "c44_gpa": 73.527,
+      "bulk_modulus_voigt_gpa": 76.261,
+      "openkim_model": "Morse_Shifted_GirifalcoWeizer_1959MedCutoff_Al__MO_279544746097_004",
+      "openkim_uuid": "TE_143620255826_006-and-MO_279544746097_004-1585042554-tr"
+    },
+    {
+      "element": "Al",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 87.39,
+      "c12_gpa": 75.942,
+      "c44_gpa": 43.173,
+      "bulk_modulus_voigt_gpa": 79.758,
+      "openkim_model": "Tersoff_LAMMPS_PlummerRathodSrivastava_2021_TiAlC__MO_992900971352_000",
+      "openkim_uuid": "TE_143620255826_006-and-MO_992900971352_000-1659746807-tr"
+    },
+    {
+      "element": "Al",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 87.39,
+      "c12_gpa": 75.942,
+      "c44_gpa": 43.173,
+      "bulk_modulus_voigt_gpa": 79.758,
+      "openkim_model": "Tersoff_LAMMPS_PlummerTucker_2019_TiAlC__MO_736419017411_000",
+      "openkim_uuid": "TE_143620255826_006-and-MO_736419017411_000-1659747898-tr"
+    },
+    {
+      "element": "Au",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 248.624,
+      "c12_gpa": 183.568,
+      "c44_gpa": 86.518,
+      "bulk_modulus_voigt_gpa": 205.253,
+      "openkim_model": "EAM_Dynamo_AcklandTichyVitek_1987_Au__MO_104891429740_006",
+      "openkim_uuid": "TE_331337049300_006-and-MO_104891429740_006-1765368547-tr"
+    },
+    {
+      "element": "Au",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 248.624,
+      "c12_gpa": 183.568,
+      "c44_gpa": 86.518,
+      "bulk_modulus_voigt_gpa": 205.253,
+      "openkim_model": "EAM_Dynamo_Ackland_1987_Au__MO_754413982908_001",
+      "openkim_uuid": "TE_331337049300_006-and-MO_754413982908_001-1752097516-tr"
+    },
+    {
+      "element": "Au",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 167.908,
+      "c12_gpa": 166.611,
+      "c44_gpa": 51.501,
+      "bulk_modulus_voigt_gpa": 167.043,
+      "openkim_model": "EAM_Dynamo_AdamsFoilesWolfer_1989_Au__MO_087738844640_000",
+      "openkim_uuid": "TE_331337049300_006-and-MO_087738844640_000-1562878569-tr"
+    },
+    {
+      "element": "Au",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 167.726,
+      "c12_gpa": 166.688,
+      "c44_gpa": 50.994,
+      "bulk_modulus_voigt_gpa": 167.034,
+      "openkim_model": "EAM_Dynamo_FoilesBaskesDaw_1986Universal3_Au__MO_559016907324_001",
+      "openkim_uuid": "TE_331337049300_006-and-MO_559016907324_001-1752185336-tr"
+    },
+    {
+      "element": "Au",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 164.0,
+      "c12_gpa": 162.532,
+      "c44_gpa": 162.895,
+      "bulk_modulus_voigt_gpa": 163.021,
+      "openkim_model": "Morse_EIP_GuthikondaElliott_2011_AuCd__MO_703849496106_002",
+      "openkim_uuid": "TE_331337049300_006-and-MO_703849496106_002-1562878592-tr"
+    },
+    {
+      "element": "Cr",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 172.882,
+      "c12_gpa": 172.332,
+      "c44_gpa": 137.023,
+      "bulk_modulus_voigt_gpa": 172.515,
+      "openkim_model": "EAM_Dynamo_DeluigiPasianotValencia_2021_FeNiCrCoCu__MO_657255834688_001",
+      "openkim_uuid": "TE_381356414587_006-and-MO_657255834688_001-1752173529-tr"
+    },
+    {
+      "element": "Cr",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 172.882,
+      "c12_gpa": 172.332,
+      "c44_gpa": 137.023,
+      "bulk_modulus_voigt_gpa": 172.515,
+      "openkim_model": "EAM_Dynamo_FarkasCaro_2018_FeNiCrCoCu__MO_803527979660_001",
+      "openkim_uuid": "TE_381356414587_006-and-MO_803527979660_001-1750960633-tr"
+    },
+    {
+      "element": "Cr",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 172.882,
+      "c12_gpa": 172.332,
+      "c44_gpa": 137.023,
+      "bulk_modulus_voigt_gpa": 172.515,
+      "openkim_model": "EAM_Dynamo_FarkasCaro_2020_FeNiCrCoAl__MO_820335782779_001",
+      "openkim_uuid": "TE_381356414587_006-and-MO_820335782779_001-1751997719-tr"
+    },
+    {
+      "element": "Cr",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 423.054,
+      "c12_gpa": 104.817,
+      "c44_gpa": 135.845,
+      "bulk_modulus_voigt_gpa": 210.896,
+      "openkim_model": "EAM_Dynamo_MendelevBorovikov_2020_FeNiCr__MO_922363340570_001",
+      "openkim_uuid": "TE_381356414587_006-and-MO_922363340570_001-1751989472-tr"
+    },
+    {
+      "element": "Cr",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 344.484,
+      "c12_gpa": 112.945,
+      "c44_gpa": 130.585,
+      "bulk_modulus_voigt_gpa": 190.125,
+      "openkim_model": "MEAM_LAMMPS_ChoiJoSohn_2018_CoNiCrFeMn__MO_115454747503_002",
+      "openkim_uuid": "TE_381356414587_006-and-MO_115454747503_002-1683702412-tr"
+    },
+    {
+      "element": "Cr",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 344.487,
+      "c12_gpa": 112.948,
+      "c44_gpa": 130.589,
+      "bulk_modulus_voigt_gpa": 190.128,
+      "openkim_model": "MEAM_LAMMPS_ChoiKimSeol_2017_CoCr__MO_410167849923_002",
+      "openkim_uuid": "TE_381356414587_006-and-MO_410167849923_002-1683702812-tr"
+    },
+    {
+      "element": "Cr",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 344.484,
+      "c12_gpa": 112.945,
+      "c44_gpa": 130.585,
+      "bulk_modulus_voigt_gpa": 190.125,
+      "openkim_model": "MEAM_LAMMPS_ChoiKimSeol_2017_CrMn__MO_671124822359_002",
+      "openkim_uuid": "TE_381356414587_006-and-MO_671124822359_002-1683702957-tr"
+    },
+    {
+      "element": "Cr",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 390.829,
+      "c12_gpa": 89.712,
+      "c44_gpa": 103.389,
+      "bulk_modulus_voigt_gpa": 190.084,
+      "openkim_model": "MEAM_LAMMPS_LeeBaskesKim_2001_Cr__MO_134550636109_001",
+      "openkim_uuid": "TE_381356414587_006-and-MO_134550636109_001-1683742811-tr"
+    },
+    {
+      "element": "Cu",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 157.983,
+      "c12_gpa": 132.556,
+      "c44_gpa": 80.842,
+      "bulk_modulus_voigt_gpa": 141.032,
+      "openkim_model": "EAM_Mendelev_2019_CuZr__MO_945018740343_000",
+      "openkim_uuid": "TE_091603841600_006-and-MO_945018740343_000-1594505684-tr"
+    },
+    {
+      "element": "Cu",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 146.261,
+      "c12_gpa": 137.952,
+      "c44_gpa": 91.937,
+      "bulk_modulus_voigt_gpa": 140.722,
+      "openkim_model": "EAM_NN_Johnson_1988_Cu__MO_887933271505_003",
+      "openkim_uuid": "TE_091603841600_006-and-MO_887933271505_003-1669832808-tr"
+    },
+    {
+      "element": "Cu",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 230.893,
+      "c12_gpa": 161.11,
+      "c44_gpa": 137.626,
+      "bulk_modulus_voigt_gpa": 184.371,
+      "openkim_model": "EMT_Asap_Standard_JacobsenStoltzeNorskov_1996_Cu__MO_396616545191_001",
+      "openkim_uuid": "TE_091603841600_006-and-MO_396616545191_001-1562878835-tr"
+    },
+    {
+      "element": "Cu",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 131.275,
+      "c12_gpa": 123.325,
+      "c44_gpa": 110.653,
+      "bulk_modulus_voigt_gpa": 125.975,
+      "openkim_model": "MEAM_LAMMPS_MirazDhariwalMeng_2020_CuNTi__MO_122936827583_002",
+      "openkim_uuid": "TE_091603841600_006-and-MO_122936827583_002-1683720879-tr"
+    },
+    {
+      "element": "Cu",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 147.362,
+      "c12_gpa": 134.621,
+      "c44_gpa": 135.131,
+      "bulk_modulus_voigt_gpa": 138.868,
+      "openkim_model": "Morse_Shifted_GirifalcoWeizer_1959HighCutoff_Cu__MO_151002396060_004",
+      "openkim_uuid": "TE_091603841600_006-and-MO_151002396060_004-1584993354-tr"
+    },
+    {
+      "element": "Cu",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 149.618,
+      "c12_gpa": 130.733,
+      "c44_gpa": 131.191,
+      "bulk_modulus_voigt_gpa": 137.028,
+      "openkim_model": "Morse_Shifted_GirifalcoWeizer_1959LowCutoff_Cu__MO_673777079812_004",
+      "openkim_uuid": "TE_091603841600_006-and-MO_673777079812_004-1585041387-tr"
+    },
+    {
+      "element": "Cu",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 148.7,
+      "c12_gpa": 133.85,
+      "c44_gpa": 134.345,
+      "bulk_modulus_voigt_gpa": 138.8,
+      "openkim_model": "Morse_Shifted_GirifalcoWeizer_1959MedCutoff_Cu__MO_173787283511_004",
+      "openkim_uuid": "TE_091603841600_006-and-MO_173787283511_004-1585043076-tr"
+    },
+    {
+      "element": "Fe",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 243.58,
+      "c12_gpa": 138.443,
+      "c44_gpa": 122.349,
+      "bulk_modulus_voigt_gpa": 173.489,
+      "openkim_model": "EAM_Magnetic2GQuintic_ChiesaDerletDudarev_2011_Fe__MO_140444321607_002",
+      "openkim_uuid": "TE_740506315238_006-and-MO_140444321607_002-1562878926-tr"
+    },
+    {
+      "element": "Fe",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 245.91,
+      "c12_gpa": 138.286,
+      "c44_gpa": 122.184,
+      "bulk_modulus_voigt_gpa": 174.161,
+      "openkim_model": "EAM_MagneticCubic_DudarevDerlet_2005_Fe__MO_135034229282_002",
+      "openkim_uuid": "TE_740506315238_006-and-MO_135034229282_002-1562878927-tr"
+    },
+    {
+      "element": "Fe",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 243.359,
+      "c12_gpa": 145.009,
+      "c44_gpa": 116.212,
+      "bulk_modulus_voigt_gpa": 177.792,
+      "openkim_model": "EAM_MagneticCubic_MendelevHanSrolovitz_2003_Fe__MO_856295952425_002",
+      "openkim_uuid": "TE_740506315238_006-and-MO_856295952425_002-1562878930-tr"
+    },
+    {
+      "element": "Fe",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 231.272,
+      "c12_gpa": 134.51,
+      "c44_gpa": 116.191,
+      "bulk_modulus_voigt_gpa": 166.764,
+      "openkim_model": "MEAM_LAMMPS_AsadiZaeemNouranian_2015_Fe__MO_492310898779_002",
+      "openkim_uuid": "TE_740506315238_006-and-MO_492310898779_002-1683702247-tr"
+    },
+    {
+      "element": "Fe",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 242.981,
+      "c12_gpa": 137.994,
+      "c44_gpa": 121.919,
+      "bulk_modulus_voigt_gpa": 172.99,
+      "openkim_model": "MEAM_LAMMPS_ChoiKimSeol_2017_CoFe__MO_179158257180_002",
+      "openkim_uuid": "TE_740506315238_006-and-MO_179158257180_002-1683702890-tr"
+    },
+    {
+      "element": "Fe",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 265.775,
+      "c12_gpa": 127.303,
+      "c44_gpa": 126.08,
+      "bulk_modulus_voigt_gpa": 173.46,
+      "openkim_model": "MEAM_LAMMPS_EtesamiAsadi_2018_Fe__MO_549900287421_002",
+      "openkim_uuid": "TE_740506315238_006-and-MO_549900287421_002-1683703813-tr"
+    },
+    {
+      "element": "Fe",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 242.169,
+      "c12_gpa": 138.413,
+      "c44_gpa": 121.466,
+      "bulk_modulus_voigt_gpa": 172.998,
+      "openkim_model": "MEAM_LAMMPS_JeongParkDo_2018_PdFe__MO_924736622203_002",
+      "openkim_uuid": "TE_740506315238_006-and-MO_924736622203_002-1683705256-tr"
+    },
+    {
+      "element": "Fe",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 192.261,
+      "c12_gpa": 96.13,
+      "c44_gpa": 96.274,
+      "bulk_modulus_voigt_gpa": 128.174,
+      "openkim_model": "MJ_MorrisAgaLevashov_2008_Fe__MO_857282754307_003",
+      "openkim_uuid": "TE_740506315238_006-and-MO_857282754307_003-1562878938-tr"
+    },
+    {
+      "element": "Mo",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 464.773,
+      "c12_gpa": 161.509,
+      "c44_gpa": 108.909,
+      "bulk_modulus_voigt_gpa": 262.597,
+      "openkim_model": "EAM_Dynamo_AcklandThetford_1987_Mo__MO_789280224186_000",
+      "openkim_uuid": "TE_454217749882_006-and-MO_789280224186_000-1750715755-tr"
+    },
+    {
+      "element": "Mo",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 569.024,
+      "c12_gpa": 230.738,
+      "c44_gpa": 169.712,
+      "bulk_modulus_voigt_gpa": 343.5,
+      "openkim_model": "EAM_Dynamo_SmirnovaKuskinStarikov_2013_UMoXe__MO_679329885632_006",
+      "openkim_uuid": "TE_454217749882_006-and-MO_679329885632_006-1752099427-tr"
+    },
+    {
+      "element": "Mo",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 456.56,
+      "c12_gpa": 166.558,
+      "c44_gpa": 113.119,
+      "bulk_modulus_voigt_gpa": 263.225,
+      "openkim_model": "EAM_Dynamo_ZhouJohnsonWadley_2004_CuAgAuNiPdPtAlPbFeMoTaWMgCoTiZr__MO_870117231765_001",
+      "openkim_uuid": "TE_454217749882_006-and-MO_870117231765_001-1751990431-tr"
+    },
+    {
+      "element": "Mo",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 458.206,
+      "c12_gpa": 167.969,
+      "c44_gpa": 113.795,
+      "bulk_modulus_voigt_gpa": 264.715,
+      "openkim_model": "EAM_Dynamo_ZhouJohnsonWadley_2004_Mo__MO_271256517527_006",
+      "openkim_uuid": "TE_454217749882_006-and-MO_271256517527_006-1755733719-tr"
+    },
+    {
+      "element": "Mo",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 473.535,
+      "c12_gpa": 162.484,
+      "c44_gpa": 110.735,
+      "bulk_modulus_voigt_gpa": 266.168,
+      "openkim_model": "EAM_MagneticCubic_DerletNguyenDudarev_2007_Mo__MO_424746498193_002",
+      "openkim_uuid": "TE_454217749882_006-and-MO_424746498193_002-1562879182-tr"
+    },
+    {
+      "element": "Mo",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 474.778,
+      "c12_gpa": 160.52,
+      "c44_gpa": 115.11,
+      "bulk_modulus_voigt_gpa": 265.273,
+      "openkim_model": "MEAM_LAMMPS_JeongParkDo_2018_PdMo__MO_356501945107_002",
+      "openkim_uuid": "TE_454217749882_006-and-MO_356501945107_002-1683705374-tr"
+    },
+    {
+      "element": "Mo",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 474.778,
+      "c12_gpa": 160.52,
+      "c44_gpa": 115.11,
+      "bulk_modulus_voigt_gpa": 265.273,
+      "openkim_model": "MEAM_LAMMPS_KimSeolJi_2017_PtMo__MO_831380044253_002",
+      "openkim_uuid": "TE_454217749882_006-and-MO_831380044253_002-1683718608-tr"
+    },
+    {
+      "element": "Mo",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 464.907,
+      "c12_gpa": 165.459,
+      "c44_gpa": 108.758,
+      "bulk_modulus_voigt_gpa": 265.275,
+      "openkim_model": "MEAM_LAMMPS_LeeBaskesKim_2001_Mo__MO_805823015127_001",
+      "openkim_uuid": "TE_454217749882_006-and-MO_805823015127_001-1683744482-tr"
+    },
+    {
+      "element": "Ni",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 219.299,
+      "c12_gpa": 136.716,
+      "c44_gpa": 136.924,
+      "bulk_modulus_voigt_gpa": 164.244,
+      "openkim_model": "EAM_IMD_BrommerGaehler_2006B_AlNiCo__MO_128037485276_003",
+      "openkim_uuid": "TE_899101060802_006-and-MO_128037485276_003-1562879300-tr"
+    },
+    {
+      "element": "Ni",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 354.76,
+      "c12_gpa": 224.413,
+      "c44_gpa": 226.476,
+      "bulk_modulus_voigt_gpa": 267.862,
+      "openkim_model": "EMT_Asap_Standard_JacobsenStoltzeNorskov_1996_Ni__MO_108408461881_001",
+      "openkim_uuid": "TE_899101060802_006-and-MO_108408461881_001-1562879304-tr"
+    },
+    {
+      "element": "Ni",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 196.902,
+      "c12_gpa": 181.843,
+      "c44_gpa": 142.195,
+      "bulk_modulus_voigt_gpa": 186.863,
+      "openkim_model": "MEAM_LAMMPS_KavousiNovakBaskes_2019_NiTi__MO_050461957184_002",
+      "openkim_uuid": "TE_899101060802_006-and-MO_050461957184_002-1683705660-tr"
+    },
+    {
+      "element": "Ni",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 195.683,
+      "c12_gpa": 180.283,
+      "c44_gpa": 180.93,
+      "bulk_modulus_voigt_gpa": 185.416,
+      "openkim_model": "Morse_Shifted_GirifalcoWeizer_1959HighCutoff_Ni__MO_381861218831_004",
+      "openkim_uuid": "TE_899101060802_006-and-MO_381861218831_004-1585040043-tr"
+    },
+    {
+      "element": "Ni",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 198.525,
+      "c12_gpa": 175.713,
+      "c44_gpa": 176.302,
+      "bulk_modulus_voigt_gpa": 183.317,
+      "openkim_model": "Morse_Shifted_GirifalcoWeizer_1959LowCutoff_Ni__MO_322509103239_004",
+      "openkim_uuid": "TE_899101060802_006-and-MO_322509103239_004-1585041918-tr"
+    },
+    {
+      "element": "Ni",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 197.26,
+      "c12_gpa": 179.409,
+      "c44_gpa": 180.04,
+      "bulk_modulus_voigt_gpa": 185.359,
+      "openkim_model": "Morse_Shifted_GirifalcoWeizer_1959MedCutoff_Ni__MO_758825945924_004",
+      "openkim_uuid": "TE_899101060802_006-and-MO_758825945924_004-1585043600-tr"
+    },
+    {
+      "element": "Ni",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 149.696,
+      "c12_gpa": 147.303,
+      "c44_gpa": 133.266,
+      "bulk_modulus_voigt_gpa": 148.101,
+      "openkim_model": "Sim_LAMMPS_ADP_XuWangQian_2022_NiPd__SM_559286646876_000",
+      "openkim_uuid": "TE_899101060802_006-and-SM_559286646876_000-1659395316-tr"
+    },
+    {
+      "element": "Ni",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 149.705,
+      "c12_gpa": 147.31,
+      "c44_gpa": 133.268,
+      "bulk_modulus_voigt_gpa": 148.108,
+      "openkim_model": "Sim_LAMMPS_ADP_XuWangQian_2022_NiRh__SM_306597220004_000",
+      "openkim_uuid": "TE_899101060802_006-and-SM_306597220004_000-1659395338-tr"
+    },
+    {
+      "element": "Pb",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 1818927.281,
+      "c12_gpa": 1818413.675,
+      "c44_gpa": 104.77,
+      "bulk_modulus_voigt_gpa": 1818584.877,
+      "openkim_model": "EAM_Dynamo_HoytGarvinWebb_2003_PbCu__MO_119135752160_006",
+      "openkim_uuid": "TE_459176310372_006-and-MO_119135752160_006-1765368174-tr"
+    },
+    {
+      "element": "Pb",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 67.642,
+      "c12_gpa": 51.918,
+      "c44_gpa": 21.771,
+      "bulk_modulus_voigt_gpa": 57.159,
+      "openkim_model": "EAM_Dynamo_LandaWynblattSiegel_2000_AlPb__MO_699137396381_006",
+      "openkim_uuid": "TE_459176310372_006-and-MO_699137396381_006-1752098491-tr"
+    },
+    {
+      "element": "Pb",
+      "crystal_prototype": "diamond",
+      "c11_gpa": 68.672,
+      "c12_gpa": 30.928,
+      "c44_gpa": 10.61,
+      "bulk_modulus_voigt_gpa": 43.509,
+      "openkim_model": "EAM_Dynamo_WangZhuXiang_2018pot2_Pb__MO_961101070310_001",
+      "openkim_uuid": "TE_275095650883_001-and-MO_961101070310_001-1751907672-tr"
+    },
+    {
+      "element": "Pb",
+      "crystal_prototype": "fcc",
+      "c11_gpa": 808.156,
+      "c12_gpa": 461.089,
+      "c44_gpa": 462.047,
+      "bulk_modulus_voigt_gpa": 576.778,
+      "openkim_model": "LJ_ElliottAkerson_2015_Universal__MO_959249795837_003",
+      "openkim_uuid": "TE_131795349970_006-and-MO_959249795837_003-1562882457-tr"
+    },
+    {
+      "element": "Pb",
+      "crystal_prototype": "diamond",
+      "c11_gpa": 23.555,
+      "c12_gpa": 19.043,
+      "c44_gpa": 1.124,
+      "bulk_modulus_voigt_gpa": 20.547,
+      "openkim_model": "MEAM_LAMMPS_EtesamiBaskesLaradji_2018_PbSn__MO_162736908871_002",
+      "openkim_uuid": "TE_275095650883_001-and-MO_162736908871_002-1683711623-tr"
+    },
+    {
+      "element": "Pb",
+      "crystal_prototype": "diamond",
+      "c11_gpa": 23.987,
+      "c12_gpa": 18.457,
+      "c44_gpa": 1.797,
+      "bulk_modulus_voigt_gpa": 20.3,
+      "openkim_model": "MEAM_LAMMPS_KimLee_2017_MgPb__MO_325675357262_002",
+      "openkim_uuid": "TE_275095650883_001-and-MO_325675357262_002-1683714896-tr"
+    },
+    {
+      "element": "Pb",
+      "crystal_prototype": "diamond",
+      "c11_gpa": 23.934,
+      "c12_gpa": 18.484,
+      "c44_gpa": 1.763,
+      "bulk_modulus_voigt_gpa": 20.301,
+      "openkim_model": "MEAM_LAMMPS_LeeShimBaskes_2003_Pb__MO_019208265157_001",
+      "openkim_uuid": "TE_275095650883_001-and-MO_019208265157_001-1683745864-tr"
+    },
+    {
+      "element": "Pb",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 43.122,
+      "c12_gpa": 42.47,
+      "c44_gpa": 42.572,
+      "bulk_modulus_voigt_gpa": 42.687,
+      "openkim_model": "Morse_Shifted_GirifalcoWeizer_1959HighCutoff_Pb__MO_370271093517_004",
+      "openkim_uuid": "TE_459176310372_006-and-MO_370271093517_004-1585040258-tr"
+    },
+    {
+      "element": "Si",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 1204.784,
+      "c12_gpa": 1090.691,
+      "c44_gpa": 80.171,
+      "bulk_modulus_voigt_gpa": 1128.722,
+      "openkim_model": "MFF_MistriotisFlytzanisFarantos_1989_Si__MO_080526771943_001",
+      "openkim_uuid": "TE_889760032150_006-and-MO_080526771943_001-1562879552-tr"
+    },
+    {
+      "element": "Si",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 240.781,
+      "c12_gpa": 185.21,
+      "c44_gpa": 45.174,
+      "bulk_modulus_voigt_gpa": 203.734,
+      "openkim_model": "Sim_LAMMPS_ModifiedTersoff_KumagaiIzumiHara_2007_Si__SM_773333226968_000",
+      "openkim_uuid": "TE_889760032150_006-and-SM_773333226968_000-1562879579-tr"
+    },
+    {
+      "element": "Si",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 1055.685,
+      "c12_gpa": 196.23,
+      "c44_gpa": 178.285,
+      "bulk_modulus_voigt_gpa": 482.715,
+      "openkim_model": "Sim_LAMMPS_ModifiedTersoff_PurjaPunMishin_2017_Si__SM_184524061456_000",
+      "openkim_uuid": "TE_889760032150_006-and-SM_184524061456_000-1562879580-tr"
+    },
+    {
+      "element": "Si",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 199.06,
+      "c12_gpa": 134.588,
+      "c44_gpa": 142.338,
+      "bulk_modulus_voigt_gpa": 156.079,
+      "openkim_model": "Sim_LAMMPS_TersoffZBL_DevanathanDiazdelaRubiaWeber_1998_SiC__SM_578912636995_000",
+      "openkim_uuid": "TE_889760032150_006-and-SM_578912636995_000-1562879583-tr"
+    },
+    {
+      "element": "Si",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 566.961,
+      "c12_gpa": 151.389,
+      "c44_gpa": 9.058,
+      "bulk_modulus_voigt_gpa": 289.913,
+      "openkim_model": "ThreeBodyBondOrder_WR_WangRockett_1991_Si__MO_081872846741_000",
+      "openkim_uuid": "TE_889760032150_006-and-MO_081872846741_000-1562879597-tr"
+    },
+    {
+      "element": "Si",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 789.86,
+      "c12_gpa": 646.986,
+      "c44_gpa": 369.122,
+      "bulk_modulus_voigt_gpa": 694.611,
+      "openkim_model": "ThreeBodyCluster_Gong_Gong_1993_Si__MO_407755720412_000",
+      "openkim_uuid": "TE_889760032150_006-and-MO_407755720412_000-1562879601-tr"
+    },
+    {
+      "element": "Si",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 109.988,
+      "c12_gpa": 101.651,
+      "c44_gpa": 2.227,
+      "bulk_modulus_voigt_gpa": 104.43,
+      "openkim_model": "ThreeBodyCluster_KP_KaxirasPandey_1988_Si__MO_072486242437_000",
+      "openkim_uuid": "TE_889760032150_006-and-MO_072486242437_000-1562879604-tr"
+    },
+    {
+      "element": "Ta",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 266.668,
+      "c12_gpa": 157.996,
+      "c44_gpa": 87.313,
+      "bulk_modulus_voigt_gpa": 194.22,
+      "openkim_model": "EAM_Dynamo_ChenFangLiu_2019_WTa__MO_645806019892_001",
+      "openkim_uuid": "TE_391736780667_006-and-MO_645806019892_001-1752175653-tr"
+    },
+    {
+      "element": "Ta",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 266.668,
+      "c12_gpa": 157.996,
+      "c44_gpa": 87.313,
+      "bulk_modulus_voigt_gpa": 194.22,
+      "openkim_model": "EAM_Dynamo_ChenFangLiu_2021_WTaHe__MO_840023845283_000",
+      "openkim_uuid": "TE_391736780667_006-and-MO_840023845283_000-1769040720-tr"
+    },
+    {
+      "element": "Ta",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 247.583,
+      "c12_gpa": 143.636,
+      "c44_gpa": 86.72,
+      "bulk_modulus_voigt_gpa": 178.285,
+      "openkim_model": "EAM_Dynamo_LiSiegelAdams_2003_Ta__MO_103054252769_005",
+      "openkim_uuid": "TE_391736780667_006-and-MO_103054252769_005-1563063490-tr"
+    },
+    {
+      "element": "Ta",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 262.58,
+      "c12_gpa": 157.739,
+      "c44_gpa": 82.33,
+      "bulk_modulus_voigt_gpa": 192.686,
+      "openkim_model": "EAM_Dynamo_MarescaCurtin_2020_NbTaV__MO_330233188199_001",
+      "openkim_uuid": "TE_391736780667_006-and-MO_330233188199_001-1755771440-tr"
+    },
+    {
+      "element": "Ta",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 262.558,
+      "c12_gpa": 160.698,
+      "c44_gpa": 81.804,
+      "bulk_modulus_voigt_gpa": 194.651,
+      "openkim_model": "EAM_Dynamo_RaveloGermannGuerrero_2013Ta1_Ta__MO_816821594689_001",
+      "openkim_uuid": "TE_391736780667_006-and-MO_816821594689_001-1752177767-tr"
+    },
+    {
+      "element": "Ta",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 266.883,
+      "c12_gpa": 160.431,
+      "c44_gpa": 86.004,
+      "bulk_modulus_voigt_gpa": 195.915,
+      "openkim_model": "EAM_Dynamo_RaveloGermannGuerrero_2013Ta2_Ta__MO_330376344314_001",
+      "openkim_uuid": "TE_391736780667_006-and-MO_330376344314_001-1755730235-tr"
+    },
+    {
+      "element": "Ta",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 262.58,
+      "c12_gpa": 157.739,
+      "c44_gpa": 82.33,
+      "bulk_modulus_voigt_gpa": 192.686,
+      "openkim_model": "EAM_Dynamo_ZhouJohnsonWadley_2004NISTretabulation_CuTa__MO_950828638160_001",
+      "openkim_uuid": "TE_391736780667_006-and-MO_950828638160_001-1751908105-tr"
+    },
+    {
+      "element": "Ta",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 262.58,
+      "c12_gpa": 157.739,
+      "c44_gpa": 82.33,
+      "bulk_modulus_voigt_gpa": 192.686,
+      "openkim_model": "EAM_Dynamo_ZhouJohnsonWadley_2004NISTretabulation_Ta__MO_568033730744_001",
+      "openkim_uuid": "TE_391736780667_006-and-MO_568033730744_001-1752185024-tr"
+    },
+    {
+      "element": "W",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 522.683,
+      "c12_gpa": 204.61,
+      "c44_gpa": 161.018,
+      "bulk_modulus_voigt_gpa": 310.634,
+      "openkim_model": "EAM_Dynamo_BonnyCastinBullens_2013_FeW__MO_737567242631_001",
+      "openkim_uuid": "TE_866278965431_006-and-MO_737567242631_001-1750963996-tr"
+    },
+    {
+      "element": "W",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 522.995,
+      "c12_gpa": 202.988,
+      "c44_gpa": 160.009,
+      "bulk_modulus_voigt_gpa": 309.657,
+      "openkim_model": "EAM_Dynamo_BonnyGrigorevTerentyev_2014EAM2_WHHe__MO_626183701337_001",
+      "openkim_uuid": "TE_866278965431_006-and-MO_626183701337_001-1752183165-tr"
+    },
+    {
+      "element": "W",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 522.095,
+      "c12_gpa": 203.995,
+      "c44_gpa": 161.062,
+      "bulk_modulus_voigt_gpa": 310.028,
+      "openkim_model": "EAM_Dynamo_ChenFangLiu_2019_WTa__MO_645806019892_001",
+      "openkim_uuid": "TE_866278965431_006-and-MO_645806019892_001-1752175196-tr"
+    },
+    {
+      "element": "W",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 532.907,
+      "c12_gpa": 205.312,
+      "c44_gpa": 163.856,
+      "bulk_modulus_voigt_gpa": 314.51,
+      "openkim_model": "EAM_Dynamo_HanZepedaAckland_2003_W__MO_286137913440_001",
+      "openkim_uuid": "TE_866278965431_006-and-MO_286137913440_001-1755730599-tr"
+    },
+    {
+      "element": "W",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 468.028,
+      "c12_gpa": 191.846,
+      "c44_gpa": 147.551,
+      "bulk_modulus_voigt_gpa": 283.907,
+      "openkim_model": "EAM_Dynamo_MarinicaVentelonGilbert_2013EAM3_W__MO_706622909913_001",
+      "openkim_uuid": "TE_866278965431_006-and-MO_706622909913_001-1752097844-tr"
+    },
+    {
+      "element": "W",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 532.495,
+      "c12_gpa": 204.95,
+      "c44_gpa": 163.133,
+      "bulk_modulus_voigt_gpa": 314.132,
+      "openkim_model": "EAM_Dynamo_Olsson_2009_W__MO_670013535154_001",
+      "openkim_uuid": "TE_866278965431_006-and-MO_670013535154_001-1752101006-tr"
+    },
+    {
+      "element": "W",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 523.232,
+      "c12_gpa": 202.253,
+      "c44_gpa": 160.948,
+      "bulk_modulus_voigt_gpa": 309.246,
+      "openkim_model": "EAM_Dynamo_SetyawanGaoKurtz_2018_ReW__MO_680820064987_001",
+      "openkim_uuid": "TE_866278965431_006-and-MO_680820064987_001-1752098734-tr"
+    },
+    {
+      "element": "W",
+      "crystal_prototype": "bcc",
+      "c11_gpa": 522.5,
+      "c12_gpa": 204.222,
+      "c44_gpa": 160.758,
+      "bulk_modulus_voigt_gpa": 310.315,
+      "openkim_model": "EAM_Dynamo_ZhouJohnsonWadley_2004NISTretabulation_W__MO_914556822329_001",
+      "openkim_uuid": "TE_866278965431_006-and-MO_914556822329_001-1751989505-tr"
+    }
+  ]
+}

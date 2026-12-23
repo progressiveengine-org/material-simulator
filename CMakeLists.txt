@@ -25,6 +25,8 @@ endif()
 
 add_library(ms_core STATIC
   src/materials/material_catalog.cpp
+  src/materials/constitutive_models.cpp
+  src/physics/bending_crack_forecast.cpp
 )
 target_include_directories(ms_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(ms_core PRIVATE ${MS_WARN})
@@ -41,8 +43,10 @@ endif()
 
 if(MS_TESTS)
   enable_testing()
-  add_executable(ms_material_invariants_test tests/material_invariants_test.cpp)
-  target_link_libraries(ms_material_invariants_test PRIVATE ms_core)
-  target_compile_options(ms_material_invariants_test PRIVATE ${MS_WARN})
-  add_test(NAME ms_material_invariants_test COMMAND ms_material_invariants_test)
+  foreach(t material_invariants_test constitutive_models_test)
+    add_executable(ms_${t} tests/${t}.cpp)
+    target_link_libraries(ms_${t} PRIVATE ms_core)
+    target_compile_options(ms_${t} PRIVATE ${MS_WARN})
+    add_test(NAME ms_${t} COMMAND ms_${t})
+  endforeach()
 endif()

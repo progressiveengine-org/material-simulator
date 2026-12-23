@@ -1,0 +1,170 @@
+{
+  "dataset": "NIST CODATA 2022 Fundamental Physical Constants",
+  "source_url": "https://physics.nist.gov/cuu/Constants/Table/allascii.txt",
+  "license": "US-Gov-Public-Domain",
+  "raw_sha256": "77fb90e66c40db3e6eb16630bc9c88e4c7c8beddbe5e71be406f2f26e3f67e67",
+  "total_constants_in_raw_table": 355,
+  "curated_core_constants": [
+    {
+      "name": "atomic mass constant",
+      "value": 1.66053906892e-27,
+      "value_raw": "1.66053906892e-27",
+      "uncertainty": "0.00000000052e-27",
+      "unit": "kg"
+    },
+    {
+      "name": "Avogadro constant",
+      "value": 6.02214076e+23,
+      "value_raw": "6.02214076e23",
+      "uncertainty": "(exact)",
+      "unit": "mol^-1"
+    },
+    {
+      "name": "Bohr magneton",
+      "value": 9.2740100657e-24,
+      "value_raw": "9.2740100657e-24",
+      "uncertainty": "0.0000000029e-24",
+      "unit": "J T^-1"
+    },
+    {
+      "name": "Bohr radius",
+      "value": 5.29177210544e-11,
+      "value_raw": "5.29177210544e-11",
+      "uncertainty": "0.00000000082e-11",
+      "unit": "m"
+    },
+    {
+      "name": "Boltzmann constant",
+      "value": 1.380649e-23,
+      "value_raw": "1.380649e-23",
+      "uncertainty": "(exact)",
+      "unit": "J K^-1"
+    },
+    {
+      "name": "electron charge to mass quotient",
+      "value": -175882000838.0,
+      "value_raw": "-1.75882000838e11",
+      "uncertainty": "0.00000000055e11",
+      "unit": "C kg^-1"
+    },
+    {
+      "name": "electron mass",
+      "value": 9.1093837139e-31,
+      "value_raw": "9.1093837139e-31",
+      "uncertainty": "0.0000000028e-31",
+      "unit": "kg"
+    },
+    {
+      "name": "elementary charge",
+      "value": 1.602176634e-19,
+      "value_raw": "1.602176634e-19",
+      "uncertainty": "(exact)",
+      "unit": "C"
+    },
+    {
+      "name": "Faraday constant",
+      "value": 96485.33212,
+      "value_raw": "96485.33212",
+      "uncertainty": "(exact)",
+      "unit": "C mol^-1"
+    },
+    {
+      "name": "fine-structure constant",
+      "value": 0.0072973525643,
+      "value_raw": "7.2973525643e-3",
+      "uncertainty": "0.0000000011e-3",
+      "unit": "1"
+    },
+    {
+      "name": "molar gas constant",
+      "value": 8.314462618,
+      "value_raw": "8.314462618",
+      "uncertainty": "(exact)",
+      "unit": "J mol^-1 K^-1"
+    },
+    {
+      "name": "neutron mass",
+      "value": 1.67492750056e-27,
+      "value_raw": "1.67492750056e-27",
+      "uncertainty": "0.00000000085e-27",
+      "unit": "kg"
+    },
+    {
+      "name": "Newtonian constant of gravitation",
+      "value": 6.6743e-11,
+      "value_raw": "6.67430e-11",
+      "uncertainty": "0.00015e-11",
+      "unit": "m^3 kg^-1 s^-2"
+    },
+    {
+      "name": "Planck constant",
+      "value": 6.62607015e-34,
+      "value_raw": "6.62607015e-34",
+      "uncertainty": "(exact)",
+      "unit": "J Hz^-1"
+    },
+    {
+      "name": "proton mass",
+      "value": 1.67262192595e-27,
+      "value_raw": "1.67262192595e-27",
+      "uncertainty": "0.00000000052e-27",
+      "unit": "kg"
+    },
+    {
+      "name": "reduced Planck constant",
+      "value": 1.054571817e-34,
+      "value_raw": "1.054571817e-34",
+      "uncertainty": "(exact)",
+      "unit": "J s"
+    },
+    {
+      "name": "Rydberg constant",
+      "value": 10973731.568157,
+      "value_raw": "10973731.568157",
+      "uncertainty": "0.000012",
+      "unit": "m^-1"
+    },
+    {
+      "name": "speed of light in vacuum",
+      "value": 299792458.0,
+      "value_raw": "299792458",
+      "uncertainty": "(exact)",
+      "unit": "m s^-1"
+    },
+    {
+      "name": "standard acceleration of gravity",
+      "value": 9.80665,
+      "value_raw": "9.80665",
+      "uncertainty": "(exact)",
+      "unit": "m s^-2"
+    },
+    {
+      "name": "standard atmosphere",
+      "value": 101325.0,
+      "value_raw": "101325",
+      "uncertainty": "(exact)",
+      "unit": "Pa"
+    },
+    {
+      "name": "Stefan-Boltzmann constant",
+      "value": 5.670374419e-08,
+      "value_raw": "5.670374419e-8",
+      "uncertainty": "(exact)",
+      "unit": "W m^-2 K^-4"
+    },
+    {
+      "name": "vacuum electric permittivity",
+      "value": 8.8541878188e-12,
+      "value_raw": "8.8541878188e-12",
+      "uncertainty": "0.0000000014e-12",
+      "unit": "F m^-1"
+    },
+    {
+      "name": "vacuum mag. permeability",
+      "value": 1.25663706127e-06,
+      "value_raw": "1.25663706127e-6",
+      "uncertainty": "0.00000000020e-6",
+      "unit": "N A^-2"
+    }
+  ]
+}

@@ -12,9 +12,10 @@ Milestones are gated strictly by verifiable technical deliverables, physical val
 - [x] Provision `material-simulator-vault/` on the 30 TB Google Drive archive and verify rolling local-buffer `.tar.gz` flush & eviction (`Wave 1`: 295 files, `101.57 MiB` verified & evicted).
 - [x] Run Wave 1 multi-source open-access literature harvesting across **arXiv**, **OpenAlex**, **Europe PMC**, **OSTI.gov (US DOE: Sandia/LANL/LLNL/ORNL)**, and **NASA NTRS** across all 16 domains (`797` unique records, `35` full texts chunked).
 - [x] Build and maintain exhaustive **Paywall Acquisition Wishlist** (`paywall_wishlist.jsonl`, `paywall_wishlist.csv`, `paywall_wishlist_report.md`) covering closed-access papers (`21`), canonical engineering handbooks (`20`: ASM, Roark, Zukas, Hazell, Eurocodes, ISO 6336, Jackson, Kittel, Ashby, Martin), and standards.
-- [x] Execute & benchmark Wave 1 + Wave 2 KoiCompute `deepseek-v4.1-flash-1214` subagent waves (`60/60` articles, `0` failures, `565` verbatim-verified parameters across `M01`-`M16`; Wave 2 achieved `98.19%` pass rate and `0` non-Latin rejections) into `research/extracted/`.
-- [ ] Run Wave 3+ deep targeted harvesting (high-citation hydraulic press crushing, HPDC/injection molding, vacuum clamping, asphalt, automotive differential/gearbox, 5-axis CNC/laser/soldering, CRT PIC, ReaxFF/DFT) and ingest open databases (`Materials Project`, `NIST`, `OpenKIM`, `CODATA`).
-- [ ] Curate a structured catalog of real-world experimental benchmarks & reference videos (e.g., high-speed armor impact, glass fracture, masonry collapse, CNC cutting) for Phase 3-6 validation.
+- [x] Execute & benchmark Wave 1 + Wave 2 + Wave 3 KoiCompute `deepseek-v4.1-flash-1214` subagent waves (`94/94` full-text articles, `0` failures, `910` verbatim-verified parameters across `M01`-`M16`; Waves 2-3 achieved `96.9%-98.2%` pass rates) into `research/extracted/`.
+- [x] Ingest foundational open datasets (`NIST CODATA 2022` 355 constants, `OpenKIM` 91 Born-stable elastic tensors across 12 elements, `Materials Project DFT Elastic 2015` 1,181 inorganic compounds `CC-BY-4.0`) into `research/datasets/` & `material-simulator-vault/datasets/`.
+- [x] Establish structured real-world & high-speed reference video validation catalog (`research/manifests/reference_video_catalog.json`).
+- [ ] Run Wave 4+ deep targeted harvesting (filling remaining paywall/open gaps across masonry/asphalt, HPDC/molds, CRT deflection optics, and populating verified reference video links).
 
 ## Phase 2 — Universal `pe_materials` Database & Dual-Mode C++26 Solver Core (`pe_physics_mat`)
 - [ ] Implement provenance-linked `pe_materials` JSON/C++26 registry covering metals, masonry, concrete, timber, glass, ceramics, rubbers, paper, fibers/composites, asphalt/soil, fluids, and energetics with temperature/strain-rate/humidity dependence.
@@ -42,6 +43,8 @@ Milestones are gated strictly by verifiable technical deliverables, physical val
 - [ ] Export real-time calibrated wear/heat/strength models upstream into **DriveSim**.
 
 ## Phase 6 — Flagship Showcase 4: Hydraulic Presses, Molds, Casting, Machines & Fragile/Soft Materials
+> **Asset-Priority Policy**: Industrial presses, 5-axis CNC mills, die-casting machines, and vacuum tables must ultimately achieve **bolt-level photorealistic fidelity**. Because authoring exact photorealistic CAD assemblies for complex industrial machinery requires substantial dedicated modeling time, full visual machine modeling is **intentionally deferred** to Phase 6+. During Phases 2-5, all press/forming/casting/machining physics are developed and validated against calibrated analytical boundary platens, dies, and virtual test rigs first.
+
 - [ ] Implement **Multi-Hundred-Ton Hydraulic Press & Virtual UTM Lab**: configurable tonnage (`10 t - 2,000+ t`), interchangeable dies (flat anvil, V-die, stamping punch, extrusion), real-time force-displacement curves, live **crack-initiation and bending/buckling forecast overlays**, ductile barreling/heating, explosive hardened-steel/glass shatter, and brick/wood/paper-stack crushing.
 - [ ] Implement **Press Molds, High-Pressure Die Casting (`HPDC`) & Polymer Injection Molding**: coupled melt flow (`pe_fluids`), air entrapment/porosity, Stefan solidification shrinkage, residual stress/warpage, hot-tearing crack prediction, and H13 tool-steel mold thermal/mechanical stress.
 - [ ] Implement **Industrial Machine Tools & Fixturing**:
