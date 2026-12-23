@@ -37,6 +37,7 @@
     <button class="tab" data-tab="multiphysics" data-i18n="showcase.multiphysics_lab">Laser/Solder, Timber &amp; Mullins Rubber</button>
     <button class="tab" data-tab="mpm" data-i18n="showcase.mpm_continuum">MLS-MPM Impact, Pavement &amp; JWL Blast</button>
     <button class="tab" data-tab="milling_em" data-i18n="showcase.milling_em_multiscale">Metal Milling, EM FDTD &amp; Atomic/DFT</button>
+    <button class="tab" data-tab="fem3d_mpm3d" data-i18n="showcase.fem3d_mpm3d">3D Implicit FEM (STL/OBJ) &amp; 3D MPM</button>
   </nav>
 
   <main class="workspace">
@@ -344,6 +345,55 @@
         <label class="field">
           <span><span id="lbl-mill-p2">Axial Depth (mm) / Pinning k (A/m) / Temp (K)</span>: <strong id="val-mill-p2">3.0</strong></span>
           <input id="inp-mill-p2" type="range" min="0.5" max="8.0" step="0.5" value="3.0" />
+        </label>
+      </div>
+
+      <!-- Mega-Sprint 1: Implicit Nonlinear 3D Hex8 FEM + Phase-Field Fracture (STL/OBJ) & True 3D MLS-MPM -->
+      <div id="panel-fem3d-mpm3d" class="control-panel hidden">
+        <label class="field">
+          <span data-i18n="ui.s1_submode">3D Continuum Solver</span>
+          <select id="inp-s1-mode">
+            <option value="implicit_fem3d">Implicit 3D Hex8 FEM + Phase-Field Fracture (Miehe AT2)</option>
+            <option value="mpm_3d">True 3D MLS-MPM (3D SVD + Mie-Gruneisen + JH-2)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.material">Material</span>
+          <select id="inp-s1-mat">
+            <option value="concrete_c30_37">Concrete C30/37 (Brittle Phase-Field Crack)</option>
+            <option value="steel_4340_drivetrain">AISI 4340 Steel (Gear Tooth / CAD Part)</option>
+            <option value="al_6061_t6">Al 6061-T6 Aluminum</option>
+            <option value="ti_6al_4v">Ti-6Al-4V Grade 5</option>
+            <option value="glass_soda_lime">Soda-Lime Glass (Ultra-Brittle)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.s1_preset">3D CAD / Impact Benchmark</span>
+          <select id="inp-s1-preset">
+            <option value="notched_beam">FEM: 3D Notched Beam (SENB Mode-I Crack)</option>
+            <option value="gear_tooth">FEM: 3D Differential Gear Tooth Fillet</option>
+            <option value="l_bracket">FEM: 3D L-Bracket Re-Entrant Corner</option>
+            <option value="cantilever_3d">FEM: 3D Benchmark Cantilever Beam</option>
+            <option value="armor_3d">3D MPM: WHA Rod vs Sloped RHA+SiC Armor</option>
+            <option value="glass_3d">3D MPM: Ballistic Tempered Glass Shatter</option>
+            <option value="taylor_3d">3D MPM: Al 6061-T6 Taylor Anvil Crush</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.s1_load">Applied Load (kN) / Impact Vel (m/s)</span>: <strong id="val-s1-load">24</strong></span>
+          <input id="inp-s1-load" type="range" min="2" max="120" step="2" value="24" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.s1_aux">Disp Exag (x) / 3D Obliquity (deg)</span>: <strong id="val-s1-aux">12</strong></span>
+          <input id="inp-s1-aux" type="range" min="0" max="45" step="1" value="12" />
+        </label>
+        <label class="field-inline">
+          <input id="inp-s1-pf" type="checkbox" checked />
+          <span data-i18n="ui.s1_phase_field">Enable Variational 3D Phase-Field Fracture</span>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.s1_stl_upload">Import Custom 3D CAD (.STL / .OBJ -> Hex8)</span>
+          <input id="inp-stl-file" type="file" accept=".stl,.obj" />
         </label>
       </div>
 

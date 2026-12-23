@@ -58,10 +58,12 @@ jobs:
             src/physics/crt_electron_optics_solver.cpp \
             src/physics/electromagnetics_fdtd_solver.cpp \
             src/physics/hpdc_solidification_solver.cpp \
+            src/physics/implicit_fem_phase_field_3d.cpp \
             src/physics/manufacturing_fibers_solver.cpp \
             src/physics/continuum_fem_fracture_solver.cpp \
             src/physics/multiphysics_continuum_extensions.cpp \
             src/physics/multiscale_cpfem_md_dft_solver.cpp \
+            src/physics/mpm_3d_continuum_solver.cpp \
             src/physics/mpm_and_3d_plasticity_solver.cpp \
             src/physics/mpm_ballistics_impact_solver.cpp \
             src/physics/mpm_metal_cutting_solver.cpp \
@@ -70,7 +72,7 @@ jobs:
             -sEXPORT_NAME=createMaterialSimWasm \
             -sALLOW_MEMORY_GROWTH=1 \
             -sEXPORTED_FUNCTIONS='["_malloc","_free"]' \
-            -sEXPORTED_RUNTIME_METHODS='["ccall","cwrap","HEAPF32"]' \
+            -sEXPORTED_RUNTIME_METHODS='["ccall","cwrap","HEAPU8","HEAPF32"]' \
             -o site/wasm/ms_physics.js
           emcmake cmake -B build-pe-wasm -G Ninja -DMS_WASM_PE_3D=ON -DMS_TESTS=OFF
           cmake --build build-pe-wasm -j4

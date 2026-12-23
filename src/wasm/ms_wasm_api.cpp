@@ -3,9 +3,11 @@
 // (`MasonryWallSimulator`, `HydraulicPressSpecimenSolver`, `BendingCrackForecast`)
 // to Emscripten WASM and native hosts without duplicating solver math.
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <string_view>
 
 #include "materials/constitutive_models.h"
 #include "materials/material_spec.h"
@@ -19,7 +21,9 @@
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/electromagnetics_fdtd_solver.h"
 #include "physics/hpdc_solidification_solver.h"
+#include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/manufacturing_fibers_solver.h"
+#include "physics/mpm_3d_continuum_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
 #include "physics/mpm_ballistics_impact_solver.h"
 #include "physics/mpm_metal_cutting_solver.h"
@@ -36,6 +40,10 @@ std::unique_ptr<ms::Architecture3DSolver> g_arch3d;
 ms::ArchSandbox3DSummary g_arch3d_sum{};
 std::unique_ptr<ms::CncContour3DSolver> g_cnc3d;
 ms::CncContour3DSummary g_cnc3d_sum{};
+std::unique_ptr<ms::ImplicitFemPhaseField3DSolver> g_fem3d;
+ms::ImplicitFem3DSummary g_fem3d_sum{};
+std::unique_ptr<ms::MlsMpm3DContinuumSolver> g_mpm3d;
+ms::Mpm3DSummary g_mpm3d_sum{};
 }  // namespace
 
 #ifdef __EMSCRIPTEN__
@@ -586,6 +594,124 @@ MS_WASM_EXPORT double ms_cnc3d_tool_z_mm() {
 MS_WASM_EXPORT int ms_cnc3d_copy_heightfield(float* out_buf, int max_cells) {
   if (!g_cnc3d || out_buf == nullptr || max_cells <= 0) return 0;
   return static_cast<int>(g_cnc3d->packHeightfieldForRender(out_buf, static_cast<std::size_t>(max_cells)));
+}
+
+MS_WASM_EXPORT int ms_fem3d_init(
+    const char* material_id,
+    const char* preset_id,
+    double load_n,
+    int enable_pf) {
+  const char* mid = (material_id != nullptr) ? material_id : "concrete_c30_37";
+  const auto* mat = ms::findSeedMaterial(mid);
+  if (!mat) mat = ms::findSeedMaterial("concrete_c30_37");
+  if (!mat) return 0;
+  ms::ImplicitFem3DConfig cfg;
+  cfg.preset = (preset_id != nullptr)
+      ? ms::parseImplicitFemPreset3D(preset_id)
+      : ms::ImplicitFemPreset3D::NotchedBeam3D;
+  cfg.applied_load_n = std::max(100.0, load_n);
+  cfg.enable_phase_field = (enable_pf != 0);
+  g_fem3d = std::make_unique<ms::ImplicitFemPhaseField3DSolver>(*mat, cfg);
+  g_fem3d_sum = g_fem3d->solveIncremental(1.0);
+  return static_cast<int>(g_fem3d_sum.element_count);
+}
+
+MS_WASM_EXPORT int ms_fem3d_load_mesh(
+    const char* material_id,
+    const char* mesh_bytes,
+    int byte_len,
+    double load_n,
+    int enable_pf) {
+  if (mesh_bytes == nullptr || byte_len <= 0) return 0;
+  const char* mid = (material_id != nullptr) ? material_id : "steel_4340_drivetrain";
+  const auto* mat = ms::findSeedMaterial(mid);
+  if (!mat) mat = ms::findSeedMaterial("steel_4340_drivetrain");
+  if (!mat) return 0;
+  ms::ImplicitFem3DConfig cfg;
+  cfg.preset = ms::ImplicitFemPreset3D::CustomStlObjMesh;
+  cfg.applied_load_n = std::max(100.0, load_n);
+  cfg.enable_phase_field = (enable_pf != 0);
+  g_fem3d = std::make_unique<ms::ImplicitFemPhaseField3DSolver>(*mat, cfg);
+  if (!g_fem3d->loadCustomStlOrObj(std::string_view(mesh_bytes, static_cast<std::size_t>(byte_len)), 10)) {
+    return 0;
+  }
+  g_fem3d_sum = g_fem3d->solveIncremental(1.0);
+  return static_cast<int>(g_fem3d_sum.element_count);
+}
+
+MS_WASM_EXPORT double ms_fem3d_max_disp_mm() {
+  return g_fem3d ? g_fem3d_sum.max_displacement_mm : 0.0;
+}
+
+MS_WASM_EXPORT double ms_fem3d_max_mises_mpa() {
+  return g_fem3d ? g_fem3d_sum.max_von_mises_mpa : 0.0;
+}
+
+MS_WASM_EXPORT double ms_fem3d_max_phase_field() {
+  return g_fem3d ? g_fem3d_sum.max_phase_field_d : 0.0;
+}
+
+MS_WASM_EXPORT double ms_fem3d_min_sf() {
+  return g_fem3d ? g_fem3d_sum.min_safety_factor : 100.0;
+}
+
+MS_WASM_EXPORT int ms_fem3d_pcg_iters() {
+  return g_fem3d ? g_fem3d_sum.total_pcg_iters : 0;
+}
+
+MS_WASM_EXPORT int ms_fem3d_cracked_count() {
+  return g_fem3d ? static_cast<int>(g_fem3d_sum.cracked_elements) : 0;
+}
+
+MS_WASM_EXPORT int ms_fem3d_copy_elements(float* out_buf, int max_elems, double disp_exag) {
+  if (!g_fem3d || out_buf == nullptr || max_elems <= 0) return 0;
+  return static_cast<int>(g_fem3d->packElementsForRender(out_buf, static_cast<std::size_t>(max_elems), disp_exag));
+}
+
+MS_WASM_EXPORT int ms_mpm3d_init(
+    const char* preset_id,
+    double impact_vel_m_s,
+    double obliquity_deg) {
+  ms::Mpm3DConfig cfg;
+  cfg.preset = (preset_id != nullptr)
+      ? ms::parseMpm3DPreset(preset_id)
+      : ms::Mpm3DPreset::Armor3DPerforation;
+  cfg.impact_velocity_m_s = std::clamp(impact_vel_m_s, 150.0, 2400.0);
+  cfg.obliquity_deg = std::clamp(obliquity_deg, 0.0, 65.0);
+  g_mpm3d = std::make_unique<ms::MlsMpm3DContinuumSolver>(cfg);
+  g_mpm3d_sum = g_mpm3d->step(2.0e-6);
+  return static_cast<int>(g_mpm3d->particles().size());
+}
+
+MS_WASM_EXPORT double ms_mpm3d_step_us(double dt_us) {
+  if (!g_mpm3d) return 0.0;
+  g_mpm3d_sum = g_mpm3d->step(std::max(0.5, dt_us) * 1.0e-6);
+  return g_mpm3d_sum.peak_pressure_gpa;
+}
+
+MS_WASM_EXPORT double ms_mpm3d_time_us() {
+  return g_mpm3d ? g_mpm3d_sum.time_us : 0.0;
+}
+
+MS_WASM_EXPORT double ms_mpm3d_peak_temp_k() {
+  return g_mpm3d ? g_mpm3d_sum.peak_temperature_k : 293.15;
+}
+
+MS_WASM_EXPORT double ms_mpm3d_radial_spread_mm() {
+  return g_mpm3d ? g_mpm3d_sum.max_radial_spread_mm : 0.0;
+}
+
+MS_WASM_EXPORT int ms_mpm3d_damaged_count() {
+  return g_mpm3d ? static_cast<int>(g_mpm3d_sum.damaged_particles) : 0;
+}
+
+MS_WASM_EXPORT int ms_mpm3d_spall_count() {
+  return g_mpm3d ? static_cast<int>(g_mpm3d_sum.spall_3d_fragments) : 0;
+}
+
+MS_WASM_EXPORT int ms_mpm3d_copy_particles(float* out_buf, int max_particles) {
+  if (!g_mpm3d || out_buf == nullptr || max_particles <= 0) return 0;
+  return static_cast<int>(g_mpm3d->packParticlesForRender(out_buf, static_cast<std::size_t>(max_particles)));
 }
 
 }  // extern "C"

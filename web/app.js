@@ -57,6 +57,7 @@
     multiphysics: 5,
     mpm: 6,
     milling_em: 7,
+    fem3d_mpm3d: 14,
   };
 
   let pe3dDebounceTimer = 0;
@@ -99,6 +100,9 @@
       sc = (document.getElementById("inp-bal-solver").value === "mpm_continuum") ? 11 : 1;
     }
     if (activeTab === "milling_em" && document.getElementById("inp-mill-mode").value === "cnc_5axis") sc = 13;
+    if (activeTab === "fem3d_mpm3d") {
+      sc = (document.getElementById("inp-s1-mode").value === "mpm_3d") ? 15 : 14;
+    }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
   }
 
@@ -217,10 +221,40 @@
           Math.max(2.0, p2 * 2.0),
         ]);
       }
+      if (scope === "all" || scope === "fem3d_mpm3d") {
+        const s1Mode = document.getElementById("inp-s1-mode").value;
+        const s1Mat = document.getElementById("inp-s1-mat").value;
+        const s1Preset = document.getElementById("inp-s1-preset").value;
+        const s1LoadKn = parseFloat(document.getElementById("inp-s1-load").value);
+        const s1Aux = parseFloat(document.getElementById("inp-s1-aux").value);
+        const s1Pf = document.getElementById("inp-s1-pf").checked ? 1 : 0;
+        if (s1Mode === "implicit_fem3d") {
+          if (customStlBytes && pe3dMod._malloc && pe3dMod.HEAPU8) {
+            const ptr = pe3dMod._malloc(customStlBytes.length);
+            pe3dMod.HEAPU8.set(customStlBytes, ptr);
+            pe3dMod.ccall("pe3d_load_fem3d_mesh", "number", ["string", "number", "number", "number", "number"], [
+              s1Mat, ptr, customStlBytes.length, s1LoadKn * 1000.0, s1Pf,
+            ]);
+            pe3dMod._free(ptr);
+          } else {
+            const femPreset = (s1Preset === "armor_3d" || s1Preset === "glass_3d" || s1Preset === "taylor_3d")
+              ? "notched_beam" : s1Preset;
+            pe3dMod.ccall("pe3d_set_fem3d_params", null, ["string", "string", "number", "number", "number"], [
+              s1Mat, femPreset, s1LoadKn * 1000.0, s1Pf, Math.max(1.0, s1Aux),
+            ]);
+          }
+        } else {
+          const mpmPreset = (s1Preset === "glass_3d" || s1Preset === "taylor_3d") ? s1Preset : "armor_3d";
+          const vel = mpmPreset === "taylor_3d" ? (150 + s1LoadKn * 3.5) : (400 + s1LoadKn * 15.0);
+          pe3dMod.ccall("pe3d_set_mpm3d_params", null, ["string", "number", "number"], [
+            mpmPreset, vel, s1Aux,
+          ]);
+        }
+      }
     };
 
     applyFast();
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavy();
@@ -2685,6 +2719,180 @@
     }
   }
 
+  // --- Tab 11: Implicit Nonlinear 3D Hex8 FEM + Phase-Field Fracture (STL/OBJ) & True 3D MLS-MPM ---
+  let customStlBytes = null;
+  let customStlName = "";
+  let wasmFem3dKey = "";
+  let wasmFem3dPtr = 0;
+  let wasmFem3dCount = 0;
+  let wasmFem3dStats = { disp: 0, mises: 0, pf: 0, sf: 100, iters: 0, cracked: 0 };
+  let wasmMpm3dKey = "";
+  let wasmMpm3dPtr = 0;
+  let wasmMpm3dCount = 0;
+  let wasmMpm3dStats = { timeUs: 0, gpa: 0, tempK: AMBIENT_K, spreadMm: 0, dmg: 0, spall: 0 };
+
+  function renderFem3dAndMpm3d() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const s1Mode = document.getElementById("inp-s1-mode").value;
+    const s1Mat = document.getElementById("inp-s1-mat").value;
+    const s1Preset = document.getElementById("inp-s1-preset").value;
+    const s1LoadKn = parseFloat(document.getElementById("inp-s1-load").value);
+    const s1Aux = parseFloat(document.getElementById("inp-s1-aux").value);
+    const s1Pf = document.getElementById("inp-s1-pf").checked ? 1 : 0;
+
+    if (s1Mode === "implicit_fem3d") {
+      const femPreset = customStlBytes
+        ? "custom_stl"
+        : ((s1Preset === "armor_3d" || s1Preset === "glass_3d" || s1Preset === "taylor_3d") ? "notched_beam" : s1Preset);
+      const key = `${s1Mat}_${femPreset}_${s1LoadKn}_${s1Pf}_${customStlName}`;
+      if (wasmMod && typeof wasmMod._malloc === "function" && wasmMod.HEAPF32) {
+        if (wasmFem3dKey !== key) {
+          if (customStlBytes && wasmMod.HEAPU8) {
+            const p = wasmMod._malloc(customStlBytes.length);
+            wasmMod.HEAPU8.set(customStlBytes, p);
+            wasmFem3dCount = wasmMod.ccall("ms_fem3d_load_mesh", "number", ["string", "number", "number", "number", "number"], [
+              s1Mat, p, customStlBytes.length, s1LoadKn * 1000.0, s1Pf,
+            ]);
+            wasmMod._free(p);
+          } else {
+            wasmFem3dCount = wasmMod.ccall("ms_fem3d_init", "number", ["string", "string", "number", "number"], [
+              s1Mat, femPreset, s1LoadKn * 1000.0, s1Pf,
+            ]);
+          }
+          if (wasmFem3dPtr) wasmMod._free(wasmFem3dPtr);
+          wasmFem3dPtr = wasmFem3dCount > 0 ? wasmMod._malloc(wasmFem3dCount * 8 * 4) : 0;
+          wasmFem3dStats = {
+            disp: wasmMod.ccall("ms_fem3d_max_disp_mm", "number", [], []),
+            mises: wasmMod.ccall("ms_fem3d_max_mises_mpa", "number", [], []),
+            pf: wasmMod.ccall("ms_fem3d_max_phase_field", "number", [], []),
+            sf: wasmMod.ccall("ms_fem3d_min_sf", "number", [], []),
+            iters: wasmMod.ccall("ms_fem3d_pcg_iters", "number", [], []),
+            cracked: wasmMod.ccall("ms_fem3d_cracked_count", "number", [], []),
+          };
+          wasmFem3dKey = key;
+        }
+        if (wasmFem3dCount > 0 && wasmFem3dPtr) {
+          const nCopied = wasmMod.ccall("ms_fem3d_copy_elements", "number", ["number", "number", "number"], [
+            wasmFem3dPtr, wasmFem3dCount, Math.max(1.0, s1Aux),
+          ]);
+          const base = wasmFem3dPtr >> 2;
+          const heap = wasmMod.HEAPF32;
+          // Painter's-sorted isometric projection of 3D Hex8 elements
+          const items = [];
+          for (let i = 0; i < nCopied; i++) {
+            const x = heap[base + i * 8 + 0];
+            const y = heap[base + i * 8 + 1];
+            const z = heap[base + i * 8 + 2];
+            const hx = heap[base + i * 8 + 3];
+            const hy = heap[base + i * 8 + 4];
+            const mises = heap[base + i * 8 + 6];
+            const pf = heap[base + i * 8 + 7];
+            items.push({ x, y, z, hx, hy, mises, pf, depth: z - x * 0.15 });
+          }
+          items.sort((a, b) => a.depth - b.depth);
+          const sc = 2250;
+          const ox = 165, oy = 390;
+          for (const it of items) {
+            const px = ox + it.x * sc + it.z * sc * 0.55;
+            const py = oy - it.y * sc - it.z * sc * 0.32;
+            const w = Math.max(8, it.hx * sc * 0.94);
+            const h = Math.max(8, it.hy * sc * 0.94);
+            if (it.pf > 0.45) {
+              ctx.fillStyle = "#fff1a8";
+            } else if (it.pf > 0.15) {
+              ctx.fillStyle = "#f85149";
+            } else {
+              const sU = Math.min(1, it.mises / Math.max(5.0, wasmFem3dStats.mises));
+              ctx.fillStyle = `rgb(${Math.round(46 + 195 * sU)}, ${Math.round(160 - 70 * sU)}, ${Math.round(90 - 45 * sU)})`;
+            }
+            ctx.fillRect(px - w * 0.5, py - h * 0.5, w, h);
+            ctx.strokeStyle = "rgba(13, 17, 23, 0.55)";
+            ctx.lineWidth = 1;
+            ctx.strokeRect(px - w * 0.5, py - h * 0.5, w, h);
+          }
+          ctx.fillStyle = "#8b949e"; ctx.font = "12px monospace";
+          const label = customStlName ? `Imported CAD: ${customStlName}` : `Benchmark: ${femPreset}`;
+          ctx.fillText(`Implicit 3D Hex8 CSR-PCG FEM + Miehe AT2 Phase-Field (${nCopied} Hex8, ${label})`, 48, 42);
+
+          const stKind = wasmFem3dStats.pf > 0.45 ? "danger" : (wasmFem3dStats.sf < 1.5 ? "warn" : "safe");
+          const stTxt = wasmFem3dStats.pf > 0.45
+            ? t("ui.status_pf_crack", "3D PHASE-FIELD CRACK PROPAGATING (MIEHE AT2)")
+            : t("ui.status_safe", "INTACT / SAFE");
+          updateTelemetry([
+            ["Max Disp (mm)", wasmFem3dStats.disp.toFixed(3)],
+            ["Peak Mises (MPa)", wasmFem3dStats.mises.toFixed(1)],
+            ["Phase-Field d_max", `${wasmFem3dStats.pf.toFixed(3)} (${wasmFem3dStats.cracked} crk)`],
+            ["CSR-PCG Iters / SF", `${wasmFem3dStats.iters} / ${wasmFem3dStats.sf > 99 ? ">99" : wasmFem3dStats.sf.toFixed(2)}`],
+          ], stKind, stTxt);
+          return;
+        }
+      }
+      ctx.fillStyle = "#8b949e"; ctx.font = "14px monospace";
+      ctx.fillText("Loading C++26 Implicit 3D Phase-Field FEM WASM kernel (or switch to 3D PE WebGL2)...", 60, 260);
+    } else {
+      const mpmPreset = (s1Preset === "glass_3d" || s1Preset === "taylor_3d") ? s1Preset : "armor_3d";
+      const vel = mpmPreset === "taylor_3d" ? (150 + s1LoadKn * 3.5) : (400 + s1LoadKn * 15.0);
+      const key = `${mpmPreset}_${vel.toFixed(0)}_${s1Aux.toFixed(0)}`;
+      if (wasmMod && typeof wasmMod._malloc === "function" && wasmMod.HEAPF32) {
+        if (wasmMpm3dKey !== key) {
+          wasmMpm3dCount = wasmMod.ccall("ms_mpm3d_init", "number", ["string", "number", "number"], [
+            mpmPreset, vel, s1Aux,
+          ]);
+          if (wasmMpm3dPtr) wasmMod._free(wasmMpm3dPtr);
+          wasmMpm3dPtr = wasmMpm3dCount > 0 ? wasmMod._malloc(wasmMpm3dCount * 5 * 4) : 0;
+          wasmMpm3dKey = key;
+        }
+        if (wasmMpm3dCount > 0 && wasmMpm3dPtr) {
+          if (running) {
+            if (wasmMod.ccall("ms_mpm3d_time_us", "number", [], []) > 185.0) {
+              wasmMod.ccall("ms_mpm3d_init", "number", ["string", "number", "number"], [mpmPreset, vel, s1Aux]);
+            }
+            wasmMpm3dStats.gpa = wasmMod.ccall("ms_mpm3d_step_us", "number", ["number"], [4.0]);
+            wasmMpm3dStats.timeUs = wasmMod.ccall("ms_mpm3d_time_us", "number", [], []);
+            wasmMpm3dStats.tempK = wasmMod.ccall("ms_mpm3d_peak_temp_k", "number", [], []);
+            wasmMpm3dStats.spreadMm = wasmMod.ccall("ms_mpm3d_radial_spread_mm", "number", [], []);
+            wasmMpm3dStats.dmg = wasmMod.ccall("ms_mpm3d_damaged_count", "number", [], []);
+            wasmMpm3dStats.spall = wasmMod.ccall("ms_mpm3d_spall_count", "number", [], []);
+          }
+          const nCopied = wasmMod.ccall("ms_mpm3d_copy_particles", "number", ["number", "number"], [
+            wasmMpm3dPtr, wasmMpm3dCount,
+          ]);
+          const base = wasmMpm3dPtr >> 2;
+          const heap = wasmMod.HEAPF32;
+          // 3D oblique projection of true 3D MLS-MPM continuum particles
+          for (let i = 0; i < nCopied; i++) {
+            const x = heap[base + i * 5 + 0];
+            const y = heap[base + i * 5 + 1];
+            const z = heap[base + i * 5 + 2];
+            const ph = Math.round(heap[base + i * 5 + 3]);
+            const dm = heap[base + i * 5 + 4];
+            const px = 95 + x * 1650 + (z - 0.15) * 420;
+            const py = 465 - y * 1350 - (z - 0.15) * 260;
+            if (ph === 0) ctx.fillStyle = dm > 0.35 ? "#fff4b8" : "#f0883e";
+            else if (ph === 2) ctx.fillStyle = dm > 0.5 ? "#d2f4ff" : "#388bfd";
+            else if (ph === 3) ctx.fillStyle = dm > 0.4 ? "#ffffff" : "#56d4f5";
+            else if (ph === 4) ctx.fillStyle = dm > 0.25 ? "#ff9f43" : "#58a6ff";
+            else ctx.fillStyle = dm > 0.5 ? "#ff7b72" : "#6c7c8d";
+            ctx.beginPath(); ctx.arc(px, py, 3.6, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.fillStyle = "#8b949e"; ctx.font = "12px monospace";
+          ctx.fillText(`True 3D MLS-MPM (${nCopied} particles, 3D SVD + Mie-Gruneisen EOS + JH-2, t=${wasmMpm3dStats.timeUs.toFixed(1)} us)`, 48, 42);
+
+          updateTelemetry([
+            ["3D Shock P (GPa)", wasmMpm3dStats.gpa.toFixed(1)],
+            ["Peak Temp (K)", `${wasmMpm3dStats.tempK.toFixed(0)} K`],
+            ["3D Spall / Damaged", `${wasmMpm3dStats.spall} / ${wasmMpm3dStats.dmg}`],
+            ["Radial Spread (mm)", `${wasmMpm3dStats.spreadMm.toFixed(1)} mm`],
+          ], wasmMpm3dStats.dmg > 20 ? "warn" : "safe",
+          t("ui.status_mpm3d_active", "TRUE 3D MLS-MPM SHOCK & FRAGMENTATION ACTIVE"));
+          return;
+        }
+      }
+      ctx.fillStyle = "#8b949e"; ctx.font = "14px monospace";
+      ctx.fillText("Loading True 3D MLS-MPM WASM kernel...", 60, 260);
+    }
+  }
+
   function updateTelemetry(pairs, statusKind, customText) {
     telemetryEl.innerHTML = pairs.map(([k, v]) =>
       `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`
@@ -2779,6 +2987,7 @@
       document.getElementById("panel-multiphysics").classList.toggle("hidden", activeTab !== "multiphysics");
       document.getElementById("panel-mpm").classList.toggle("hidden", activeTab !== "mpm");
       document.getElementById("panel-milling-em").classList.toggle("hidden", activeTab !== "milling_em");
+      document.getElementById("panel-fem3d-mpm3d").classList.toggle("hidden", activeTab !== "fem3d_mpm3d");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -2867,6 +3076,8 @@
     hpdcAnim = 0;
     mpmAnim = 0;
     wasmBalReadyKey = "";
+    wasmFem3dKey = "";
+    wasmMpm3dKey = "";
     showPe3DInspector("");
     resetMillingWorkpiece();
     resetThermalPlate();
@@ -2918,6 +3129,8 @@
   bindVal("inp-mpm-p3", "val-mpm-p3", 0);
   bindVal("inp-mill-p1", "val-mill-p1", 0, "milling_em");
   bindVal("inp-mill-p2", "val-mill-p2", 1, "milling_em");
+  bindVal("inp-s1-load", "val-s1-load", 0, "fem3d_mpm3d");
+  bindVal("inp-s1-aux", "val-s1-aux", 0, "fem3d_mpm3d");
 
   document.getElementById("inp-bend-mat").addEventListener("change", () => { pushSlidersToPe3D("bending", true); forceTelemetryRefresh = true; });
   document.getElementById("inp-bal-solver").addEventListener("change", () => { wasmBalReadyKey = ""; syncPe3DScene(); pushSlidersToPe3D("ballistics", true); forceTelemetryRefresh = true; });
@@ -2933,6 +3146,31 @@
   document.getElementById("inp-mill-mat").addEventListener("change", () => { resetMillingWorkpiece(); forceTelemetryRefresh = true; });
   document.getElementById("inp-mill-tool").addEventListener("change", () => { resetMillingWorkpiece(); forceTelemetryRefresh = true; });
   document.getElementById("inp-cnc-path").addEventListener("change", () => { resetMillingWorkpiece(); forceTelemetryRefresh = true; });
+  document.getElementById("inp-s1-mode").addEventListener("change", () => {
+    wasmFem3dKey = ""; wasmMpm3dKey = ""; syncPe3DScene(); pushSlidersToPe3D("fem3d_mpm3d", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-s1-mat").addEventListener("change", () => {
+    wasmFem3dKey = ""; pushSlidersToPe3D("fem3d_mpm3d", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-s1-preset").addEventListener("change", () => {
+    customStlBytes = null; customStlName = ""; wasmFem3dKey = ""; wasmMpm3dKey = "";
+    pushSlidersToPe3D("fem3d_mpm3d", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-s1-pf").addEventListener("change", () => {
+    wasmFem3dKey = ""; pushSlidersToPe3D("fem3d_mpm3d", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-stl-file").addEventListener("change", async (ev) => {
+    const file = ev.target && ev.target.files && ev.target.files[0];
+    if (!file) return;
+    const buf = await file.arrayBuffer();
+    customStlBytes = new Uint8Array(buf);
+    customStlName = file.name;
+    document.getElementById("inp-s1-mode").value = "implicit_fem3d";
+    wasmFem3dKey = "";
+    syncPe3DScene();
+    pushSlidersToPe3D("fem3d_mpm3d", true);
+    forceTelemetryRefresh = true;
+  });
 
   // --- Background High-Precision WASM Web Worker, CSV/JSON/VTK Export & 3,522-Material Literature Browser ---
   let hpWorker = null;
@@ -3035,6 +3273,22 @@
         pts.push([heap[base + i * 5 + 0], heap[base + i * 5 + 1], 0.0]);
         scalars.push(heap[base + i * 5 + 2]);
       }
+    } else if (activeTab === "fem3d_mpm3d" && wasmMod) {
+      if (document.getElementById("inp-s1-mode").value === "implicit_fem3d" && wasmFem3dPtr && wasmFem3dCount > 0) {
+        const base = wasmFem3dPtr >> 2;
+        const heap = wasmMod.HEAPF32;
+        for (let i = 0; i < wasmFem3dCount; i++) {
+          pts.push([heap[base + i * 8 + 0], heap[base + i * 8 + 1], heap[base + i * 8 + 2]]);
+          scalars.push(heap[base + i * 8 + 7]);
+        }
+      } else if (wasmMpm3dPtr && wasmMpm3dCount > 0) {
+        const base = wasmMpm3dPtr >> 2;
+        const heap = wasmMod.HEAPF32;
+        for (let i = 0; i < wasmMpm3dCount; i++) {
+          pts.push([heap[base + i * 5 + 0], heap[base + i * 5 + 1], heap[base + i * 5 + 2]]);
+          scalars.push(heap[base + i * 5 + 4]);
+        }
+      }
     } else {
       for (let i = 0; i < 25; i++) {
         pts.push([i * 0.05, 0.0, 0.0]);
@@ -3122,6 +3376,7 @@
     else if (activeTab === "hpdc") renderHpdc();
     else if (activeTab === "multiphysics") renderMultiphysics();
     else if (activeTab === "mpm") renderMpmContinuum();
+    else if (activeTab === "fem3d_mpm3d") renderFem3dAndMpm3d();
     else renderMillingEmMultiscale();
   }
 

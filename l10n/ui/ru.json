@@ -16,6 +16,7 @@
   "showcase.multiphysics_lab": "Лазер/пайка, древесина и резина Маллинза",
   "showcase.mpm_continuum": "MLS-MPM удар, асфальт и JWL-взрыв",
   "showcase.milling_em_multiscale": "Фрезеровка металла, FDTD и атомистика/DFT",
+  "showcase.fem3d_mpm3d": "3D Неявный МКЭ (STL/OBJ) и 3D MPM",
   "showcase.quantum": "Многомасштабный атомистический и квантовый мост",
   "ui.safety_factor": "Запас прочности",
   "ui.crack_risk": "Риск трещинообразования",
@@ -104,5 +105,13 @@
   "ui.export_vtk": "Экспорт VTK (ParaView)",
   "ui.hp_idle_hint": "Запускает многопараметрический точный расчёт C++26 (Real-Time vs High-Precision) в фоновом Web Worker без тормозов 60 fps интерфейса.",
   "ui.mat_db_title": "База верифицированных материалов из литературы",
-  "ui.export_filtered_csv": "Скачать выборку CSV"
+  "ui.export_filtered_csv": "Скачать выборку CSV",
+  "ui.s1_submode": "3D Континуальный солвер",
+  "ui.s1_preset": "3D CAD деталь / 3D ударный бенчмарк",
+  "ui.s1_load": "Нагрузка (кН) / Скорость 3D удара",
+  "ui.s1_aux": "Масштаб прогиба / Угол встречи (град)",
+  "ui.s1_phase_field": "Вариационное фазовое поле трещины 3D (Miehe AT2)",
+  "ui.s1_stl_upload": "Загрузить 3D-деталь (.STL / .OBJ -> Hex8)",
+  "ui.status_pf_crack": "РАСПРОСТРАНЕНИЕ 3D-ТРЕЩИНЫ ФАЗОВОГО ПОЛЯ (MIEHE AT2)",
+  "ui.status_mpm3d_active": "ИСТИННЫЙ 3D MLS-MPM УДАР И ОСКОЛКИ АКТИВНЫ"
 }

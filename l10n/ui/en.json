@@ -16,6 +16,7 @@
   "showcase.multiphysics_lab": "Laser/Solder, Timber & Mullins Rubber",
   "showcase.mpm_continuum": "MLS-MPM Impact, Pavement & JWL Blast",
   "showcase.milling_em_multiscale": "Metal Milling, EM FDTD & Atomic/DFT",
+  "showcase.fem3d_mpm3d": "3D Implicit FEM (STL/OBJ) & 3D MPM",
   "showcase.quantum": "Multiscale Atomistic & Quantum Bridge",
   "ui.safety_factor": "Safety Factor",
   "ui.crack_risk": "Crack Initiation Risk",
@@ -104,5 +105,13 @@
   "ui.export_vtk": "Export VTK (ParaView)",
   "ui.hp_idle_hint": "Runs multi-parameter Real-Time vs High-Precision C++26 convergence studies in a background Web Worker without blocking 60 fps rendering.",
   "ui.mat_db_title": "Verified Literature Materials Database",
-  "ui.export_filtered_csv": "Export Filtered CSV"
+  "ui.export_filtered_csv": "Export Filtered CSV",
+  "ui.s1_submode": "3D Continuum Solver",
+  "ui.s1_preset": "3D CAD / Impact Benchmark",
+  "ui.s1_load": "Applied Load (kN) / Impact Vel (m/s)",
+  "ui.s1_aux": "Disp Exag (x) / 3D Obliquity (deg)",
+  "ui.s1_phase_field": "Enable Variational 3D Phase-Field Fracture",
+  "ui.s1_stl_upload": "Import Custom 3D CAD (.STL / .OBJ -> Hex8)",
+  "ui.status_pf_crack": "3D PHASE-FIELD CRACK PROPAGATING (MIEHE AT2)",
+  "ui.status_mpm3d_active": "TRUE 3D MLS-MPM SHOCK & FRAGMENTATION ACTIVE"
 }

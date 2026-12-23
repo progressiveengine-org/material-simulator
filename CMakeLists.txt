@@ -39,10 +39,12 @@ set(MS_PHYSICS_SOURCES
   src/physics/crt_electron_optics_solver.cpp
   src/physics/electromagnetics_fdtd_solver.cpp
   src/physics/hpdc_solidification_solver.cpp
+  src/physics/implicit_fem_phase_field_3d.cpp
   src/physics/manufacturing_fibers_solver.cpp
   src/physics/continuum_fem_fracture_solver.cpp
   src/physics/multiphysics_continuum_extensions.cpp
   src/physics/multiscale_cpfem_md_dft_solver.cpp
+  src/physics/mpm_3d_continuum_solver.cpp
   src/physics/mpm_and_3d_plasticity_solver.cpp
   src/physics/mpm_ballistics_impact_solver.cpp
   src/physics/mpm_metal_cutting_solver.cpp
@@ -76,6 +78,7 @@ if(MS_WASM_PE_3D)
     "SHELL:-s STACK_SIZE=2097152"
     "SHELL:-s ENVIRONMENT=web"
     "SHELL:-s EXIT_RUNTIME=0"
+    "SHELL:-s EXPORTED_FUNCTIONS=['_main','_malloc','_free']"
     "SHELL:-s EXPORTED_RUNTIME_METHODS=['ccall','cwrap','UTF8ToString','stringToUTF8','lengthBytesUTF8','HEAPU8','HEAPF32','HEAPF64','HEAP32']"
     "SHELL:-s EXPORT_EXCEPTION_HANDLING_HELPERS=1"
     "SHELL:-s ASSERTIONS=0"
@@ -137,7 +140,8 @@ if(MS_TESTS)
       multiscale_cpfem_md_dft_test
       mpm_metal_cutting_test
       mpm_ballistics_and_3d_scenes_test
-      architecture_3d_and_cnc_contour_test)
+      architecture_3d_and_cnc_contour_test
+      implicit_fem3d_and_mpm3d_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

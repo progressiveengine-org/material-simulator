@@ -95,10 +95,12 @@ jobs:
             src/physics/crt_electron_optics_solver.cpp \
             src/physics/electromagnetics_fdtd_solver.cpp \
             src/physics/hpdc_solidification_solver.cpp \
+            src/physics/implicit_fem_phase_field_3d.cpp \
             src/physics/manufacturing_fibers_solver.cpp \
             src/physics/continuum_fem_fracture_solver.cpp \
             src/physics/multiphysics_continuum_extensions.cpp \
             src/physics/multiscale_cpfem_md_dft_solver.cpp \
+            src/physics/mpm_3d_continuum_solver.cpp \
             src/physics/mpm_and_3d_plasticity_solver.cpp \
             src/physics/mpm_ballistics_impact_solver.cpp \
             src/physics/mpm_metal_cutting_solver.cpp \
@@ -107,7 +109,7 @@ jobs:
             -sEXPORT_NAME=createMaterialSimWasm \
             -sALLOW_MEMORY_GROWTH=1 \
             -sEXPORTED_FUNCTIONS='["_malloc","_free"]' \
-            -sEXPORTED_RUNTIME_METHODS='["ccall","cwrap","HEAPF32"]' \
+            -sEXPORTED_RUNTIME_METHODS='["ccall","cwrap","HEAPU8","HEAPF32"]' \
             -o build-wasm/ms_physics.js
           ls -lh build-wasm/ms_physics.*
 
@@ -167,7 +169,19 @@ jobs:
             const cncT = mod.ccall("ms_cnc3d_peak_temp_k", "number", [], []);
             const crtPure = mod.ccall("ms_eval_crt_rgb_misconvergence_mm", "number", ["number", "number", "number", "number"], [25000.0, 0.04, 0.02, 0.0]);
             const crtMag = mod.ccall("ms_eval_crt_rgb_misconvergence_mm", "number", ["number", "number", "number", "number"], [25000.0, 0.04, 0.02, 10.0]);
-            console.log({ beta, pen, sfWood, rubStress, femTip, laserT, tetT, mpmEp, rcSf, rutHot, jwlGpa, blastKpa, millFc, millT, sbDeg, shieldDb, jaLoss, debyeCu, cutCount, cutFc, cutT, cutCopied, millCount, millCutFc, millAngle, millRadMm, millChipV, balCount, balVx, balGpa, balFlags, balCopied, glassCount, glassShat, archN, archDet, cncGrid, cncVol, cncT, crtPure, crtMag });
+            const fem3dN = mod.ccall("ms_fem3d_init", "number", ["string", "string", "number", "number"], ["concrete_c30_37", "notched_beam", 24000.0, 1]);
+            const fem3dD = mod.ccall("ms_fem3d_max_phase_field", "number", [], []);
+            const fem3dCracked = mod.ccall("ms_fem3d_cracked_count", "number", [], []);
+            const objBox = "v 0 0 0\nv 0.2 0 0\nv 0.2 0.08 0\nv 0 0.08 0\nv 0 0 0.06\nv 0.2 0 0.06\nv 0.2 0.08 0.06\nv 0 0.08 0.06\nf 1 2 3 4\nf 5 8 7 6\nf 1 5 6 2\nf 2 6 7 3\nf 3 7 8 4\nf 4 8 5 1\n";
+            const objBytes = Buffer.from(objBox, "utf8");
+            const objPtr = mod._malloc(objBytes.length);
+            mod.HEAPU8.set(objBytes, objPtr);
+            const objElems = mod.ccall("ms_fem3d_load_mesh", "number", ["string", "number", "number", "number", "number"], ["steel_4340_drivetrain", objPtr, objBytes.length, 12000.0, 1]);
+            mod._free(objPtr);
+            const mpm3dN = mod.ccall("ms_mpm3d_init", "number", ["string", "number", "number"], ["armor_3d", 1600.0, 20.0]);
+            const mpm3dGpa = mod.ccall("ms_mpm3d_step_us", "number", ["number"], [140.0]);
+            const mpm3dDmg = mod.ccall("ms_mpm3d_damaged_count", "number", [], []);
+            console.log({ beta, pen, sfWood, rubStress, femTip, laserT, tetT, mpmEp, rcSf, rutHot, jwlGpa, blastKpa, millFc, millT, sbDeg, shieldDb, jaLoss, debyeCu, cutCount, cutFc, cutT, cutCopied, millCount, millCutFc, millAngle, millRadMm, millChipV, balCount, balVx, balGpa, balFlags, balCopied, glassCount, glassShat, archN, archDet, cncGrid, cncVol, cncT, crtPure, crtMag, fem3dN, fem3dD, fem3dCracked, objElems, mpm3dN, mpm3dGpa, mpm3dDmg });
             if (!(beta > 0.295 && beta < 0.310)) throw new Error("Bad CRT beta: " + beta);
             if (!(pen > 500 && pen < 900)) throw new Error("Bad APFSDS pen: " + pen);
             if (!(sfWood > 2.0 && sfWood < 10.0)) throw new Error("Bad timber SF: " + sfWood);
@@ -195,7 +209,10 @@ jobs:
             if (!(archN === 48 && archDet >= 4)) throw new Error("Bad 3D architecture collapse: " + archN + " / " + archDet);
             if (!(cncGrid === 36 && cncVol > 1.0 && cncT > 600.0)) throw new Error("Bad 5-axis CNC carving: " + cncVol + " / " + cncT);
             if (!(crtPure < 0.1 && crtMag > 0.15 && crtMag < 80.0)) throw new Error("Bad 3-gun CRT dipole magnet misconvergence: " + crtPure + " / " + crtMag);
-            console.log("WASM smoke verification PASSED (29/29 C++26 physics bridges active)");
+            if (!(fem3dN >= 100 && fem3dD > 0.55 && fem3dCracked >= 2)) throw new Error("Bad 3D Implicit Phase-Field FEM: " + fem3dN + " / " + fem3dD);
+            if (!(objElems >= 40)) throw new Error("Bad STL/OBJ voxelizer elem count: " + objElems);
+            if (!(mpm3dN >= 500 && mpm3dGpa > 5.0 && mpm3dDmg >= 15)) throw new Error("Bad 3D MLS-MPM armor perforation: " + mpm3dN + " / " + mpm3dGpa + " / " + mpm3dDmg);
+            console.log("WASM smoke verification PASSED (32/32 C++26 physics bridges active)");
           })();
           JS
 

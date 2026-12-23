@@ -1721,6 +1721,178 @@ void syncCncContour3DPEScene(CncContour3DPeScene& pe_scene, const CncContour3DSo
   }
 }
 
+ImplicitFem3DPeScene buildImplicitFem3DPEScene(
+    const ImplicitFemPhaseField3DSolver& sim,
+    double disp_exag) {
+  ImplicitFem3DPeScene out{};
+  const auto& cfg = sim.config();
+
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_implicit_fem3d_scene";
+  out.scene->background = fs::Color(0x0b1018);
+
+  out.scene->add(fs::hemisphereLight(fs::Color(0xe6f0ff), fs::Color(0x28323e), 0.85));
+  auto sun = fs::directionalLight(fs::Color(0xffffff), 1.15);
+  sun->position.set(0.35, 0.45, 0.50);
+  out.scene->add(sun);
+
+  const double cx = 0.5 * cfg.domain_lx_m;
+  const double cy = 0.5 * cfg.domain_ly_m;
+  const double cz = 0.5 * cfg.domain_lz_m;
+  addEngineeringFloorGrid(*out.scene, cx, -0.02, cz, std::max(0.18, 0.85 * cfg.domain_lx_m), 12);
+
+  out.hex_group = fs::make<fs::Group>();
+  out.hex_group->name = "implicit_fem3d_hex_group";
+  const auto& elems = sim.elements();
+  out.hex_meshes.reserve(elems.size());
+
+  auto hex_geo = fs::boxGeometry(
+      std::max(0.002, sim.hx() * 0.94),
+      std::max(0.002, sim.hy() * 0.94),
+      std::max(0.002, sim.hz() * 0.94));
+
+  for (std::size_t i = 0; i < elems.size(); ++i) {
+    auto mat = fs::lambert({.color = fs::Color(0x2ea043u)});
+    auto mesh = fs::make<fs::Mesh>(hex_geo, mat);
+    mesh->name = "hex8_" + std::to_string(i);
+    out.hex_group->add(mesh);
+    out.hex_meshes.push_back(std::move(mesh));
+  }
+  out.scene->add(out.hex_group);
+
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.005, 10.0);
+  out.camera->position.set(cx + 0.14, cy + 0.11, cz + std::max(0.28, cfg.domain_lx_m * 1.45));
+  out.camera->lookAt(cx, cy, cz);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncImplicitFem3DPEScene(out, sim, disp_exag);
+  return out;
+}
+
+void syncImplicitFem3DPEScene(
+    ImplicitFem3DPeScene& pe_scene,
+    const ImplicitFemPhaseField3DSolver& sim,
+    double disp_exag) {
+  const auto& nodes = sim.nodes();
+  const auto& elems = sim.elements();
+  const std::size_t count = std::min(pe_scene.hex_meshes.size(), elems.size());
+
+  for (std::size_t i = 0; i < count; ++i) {
+    const auto& el = elems[i];
+    auto& mesh = pe_scene.hex_meshes[i];
+    double cx = 0.0, cy = 0.0, cz = 0.0;
+    for (int a = 0; a < 8; ++a) {
+      const auto& nd = nodes[static_cast<std::size_t>(el.nodes[static_cast<std::size_t>(a)])];
+      cx += nd.x0 + nd.ux * disp_exag;
+      cy += nd.y0 + nd.uy * disp_exag;
+      cz += nd.z0 + nd.uz * disp_exag;
+    }
+    mesh->position.set(0.125 * cx, 0.125 * cy, 0.125 * cz);
+
+    // Highlight propagating 3D Phase-Field crack surface in glowing white-crimson; intact elements by SF
+    fs::Color c(safetyFactorToHexColor(el.safety_factor, false));
+    if (el.phase_field_d > 0.15) {
+      const double u = std::clamp((el.phase_field_d - 0.15) / 0.75, 0.0, 1.0);
+      c = fs::Color(0xf85149u).lerp(fs::Color(0xfff5c0u), u);
+    }
+    if (mesh->material) {
+      mesh->material->color = c;
+    }
+    mesh->userData["von_mises_mpa"] = el.von_mises_pa * 1e-6;
+    mesh->userData["phase_field_d"] = el.phase_field_d;
+    mesh->userData["safety_factor"] = el.safety_factor;
+    mesh->userData["gx"] = static_cast<double>(el.gx);
+    mesh->userData["gy"] = static_cast<double>(el.gy);
+    mesh->userData["gz"] = static_cast<double>(el.gz);
+  }
+  if (pe_scene.scene) {
+    pe_scene.scene->updateMatrixWorld(true);
+  }
+}
+
+Mpm3DContinuumPeScene buildMpm3DContinuumPEScene(const MlsMpm3DContinuumSolver& sim) {
+  Mpm3DContinuumPeScene out{};
+  const double cx = 0.5 * sim.config().domain_x_m;
+  const double cy = 0.5 * sim.domainY();
+  const double cz = 0.5 * sim.domainZ();
+
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_mpm3d_scene";
+  out.scene->background = fs::Color(0x090d14);
+  out.scene->add(fs::ambientLight(fs::Color(0xffffff), 1.0));
+
+  addEngineeringFloorGrid(*out.scene, cx, 0.02, cz, std::max(0.20, 0.65 * sim.config().domain_x_m), 12);
+
+  auto pts_geo = fs::make<fs::BufferGeometry>();
+  auto pts_mat = fs::pointsMaterial({.vertexColors = true, .name = "mpm3d_particles"});
+  pts_mat->size = 6.5;
+  pts_mat->sizeAttenuation = false;
+  out.particle_cloud = fs::make<fs::Points>(pts_geo, pts_mat);
+  out.particle_cloud->name = "mpm3d_particle_cloud";
+  out.scene->add(out.particle_cloud);
+
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.01, 10.0);
+  out.camera->position.set(cx + 0.16, cy + 0.12, cz + 0.44);
+  out.camera->lookAt(cx, cy, cz);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncMpm3DContinuumPEScene(out, sim);
+  return out;
+}
+
+void syncMpm3DContinuumPEScene(Mpm3DContinuumPeScene& pe_scene, const MlsMpm3DContinuumSolver& sim) {
+  if (!pe_scene.particle_cloud || !pe_scene.particle_cloud->geometry) return;
+  const auto& pts = sim.particles();
+  std::vector<float> pos;
+  std::vector<float> col;
+  pos.reserve(pts.size() * 3);
+  col.reserve(pts.size() * 3);
+
+  for (const auto& p : pts) {
+    pos.push_back(static_cast<float>(p.x));
+    pos.push_back(static_cast<float>(p.y));
+    pos.push_back(static_cast<float>(p.z));
+
+    const double heat = std::clamp((p.temperature_k - PhysicalInvariants::kDefaultAmbientK) / 900.0, 0.0, 1.0);
+    fs::Color c(0x8b949eu);
+    switch (p.phase) {
+      case Mpm3DPhase::PenetratorWha:
+        c = fs::Color(0xf0883eu).lerp(fs::Color(0xfff6c8u), heat);
+        break;
+      case Mpm3DPhase::RhaSteel:
+        c = (p.damage > 0.45)
+            ? fs::Color(0xff7b72u).lerp(fs::Color(0xffe082u), heat)
+            : fs::Color(0x526273u).lerp(fs::Color(0xd29922u), p.damage);
+        break;
+      case Mpm3DPhase::CeramicSiC:
+        c = fs::Color(0x388bfdu).lerp(fs::Color(0xd2f4ffu), p.damage);
+        break;
+      case Mpm3DPhase::TemperedGlass:
+        c = fs::Color(0x56d4f5u).lerp(fs::Color(0xffffffu), std::min(1.0, p.damage * 1.4));
+        break;
+      case Mpm3DPhase::Aluminum6061:
+        c = fs::Color(0x58a6ffu).lerp(fs::Color(0xff9f43u), std::clamp(p.equiv_plastic_strain / 0.45, 0.0, 1.0));
+        break;
+    }
+    col.push_back(static_cast<float>(c.r));
+    col.push_back(static_cast<float>(c.g));
+    col.push_back(static_cast<float>(c.b));
+  }
+
+  auto pos_attr = fs::attr(std::move(pos), 3);
+  pos_attr->setDynamic();
+  auto col_attr = fs::attr(std::move(col), 3);
+  col_attr->setDynamic();
+  pe_scene.particle_cloud->geometry->setAttribute("position", std::move(pos_attr));
+  pe_scene.particle_cloud->geometry->setAttribute("color", std::move(col_attr));
+
+  if (pe_scene.scene) {
+    pe_scene.scene->updateMatrixWorld(true);
+  }
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

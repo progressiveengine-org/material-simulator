@@ -13,7 +13,9 @@
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/hpdc_solidification_solver.h"
+#include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/manufacturing_fibers_solver.h"
+#include "physics/mpm_3d_continuum_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
 #include "physics/mpm_ballistics_impact_solver.h"
 #include "physics/mpm_metal_cutting_solver.h"
@@ -282,6 +284,33 @@ struct CncContour3DPeScene {
 
 [[nodiscard]] CncContour3DPeScene buildCncContour3DPEScene(const CncContour3DSolver& sim);
 void syncCncContour3DPEScene(CncContour3DPeScene& pe_scene, const CncContour3DSolver& sim);
+
+/// Live 3D Progressive Engine scene graph for Implicit 3D Hex8 FEM + Phase-Field Fracture
+/// (supports built-in CAD benchmarks and user-imported STL/OBJ parts with Raycaster inspection).
+struct ImplicitFem3DPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Group> hex_group;
+  std::vector<std::shared_ptr<fs::Mesh>> hex_meshes;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] ImplicitFem3DPeScene buildImplicitFem3DPEScene(
+    const ImplicitFemPhaseField3DSolver& sim,
+    double disp_exag = 8.0);
+void syncImplicitFem3DPEScene(
+    ImplicitFem3DPeScene& pe_scene,
+    const ImplicitFemPhaseField3DSolver& sim,
+    double disp_exag = 8.0);
+
+/// Live 3D Progressive Engine scene graph for True 3D MLS-MPM Impact / Glass Shatter / Crush.
+struct Mpm3DContinuumPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Points> particle_cloud;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] Mpm3DContinuumPeScene buildMpm3DContinuumPEScene(const MlsMpm3DContinuumSolver& sim);
+void syncMpm3DContinuumPEScene(Mpm3DContinuumPeScene& pe_scene, const MlsMpm3DContinuumSolver& sim);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

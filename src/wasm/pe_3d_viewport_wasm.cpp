@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "engine/engine.h"
@@ -22,6 +23,8 @@
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/hpdc_solidification_solver.h"
+#include "physics/implicit_fem_phase_field_3d.h"
+#include "physics/mpm_3d_continuum_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
 #include "physics/mpm_ballistics_impact_solver.h"
 #include "physics/mpm_metal_cutting_solver.h"
@@ -49,7 +52,7 @@ struct Pe3DViewportApp {
   bool ready = false;
   int width = 900;
   int height = 560;
-  int active_scene = 0;  // 0..11 + 12=arch3d, 13=cnc_contour_3d
+  int active_scene = 0;  // 0..13 + 14=implicit_fem3d, 15=mpm_3d_continuum
   double anim_time = 0.0;
   OrbitCamState orbit{};
   std::string gpu_renderer = "WebGL2";
@@ -139,6 +142,22 @@ struct Pe3DViewportApp {
   double cnc3d_depth_mm = 6.0;
   std::unique_ptr<ms::CncContour3DSolver> cnc3d_sim;
   ms::CncContour3DPeScene cnc3d_pe{};
+
+  // 14. Implicit 3D Nonlinear Hex8 FEM + Phase-Field Fracture (incl. STL/OBJ import)
+  std::string fem3d_mat_id = "concrete_c30_37";
+  std::string fem3d_preset = "notched_beam";
+  double fem3d_load_n = 18000.0;
+  bool fem3d_enable_pf = true;
+  double fem3d_disp_exag = 12.0;
+  std::unique_ptr<ms::ImplicitFemPhaseField3DSolver> fem3d_sim;
+  ms::ImplicitFem3DPeScene fem3d_pe{};
+
+  // 15. True 3D Multi-Material Continuum MLS-MPM (3D SVD + Mie-Gruneisen + JH-2)
+  std::string mpm3d_preset = "armor_3d";
+  double mpm3d_vel_m_s = 1550.0;
+  double mpm3d_obliq_deg = 20.0;
+  std::unique_ptr<ms::MlsMpm3DContinuumSolver> mpm3d_sim;
+  ms::Mpm3DContinuumPeScene mpm3d_pe{};
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -293,6 +312,48 @@ struct Pe3DViewportApp {
     }
   }
 
+  void rebuildFem3D() {
+    const auto* mat = ms::findSeedMaterial(fem3d_mat_id);
+    if (!mat) mat = ms::findSeedMaterial("concrete_c30_37");
+    if (mat) {
+      ms::ImplicitFem3DConfig cfg;
+      cfg.preset = ms::parseImplicitFemPreset3D(fem3d_preset);
+      cfg.applied_load_n = std::clamp(fem3d_load_n, 200.0, 400000.0);
+      cfg.enable_phase_field = fem3d_enable_pf;
+      fem3d_sim = std::make_unique<ms::ImplicitFemPhaseField3DSolver>(*mat, cfg);
+      (void)fem3d_sim->solveIncremental(1.0);
+      fem3d_pe = ms::buildImplicitFem3DPEScene(*fem3d_sim, fem3d_disp_exag);
+    }
+  }
+
+  bool loadFem3DCustomMesh(const char* mesh_bytes, int byte_len) {
+    if (mesh_bytes == nullptr || byte_len <= 0) return false;
+    const auto* mat = ms::findSeedMaterial(fem3d_mat_id);
+    if (!mat) mat = ms::findSeedMaterial("steel_4340_drivetrain");
+    if (!mat) return false;
+    ms::ImplicitFem3DConfig cfg;
+    cfg.preset = ms::ImplicitFemPreset3D::CustomStlObjMesh;
+    cfg.applied_load_n = std::clamp(fem3d_load_n, 200.0, 400000.0);
+    cfg.enable_phase_field = fem3d_enable_pf;
+    auto solver = std::make_unique<ms::ImplicitFemPhaseField3DSolver>(*mat, cfg);
+    if (!solver->loadCustomStlOrObj(std::string_view(mesh_bytes, static_cast<std::size_t>(byte_len)), 10)) {
+      return false;
+    }
+    (void)solver->solveIncremental(1.0);
+    fem3d_sim = std::move(solver);
+    fem3d_pe = ms::buildImplicitFem3DPEScene(*fem3d_sim, fem3d_disp_exag);
+    return true;
+  }
+
+  void rebuildMpm3D() {
+    ms::Mpm3DConfig cfg;
+    cfg.preset = ms::parseMpm3DPreset(mpm3d_preset);
+    cfg.impact_velocity_m_s = std::clamp(mpm3d_vel_m_s, 150.0, 2400.0);
+    cfg.obliquity_deg = std::clamp(mpm3d_obliq_deg, 0.0, 65.0);
+    mpm3d_sim = std::make_unique<ms::MlsMpm3DContinuumSolver>(cfg);
+    mpm3d_pe = ms::buildMpm3DContinuumPEScene(*mpm3d_sim);
+  }
+
   void rebuildAllScenes() {
     rebuildMasonry();
     rebuildBallistics();
@@ -313,6 +374,8 @@ struct Pe3DViewportApp {
     rebuildMpmBallistics();
     rebuildArch3D();
     rebuildCnc3D();
+    rebuildFem3D();
+    rebuildMpm3D();
   }
 
   void rebuildMpmTaylor() {
@@ -517,7 +580,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 13:  // 5-Axis Contour CNC & Fiber Laser Carving
-      default:
         if (cnc3d_sim && cnc3d_pe.scene) {
           if (!paused) {
             if (cnc3d_sim->lastSummary().progress_pct >= 99.8) cnc3d_sim->reset();
@@ -527,6 +589,32 @@ struct Pe3DViewportApp {
           sc = cnc3d_pe.scene.get();
           cam = cnc3d_pe.camera.get();
           tx = 0.0; ty = 0.015; tz = 0.0; dist = 0.20;
+        }
+        break;
+      case 14:  // Implicit 3D Hex8 FEM + Phase-Field Fracture (incl. STL/OBJ Import)
+        if (fem3d_sim && fem3d_pe.scene) {
+          sc = fem3d_pe.scene.get();
+          cam = fem3d_pe.camera.get();
+          tx = 0.5 * fem3d_sim->config().domain_lx_m;
+          ty = 0.5 * fem3d_sim->config().domain_ly_m;
+          tz = 0.5 * fem3d_sim->config().domain_lz_m;
+          dist = std::max(0.28, fem3d_sim->config().domain_lx_m * 1.55);
+        }
+        break;
+      case 15:  // True 3D Multi-Material Continuum MLS-MPM
+      default:
+        if (mpm3d_sim && mpm3d_pe.scene) {
+          if (!paused) {
+            if (mpm3d_sim->timeS() > 1.85e-4) rebuildMpm3D();
+            mpm3d_sim->step(3.8e-6);
+            ms::syncMpm3DContinuumPEScene(mpm3d_pe, *mpm3d_sim);
+          }
+          sc = mpm3d_pe.scene.get();
+          cam = mpm3d_pe.camera.get();
+          tx = 0.5 * mpm3d_sim->config().domain_x_m;
+          ty = 0.5 * mpm3d_sim->domainY();
+          tz = 0.5 * mpm3d_sim->domainZ();
+          dist = 0.50;
         }
         break;
     }
@@ -665,6 +753,28 @@ struct Pe3DViewportApp {
           }
         }
       }
+    } else if (active_scene == 14 && fem3d_sim && fem3d_pe.hex_group && fem3d_pe.camera) {
+      fs::Raycaster ray;
+      ray.setFromCamera(fs::Vector2(ndc_x, ndc_y), *fem3d_pe.camera);
+      const auto hits = ray.intersectObjects(fem3d_pe.hex_group->children, false);
+      if (!hits.empty() && hits.front().object) {
+        const auto* obj = hits.front().object;
+        std::snprintf(
+            buf, sizeof(buf),
+            "Hex8 [%.0f,%.0f,%.0f] | Mises: %.2f MPa | Phase-Field d: %.3f | SF: %.2f",
+            obj->userData.count("gx") ? obj->userData.at("gx") : 0.0,
+            obj->userData.count("gy") ? obj->userData.at("gy") : 0.0,
+            obj->userData.count("gz") ? obj->userData.at("gz") : 0.0,
+            obj->userData.count("von_mises_mpa") ? obj->userData.at("von_mises_mpa") : 0.0,
+            obj->userData.count("phase_field_d") ? obj->userData.at("phase_field_d") : 0.0,
+            obj->userData.count("safety_factor") ? obj->userData.at("safety_factor") : 100.0);
+        last_inspect_info = buf;
+        return 1;
+      }
+    } else if (active_scene == 15 && mpm3d_sim) {
+      rebuildMpm3D();
+      last_inspect_info = "True 3D MLS-MPM Impact / Shatter / Crush restarted (3D SVD + Mie-Gruneisen)";
+      return 1;
     } else if (active_scene == 13 && cnc3d_sim) {
       cnc3d_sim->reset();
       last_inspect_info = "5-Axis CNC / Laser carving toolpath restarted";
@@ -717,7 +827,44 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  g_app.active_scene = std::clamp(scene_index, 0, 13);
+  g_app.active_scene = std::clamp(scene_index, 0, 15);
+}
+
+PE3D_EXPORT void pe3d_set_fem3d_params(
+    const char* material_id,
+    const char* preset_id,
+    double load_n,
+    int enable_pf,
+    double disp_exag) {
+  if (material_id != nullptr) g_app.fem3d_mat_id = material_id;
+  if (preset_id != nullptr) g_app.fem3d_preset = preset_id;
+  g_app.fem3d_load_n = std::clamp(load_n, 200.0, 400000.0);
+  g_app.fem3d_enable_pf = (enable_pf != 0);
+  g_app.fem3d_disp_exag = std::clamp(disp_exag, 1.0, 40.0);
+  if (g_app.ready) g_app.rebuildFem3D();
+}
+
+PE3D_EXPORT int pe3d_load_fem3d_mesh(
+    const char* material_id,
+    const char* mesh_bytes,
+    int byte_len,
+    double load_n,
+    int enable_pf) {
+  if (material_id != nullptr) g_app.fem3d_mat_id = material_id;
+  g_app.fem3d_load_n = std::clamp(load_n, 200.0, 400000.0);
+  g_app.fem3d_enable_pf = (enable_pf != 0);
+  if (!g_app.ready) return 0;
+  return g_app.loadFem3DCustomMesh(mesh_bytes, byte_len) ? 1 : 0;
+}
+
+PE3D_EXPORT void pe3d_set_mpm3d_params(
+    const char* preset_id,
+    double impact_vel_m_s,
+    double obliquity_deg) {
+  if (preset_id != nullptr) g_app.mpm3d_preset = preset_id;
+  g_app.mpm3d_vel_m_s = std::clamp(impact_vel_m_s, 150.0, 2400.0);
+  g_app.mpm3d_obliq_deg = std::clamp(obliquity_deg, 0.0, 65.0);
+  if (g_app.ready) g_app.rebuildMpm3D();
 }
 
 PE3D_EXPORT void pe3d_set_arch3d_params(const char* preset_id, double load_kpa, double seismic_g) {
