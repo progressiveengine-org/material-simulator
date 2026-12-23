@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Material Simulator — Progressive Engine Physics Lab</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1 data-i18n="app.title">Material Simulator</h1>
+      <p class="subtitle" data-i18n="app.subtitle">Multiphysics &amp; Materials Behavior Engine on Progressive Engine</p>
+    </div>
+    <div class="topbar-actions">
+      <div class="pill-group" role="group" aria-label="Simulation fidelity mode">
+        <button id="btn-mode-rt" class="pill active" data-i18n="mode.realtime">Real-Time Mode</button>
+        <button id="btn-mode-hp" class="pill" data-i18n="mode.precision">High-Precision Mode</button>
+      </div>
+      <select id="locale-select" aria-label="Language">
+        <option value="en">EN</option>
+        <option value="ru">RU</option>
+      </select>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="masonry" data-i18n="showcase.architecture">Architecture &amp; Progressive Collapse</button>
+    <button class="tab" data-tab="press" data-i18n="showcase.press_machines">Hydraulic Press &amp; Fracture Lab</button>
+    <button class="tab" data-tab="bending" data-i18n="showcase.bending">Bending, Balcony Slab &amp; Crack Forecast</button>
+  </nav>
+
+  <main class="workspace">
+    <section class="viewport-card">
+      <canvas id="sim-canvas" width="900" height="560" aria-label="Interactive materials physics canvas"></canvas>
+      <div id="canvas-hint" class="hint" data-i18n="ui.click_brick_hint">
+        Click or tap any brick to remove support and observe load redistribution and progressive collapse.
+      </div>
+    </section>
+
+    <aside class="controls-card">
+      <div class="action-row">
+        <button id="btn-play" class="primary" data-i18n="ui.play_pause">Play / Pause</button>
+        <button id="btn-reset" data-i18n="ui.reset">Reset</button>
+      </div>
+
+      <!-- Masonry controls -->
+      <div id="panel-masonry" class="control-panel">
+        <label class="field">
+          <span><span data-i18n="ui.top_load_mpa">Top Surcharge (MPa)</span>: <strong id="val-top-load">0.5</strong></span>
+          <input id="inp-top-load" type="range" min="0" max="35" step="0.5" value="0.5" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.lateral_g">Lateral Seismic Accel (m/s^2)</span>: <strong id="val-lateral-g">0.0</strong></span>
+          <input id="inp-lateral-g" type="range" min="0" max="12" step="0.2" value="0" />
+        </label>
+      </div>
+
+      <!-- Hydraulic press controls -->
+      <div id="panel-press" class="control-panel hidden">
+        <label class="field">
+          <span data-i18n="ui.material">Material</span>
+          <select id="inp-press-mat">
+            <option value="al_6061_t6">Al 6061-T6 (Johnson-Cook Ductile)</option>
+            <option value="steel_4340_drivetrain">AISI 4340 Steel (Johnson-Cook)</option>
+            <option value="clay_brick_common">Fired Clay Brick (Brittle)</option>
+            <option value="concrete_c30_37">Concrete C30/37 (Brittle)</option>
+            <option value="glass_soda_lime">Soda-Lime Glass (Brittle)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.tonnage_limit">Press Tonnage Limit (t)</span>: <strong id="val-tonnage">500</strong></span>
+          <input id="inp-tonnage" type="range" min="10" max="1000" step="10" value="500" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.platen_speed">Platen Speed (mm/s)</span>: <strong id="val-speed">20</strong></span>
+          <input id="inp-speed" type="range" min="1" max="100" step="1" value="20" />
+        </label>
+      </div>
+
+      <!-- Bending / balcony slab controls -->
+      <div id="panel-bending" class="control-panel hidden">
+        <label class="field">
+          <span data-i18n="ui.material">Material</span>
+          <select id="inp-bend-mat">
+            <option value="concrete_c30_37">Concrete C30/37 (Unreinforced Slab)</option>
+            <option value="timber_pine_c24">Scots Pine Timber C24</option>
+            <option value="glass_soda_lime">Annealed Soda-Lime Glass</option>
+            <option value="steel_4340_drivetrain">AISI 4340 Alloy Steel</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.span_m">Overhang / Span (m)</span>: <strong id="val-span">1.50</strong></span>
+          <input id="inp-span" type="range" min="0.4" max="3.0" step="0.05" value="1.5" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.thickness_mm">Slab Thickness (mm)</span>: <strong id="val-thick">160</strong></span>
+          <input id="inp-thick" type="range" min="20" max="320" step="5" value="160" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.surface_load_kpa">Surface Load (kPa)</span>: <strong id="val-surf-load">4.0</strong></span>
+          <input id="inp-surf-load" type="range" min="0" max="20" step="0.5" value="4.0" />
+        </label>
+      </div>
+
+      <div id="telemetry-grid" class="telemetry-grid"></div>
+      <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
+    </aside>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

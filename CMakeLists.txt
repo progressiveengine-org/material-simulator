@@ -29,6 +29,7 @@ add_library(ms_core STATIC
   src/materials/material_registry.cpp
   src/physics/bending_crack_forecast.cpp
   src/physics/progressive_fracture_solver.cpp
+  src/wasm/ms_wasm_api.cpp
 )
 target_include_directories(ms_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_definitions(ms_core PUBLIC MS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")

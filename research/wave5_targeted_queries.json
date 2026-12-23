@@ -1,0 +1,115 @@
+{
+  "schema_version": "1.0.0",
+  "wave": "wave05_armor_v50_hpdc_wood_paper_crt_quantum",
+  "description": "Targeted Wave 5 queries closing remaining parameter gaps: RHA/APFSDS V50 ballistic perforation, HPDC AlSi9Cu3/H13 die casting, orthotropic timber/paper/braided rope mechanics, CRT electron optics/thermionics, and quantum DFT/solid-state elasticity/superconductivity.",
+  "domains": [
+    {
+      "id": "M05",
+      "key": "ballistics_rha_v50_apfsds_ceramic_spall",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"penetration\" AND all:\"steel\" AND (all:\"projectile\" OR all:\"ballistic\" OR all:\"perforation\")",
+          "all:\"Hugoniot\" AND (all:\"tungsten\" OR all:\"titanium\" OR all:\"tantalum\" OR all:\"silicon carbide\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"ballistic limit\" AND \"penetration\" AND \"steel\" AND \"armor\"",
+          "\"Johnson-Holmquist\" AND \"ceramic\" AND \"impact\""
+        ],
+        "osti": [
+          "ballistic limit V50 steel plate perforation Johnson Cook",
+          "Hugoniot equation of state tungsten titanium steel ceramic"
+        ],
+        "ntrs": [
+          "ballistic limit equation hypervelocity impact aluminum steel shield"
+        ]
+      }
+    },
+    {
+      "id": "M10",
+      "key": "hpdc_mold_casting_press_forming_cnc",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"solidification\" AND all:\"aluminum\" AND (all:\"dendrite\" OR all:\"casting\" OR all:\"shrinkage\")",
+          "all:\"deep drawing\" OR (all:\"stamping\" AND all:\"sheet metal\" AND all:\"forming\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"die casting\" AND \"AlSi\" AND \"microstructure\" AND \"strength\"",
+          "\"sheet metal\" AND \"forming limit\" AND \"ductile fracture\""
+        ],
+        "osti": [
+          "solidification shrinkage aluminum alloy casting simulation",
+          "sheet metal forming limit stamping springback model"
+        ],
+        "ntrs": [
+          "aluminum casting porosity fatigue strength aerospace"
+        ]
+      }
+    },
+    {
+      "id": "M08",
+      "key": "wood_timber_paper_ropes_elastomers",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"wood\" AND (all:\"moisture\" OR all:\"fracture\" OR all:\"elastic modulus\") AND all:\"anisotropic\"",
+          "all:\"rope\" AND (all:\"friction\" OR all:\"braided\" OR all:\"yarn\" OR all:\"tensile\")",
+          "all:\"rubber\" AND (all:\"friction\" OR all:\"hysteresis\" OR all:\"viscoelastic\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"wood\" AND \"elastic modulus\" AND \"moisture\" AND \"orthotropic\"",
+          "\"natural rubber\" AND \"Mooney-Rivlin\" AND \"tensile\" AND \"modulus\""
+        ],
+        "osti": [
+          "elastomer constitutive viscoelastic rubber fracture",
+          "cellulose fiber network tensile mechanics paper"
+        ],
+        "ntrs": []
+      }
+    },
+    {
+      "id": "M12",
+      "key": "crt_electron_optics_thermionic_plasma",
+      "tier": 2,
+      "queries": {
+        "arxiv": [
+          "all:\"electron gun\" AND (all:\"focusing\" OR all:\"cathode\" OR all:\"emittance\")",
+          "all:\"eddy current\" AND all:\"Joule heating\" AND all:\"finite element\""
+        ],
+        "openalex": [],
+        "europepmc": [],
+        "osti": [
+          "electron gun beam focusing electrostatic magnetic deflection",
+          "eddy current induction heating finite element steel"
+        ],
+        "ntrs": [
+          "electron gun focusing cathode emission magnetic deflection"
+        ]
+      }
+    },
+    {
+      "id": "M15",
+      "key": "quantum_dft_phonons_bandstructure_superconductivity",
+      "tier": 2,
+      "queries": {
+        "arxiv": [
+          "all:\"phonons\" AND all:\"thermal conductivity\" AND all:\"first-principles\" AND all:\"DFT\"",
+          "all:\"tight-binding\" AND all:\"band structure\" AND all:\"silicon\""
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"first-principles\" AND \"elastic constants\" AND \"bulk modulus\" AND \"shear modulus\""
+        ],
+        "osti": [
+          "first-principles DFT phonon thermal conductivity metals",
+          "ab initio elastic constants alloy intermetallics"
+        ],
+        "ntrs": []
+      }
+    }
+  ]
+}

@@ -38,8 +38,9 @@ Measured across **60 full-text PDF/JATS-XML papers** (`Wave 1`: 35 papers across
 | **Verified Records / Paper** | `8.40` | **`10.84`** | `+29%` yield per article after recovering Greek-bearing physics equations/tables. |
 | **Wall-Clock Throughput** | **`8.88 s/article`** (`7.67 s/art` full waves) | `14.06 s/article` (`13.41 s/art` Wave 1) | **Use `wave_size=6, papers_per_worker=2`**: ~1.55x faster than 3-paper workers because turn-3 context length and tail stragglers slow waves. |
 
-### Locked-In Production Recipe (Validated Across Waves 3-4)
+### Locked-In Production Recipe (Validated Across Waves 3-5)
 - **`wave_size = 6`**, **`papers_per_worker = 2`**, **`max_chunks_per_paper = 4`**, **`doc_to_chunks.py` Greek-to-ASCII transliteration + quantitative density ranking**:
   - **Wave 3**: `34/34` articles (`0` failures), `345` verified records, `96.91%` pass rate, `10.44 s/article`.
   - **Wave 4**: `31/31` articles (`0` failures), `283` verified records, `93.40%` pass rate (`98.35%` verbatim grounding), `11.01 s/article`.
-  - **Cumulative Waves 1-4**: **`125/125` articles (`0` failures)**, **`1,193` verbatim-verified quantitative material & multiphysics records**.
+  - **Wave 5**: `29/29` articles (`0` failures), `301` verified records, `96.47%` pass rate, `13.61 s/article`.
+  - **Cumulative Waves 1-5**: **`154/154` articles (`0` failures)**, **`1,494` verbatim-verified quantitative material & multiphysics records** across all 16 domains.
