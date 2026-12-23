@@ -162,7 +162,7 @@ jobs:
             if (!(cutCount >= 400 && cutCopied === cutCount)) throw new Error("Bad MPM cut particles: " + cutCount);
             if (!(cutFc > 80.0 && cutT > 450.0)) throw new Error("Bad MPM Ti64 cut force/temp: " + cutFc + " / " + cutT);
             if (!(millCount >= 400 && Math.abs(millAngle) > 3.0 && millRadMm > 3.0)) throw new Error("Bad 4-flute rotating cutter state: " + millAngle);
-            if (!(millCutFc > 80.0 && millChipV > 4.0)) throw new Error("Bad 4-flute cutting force/chip velocity: " + millCutFc + " / " + millChipV);
+            if (!(millCutFc > 80.0 && millChipV > 4.0 && millChipV < 100.0)) throw new Error("Bad 4-flute cutting force/chip velocity: " + millCutFc + " / " + millChipV);
             console.log("WASM smoke verification PASSED (22/22 C++26 physics bridges active)");
           })();
           JS

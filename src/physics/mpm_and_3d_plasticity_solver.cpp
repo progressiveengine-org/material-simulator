@@ -565,8 +565,8 @@ void MlsMpm2DSolver::stepSingle(double dt) {
     const double gy = p.y * inv_dx_;
     const int bx = std::clamp(static_cast<int>(std::floor(gx - 0.5)), 1, n - 4);
     const int by = std::clamp(static_cast<int>(std::floor(gy - 0.5)), 1, n - 4);
-    const double fx = gx - static_cast<double>(bx);
-    const double fy = gy - static_cast<double>(by);
+    const double fx = std::clamp(gx - static_cast<double>(bx), 0.5, 1.5);
+    const double fy = std::clamp(gy - static_cast<double>(by), 0.5, 1.5);
 
     const std::array<double, 3> wx{0.5 * (1.5 - fx) * (1.5 - fx), 0.75 - (fx - 1.0) * (fx - 1.0), 0.5 * (fx - 0.5) * (fx - 0.5)};
     const std::array<double, 3> wy{0.5 * (1.5 - fy) * (1.5 - fy), 0.75 - (fy - 1.0) * (fy - 1.0), 0.5 * (fy - 0.5) * (fy - 0.5)};
@@ -604,14 +604,16 @@ void MlsMpm2DSolver::stepSingle(double dt) {
   }
 
   // 3. G2P: Gather velocity, APIC affine matrix C, and advect particles
-  const double pad = 2.0 * dx_m_;
+  // Keep gx, gy inside [2.0, n - 3.0] so quadratic B-spline weights stay strictly non-negative.
+  const double min_pos = 2.0 * dx_m_;
+  const double max_pos = static_cast<double>(n - 3) * dx_m_;
   for (auto& p : particles_) {
     const double gx = p.x * inv_dx_;
     const double gy = p.y * inv_dx_;
     const int bx = std::clamp(static_cast<int>(std::floor(gx - 0.5)), 1, n - 4);
     const int by = std::clamp(static_cast<int>(std::floor(gy - 0.5)), 1, n - 4);
-    const double fx = gx - static_cast<double>(bx);
-    const double fy = gy - static_cast<double>(by);
+    const double fx = std::clamp(gx - static_cast<double>(bx), 0.5, 1.5);
+    const double fy = std::clamp(gy - static_cast<double>(by), 0.5, 1.5);
 
     const std::array<double, 3> wx{0.5 * (1.5 - fx) * (1.5 - fx), 0.75 - (fx - 1.0) * (fx - 1.0), 0.5 * (fx - 0.5) * (fx - 0.5)};
     const std::array<double, 3> wy{0.5 * (1.5 - fy) * (1.5 - fy), 0.75 - (fy - 1.0) * (fy - 1.0), 0.5 * (fy - 0.5) * (fy - 0.5)};
@@ -637,8 +639,8 @@ void MlsMpm2DSolver::stepSingle(double dt) {
     p.vx = nvx;
     p.vy = nvy;
     p.C = {d_inv * c00, d_inv * c01, d_inv * c10, d_inv * c11};
-    p.x = std::clamp(p.x + dt * p.vx, pad, cfg_.domain_size_m - pad);
-    p.y = std::clamp(p.y + dt * p.vy, pad, cfg_.domain_size_m - pad);
+    p.x = std::clamp(p.x + dt * p.vx, min_pos, max_pos);
+    p.y = std::clamp(p.y + dt * p.vy, min_pos, max_pos);
   }
   time_s_ += dt;
 }

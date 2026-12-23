@@ -52,8 +52,8 @@ void testMlsMpmContinuumMetalCuttingChips() {
   assert(std::abs(r_mill.tool_angle_rad) > 3.0);
   assert(r_mill.measured_cutting_force_n > 100.0);
   assert(r_mill.chip_particles >= 8);
-  assert(r_mill.peak_temperature_k > 480.0);
-  assert(r_mill.max_chip_speed_m_s > 5.0);
+  assert(r_mill.peak_temperature_k > 480.0 && r_mill.peak_temperature_k <= jc_ti->T_melt_k);
+  assert(r_mill.max_chip_speed_m_s > 5.0 && r_mill.max_chip_speed_m_s < 100.0);
 
   // 3. Verify zero-copy render particle packing for WebAssembly / WebGL2
   std::vector<float> buf(mill_ti.particles().size() * 5, 0.0f);
