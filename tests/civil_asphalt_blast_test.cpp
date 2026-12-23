@@ -89,7 +89,8 @@ void testJwlTillotsonAndMottBlast() {
   const auto blast = ms::evaluateHeBlastAndMott(*comp_b, 6.86, 36.3, 0.155, 0.014, 10.0);
   assert(blast.gurney_frag_velocity_m_s > 900.0 && blast.gurney_frag_velocity_m_s < 1400.0);
   assert(blast.total_fragment_count > 1000.0);
-  assert(blast.incident_overpressure_pa > 40.0e3 && blast.incident_overpressure_pa < 150.0e3);
+  // At 10 m standoff (W_TNT = 9.12 kg -> Z = 4.78 m/kg^(1/3)), Kinney-Graham P_s is ~31.8 kPa
+  assert(blast.incident_overpressure_pa > 25.0e3 && blast.incident_overpressure_pa < 45.0e3);
   assert(blast.reflected_overpressure_pa > 2.0 * blast.incident_overpressure_pa);
 
   // Verify 1 kg TNT at 2.0 m matches textbook ~208 kPa (Z = 2.0)
