@@ -39,12 +39,15 @@
   "ui.status_crack": "ПРОГНОЗ ТРЕЩИНЫ / РАЗРУШЕНИЯ",
   "ui.status_stalled": "ПЛИТА УПЁРЛАСЬ В ЛИМИТ ТОННАЖА",
   "ui.projectile": "Снаряд / пуля",
-  "ui.armor_preset": "Пакет брони",
+  "ui.bal_solver": "Солвер баллистики",
+  "ui.armor_preset": "Пакет брони / мишень",
   "ui.range_m": "Дистанция (м)",
   "ui.obliquity_deg": "Угол встречи от нормали (град)",
   "ui.status_perforated": "БРОНЯ ПРОБИТА — ЗАБРОНЕВОЙ ОТКОЛ",
   "ui.status_stopped": "СНАРЯД ОСТАНОВЛЕН БРОНЁЙ",
   "ui.status_ricochet": "РИКОШЕТ ПОД ОСТРЫМ УГЛОМ",
+  "ui.status_glass_shatter": "ХРУПКОЕ ДРОБЛЕНИЕ СТЕКЛА / КЕРАМИКИ (JH-2)",
+  "ui.status_era_det": "СРАБОТАЛА ДЗ (ERA) — СЕРДЕЧНИК НАРУШЕН",
   "ui.torque_nm": "Крутящий момент дифференциала (Н*м)",
   "ui.rpm": "Обороты шестерни (об/мин)",
   "ui.friction_mu": "Коэффициент трения (смазка / сухое)",
@@ -85,5 +88,5 @@
   "ui.view_2d": "2D инженерный вид",
   "ui.view_3d_pe": "3D Progressive Engine (WebGL2)",
   "ui.pe3d_loading": "Загрузка PE WebGL2...",
-  "ui.pe3d_hint": "Тяните для вращения 3D-камеры, колёсико — зум, клик по кирпичу в 3D-кладке выбивает его через Progressive Engine Raycaster."
+  "ui.pe3d_hint": "Тяните для вращения 3D-камеры, колёсико — зум, клик по 3D-объекту открывает 3D-инспектор (выбивает кирпич или перезапускает MPM-удар) через Progressive Engine Raycaster."
 }

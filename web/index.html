@@ -50,6 +50,7 @@
       </div>
       <canvas id="sim-canvas" width="900" height="560" aria-label="Interactive materials physics canvas"></canvas>
       <canvas id="pe-gl-canvas" width="900" height="560" class="hidden" aria-label="Progressive Engine 3D WebGL2 viewport"></canvas>
+      <div id="pe3d-inspector" class="pe3d-inspector hidden"></div>
       <div id="canvas-hint" class="hint" data-i18n="ui.click_brick_hint">
         Click or tap any brick to remove support and observe load redistribution and progressive collapse.
       </div>
@@ -126,6 +127,13 @@
       <!-- Ballistics & Armor controls -->
       <div id="panel-ballistics" class="control-panel hidden">
         <label class="field">
+          <span data-i18n="ui.bal_solver">Ballistics Solver</span>
+          <select id="inp-bal-solver">
+            <option value="mpm_continuum">Live Continuum MLS-MPM (JH-2 Ceramic/Glass &amp; Spall)</option>
+            <option value="analytical">Analytical Lanz-Odermatt / Recht-Ipson Stack</option>
+          </select>
+        </label>
+        <label class="field">
           <span data-i18n="ui.projectile">Projectile</span>
           <select id="inp-proj">
             <option value="120mm_apfsds_wha">120mm APFSDS Long Rod (WHA, 1680 m/s)</option>
@@ -142,6 +150,7 @@
           <select id="inp-armor">
             <option value="tank_rha_400">400 mm RHA Tank Plate</option>
             <option value="tank_chobham_era">Composite Ceramic + ERA + 350 mm RHA</option>
+            <option value="glass_shatter">Tempered / Soda-Lime Glass Block (JH-2 Shatter)</option>
             <option value="apc_rha_45">45 mm RHA Light Armor</option>
             <option value="body_lvl4">Level IV Body Armor (10 mm SiC + 12 mm UHMWPE)</option>
             <option value="body_soft">Soft Kevlar Vest (14 mm Aramid)</option>

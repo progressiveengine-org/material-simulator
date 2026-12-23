@@ -48,24 +48,63 @@
 
   const TAB_TO_PE3D_SCENE = {
     masonry: 0,
-    ballistics: 1,
+    ballistics: 11,
     drivetrain: 2,
     crt: 3,
     bending: 4,
-    press: 6,
-    hpdc: 5,
+    press: 9,
+    hpdc: 10,
     multiphysics: 5,
     mpm: 6,
     milling_em: 7,
   };
 
   let pe3dDebounceTimer = 0;
+  let pe3dLastW = 900;
+  let pe3dLastH = 560;
+
+  function syncPe3DCanvasSize() {
+    if (!pe3dReady || !pe3dMod || !usePe3D) return;
+    const rect = peCanvas.getBoundingClientRect();
+    if (rect.width < 120 || rect.height < 80) return;
+    const dpr = Math.min(2.0, window.devicePixelRatio || 1.0);
+    const w = Math.max(320, Math.min(1440, Math.round(rect.width * dpr)));
+    const h = Math.max(200, Math.min(900, Math.round(rect.height * dpr)));
+    if (Math.abs(w - pe3dLastW) > 6 || Math.abs(h - pe3dLastH) > 6) {
+      pe3dLastW = w;
+      pe3dLastH = h;
+      peCanvas.width = w;
+      peCanvas.height = h;
+      pe3dMod.ccall("pe3d_resize", null, ["number", "number"], [w, h]);
+    }
+  }
+
+  function showPe3DInspector(text) {
+    const el = document.getElementById("pe3d-inspector");
+    if (!el) return;
+    if (text && usePe3D) {
+      el.textContent = text;
+      el.classList.remove("hidden");
+    } else {
+      el.classList.add("hidden");
+    }
+  }
 
   function syncPe3DScene() {
     if (!pe3dReady || !pe3dMod) return;
     let sc = TAB_TO_PE3D_SCENE[activeTab] ?? 0;
     if (activeTab === "mpm" && document.getElementById("inp-mpm-mode").value === "rc_blast") sc = 8;
+    if (activeTab === "ballistics") {
+      sc = (document.getElementById("inp-bal-solver").value === "mpm_continuum") ? 11 : 1;
+    }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
+  }
+
+  function mapBallisticsMpmPreset(armorKey) {
+    if (armorKey === "glass_shatter") return "bullet_glass";
+    if (armorKey === "tank_rha_400" || armorKey === "apc_rha_45") return "apfsds_rha";
+    if (armorKey === "body_lvl4" || armorKey === "body_soft") return "ap_lvl4";
+    return "apfsds_chobham";
   }
 
   function pushSlidersToPe3D(scope = "all", immediate = false) {
@@ -78,11 +117,12 @@
         ]);
       }
       if (scope === "all" || scope === "ballistics") {
+        const projId = document.getElementById("inp-proj").value;
+        const armorId = document.getElementById("inp-armor").value;
+        const rangeM = parseFloat(document.getElementById("inp-range").value);
+        const obliqDeg = parseFloat(document.getElementById("inp-obliq").value);
         pe3dMod.ccall("pe3d_set_ballistics_params", null, ["string", "string", "number", "number"], [
-          document.getElementById("inp-proj").value,
-          document.getElementById("inp-armor").value,
-          parseFloat(document.getElementById("inp-range").value),
-          parseFloat(document.getElementById("inp-obliq").value),
+          projId, armorId, rangeM, obliqDeg,
         ]);
       }
       if (scope === "all" || scope === "drivetrain") {
@@ -102,10 +142,35 @@
           document.getElementById("inp-crt-raster").checked ? 1 : 0,
         ]);
       }
+      if (scope === "all" || scope === "press") {
+        pe3dMod.ccall("pe3d_set_press_params", null, ["string", "number", "number"], [
+          document.getElementById("inp-press-mat").value,
+          parseFloat(document.getElementById("inp-tonnage").value),
+          parseFloat(document.getElementById("inp-speed").value),
+        ]);
+      }
+      if (scope === "all" || scope === "hpdc") {
+        pe3dMod.ccall("pe3d_set_hpdc_params", null, ["number", "number", "number", "number"], [
+          parseFloat(document.getElementById("inp-hpdc-p").value),
+          parseFloat(document.getElementById("inp-hpdc-tpour").value),
+          parseFloat(document.getElementById("inp-hpdc-tmold").value),
+          parseFloat(document.getElementById("inp-hpdc-wall").value),
+        ]);
+      }
     };
 
     const applyHeavy = () => {
       if (!pe3dReady || !pe3dMod) return;
+      if (scope === "all" || scope === "ballistics") {
+        const armorId = document.getElementById("inp-armor").value;
+        const proj = PROJECTILES[document.getElementById("inp-proj").value] || PROJECTILES["120mm_apfsds_wha"];
+        const obliqDeg = parseFloat(document.getElementById("inp-obliq").value);
+        pe3dMod.ccall("pe3d_set_mpm_ballistics_params", null, ["string", "number", "number"], [
+          mapBallisticsMpmPreset(armorId),
+          Math.max(400, proj.v0),
+          obliqDeg,
+        ]);
+      }
       if (scope === "all" || scope === "bending") {
         pe3dMod.ccall("pe3d_set_fem_params", null, ["string", "number", "number", "number"], [
           document.getElementById("inp-bend-mat").value,
@@ -140,7 +205,7 @@
     };
 
     applyFast();
-    const isHeavy = (scope === "all" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavy();
@@ -713,6 +778,9 @@
       { name: "SiC Ceramic", t: 0.06, rho: 3160, s: 3900e6, ceramic: true, color: "#388bfd" },
       { name: "RHA Hull", t: 0.35, rho: 7850, s: 950e6, color: "#4e5d6c" },
     ],
+    glass_shatter: [
+      { name: "Tempered Glass", t: 0.08, rho: 2500, s: 950e6, ceramic: true, color: "#56d4f5" },
+    ],
     apc_rha_45: [
       { name: "RHA 45mm", t: 0.045, rho: 7850, s: 950e6, color: "#4e5d6c" },
     ],
@@ -726,6 +794,15 @@
   };
 
   let balAnim = 0;
+  let wasmBalReadyKey = "";
+  let wasmBalPtr = 0;
+  let wasmBalCount = 0;
+  let wasmBalVx = 0;
+  let wasmBalTimeUs = 0;
+  let wasmBalPeakGpa = 0;
+  let wasmBalSpall = 0;
+  let wasmBalShattered = 0;
+  let wasmBalFlags = 0;
 
   function evalBallisticsWeb() {
     const p = PROJECTILES[document.getElementById("inp-proj").value];
@@ -798,8 +875,107 @@
 
   function renderBallistics() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (running) balAnim = (balAnim + 0.014) % 1.0;
+    const solverMode = document.getElementById("inp-bal-solver").value;
+    const armorKey = document.getElementById("inp-armor").value;
     const res = evalBallisticsWeb();
+
+    if (solverMode === "mpm_continuum" && wasmMod && typeof wasmMod._malloc === "function" && wasmMod.HEAPF32) {
+      const preset = mapBallisticsMpmPreset(armorKey);
+      const vImp = Math.max(300, res.vImp);
+      const obliq = res.obliq;
+      const key = `${preset}_${Math.round(vImp / 25)}_${Math.round(obliq)}`;
+      if (wasmBalReadyKey !== key) {
+        wasmBalCount = wasmMod.ccall(
+          "ms_mpm_bal_init",
+          "number",
+          ["string", "number", "number", "number"],
+          [preset, vImp, obliq, 1.0]
+        );
+        if (wasmBalPtr) wasmMod._free(wasmBalPtr);
+        wasmBalPtr = wasmBalCount > 0 ? wasmMod._malloc(wasmBalCount * 5 * 4) : 0;
+        wasmBalReadyKey = key;
+        wasmBalVx = vImp;
+        wasmBalTimeUs = 0;
+        wasmBalPeakGpa = 0;
+        wasmBalSpall = 0;
+        wasmBalShattered = 0;
+        wasmBalFlags = 0;
+      }
+      if (wasmBalCount > 0 && wasmBalPtr) {
+        if (running) {
+          if (wasmBalTimeUs > 260) {
+            wasmMod.ccall(
+              "ms_mpm_bal_init",
+              "number",
+              ["string", "number", "number", "number"],
+              [preset, vImp, obliq, 1.0]
+            );
+          }
+          wasmBalVx = wasmMod.ccall("ms_mpm_bal_step_us", "number", ["number"], [4.2]);
+          wasmBalTimeUs = wasmMod.ccall("ms_mpm_bal_time_us", "number", [], []);
+          wasmBalPeakGpa = wasmMod.ccall("ms_mpm_bal_peak_gpa", "number", [], []);
+          wasmBalSpall = wasmMod.ccall("ms_mpm_bal_spall_count", "number", [], []);
+          wasmBalShattered = wasmMod.ccall("ms_mpm_bal_shattered_count", "number", [], []);
+          wasmBalFlags = wasmMod.ccall("ms_mpm_bal_flags", "number", [], []);
+        }
+        const nCopied = wasmMod.ccall("ms_mpm_bal_copy_particles", "number", ["number", "number"], [wasmBalPtr, wasmBalCount]);
+        const base = wasmBalPtr >> 2;
+        const heap = wasmMod.HEAPF32;
+
+        // Map 0.64 m x 0.44 m impact domain to canvas
+        const toX = (xm) => 45 + (xm / 0.64) * 810;
+        const toY = (ym) => 520 - (ym / 0.44) * 465;
+
+        // Top & bottom clamping fixture rails
+        ctx.fillStyle = "#252b34";
+        ctx.fillRect(toX(0.24), toY(0.365), toX(0.40) - toX(0.24), 16);
+        ctx.fillRect(toX(0.24), toY(0.090), toX(0.40) - toX(0.24), 16);
+
+        for (let i = 0; i < nCopied; i++) {
+          const px = toX(heap[base + i * 5 + 0]);
+          const py = toY(heap[base + i * 5 + 1]);
+          const ph = Math.round(heap[base + i * 5 + 2]);
+          const dh = heap[base + i * 5 + 3];
+          if (ph === 0) {
+            ctx.fillStyle = dh > 0.45 ? "#fff4be" : "#f0883e"; // WHA Penetrator
+          } else if (ph === 1) {
+            ctx.fillStyle = dh > 0.55 ? "#ff7b72" : (dh > 0.2 ? "#d29922" : "#566779"); // RHA Steel
+          } else if (ph === 2) {
+            ctx.fillStyle = dh > 0.45 ? "#c8f2ff" : "#388bfd"; // SiC Ceramic JH-2
+          } else if (ph === 3) {
+            ctx.fillStyle = dh > 0.25 ? "#ffffff" : "#56d4f5"; // Tempered Glass JH-2
+          } else if (ph === 4) {
+            ctx.fillStyle = dh > 0.35 ? "#fff08a" : "#b07d18"; // ERA Explosive
+          } else {
+            ctx.fillStyle = dh > 0.45 ? "#f0883e" : "#2ea043"; // UHMWPE Backer
+          }
+          ctx.beginPath(); ctx.arc(px, py, 3.8, 0, Math.PI * 2); ctx.fill();
+        }
+
+        ctx.fillStyle = "#8b949e"; ctx.font = "12px monospace";
+        ctx.fillText(`Live C++26 WASM Continuum MLS-MPM Impact (${nCopied} particles, t=${wasmBalTimeUs.toFixed(0)} us, obliq=${obliq} deg)`, 45, 36);
+
+        const perf = (wasmBalFlags & 1) !== 0;
+        const rico = (wasmBalFlags & 2) !== 0;
+        const eraDet = (wasmBalFlags & 4) !== 0;
+        let stKind = "safe";
+        let stText = t("ui.status_stopped", "PROJECTILE STOPPED / DEFEATED");
+        if (perf) { stKind = "danger"; stText = t("ui.status_perforated", "ARMOR PERFORATED — SPALL CONE ACTIVE"); }
+        else if (rico) { stKind = "warn"; stText = t("ui.status_ricochet", "RICOCHET AT OBLIQUE ANGLE"); }
+        else if (preset === "bullet_glass" && wasmBalShattered > 15) { stKind = "danger"; stText = t("ui.status_glass_shatter", "BRITTLE GLASS / CERAMIC SHATTERED (JH-2)"); }
+        else if (eraDet) { stKind = "warn"; stText = t("ui.status_era_det", "ERA DETONATED — PENETRATOR DISRUPTED"); }
+
+        updateTelemetry([
+          ["Impact Time (us)", `${wasmBalTimeUs.toFixed(1)} us`],
+          ["Core Residual Vx", `${wasmBalVx.toFixed(0)} m/s`],
+          ["Peak Shock (GPa)", `${wasmBalPeakGpa.toFixed(1)} GPa`],
+          ["Shatter / Spall", `${wasmBalShattered} / ${wasmBalSpall}`],
+        ], stKind, stText);
+        return;
+      }
+    }
+
+    if (running) balAnim = (balAnim + 0.014) % 1.0;
     const cx = 470, cy = 280;
     const rad = res.obliq * Math.PI / 180;
 
@@ -2307,6 +2483,7 @@
       document.getElementById("panel-mpm").classList.toggle("hidden", activeTab !== "mpm");
       document.getElementById("panel-milling-em").classList.toggle("hidden", activeTab !== "milling_em");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
+      showPe3DInspector("");
       syncPe3DScene();
       pushSlidersToPe3D(activeTab, true);
       forceTelemetryRefresh = true;
@@ -2322,14 +2499,21 @@
     peCanvas.classList.toggle("hidden", !is3d);
     document.getElementById("pe3d-hint").classList.toggle("hidden", !is3d);
     document.getElementById("canvas-hint").classList.toggle("hidden", is3d || activeTab !== "masonry");
+    if (!is3d) showPe3DInspector("");
     if (is3d) {
       syncPe3DScene();
       pushSlidersToPe3D(activeTab, true);
+      requestAnimationFrame(syncPe3DCanvasSize);
     }
     forceTelemetryRefresh = true;
   }
   document.getElementById("btn-view-2d").addEventListener("click", () => setViewportMode(false));
   document.getElementById("btn-view-3d").addEventListener("click", () => setViewportMode(true));
+
+  if (typeof ResizeObserver === "function") {
+    new ResizeObserver(() => syncPe3DCanvasSize()).observe(peCanvas);
+  }
+  window.addEventListener("resize", () => syncPe3DCanvasSize());
 
   // Interactive 3D orbit drag, wheel zoom & Progressive Engine Raycaster click on #pe-gl-canvas
   let peDrag = null;
@@ -2352,7 +2536,11 @@
       const rect = peCanvas.getBoundingClientRect();
       const ndcX = ((ev.clientX - rect.left) / rect.width) * 2.0 - 1.0;
       const ndcY = 1.0 - ((ev.clientY - rect.top) / rect.height) * 2.0;
-      pe3dMod.ccall("pe3d_click", "number", ["number", "number"], [ndcX, ndcY]);
+      const hit = pe3dMod.ccall("pe3d_click", "number", ["number", "number"], [ndcX, ndcY]);
+      if (hit) {
+        const info = pe3dMod.ccall("pe3d_inspect_last", "string", [], []);
+        if (info) showPe3DInspector(`3D Inspector: ${info}`);
+      }
     }
     peDrag = null;
   });
@@ -2380,6 +2568,8 @@
     crtPhase = 0;
     hpdcAnim = 0;
     mpmAnim = 0;
+    wasmBalReadyKey = "";
+    showPe3DInspector("");
     resetMillingWorkpiece();
     resetThermalPlate();
     if (pe3dReady && pe3dMod) {
@@ -2389,7 +2579,7 @@
     forceTelemetryRefresh = true;
   });
   document.getElementById("locale-select").addEventListener("change", (e) => loadLocale(e.target.value));
-  document.getElementById("inp-press-mat").addEventListener("change", resetPress);
+  document.getElementById("inp-press-mat").addEventListener("change", () => { resetPress(); pushSlidersToPe3D("press", true); forceTelemetryRefresh = true; });
 
   const bindVal = (id, outId, digits, peScope = null) => {
     const inp = document.getElementById(id);
@@ -2402,8 +2592,8 @@
   };
   bindVal("inp-top-load", "val-top-load", 1, "masonry");
   bindVal("inp-lateral-g", "val-lateral-g", 1, "masonry");
-  bindVal("inp-tonnage", "val-tonnage", 0);
-  bindVal("inp-speed", "val-speed", 0);
+  bindVal("inp-tonnage", "val-tonnage", 0, "press");
+  bindVal("inp-speed", "val-speed", 0, "press");
   bindVal("inp-span", "val-span", 2, "bending");
   bindVal("inp-thick", "val-thick", 0, "bending");
   bindVal("inp-surf-load", "val-surf-load", 1, "bending");
@@ -2417,10 +2607,10 @@
   bindVal("inp-crt-temp", "val-crt-temp", 0, "crt");
   bindVal("inp-crt-by", "val-crt-by", 1, "crt");
   bindVal("inp-crt-bx", "val-crt-bx", 1, "crt");
-  bindVal("inp-hpdc-p", "val-hpdc-p", 0);
-  bindVal("inp-hpdc-tpour", "val-hpdc-tpour", 0);
-  bindVal("inp-hpdc-tmold", "val-hpdc-tmold", 0);
-  bindVal("inp-hpdc-wall", "val-hpdc-wall", 1);
+  bindVal("inp-hpdc-p", "val-hpdc-p", 0, "hpdc");
+  bindVal("inp-hpdc-tpour", "val-hpdc-tpour", 0, "hpdc");
+  bindVal("inp-hpdc-tmold", "val-hpdc-tmold", 0, "hpdc");
+  bindVal("inp-hpdc-wall", "val-hpdc-wall", 1, "hpdc");
   bindVal("inp-mp-p1", "val-mp-p1", 0, "multiphysics");
   bindVal("inp-mp-p2", "val-mp-p2", 0, "multiphysics");
   bindVal("inp-mp-p3", "val-mp-p3", 0);
@@ -2431,8 +2621,9 @@
   bindVal("inp-mill-p2", "val-mill-p2", 1, "milling_em");
 
   document.getElementById("inp-bend-mat").addEventListener("change", () => { pushSlidersToPe3D("bending", true); forceTelemetryRefresh = true; });
-  document.getElementById("inp-proj").addEventListener("change", () => { pushSlidersToPe3D("ballistics", true); forceTelemetryRefresh = true; });
-  document.getElementById("inp-armor").addEventListener("change", () => { pushSlidersToPe3D("ballistics", true); forceTelemetryRefresh = true; });
+  document.getElementById("inp-bal-solver").addEventListener("change", () => { wasmBalReadyKey = ""; syncPe3DScene(); pushSlidersToPe3D("ballistics", true); forceTelemetryRefresh = true; });
+  document.getElementById("inp-proj").addEventListener("change", () => { wasmBalReadyKey = ""; pushSlidersToPe3D("ballistics", true); forceTelemetryRefresh = true; });
+  document.getElementById("inp-armor").addEventListener("change", () => { wasmBalReadyKey = ""; pushSlidersToPe3D("ballistics", true); forceTelemetryRefresh = true; });
   document.getElementById("inp-crt-raster").addEventListener("change", () => { pushSlidersToPe3D("crt", true); forceTelemetryRefresh = true; });
   document.getElementById("inp-mp-mode").addEventListener("change", () => { resetThermalPlate(); pushSlidersToPe3D("multiphysics", true); forceTelemetryRefresh = true; });
   document.getElementById("inp-mpm-mode").addEventListener("change", () => { mpmAnim = 0; syncPe3DScene(); pushSlidersToPe3D("mpm", true); forceTelemetryRefresh = true; });

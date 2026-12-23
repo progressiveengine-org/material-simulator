@@ -18,6 +18,7 @@
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
+#include "physics/mpm_ballistics_impact_solver.h"
 #include "physics/mpm_metal_cutting_solver.h"
 #include "physics/multiphysics_continuum_extensions.h"
 #include "physics/multiscale_cpfem_md_dft_solver.h"
@@ -63,7 +64,12 @@ using ::ms::CoupledThermomechanical2DSolver;
 using ::ms::HeBlastMottResult;
 using ::ms::JwlExplosiveSpec;
 using ::ms::MasonryWallSimulator;
+using ::ms::BallisticImpactPreset;
+using ::ms::BallisticPhase;
 using ::ms::MlsMpm2DSolver;
+using ::ms::MlsMpmBallisticsImpactSolver;
+using ::ms::MpmBallisticsConfig;
+using ::ms::parseBallisticPreset;
 using ::ms::OrthotropicTimberSpec;
 using ::ms::ProjectileSpec;
 using ::ms::RcSlabResult;

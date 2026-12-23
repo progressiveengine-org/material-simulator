@@ -10,8 +10,10 @@
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
+#include "physics/hpdc_solidification_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
+#include "physics/mpm_ballistics_impact_solver.h"
 #include "physics/mpm_metal_cutting_solver.h"
 #include "physics/multiphysics_continuum_extensions.h"
 #include "physics/progressive_fracture_solver.h"
@@ -195,6 +197,56 @@ struct MpmMetalCuttingPeScene {
 
 [[nodiscard]] MpmMetalCuttingPeScene buildMpmMetalCuttingPEScene(const MlsMpmMetalCuttingSolver& sim);
 void syncMpmMetalCuttingPEScene(MpmMetalCuttingPeScene& pe_scene, const MlsMpmMetalCuttingSolver& sim);
+
+/// Live 3D Progressive Engine scene graph for the 500-ton Hydraulic Press & specimen fracture.
+struct HydraulicPressPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Mesh> lower_anvil;
+  std::shared_ptr<fs::Mesh> upper_platen;
+  std::shared_ptr<fs::Mesh> upper_ram;
+  std::shared_ptr<fs::Mesh> specimen_mesh;
+  std::shared_ptr<fs::Group> shard_group;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] HydraulicPressPeScene buildHydraulicPressPEScene(
+    const HydraulicPressSpecimenSolver& sim,
+    const HydraulicPressConfig& cfg);
+void syncHydraulicPressPEScene(
+    HydraulicPressPeScene& pe_scene,
+    const HydraulicPressSpecimenSolver& sim,
+    const HydraulicPressConfig& cfg);
+
+/// Live 3D Progressive Engine scene graph for cutaway H13 HPDC die casting & Stefan solidification.
+struct HpdcDieCastingPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Group> die_mold_group;
+  std::shared_ptr<fs::Mesh> molten_core_mesh;
+  std::shared_ptr<fs::Group> solid_crust_group;
+  std::shared_ptr<fs::Mesh> hot_tear_mesh;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] HpdcDieCastingPeScene buildHpdcDieCastingPEScene(
+    const HpdcProcessSpec& spec,
+    const HpdcProcessResult& res,
+    double anim_phase = 0.6);
+void syncHpdcDieCastingPEScene(
+    HpdcDieCastingPeScene& pe_scene,
+    const HpdcProcessSpec& spec,
+    const HpdcProcessResult& res,
+    double anim_phase);
+
+/// Live 3D Progressive Engine scene graph for continuum MLS-MPM armor/glass impact & spall cloud.
+struct MpmBallisticsPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Group> fixture_group;
+  std::shared_ptr<fs::Points> particle_cloud;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] MpmBallisticsPeScene buildMpmBallisticsPEScene(const MlsMpmBallisticsImpactSolver& sim);
+void syncMpmBallisticsPEScene(MpmBallisticsPeScene& pe_scene, const MlsMpmBallisticsImpactSolver& sim);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

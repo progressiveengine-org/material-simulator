@@ -19,6 +19,7 @@
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
+#include "physics/mpm_ballistics_impact_solver.h"
 #include "physics/mpm_metal_cutting_solver.h"
 #include "physics/multiphysics_continuum_extensions.h"
 #include "physics/multiscale_cpfem_md_dft_solver.h"
@@ -27,6 +28,8 @@
 namespace {
 std::unique_ptr<ms::MlsMpmMetalCuttingSolver> g_mpm_cut;
 ms::MpmMetalCuttingSummary g_mpm_cut_sum{};
+std::unique_ptr<ms::MlsMpmBallisticsImpactSolver> g_mpm_bal;
+ms::MpmBallisticsSummary g_mpm_bal_sum{};
 }  // namespace
 
 #ifdef __EMSCRIPTEN__
@@ -405,6 +408,62 @@ MS_WASM_EXPORT double ms_mpm_cut_max_chip_speed_m_s() {
 MS_WASM_EXPORT int ms_mpm_cut_copy_particles(float* out_buf, int max_particles) {
   if (!g_mpm_cut || out_buf == nullptr || max_particles <= 0) return 0;
   return static_cast<int>(g_mpm_cut->packParticlesForRender(out_buf, static_cast<std::size_t>(max_particles)));
+}
+
+MS_WASM_EXPORT int ms_mpm_bal_init(
+    const char* preset_id,
+    double impact_vel_m_s,
+    double obliquity_deg,
+    double thickness_scale) {
+  ms::MpmBallisticsConfig cfg;
+  cfg.preset = (preset_id != nullptr)
+      ? ms::parseBallisticPreset(preset_id)
+      : ms::BallisticImpactPreset::ApfsdsVsChobhamEra;
+  cfg.impact_velocity_m_s = impact_vel_m_s;
+  cfg.obliquity_deg = obliquity_deg;
+  cfg.armor_thickness_scale = thickness_scale;
+  cfg.mode = ms::SimulationMode::RealTime;
+  g_mpm_bal = std::make_unique<ms::MlsMpmBallisticsImpactSolver>(cfg);
+  g_mpm_bal_sum = ms::MpmBallisticsSummary{};
+  g_mpm_bal_sum.particle_count = g_mpm_bal->particles().size();
+  g_mpm_bal_sum.penetrator_vx_m_s = impact_vel_m_s;
+  return static_cast<int>(g_mpm_bal->particles().size());
+}
+
+MS_WASM_EXPORT double ms_mpm_bal_step_us(double dt_us) {
+  if (!g_mpm_bal) return -1.0;
+  g_mpm_bal_sum = g_mpm_bal->step(dt_us * 1.0e-6);
+  return g_mpm_bal_sum.penetrator_vx_m_s;
+}
+
+MS_WASM_EXPORT double ms_mpm_bal_time_us() {
+  return g_mpm_bal ? g_mpm_bal_sum.time_us : 0.0;
+}
+
+MS_WASM_EXPORT double ms_mpm_bal_peak_gpa() {
+  return g_mpm_bal ? g_mpm_bal_sum.peak_pressure_gpa : 0.0;
+}
+
+MS_WASM_EXPORT int ms_mpm_bal_spall_count() {
+  return g_mpm_bal ? static_cast<int>(g_mpm_bal_sum.spall_fragment_count) : 0;
+}
+
+MS_WASM_EXPORT int ms_mpm_bal_shattered_count() {
+  return g_mpm_bal ? static_cast<int>(g_mpm_bal_sum.shattered_target_particles) : 0;
+}
+
+MS_WASM_EXPORT int ms_mpm_bal_flags() {
+  if (!g_mpm_bal) return 0;
+  int f = 0;
+  if (g_mpm_bal_sum.perforated) f |= 1;
+  if (g_mpm_bal_sum.ricocheted) f |= 2;
+  if (g_mpm_bal_sum.era_detonated) f |= 4;
+  return f;
+}
+
+MS_WASM_EXPORT int ms_mpm_bal_copy_particles(float* out_buf, int max_particles) {
+  if (!g_mpm_bal || out_buf == nullptr || max_particles <= 0) return 0;
+  return static_cast<int>(g_mpm_bal->packParticlesForRender(out_buf, static_cast<std::size_t>(max_particles)));
 }
 
 }  // extern "C"

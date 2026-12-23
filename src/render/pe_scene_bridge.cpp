@@ -1057,6 +1057,348 @@ void syncMpmMetalCuttingPEScene(MpmMetalCuttingPeScene& pe_scene, const MlsMpmMe
   }
 }
 
+HydraulicPressPeScene buildHydraulicPressPEScene(
+    const HydraulicPressSpecimenSolver& sim,
+    const HydraulicPressConfig& cfg) {
+  HydraulicPressPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_press_scene";
+  out.scene->background = fs::Color(0x0b1018);
+
+  out.scene->add(fs::hemisphereLight(fs::Color(0xe6f0ff), fs::Color(0x202832), 0.85));
+  auto sun = fs::directionalLight(fs::Color(0xffffff), 1.15);
+  sun->position.set(0.35, 0.55, 0.45);
+  out.scene->add(sun);
+
+  addEngineeringFloorGrid(*out.scene, 0.0, -0.028, 0.0, 0.24, 12);
+
+  // Heavy lower anvil block resting below y = 0
+  auto anvil_geo = fs::boxGeometry(0.18, 0.028, 0.18);
+  auto anvil_mat = fs::phong({.color = fs::Color(0x30363du), .shininess = 45.0, .name = "press_lower_anvil"});
+  out.lower_anvil = fs::make<fs::Mesh>(anvil_geo, anvil_mat);
+  out.lower_anvil->name = "press_lower_anvil";
+  out.lower_anvil->position.set(0.0, -0.014, 0.0);
+  out.scene->add(out.lower_anvil);
+
+  // Upper moving hydraulic platen + cylinder ram
+  auto platen_geo = fs::boxGeometry(0.18, 0.026, 0.18);
+  auto platen_mat = fs::phong({.color = fs::Color(0x484f58u), .shininess = 55.0, .name = "press_upper_platen"});
+  out.upper_platen = fs::make<fs::Mesh>(platen_geo, platen_mat);
+  out.upper_platen->name = "press_upper_platen";
+  out.scene->add(out.upper_platen);
+
+  auto ram_geo = fs::cylinderGeometry(0.036, 0.036, 0.16, 20);
+  auto ram_mat = fs::phong({.color = fs::Color(0x7d8590u), .shininess = 90.0, .name = "press_hydraulic_ram"});
+  out.upper_ram = fs::make<fs::Mesh>(ram_geo, ram_mat);
+  out.upper_ram->name = "press_hydraulic_ram";
+  out.scene->add(out.upper_ram);
+
+  // Cylindrical material specimen scaled dynamically in syncHydraulicPressPEScene
+  auto spec_geo = fs::cylinderGeometry(cfg.specimen_radius_m, cfg.specimen_radius_m, cfg.specimen_height_m, 28);
+  auto spec_mat = fs::phong({.color = fs::Color(0x6ea8feu), .shininess = 70.0, .name = "press_specimen"});
+  out.specimen_mesh = fs::make<fs::Mesh>(spec_geo, spec_mat);
+  out.specimen_mesh->name = "press_specimen";
+  out.scene->add(out.specimen_mesh);
+
+  // Brittle shatter fragments group (visible when specimen fractures/shatters)
+  out.shard_group = fs::make<fs::Group>();
+  out.shard_group->name = "press_shatter_shards";
+  auto shard_geo = fs::boxGeometry(cfg.specimen_radius_m * 0.65, cfg.specimen_height_m * 0.42, cfg.specimen_radius_m * 0.55);
+  auto shard_mat = fs::lambert({.color = fs::Color(0xf85149u), .name = "press_shard_mat"});
+  for (int i = 0; i < 6; ++i) {
+    auto shard = fs::make<fs::Mesh>(shard_geo, shard_mat);
+    shard->name = "press_shard_" + std::to_string(i);
+    out.shard_group->add(shard);
+  }
+  out.shard_group->visible = false;
+  out.scene->add(out.shard_group);
+
+  out.camera = fs::perspectiveCamera(38.0, 16.0 / 9.0, 0.01, 10.0);
+  out.camera->position.set(0.18, 0.14, 0.34);
+  out.camera->lookAt(0.0, 0.055, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncHydraulicPressPEScene(out, sim, cfg);
+  return out;
+}
+
+void syncHydraulicPressPEScene(
+    HydraulicPressPeScene& pe_scene,
+    const HydraulicPressSpecimenSolver& sim,
+    const HydraulicPressConfig& cfg) {
+  const auto& st = sim.state();
+  const double h0 = std::max(1e-3, cfg.specimen_height_m);
+  const double r0 = std::max(1e-3, cfg.specimen_radius_m);
+  const double h_cur = std::max(0.008, h0 - st.platen_displacement_m);
+  const double r_scale = std::clamp(st.current_radius_m / r0, 0.8, 3.2);
+  const double h_scale = std::clamp(h_cur / h0, 0.08, 1.0);
+
+  if (pe_scene.specimen_mesh) {
+    pe_scene.specimen_mesh->scale.set(r_scale, h_scale, r_scale);
+    pe_scene.specimen_mesh->position.set(0.0, 0.5 * h_cur, 0.0);
+    if (pe_scene.specimen_mesh->material) {
+      if (st.fractured_or_shattered) {
+        pe_scene.specimen_mesh->material->color.setHex(0x6e7681u);
+      } else {
+        const fs::Color c = thermalPaletteColor(st.temperature_k, cfg.ambient_temp_k, cfg.ambient_temp_k + 450.0);
+        pe_scene.specimen_mesh->material->color = (st.temperature_k > cfg.ambient_temp_k + 15.0)
+            ? c
+            : fs::Color(0x58a6ffu);
+      }
+    }
+    pe_scene.specimen_mesh->userData["force_tons"] = st.platen_force_n / 9806.65;
+    pe_scene.specimen_mesh->userData["stress_mpa"] = st.true_stress_pa * 1e-6;
+    pe_scene.specimen_mesh->userData["temperature_k"] = st.temperature_k;
+    pe_scene.specimen_mesh->userData["damage_pct"] = st.damage * 100.0;
+  }
+
+  if (pe_scene.upper_platen) {
+    pe_scene.upper_platen->position.set(0.0, h_cur + 0.013, 0.0);
+  }
+  if (pe_scene.upper_ram) {
+    pe_scene.upper_ram->position.set(0.0, h_cur + 0.026 + 0.08, 0.0);
+  }
+  if (pe_scene.shard_group) {
+    pe_scene.shard_group->visible = st.fractured_or_shattered;
+    if (st.fractured_or_shattered) {
+      constexpr double kTwoPi = 6.283185307179586;
+      const double spread = r0 * (1.25 + 1.8 * st.engineering_strain);
+      for (std::size_t i = 0; i < pe_scene.shard_group->children.size(); ++i) {
+        const double ang = (static_cast<double>(i) / 6.0) * kTwoPi;
+        auto& ch = pe_scene.shard_group->children[i];
+        ch->position.set(spread * std::cos(ang), 0.35 * h_cur, spread * std::sin(ang));
+        ch->rotation.y = ang;
+        ch->rotation.z = 0.35;
+      }
+    }
+  }
+  if (pe_scene.scene) {
+    pe_scene.scene->updateMatrixWorld(true);
+  }
+}
+
+HpdcDieCastingPeScene buildHpdcDieCastingPEScene(
+    const HpdcProcessSpec& spec,
+    const HpdcProcessResult& res,
+    double anim_phase) {
+  HpdcDieCastingPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_hpdc_scene";
+  out.scene->background = fs::Color(0x0b1018);
+
+  out.scene->add(fs::hemisphereLight(fs::Color(0xe6f0ff), fs::Color(0x202832), 0.85));
+  auto sun = fs::directionalLight(fs::Color(0xffffff), 1.15);
+  sun->position.set(0.30, 0.45, 0.40);
+  out.scene->add(sun);
+
+  addEngineeringFloorGrid(*out.scene, 0.0, -0.005, 0.0, 0.22, 12);
+
+  // Cutaway H13 steel mold cavity (left, right, back, bottom walls)
+  out.die_mold_group = fs::make<fs::Group>();
+  out.die_mold_group->name = "h13_steel_die";
+  const std::uint32_t die_hex = (res.h13_mold_thermal_shock_mpa > 900.0) ? 0x6e3a3au : 0x3b444eu;
+  auto die_mat = fs::phong({.color = fs::Color(die_hex), .shininess = 50.0, .name = "h13_die_mat"});
+
+  const double cw = 0.11;
+  const double ch = 0.14;
+  const double cd = 0.055;
+  const double wt = 0.022;
+
+  auto addWall = [&](const std::string& nm, double sx, double sy, double sz, double px, double py, double pz) {
+    auto m = fs::make<fs::Mesh>(fs::boxGeometry(sx, sy, sz), die_mat);
+    m->name = nm;
+    m->position.set(px, py, pz);
+    m->userData["h13_thermal_shock_mpa"] = res.h13_mold_thermal_shock_mpa;
+    m->userData["porosity_pct"] = res.predicted_porosity_pct;
+    out.die_mold_group->add(m);
+  };
+  addWall("die_bottom", cw + 2 * wt, wt, cd + wt, 0.0, 0.5 * wt, 0.0);
+  addWall("die_left", wt, ch, cd + wt, -0.5 * cw - 0.5 * wt, wt + 0.5 * ch, 0.0);
+  addWall("die_right", wt, ch, cd + wt, 0.5 * cw + 0.5 * wt, wt + 0.5 * ch, 0.0);
+  addWall("die_back", cw, ch, wt, 0.0, wt + 0.5 * ch, -0.5 * cd);
+  out.scene->add(out.die_mold_group);
+
+  // Molten AlSi9Cu3 liquid metal core inside cavity
+  auto melt_geo = fs::boxGeometry(cw * 0.96, ch * 0.96, cd * 0.85);
+  auto melt_mat = fs::phong({.color = fs::Color(0xff8429u), .shininess = 80.0, .name = "alsi9cu3_melt"});
+  out.molten_core_mesh = fs::make<fs::Mesh>(melt_geo, melt_mat);
+  out.molten_core_mesh->name = "alsi9cu3_molten_core";
+  out.scene->add(out.molten_core_mesh);
+
+  // Stefan-Chvorinov inward-growing solidified aluminum crust shells (left/right/bottom/top)
+  out.solid_crust_group = fs::make<fs::Group>();
+  out.solid_crust_group->name = "solidified_aluminum_crust";
+  auto crust_mat = fs::phong({.color = fs::Color(0xb8c5d4u), .shininess = 75.0, .name = "solid_al_crust"});
+  auto c_left = fs::make<fs::Mesh>(fs::boxGeometry(0.5 * cw, ch * 0.96, cd * 0.90), crust_mat);
+  auto c_right = fs::make<fs::Mesh>(fs::boxGeometry(0.5 * cw, ch * 0.96, cd * 0.90), crust_mat);
+  c_left->name = "solid_crust_left";
+  c_right->name = "solid_crust_right";
+  out.solid_crust_group->add(c_left);
+  out.solid_crust_group->add(c_right);
+  out.scene->add(out.solid_crust_group);
+
+  // Hot-tearing mushy-zone centerline fissure indicator
+  auto tear_geo = fs::boxGeometry(0.008, ch * 0.58, cd * 0.96);
+  auto tear_mat = fs::basic({.color = fs::Color(0xff453au), .name = "hot_tear_crack"});
+  out.hot_tear_mesh = fs::make<fs::Mesh>(tear_geo, tear_mat);
+  out.hot_tear_mesh->name = "hpdc_hot_tear_zone";
+  out.hot_tear_mesh->position.set(0.0, wt + 0.5 * ch, 0.003);
+  out.scene->add(out.hot_tear_mesh);
+
+  out.camera = fs::perspectiveCamera(38.0, 16.0 / 9.0, 0.01, 10.0);
+  out.camera->position.set(0.14, 0.14, 0.30);
+  out.camera->lookAt(0.0, 0.085, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncHpdcDieCastingPEScene(out, spec, res, anim_phase);
+  return out;
+}
+
+void syncHpdcDieCastingPEScene(
+    HpdcDieCastingPeScene& pe_scene,
+    const HpdcProcessSpec& spec,
+    const HpdcProcessResult& res,
+    double anim_phase) {
+  const double phase = std::clamp(anim_phase, 0.0, 1.0);
+  const double fill = std::min(1.0, phase / 0.34);
+  const double solid = (phase > 0.34) ? std::min(1.0, (phase - 0.34) / 0.66) : 0.0;
+  const double cw = 0.11;
+  const double ch = 0.14;
+  const double wt = 0.022;
+
+  if (pe_scene.molten_core_mesh) {
+    const double h_frac = std::max(0.02, fill);
+    const double w_frac = std::max(0.04, 1.0 - 0.92 * solid);
+    pe_scene.molten_core_mesh->scale.set(w_frac, h_frac, 1.0);
+    pe_scene.molten_core_mesh->position.set(0.0, wt + 0.5 * ch * 0.96 * h_frac, 0.0);
+    pe_scene.molten_core_mesh->visible = (solid < 0.98);
+    pe_scene.molten_core_mesh->userData["gate_vel_m_s"] = res.gate_velocity_m_s;
+    pe_scene.molten_core_mesh->userData["solid_time_s"] = res.solidification_time_s;
+    pe_scene.molten_core_mesh->userData["porosity_pct"] = res.predicted_porosity_pct;
+    pe_scene.molten_core_mesh->userData["wall_mm"] = spec.wall_thickness_m * 1000.0;
+  }
+
+  if (pe_scene.solid_crust_group && pe_scene.solid_crust_group->children.size() >= 2) {
+    const bool show_crust = (solid > 0.02);
+    pe_scene.solid_crust_group->visible = show_crust;
+    if (show_crust) {
+      const double sx = std::max(0.04, solid);
+      const double half_w = 0.5 * cw * sx;
+      auto& left = pe_scene.solid_crust_group->children[0];
+      auto& right = pe_scene.solid_crust_group->children[1];
+      left->scale.set(sx, 1.0, 1.0);
+      left->position.set(-0.5 * cw + 0.5 * half_w, wt + 0.5 * ch, 0.001);
+      right->scale.set(sx, 1.0, 1.0);
+      right->position.set(0.5 * cw - 0.5 * half_w, wt + 0.5 * ch, 0.001);
+    }
+  }
+
+  if (pe_scene.hot_tear_mesh) {
+    pe_scene.hot_tear_mesh->visible = (res.hot_tearing_predicted && solid > 0.45);
+  }
+  if (pe_scene.scene) {
+    pe_scene.scene->updateMatrixWorld(true);
+  }
+}
+
+MpmBallisticsPeScene buildMpmBallisticsPEScene(const MlsMpmBallisticsImpactSolver& sim) {
+  MpmBallisticsPeScene out{};
+  const auto& cfg = sim.config();
+
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_mpm_ballistics_scene";
+  out.scene->background = fs::Color(0x090d14);
+  out.scene->add(fs::hemisphereLight(fs::Color(0xe6f0ff), fs::Color(0x1f2630), 0.9));
+
+  addEngineeringFloorGrid(*out.scene, 0.5 * cfg.domain_width_m, 0.04, 0.0, 0.34, 12);
+
+  // Subtle steel clamping mounts holding top and bottom of armor target
+  out.fixture_group = fs::make<fs::Group>();
+  out.fixture_group->name = "armor_fixture_mounts";
+  auto clamp_mat = fs::lambert({.color = fs::Color(0x30363du), .name = "armor_clamp"});
+  auto clamp_geo = fs::boxGeometry(0.14, 0.018, 0.04);
+  auto bot_clamp = fs::make<fs::Mesh>(clamp_geo, clamp_mat);
+  bot_clamp->position.set(sim.targetCenterX(), sim.targetCenterY() - 0.14, 0.0);
+  auto top_clamp = fs::make<fs::Mesh>(clamp_geo, clamp_mat);
+  top_clamp->position.set(sim.targetCenterX(), sim.targetCenterY() + 0.14, 0.0);
+  out.fixture_group->add(bot_clamp);
+  out.fixture_group->add(top_clamp);
+  out.scene->add(out.fixture_group);
+
+  auto pts_geo = fs::make<fs::BufferGeometry>();
+  auto pts_mat = fs::pointsMaterial({.vertexColors = true, .name = "mpm_ballistics_particles"});
+  pts_mat->size = 6.5;
+  pts_mat->sizeAttenuation = false;
+  out.particle_cloud = fs::make<fs::Points>(pts_geo, pts_mat);
+  out.particle_cloud->name = "mpm_ballistics_cloud";
+  out.scene->add(out.particle_cloud);
+
+  out.camera = fs::perspectiveCamera(38.0, 16.0 / 9.0, 0.01, 10.0);
+  out.camera->position.set(0.5 * cfg.domain_width_m, 0.5 * cfg.domain_height_m + 0.04, 0.68);
+  out.camera->lookAt(0.5 * cfg.domain_width_m, 0.5 * cfg.domain_height_m, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncMpmBallisticsPEScene(out, sim);
+  return out;
+}
+
+void syncMpmBallisticsPEScene(MpmBallisticsPeScene& pe_scene, const MlsMpmBallisticsImpactSolver& sim) {
+  if (!pe_scene.particle_cloud || !pe_scene.particle_cloud->geometry) return;
+  const auto& pts = sim.particles();
+  std::vector<float> pos;
+  std::vector<float> col;
+  pos.reserve(pts.size() * 3);
+  col.reserve(pts.size() * 3);
+
+  for (const auto& p : pts) {
+    pos.push_back(static_cast<float>(p.x));
+    pos.push_back(static_cast<float>(p.y));
+    pos.push_back(0.0f);
+
+    fs::Color c(0x8b949eu);
+    const double heat = std::clamp((p.temperature_k - PhysicalInvariants::kDefaultAmbientK) / 1100.0, 0.0, 1.0);
+    switch (p.phase) {
+      case BallisticPhase::Penetrator:
+        c = fs::Color(0xf0883eu).lerp(fs::Color(0xfff6c8u), heat);
+        break;
+      case BallisticPhase::RhaSteel:
+        c = (p.damage > 0.55)
+            ? fs::Color(0xff7b72u).lerp(fs::Color(0xffe082u), heat)
+            : fs::Color(0x526273u).lerp(fs::Color(0xd29922u), p.damage);
+        break;
+      case BallisticPhase::CeramicSiC:
+        c = fs::Color(0x388bfdu).lerp(fs::Color(0xd2f4ffu), p.damage);
+        break;
+      case BallisticPhase::TemperedGlass:
+        c = fs::Color(0x56d4f5u).lerp(fs::Color(0xffffffu), std::min(1.0, p.damage * 1.4));
+        break;
+      case BallisticPhase::EraExplosive:
+        c = fs::Color(0xb07d18u).lerp(fs::Color(0xfff08au), std::max(heat, p.damage));
+        break;
+      case BallisticPhase::BackerUhmwpe:
+        c = fs::Color(0x2ea043u).lerp(fs::Color(0xf0883eu), p.damage);
+        break;
+    }
+    col.push_back(static_cast<float>(c.r));
+    col.push_back(static_cast<float>(c.g));
+    col.push_back(static_cast<float>(c.b));
+  }
+
+  auto pos_attr = fs::attr(std::move(pos), 3);
+  pos_attr->setDynamic();
+  auto col_attr = fs::attr(std::move(col), 3);
+  col_attr->setDynamic();
+  pe_scene.particle_cloud->geometry->setAttribute("position", std::move(pos_attr));
+  pe_scene.particle_cloud->geometry->setAttribute("color", std::move(col_attr));
+
+  if (pe_scene.scene) {
+    pe_scene.scene->updateMatrixWorld(true);
+  }
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

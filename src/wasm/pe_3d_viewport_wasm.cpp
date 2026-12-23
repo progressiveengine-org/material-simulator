@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <memory>
 #include <string>
 #include <vector>
@@ -18,7 +19,9 @@
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
+#include "physics/hpdc_solidification_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
+#include "physics/mpm_ballistics_impact_solver.h"
 #include "physics/mpm_metal_cutting_solver.h"
 #include "physics/multiphysics_continuum_extensions.h"
 #include "physics/progressive_fracture_solver.h"
@@ -44,10 +47,11 @@ struct Pe3DViewportApp {
   bool ready = false;
   int width = 900;
   int height = 560;
-  int active_scene = 0;  // 0=masonry,1=ballistics,2=drivetrain,3=crt,4=fem,5=laser,6=mpm_taylor,7=mpm_cut,8=rc_slab
+  int active_scene = 0;  // 0=masonry,1=ballistics,2=drivetrain,3=crt,4=fem,5=laser,6=mpm_taylor,7=mpm_cut,8=rc_slab,9=press,10=hpdc,11=mpm_ballistics
   double anim_time = 0.0;
   OrbitCamState orbit{};
   std::string gpu_renderer = "WebGL2";
+  std::string last_inspect_info = "";
 
   fs::Renderer renderer;
 
@@ -98,6 +102,25 @@ struct Pe3DViewportApp {
 
   double rc_load_kpa = 28.0;
   ms::RcSlabPeScene rc_pe{};
+
+  // 9. 500t Hydraulic Press
+  std::string press_mat_id = "al_6061_t6";
+  ms::HydraulicPressConfig press_cfg{};
+  std::unique_ptr<ms::HydraulicPressSpecimenSolver> press_sim;
+  ms::HydraulicPressPeScene press_pe{};
+
+  // 10. HPDC Die Casting & Solidification
+  ms::HpdcProcessSpec hpdc_spec{};
+  ms::HpdcProcessResult hpdc_res{};
+  double hpdc_phase = 0.0;
+  ms::HpdcDieCastingPeScene hpdc_pe{};
+
+  // 11. Continuum MLS-MPM Armor & Glass Impact
+  std::string mpm_bal_preset = "apfsds_chobham";
+  double mpm_bal_vel = 1650.0;
+  double mpm_bal_obliq = 25.0;
+  std::unique_ptr<ms::MlsMpmBallisticsImpactSolver> mpm_bal_sim;
+  ms::MpmBallisticsPeScene mpm_bal_pe{};
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -199,6 +222,32 @@ struct Pe3DViewportApp {
     rc_pe = ms::buildRcSlabPEScene(rc, rres);
   }
 
+  void rebuildPress() {
+    const auto* mat = ms::findSeedMaterial(press_mat_id);
+    if (!mat) mat = ms::findSeedMaterial("al_6061_t6");
+    if (mat) {
+      const auto* jc = ms::findJohnsonCook(press_mat_id);
+      press_sim = std::make_unique<ms::HydraulicPressSpecimenSolver>(*mat, jc, press_cfg);
+      press_pe = ms::buildHydraulicPressPEScene(*press_sim, press_cfg);
+    }
+  }
+
+  void rebuildHpdc() {
+    hpdc_res = ms::evaluateHpdcCasting(hpdc_spec);
+    hpdc_phase = 0.0;
+    hpdc_pe = ms::buildHpdcDieCastingPEScene(hpdc_spec, hpdc_res, hpdc_phase);
+  }
+
+  void rebuildMpmBallistics() {
+    ms::MpmBallisticsConfig cfg;
+    cfg.preset = ms::parseBallisticPreset(mpm_bal_preset);
+    cfg.impact_velocity_m_s = mpm_bal_vel;
+    cfg.obliquity_deg = mpm_bal_obliq;
+    cfg.mode = ms::SimulationMode::RealTime;
+    mpm_bal_sim = std::make_unique<ms::MlsMpmBallisticsImpactSolver>(cfg);
+    mpm_bal_pe = ms::buildMpmBallisticsPEScene(*mpm_bal_sim);
+  }
+
   void rebuildAllScenes() {
     rebuildMasonry();
     rebuildBallistics();
@@ -214,6 +263,9 @@ struct Pe3DViewportApp {
     rebuildMpmTaylor();
     rebuildMpmCutting();
     rebuildRcSlab();
+    rebuildPress();
+    rebuildHpdc();
+    rebuildMpmBallistics();
   }
 
   void rebuildMpmTaylor() {
@@ -360,11 +412,48 @@ struct Pe3DViewportApp {
         }
         break;
       case 8:  // Reinforced Concrete Rebar Slab
-      default:
         if (rc_pe.scene) {
           sc = rc_pe.scene.get();
           cam = rc_pe.camera.get();
           tx = 0.90; ty = 0.09; tz = 0.0; dist = 2.6;
+        }
+        break;
+      case 9:  // 500t Hydraulic Press Specimen Deformation & Fracture
+        if (press_sim && press_pe.scene) {
+          if (!paused) {
+            if (press_sim->state().engineering_strain >= 0.80 || press_sim->state().platen_stalled_at_tonnage_limit) {
+              rebuildPress();
+            }
+            press_sim->step(dt);
+            ms::syncHydraulicPressPEScene(press_pe, *press_sim, press_cfg);
+          }
+          sc = press_pe.scene.get();
+          cam = press_pe.camera.get();
+          tx = 0.0; ty = 0.06; tz = 0.0; dist = 0.36;
+        }
+        break;
+      case 10:  // Cutaway H13 HPDC Die Casting & Stefan Solidification
+        if (hpdc_pe.scene) {
+          if (!paused) {
+            hpdc_phase = std::fmod(hpdc_phase + dt * 0.22, 1.0);
+            ms::syncHpdcDieCastingPEScene(hpdc_pe, hpdc_spec, hpdc_res, hpdc_phase);
+          }
+          sc = hpdc_pe.scene.get();
+          cam = hpdc_pe.camera.get();
+          tx = 0.0; ty = 0.085; tz = 0.0; dist = 0.33;
+        }
+        break;
+      case 11:  // Continuum MLS-MPM Armor / Ceramic JH-2 / Glass Impact & Spall
+      default:
+        if (mpm_bal_sim && mpm_bal_pe.scene) {
+          if (!paused) {
+            if (mpm_bal_sim->timeS() > 2.6e-4) rebuildMpmBallistics();
+            mpm_bal_sim->step(4.2e-6);
+            ms::syncMpmBallisticsPEScene(mpm_bal_pe, *mpm_bal_sim);
+          }
+          sc = mpm_bal_pe.scene.get();
+          cam = mpm_bal_pe.camera.get();
+          tx = 0.32; ty = 0.22; tz = 0.0; dist = 0.68;
         }
         break;
     }
@@ -377,6 +466,7 @@ struct Pe3DViewportApp {
 
   int handleClick(double ndc_x, double ndc_y) {
     if (!ready) return 0;
+    char buf[256];
     if (active_scene == 0 && masonry_sim && masonry_pe.wall_group && masonry_pe.camera) {
       fs::Raycaster ray;
       ray.setFromCamera(fs::Vector2(ndc_x, ndc_y), *masonry_pe.camera);
@@ -385,16 +475,116 @@ struct Pe3DViewportApp {
         for (std::size_t i = 0; i < masonry_pe.brick_meshes.size(); ++i) {
           if (masonry_pe.brick_meshes[i].get() == hits.front().object) {
             const auto& br = masonry_sim->bricks()[i];
+            std::snprintf(
+                buf, sizeof(buf),
+                "Brick [r%d,c%d] knocked out | Stress: %.2f MPa | SF: %.2f | Damage: %.0f%%",
+                br.row, br.col, br.compressive_stress_pa * 1e-6, br.safety_factor, br.damage * 100.0);
+            last_inspect_info = buf;
             masonry_sim->removeSupportBrick(br.col, br.row);
             return 1;
           }
         }
       }
+    } else if (active_scene == 1 && ballistics_pe.armor_stack_group && ballistics_pe.camera) {
+      fs::Raycaster ray;
+      ray.setFromCamera(fs::Vector2(ndc_x, ndc_y), *ballistics_pe.camera);
+      std::vector<fs::ObjectPtr> targets = ballistics_pe.armor_stack_group->children;
+      if (ballistics_pe.projectile_mesh) targets.push_back(ballistics_pe.projectile_mesh);
+      const auto hits = ray.intersectObjects(targets, false);
+      if (!hits.empty() && hits.front().object) {
+        const auto* obj = hits.front().object;
+        if (obj == ballistics_pe.projectile_mesh.get()) {
+          std::snprintf(
+              buf, sizeof(buf),
+              "Projectile | Impact: %.0f m/s | RHA Pen: %.0f mm",
+              obj->userData.count("impact_velocity_m_s") ? obj->userData.at("impact_velocity_m_s") : 0.0,
+              obj->userData.count("penetration_rha_mm") ? obj->userData.at("penetration_rha_mm") : 0.0);
+        } else {
+          std::snprintf(
+              buf, sizeof(buf),
+              "%s | Thick: %.1f mm | Density: %.0f kg/m^3",
+              obj->name.c_str(),
+              obj->userData.count("thickness_m") ? obj->userData.at("thickness_m") * 1000.0 : 0.0,
+              obj->userData.count("density_kg_m3") ? obj->userData.at("density_kg_m3") : 0.0);
+        }
+        last_inspect_info = buf;
+        return 1;
+      }
+    } else if (active_scene == 2 && gear_pe.contact_flash_mesh && gear_pe.camera) {
+      fs::Raycaster ray;
+      ray.setFromCamera(fs::Vector2(ndc_x, ndc_y), *gear_pe.camera);
+      std::vector<fs::ObjectPtr> targets{gear_pe.contact_flash_mesh};
+      if (gear_pe.pinion_group) targets.push_back(gear_pe.pinion_group);
+      if (gear_pe.wheel_group) targets.push_back(gear_pe.wheel_group);
+      const auto hits = ray.intersectObjects(targets, true);
+      if (!hits.empty()) {
+        std::snprintf(
+            buf, sizeof(buf),
+            "Gear Mesh | Hertz p_H: %.0f MPa | Peak Contact T: %.1f K | RPM: %.0f",
+            gear_pe.contact_flash_mesh->userData["hertz_pressure_mpa"],
+            gear_pe.contact_flash_mesh->userData["peak_temp_k"],
+            gear_spec.input_rpm);
+        last_inspect_info = buf;
+        return 1;
+      }
+    } else if (active_scene == 8 && rc_pe.concrete_slab && rc_pe.camera) {
+      fs::Raycaster ray;
+      ray.setFromCamera(fs::Vector2(ndc_x, ndc_y), *rc_pe.camera);
+      const auto hits = ray.intersectObject(*rc_pe.concrete_slab, false);
+      if (!hits.empty()) {
+        std::snprintf(
+            buf, sizeof(buf),
+            "RC Slab (B500B) | SF: %.2f | CDP Damage: %.2f | Crack Width: %.2f mm",
+            rc_pe.concrete_slab->userData["safety_factor"],
+            rc_pe.concrete_slab->userData["cdp_tension_damage"],
+            rc_pe.concrete_slab->userData["crack_width_mm"]);
+        last_inspect_info = buf;
+        return 1;
+      }
+    } else if (active_scene == 9 && press_pe.specimen_mesh && press_pe.camera) {
+      fs::Raycaster ray;
+      ray.setFromCamera(fs::Vector2(ndc_x, ndc_y), *press_pe.camera);
+      const auto hits = ray.intersectObject(*press_pe.specimen_mesh, false);
+      if (!hits.empty()) {
+        std::snprintf(
+            buf, sizeof(buf),
+            "Press Specimen (%s) | Force: %.1f t | Stress: %.1f MPa | T: %.1f K | Dmg: %.1f%%",
+            press_mat_id.c_str(),
+            press_pe.specimen_mesh->userData["force_tons"],
+            press_pe.specimen_mesh->userData["stress_mpa"],
+            press_pe.specimen_mesh->userData["temperature_k"],
+            press_pe.specimen_mesh->userData["damage_pct"]);
+        last_inspect_info = buf;
+        return 1;
+      }
+    } else if (active_scene == 10 && hpdc_pe.molten_core_mesh && hpdc_pe.camera) {
+      fs::Raycaster ray;
+      ray.setFromCamera(fs::Vector2(ndc_x, ndc_y), *hpdc_pe.camera);
+      std::vector<fs::ObjectPtr> targets{hpdc_pe.molten_core_mesh};
+      if (hpdc_pe.die_mold_group) targets.push_back(hpdc_pe.die_mold_group);
+      const auto hits = ray.intersectObjects(targets, true);
+      if (!hits.empty()) {
+        std::snprintf(
+            buf, sizeof(buf),
+            "HPDC AlSi9Cu3/H13 | Gate: %.1f m/s | Solid: %.2f s | Porosity: %.2f%% | Shock: %.0f MPa",
+            hpdc_res.gate_velocity_m_s,
+            hpdc_res.solidification_time_s,
+            hpdc_res.predicted_porosity_pct,
+            hpdc_res.h13_mold_thermal_shock_mpa);
+        last_inspect_info = buf;
+        return 1;
+      }
+    } else if (active_scene == 11 && mpm_bal_sim) {
+      rebuildMpmBallistics();
+      last_inspect_info = "Continuum MLS-MPM Impact restarted (JH-2 / Spall / ERA active)";
+      return 1;
     } else if (active_scene == 7 && mpm_cut_sim) {
       mpm_cut_sim->reset();
+      last_inspect_info = "MLS-MPM Metal Cutting pass restarted";
       return 1;
     } else if (active_scene == 6) {
       rebuildMpmTaylor();
+      last_inspect_info = "MLS-MPM Taylor Anvil impact restarted";
       return 1;
     }
     return 0;
@@ -432,7 +622,40 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  g_app.active_scene = std::clamp(scene_index, 0, 8);
+  g_app.active_scene = std::clamp(scene_index, 0, 11);
+}
+
+PE3D_EXPORT void pe3d_set_press_params(const char* material_id, double tonnage_t, double speed_mm_s) {
+  if (material_id != nullptr) g_app.press_mat_id = material_id;
+  g_app.press_cfg.max_force_n = std::clamp(tonnage_t, 5.0, 2000.0) * 9806.65;
+  g_app.press_cfg.platen_speed_m_s = std::clamp(speed_mm_s, 1.0, 150.0) * 1e-3;
+  if (g_app.ready) g_app.rebuildPress();
+}
+
+PE3D_EXPORT void pe3d_set_hpdc_params(
+    double pressure_mpa,
+    double pour_temp_c,
+    double mold_temp_c,
+    double wall_mm) {
+  g_app.hpdc_spec.injection_pressure_pa = std::clamp(pressure_mpa, 10.0, 200.0) * 1e6;
+  g_app.hpdc_spec.pour_temp_k = std::clamp(pour_temp_c, 600.0, 800.0) + 273.15;
+  g_app.hpdc_spec.mold_initial_temp_k = std::clamp(mold_temp_c, 80.0, 380.0) + 273.15;
+  g_app.hpdc_spec.wall_thickness_m = std::clamp(wall_mm, 1.5, 20.0) * 1e-3;
+  if (g_app.ready) g_app.rebuildHpdc();
+}
+
+PE3D_EXPORT void pe3d_set_mpm_ballistics_params(
+    const char* preset_id,
+    double impact_vel_m_s,
+    double obliquity_deg) {
+  if (preset_id != nullptr) g_app.mpm_bal_preset = preset_id;
+  g_app.mpm_bal_vel = std::clamp(impact_vel_m_s, 200.0, 2400.0);
+  g_app.mpm_bal_obliq = std::clamp(obliquity_deg, 0.0, 75.0);
+  if (g_app.ready) g_app.rebuildMpmBallistics();
+}
+
+PE3D_EXPORT const char* pe3d_inspect_last() {
+  return g_app.last_inspect_info.c_str();
 }
 
 PE3D_EXPORT void pe3d_set_masonry_params(double top_load_mpa, double lateral_g) {

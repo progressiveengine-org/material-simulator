@@ -42,6 +42,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/multiphysics_continuum_extensions.cpp
   src/physics/multiscale_cpfem_md_dft_solver.cpp
   src/physics/mpm_and_3d_plasticity_solver.cpp
+  src/physics/mpm_ballistics_impact_solver.cpp
   src/physics/mpm_metal_cutting_solver.cpp
   src/render/pe_scene_bridge.cpp
 )
@@ -132,7 +133,8 @@ if(MS_TESTS)
       manufacturing_fibers_test
       electromagnetics_fdtd_test
       multiscale_cpfem_md_dft_test
-      mpm_metal_cutting_test)
+      mpm_metal_cutting_test
+      mpm_ballistics_and_3d_scenes_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

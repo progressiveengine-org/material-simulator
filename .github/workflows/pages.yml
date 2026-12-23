@@ -60,6 +60,7 @@ jobs:
             src/physics/multiphysics_continuum_extensions.cpp \
             src/physics/multiscale_cpfem_md_dft_solver.cpp \
             src/physics/mpm_and_3d_plasticity_solver.cpp \
+            src/physics/mpm_ballistics_impact_solver.cpp \
             src/physics/mpm_metal_cutting_solver.cpp \
             src/wasm/ms_wasm_api.cpp \
             -sMODULARIZE=1 \

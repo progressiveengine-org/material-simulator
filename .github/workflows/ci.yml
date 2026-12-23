@@ -95,6 +95,7 @@ jobs:
             src/physics/multiphysics_continuum_extensions.cpp \
             src/physics/multiscale_cpfem_md_dft_solver.cpp \
             src/physics/mpm_and_3d_plasticity_solver.cpp \
+            src/physics/mpm_ballistics_impact_solver.cpp \
             src/physics/mpm_metal_cutting_solver.cpp \
             src/wasm/ms_wasm_api.cpp \
             -sMODULARIZE=1 \
@@ -140,7 +141,17 @@ jobs:
             const millAngle = mod.ccall("ms_mpm_cut_tool_angle_rad", "number", [], []);
             const millRadMm = mod.ccall("ms_mpm_cut_tool_radius_mm", "number", [], []);
             const millChipV = mod.ccall("ms_mpm_cut_max_chip_speed_m_s", "number", [], []);
-            console.log({ beta, pen, sfWood, rubStress, femTip, laserT, tetT, mpmEp, rcSf, rutHot, jwlGpa, blastKpa, millFc, millT, sbDeg, shieldDb, jaLoss, debyeCu, cutCount, cutFc, cutT, cutCopied, millCount, millCutFc, millAngle, millRadMm, millChipV });
+            const balCount = mod.ccall("ms_mpm_bal_init", "number", ["string", "number", "number", "number"], ["apfsds_chobham", 1650.0, 25.0, 1.0]);
+            const balVx = mod.ccall("ms_mpm_bal_step_us", "number", ["number"], [180.0]);
+            const balGpa = mod.ccall("ms_mpm_bal_peak_gpa", "number", [], []);
+            const balFlags = mod.ccall("ms_mpm_bal_flags", "number", [], []);
+            const balPtr = mod._malloc(balCount * 5 * 4);
+            const balCopied = mod.ccall("ms_mpm_bal_copy_particles", "number", ["number", "number"], [balPtr, balCount]);
+            mod._free(balPtr);
+            const glassCount = mod.ccall("ms_mpm_bal_init", "number", ["string", "number", "number", "number"], ["bullet_glass", 850.0, 0.0, 1.0]);
+            mod.ccall("ms_mpm_bal_step_us", "number", ["number"], [180.0]);
+            const glassShat = mod.ccall("ms_mpm_bal_shattered_count", "number", [], []);
+            console.log({ beta, pen, sfWood, rubStress, femTip, laserT, tetT, mpmEp, rcSf, rutHot, jwlGpa, blastKpa, millFc, millT, sbDeg, shieldDb, jaLoss, debyeCu, cutCount, cutFc, cutT, cutCopied, millCount, millCutFc, millAngle, millRadMm, millChipV, balCount, balVx, balGpa, balFlags, balCopied, glassCount, glassShat });
             if (!(beta > 0.295 && beta < 0.310)) throw new Error("Bad CRT beta: " + beta);
             if (!(pen > 500 && pen < 900)) throw new Error("Bad APFSDS pen: " + pen);
             if (!(sfWood > 2.0 && sfWood < 10.0)) throw new Error("Bad timber SF: " + sfWood);
@@ -163,7 +174,9 @@ jobs:
             if (!(cutFc > 80.0 && cutT > 450.0)) throw new Error("Bad MPM Ti64 cut force/temp: " + cutFc + " / " + cutT);
             if (!(millCount >= 400 && Math.abs(millAngle) > 3.0 && millRadMm > 3.0)) throw new Error("Bad 4-flute rotating cutter state: " + millAngle);
             if (!(millCutFc > 80.0 && millChipV > 4.0 && millChipV < 100.0)) throw new Error("Bad 4-flute cutting force/chip velocity: " + millCutFc + " / " + millChipV);
-            console.log("WASM smoke verification PASSED (22/22 C++26 physics bridges active)");
+            if (!(balCount >= 250 && balCopied === balCount && balGpa > 3.0 && (balFlags & 4) !== 0)) throw new Error("Bad MPM Chobham/ERA impact: " + balGpa + " / flags=" + balFlags);
+            if (!(glassCount >= 200 && glassShat >= 25)) throw new Error("Bad JH-2 glass shatter count: " + glassShat);
+            console.log("WASM smoke verification PASSED (25/25 C++26 physics bridges active)");
           })();
           JS
 

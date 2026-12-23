@@ -182,6 +182,18 @@ button:hover, select:hover {
   overflow-wrap: anywhere;
 }
 
+.pe3d-inspector {
+  margin-top: 0.5rem;
+  padding: 0.45rem 0.65rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  color: #a6f6ff;
+  background: rgba(15, 28, 42, 0.92);
+  border: 1px solid rgba(88, 240, 255, 0.45);
+  border-radius: 0.45rem;
+  overflow-wrap: anywhere;
+}
+
 .action-row {
   display: flex;
   flex-wrap: wrap;

@@ -39,12 +39,15 @@
   "ui.status_crack": "CRACK / COLLAPSE PREDICTED",
   "ui.status_stalled": "PLATEN STALLED AT TONNAGE LIMIT",
   "ui.projectile": "Projectile",
+  "ui.bal_solver": "Ballistics Solver",
   "ui.armor_preset": "Armor Stack",
   "ui.range_m": "Target Range (m)",
   "ui.obliquity_deg": "Impact Obliquity (deg)",
   "ui.status_perforated": "ARMOR PERFORATED — SPALL CONE ACTIVE",
   "ui.status_stopped": "PROJECTILE STOPPED / DEFEATED",
   "ui.status_ricochet": "RICOCHET AT OBLIQUE ANGLE",
+  "ui.status_glass_shatter": "BRITTLE GLASS / CERAMIC SHATTERED (JH-2)",
+  "ui.status_era_det": "ERA DETONATED — PENETRATOR DISRUPTED",
   "ui.torque_nm": "Differential Input Torque (N*m)",
   "ui.rpm": "Pinion Speed (RPM)",
   "ui.friction_mu": "Tooth Friction Coefficient",
@@ -85,5 +88,5 @@
   "ui.view_2d": "2D Engineering View",
   "ui.view_3d_pe": "3D Progressive Engine (WebGL2)",
   "ui.pe3d_loading": "Loading PE WebGL2...",
-  "ui.pe3d_hint": "Drag to orbit 3D camera, scroll to zoom, click 3D bricks in Architecture mode to knock out via Progressive Engine Raycaster."
+  "ui.pe3d_hint": "Drag to orbit 3D camera, scroll to zoom, click 3D objects to inspect telemetry (or knock out bricks / replay MPM impacts) via Progressive Engine Raycaster."
 }
