@@ -511,6 +511,122 @@ void syncContinuumFem2DPEScene(
   }
 }
 
+namespace {
+
+fs::Color thermalPaletteColor(double temp_k, double ambient_k, double melt_k) noexcept {
+  const double denom = std::max(50.0, melt_k - ambient_k);
+  const double u = std::clamp((temp_k - ambient_k) / denom, 0.0, 1.2);
+  // Iron-bow thermal palette: slate -> purple-blue -> crimson -> amber -> white-hot melt pool
+  if (u >= 1.0) {
+    return fs::Color(0xfff6d6u);
+  }
+  if (u < 0.25) {
+    const double t = u / 0.25;
+    return fs::Color(0x161b26u).lerp(fs::Color(0x284b9au), t);
+  }
+  if (u < 0.55) {
+    const double t = (u - 0.25) / 0.30;
+    return fs::Color(0x284b9au).lerp(fs::Color(0xd9383au), t);
+  }
+  const double t = (u - 0.55) / 0.45;
+  return fs::Color(0xd9383au).lerp(fs::Color(0xffc83du), t);
+}
+
+}  // namespace
+
+ThermomechanicalPeScene buildThermomechanicalPEScene(const CoupledThermomechanical2DSolver& sim) {
+  ThermomechanicalPeScene out{};
+  const auto& cfg = sim.config();
+
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_thermomechanical_scene";
+  out.scene->background = fs::Color(0x090d14);
+
+  out.scene->add(fs::ambientLight(fs::Color(0xffffff), 1.0));
+
+  auto plate_geo = fs::make<fs::BufferGeometry>();
+  auto plate_mat = fs::basic({.vertexColors = true, .side = fs::Side::Double, .name = "thermal_plate_mat"});
+  out.plate_mesh = fs::make<fs::Mesh>(plate_geo, plate_mat);
+  out.plate_mesh->name = "thermal_plate_mesh";
+  out.scene->add(out.plate_mesh);
+
+  // Glowing focused laser / soldering energy beam striking the plate surface
+  const double beam_h = std::max(0.025, 0.6 * cfg.width_m);
+  auto beam_geo = fs::cylinderGeometry(cfg.spot_radius_m * 0.45, cfg.spot_radius_m * 0.9, beam_h, 14);
+  auto beam_mat = fs::basic({.color = fs::Color(0x58f0ff), .name = "focused_laser_beam"});
+  out.laser_beam_mesh = fs::make<fs::Mesh>(beam_geo, beam_mat);
+  out.laser_beam_mesh->name = "focused_laser_beam";
+  out.laser_beam_mesh->rotation.x = 0.5 * 3.14159265358979323846;
+  out.scene->add(out.laser_beam_mesh);
+
+  const double cx = 0.5 * cfg.width_m;
+  const double cy = 0.5 * cfg.height_m;
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.002, 5.0);
+  out.camera->position.set(cx, cy - 0.55 * cfg.height_m, std::max(0.06, cfg.width_m * 1.25));
+  out.camera->lookAt(cx, cy, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncThermomechanicalPEScene(out, sim);
+  return out;
+}
+
+void syncThermomechanicalPEScene(
+    ThermomechanicalPeScene& pe_scene,
+    const CoupledThermomechanical2DSolver& sim) {
+  if (!pe_scene.plate_mesh || !pe_scene.plate_mesh->geometry) return;
+  const auto& cfg = sim.config();
+  const auto& temps = sim.temperaturesK();
+  const int nx = cfg.nx;
+  const int ny = cfg.ny;
+  const double dx = cfg.width_m / static_cast<double>(nx);
+  const double dy = cfg.height_m / static_cast<double>(ny);
+
+  std::vector<float> pos;
+  std::vector<float> col;
+  pos.reserve(static_cast<std::size_t>(nx * ny) * 18);
+  col.reserve(static_cast<std::size_t>(nx * ny) * 18);
+
+  auto pushTri = [&](double x0, double y0, double x1, double y1, double x2, double y2, const fs::Color& c) {
+    pos.push_back(static_cast<float>(x0)); pos.push_back(static_cast<float>(y0)); pos.push_back(0.0f);
+    pos.push_back(static_cast<float>(x1)); pos.push_back(static_cast<float>(y1)); pos.push_back(0.0f);
+    pos.push_back(static_cast<float>(x2)); pos.push_back(static_cast<float>(y2)); pos.push_back(0.0f);
+    for (int k = 0; k < 3; ++k) {
+      col.push_back(static_cast<float>(c.r));
+      col.push_back(static_cast<float>(c.g));
+      col.push_back(static_cast<float>(c.b));
+    }
+  };
+
+  for (int iy = 0; iy < ny; ++iy) {
+    const double y0 = static_cast<double>(iy) * dy;
+    const double y1 = y0 + dy;
+    for (int ix = 0; ix < nx; ++ix) {
+      const double x0 = static_cast<double>(ix) * dx;
+      const double x1 = x0 + dx;
+      const std::size_t id = static_cast<std::size_t>(iy * nx + ix);
+      const fs::Color c = thermalPaletteColor(temps[id], cfg.ambient_temp_k, cfg.melt_temp_k);
+      pushTri(x0, y0, x1, y0, x1, y1, c);
+      pushTri(x0, y0, x1, y1, x0, y1, c);
+    }
+  }
+
+  auto pos_attr = fs::attr(std::move(pos), 3);
+  pos_attr->setDynamic();
+  auto col_attr = fs::attr(std::move(col), 3);
+  col_attr->setDynamic();
+  pe_scene.plate_mesh->geometry->setAttribute("position", std::move(pos_attr));
+  pe_scene.plate_mesh->geometry->setAttribute("color", std::move(col_attr));
+
+  if (pe_scene.laser_beam_mesh) {
+    const double beam_h = std::max(0.025, 0.6 * cfg.width_m);
+    pe_scene.laser_beam_mesh->position.set(cfg.beam_x_m, cfg.beam_y_m, 0.5 * beam_h);
+  }
+  if (pe_scene.scene) {
+    pe_scene.scene->updateMatrixWorld(true);
+  }
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

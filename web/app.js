@@ -1134,6 +1134,239 @@
     ], stKind, stTxt);
   }
 
+  // --- Multiphysics Lab: 2D Fourier Laser/Solder, Orthotropic Timber & Mullins Rubber ---
+  const TH_NX = 36, TH_NY = 22;
+  let thTemp = new Float64Array(TH_NX * TH_NY).fill(AMBIENT_K);
+  let thNext = new Float64Array(TH_NX * TH_NY).fill(AMBIENT_K);
+  let thBeamX = 0.012, thBeamY = 0.020;
+  let rubPhase = 0;
+
+  function resetThermalPlate() {
+    thTemp.fill(AMBIENT_K);
+    thNext.fill(AMBIENT_K);
+    thBeamX = 0.010;
+    thBeamY = 0.020;
+  }
+
+  function erfApprox(x) {
+    const s = x < 0 ? -1 : 1;
+    const ax = Math.abs(x);
+    const t = 1 / (1 + 0.3275911 * ax);
+    const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-ax * ax);
+    return s * y;
+  }
+
+  function renderMultiphysics() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const mode = document.getElementById("inp-mp-mode").value;
+    const p1 = parseFloat(document.getElementById("inp-mp-p1").value);
+    const p2 = parseFloat(document.getElementById("inp-mp-p2").value);
+    const p3 = parseFloat(document.getElementById("inp-mp-p3").value);
+
+    if (mode === "laser") {
+      // 2D transient Fourier heat conduction + focused laser / soldering iron
+      const isSolder = p1 <= 100;
+      const W = 0.06, H = 0.04, thick = isSolder ? 0.0005 : 0.002;
+      const dx = W / TH_NX, dy = H / TH_NY;
+      const kTh = isSolder ? 120.0 : 44.5;
+      const rhoCp = isSolder ? (8960 * 385) : (7850 * 475);
+      const tMelt = isSolder ? 490.15 : 1793.15;
+      const absorp = isSolder ? 0.70 : 0.50;
+      const r0 = 0.0026;
+      const speed = p2 * 1e-3;
+
+      if (running) {
+        const sub = highPrecision ? 16 : 6;
+        const dt = 0.012 / sub;
+        const qPeak = (2 * absorp * p1) / (Math.PI * r0 * r0 * thick);
+        for (let s = 0; s < sub; s++) {
+          thBeamX += speed * dt;
+          if (thBeamX > W - 0.005) thBeamX = 0.006;
+          for (let iy = 0; iy < TH_NY; iy++) {
+            const y = (iy + 0.5) * dy;
+            for (let ix = 0; ix < TH_NX; ix++) {
+              const id = iy * TH_NX + ix;
+              const tc = thTemp[id];
+              const tl = thTemp[iy * TH_NX + Math.max(0, ix - 1)];
+              const tr = thTemp[iy * TH_NX + Math.min(TH_NX - 1, ix + 1)];
+              const td = thTemp[Math.max(0, iy - 1) * TH_NX + ix];
+              const tu = thTemp[Math.min(TH_NY - 1, iy + 1) * TH_NX + ix];
+              const lap = (tl - 2 * tc + tr) / (dx * dx) + (td - 2 * tc + tu) / (dy * dy);
+              const x = (ix + 0.5) * dx;
+              const r2 = (x - thBeamX) ** 2 + (y - thBeamY) ** 2;
+              const qSrc = r2 < 10 * r0 * r0 ? qPeak * Math.exp((-2 * r2) / (r0 * r0)) : 0;
+              const qLoss = (2 / thick) * (25 * (tc - AMBIENT_K) + 0.35 * 5.670374e-8 * (tc ** 4 - AMBIENT_K ** 4));
+              thNext[id] = Math.min(4500, Math.max(250, tc + ((kTh * lap + qSrc - qLoss) / rhoCp) * dt));
+            }
+          }
+          const tmp = thTemp; thTemp = thNext; thNext = tmp;
+        }
+      }
+
+      const ox = 75, oy = 70, pw = 750, ph = 440;
+      const cw = pw / TH_NX, ch = ph / TH_NY;
+      let peakT = AMBIENT_K, molten = 0;
+      for (let iy = 0; iy < TH_NY; iy++) {
+        for (let ix = 0; ix < TH_NX; ix++) {
+          const tk = thTemp[iy * TH_NX + ix];
+          if (tk > peakT) peakT = tk;
+          if (tk >= tMelt) molten++;
+          const u = Math.min(1.1, Math.max(0, (tk - AMBIENT_K) / Math.max(80, tMelt - AMBIENT_K)));
+          let rgb;
+          if (u >= 1.0) rgb = "rgb(255,248,220)";
+          else if (u < 0.3) rgb = `rgb(${Math.round(22 + 80 * u / 0.3)},${Math.round(27 + 50 * u / 0.3)},${Math.round(38 + 120 * u / 0.3)})`;
+          else if (u < 0.65) { const f = (u - 0.3) / 0.35; rgb = `rgb(${Math.round(102 + 135 * f)},${Math.round(77 - 20 * f)},${Math.round(158 - 110 * f)})`; }
+          else { const f = (u - 0.65) / 0.35; rgb = `rgb(255,${Math.round(60 + 185 * f)},${Math.round(48 + 40 * f)})`; }
+          ctx.fillStyle = rgb;
+          ctx.fillRect(ox + ix * cw, oy + ph - (iy + 1) * ch, cw + 0.8, ch + 0.8);
+        }
+      }
+      ctx.strokeStyle = "#58a6ff";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(ox, oy, pw, ph);
+
+      // Draw active laser/soldering beam crosshair
+      const bxPx = ox + (thBeamX / W) * pw;
+      const byPx = oy + ph - (thBeamY / H) * ph;
+      ctx.strokeStyle = "#58f0ff";
+      ctx.beginPath(); ctx.arc(bxPx, byPx, 14, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "#8b949e";
+      ctx.font = "12px monospace";
+      ctx.fillText(isSolder ? "SAC305 PCB Soldering Mode (Click/drag to aim tip)" : "2D Fourier Laser Cut/Weld Steel Plate (Click/drag to aim beam)", ox, oy - 12);
+
+      const peakStressMpa = ((205e9 * 12e-6 * Math.max(0, Math.min(peakT, tMelt) - AMBIENT_K)) / (1 - 0.29)) * 1e-6;
+      const stKind = molten > 0 ? "danger" : (peakT > 413.15 ? "warn" : "safe");
+      const stTxt = molten > 0 ? t("ui.status_melt_active", "MELT POOL / KEYHOLE ACTIVE") : t("ui.status_thermal_ok", "THERMAL FIELD SUB-MELT");
+      updateTelemetry([
+        ["Peak Temp (K)", `${peakT.toFixed(0)} K`],
+        ["Melt Threshold (K)", `${tMelt.toFixed(0)} K`],
+        ["Thermal Stress (MPa)", peakStressMpa.toFixed(0)],
+        ["Molten Cells", `${molten}`],
+      ], stKind, stTxt);
+    } else if (mode === "timber") {
+      // Orthotropic Scots Pine C24 timber beam (Eurocode 5 / FPL Wood Handbook)
+      const loadNm = Math.max(200, p1 * 4);
+      const grainDeg = p2;
+      const mc = p3;
+      const kStiff = Math.min(1.15, Math.max(0.65, 1 - 0.015 * (mc - 12)));
+      const kStr = Math.min(1.25, Math.max(0.45, 1 - 0.030 * (mc - 12)));
+      const eL = 11e9 * kStiff, eT = 0.37e9 * kStiff, gLT = 0.69e9 * kStiff, nuLT = 0.42;
+      const th = (grainDeg * Math.PI) / 180;
+      const c2 = Math.cos(th) ** 2, s2 = Math.sin(th) ** 2;
+      const eEff = 1 / ((1 / eL) * c2 * c2 + (-2 * nuLT / eL + 1 / gLT) * s2 * c2 + (1 / eT) * s2 * s2);
+      const L = 2.0, b = 0.05, h = 0.15, A = b * h, I = (b * h ** 3) / 12;
+      const q = loadNm + 420 * G * A;
+      const wMax = (5 * q * L ** 4) / (384 * eEff * I) + (q * L * L) / (8 * (5 / 6) * gLT * A);
+      const sigB = (6 * (q * L * L / 8)) / (b * h * h);
+      const fL = 24e6 * kStr, fT = 0.5e6 * kStr;
+      const fEff = (fL * fT) / (fL * s2 + fT * c2);
+      const sf = fEff / Math.max(1, sigB);
+
+      // Draw simply supported timber joist with rotated wood grain streamlines
+      const x0 = 110, bwPx = 680, y0 = 220, bhPx = 78;
+      const sagPx = Math.min(150, wMax * 5500);
+      ctx.fillStyle = "#30363d";
+      ctx.fillRect(x0 - 20, y0 + bhPx, 40, 90);
+      ctx.fillRect(x0 + bwPx - 20, y0 + bhPx, 40, 90);
+
+      ctx.fillStyle = sf < 1 ? "#a63a35" : (sf < 2 ? "#b87a24" : "#9c6f44");
+      ctx.beginPath();
+      for (let i = 0; i <= 32; i++) {
+        const u = i / 32;
+        const y = y0 + sagPx * Math.sin(Math.PI * u);
+        if (i === 0) ctx.moveTo(x0 + u * bwPx, y); else ctx.lineTo(x0 + u * bwPx, y);
+      }
+      for (let i = 32; i >= 0; i--) {
+        const u = i / 32;
+        ctx.lineTo(x0 + u * bwPx, y0 + bhPx + sagPx * Math.sin(Math.PI * u));
+      }
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = "#e6edf3"; ctx.lineWidth = 2; ctx.stroke();
+
+      // Draw grain orientation indicator lines
+      ctx.strokeStyle = "rgba(30, 18, 8, 0.45)";
+      ctx.lineWidth = 1.5;
+      for (let k = 0; k < 14; k++) {
+        const gx = x0 + 40 + k * 46;
+        const gy = y0 + bhPx * 0.5 + sagPx * Math.sin(Math.PI * ((gx - x0) / bwPx));
+        ctx.beginPath();
+        ctx.moveTo(gx - Math.cos(th) * 24, gy - Math.sin(th) * 24);
+        ctx.lineTo(gx + Math.cos(th) * 24, gy + Math.sin(th) * 24);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#8b949e"; ctx.font = "12px monospace";
+      ctx.fillText(`Scots Pine C24 Joist (2.0 m span, grain=${grainDeg} deg, MC=${mc}%)`, x0, 60);
+
+      updateTelemetry([
+        ["Eff. E_x (GPa)", (eEff * 1e-9).toFixed(2)],
+        ["Deflection (mm)", (wMax * 1e3).toFixed(2)],
+        ["Bending (MPa)", (sigB * 1e-6).toFixed(2)],
+        [t("ui.safety_factor", "Safety Factor"), sf > 99 ? ">99" : sf.toFixed(2)],
+      ], sf < 1 ? "danger" : (sf < 2 ? "warn" : "safe"));
+    } else {
+      // Hyperelastic Neo-Hookean + Ogden-Roxburgh Mullins Tire Rubber
+      const muPa = Math.max(0.4e6, (p3 / 6) * 1e6);
+      const maxLam = 1.4 + (p2 / 90) * 2.6;
+      if (running) rubPhase = (rubPhase + 0.025) % (2 * Math.PI);
+      const cyc = 0.5 * (1 - Math.cos(rubPhase));
+      const curLam = 1 + (maxLam - 1) * cyc;
+      const unloading = rubPhase > Math.PI;
+      const wMax = 0.5 * muPa * (maxLam * maxLam + 2 / maxLam - 3);
+      const wCur = 0.5 * muPa * (curLam * curLam + 2 / curLam - 3);
+      const eta = unloading ? Math.max(0.1, 1 - (1 / 2.8) * erfApprox((wMax - wCur) / (0.35e6 + 0.10 * wMax))) : 1.0;
+      const pCur = eta * muPa * (curLam - 1 / (curLam * curLam));
+
+      // Left: Animated stretching hyperelastic rubber strip
+      const rx = 120, ry = 100, rw = 120 / Math.sqrt(curLam), rh = 110 * curLam;
+      ctx.fillStyle = "#30363d";
+      ctx.fillRect(rx - 30, ry - 20, 180, 20);
+      ctx.fillRect(rx - 30, ry + rh, 180, 20);
+      ctx.fillStyle = unloading ? "#d29922" : "#388bfd";
+      ctx.fillRect(rx + (120 - rw) / 2, ry, rw, rh);
+      ctx.strokeStyle = "#e6edf3"; ctx.strokeRect(rx + (120 - rw) / 2, ry, rw, rh);
+
+      // Right: Virgin loading vs Mullins cyclic unloading hysteresis chart
+      const gx = 380, gy = 70, gw = 460, gh = 410;
+      ctx.strokeStyle = "#30363d"; ctx.strokeRect(gx, gy, gw, gh);
+      const maxP = muPa * (maxLam - 1 / (maxLam * maxLam)) * 1.1;
+      const toX = (l) => gx + ((l - 1) / Math.max(0.2, maxLam - 1)) * gw;
+      const toY = (p) => gy + gh - Math.min(1, p / Math.max(1e4, maxP)) * gh;
+
+      // Virgin curve (blue)
+      ctx.strokeStyle = "#58a6ff"; ctx.lineWidth = 2.5; ctx.beginPath();
+      for (let i = 0; i <= 50; i++) {
+        const l = 1 + (maxLam - 1) * (i / 50);
+        const p = muPa * (l - 1 / (l * l));
+        if (i === 0) ctx.moveTo(toX(l), toY(p)); else ctx.lineTo(toX(l), toY(p));
+      }
+      ctx.stroke();
+
+      // Mullins unloading curve (amber)
+      ctx.strokeStyle = "#f0883e"; ctx.lineWidth = 2.5; ctx.beginPath();
+      for (let i = 0; i <= 50; i++) {
+        const l = 1 + (maxLam - 1) * (i / 50);
+        const w = 0.5 * muPa * (l * l + 2 / l - 3);
+        const e = Math.max(0.1, 1 - (1 / 2.8) * erfApprox((wMax - w) / (0.35e6 + 0.10 * wMax)));
+        const p = e * muPa * (l - 1 / (l * l));
+        if (i === 0) ctx.moveTo(toX(l), toY(p)); else ctx.lineTo(toX(l), toY(p));
+      }
+      ctx.stroke();
+
+      // Live operating point
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(toX(curLam), toY(pCur), 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#8b949e"; ctx.font = "12px monospace";
+      ctx.fillText("Nominal Stress P (MPa) vs Stretch Lambda (Blue=Virgin, Orange=Mullins)", gx + 6, gy - 12);
+
+      updateTelemetry([
+        ["Stretch lambda", `${curLam.toFixed(2)} x`],
+        ["Stress P_11 (MPa)", (pCur * 1e-6).toFixed(2)],
+        ["Mullins eta", eta.toFixed(3)],
+        ["Peak W_max (MJ/m^3)", (wMax * 1e-6).toFixed(2)],
+      ], unloading ? "warn" : "safe", t("ui.status_mullins", "MULLINS CYCLIC HYSTERESIS ACTIVE"));
+    }
+  }
+
   function updateTelemetry(pairs, statusKind, customText) {
     telemetryEl.innerHTML = pairs.map(([k, v]) =>
       `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`
@@ -1144,12 +1377,17 @@
       : t("ui.status_safe", "INTACT / SAFE"));
   }
 
-  // Click/tap brick knockout in Masonry mode
+  // Click/tap brick knockout in Masonry mode OR interactive laser/solder aim in Multiphysics mode
   canvas.addEventListener("pointerdown", (ev) => {
-    if (activeTab !== "masonry" || !masonry) return;
     const rect = canvas.getBoundingClientRect();
     const cx = ((ev.clientX - rect.left) / rect.width) * canvas.width;
     const cy = ((ev.clientY - rect.top) / rect.height) * canvas.height;
+    if (activeTab === "multiphysics" && document.getElementById("inp-mp-mode").value === "laser") {
+      thBeamX = Math.min(0.058, Math.max(0.002, ((cx - 75) / 750) * 0.06));
+      thBeamY = Math.min(0.038, Math.max(0.002, ((70 + 440 - cy) / 440) * 0.04));
+      return;
+    }
+    if (activeTab !== "masonry" || !masonry) return;
     const scale = 280;
     const ox = 120;
     const oy = canvas.height - 48;
@@ -1183,6 +1421,7 @@
       document.getElementById("panel-drivetrain").classList.toggle("hidden", activeTab !== "drivetrain");
       document.getElementById("panel-crt").classList.toggle("hidden", activeTab !== "crt");
       document.getElementById("panel-hpdc").classList.toggle("hidden", activeTab !== "hpdc");
+      document.getElementById("panel-multiphysics").classList.toggle("hidden", activeTab !== "multiphysics");
       document.getElementById("canvas-hint").classList.toggle("hidden", activeTab !== "masonry");
     });
   });
@@ -1204,6 +1443,7 @@
     crtTrail = [];
     crtPhase = 0;
     hpdcAnim = 0;
+    resetThermalPlate();
   });
   document.getElementById("locale-select").addEventListener("change", (e) => loadLocale(e.target.value));
   document.getElementById("inp-press-mat").addEventListener("change", resetPress);
@@ -1234,6 +1474,10 @@
   bindVal("inp-hpdc-tpour", "val-hpdc-tpour", 0);
   bindVal("inp-hpdc-tmold", "val-hpdc-tmold", 0);
   bindVal("inp-hpdc-wall", "val-hpdc-wall", 1);
+  bindVal("inp-mp-p1", "val-mp-p1", 0);
+  bindVal("inp-mp-p2", "val-mp-p2", 0);
+  bindVal("inp-mp-p3", "val-mp-p3", 0);
+  document.getElementById("inp-mp-mode").addEventListener("change", resetThermalPlate);
 
   // Detect browser locale automatically
   const langs = navigator.languages || [navigator.language || "en"];
@@ -1254,7 +1498,8 @@
     else if (activeTab === "ballistics") renderBallistics();
     else if (activeTab === "drivetrain") renderDrivetrain();
     else if (activeTab === "crt") renderCrt();
-    else renderHpdc();
+    else if (activeTab === "hpdc") renderHpdc();
+    else renderMultiphysics();
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);

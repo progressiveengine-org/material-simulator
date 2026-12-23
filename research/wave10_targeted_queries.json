@@ -1,0 +1,123 @@
+{
+  "schema_version": "1.0.0",
+  "wave": "wave10_timber_cnc_laser_solder_dft_drivetrain",
+  "description": "Wave 10 pushing the consolidated catalog toward 2,850-3,000 verified records: M03 (orthotropic wood/timber stiffness tensors, moisture, joints), M10 (5-axis CNC cutting forces, fiber laser cutting/keyhole welding, SAC305 soldering wetting), M15 (ab-initio DFT elastic tensors, phonon heat capacity, work function, band gap), M08 (tire elastomer hyperelastic + Mullins), and M06 (automotive gears/bearings/fatigue).",
+  "domains": [
+    {
+      "id": "M03",
+      "key": "orthotropic_wood_stiffness_tensor_moisture_joints",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"orthotropic\" AND (all:\"wood\" OR all:\"timber\" OR all:\"spruce\" OR all:\"pine\") AND (all:\"modulus\" OR all:\"stiffness\")",
+          "all:\"timber\" AND (all:\"moisture\" OR all:\"hygroscopic\" OR all:\"shrinkage\") AND all:\"stress\""
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"wood\" AND \"orthotropic\" AND \"Young's modulus\" AND \"moisture\"",
+          "\"spruce\" AND \"pine\" AND \"shear modulus\" AND \"timber\""
+        ],
+        "osti": [
+          "orthotropic wood elastic modulus moisture shrinkage",
+          "glulam timber joint bending fracture strength"
+        ],
+        "ntrs": [
+          "orthotropic composite bending stiffness Tsai-Wu failure"
+        ]
+      }
+    },
+    {
+      "id": "M10",
+      "key": "cnc_milling_laser_keyhole_sac305_soldering",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"laser\" AND (all:\"keyhole\" OR all:\"melt pool\" OR all:\"absorptivity\") AND (all:\"steel\" OR all:\"titanium\" OR all:\"aluminum\")",
+          "all:\"milling\" OR all:\"machining\" AND (all:\"cutting force\" OR all:\"chip formation\" OR all:\"tool wear\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"laser cutting\" OR \"keyhole\" AND \"melt pool\" AND \"absorptivity\" AND \"steel\"",
+          "\"SAC305\" AND \"wetting\" AND \"solder\" AND \"copper\"",
+          "\"milling\" AND \"cutting force\" AND \"tool wear\" AND \"titanium\""
+        ],
+        "osti": [
+          "laser keyhole melting absorptivity stainless steel titanium",
+          "machining cutting force chip formation Johnson-Cook"
+        ],
+        "ntrs": [
+          "laser welding melt pool thermal conductivity titanium"
+        ]
+      }
+    },
+    {
+      "id": "M15",
+      "key": "dft_elastic_phonon_work_function_magnetism",
+      "tier": 2,
+      "queries": {
+        "arxiv": [
+          "all:\"density functional theory\" AND all:\"elastic constants\" AND (all:\"bulk modulus\" OR all:\"Debye temperature\")",
+          "all:\"work function\" AND (all:\"tungsten\" OR all:\"oxide\" OR all:\"cathode\" OR all:\"metal\") AND all:\"DFT\""
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"density functional theory\" AND \"elastic constants\" AND \"Debye temperature\"",
+          "\"phonon\" AND \"heat capacity\" AND \"thermal conductivity\" AND \"DFT\""
+        ],
+        "osti": [
+          "density functional theory elastic constants bulk shear modulus alloy",
+          "ab initio phonon heat capacity thermal expansion metal"
+        ],
+        "ntrs": [
+          "density functional theory elastic constants superalloy ceramic"
+        ]
+      }
+    },
+    {
+      "id": "M08",
+      "key": "tire_rubber_viscoelastic_hysteresis_mullins",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"tire\" OR all:\"elastomer\" AND (all:\"viscoelastic\" OR all:\"hyperelastic\" OR all:\"friction\") AND all:\"rubber\"",
+          "all:\"Neo-Hookean\" OR all:\"Mooney-Rivlin\" AND all:\"fracture\" AND all:\"elastomer\""
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"rubber\" AND \"viscoelastic\" AND \"hysteresis\" AND \"tire\"",
+          "\"elastomer\" AND \"tear strength\" AND \"hyperelastic\""
+        ],
+        "osti": [
+          "elastomer rubber hyperelastic tearing energy fracture",
+          "viscoelastic tire rubber friction dissipation"
+        ],
+        "ntrs": [
+          "elastomer seal hyperelastic rubber compression"
+        ]
+      }
+    },
+    {
+      "id": "M06",
+      "key": "automotive_gears_bearings_scuffing_sn_fatigue",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"gear\" AND (all:\"contact stress\" OR all:\"Hertz\" OR all:\"fatigue\" OR all:\"wear\")",
+          "all:\"rolling contact fatigue\" OR all:\"bearing\" AND (all:\"spalling\" OR all:\"Hertz\" OR all:\"steel\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"gear\" AND \"Hertzian contact\" AND \"fatigue\" AND \"steel\"",
+          "\"rolling contact fatigue\" AND \"bearing\" AND \"wear\" AND \"steel\""
+        ],
+        "osti": [
+          "gear tooth bending contact fatigue wear steel",
+          "rolling element bearing contact stress wear lubrication"
+        ],
+        "ntrs": [
+          "spur gear tooth contact stress fatigue life scuffing"
+        ]
+      }
+    }
+  ]
+}

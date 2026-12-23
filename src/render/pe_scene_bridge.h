@@ -9,6 +9,7 @@
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
+#include "physics/multiphysics_continuum_extensions.h"
 #include "physics/progressive_fracture_solver.h"
 
 #if MS_HAS_PROGRESSIVE_ENGINE
@@ -113,6 +114,23 @@ void syncContinuumFem2DPEScene(
     ContinuumFem2DPeScene& pe_scene,
     const ContinuumFem2DSolver& sim,
     double displacement_exaggeration = 1.0);
+
+/// Live 3D Progressive Engine scene graph for coupled 2D laser/soldering thermomechanics.
+struct ThermomechanicalPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Mesh> plate_mesh;
+  std::shared_ptr<fs::Mesh> laser_beam_mesh;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+/// Builds a 3D Progressive Engine scene rendering a live thermal heatmap & laser/soldering beam.
+[[nodiscard]] ThermomechanicalPeScene buildThermomechanicalPEScene(
+    const CoupledThermomechanical2DSolver& sim);
+
+/// Synchronizes per-cell iron-bow thermal colors and beam position in-place.
+void syncThermomechanicalPEScene(
+    ThermomechanicalPeScene& pe_scene,
+    const CoupledThermomechanical2DSolver& sim);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

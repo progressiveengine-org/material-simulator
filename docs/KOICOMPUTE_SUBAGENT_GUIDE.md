@@ -38,7 +38,7 @@ Measured across **60 full-text PDF/JATS-XML papers** (`Wave 1`: 35 papers across
 | **Verified Records / Paper** | `8.40` | **`10.84`** | `+29%` yield per article after recovering Greek-bearing physics equations/tables. |
 | **Wall-Clock Throughput** | **`8.88 s/article`** (`7.67 s/art` full waves) | `14.06 s/article` (`13.41 s/art` Wave 1) | **Use `wave_size=6, papers_per_worker=2`**: ~1.55x faster than 3-paper workers because turn-3 context length and tail stragglers slow waves. |
 
-### Locked-In Production Recipe (Validated Across Waves 3-9)
+### Locked-In Production Recipe (Validated Across Waves 3-10)
 - **`wave_size = 6`**, **`papers_per_worker = 2`**, **`max_chunks_per_paper = 4`**, **`doc_to_chunks.py` Greek-to-ASCII transliteration + quantitative density ranking**:
   - **Wave 3**: `34/34` articles (`0` failures), `345` verified records, `96.91%` pass rate, `10.44 s/article`.
   - **Wave 4**: `31/31` articles (`0` failures), `283` verified records, `93.40%` pass rate, `11.01 s/article`.
@@ -47,4 +47,5 @@ Measured across **60 full-text PDF/JATS-XML papers** (`Wave 1`: 35 papers across
   - **Wave 7**: `28/28` articles (`0` failures), `282` verified records, `91.56%` pass rate, `9.36 s/article` (`6.47 s/article` in Wave 2).
   - **Wave 8**: `32/32` articles (`0` failures), `301` verified records, `86.00%` pass rate (`97.7%` verbatim match), `10.50 s/article`.
   - **Wave 9**: `27/27` articles (`0` failures), `259` verified records, `92.83%` pass rate (`97.5%` verbatim match), `9.69 s/article` (`7.34 s/article` in Wave 1).
-  - **Cumulative Waves 1-9**: **`268/268` articles (`0` failures)**, **`2,591` unique deduplicated verbatim-verified material & multiphysics records** (`1,834` SI-normalized), with every single domain `M01`-`M16` carrying **`104-287`** verified records.
+  - **Wave 10**: `29/29` articles (`0` failures), `298` verified records, **`99.33%` all-time record pass rate** (`0` non-Latin, `2` quote mismatches), `10.58 s/article` (`8.38 s/article` in Wave 2).
+  - **Cumulative Waves 1-10**: **`297/297` articles (`0` failures)**, **`2,889` unique deduplicated verbatim-verified material & multiphysics records** (**`2,014` SI-normalized**), with every single domain `M01`-`M16` carrying **`104-311`** verified records.

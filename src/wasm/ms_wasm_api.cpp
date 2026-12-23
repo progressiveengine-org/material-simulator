@@ -15,6 +15,7 @@
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/hpdc_solidification_solver.h"
+#include "physics/multiphysics_continuum_extensions.h"
 #include "physics/progressive_fracture_solver.h"
 
 #ifdef __EMSCRIPTEN__
@@ -154,6 +155,42 @@ MS_WASM_EXPORT double ms_eval_fem2d_cantilever_tip_mm(
   cfg.mode = high_precision ? ms::SimulationMode::HighPrecision : ms::SimulationMode::RealTime;
   ms::ContinuumFem2DSolver solver(*mat, cfg);
   return solver.relaxToEquilibrium(high_precision ? 6000 : 2500, 1e-4).tip_deflection_m * 1000.0;
+}
+
+MS_WASM_EXPORT double ms_eval_timber_beam_sf(
+    double span_m,
+    double width_m,
+    double height_m,
+    double load_n_m,
+    double moisture_pct,
+    double grain_angle_deg) {
+  ms::OrthotropicTimberSpec wood;
+  wood.moisture_content_pct = moisture_pct;
+  wood.grain_angle_deg = grain_angle_deg;
+  return ms::evaluateOrthotropicTimberBeam(wood, span_m, width_m, height_m, load_n_m).safety_factor;
+}
+
+MS_WASM_EXPORT double ms_eval_rubber_stress_mpa(
+    double stretch_lambda,
+    double mu_mpa,
+    double w_max_j_m3) {
+  ms::HyperelasticRubberSpec rubber;
+  rubber.mu_pa = mu_mpa * 1e6;
+  double w_max = w_max_j_m3;
+  return ms::evaluateMullinsRubberUniaxial(rubber, stretch_lambda, w_max).engineering_stress_pa * 1e-6;
+}
+
+MS_WASM_EXPORT double ms_eval_laser_peak_temp_k(
+    double power_w,
+    double scan_speed_mm_s,
+    double duration_s) {
+  const auto* steel = ms::findSeedMaterial("steel_4340_drivetrain");
+  if (!steel) return -1.0;
+  ms::Thermomechanical2DConfig cfg;
+  cfg.source_power_w = power_w;
+  cfg.scan_speed_x_m_s = scan_speed_mm_s * 1e-3;
+  ms::CoupledThermomechanical2DSolver sim(*steel, cfg);
+  return sim.step(duration_s).peak_temp_k;
 }
 
 }  // extern "C"

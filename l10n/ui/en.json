@@ -13,6 +13,7 @@
   "showcase.manufacturing": "5-Axis CNC, Vacuum Table, Laser & Soldering",
   "showcase.multiphysics_crt": "Electromagnetism & Working CRT TV",
   "showcase.hpdc": "HPDC Die Casting & Solidification",
+  "showcase.multiphysics_lab": "Laser/Solder, Timber & Mullins Rubber",
   "showcase.quantum": "Multiscale Atomistic & Quantum Bridge",
   "ui.safety_factor": "Safety Factor",
   "ui.crack_risk": "Crack Initiation Risk",
@@ -60,5 +61,9 @@
   "ui.hpdc_mold_c": "H13 Die Preheat Temp (C)",
   "ui.hpdc_wall_mm": "Casting Wall Thickness (mm)",
   "ui.status_hpdc_ok": "SOUND HIGH-PRESSURE DIE CASTING",
-  "ui.status_hpdc_defect": "COLD SHUT OR HOT-TEARING RISK"
+  "ui.status_hpdc_defect": "COLD SHUT OR HOT-TEARING RISK",
+  "ui.mp_submode": "Physics Module",
+  "ui.status_melt_active": "MELT POOL / KEYHOLE ACTIVE",
+  "ui.status_thermal_ok": "THERMAL FIELD SUB-MELT",
+  "ui.status_mullins": "MULLINS CYCLIC HYSTERESIS ACTIVE"
 }
