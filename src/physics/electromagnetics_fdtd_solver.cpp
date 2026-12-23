@@ -235,8 +235,8 @@ JilesAthertonResult evaluateJilesAthertonLoop(
 
     double dm_irr_dhe = 0.0;
     if (delta * diff > 0.0) {
-      const double denom = std::max(0.20 * k_pin, delta * k_pin - alpha * diff);
-      dm_irr_dhe = diff / denom;
+      const double denom_mag = std::max(0.25 * k_pin, k_pin - delta * alpha * diff);
+      dm_irr_dhe = (delta * diff) / denom_mag;
     }
     const double num = c_rev * dm_an_dhe + (1.0 - c_rev) * dm_irr_dhe;
     const double den = std::max(0.15, 1.0 - alpha * c_rev * dm_an_dhe);
