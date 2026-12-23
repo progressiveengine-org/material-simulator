@@ -776,6 +776,87 @@ RcSlabPeScene buildRcSlabPEScene(const RcSlabSpec& spec, const RcSlabResult& res
   return out;
 }
 
+MillingWorkpiecePeScene buildMillingWorkpiecePEScene(const MetalMillingWorkpieceSolver& sim) {
+  MillingWorkpiecePeScene out{};
+  const double W = sim.widthM();
+  const double H = sim.initialHeightM();
+  const auto& heights = sim.surfaceHeightsM();
+  const auto& temps = sim.surfaceTempsK();
+  const std::size_t n = heights.size();
+  const double dx = W / static_cast<double>(std::max<std::size_t>(1, n));
+
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_milling_workpiece_scene";
+  out.scene->background = fs::Color(0x090d14);
+  out.scene->add(fs::hemisphereLight(fs::Color(0xe6f0ff), fs::Color(0x28303b), 0.85));
+  auto key = fs::directionalLight(fs::Color(0xffffff), 1.10);
+  key->position.set(0.10, 0.12, 0.14);
+  out.scene->add(key);
+
+  // Machined metal billet extruded profile colored by surface cutting heat
+  std::vector<float> pos;
+  std::vector<float> col;
+  pos.reserve(n * 18);
+  col.reserve(n * 18);
+  for (std::size_t i = 0; i < n; ++i) {
+    const float x0 = static_cast<float>(static_cast<double>(i) * dx);
+    const float x1 = static_cast<float>(static_cast<double>(i + 1) * dx);
+    const float y1 = static_cast<float>(heights[i]);
+    const fs::Color c = thermalPaletteColor(temps[i], PhysicalInvariants::kDefaultAmbientK, 1200.0);
+    const float verts[6][3] = {
+        {x0, 0.0f, 0.0f}, {x1, 0.0f, 0.0f}, {x1, y1, 0.0f},
+        {x0, 0.0f, 0.0f}, {x1, y1, 0.0f}, {x0, y1, 0.0f},
+    };
+    for (int v = 0; v < 6; ++v) {
+      pos.push_back(verts[v][0]); pos.push_back(verts[v][1]); pos.push_back(verts[v][2]);
+      col.push_back(static_cast<float>(c.r)); col.push_back(static_cast<float>(c.g)); col.push_back(static_cast<float>(c.b));
+    }
+  }
+  auto wp_geo = fs::make<fs::BufferGeometry>();
+  wp_geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  wp_geo->setAttribute("color", fs::attr(std::move(col), 3));
+  auto wp_mat = fs::basic({.vertexColors = true, .side = fs::Side::Double, .name = "machined_metal_billet"});
+  out.workpiece_mesh = fs::make<fs::Mesh>(wp_geo, wp_mat);
+  out.scene->add(out.workpiece_mesh);
+
+  // Minimal phantom end-mill flute silhouette (no machine frame modeled)
+  const double tool_h = 0.028;
+  auto tool_geo = fs::cylinderGeometry(sim.toolRadiusM(), sim.toolRadiusM(), tool_h, 16);
+  auto tool_mat = fs::phong({.color = fs::Color(0x58f0ffu), .shininess = 80.0, .name = "phantom_end_mill"});
+  out.phantom_cutter = fs::make<fs::Mesh>(tool_geo, tool_mat);
+  out.phantom_cutter->position.set(sim.toolX(), sim.toolBottomY() + 0.5 * tool_h, 0.0);
+  out.scene->add(out.phantom_cutter);
+
+  // Glowing curling chips and pyrophoric sparks cloud
+  std::vector<float> cpos;
+  std::vector<float> ccol;
+  for (const auto& ch : sim.chips()) {
+    cpos.push_back(static_cast<float>(ch.x_m));
+    cpos.push_back(static_cast<float>(ch.y_m));
+    cpos.push_back(0.002f);
+    const fs::Color cc = ch.is_spark ? fs::Color(0xfff4b8u) : thermalPaletteColor(ch.temperature_k, 293.15, 1100.0);
+    ccol.push_back(static_cast<float>(cc.r));
+    ccol.push_back(static_cast<float>(cc.g));
+    ccol.push_back(static_cast<float>(cc.b));
+  }
+  auto cgeo = fs::make<fs::BufferGeometry>();
+  cgeo->setAttribute("position", fs::attr(std::move(cpos), 3));
+  cgeo->setAttribute("color", fs::attr(std::move(ccol), 3));
+  auto cmat = fs::pointsMaterial({.vertexColors = true, .name = "milling_chips_sparks"});
+  cmat->size = 5.0;
+  cmat->sizeAttenuation = false;
+  out.chip_spark_cloud = fs::make<fs::Points>(cgeo, cmat);
+  out.scene->add(out.chip_spark_cloud);
+
+  out.camera = fs::perspectiveCamera(38.0, 16.0 / 9.0, 0.005, 5.0);
+  out.camera->position.set(0.5 * W, 0.65 * H, W * 1.15);
+  out.camera->lookAt(0.5 * W, 0.55 * H, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+  out.scene->updateMatrixWorld(true);
+  return out;
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

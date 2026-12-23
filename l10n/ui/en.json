@@ -15,6 +15,7 @@
   "showcase.hpdc": "HPDC Die Casting & Solidification",
   "showcase.multiphysics_lab": "Laser/Solder, Timber & Mullins Rubber",
   "showcase.mpm_continuum": "MLS-MPM Impact, Pavement & JWL Blast",
+  "showcase.milling_em_multiscale": "Metal Milling, EM FDTD & Atomic/DFT",
   "showcase.quantum": "Multiscale Atomistic & Quantum Bridge",
   "ui.safety_factor": "Safety Factor",
   "ui.crack_risk": "Crack Initiation Risk",
@@ -73,5 +74,11 @@
   "ui.status_mpm_active": "MLS-MPM PLASTIC FLOW & HEATING ACTIVE",
   "ui.status_rut_fail": "ASPHALT RUTTING FAILURE (>= 12.5 mm)",
   "ui.status_rut_ok": "PAVEMENT RUTTING WITHIN SERVICE LIMIT",
-  "ui.status_blast_high": "HIGH BLAST OVERPRESSURE / RC CRACKING"
+  "ui.status_blast_high": "HIGH BLAST OVERPRESSURE / RC CRACKING",
+  "ui.mill_submode": "Phase 6-8 Physics Module",
+  "ui.status_mill_serrated": "SAW-TOOTH SERRATED CHIPS & SPARKS",
+  "ui.status_mill_cont": "CONTINUOUS DUCTILE CHIP FORMATION",
+  "ui.status_mill_chatter": "REGENERATIVE CHATTER INSTABILITY",
+  "ui.status_em_shield": "EDDY-CURRENT SHIELDING & HYSTERESIS ACTIVE",
+  "ui.status_md_crack": "ATOMIC BOND CLEAVAGE — NANOCRACK PROPAGATING"
 }

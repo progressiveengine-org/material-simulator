@@ -10,6 +10,7 @@
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
+#include "physics/manufacturing_fibers_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
 #include "physics/multiphysics_continuum_extensions.h"
 #include "physics/progressive_fracture_solver.h"
@@ -160,6 +161,18 @@ struct RcSlabPeScene {
 /// Builds a 3D Progressive Engine scene showing the concrete slab, embedded B500B rebar bars,
 /// and CDP flexural crack lines when the applied moment exceeds cracking moment M_cr.
 [[nodiscard]] RcSlabPeScene buildRcSlabPEScene(const RcSlabSpec& spec, const RcSlabResult& res);
+
+/// Live 3D Progressive Engine scene graph for realistic metal milling material removal
+/// with a minimal phantom end-mill silhouette, glowing machined HAZ, and flying chips/sparks.
+struct MillingWorkpiecePeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Mesh> workpiece_mesh;
+  std::shared_ptr<fs::Mesh> phantom_cutter;
+  std::shared_ptr<fs::Points> chip_spark_cloud;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] MillingWorkpiecePeScene buildMillingWorkpiecePEScene(const MetalMillingWorkpieceSolver& sim);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

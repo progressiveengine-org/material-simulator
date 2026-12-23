@@ -88,9 +88,12 @@ jobs:
             src/physics/ballistics_armor_solver.cpp \
             src/physics/drivetrain_gear_solver.cpp \
             src/physics/crt_electron_optics_solver.cpp \
+            src/physics/electromagnetics_fdtd_solver.cpp \
             src/physics/hpdc_solidification_solver.cpp \
+            src/physics/manufacturing_fibers_solver.cpp \
             src/physics/continuum_fem_fracture_solver.cpp \
             src/physics/multiphysics_continuum_extensions.cpp \
+            src/physics/multiscale_cpfem_md_dft_solver.cpp \
             src/physics/mpm_and_3d_plasticity_solver.cpp \
             src/wasm/ms_wasm_api.cpp \
             -sMODULARIZE=1 \
@@ -118,7 +121,13 @@ jobs:
             const rutHot = mod.ccall("ms_eval_asphalt_rut_mm", "number", ["number", "number", "number", "number"], [140.0, 28.8, 50.0, 100000.0]);
             const jwlGpa = mod.ccall("ms_eval_jwl_pressure_gpa", "number", ["string", "number", "number"], ["tnt", 0.7317, 8.817]);
             const blastKpa = mod.ccall("ms_eval_he_blast_overpressure_kpa", "number", ["string", "number", "number"], ["tnt", 1.0, 2.0]);
-            console.log({ beta, pen, sfWood, rubStress, femTip, laserT, tetT, mpmEp, rcSf, rutHot, jwlGpa, blastKpa });
+            const millFc = mod.ccall("ms_eval_milling_force_n", "number", ["string", "number", "number", "number"], ["ti_6al_4v", 1.5, 0.12, 3.0]);
+            const millT = mod.ccall("ms_eval_milling_temp_k", "number", ["string", "number", "number", "number"], ["ti_6al_4v", 1.5, 0.12, 3.0]);
+            const sbDeg = mod.ccall("ms_eval_springback_deg", "number", ["string", "number", "number", "number"], ["ti_6al_4v", 2.0, 6.0, 90.0]);
+            const shieldDb = mod.ccall("ms_eval_fdtd_shielding_db", "number", ["number"], [20000.0]);
+            const jaLoss = mod.ccall("ms_eval_jiles_atherton_loss", "number", ["number", "number"], [450.0, 15000.0]);
+            const debyeCu = mod.ccall("ms_eval_dft_debye_temp_k", "number", ["number", "number", "number", "number", "number"], [168.4, 121.4, 75.4, 8960.0, 0.063546]);
+            console.log({ beta, pen, sfWood, rubStress, femTip, laserT, tetT, mpmEp, rcSf, rutHot, jwlGpa, blastKpa, millFc, millT, sbDeg, shieldDb, jaLoss, debyeCu });
             if (!(beta > 0.295 && beta < 0.310)) throw new Error("Bad CRT beta: " + beta);
             if (!(pen > 500 && pen < 900)) throw new Error("Bad APFSDS pen: " + pen);
             if (!(sfWood > 2.0 && sfWood < 10.0)) throw new Error("Bad timber SF: " + sfWood);
@@ -131,7 +140,13 @@ jobs:
             if (!(rutHot > 15.0)) throw new Error("Bad hot asphalt rut: " + rutHot);
             if (!(jwlGpa > 20.0 && jwlGpa < 22.0)) throw new Error("Bad JWL TNT CJ pressure: " + jwlGpa);
             if (!(blastKpa > 180.0 && blastKpa < 240.0)) throw new Error("Bad TNT blast overpressure: " + blastKpa);
-            console.log("WASM smoke verification PASSED (12/12 C++26 physics bridges active)");
+            if (!(millFc > 300.0 && millFc < 1600.0)) throw new Error("Bad Ti64 milling Fc: " + millFc);
+            if (!(millT > 800.0 && millT < 1900.0)) throw new Error("Bad Ti64 milling T: " + millT);
+            if (!(sbDeg > 3.0 && sbDeg < 30.0)) throw new Error("Bad Ti64 springback: " + sbDeg);
+            if (!(shieldDb > 15.0)) throw new Error("Bad FDTD shielding dB: " + shieldDb);
+            if (!(jaLoss > 500.0)) throw new Error("Bad Jiles-Atherton loss: " + jaLoss);
+            if (!(debyeCu > 320.0 && debyeCu < 365.0)) throw new Error("Bad Cu Debye T: " + debyeCu);
+            console.log("WASM smoke verification PASSED (18/18 C++26 physics bridges active)");
           })();
           JS
 

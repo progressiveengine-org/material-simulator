@@ -30,6 +30,10 @@
       name: "AISI 4340 Steel", rho: 7850, E: 205e9, nu: 0.29, sy: 792e6, sut: 1110e6, sc: 1150e6, Gc: 52000, cp: 475,
       jc: { A: 792e6, B: 510e6, n: 0.26, C: 0.014, m: 1.03, Tref: 293.15, Tmelt: 1793, D1: 0.05, D2: 3.44, D3: -2.12, D4: 0.002, D5: 0.61 },
     },
+    ti_6al_4v: {
+      name: "Ti-6Al-4V Grade 5", rho: 4430, E: 113.8e9, nu: 0.342, sy: 1098e6, sut: 1170e6, sc: 1200e6, Gc: 32000, cp: 526,
+      jc: { A: 1098e6, B: 1092e6, n: 0.93, C: 0.014, m: 1.10, Tref: 293.15, Tmelt: 1878, D1: -0.09, D2: 0.25, D3: -0.50, D4: 0.014, D5: 3.87 },
+    },
   };
 
   let i18n = {};
@@ -1652,6 +1656,305 @@
     }
   }
 
+  // --- Tab 10: Metal Milling Chip Formation (Phantom Cutter), Maxwell FDTD/Jiles-Atherton & MD/DFT ---
+  const MILL_COLS = 96;
+  let millHeights = new Float64Array(MILL_COLS).fill(1.0);
+  let millTemps = new Float64Array(MILL_COLS).fill(AMBIENT_K);
+  let millToolU = 0.08;
+  let millFluteAng = 0;
+  let millChips = [];
+  let emPhase = 0;
+  let mdPhase = 0;
+
+  function resetMillingWorkpiece() {
+    millHeights.fill(1.0);
+    millTemps.fill(AMBIENT_K);
+    millToolU = 0.08;
+    millChips = [];
+  }
+
+  function renderMillingEmMultiscale() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const mode = document.getElementById("inp-mill-mode").value;
+    const matKey = document.getElementById("inp-mill-mat").value;
+    const p1 = parseFloat(document.getElementById("inp-mill-p1").value);
+    const p2 = parseFloat(document.getElementById("inp-mill-p2").value);
+
+    if (mode === "milling") {
+      // Realistic metal billet removal & serrated/continuous chip formation with minimal phantom cutter
+      const mat = MATERIALS[matKey] || MATERIALS.ti_6al_4v;
+      const vMs = p1 / 60.0;
+      const apMm = p2;
+      const fzMm = 0.12;
+      const kTh = matKey === "al_6061_t6" ? 167.0 : (matKey === "ti_6al_4v" ? 6.7 : 44.5);
+      const alphaTh = kTh / (mat.rho * mat.cp);
+
+      const wasmMill = cachedWasm(`mill_${matKey}_${p1}_${apMm}`, () => ({
+        fc: wasmCall("ms_eval_milling_force_n", ["string", "number", "number", "number"], [matKey, vMs, fzMm, apMm]),
+        tInt: wasmCall("ms_eval_milling_temp_k", ["string", "number", "number", "number"], [matKey, vMs, fzMm, apMm]),
+      }));
+      const rPart = 1 / (1 + 1.328 * Math.sqrt(1.82 / Math.max(0.1, (vMs * fzMm * 1e-3) / alphaTh)));
+      const kAb = (mat.jc ? mat.jc.A * 1.15 : mat.sy) / Math.sqrt(3);
+      const fcN = (wasmMill && wasmMill.fc !== null) ? wasmMill.fc : (kAb * (apMm * 1e-3) * (fzMm * 1e-3) * 2.15);
+      const tIntK = (wasmMill && wasmMill.tInt !== null)
+        ? wasmMill.tInt
+        : Math.min(mat.jc ? mat.jc.Tmelt : 1600, AMBIENT_K + (0.9 * rPart * kAb * 1.82) / (mat.rho * mat.cp) * 1.45);
+      const serrated = (matKey === "ti_6al_4v") || (tIntK > 880 && kTh < 50);
+      const sparks = tIntK >= 950 && matKey !== "al_6061_t6";
+      const chatter = apMm > (matKey === "al_6061_t6" ? 6.5 : 4.2);
+
+      // Workpiece rendering bounds (focus 100% on the metal billet & cutting zone)
+      const bx = 90, by = 220, bw = 720, bh = 250;
+      const cutFrac = Math.min(0.42, (apMm / 14.0));
+      const targetH = 1.0 - cutFrac;
+
+      if (running) {
+        millFluteAng += 0.35 + 0.08 * vMs;
+        millToolU += 0.0022 * (0.6 + vMs * 0.25);
+        if (millToolU > 0.94) resetMillingWorkpiece();
+        const rCols = 5.5;
+        const cCenter = millToolU * MILL_COLS;
+        let removedAny = false;
+        for (let i = 0; i < MILL_COLS; i++) {
+          if (Math.abs(i - cCenter) <= rCols && millHeights[i] > targetH) {
+            millHeights[i] = Math.max(targetH, millHeights[i] - 0.09);
+            millTemps[i] = Math.max(millTemps[i], AMBIENT_K + 0.42 * (tIntK - AMBIENT_K));
+            removedAny = true;
+          }
+          // 1D thermal diffusion & cooling along milled metal surface
+          const tl = millTemps[Math.max(0, i - 1)];
+          const tr = millTemps[Math.min(MILL_COLS - 1, i + 1)];
+          millTemps[i] += 0.08 * (tl - 2 * millTemps[i] + tr) - 0.014 * (millTemps[i] - AMBIENT_K);
+        }
+        if (removedAny) {
+          const tx = bx + millToolU * bw;
+          const ty = by + (1 - targetH) * bh;
+          for (let k = 0; k < (serrated ? 3 : 2); k++) {
+            const isSpark = sparks && k === 2;
+            const ang = -0.35 - Math.random() * 0.95;
+            const spd = (isSpark ? 7.5 : 4.2) + Math.random() * 3.5;
+            millChips.push({
+              x: tx + 18, y: ty - 4,
+              vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 1.2,
+              temp: tIntK, serrated, isSpark, life: 1.0,
+            });
+          }
+        }
+        for (const ch of millChips) {
+          ch.vy += 0.16;
+          ch.x += ch.vx;
+          ch.y += ch.vy;
+          ch.life -= 0.018;
+          ch.temp = Math.max(AMBIENT_K, ch.temp - 7);
+        }
+        millChips = millChips.filter((c) => c.life > 0 && c.y < by + bh + 40);
+      }
+
+      // Draw machined metal workpiece column-by-column with subsurface HAZ thermal glow
+      const colW = bw / MILL_COLS;
+      for (let i = 0; i < MILL_COLS; i++) {
+        const topY = by + (1 - millHeights[i]) * bh;
+        const hPx = (by + bh) - topY;
+        const hot = Math.min(1, Math.max(0, (millTemps[i] - AMBIENT_K) / 520));
+        const baseR = matKey === "al_6061_t6" ? 155 : (matKey === "ti_6al_4v" ? 115 : 102);
+        const baseG = matKey === "al_6061_t6" ? 168 : (matKey === "ti_6al_4v" ? 124 : 114);
+        const baseB = matKey === "al_6061_t6" ? 182 : (matKey === "ti_6al_4v" ? 138 : 130);
+        ctx.fillStyle = `rgb(${baseR},${baseG},${baseB})`;
+        ctx.fillRect(bx + i * colW, topY, colW + 0.7, hPx);
+        // Surface heat-affected zone (HAZ) band right below freshly cut groove
+        if (hot > 0.04) {
+          const grad = ctx.createLinearGradient(0, topY, 0, topY + 26 + hot * 24);
+          grad.addColorStop(0, `rgba(255, ${Math.round(160 - 100 * hot)}, 45, ${(0.88 * hot).toFixed(2)})`);
+          grad.addColorStop(1, "rgba(255, 80, 30, 0)");
+          ctx.fillStyle = grad;
+          ctx.fillRect(bx + i * colW, topY, colW + 0.7, 26 + hot * 24);
+        }
+      }
+      ctx.strokeStyle = "#484f58"; ctx.lineWidth = 2; ctx.strokeRect(bx, by, bw, bh);
+
+      // Minimal semi-transparent phantom end-mill silhouette (NO CNC frame modeled!)
+      const toolX = bx + millToolU * bw + (chatter ? Math.sin(millFluteAng * 2.4) * 3.5 : 0);
+      const toolBotY = by + (1 - targetH) * bh;
+      const toolR = 24;
+      ctx.save();
+      ctx.fillStyle = "rgba(88, 240, 255, 0.14)";
+      ctx.strokeStyle = "rgba(88, 240, 255, 0.78)";
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([5, 4]);
+      ctx.fillRect(toolX - toolR, toolBotY - 135, toolR * 2, 135);
+      ctx.strokeRect(toolX - toolR, toolBotY - 135, toolR * 2, 135);
+      // Rotating helical flute ghost streaks
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "rgba(180, 250, 255, 0.55)";
+      for (let f = -1; f <= 1; f++) {
+        const yOff = ((millFluteAng * 12 + f * 44) % 120);
+        ctx.beginPath();
+        ctx.moveTo(toolX - toolR + 2, toolBotY - yOff);
+        ctx.lineTo(toolX + toolR - 2, toolBotY - Math.max(0, yOff - 28));
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Draw curling serrated/continuous metal chips & glowing pyrophoric sparks
+      for (const ch of millChips) {
+        if (ch.isSpark) {
+          ctx.strokeStyle = `rgba(255, 242, 165, ${ch.life.toFixed(2)})`;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.moveTo(ch.x, ch.y); ctx.lineTo(ch.x - ch.vx * 2.4, ch.y - ch.vy * 2.4); ctx.stroke();
+        } else {
+          const glow = Math.min(1, Math.max(0, (ch.temp - 350) / 800));
+          ctx.strokeStyle = `rgb(${Math.round(180 + 75 * glow)}, ${Math.round(185 - 70 * glow)}, ${Math.round(195 - 150 * glow)})`;
+          ctx.lineWidth = ch.serrated ? 3.2 : 2.2;
+          ctx.beginPath();
+          if (ch.serrated) {
+            ctx.moveTo(ch.x - 7, ch.y); ctx.lineTo(ch.x - 2, ch.y - 5); ctx.lineTo(ch.x + 3, ch.y + 1); ctx.lineTo(ch.x + 8, ch.y - 4);
+          } else {
+            ctx.arc(ch.x, ch.y, 5.5, 0, Math.PI * 1.4);
+          }
+          ctx.stroke();
+        }
+      }
+
+      ctx.fillStyle = "#8b949e"; ctx.font = "12px monospace";
+      ctx.fillText(`Metal Milling Physics: ${mat.name} (v_c=${p1} m/min, a_p=${apMm.toFixed(1)} mm — Phantom Flute Only)`, bx, 58);
+
+      const stKind = chatter ? "danger" : (serrated ? "warn" : "safe");
+      const stTxt = chatter
+        ? t("ui.status_mill_chatter", "REGENERATIVE CHATTER INSTABILITY")
+        : (serrated ? t("ui.status_mill_serrated", "SAW-TOOTH SERRATED CHIPS & SPARKS") : t("ui.status_mill_cont", "CONTINUOUS DUCTILE CHIP FORMATION"));
+      updateTelemetry([
+        ["Cutting Force F_c (N)", fcN.toFixed(0)],
+        ["Tool-Chip Temp (K)", `${tIntK.toFixed(0)} K`],
+        ["Cutting Power (W)", (fcN * vMs).toFixed(0)],
+        ["Chip Morphology", serrated ? "Saw-Tooth" : "Continuous"],
+      ], stKind, stTxt);
+    } else if (mode === "em_fdtd") {
+      // 2D Maxwell FDTD Shielding Wave Visualization + Jiles-Atherton Ferromagnetic B-H Loop
+      if (running) emPhase += 0.14;
+      const sigma = Math.pow(10, 2.0 + (p1 / 420) * 3.0);
+      const kPin = 150 + p2 * 95;
+      const wasmEm = cachedWasm(`em_${Math.round(sigma)}_${Math.round(kPin)}`, () => ({
+        shieldDb: wasmCall("ms_eval_fdtd_shielding_db", ["number"], [sigma]),
+        jaLoss: wasmCall("ms_eval_jiles_atherton_loss", ["number", "number"], [kPin, 15000.0]),
+      }));
+      const shieldDb = (wasmEm && wasmEm.shieldDb !== null) ? wasmEm.shieldDb : (10 + Math.log10(sigma) * 4.5);
+      const jaLoss = (wasmEm && wasmEm.jaLoss !== null) ? wasmEm.jaLoss : (kPin * 4.2);
+
+      // Left: 2D EM wave propagating from dipole into conductive metal barrier
+      const fx = 55, fy = 95, fw = 380, fh = 370;
+      ctx.fillStyle = "#080d14"; ctx.fillRect(fx, fy, fw, fh);
+      const srcX = fx + 75, srcY = fy + fh / 2;
+      const slabX = fx + 210, slabW = 36;
+      const atten = Math.pow(10, -Math.min(40, shieldDb) / 25);
+
+      for (let r = 12; r < 310; r += 18) {
+        const rad = ((r + emPhase * 22) % 300);
+        const alpha = Math.max(0.05, 1 - rad / 310);
+        ctx.strokeStyle = `rgba(88, 200, 255, ${(alpha * 0.75).toFixed(2)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(srcX, srcY, rad, -Math.PI * 0.48, Math.PI * 0.48);
+        ctx.stroke();
+      }
+      // Conductive metal slab with eddy-current Joule glow on front skin depth
+      ctx.fillStyle = "#3b4552"; ctx.fillRect(slabX, fy + 25, slabW, fh - 50);
+      ctx.fillStyle = `rgba(255, 145, 50, ${(0.45 + 0.35 * Math.sin(emPhase)).toFixed(2)})`;
+      ctx.fillRect(slabX, fy + 25, 8, fh - 50);
+      // Attenuated transmitted wave behind barrier
+      ctx.fillStyle = `rgba(88, 200, 255, ${(0.25 * atten).toFixed(3)})`;
+      ctx.fillRect(slabX + slabW, fy + 25, fx + fw - (slabX + slabW) - 8, fh - 50);
+      ctx.strokeStyle = "#30363d"; ctx.strokeRect(fx, fy, fw, fh);
+
+      // Right: Jiles-Atherton Ferromagnetic B-H Hysteresis Major Loop
+      const gx = 485, gy = 95, gw = 370, gh = 370;
+      ctx.strokeStyle = "#30363d"; ctx.strokeRect(gx, gy, gw, gh);
+      ctx.strokeStyle = "#21262d";
+      ctx.beginPath();
+      ctx.moveTo(gx, gy + gh / 2); ctx.lineTo(gx + gw, gy + gh / 2);
+      ctx.moveTo(gx + gw / 2, gy); ctx.lineTo(gx + gw / 2, gy + gh);
+      ctx.stroke();
+
+      const hcFrac = Math.min(0.45, kPin / 2400);
+      ctx.strokeStyle = "#ff9f43"; ctx.lineWidth = 2.6; ctx.beginPath();
+      for (let i = 0; i <= 120; i++) {
+        const ang = (i / 120) * Math.PI * 2;
+        const hNorm = Math.cos(ang);
+        const branchShift = Math.sin(ang) >= 0 ? -hcFrac : hcFrac;
+        const bNorm = Math.tanh(3.2 * (hNorm + branchShift));
+        const px = gx + (0.5 + 0.44 * hNorm) * gw;
+        const py = gy + (0.5 - 0.44 * bNorm) * gh;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath(); ctx.stroke();
+
+      ctx.fillStyle = "#8b949e"; ctx.font = "12px monospace";
+      ctx.fillText("2D Maxwell FDTD + Eddy-Current Skin Depth", fx, fy - 12);
+      ctx.fillText("Jiles-Atherton Ferromagnetic B-H Hysteresis", gx, gy - 12);
+
+      updateTelemetry([
+        ["EM Shielding (dB)", `${shieldDb.toFixed(1)} dB`],
+        ["Conductivity (S/m)", sigma.toExponential(1)],
+        ["JA Pinning k (A/m)", kPin.toFixed(0)],
+        ["Core Loss (J/m^3)", jaLoss.toFixed(0)],
+      ], "safe", t("ui.status_em_shield", "EDDY-CURRENT SHIELDING & HYSTERESIS ACTIVE"));
+    } else {
+      // Phase 8: Atomic MD Crystal Lattice Nanocrack Cleavage & DFT Quantum VRH/Debye Bridge
+      if (running) mdPhase = (mdPhase + 0.009) % 1.0;
+      const strainPct = 2 + mdPhase * 24;
+      const cracked = strainPct > 15.5;
+      const dftMap = {
+        ti_6al_4v: { sym: "Cu (FCC DFT)", c11: 168.4, c12: 121.4, c44: 75.4, rho: 8960, M: 0.063546, E: 127.4 },
+        steel_4340_drivetrain: { sym: "Fe (BCC DFT)", c11: 231.4, c12: 134.7, c44: 116.4, rho: 7874, M: 0.055845, E: 211.0 },
+        al_6061_t6: { sym: "Al (FCC DFT)", c11: 107.3, c12: 60.8, c44: 28.3, rho: 2700, M: 0.026982, E: 70.4 },
+      };
+      const dft = dftMap[matKey] || dftMap.ti_6al_4v;
+      const wasmDebye = cachedWasm(`dft_${matKey}`, () =>
+        wasmCall("ms_eval_dft_debye_temp_k", ["number", "number", "number", "number", "number"], [dft.c11, dft.c12, dft.c44, dft.rho, dft.M])
+      );
+      const debyeK = wasmDebye !== null ? wasmDebye : 343.0;
+
+      // Render 2D hexagonal atomic crystal lattice stretching & cleaving along central micro-notch
+      const cols = 12, rows = 7;
+      const ox = 110, oy = 155, spX = 52 * (1 + (strainPct / 100) * 0.9), spY = 44;
+      const crackOpen = cracked ? (strainPct - 15.5) * 4.5 : 0;
+      const atoms = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (r <= 1 && c === 6) continue; // Surface micro-notch
+          const side = c >= 6 ? 1 : -1;
+          const sep = cracked ? side * crackOpen * (1 - r / (rows + 2)) : 0;
+          atoms.push({ r, c, x: ox + c * spX + (r % 2) * (0.5 * spX) + sep, y: oy + r * spY });
+        }
+      }
+      // Draw intact interatomic Lennard-Jones bonds
+      ctx.lineWidth = 2;
+      for (let i = 0; i < atoms.length; i++) {
+        for (let j = i + 1; j < atoms.length; j++) {
+          const d = Math.hypot(atoms[j].x - atoms[i].x, atoms[j].y - atoms[i].y);
+          if (d < 74) {
+            const stretch = Math.min(1, Math.max(0, (d - 48) / 26));
+            ctx.strokeStyle = `rgba(${Math.round(90 + 165 * stretch)}, ${Math.round(180 - 110 * stretch)}, 255, 0.75)`;
+            ctx.beginPath(); ctx.moveTo(atoms[i].x, atoms[i].y); ctx.lineTo(atoms[j].x, atoms[j].y); ctx.stroke();
+          }
+        }
+      }
+      for (const a of atoms) {
+        ctx.fillStyle = (a.c === 0 || a.c === cols - 1) ? "#ffa657" : "#58f0ff";
+        ctx.beginPath(); ctx.arc(a.x, a.y, 7, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = "#8b949e"; ctx.font = "12px monospace";
+      ctx.fillText(`Phase 8 Multiscale: MD Velocity-Verlet Lattice + ${dft.sym} DFT->VRH->Debye Bridge`, 80, 58);
+
+      updateTelemetry([
+        ["Lattice Strain (%)", `${strainPct.toFixed(1)} %`],
+        ["DFT E_VRH (GPa)", `${dft.E.toFixed(1)} GPa`],
+        ["Debye Theta_D (K)", `${debyeK.toFixed(1)} K`],
+        ["CPFEM FCC Taylor M", "3.06"],
+      ], cracked ? "danger" : "safe",
+      cracked ? t("ui.status_md_crack", "ATOMIC BOND CLEAVAGE — NANOCRACK PROPAGATING") : t("ui.status_safe", "INTACT / SAFE"));
+    }
+  }
+
   function updateTelemetry(pairs, statusKind, customText) {
     telemetryEl.innerHTML = pairs.map(([k, v]) =>
       `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`
@@ -1708,6 +2011,7 @@
       document.getElementById("panel-hpdc").classList.toggle("hidden", activeTab !== "hpdc");
       document.getElementById("panel-multiphysics").classList.toggle("hidden", activeTab !== "multiphysics");
       document.getElementById("panel-mpm").classList.toggle("hidden", activeTab !== "mpm");
+      document.getElementById("panel-milling-em").classList.toggle("hidden", activeTab !== "milling_em");
       document.getElementById("canvas-hint").classList.toggle("hidden", activeTab !== "masonry");
     });
   });
@@ -1730,6 +2034,7 @@
     crtPhase = 0;
     hpdcAnim = 0;
     mpmAnim = 0;
+    resetMillingWorkpiece();
     resetThermalPlate();
   });
   document.getElementById("locale-select").addEventListener("change", (e) => loadLocale(e.target.value));
@@ -1767,8 +2072,12 @@
   bindVal("inp-mpm-p1", "val-mpm-p1", 0);
   bindVal("inp-mpm-p2", "val-mpm-p2", 0);
   bindVal("inp-mpm-p3", "val-mpm-p3", 0);
+  bindVal("inp-mill-p1", "val-mill-p1", 0);
+  bindVal("inp-mill-p2", "val-mill-p2", 1);
   document.getElementById("inp-mp-mode").addEventListener("change", resetThermalPlate);
   document.getElementById("inp-mpm-mode").addEventListener("change", () => { mpmAnim = 0; });
+  document.getElementById("inp-mill-mode").addEventListener("change", resetMillingWorkpiece);
+  document.getElementById("inp-mill-mat").addEventListener("change", resetMillingWorkpiece);
 
   // Detect browser locale automatically
   const langs = navigator.languages || [navigator.language || "en"];
@@ -1792,7 +2101,8 @@
     else if (activeTab === "crt") renderCrt();
     else if (activeTab === "hpdc") renderHpdc();
     else if (activeTab === "multiphysics") renderMultiphysics();
-    else renderMpmContinuum();
+    else if (activeTab === "mpm") renderMpmContinuum();
+    else renderMillingEmMultiscale();
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);

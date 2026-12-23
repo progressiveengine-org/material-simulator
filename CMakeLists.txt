@@ -33,9 +33,12 @@ add_library(ms_core STATIC
   src/physics/ballistics_armor_solver.cpp
   src/physics/drivetrain_gear_solver.cpp
   src/physics/crt_electron_optics_solver.cpp
+  src/physics/electromagnetics_fdtd_solver.cpp
   src/physics/hpdc_solidification_solver.cpp
+  src/physics/manufacturing_fibers_solver.cpp
   src/physics/continuum_fem_fracture_solver.cpp
   src/physics/multiphysics_continuum_extensions.cpp
+  src/physics/multiscale_cpfem_md_dft_solver.cpp
   src/physics/mpm_and_3d_plasticity_solver.cpp
   src/render/pe_scene_bridge.cpp
   src/wasm/ms_wasm_api.cpp
@@ -80,7 +83,10 @@ if(MS_TESTS)
       multiphysics_continuum_test
       mpm_and_3d_plasticity_test
       civil_asphalt_blast_test
-      pe_physics_mat_facade_test)
+      pe_physics_mat_facade_test
+      manufacturing_fibers_test
+      electromagnetics_fdtd_test
+      multiscale_cpfem_md_dft_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

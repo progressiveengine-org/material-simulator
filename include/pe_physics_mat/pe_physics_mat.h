@@ -14,9 +14,12 @@
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
+#include "physics/electromagnetics_fdtd_solver.h"
 #include "physics/hpdc_solidification_solver.h"
+#include "physics/manufacturing_fibers_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
 #include "physics/multiphysics_continuum_extensions.h"
+#include "physics/multiscale_cpfem_md_dft_solver.h"
 #include "physics/progressive_fracture_solver.h"
 
 namespace pe::physics_mat {
@@ -76,6 +79,25 @@ using ::ms::evaluateTillotsonPressurePa;
 using ::ms::findJwlExplosive;
 using ::ms::findSeedProjectile;
 using ::ms::findTillotsonMaterial;
+
+// Phase 6-8: Metal milling/chips, press brake, Cosserat rope/paper, EM FDTD/JA, CPFEM/MD/DFT
+using ::ms::AnisotropicPaperSpec;
+using ::ms::CosseratRopeSolver;
+using ::ms::CpfemPolycrystalSpec;
+using ::ms::DftCubicCrystalSpec;
+using ::ms::JilesAthertonSpec;
+using ::ms::MaxwellFdtd2DSolver;
+using ::ms::MetalCuttingSpec;
+using ::ms::MetalMillingWorkpieceSolver;
+using ::ms::MolecularDynamicsLatticeSolver;
+using ::ms::PressBrakeSpec;
+using ::ms::computeSkinDepthM;
+using ::ms::evaluateAnisotropicPaperTear;
+using ::ms::evaluateCpfemPolycrystal;
+using ::ms::evaluateJilesAthertonLoop;
+using ::ms::evaluateMetalCutting;
+using ::ms::evaluatePressBrakeSpringback;
+using ::ms::upscaleDftCubicTensor;
 
 /// Semantic compatibility version for additive Progressive Engine module checks.
 inline constexpr int kPePhysicsMatAbiMajor = 0;

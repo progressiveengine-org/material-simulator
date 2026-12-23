@@ -46,9 +46,12 @@ jobs:
             src/physics/ballistics_armor_solver.cpp \
             src/physics/drivetrain_gear_solver.cpp \
             src/physics/crt_electron_optics_solver.cpp \
+            src/physics/electromagnetics_fdtd_solver.cpp \
             src/physics/hpdc_solidification_solver.cpp \
+            src/physics/manufacturing_fibers_solver.cpp \
             src/physics/continuum_fem_fracture_solver.cpp \
             src/physics/multiphysics_continuum_extensions.cpp \
+            src/physics/multiscale_cpfem_md_dft_solver.cpp \
             src/physics/mpm_and_3d_plasticity_solver.cpp \
             src/wasm/ms_wasm_api.cpp \
             -sMODULARIZE=1 \

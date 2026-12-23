@@ -10,7 +10,7 @@ namespace {
 // Seed baseline engineering materials spanning all flagship showcase regimes.
 // Every record will be superseded/expanded by provenance-verified JSON parameter
 // tables harvested in Phase 1 (research/extracted/).
-constexpr std::array<MaterialSpec, 9> kSeedMaterials = {{
+constexpr std::array<MaterialSpec, 10> kSeedMaterials = {{
     {
         "clay_brick_common",
         "Fired Clay Brick (Common Masonry)",
@@ -190,6 +190,26 @@ constexpr std::array<MaterialSpec, 9> kSeedMaterials = {{
         1.0,        // relative permeability
         1.0,        // relative permittivity
         "JohnsonCook1985:Al6061T6-seed",
+    },
+    {
+        "ti_6al_4v",
+        "Titanium Alloy Ti-6Al-4V (Grade 5)",
+        MaterialClass::MetalAlloy,
+        4430.0,     // density [kg/m^3]
+        113.8e9,    // Young's modulus [Pa]
+        0.342,      // Poisson's ratio
+        1098.0e6,   // tensile yield strength [Pa]
+        1170.0e6,   // ultimate tensile strength [Pa]
+        1200.0e6,   // compressive strength [Pa]
+        32000.0,    // Mode-I fracture energy [J/m^2]
+        1878.0,     // melting point [K]
+        6.7,        // low thermal conductivity [W/(m*K)] -> adiabatic shear bands
+        526.0,      // specific heat [J/(kg*K)]
+        8.6e-6,     // thermal expansion [1/K]
+        5.8e5,      // electrical conductivity [S/m]
+        1.0,        // relative permeability
+        1.0,        // relative permittivity
+        "Lesuer2000:Ti6Al4V-LLNL-seed",
     },
 }};
 

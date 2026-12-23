@@ -36,6 +36,7 @@
     <button class="tab" data-tab="hpdc" data-i18n="showcase.hpdc">HPDC Die Casting &amp; Solidification</button>
     <button class="tab" data-tab="multiphysics" data-i18n="showcase.multiphysics_lab">Laser/Solder, Timber &amp; Mullins Rubber</button>
     <button class="tab" data-tab="mpm" data-i18n="showcase.mpm_continuum">MLS-MPM Impact, Pavement &amp; JWL Blast</button>
+    <button class="tab" data-tab="milling_em" data-i18n="showcase.milling_em_multiscale">Metal Milling, EM FDTD &amp; Atomic/DFT</button>
   </nav>
 
   <main class="workspace">
@@ -254,6 +255,34 @@
         <label class="field">
           <span><span id="lbl-mpm-p3">Speed (km/h) / Standoff (m) / Scale</span>: <strong id="val-mpm-p3">10</strong></span>
           <input id="inp-mpm-p3" type="range" min="2" max="100" step="1" value="10" />
+        </label>
+      </div>
+
+      <!-- Phase 6-8: Realistic Metal Milling (Phantom Cutter), Maxwell FDTD/Jiles-Atherton & MD/CPFEM/DFT -->
+      <div id="panel-milling-em" class="control-panel hidden">
+        <label class="field">
+          <span data-i18n="ui.mill_submode">Phase 6-8 Physics Module</span>
+          <select id="inp-mill-mode">
+            <option value="milling">Realistic Metal Milling &amp; Chip Formation (Phantom Cutter)</option>
+            <option value="em_fdtd">2D Maxwell FDTD Shielding &amp; Jiles-Atherton B-H Loop</option>
+            <option value="multiscale">Atomic MD Nanocrack Lattice &amp; DFT/CPFEM Bridge</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.material">Material</span>
+          <select id="inp-mill-mat">
+            <option value="ti_6al_4v">Ti-6Al-4V Titanium (Serrated Chips &amp; Sparks)</option>
+            <option value="steel_4340_drivetrain">AISI 4340 Alloy Steel (Hot Shear Bands)</option>
+            <option value="al_6061_t6">Al 6061-T6 Aluminum (Continuous Ductile Chips)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span id="lbl-mill-p1">Cutting Speed (m/min) / Shield log10(sigma) / Strain (%)</span>: <strong id="val-mill-p1">120</strong></span>
+          <input id="inp-mill-p1" type="range" min="30" max="420" step="10" value="120" />
+        </label>
+        <label class="field">
+          <span><span id="lbl-mill-p2">Axial Depth (mm) / Pinning k (A/m) / Temp (K)</span>: <strong id="val-mill-p2">3.0</strong></span>
+          <input id="inp-mill-p2" type="range" min="0.5" max="8.0" step="0.5" value="3.0" />
         </label>
       </div>
 

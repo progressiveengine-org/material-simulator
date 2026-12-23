@@ -15,6 +15,7 @@
   "showcase.hpdc": "Литьё под давлением (HPDC) и пресс-форма",
   "showcase.multiphysics_lab": "Лазер/пайка, древесина и резина Маллинза",
   "showcase.mpm_continuum": "MLS-MPM удар, асфальт и JWL-взрыв",
+  "showcase.milling_em_multiscale": "Фрезеровка металла, FDTD и атомистика/DFT",
   "showcase.quantum": "Многомасштабный атомистический и квантовый мост",
   "ui.safety_factor": "Запас прочности",
   "ui.crack_risk": "Риск трещинообразования",
@@ -73,5 +74,11 @@
   "ui.status_mpm_active": "АКТИВНОЕ ПЛАСТИЧЕСКОЕ ТЕЧЕНИЕ MLS-MPM",
   "ui.status_rut_fail": "КРИТИЧЕСКАЯ КОЛЕЯ АСФАЛЬТА (>= 12.5 мм)",
   "ui.status_rut_ok": "КОЛЕЕОБРАЗОВАНИЕ В ПРЕДЕЛАХ НОРМЫ",
-  "ui.status_blast_high": "ВЫСОКОЕ ДАВЛЕНИЕ ВЗРЫВА / ТРЕЩИНЫ ЖБ"
+  "ui.status_blast_high": "ВЫСОКОЕ ДАВЛЕНИЕ ВЗРЫВА / ТРЕЩИНЫ ЖБ",
+  "ui.mill_submode": "Модуль Фаз 6–8",
+  "ui.status_mill_serrated": "ЗУБЧАТАЯ СТРУЖКА И ИСКРЕНИЕ (СДВИГОВЫЕ ПОЛОСЫ)",
+  "ui.status_mill_cont": "НЕПРЕРЫВНАЯ ПЛАСТИЧНАЯ СТРУЖКА",
+  "ui.status_mill_chatter": "РИСК АВТОКОЛЕБАНИЙ (CHATTER) ПРИ РЕЗАНИИ",
+  "ui.status_em_shield": "ВИХРЕВЫЕ ТОКИ И ГИСТЕРЕЗИС ДЖАЙЛСА–АТЕРТОНА",
+  "ui.status_md_crack": "РАЗРЫВ АТОМНЫХ СВЯЗЕЙ — НАНОТРЕЩИНА"
 }

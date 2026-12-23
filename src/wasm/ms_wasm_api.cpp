@@ -15,9 +15,12 @@
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
+#include "physics/electromagnetics_fdtd_solver.h"
 #include "physics/hpdc_solidification_solver.h"
+#include "physics/manufacturing_fibers_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
 #include "physics/multiphysics_continuum_extensions.h"
+#include "physics/multiscale_cpfem_md_dft_solver.h"
 #include "physics/progressive_fracture_solver.h"
 
 #ifdef __EMSCRIPTEN__
@@ -265,6 +268,75 @@ MS_WASM_EXPORT double ms_eval_he_blast_overpressure_kpa(
   const auto* exp = ms::findJwlExplosive(explosive_id);
   if (exp == nullptr) return -1.0;
   return ms::evaluateHeBlastAndMott(*exp, charge_kg, charge_kg * 2.0, 0.155, 0.014, standoff_m).incident_overpressure_pa * 1e-3;
+}
+
+MS_WASM_EXPORT double ms_eval_milling_force_n(
+    const char* material_id,
+    double v_c_m_s,
+    double f_z_mm,
+    double a_p_mm) {
+  if (material_id == nullptr) return -1.0;
+  const auto* mat = ms::findSeedMaterial(material_id);
+  const auto* jc = ms::findJohnsonCook(material_id);
+  if (!mat || !jc) return -1.0;
+  ms::MetalCuttingSpec spec;
+  spec.cutting_speed_m_s = v_c_m_s;
+  spec.feed_per_tooth_m = f_z_mm * 1e-3;
+  spec.axial_depth_m = a_p_mm * 1e-3;
+  return ms::evaluateMetalCutting(*mat, *jc, spec).cutting_force_n;
+}
+
+MS_WASM_EXPORT double ms_eval_milling_temp_k(
+    const char* material_id,
+    double v_c_m_s,
+    double f_z_mm,
+    double a_p_mm) {
+  if (material_id == nullptr) return -1.0;
+  const auto* mat = ms::findSeedMaterial(material_id);
+  const auto* jc = ms::findJohnsonCook(material_id);
+  if (!mat || !jc) return -1.0;
+  ms::MetalCuttingSpec spec;
+  spec.cutting_speed_m_s = v_c_m_s;
+  spec.feed_per_tooth_m = f_z_mm * 1e-3;
+  spec.axial_depth_m = a_p_mm * 1e-3;
+  return ms::evaluateMetalCutting(*mat, *jc, spec).tool_chip_temp_k;
+}
+
+MS_WASM_EXPORT double ms_eval_springback_deg(
+    const char* material_id,
+    double thick_mm,
+    double radius_mm,
+    double angle_deg) {
+  if (material_id == nullptr) return -1.0;
+  const auto* mat = ms::findSeedMaterial(material_id);
+  if (!mat) return -1.0;
+  ms::PressBrakeSpec spec;
+  spec.sheet_thickness_m = thick_mm * 1e-3;
+  spec.inside_radius_m = radius_mm * 1e-3;
+  spec.target_angle_deg = angle_deg;
+  return ms::evaluatePressBrakeSpringback(*mat, spec).springback_angle_deg;
+}
+
+MS_WASM_EXPORT double ms_eval_fdtd_shielding_db(double sigma_s_m) {
+  ms::MaxwellFdtd2DSolver fdtd;
+  fdtd.addMaterialSlab(30, 36, 4, 44, 1.0, sigma_s_m);
+  return fdtd.runSteps(140, 22, 46).shielding_db;
+}
+
+MS_WASM_EXPORT double ms_eval_jiles_atherton_loss(double k_pinning, double h_max) {
+  ms::JilesAthertonSpec ja;
+  ja.k_pinning_a_m = k_pinning;
+  return ms::evaluateJilesAthertonLoop(ja, h_max, 240).hysteresis_loss_j_m3;
+}
+
+MS_WASM_EXPORT double ms_eval_dft_debye_temp_k(
+    double c11_gpa,
+    double c12_gpa,
+    double c44_gpa,
+    double rho_kg_m3,
+    double molar_mass_kg_mol) {
+  ms::DftCubicCrystalSpec dft{c11_gpa, c12_gpa, c44_gpa, rho_kg_m3, molar_mass_kg_mol, 300.0};
+  return ms::upscaleDftCubicTensor(dft).debye_temp_k;
 }
 
 }  // extern "C"
