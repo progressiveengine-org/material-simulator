@@ -28,6 +28,15 @@ namespace ms {
 
 #if MS_HAS_PROGRESSIVE_ENGINE
 
+/// Adds a subtle CAD engineering floor grid and RGB XYZ axis triad to a Progressive Engine 3D scene.
+void addEngineeringFloorGrid(
+    fs::Scene& scene,
+    double cx,
+    double y_level,
+    double cz,
+    double half_extent,
+    int divisions = 10);
+
 /// Live 3D Progressive Engine scene graph bound to a `MasonryWallSimulator`.
 struct MasonryWallPeScene {
   std::shared_ptr<fs::Scene> scene;
@@ -179,7 +188,7 @@ struct MillingWorkpiecePeScene {
 struct MpmMetalCuttingPeScene {
   std::shared_ptr<fs::Scene> scene;
   std::shared_ptr<fs::Mesh> vise_base;
-  std::shared_ptr<fs::Mesh> phantom_wedge;
+  std::shared_ptr<fs::Group> phantom_tool_group;
   std::shared_ptr<fs::Points> particle_cloud;
   std::shared_ptr<fs::Camera> camera;
 };

@@ -22,6 +22,64 @@ std::uint32_t safetyFactorToHexColor(double safety_factor, bool crushed) noexcep
 
 #if MS_HAS_PROGRESSIVE_ENGINE
 
+void addEngineeringFloorGrid(
+    fs::Scene& scene,
+    double cx,
+    double y_level,
+    double cz,
+    double half_extent,
+    int divisions) {
+  const int n = std::clamp(divisions, 2, 40);
+  const double ext = std::max(1e-4, half_extent);
+  const double step = (2.0 * ext) / static_cast<double>(n);
+
+  std::vector<float> pos;
+  std::vector<float> col;
+  pos.reserve(static_cast<std::size_t>((n + 1) * 2 + 3) * 6);
+  col.reserve(static_cast<std::size_t>((n + 1) * 2 + 3) * 6);
+
+  auto pushSeg = [&](double x0, double y0, double z0, double x1, double y1, double z1, const fs::Color& c) {
+    pos.push_back(static_cast<float>(x0));
+    pos.push_back(static_cast<float>(y0));
+    pos.push_back(static_cast<float>(z0));
+    pos.push_back(static_cast<float>(x1));
+    pos.push_back(static_cast<float>(y1));
+    pos.push_back(static_cast<float>(z1));
+    for (int k = 0; k < 2; ++k) {
+      col.push_back(static_cast<float>(c.r));
+      col.push_back(static_cast<float>(c.g));
+      col.push_back(static_cast<float>(c.b));
+    }
+  };
+
+  const fs::Color grid_minor(0x1f2836u);
+  const fs::Color grid_major(0x324156u);
+  for (int i = 0; i <= n; ++i) {
+    const double d = -ext + static_cast<double>(i) * step;
+    const bool center = (i * 2 == n);
+    const fs::Color& c = center ? grid_major : grid_minor;
+    pushSeg(cx - ext, y_level, cz + d, cx + ext, y_level, cz + d, c);
+    pushSeg(cx + d, y_level, cz - ext, cx + d, y_level, cz + ext, c);
+  }
+
+  // RGB XYZ Engineering Axis Triad anchored at front-left floor corner
+  const double ax_len = ext * 0.24;
+  const double ax_x = cx - ext;
+  const double ax_y = y_level + ext * 0.004;
+  const double ax_z = cz + ext;
+  pushSeg(ax_x, ax_y, ax_z, ax_x + ax_len, ax_y, ax_z, fs::Color(0xf85149u));  // +X Red
+  pushSeg(ax_x, ax_y, ax_z, ax_x, ax_y + ax_len, ax_z, fs::Color(0x3fb950u));  // +Y Green
+  pushSeg(ax_x, ax_y, ax_z, ax_x, ax_y, ax_z - ax_len, fs::Color(0x58a6ffu));  // -Z Blue (depth)
+
+  auto geo = fs::make<fs::BufferGeometry>();
+  geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  geo->setAttribute("color", fs::attr(std::move(col), 3));
+  auto mat = fs::lineBasic({.vertexColors = true, .name = "engineering_floor_grid"});
+  auto lines = fs::make<fs::LineSegments>(geo, mat);
+  lines->name = "engineering_floor_grid";
+  scene.add(lines);
+}
+
 MasonryWallPeScene buildMasonryWallPEScene(const MasonryWallSimulator& sim) {
   MasonryWallPeScene out{};
   const auto& cfg = sim.config();
@@ -52,6 +110,7 @@ MasonryWallPeScene buildMasonryWallPEScene(const MasonryWallSimulator& sim) {
   out.ground_slab->position.set(wall_cx, -0.06, 0.0);
   out.ground_slab->receiveShadow = true;
   out.scene->add(out.ground_slab);
+  addEngineeringFloorGrid(*out.scene, wall_cx, -0.001, 0.0, std::max(1.4, 0.85 * wall_w), 12);
 
   // Shared unit brick geometry for all masonry elements
   auto brick_geo = fs::boxGeometry(
@@ -196,6 +255,7 @@ CrtTubePeScene buildCrtBeamPEScene(const CrtTubeSpec& tube, const CrtBeamResult&
   out.impact_spot->position.set(beam.landing_x_m, beam.landing_y_m, tube.screen_z_m - 0.002);
   out.impact_spot->visible = beam.hit_phosphor_screen;
   out.scene->add(out.impact_spot);
+  addEngineeringFloorGrid(*out.scene, 0.0, -0.22, 0.5 * tube.screen_z_m, 0.36, 10);
 
   out.scene->updateMatrixWorld(true);
   return out;
@@ -311,6 +371,7 @@ BallisticsPeScene buildBallisticsPEScene(
   out.fragment_rays = fs::make<fs::LineSegments>(rays_geo, fs::lineBasic({.color = fs::Color(ray_hex)}));
   out.fragment_rays->name = "terminal_fragment_rays";
   out.scene->add(out.fragment_rays);
+  addEngineeringFloorGrid(*out.scene, 0.0, -0.35, 0.0, 0.90, 10);
 
   out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.05, 50.0);
   out.camera->position.set(0.10, 0.32, 1.85);
@@ -383,6 +444,7 @@ DrivetrainGearPeScene buildDrivetrainGearPEScene(
   out.contact_flash_mesh->userData["hertz_pressure_mpa"] = res.hertz_contact_pressure_pa * 1e-6;
   out.contact_flash_mesh->userData["peak_temp_k"] = res.peak_contact_temp_k;
   out.scene->add(out.contact_flash_mesh);
+  addEngineeringFloorGrid(*out.scene, 0.5 * (r2 - r1), -std::max(r1, r2) - 0.025, 0.0, std::max(0.24, (r1 + r2) * 1.4), 10);
 
   const double span = (r1 + r2) * 2.2;
   out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.01, 20.0);
@@ -441,6 +503,7 @@ ContinuumFem2DPeScene buildContinuumFem2DPEScene(
   out.continuum_mesh = fs::make<fs::Mesh>(mesh_geo, mesh_mat);
   out.continuum_mesh->name = "continuum_fem_mesh";
   out.scene->add(out.continuum_mesh);
+  addEngineeringFloorGrid(*out.scene, 0.45 * cfg.length_m, -0.25 * cfg.length_m, 0.0, std::max(0.9, 0.85 * cfg.length_m), 10);
 
   const double cx = 0.45 * cfg.length_m;
   const double cy = 0.45 * cfg.height_m;
@@ -558,6 +621,7 @@ ThermomechanicalPeScene buildThermomechanicalPEScene(const CoupledThermomechanic
   out.laser_beam_mesh->name = "focused_laser_beam";
   out.laser_beam_mesh->rotation.x = 0.5 * 3.14159265358979323846;
   out.scene->add(out.laser_beam_mesh);
+  addEngineeringFloorGrid(*out.scene, 0.5 * cfg.width_m, -0.002, 0.0, std::max(0.04, 0.85 * cfg.width_m), 10);
 
   const double cx = 0.5 * cfg.width_m;
   const double cy = 0.5 * cfg.height_m;
@@ -650,6 +714,7 @@ MpmParticlesPeScene buildMpmParticlePEScene(const MlsMpm2DSolver& sim) {
   out.particle_cloud = fs::make<fs::Points>(pts_geo, pts_mat);
   out.particle_cloud->name = "mpm_particle_cloud";
   out.scene->add(out.particle_cloud);
+  addEngineeringFloorGrid(*out.scene, 0.5 * dom, 0.001, 0.0, 0.65 * dom, 10);
 
   out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.005, 10.0);
   out.camera->position.set(0.5 * dom, 0.32 * dom, dom * 1.15);
@@ -766,6 +831,7 @@ RcSlabPeScene buildRcSlabPEScene(const RcSlabSpec& spec, const RcSlabResult& res
   out.crack_lines = fs::make<fs::LineSegments>(crack_geo, crack_mat);
   out.crack_lines->visible = res.cracked;
   out.scene->add(out.crack_lines);
+  addEngineeringFloorGrid(*out.scene, 0.5 * L, -0.04, 0.0, std::max(1.2, 0.85 * L), 10);
 
   out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.05, 50.0);
   out.camera->position.set(0.5 * L, 0.65 * L, std::max(1.8, L * 1.4));
@@ -875,18 +941,64 @@ MpmMetalCuttingPeScene buildMpmMetalCuttingPEScene(const MlsMpmMetalCuttingSolve
   out.vise_base = fs::make<fs::Mesh>(vise_geo, vise_mat);
   out.vise_base->position.set(0.0105, sim.billetBottomY() - 0.0010, 0.0);
   out.scene->add(out.vise_base);
+  addEngineeringFloorGrid(*out.scene, 0.011, sim.billetBottomY() - 0.0020, 0.0, 0.012, 12);
 
-  // Minimal analytical phantom cutting wedge silhouette (zero CNC machine frame)
-  auto wedge_geo = fs::boxGeometry(0.0046, 0.0075, 0.004);
-  auto wedge_mat = fs::phong({.color = fs::Color(0x58f0ffu), .shininess = 90.0, .name = "phantom_cutting_wedge"});
-  out.phantom_wedge = fs::make<fs::Mesh>(wedge_geo, wedge_mat);
-  constexpr double kDeg = 3.14159265358979323846 / 180.0;
-  out.phantom_wedge->rotation.z = -sim.config().rake_angle_deg * kDeg;
-  out.scene->add(out.phantom_wedge);
+  // Minimal translucent phantom cutting tool silhouette (ZERO CNC machine frame modeled!)
+  out.phantom_tool_group = fs::make<fs::Group>();
+  out.phantom_tool_group->name = "phantom_cutting_tool_group";
+  constexpr double kPi = 3.14159265358979323846;
+  constexpr double kDeg = kPi / 180.0;
+
+  auto hub_mat = fs::phong({
+      .color = fs::Color(0x58f0ffu),
+      .transparent = true,
+      .opacity = 0.42,
+      .shininess = 90.0,
+      .name = "phantom_tool_hub",
+  });
+  auto flute_mat = fs::phong({
+      .color = fs::Color(0xa6f6ffu),
+      .transparent = true,
+      .opacity = 0.72,
+      .shininess = 110.0,
+      .name = "phantom_flute_blade",
+  });
+
+  if (sim.config().tool_mode == CuttingToolMode::RotatingEndMill4Flute) {
+    const double r_outer = sim.config().tool_radius_m;
+    const double r_core = 0.48 * r_outer;
+    const double depth_z = 0.0052;
+    auto core_geo = fs::cylinderGeometry(r_core, r_core, depth_z, 20);
+    auto core_mesh = fs::make<fs::Mesh>(core_geo, hub_mat);
+    core_mesh->name = "phantom_endmill_core";
+    core_mesh->rotation.x = 0.5 * kPi;
+    out.phantom_tool_group->add(core_mesh);
+
+    const int n_flutes = std::max(2, sim.config().flute_count);
+    const double blade_len = std::max(0.0006, r_outer - 0.35 * r_outer);
+    const double blade_thick = std::max(0.00035, 0.22 * r_outer);
+    auto blade_geo = fs::boxGeometry(blade_len, blade_thick, depth_z * 1.04);
+    for (int f = 0; f < n_flutes; ++f) {
+      const double a = (static_cast<double>(f) / static_cast<double>(n_flutes)) * 2.0 * kPi;
+      const double r_mid = 0.35 * r_outer + 0.5 * blade_len;
+      auto blade = fs::make<fs::Mesh>(blade_geo, flute_mat);
+      blade->name = "phantom_flute_" + std::to_string(f);
+      blade->position.set(r_mid * std::cos(a), r_mid * std::sin(a), 0.0);
+      blade->rotation.z = a + 0.16;
+      out.phantom_tool_group->add(blade);
+    }
+  } else {
+    auto wedge_geo = fs::boxGeometry(0.0046, 0.0075, 0.0044);
+    auto wedge = fs::make<fs::Mesh>(wedge_geo, hub_mat);
+    wedge->name = "phantom_cutting_wedge";
+    wedge->rotation.z = -sim.config().rake_angle_deg * kDeg;
+    out.phantom_tool_group->add(wedge);
+  }
+  out.scene->add(out.phantom_tool_group);
 
   auto pts_geo = fs::make<fs::BufferGeometry>();
   auto pts_mat = fs::pointsMaterial({.vertexColors = true, .name = "mpm_cutting_chips"});
-  pts_mat->size = 6.0;
+  pts_mat->size = 7.0;
   pts_mat->sizeAttenuation = false;
   out.particle_cloud = fs::make<fs::Points>(pts_geo, pts_mat);
   out.scene->add(out.particle_cloud);
@@ -931,8 +1043,14 @@ void syncMpmMetalCuttingPEScene(MpmMetalCuttingPeScene& pe_scene, const MlsMpmMe
   pe_scene.particle_cloud->geometry->setAttribute("position", std::move(pos_attr));
   pe_scene.particle_cloud->geometry->setAttribute("color", std::move(col_attr));
 
-  if (pe_scene.phantom_wedge) {
-    pe_scene.phantom_wedge->position.set(sim.toolTipX() + 0.0028, sim.toolTipY() + 0.0036, 0.0);
+  if (pe_scene.phantom_tool_group) {
+    if (sim.config().tool_mode == CuttingToolMode::RotatingEndMill4Flute) {
+      pe_scene.phantom_tool_group->position.set(sim.toolCenterX(), sim.toolCenterY(), 0.0);
+      pe_scene.phantom_tool_group->rotation.z = sim.toolAngleRad();
+    } else {
+      pe_scene.phantom_tool_group->position.set(sim.toolTipX() + 0.0028, sim.toolTipY() + 0.0036, 0.0);
+      pe_scene.phantom_tool_group->rotation.z = 0.0;
+    }
   }
   if (pe_scene.scene) {
     pe_scene.scene->updateMatrixWorld(true);

@@ -3,6 +3,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 #include "core/invariants.h"
@@ -11,7 +12,13 @@
 
 namespace ms {
 
-/// Continuum material particle inside the 2D MLS-MPM orthogonal metal cutting simulation.
+/// Analytical phantom cutter kinematics mode (no machine frame modeled).
+enum class CuttingToolMode : std::uint8_t {
+  LinearWedge = 0,         // Orthogonal linear cutting wedge (continuous/serrated chip study)
+  RotatingEndMill4Flute = 1, // 4-flute rotating phantom end-mill (crescent chips & tangential sparks)
+};
+
+/// Continuum material particle inside the 2D MLS-MPM metal cutting simulation.
 struct MpmCuttingParticle {
   double x = 0.0, y = 0.0;
   double vx = 0.0, vy = 0.0;
@@ -29,35 +36,41 @@ struct MpmCuttingParticle {
 struct MpmMetalCuttingConfig {
   double domain_size_m = 0.024;       // 24 mm x 24 mm cutting zone
   int grid_n = 48;                    // Background Eulerian grid resolution (48 RT / 64 HP)
-  double depth_of_cut_m = 0.0018;     // Uncut chip thickness a_p [m] (1.8 mm)
-  double rake_angle_deg = 12.0;       // Phantom cutting wedge positive rake angle [deg]
+  double depth_of_cut_m = 0.0018;     // Uncut chip thickness / radial immersion a_e [m]
+  double rake_angle_deg = 12.0;       // Phantom cutting edge positive rake angle [deg]
   double clearance_angle_deg = 8.0;   // Tool flank clearance angle [deg]
+  double tool_radius_m = 0.0036;      // Phantom 4-flute end-mill outer radius [m]
+  int flute_count = 4;                // Number of cutting flutes on rotating end-mill
   double tool_friction_mu = 0.32;     // Coulomb rake-face friction coefficient [-]
-  double physical_cutting_speed_m_s = 2.5; // True cutting speed for JC rate & thermal model [m/s]
+  double physical_cutting_speed_m_s = 2.5; // True peripheral speed for JC rate & thermal model [m/s]
   double out_of_plane_width_m = 0.003;// Axial cutting width b [m] (3 mm) for force scaling
   double taylor_quinney_beta = 0.90;  // Plastic work -> adiabatic heat fraction
+  CuttingToolMode tool_mode = CuttingToolMode::LinearWedge;
   SimulationMode mode = SimulationMode::RealTime;
 };
 
 struct MpmMetalCuttingSummary {
   double tool_tip_x_m = 0.0;
   double tool_tip_y_m = 0.0;
+  double tool_angle_rad = 0.0;            // Instantaneous phantom end-mill spindle rotation [rad]
   double cut_distance_mm = 0.0;
   double measured_cutting_force_n = 0.0;  // Tangential cutting force from grid contact impulse [N]
   double measured_thrust_force_n = 0.0;   // Vertical thrust force from grid contact impulse [N]
   double peak_temperature_k = PhysicalInvariants::kDefaultAmbientK;
   double max_plastic_strain = 0.0;
   double chip_max_height_mm = 0.0;        // Highest lifted chip particle above original billet top [mm]
-  std::size_t chip_particles = 0;         // Particles lifted/sheared into the curled chip
+  double max_chip_speed_m_s = 0.0;        // Peak tangential ejection velocity of flying chips/sparks
+  std::size_t chip_particles = 0;         // Particles lifted/sheared into curled/crescent chips
   std::size_t shear_band_particles = 0;   // Particles undergoing adiabatic shear localization
+  std::size_t spark_particles = 0;        // Incandescent tangentially ejected sparks
   std::size_t particle_count = 0;
   int substeps_executed = 0;
 };
 
 /// 2D Continuum MLS-MPM (APIC + Hencky SVD J2 Johnson-Cook Thermal Softening + Frictional
-/// Phantom Wedge Contact) Metal Cutting & Serrated Chip Formation Solver.
-/// Physically shears, lifts, heats, curls, and segments continuum metal particles into
-/// continuous (`Al 6061-T6`) or adiabatically shear-banded serrated (`Ti-6Al-4V`) chips.
+/// Phantom Wedge or Rotating 4-Flute End-Mill Contact) Metal Cutting & Chip Formation Solver.
+/// Physically shears, lifts, heats, curls, and flings continuum metal particles into
+/// continuous (`Al 6061-T6`) or adiabatically shear-banded serrated/crescent (`Ti-6Al-4V`) chips.
 class MlsMpmMetalCuttingSolver {
  public:
   MlsMpmMetalCuttingSolver(
@@ -65,12 +78,12 @@ class MlsMpmMetalCuttingSolver {
       const JohnsonCookParams& jc,
       const MpmMetalCuttingConfig& cfg = {});
 
-  /// Resets the workpiece billet and phantom cutting wedge back to start-of-cut position.
+  /// Resets the workpiece billet and phantom cutting tool back to start-of-cut position.
   void reset();
 
-  /// Advances the cutting wedge across the metal billet by `distance_m` [m], returning
-  /// live impulse-measured cutting forces, chip curl height, peak shear-band temperature,
-  /// and sheared particle counts.
+  /// Advances the phantom cutter across the metal billet by `distance_m` [m] (rotating flutes
+  /// continuously in `RotatingEndMill4Flute` mode), returning live impulse-measured cutting forces,
+  /// chip curl height, peak shear-band temperature, and spark counts.
   MpmMetalCuttingSummary advanceCut(double distance_m);
 
   /// Packs up to `max_particles` particles into a flat float buffer
@@ -84,9 +97,12 @@ class MlsMpmMetalCuttingSolver {
   [[nodiscard]] double billetBottomY() const noexcept { return billet_bottom_y_; }
   [[nodiscard]] double toolTipX() const noexcept { return tool_tip_x_; }
   [[nodiscard]] double toolTipY() const noexcept { return tool_tip_y_; }
+  [[nodiscard]] double toolCenterX() const noexcept { return tool_tip_x_; }
+  [[nodiscard]] double toolCenterY() const noexcept { return tool_tip_y_ + cfg_.tool_radius_m; }
+  [[nodiscard]] double toolAngleRad() const noexcept { return tool_angle_rad_; }
 
  private:
-  void stepSingle(double dt, double tool_vx, double& out_imp_x, double& out_imp_y);
+  void stepSingle(double dt, double tool_vx, double tool_omega, double& out_imp_x, double& out_imp_y);
   [[nodiscard]] double computeStableDt() const noexcept;
   [[nodiscard]] MpmMetalCuttingSummary summarize(int substeps, double fc_n, double ft_n) const noexcept;
 
@@ -109,6 +125,7 @@ class MlsMpmMetalCuttingSolver {
   double tool_start_x_ = 0.0182;
   double tool_tip_x_ = 0.0182;
   double tool_tip_y_ = 0.0067;
+  double tool_angle_rad_ = 0.0;
 
   double last_fc_n_ = 0.0;
   double last_ft_n_ = 0.0;

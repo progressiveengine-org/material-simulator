@@ -349,7 +349,8 @@ MS_WASM_EXPORT int ms_mpm_cut_init(
     const char* material_id,
     double depth_mm,
     double rake_deg,
-    double speed_m_s) {
+    double speed_m_s,
+    int tool_mode) {
   if (material_id == nullptr) return 0;
   const auto* mat = ms::findSeedMaterial(material_id);
   const auto* jc = ms::findJohnsonCook(material_id);
@@ -358,11 +359,15 @@ MS_WASM_EXPORT int ms_mpm_cut_init(
   cfg.depth_of_cut_m = depth_mm * 1e-3;
   cfg.rake_angle_deg = rake_deg;
   cfg.physical_cutting_speed_m_s = speed_m_s;
+  cfg.tool_mode = (tool_mode == 1)
+      ? ms::CuttingToolMode::RotatingEndMill4Flute
+      : ms::CuttingToolMode::LinearWedge;
   cfg.mode = ms::SimulationMode::RealTime;
   g_mpm_cut = std::make_unique<ms::MlsMpmMetalCuttingSolver>(*mat, *jc, cfg);
   g_mpm_cut_sum = ms::MpmMetalCuttingSummary{};
   g_mpm_cut_sum.tool_tip_x_m = g_mpm_cut->toolTipX();
   g_mpm_cut_sum.tool_tip_y_m = g_mpm_cut->toolTipY();
+  g_mpm_cut_sum.tool_angle_rad = g_mpm_cut->toolAngleRad();
   g_mpm_cut_sum.particle_count = g_mpm_cut->particles().size();
   return static_cast<int>(g_mpm_cut->particles().size());
 }
@@ -383,6 +388,18 @@ MS_WASM_EXPORT double ms_mpm_cut_chip_height_mm() {
 
 MS_WASM_EXPORT double ms_mpm_cut_tool_x_mm() {
   return g_mpm_cut ? (g_mpm_cut->toolTipX() * 1000.0) : -1.0;
+}
+
+MS_WASM_EXPORT double ms_mpm_cut_tool_angle_rad() {
+  return g_mpm_cut ? g_mpm_cut->toolAngleRad() : 0.0;
+}
+
+MS_WASM_EXPORT double ms_mpm_cut_tool_radius_mm() {
+  return g_mpm_cut ? (g_mpm_cut->config().tool_radius_m * 1000.0) : 0.0;
+}
+
+MS_WASM_EXPORT double ms_mpm_cut_max_chip_speed_m_s() {
+  return g_mpm_cut ? g_mpm_cut_sum.max_chip_speed_m_s : 0.0;
 }
 
 MS_WASM_EXPORT int ms_mpm_cut_copy_particles(float* out_buf, int max_particles) {

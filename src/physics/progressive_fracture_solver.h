@@ -81,6 +81,9 @@ class MasonryWallSimulator {
   /// Updates external top surcharge pressure [Pa] live during simulation.
   void setTopSurchargePa(double pressure_pa) noexcept { cfg_.top_surcharge_pa = pressure_pa; }
 
+  /// Updates lateral seismic/wind acceleration [m/s^2] live during simulation.
+  void setLateralAccelMS2(double accel_m_s2) noexcept { cfg_.lateral_accel_m_s2 = accel_m_s2; }
+
   /// Advances mechanics and progressive fracture by `dt_s` seconds.
   MasonryStepSummary step(double dt_s);
 

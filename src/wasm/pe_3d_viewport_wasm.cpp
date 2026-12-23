@@ -51,112 +51,169 @@ struct Pe3DViewportApp {
 
   fs::Renderer renderer;
 
-  // Live physics solvers + bound Progressive Engine 3D scenes
+  // Live physics solvers + bound Progressive Engine 3D scenes + slider state
+  double masonry_top_load_mpa = 0.5;
+  double masonry_lateral_g = 0.0;
   std::unique_ptr<ms::MasonryWallSimulator> masonry_sim;
   ms::MasonryWallPeScene masonry_pe{};
 
+  std::string bal_proj_id = "120mm_apfsds_wha";
+  std::string bal_armor_id = "tank_chobham_era";
+  double bal_range_m = 1000.0;
+  double bal_obliq_deg = 30.0;
   ms::BallisticsPeScene ballistics_pe{};
 
   ms::GearPairSpec gear_spec{};
   ms::DrivetrainGearPeScene gear_pe{};
 
+  double crt_anode_kv = 25.0;
+  double crt_cathode_k = 1100.0;
+  double crt_by_mt = 4.0;
+  double crt_bx_mt = 0.0;
+  bool crt_auto_raster = true;
   ms::CrtTubePeScene crt_pe{};
 
+  std::string fem_mat_id = "concrete_c30_37";
+  double fem_span_m = 1.50;
+  double fem_thick_mm = 160.0;
+  double fem_load_kpa = 4.0;
   std::unique_ptr<ms::ContinuumFem2DSolver> fem_sim;
   ms::ContinuumFem2DPeScene fem_pe{};
 
+  double laser_power_w = 1600.0;
+  double laser_scan_mm_s = 18.0;
   std::unique_ptr<ms::CoupledThermomechanical2DSolver> laser_sim;
   ms::ThermomechanicalPeScene laser_pe{};
 
+  double mpm_impact_speed = 350.0;
   std::unique_ptr<ms::MlsMpm2DSolver> mpm_taylor_sim;
   ms::MpmParticlesPeScene mpm_taylor_pe{};
 
   std::unique_ptr<ms::MlsMpmMetalCuttingSolver> mpm_cut_sim;
   ms::MpmMetalCuttingPeScene mpm_cut_pe{};
   std::string cut_mat_id = "ti_6al_4v";
+  double cut_speed_m_s = 2.0;
+  double cut_depth_mm = 1.8;
+  int cut_tool_mode = 1;  // 1 = Rotating 4-Flute Phantom End-Mill, 0 = Linear Phantom Wedge
 
+  double rc_load_kpa = 28.0;
   ms::RcSlabPeScene rc_pe{};
 
-  void rebuildAllScenes() {
-    // 0. 3D Masonry Wall with 3D Raycaster brick knockout
+  static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
+    if (armor_id == "tank_rha_400") {
+      return {{"RHA 400mm", 0.40, 7850.0, 950.0e6, false, false, false, 0.0}};
+    }
+    if (armor_id == "apc_rha_45") {
+      return {{"RHA 45mm", 0.045, 7850.0, 950.0e6, false, false, false, 0.0}};
+    }
+    if (armor_id == "body_lvl4") {
+      return {
+          {"SiC Strike Plate", 0.010, 3160.0, 3900.0e6, true, false, false, 0.0},
+          {"UHMWPE Backer", 0.012, 970.0, 2600.0e6, false, false, false, 0.0},
+      };
+    }
+    if (armor_id == "body_soft") {
+      return {{"Aramid Kevlar", 0.014, 1440.0, 2900.0e6, false, false, false, 0.0}};
+    }
+    return {
+        {"ERA Tile", 0.05, 4200.0, 600.0e6, false, false, true, 0.65},
+        {"SiC Ceramic", 0.06, 3160.0, 3900.0e6, true, false, false, 0.0},
+        {"RHA Hull", 0.35, 7850.0, 950.0e6, false, false, false, 0.0},
+    };
+  }
+
+  void rebuildMasonry() {
     if (const auto* brick = ms::findSeedMaterial("clay_brick_common")) {
       ms::MasonryWallConfig cfg;
       cfg.cols = 8;
       cfg.rows = 7;
-      cfg.top_surcharge_pa = 4.0e6;
+      cfg.top_surcharge_pa = std::max(0.0, masonry_top_load_mpa) * 1.0e6;
+      cfg.lateral_accel_m_s2 = std::max(0.0, masonry_lateral_g);
       masonry_sim = std::make_unique<ms::MasonryWallSimulator>(*brick, cfg);
       masonry_sim->step(0.016);
       masonry_pe = ms::buildMasonryWallPEScene(*masonry_sim);
     }
+  }
 
-    // 1. 3D Sloped Multi-Layer Chobham/ERA Armor & Terminal Spall Cone
-    if (const auto* apfsds = ms::findSeedProjectile("120mm_apfsds_wha")) {
-      const std::vector<ms::ArmorLayerSpec> stack = {
-          {"ERA Tile", 0.05, 4200.0, 600.0e6, false, false, true, 0.65},
-          {"SiC Ceramic", 0.06, 3160.0, 3900.0e6, true, false, false, 0.0},
-          {"RHA Hull", 0.25, 7850.0, 950.0e6, false, false, false, 0.0},
-      };
-      const auto res = ms::evaluateTerminalImpact(*apfsds, stack, 1000.0, 30.0);
-      ballistics_pe = ms::buildBallisticsPEScene(*apfsds, stack, res, 30.0);
+  void rebuildBallistics() {
+    const auto* proj = ms::findSeedProjectile(bal_proj_id);
+    if (!proj) proj = ms::findSeedProjectile("120mm_apfsds_wha");
+    if (proj) {
+      const auto stack = armorPresetById(bal_armor_id);
+      const auto res = ms::evaluateTerminalImpact(*proj, stack, bal_range_m, bal_obliq_deg);
+      ballistics_pe = ms::buildBallisticsPEScene(*proj, stack, res, bal_obliq_deg);
     }
+  }
 
-    // 2. 3D Counter-Rotating Automotive Differential Gears & Blok Flash Zone
+  void rebuildDrivetrain() {
     if (const auto* steel = ms::findSeedMaterial("steel_4340_drivetrain")) {
       if (const auto* wf = ms::findArchardFatigue("steel_4340_drivetrain")) {
-        gear_spec = ms::GearPairSpec{};
-        gear_spec.input_torque_nm = 650.0;
-        gear_spec.input_rpm = 3000.0;
         const auto gres = ms::evaluateGearPairStressWear(*steel, *wf, gear_spec);
         gear_pe = ms::buildDrivetrainGearPEScene(gear_spec, gres, 0.0);
       }
     }
+  }
 
-    // 3. 3D Working CRT Television Deflection Yoke & Relativistic Electron Beam
-    {
-      ms::CrtTubeSpec tube;
-      const auto beam = ms::simulateCrtElectronBeam(tube, 0.002, 0.005, 96);
-      crt_pe = ms::buildCrtBeamPEScene(tube, beam);
-    }
+  void rebuildCrt(double bx_t, double by_t) {
+    ms::CrtTubeSpec tube;
+    tube.anode_voltage_v = std::clamp(crt_anode_kv, 5.0, 35.0) * 1000.0;
+    tube.cathode_temp_k = std::clamp(crt_cathode_k, 750.0, 1400.0);
+    const auto beam = ms::simulateCrtElectronBeam(tube, bx_t, by_t, 72);
+    crt_pe = ms::buildCrtBeamPEScene(tube, beam);
+  }
 
-    // 4. 3D Fracturing Continuum FEM Concrete Balcony Slab (Bažant-Griffith)
-    if (const auto* conc = ms::findSeedMaterial("concrete_c30_37")) {
+  void rebuildFem() {
+    const auto* mat = ms::findSeedMaterial(fem_mat_id);
+    if (!mat) mat = ms::findSeedMaterial("concrete_c30_37");
+    if (mat) {
       ms::ContinuumBeam2DConfig fcfg;
-      fcfg.length_m = 1.60;
-      fcfg.height_m = 0.16;
+      fcfg.length_m = std::clamp(fem_span_m, 0.4, 3.0);
+      fcfg.height_m = std::clamp(fem_thick_mm, 20.0, 320.0) * 1e-3;
       fcfg.nx = 14;
       fcfg.ny = 3;
-      fcfg.top_surface_pressure_pa = 28000.0;
+      fcfg.top_surface_pressure_pa = std::max(0.0, fem_load_kpa) * 1000.0;
       fcfg.enable_fracture = true;
-      fem_sim = std::make_unique<ms::ContinuumFem2DSolver>(*conc, fcfg);
+      fem_sim = std::make_unique<ms::ContinuumFem2DSolver>(*mat, fcfg);
       fem_sim->step(0.012);
       fem_pe = ms::buildContinuumFem2DPEScene(*fem_sim, 6.0);
     }
+  }
 
-    // 5. 3D Coupled 2D Rosenthal Laser Thermal Wake & Molten Keyhole
+  void rebuildLaser() {
     if (const auto* steel = ms::findSeedMaterial("steel_4340_drivetrain")) {
       ms::Thermomechanical2DConfig lcfg;
       lcfg.nx = 32;
       lcfg.ny = 20;
-      lcfg.source_power_w = 1600.0;
-      lcfg.scan_speed_x_m_s = 0.018;
+      lcfg.source_power_w = std::clamp(laser_power_w, 25.0, 3000.0);
+      lcfg.scan_speed_x_m_s = std::clamp(laser_scan_mm_s, 1.0, 90.0) * 1e-3;
       laser_sim = std::make_unique<ms::CoupledThermomechanical2DSolver>(*steel, lcfg);
       laser_sim->step(0.15);
       laser_pe = ms::buildThermomechanicalPEScene(*laser_sim);
     }
+  }
 
-    // 6. 3D MLS-MPM Taylor-Anvil Impact Cloud
+  void rebuildRcSlab() {
+    ms::RcSlabSpec rc;
+    rc.surface_load_pa = std::max(1.0, rc_load_kpa) * 1000.0;
+    const auto rres = ms::evaluateReinforcedConcreteSlab(rc);
+    rc_pe = ms::buildRcSlabPEScene(rc, rres);
+  }
+
+  void rebuildAllScenes() {
+    rebuildMasonry();
+    rebuildBallistics();
+    gear_spec = ms::GearPairSpec{};
+    gear_spec.input_torque_nm = 450.0;
+    gear_spec.input_rpm = 2500.0;
+    gear_spec.friction_coeff = 0.06;
+    gear_spec.module_m = 0.004;
+    rebuildDrivetrain();
+    rebuildCrt(crt_bx_mt * 1e-3, crt_by_mt * 1e-3);
+    rebuildFem();
+    rebuildLaser();
     rebuildMpmTaylor();
-
-    // 7. 3D MLS-MPM Continuum Metal Cutting & Serrated Chip Formation
-    rebuildMpmCutting(cut_mat_id);
-
-    // 8. 3D Reinforced Concrete Slab with Embedded B500B Rebar Cage
-    {
-      ms::RcSlabSpec rc;
-      rc.surface_load_pa = 28000.0;
-      const auto rres = ms::evaluateReinforcedConcreteSlab(rc);
-      rc_pe = ms::buildRcSlabPEScene(rc, rres);
-    }
+    rebuildMpmCutting();
+    rebuildRcSlab();
   }
 
   void rebuildMpmTaylor() {
@@ -165,15 +222,15 @@ struct Pe3DViewportApp {
       cfg.domain_size_m = 0.20;
       cfg.grid_n = 40;
       mpm_taylor_sim = std::make_unique<ms::MlsMpm2DSolver>(*al, cfg);
-      mpm_taylor_sim->addParticleBox(0.0875, 0.016, 0.025, 0.065, 6, 16, 0.0, -350.0);
+      const double spd = std::clamp(mpm_impact_speed, 80.0, 700.0);
+      mpm_taylor_sim->addParticleBox(0.0875, 0.016, 0.025, 0.065, 6, 16, 0.0, -spd);
       mpm_taylor_pe = ms::buildMpmParticlePEScene(*mpm_taylor_sim);
     }
   }
 
-  void rebuildMpmCutting(const std::string& mat_id) {
-    cut_mat_id = mat_id;
-    const auto* mat = ms::findSeedMaterial(mat_id);
-    const auto* jc = ms::findJohnsonCook(mat_id);
+  void rebuildMpmCutting() {
+    const auto* mat = ms::findSeedMaterial(cut_mat_id);
+    const auto* jc = ms::findJohnsonCook(cut_mat_id);
     if (!mat || !jc) {
       mat = ms::findSeedMaterial("ti_6al_4v");
       jc = ms::findJohnsonCook("ti_6al_4v");
@@ -181,8 +238,12 @@ struct Pe3DViewportApp {
     if (mat && jc) {
       ms::MpmMetalCuttingConfig cfg;
       cfg.grid_n = 48;
-      cfg.depth_of_cut_m = 0.0018;
+      cfg.depth_of_cut_m = std::clamp(cut_depth_mm, 0.8, 3.5) * 1e-3;
       cfg.rake_angle_deg = 12.0;
+      cfg.physical_cutting_speed_m_s = std::clamp(cut_speed_m_s, 0.5, 12.0);
+      cfg.tool_mode = (cut_tool_mode == 1)
+          ? ms::CuttingToolMode::RotatingEndMill4Flute
+          : ms::CuttingToolMode::LinearWedge;
       mpm_cut_sim = std::make_unique<ms::MlsMpmMetalCuttingSolver>(*mat, *jc, cfg);
       mpm_cut_pe = ms::buildMpmMetalCuttingPEScene(*mpm_cut_sim);
     }
@@ -203,7 +264,8 @@ struct Pe3DViewportApp {
 
   void stepAndRender(double dt_s) {
     if (!ready) return;
-    const double dt = std::clamp(dt_s, 0.001, 0.05);
+    const bool paused = (dt_s <= 0.0);
+    const double dt = paused ? 0.0 : std::clamp(dt_s, 0.001, 0.05);
     anim_time += dt;
 
     fs::Scene* sc = nullptr;
@@ -213,8 +275,10 @@ struct Pe3DViewportApp {
     switch (active_scene) {
       case 0:  // Masonry Collapse
         if (masonry_sim && masonry_pe.scene) {
-          masonry_sim->step(dt);
-          ms::syncMasonryWallPEScene(masonry_pe, *masonry_sim);
+          if (!paused) {
+            masonry_sim->step(dt);
+            ms::syncMasonryWallPEScene(masonry_pe, *masonry_sim);
+          }
           sc = masonry_pe.scene.get();
           cam = masonry_pe.camera.get();
           tx = 1.05; ty = 0.24; tz = 0.0; dist = 2.6;
@@ -229,7 +293,8 @@ struct Pe3DViewportApp {
         break;
       case 2:  // Drivetrain Differential Gears
         if (gear_pe.scene) {
-          ms::syncDrivetrainGearPEScene(gear_pe, gear_spec, anim_time * 3.0);
+          const double spin_rate = std::max(0.4, gear_spec.input_rpm / 800.0);
+          ms::syncDrivetrainGearPEScene(gear_pe, gear_spec, anim_time * spin_rate);
           sc = gear_pe.scene.get();
           cam = gear_pe.camera.get();
           tx = 0.06; ty = 0.0; tz = 0.0; dist = 0.42;
@@ -237,11 +302,11 @@ struct Pe3DViewportApp {
         break;
       case 3:  // Working CRT TV Beam
         if (crt_pe.scene) {
-          ms::CrtTubeSpec tube;
-          const double by = 0.0075 * std::sin(anim_time * 4.5);
-          const double bx = 0.0045 * std::cos(anim_time * 1.4);
-          const auto beam = ms::simulateCrtElectronBeam(tube, bx, by, 72);
-          crt_pe = ms::buildCrtBeamPEScene(tube, beam);
+          if (!paused || !crt_auto_raster) {
+            const double by = crt_auto_raster ? (0.0075 * std::sin(anim_time * 4.5)) : (crt_by_mt * 1e-3);
+            const double bx = crt_auto_raster ? (0.0045 * std::cos(anim_time * 1.4)) : (crt_bx_mt * 1e-3);
+            rebuildCrt(bx, by);
+          }
           static auto crt_cam = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.02, 10.0);
           sc = crt_pe.scene.get();
           cam = crt_cam.get();
@@ -250,17 +315,21 @@ struct Pe3DViewportApp {
         break;
       case 4:  // Continuum FEM Fracturing Slab
         if (fem_sim && fem_pe.scene) {
-          fem_sim->step(0.002);
-          ms::syncContinuumFem2DPEScene(fem_pe, *fem_sim, 6.0);
+          if (!paused) {
+            fem_sim->step(0.002);
+            ms::syncContinuumFem2DPEScene(fem_pe, *fem_sim, 6.0);
+          }
           sc = fem_pe.scene.get();
           cam = fem_pe.camera.get();
-          tx = 0.80; ty = 0.08; tz = 0.0; dist = 2.1;
+          tx = 0.5 * fem_span_m; ty = 0.08; tz = 0.0; dist = std::max(1.4, fem_span_m * 1.35);
         }
         break;
       case 5:  // Laser Thermal Wake
         if (laser_sim && laser_pe.scene) {
-          laser_sim->step(0.015);
-          ms::syncThermomechanicalPEScene(laser_pe, *laser_sim);
+          if (!paused) {
+            laser_sim->step(0.015);
+            ms::syncThermomechanicalPEScene(laser_pe, *laser_sim);
+          }
           sc = laser_pe.scene.get();
           cam = laser_pe.camera.get();
           tx = 0.03; ty = 0.02; tz = 0.0; dist = 0.08;
@@ -268,22 +337,26 @@ struct Pe3DViewportApp {
         break;
       case 6:  // MLS-MPM Taylor Impact
         if (mpm_taylor_sim && mpm_taylor_pe.scene) {
-          if (mpm_taylor_sim->timeS() > 0.00024) rebuildMpmTaylor();
-          mpm_taylor_sim->step(0.000012);
-          ms::syncMpmParticlePEScene(mpm_taylor_pe, *mpm_taylor_sim);
+          if (!paused) {
+            if (mpm_taylor_sim->timeS() > 0.00024) rebuildMpmTaylor();
+            mpm_taylor_sim->step(0.000012);
+            ms::syncMpmParticlePEScene(mpm_taylor_pe, *mpm_taylor_sim);
+          }
           sc = mpm_taylor_pe.scene.get();
           cam = mpm_taylor_pe.camera.get();
           tx = 0.10; ty = 0.055; tz = 0.0; dist = 0.22;
         }
         break;
-      case 7:  // MLS-MPM Continuum Metal Cutting & Chips
+      case 7:  // MLS-MPM Continuum Metal Cutting (4-Flute End-Mill / Linear Wedge)
         if (mpm_cut_sim && mpm_cut_pe.scene) {
-          if (mpm_cut_sim->toolTipX() <= 0.0065) mpm_cut_sim->reset();
-          mpm_cut_sim->advanceCut(0.00022);
-          ms::syncMpmMetalCuttingPEScene(mpm_cut_pe, *mpm_cut_sim);
+          if (!paused) {
+            if (mpm_cut_sim->toolTipX() <= 0.0065) mpm_cut_sim->reset();
+            mpm_cut_sim->advanceCut(0.00022);
+            ms::syncMpmMetalCuttingPEScene(mpm_cut_pe, *mpm_cut_sim);
+          }
           sc = mpm_cut_pe.scene.get();
           cam = mpm_cut_pe.camera.get();
-          tx = 0.0115; ty = 0.0070; tz = 0.0; dist = 0.024;
+          tx = 0.0115; ty = 0.0075; tz = 0.0; dist = 0.025;
         }
         break;
       case 8:  // Reinforced Concrete Rebar Slab
@@ -362,10 +435,98 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
   g_app.active_scene = std::clamp(scene_index, 0, 8);
 }
 
-PE3D_EXPORT void pe3d_set_cutting_material(const char* material_id) {
-  if (g_app.ready && material_id != nullptr) {
-    g_app.rebuildMpmCutting(material_id);
+PE3D_EXPORT void pe3d_set_masonry_params(double top_load_mpa, double lateral_g) {
+  g_app.masonry_top_load_mpa = std::max(0.0, top_load_mpa);
+  g_app.masonry_lateral_g = std::max(0.0, lateral_g);
+  if (g_app.ready && g_app.masonry_sim) {
+    g_app.masonry_sim->setTopSurchargePa(g_app.masonry_top_load_mpa * 1.0e6);
+    g_app.masonry_sim->setLateralAccelMS2(g_app.masonry_lateral_g);
   }
+}
+
+PE3D_EXPORT void pe3d_set_ballistics_params(
+    const char* proj_id,
+    const char* armor_id,
+    double range_m,
+    double obliquity_deg) {
+  if (proj_id != nullptr) g_app.bal_proj_id = proj_id;
+  if (armor_id != nullptr) g_app.bal_armor_id = armor_id;
+  g_app.bal_range_m = std::clamp(range_m, 10.0, 5000.0);
+  g_app.bal_obliq_deg = std::clamp(obliquity_deg, 0.0, 85.0);
+  if (g_app.ready) g_app.rebuildBallistics();
+}
+
+PE3D_EXPORT void pe3d_set_drivetrain_params(
+    double torque_nm,
+    double rpm,
+    double friction_mu,
+    double module_mm) {
+  g_app.gear_spec.input_torque_nm = std::clamp(torque_nm, 20.0, 5000.0);
+  g_app.gear_spec.input_rpm = std::clamp(rpm, 100.0, 10000.0);
+  g_app.gear_spec.friction_coeff = std::clamp(friction_mu, 0.01, 0.50);
+  g_app.gear_spec.module_m = std::clamp(module_mm, 1.5, 12.0) * 1e-3;
+  if (g_app.ready) g_app.rebuildDrivetrain();
+}
+
+PE3D_EXPORT void pe3d_set_crt_params(
+    double anode_kv,
+    double cathode_k,
+    double by_mt,
+    double bx_mt,
+    int auto_raster) {
+  g_app.crt_anode_kv = anode_kv;
+  g_app.crt_cathode_k = cathode_k;
+  g_app.crt_by_mt = by_mt;
+  g_app.crt_bx_mt = bx_mt;
+  g_app.crt_auto_raster = (auto_raster != 0);
+  if (g_app.ready && !g_app.crt_auto_raster) {
+    g_app.rebuildCrt(g_app.crt_bx_mt * 1e-3, g_app.crt_by_mt * 1e-3);
+  }
+}
+
+PE3D_EXPORT void pe3d_set_fem_params(
+    const char* material_id,
+    double span_m,
+    double thick_mm,
+    double load_kpa) {
+  if (material_id != nullptr) g_app.fem_mat_id = material_id;
+  g_app.fem_span_m = span_m;
+  g_app.fem_thick_mm = thick_mm;
+  g_app.fem_load_kpa = load_kpa;
+  if (g_app.ready) g_app.rebuildFem();
+}
+
+PE3D_EXPORT void pe3d_set_laser_params(double power_w, double scan_speed_mm_s) {
+  g_app.laser_power_w = power_w;
+  g_app.laser_scan_mm_s = scan_speed_mm_s;
+  if (g_app.ready) g_app.rebuildLaser();
+}
+
+PE3D_EXPORT void pe3d_set_mpm_taylor_params(double impact_speed_m_s) {
+  g_app.mpm_impact_speed = impact_speed_m_s;
+  if (g_app.ready) g_app.rebuildMpmTaylor();
+}
+
+PE3D_EXPORT void pe3d_set_rc_slab_params(double load_kpa) {
+  g_app.rc_load_kpa = load_kpa;
+  if (g_app.ready) g_app.rebuildRcSlab();
+}
+
+PE3D_EXPORT void pe3d_set_milling_params(
+    const char* material_id,
+    double speed_m_min,
+    double depth_mm,
+    int tool_mode) {
+  if (material_id != nullptr) g_app.cut_mat_id = material_id;
+  g_app.cut_speed_m_s = std::max(0.5, speed_m_min / 60.0);
+  g_app.cut_depth_mm = std::clamp(depth_mm, 0.8, 3.5);
+  g_app.cut_tool_mode = (tool_mode == 1) ? 1 : 0;
+  if (g_app.ready) g_app.rebuildMpmCutting();
+}
+
+PE3D_EXPORT void pe3d_set_cutting_material(const char* material_id) {
+  if (material_id != nullptr) g_app.cut_mat_id = material_id;
+  if (g_app.ready) g_app.rebuildMpmCutting();
 }
 
 PE3D_EXPORT void pe3d_orbit(double delta_yaw, double delta_pitch, double zoom_mul) {

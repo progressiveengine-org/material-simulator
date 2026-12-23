@@ -76,6 +76,7 @@
   "ui.status_rut_ok": "PAVEMENT RUTTING WITHIN SERVICE LIMIT",
   "ui.status_blast_high": "HIGH BLAST OVERPRESSURE / RC CRACKING",
   "ui.mill_submode": "Phase 6-8 Physics Module",
+  "ui.mill_tool": "Phantom Cutter Geometry",
   "ui.status_mill_serrated": "SAW-TOOTH SERRATED CHIPS & SPARKS",
   "ui.status_mill_cont": "CONTINUOUS DUCTILE CHIP FORMATION",
   "ui.status_mill_chatter": "REGENERATIVE CHATTER INSTABILITY",

@@ -90,6 +90,7 @@ using ::ms::JilesAthertonSpec;
 using ::ms::MaxwellFdtd2DSolver;
 using ::ms::MetalCuttingSpec;
 using ::ms::MetalMillingWorkpieceSolver;
+using ::ms::CuttingToolMode;
 using ::ms::MlsMpmMetalCuttingSolver;
 using ::ms::MpmMetalCuttingConfig;
 using ::ms::MolecularDynamicsLatticeSolver;

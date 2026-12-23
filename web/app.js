@@ -44,6 +44,7 @@
   let pe3dMod = null;
   let pe3dReady = false;
   let usePe3D = false;
+  let forceTelemetryRefresh = true;
 
   const TAB_TO_PE3D_SCENE = {
     masonry: 0,
@@ -58,11 +59,93 @@
     milling_em: 7,
   };
 
+  let pe3dDebounceTimer = 0;
+
   function syncPe3DScene() {
     if (!pe3dReady || !pe3dMod) return;
     let sc = TAB_TO_PE3D_SCENE[activeTab] ?? 0;
     if (activeTab === "mpm" && document.getElementById("inp-mpm-mode").value === "rc_blast") sc = 8;
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
+  }
+
+  function pushSlidersToPe3D(scope = "all", immediate = false) {
+    if (!pe3dReady || !pe3dMod) return;
+    const applyFast = () => {
+      if (scope === "all" || scope === "masonry") {
+        pe3dMod.ccall("pe3d_set_masonry_params", null, ["number", "number"], [
+          parseFloat(document.getElementById("inp-top-load").value),
+          parseFloat(document.getElementById("inp-lateral-g").value),
+        ]);
+      }
+      if (scope === "all" || scope === "ballistics") {
+        pe3dMod.ccall("pe3d_set_ballistics_params", null, ["string", "string", "number", "number"], [
+          document.getElementById("inp-proj").value,
+          document.getElementById("inp-armor").value,
+          parseFloat(document.getElementById("inp-range").value),
+          parseFloat(document.getElementById("inp-obliq").value),
+        ]);
+      }
+      if (scope === "all" || scope === "drivetrain") {
+        pe3dMod.ccall("pe3d_set_drivetrain_params", null, ["number", "number", "number", "number"], [
+          parseFloat(document.getElementById("inp-torque").value),
+          parseFloat(document.getElementById("inp-rpm").value),
+          parseFloat(document.getElementById("inp-fric").value),
+          parseFloat(document.getElementById("inp-mod").value),
+        ]);
+      }
+      if (scope === "all" || scope === "crt") {
+        pe3dMod.ccall("pe3d_set_crt_params", null, ["number", "number", "number", "number", "number"], [
+          parseFloat(document.getElementById("inp-crt-kv").value),
+          parseFloat(document.getElementById("inp-crt-temp").value),
+          parseFloat(document.getElementById("inp-crt-by").value),
+          parseFloat(document.getElementById("inp-crt-bx").value),
+          document.getElementById("inp-crt-raster").checked ? 1 : 0,
+        ]);
+      }
+    };
+
+    const applyHeavy = () => {
+      if (!pe3dReady || !pe3dMod) return;
+      if (scope === "all" || scope === "bending") {
+        pe3dMod.ccall("pe3d_set_fem_params", null, ["string", "number", "number", "number"], [
+          document.getElementById("inp-bend-mat").value,
+          parseFloat(document.getElementById("inp-span").value),
+          parseFloat(document.getElementById("inp-thick").value),
+          parseFloat(document.getElementById("inp-surf-load").value),
+        ]);
+      }
+      if (scope === "all" || scope === "multiphysics") {
+        pe3dMod.ccall("pe3d_set_laser_params", null, ["number", "number"], [
+          parseFloat(document.getElementById("inp-mp-p1").value),
+          parseFloat(document.getElementById("inp-mp-p2").value),
+        ]);
+      }
+      if (scope === "all" || scope === "mpm") {
+        const p1 = parseFloat(document.getElementById("inp-mpm-p1").value);
+        pe3dMod.ccall("pe3d_set_mpm_taylor_params", null, ["number"], [p1]);
+        pe3dMod.ccall("pe3d_set_rc_slab_params", null, ["number"], [Math.max(2, p1 * 0.08)]);
+      }
+      if (scope === "all" || scope === "milling_em") {
+        const p1 = parseFloat(document.getElementById("inp-mill-p1").value);
+        const p2 = parseFloat(document.getElementById("inp-mill-p2").value);
+        const apMm = Math.min(3.5, Math.max(0.8, p2 * 0.6));
+        const toolMode = document.getElementById("inp-mill-tool").value === "endmill4" ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_milling_params", null, ["string", "number", "number", "number"], [
+          document.getElementById("inp-mill-mat").value,
+          p1,
+          apMm,
+          toolMode,
+        ]);
+      }
+    };
+
+    applyFast();
+    const isHeavy = (scope === "all" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em");
+    if (isHeavy) {
+      if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
+      if (immediate) applyHeavy();
+      else pe3dDebounceTimer = setTimeout(applyHeavy, 80);
+    }
   }
 
   function initPe3DBridge() {
@@ -83,6 +166,7 @@
             statusBadge.textContent = `PE WebGL2: ${gpu.slice(0, 28)}`;
           }
           syncPe3DScene();
+          pushSlidersToPe3D("all", true);
         }
       } catch (_err) {
         pe3dMod = null;
@@ -1723,6 +1807,7 @@
   let wasmCutFc = 0;
   let wasmCutPeakT = AMBIENT_K;
   let wasmCutChipH = 0;
+  let wasmCutChipV = 0;
   let emPhase = 0;
   let mdPhase = 0;
 
@@ -1732,51 +1817,64 @@
     millToolU = 0.08;
     millChips = [];
     wasmCutReadyKey = "";
-    if (pe3dReady && pe3dMod) {
-      const matKey = document.getElementById("inp-mill-mat").value;
-      pe3dMod.ccall("pe3d_set_cutting_material", null, ["string"], [matKey]);
-    }
+    pushSlidersToPe3D("milling_em", true);
   }
 
   function renderMillingEmMultiscale() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const mode = document.getElementById("inp-mill-mode").value;
     const matKey = document.getElementById("inp-mill-mat").value;
+    const toolSel = document.getElementById("inp-mill-tool").value;
+    const toolMode = toolSel === "endmill4" ? 1 : 0;
     const p1 = parseFloat(document.getElementById("inp-mill-p1").value);
     const p2 = parseFloat(document.getElementById("inp-mill-p2").value);
 
     if (mode === "milling") {
-      // Live 2D Continuum MLS-MPM Metal Cutting & Serrated Chip Formation (direct C++26 WASM HEAPF32 particles!)
+      // Live 2D Continuum MLS-MPM Metal Cutting (4-Flute Rotating Phantom End-Mill / Linear Wedge via C++26 WASM HEAPF32!)
       const mat = MATERIALS[matKey] || MATERIALS.ti_6al_4v;
       const vMs = p1 / 60.0;
       const apMm = Math.min(3.5, Math.max(0.8, p2 * 0.6));
       if (wasmMod && typeof wasmMod._malloc === "function" && wasmMod.HEAPF32) {
-        const key = `${matKey}_${apMm.toFixed(2)}_${vMs.toFixed(2)}`;
+        const key = `${matKey}_${apMm.toFixed(2)}_${vMs.toFixed(2)}_${toolMode}`;
         if (wasmCutReadyKey !== key) {
-          wasmCutCount = wasmMod.ccall("ms_mpm_cut_init", "number", ["string", "number", "number", "number"], [matKey, apMm, 12.0, vMs]);
+          wasmCutCount = wasmMod.ccall(
+            "ms_mpm_cut_init",
+            "number",
+            ["string", "number", "number", "number", "number"],
+            [matKey, apMm, 12.0, vMs, toolMode]
+          );
           if (wasmCutPtr) wasmMod._free(wasmCutPtr);
           wasmCutPtr = wasmCutCount > 0 ? wasmMod._malloc(wasmCutCount * 5 * 4) : 0;
           wasmCutReadyKey = key;
           wasmCutFc = 0;
           wasmCutPeakT = AMBIENT_K;
           wasmCutChipH = 0;
+          wasmCutChipV = 0;
         }
         if (wasmCutCount > 0 && wasmCutPtr) {
           if (running) {
             const txMm = wasmMod.ccall("ms_mpm_cut_tool_x_mm", "number", [], []);
             if (txMm <= 6.0) {
-              wasmMod.ccall("ms_mpm_cut_init", "number", ["string", "number", "number", "number"], [matKey, apMm, 12.0, vMs]);
+              wasmMod.ccall(
+                "ms_mpm_cut_init",
+                "number",
+                ["string", "number", "number", "number", "number"],
+                [matKey, apMm, 12.0, vMs, toolMode]
+              );
             }
             wasmCutFc = wasmMod.ccall("ms_mpm_cut_step", "number", ["number"], [0.16]);
             wasmCutPeakT = wasmMod.ccall("ms_mpm_cut_peak_temp_k", "number", [], []);
             wasmCutChipH = wasmMod.ccall("ms_mpm_cut_chip_height_mm", "number", [], []);
+            wasmCutChipV = wasmMod.ccall("ms_mpm_cut_max_chip_speed_m_s", "number", [], []);
           }
           const nCopied = wasmMod.ccall("ms_mpm_cut_copy_particles", "number", ["number", "number"], [wasmCutPtr, wasmCutCount]);
           const tipXMm = wasmMod.ccall("ms_mpm_cut_tool_x_mm", "number", [], []);
+          const toolAngle = wasmMod.ccall("ms_mpm_cut_tool_angle_rad", "number", [], []);
+          const toolRadMm = wasmMod.ccall("ms_mpm_cut_tool_radius_mm", "number", [], []) || 3.6;
           const base = wasmCutPtr >> 2;
           const heap = wasmMod.HEAPF32;
 
-          // Map physical 24 mm x 16 mm cutting zone directly to canvas
+          // Map physical 24 mm x 17 mm cutting zone directly to canvas
           const toX = (xm) => 55 + (xm / 0.024) * 790;
           const toY = (ym) => 505 - (ym / 0.017) * 440;
 
@@ -1804,32 +1902,75 @@
             ctx.beginPath(); ctx.arc(px, py, 4.4, 0, Math.PI * 2); ctx.fill();
           }
 
-          // Minimal semi-transparent phantom cutting wedge silhouette (ZERO machine frame!)
+          // Minimal semi-transparent phantom cutter silhouette (ZERO CNC machine frame!)
           const tipX = toX(tipXMm * 1e-3);
-          const tipY = toY(0.0085 - apMm * 1e-3);
+          const tipYm = 0.0085 - apMm * 1e-3;
           ctx.save();
-          ctx.fillStyle = "rgba(88, 240, 255, 0.16)";
-          ctx.strokeStyle = "rgba(88, 240, 255, 0.90)";
-          ctx.lineWidth = 2.0;
-          ctx.setLineDash([6, 4]);
-          ctx.beginPath();
-          ctx.moveTo(tipX, tipY);
-          ctx.lineTo(tipX + 36, tipY - 175);
-          ctx.lineTo(tipX + 160, tipY - 175);
-          ctx.lineTo(tipX + 160, tipY - 22);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
+          if (toolMode === 1) {
+            // Rotating 4-Flute Phantom End-Mill sweeping crescent chips & gullets
+            const rM = toolRadMm * 1e-3;
+            const cxPx = tipX;
+            const cyPx = toY(tipYm + rM);
+            const rPxX = (rM / 0.024) * 790;
+            const rPxY = (rM / 0.017) * 440;
+            const rPx = 0.5 * (rPxX + rPxY);
+            const rCore = 0.48 * rPx;
+
+            // Outer swept envelope dashed circle
+            ctx.strokeStyle = "rgba(88, 240, 255, 0.35)";
+            ctx.lineWidth = 1.4;
+            ctx.setLineDash([5, 4]);
+            ctx.beginPath(); ctx.arc(cxPx, cyPx, rPx, 0, Math.PI * 2); ctx.stroke();
+
+            // Rotating 4-flute geometry (note canvas Y is inverted -> negate toolAngle!)
+            ctx.translate(cxPx, cyPx);
+            ctx.rotate(-toolAngle);
+            ctx.setLineDash([]);
+            ctx.fillStyle = "rgba(88, 240, 255, 0.18)";
+            ctx.strokeStyle = "rgba(130, 246, 255, 0.92)";
+            ctx.lineWidth = 2.0;
+
+            const nFlutes = 4;
+            const toothArc = 0.44 * ((Math.PI * 2) / nFlutes);
+            for (let f = 0; f < nFlutes; f++) {
+              const a0 = f * ((Math.PI * 2) / nFlutes);
+              const a1 = a0 + toothArc;
+              ctx.beginPath();
+              ctx.arc(0, 0, rPx, -a1, -a0);
+              ctx.arc(0, 0, rCore, -a0, -a1, true);
+              ctx.closePath();
+              ctx.fill();
+              ctx.stroke();
+            }
+            // Inner translucent core hub
+            ctx.fillStyle = "rgba(88, 240, 255, 0.25)";
+            ctx.beginPath(); ctx.arc(0, 0, rCore, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          } else {
+            const tipY = toY(tipYm);
+            ctx.fillStyle = "rgba(88, 240, 255, 0.16)";
+            ctx.strokeStyle = "rgba(88, 240, 255, 0.90)";
+            ctx.lineWidth = 2.0;
+            ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            ctx.moveTo(tipX, tipY);
+            ctx.lineTo(tipX + 36, tipY - 175);
+            ctx.lineTo(tipX + 160, tipY - 175);
+            ctx.lineTo(tipX + 160, tipY - 22);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
           ctx.restore();
 
           ctx.fillStyle = "#8b949e"; ctx.font = "12px monospace";
-          ctx.fillText(`Live C++26 WASM 2D MLS-MPM Metal Cutting (${nCopied} particles, ${mat.name}, a_p=${apMm.toFixed(1)} mm — Phantom Wedge Only)`, 55, 42);
+          const toolTag = toolMode === 1 ? "4-Flute Rotating Phantom End-Mill" : "Linear Phantom Wedge";
+          ctx.fillText(`Live C++26 WASM 2D MLS-MPM (${nCopied} particles, ${mat.name}, a_p=${apMm.toFixed(1)} mm — ${toolTag})`, 55, 42);
 
           const serrated = matKey === "ti_6al_4v" || wasmCutPeakT > 700;
           updateTelemetry([
             ["MPM Force F_c (N)", wasmCutFc.toFixed(0)],
             ["Shear Temp (K)", `${wasmCutPeakT.toFixed(0)} K`],
-            ["Chip Curl Height", `${wasmCutChipH.toFixed(2)} mm`],
+            ["Chip Curl / Vel", `${wasmCutChipH.toFixed(1)} mm / ${wasmCutChipV.toFixed(0)} m/s`],
             ["Live MPM Particles", `${nCopied}`],
           ], serrated ? "warn" : "safe",
           serrated ? t("ui.status_mill_serrated", "SAW-TOOTH SERRATED CHIPS & SPARKS") : t("ui.status_mill_cont", "CONTINUOUS DUCTILE CHIP FORMATION"));
@@ -2167,6 +2308,8 @@
       document.getElementById("panel-milling-em").classList.toggle("hidden", activeTab !== "milling_em");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       syncPe3DScene();
+      pushSlidersToPe3D(activeTab, true);
+      forceTelemetryRefresh = true;
     });
   });
 
@@ -2179,7 +2322,11 @@
     peCanvas.classList.toggle("hidden", !is3d);
     document.getElementById("pe3d-hint").classList.toggle("hidden", !is3d);
     document.getElementById("canvas-hint").classList.toggle("hidden", is3d || activeTab !== "masonry");
-    if (is3d) syncPe3DScene();
+    if (is3d) {
+      syncPe3DScene();
+      pushSlidersToPe3D(activeTab, true);
+    }
+    forceTelemetryRefresh = true;
   }
   document.getElementById("btn-view-2d").addEventListener("click", () => setViewportMode(false));
   document.getElementById("btn-view-3d").addEventListener("click", () => setViewportMode(true));
@@ -2235,49 +2382,63 @@
     mpmAnim = 0;
     resetMillingWorkpiece();
     resetThermalPlate();
-    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_reset", null, [], []);
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_reset", null, [], []);
+      pushSlidersToPe3D("all", true);
+    }
+    forceTelemetryRefresh = true;
   });
   document.getElementById("locale-select").addEventListener("change", (e) => loadLocale(e.target.value));
   document.getElementById("inp-press-mat").addEventListener("change", resetPress);
 
-  const bindVal = (id, outId, digits) => {
+  const bindVal = (id, outId, digits, peScope = null) => {
     const inp = document.getElementById(id);
     const out = document.getElementById(outId);
-    inp.addEventListener("input", () => { out.textContent = parseFloat(inp.value).toFixed(digits); });
+    inp.addEventListener("input", () => {
+      out.textContent = parseFloat(inp.value).toFixed(digits);
+      if (peScope) pushSlidersToPe3D(peScope);
+      forceTelemetryRefresh = true;
+    });
   };
-  bindVal("inp-top-load", "val-top-load", 1);
-  bindVal("inp-lateral-g", "val-lateral-g", 1);
+  bindVal("inp-top-load", "val-top-load", 1, "masonry");
+  bindVal("inp-lateral-g", "val-lateral-g", 1, "masonry");
   bindVal("inp-tonnage", "val-tonnage", 0);
   bindVal("inp-speed", "val-speed", 0);
-  bindVal("inp-span", "val-span", 2);
-  bindVal("inp-thick", "val-thick", 0);
-  bindVal("inp-surf-load", "val-surf-load", 1);
-  bindVal("inp-range", "val-range", 0);
-  bindVal("inp-obliq", "val-obliq", 0);
-  bindVal("inp-torque", "val-torque", 0);
-  bindVal("inp-rpm", "val-rpm", 0);
-  bindVal("inp-fric", "val-fric", 2);
-  bindVal("inp-mod", "val-mod", 1);
-  bindVal("inp-crt-kv", "val-crt-kv", 1);
-  bindVal("inp-crt-temp", "val-crt-temp", 0);
-  bindVal("inp-crt-by", "val-crt-by", 1);
-  bindVal("inp-crt-bx", "val-crt-bx", 1);
+  bindVal("inp-span", "val-span", 2, "bending");
+  bindVal("inp-thick", "val-thick", 0, "bending");
+  bindVal("inp-surf-load", "val-surf-load", 1, "bending");
+  bindVal("inp-range", "val-range", 0, "ballistics");
+  bindVal("inp-obliq", "val-obliq", 0, "ballistics");
+  bindVal("inp-torque", "val-torque", 0, "drivetrain");
+  bindVal("inp-rpm", "val-rpm", 0, "drivetrain");
+  bindVal("inp-fric", "val-fric", 2, "drivetrain");
+  bindVal("inp-mod", "val-mod", 1, "drivetrain");
+  bindVal("inp-crt-kv", "val-crt-kv", 1, "crt");
+  bindVal("inp-crt-temp", "val-crt-temp", 0, "crt");
+  bindVal("inp-crt-by", "val-crt-by", 1, "crt");
+  bindVal("inp-crt-bx", "val-crt-bx", 1, "crt");
   bindVal("inp-hpdc-p", "val-hpdc-p", 0);
   bindVal("inp-hpdc-tpour", "val-hpdc-tpour", 0);
   bindVal("inp-hpdc-tmold", "val-hpdc-tmold", 0);
   bindVal("inp-hpdc-wall", "val-hpdc-wall", 1);
-  bindVal("inp-mp-p1", "val-mp-p1", 0);
-  bindVal("inp-mp-p2", "val-mp-p2", 0);
+  bindVal("inp-mp-p1", "val-mp-p1", 0, "multiphysics");
+  bindVal("inp-mp-p2", "val-mp-p2", 0, "multiphysics");
   bindVal("inp-mp-p3", "val-mp-p3", 0);
-  bindVal("inp-mpm-p1", "val-mpm-p1", 0);
+  bindVal("inp-mpm-p1", "val-mpm-p1", 0, "mpm");
   bindVal("inp-mpm-p2", "val-mpm-p2", 0);
   bindVal("inp-mpm-p3", "val-mpm-p3", 0);
-  bindVal("inp-mill-p1", "val-mill-p1", 0);
-  bindVal("inp-mill-p2", "val-mill-p2", 1);
-  document.getElementById("inp-mp-mode").addEventListener("change", resetThermalPlate);
-  document.getElementById("inp-mpm-mode").addEventListener("change", () => { mpmAnim = 0; syncPe3DScene(); });
-  document.getElementById("inp-mill-mode").addEventListener("change", resetMillingWorkpiece);
-  document.getElementById("inp-mill-mat").addEventListener("change", resetMillingWorkpiece);
+  bindVal("inp-mill-p1", "val-mill-p1", 0, "milling_em");
+  bindVal("inp-mill-p2", "val-mill-p2", 1, "milling_em");
+
+  document.getElementById("inp-bend-mat").addEventListener("change", () => { pushSlidersToPe3D("bending", true); forceTelemetryRefresh = true; });
+  document.getElementById("inp-proj").addEventListener("change", () => { pushSlidersToPe3D("ballistics", true); forceTelemetryRefresh = true; });
+  document.getElementById("inp-armor").addEventListener("change", () => { pushSlidersToPe3D("ballistics", true); forceTelemetryRefresh = true; });
+  document.getElementById("inp-crt-raster").addEventListener("change", () => { pushSlidersToPe3D("crt", true); forceTelemetryRefresh = true; });
+  document.getElementById("inp-mp-mode").addEventListener("change", () => { resetThermalPlate(); pushSlidersToPe3D("multiphysics", true); forceTelemetryRefresh = true; });
+  document.getElementById("inp-mpm-mode").addEventListener("change", () => { mpmAnim = 0; syncPe3DScene(); pushSlidersToPe3D("mpm", true); forceTelemetryRefresh = true; });
+  document.getElementById("inp-mill-mode").addEventListener("change", () => { resetMillingWorkpiece(); forceTelemetryRefresh = true; });
+  document.getElementById("inp-mill-mat").addEventListener("change", () => { resetMillingWorkpiece(); forceTelemetryRefresh = true; });
+  document.getElementById("inp-mill-tool").addEventListener("change", () => { resetMillingWorkpiece(); forceTelemetryRefresh = true; });
 
   // Detect browser locale automatically
   const langs = navigator.languages || [navigator.language || "en"];
@@ -2289,7 +2450,23 @@
   resetMasonry();
   resetPress();
 
+  let frameTick = 0;
+
+  function renderActiveTab2D() {
+    if (activeTab === "masonry") renderMasonry();
+    else if (activeTab === "press") renderPress();
+    else if (activeTab === "bending") renderBending();
+    else if (activeTab === "ballistics") renderBallistics();
+    else if (activeTab === "drivetrain") renderDrivetrain();
+    else if (activeTab === "crt") renderCrt();
+    else if (activeTab === "hpdc") renderHpdc();
+    else if (activeTab === "multiphysics") renderMultiphysics();
+    else if (activeTab === "mpm") renderMpmContinuum();
+    else renderMillingEmMultiscale();
+  }
+
   function tick() {
+    frameTick++;
     if (usePe3D && pe3dReady && pe3dMod) {
       pe3dMod.ccall("pe3d_tick", null, ["number"], [running ? 0.016 : 0.0]);
     }
@@ -2297,17 +2474,9 @@
       if (activeTab === "masonry") stepMasonry(0.016);
       else if (activeTab === "press") stepPress(0.016);
     }
-    if (!usePe3D) {
-      if (activeTab === "masonry") renderMasonry();
-      else if (activeTab === "press") renderPress();
-      else if (activeTab === "bending") renderBending();
-      else if (activeTab === "ballistics") renderBallistics();
-      else if (activeTab === "drivetrain") renderDrivetrain();
-      else if (activeTab === "crt") renderCrt();
-      else if (activeTab === "hpdc") renderHpdc();
-      else if (activeTab === "multiphysics") renderMultiphysics();
-      else if (activeTab === "mpm") renderMpmContinuum();
-      else renderMillingEmMultiscale();
+    if (!usePe3D || forceTelemetryRefresh || (frameTick % 10 === 0)) {
+      forceTelemetryRefresh = false;
+      renderActiveTab2D();
     }
     requestAnimationFrame(tick);
   }
