@@ -63,7 +63,8 @@ if(MS_TESTS)
       constitutive_models_test
       progressive_fracture_test
       ballistics_drivetrain_test
-      crt_hpdc_pe_scene_test)
+      crt_hpdc_pe_scene_test
+      pe_offscreen_render_and_registry_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE ms_core)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

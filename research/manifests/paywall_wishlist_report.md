@@ -33,7 +33,7 @@ items below require institutional access, authorized preprints, or individual pu
 | `P1` | M13, M09 | 2022 | textbook | Atkins' Physical Chemistry (12th Edition) | Peter Atkins; Julio de Paula; James Keeler | Oxford University Press (978-0-19-884781-6) | Thermochemistry, phase equilibria, electrochemistry, corrosion kinetics, and reaction dynamics. |
 | `P2` | M01, M16 | 2016 | textbook | Materials Selection in Mechanical Design (5th Edition) | Michael F. Ashby | Butterworth-Heinemann (978-0-08-100599-6) | Cross-family material property charts (Ashby plots) spanning metals, ceramics, polymers, elastomers, foams, woods, and composites. |
 
-## 2. Harvested Closed-Access Journal Articles (23 total, Top 120 by Citations)
+## 2. Harvested Closed-Access Journal Articles (25 total, Top 120 by Citations)
 
 | Priority | Domains | Year | Citations | Title | Authors | Venue | DOI / Link |
 |---|---|---:|---:|---|---|---|---|
@@ -86,7 +86,7 @@ items below require institutional access, authorized preprints, or individual pu
 | `P1` | M09 | 2003 | 0 | Lunar and Planetary Science XXXIV | Lunar and Planetary Institute | Conference Proceedings | https://ntrs.nasa.gov/citations/20030110578 |
 > **Abstract (ntrs:20030110578)**: The 34th Lunar and Planetary Science Conference was held March 17-21, 2003. Topics included planetary exploration, crater research on Mars, Earth, Moon, and other planets or satellites, imaging techniques and image analysis, age determination, albedo studies, petrographic studies, isotope composition studies, instrument design, sampling methods, landform analysis, asteroids, impact analysis, impact melts, and related research.
 
-| `P1` | M09 | 2001 | 0 | Lunar and Planetary Science XXXII |  | Conference Proceedings | https://ntrs.nasa.gov/citations/20010044353 |
+| `P1` | M09, M11 | 2001 | 0 | Lunar and Planetary Science XXXII |  | Conference Proceedings | https://ntrs.nasa.gov/citations/20010044353 |
 > **Abstract (ntrs:20010044353)**: This CD-ROM publication contains the extended abstracts that were accepted for presentation at the 32nd Lunar and Planetary Science Conference held at Houston, TX, March 12-16, 2001. The papers are presented in PDF format and are indexed by author, keyword, meteorite, program and samples for quick reference.
 
 | `P1` | M09, M15 | 2001 | 0 | Eleventh Annual V. M. Goldschmidt Conference |  | Conference Proceedings | https://ntrs.nasa.gov/citations/20010052985 |
@@ -97,4 +97,10 @@ items below require institutional access, authorized preprints, or individual pu
 
 | `P1` | M03 | 1993 | 0 | 34th AIAA/ASME/ASCE/AHS/ASC Structures, Structural Dynamics, and Materials Conference, and AIAA/ASME Adaptive Structures Forum, La Jolla, CA, Apr. 19-22, 1993, Technical Papers. Pts. 1-6 | American Institute of Aeronautics and Astronautics | Conference Proceedings | https://ntrs.nasa.gov/citations/19930049879 |
 > **Abstract (ntrs:19930049879)**: Topics addressed include the prediction of helicopter component loads using neural networks, spacecraft on-orbit coupled loads analysis, hypersonic flutter of a curved shallow panel with aerodynamic heating, thermal-acoustic fatigue of ceramic matrix composite materials, transition elements based on transfinite interpolation, damage progression in stiffened composite panels, a direct treatment of min-max dynamic response optimization problems, an
+
+| `P2` | M11 | 2002 | 0 | Lunar and Planetary Science XXXIII |  | Conference Proceedings | https://ntrs.nasa.gov/citations/20020045549 |
+> **Abstract (ntrs:20020045549)**: This CD-ROM publication contains the extended abstracts that were accepted for presentation at the 33rd Lunar and Planetary Science Conference held in Houston, TX, March 11-15, 2002. The papers are presented in PDF format and are indexed by author, keyword, meteorite, program and samples for quick reference.
+
+| `P2` | M14 | 1970 | 0 | American Society for Metals, International Conference on the Strength of Metals and Alloys, 2nd, Pacific Grove, Calif., August 30-September 4, 1970, Proceedings. Volumes 1, 2 and 3 |  | Conference Proceedings | https://ntrs.nasa.gov/citations/19710040804 |
+> **Abstract (ntrs:19710040804)**: Strength of metals and alloys - Conference, Pacific Grove, California, August-September 1970
 

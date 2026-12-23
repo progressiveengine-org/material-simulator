@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "materials/material_registry.h"
 
+#include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
@@ -227,6 +229,130 @@ const ElementSpec* MaterialRegistry::findElementByZ(int atomic_number) const noe
 const DftElasticRecord* MaterialRegistry::findDftCompound(std::string_view formula) const noexcept {
   const auto it = dft_by_formula_.find(std::string(formula));
   return (it != dft_by_formula_.end()) ? &dft_records_[it->second] : nullptr;
+}
+
+namespace {
+
+bool containsCaseInsensitive(std::string_view haystack, std::string_view needle) {
+  if (needle.empty()) return true;
+  if (needle.size() > haystack.size()) return false;
+  for (std::size_t i = 0; i + needle.size() <= haystack.size(); ++i) {
+    bool match = true;
+    for (std::size_t j = 0; j < needle.size(); ++j) {
+      const unsigned char a = static_cast<unsigned char>(haystack[i + j]);
+      const unsigned char b = static_cast<unsigned char>(needle[j]);
+      if (std::tolower(a) != std::tolower(b)) {
+        match = false;
+        break;
+      }
+    }
+    if (match) return true;
+  }
+  return false;
+}
+
+}  // namespace
+
+bool MaterialRegistry::loadCuratedLiteratureCatalog(
+    const std::filesystem::path& catalog_json_path) {
+  literature_records_.clear();
+  lit_by_domain_.clear();
+  literature_si_count_ = 0;
+
+  std::string raw;
+  if (!readTextFile(catalog_json_path, raw)) {
+    return false;
+  }
+
+  const auto objs = extractObjectArrayBodies(raw, "records");
+  literature_records_.reserve(objs.size());
+
+  for (const auto& obj : objs) {
+    const auto dom = extractStringField(obj, "domain_id");
+    const auto mat = extractStringField(obj, "material_name");
+    const auto param = extractStringField(obj, "parameter_name");
+    if (!dom || !mat || !param) continue;
+
+    CuratedLiteratureRecord rec{};
+    rec.source_wave = extractStringField(obj, "source_wave").value_or("");
+    rec.domain_id = *dom;
+    rec.paper_id = extractStringField(obj, "paper_id").value_or("");
+    rec.material_name = *mat;
+    rec.material_class = extractStringField(obj, "material_class").value_or("");
+    rec.constitutive_model = extractStringField(obj, "constitutive_model").value_or("");
+    rec.parameter_name = *param;
+    rec.numeric_value = extractNumberField(obj, "numeric_value").value_or(0.0);
+    rec.unit = extractStringField(obj, "unit").value_or("");
+    rec.si_value = extractNumberField(obj, "si_value");
+    rec.si_unit = extractStringField(obj, "si_unit").value_or("");
+    rec.conditions = extractStringField(obj, "conditions").value_or("");
+    rec.verbatim_quote = extractStringField(obj, "verbatim_quote").value_or("");
+
+    if (rec.si_value.has_value() && std::isfinite(*rec.si_value)) {
+      ++literature_si_count_;
+    }
+
+    const std::size_t idx = literature_records_.size();
+    lit_by_domain_[rec.domain_id].push_back(idx);
+    literature_records_.push_back(std::move(rec));
+  }
+
+  return !literature_records_.empty();
+}
+
+std::vector<const CuratedLiteratureRecord*> MaterialRegistry::queryLiteratureByDomain(
+    std::string_view domain_id) const {
+  std::vector<const CuratedLiteratureRecord*> out;
+  const auto it = lit_by_domain_.find(std::string(domain_id));
+  if (it == lit_by_domain_.end()) return out;
+  out.reserve(it->second.size());
+  for (const std::size_t idx : it->second) {
+    out.push_back(&literature_records_[idx]);
+  }
+  return out;
+}
+
+std::vector<const CuratedLiteratureRecord*> MaterialRegistry::queryLiterature(
+    std::string_view material_substr,
+    std::string_view param_substr) const {
+  std::vector<const CuratedLiteratureRecord*> out;
+  for (const auto& rec : literature_records_) {
+    const bool mat_ok = material_substr.empty() ||
+                        containsCaseInsensitive(rec.material_name, material_substr) ||
+                        containsCaseInsensitive(rec.material_class, material_substr) ||
+                        containsCaseInsensitive(rec.constitutive_model, material_substr);
+    if (!mat_ok) continue;
+    if (!param_substr.empty() && !containsCaseInsensitive(rec.parameter_name, param_substr)) {
+      continue;
+    }
+    out.push_back(&rec);
+  }
+  return out;
+}
+
+std::optional<LiteratureSiSummary> MaterialRegistry::summarizeLiteratureSi(
+    std::string_view material_substr,
+    std::string_view param_substr,
+    std::string_view expected_si_unit) const {
+  std::vector<double> vals;
+  std::string unit_found;
+  for (const auto* rec : queryLiterature(material_substr, param_substr)) {
+    if (!rec->si_value.has_value() || !std::isfinite(*rec->si_value)) continue;
+    if (!expected_si_unit.empty() && rec->si_unit != expected_si_unit) continue;
+    vals.push_back(*rec->si_value);
+    if (unit_found.empty()) unit_found = rec->si_unit;
+  }
+  if (vals.empty()) return std::nullopt;
+  std::sort(vals.begin(), vals.end());
+  const std::size_t n = vals.size();
+  const double median = (n % 2 == 1) ? vals[n / 2] : 0.5 * (vals[n / 2 - 1] + vals[n / 2]);
+  return LiteratureSiSummary{
+      .sample_count = n,
+      .min_si = vals.front(),
+      .median_si = median,
+      .max_si = vals.back(),
+      .si_unit = expected_si_unit.empty() ? unit_found : std::string(expected_si_unit),
+  };
 }
 
 }  // namespace ms

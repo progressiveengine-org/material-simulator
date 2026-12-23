@@ -201,6 +201,217 @@ CrtTubePeScene buildCrtBeamPEScene(const CrtTubeSpec& tube, const CrtBeamResult&
   return out;
 }
 
+BallisticsPeScene buildBallisticsPEScene(
+    const ProjectileSpec& proj,
+    const std::vector<ArmorLayerSpec>& stack,
+    const TerminalBallisticsResult& result,
+    double obliquity_deg) {
+  BallisticsPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_ballistics_scene";
+  out.scene->background = fs::Color(0x0b1018);
+
+  out.scene->add(fs::hemisphereLight(fs::Color(0xdbe8ff), fs::Color(0x202830), 0.75));
+  auto key = fs::directionalLight(fs::Color(0xffffff), 1.15);
+  key->position.set(1.2, 2.0, 2.5);
+  out.scene->add(key);
+
+  // Sloped multi-layer armor stack rotated by obliquity_deg around Z
+  out.armor_stack_group = fs::make<fs::Group>();
+  out.armor_stack_group->name = "armor_stack_group";
+  constexpr double kPi = 3.14159265358979323846;
+  out.armor_stack_group->rotation.z = obliquity_deg * (kPi / 180.0);
+
+  double total_thick = 0.0;
+  for (const auto& ly : stack) total_thick += std::max(0.005, ly.thickness_m);
+  double x_cursor = -0.5 * total_thick;
+  const double plate_h = 0.65;
+  const double plate_d = 0.65;
+
+  for (std::size_t i = 0; i < stack.size(); ++i) {
+    const auto& ly = stack[i];
+    const double t = std::max(0.005, ly.thickness_m);
+    std::uint32_t hex = 0x4e5d6cu;  // RHA steel default
+    if (ly.is_era) hex = 0x9e6a03u;
+    else if (ly.is_ceramic) hex = 0x388bfdu;
+    else if (ly.is_air_gap) hex = 0x1b222cu;
+    else if (ly.density_kg_m3 < 2000.0) hex = 0x2ea043u;
+
+    auto geo = fs::boxGeometry(t * 0.96, plate_h, plate_d);
+    auto mat = fs::lambert({.color = fs::Color(hex), .name = std::string(ly.name)});
+    auto mesh = fs::make<fs::Mesh>(geo, mat);
+    mesh->name = "armor_layer_" + std::to_string(i);
+    mesh->position.set(x_cursor + 0.5 * t, 0.0, 0.0);
+    mesh->userData["thickness_m"] = ly.thickness_m;
+    mesh->userData["density_kg_m3"] = ly.density_kg_m3;
+    out.armor_stack_group->add(mesh);
+    x_cursor += t;
+  }
+  out.scene->add(out.armor_stack_group);
+
+  // Incoming projectile rod/shell aligned along +X axis
+  const double vis_r = std::max(0.012, 0.5 * proj.caliber_m);
+  const double vis_l = std::max(0.06, proj.length_m);
+  auto proj_geo = fs::cylinderGeometry(vis_r * 0.65, vis_r, vis_l, 16);
+  auto proj_mat = fs::phong({.color = fs::Color(0xf0883e), .shininess = 70.0, .name = "projectile"});
+  out.projectile_mesh = fs::make<fs::Mesh>(proj_geo, proj_mat);
+  out.projectile_mesh->name = "projectile_mesh";
+  out.projectile_mesh->rotation.z = -0.5 * kPi;
+  out.projectile_mesh->position.set(-0.5 * total_thick - 0.5 * vis_l - 0.08, 0.0, 0.0);
+  out.projectile_mesh->userData["impact_velocity_m_s"] = result.impact_velocity_m_s;
+  out.projectile_mesh->userData["penetration_rha_mm"] = result.estimated_penetration_rha_m * 1000.0;
+  out.scene->add(out.projectile_mesh);
+
+  // 3D terminal fragment / spall cone / ricochet rays
+  std::vector<float> ray_coords;
+  const double impact_x = -0.5 * total_thick;
+  const double exit_x = 0.5 * total_thick;
+  if (result.ricocheted) {
+    const double rad = obliquity_deg * (kPi / 180.0);
+    ray_coords = {
+        static_cast<float>(impact_x), 0.0f, 0.0f,
+        static_cast<float>(impact_x + 0.55 * std::cos(-2.0 * rad)),
+        static_cast<float>(0.45 * std::abs(std::sin(rad)) + 0.15),
+        0.0f,
+    };
+  } else if (result.perforated) {
+    const int n_rays = 16;
+    ray_coords.reserve(static_cast<std::size_t>(n_rays) * 6);
+    const double cone_half = 0.28;
+    for (int k = 0; k < n_rays; ++k) {
+      const double phi = (static_cast<double>(k) / static_cast<double>(n_rays)) * 2.0 * kPi;
+      const double r_spread = cone_half * (0.45 + 0.55 * static_cast<double>((k % 3) + 1) / 3.0);
+      const double len = 0.55;
+      ray_coords.push_back(static_cast<float>(exit_x));
+      ray_coords.push_back(0.0f);
+      ray_coords.push_back(0.0f);
+      ray_coords.push_back(static_cast<float>(exit_x + len));
+      ray_coords.push_back(static_cast<float>(len * std::tan(r_spread) * std::cos(phi)));
+      ray_coords.push_back(static_cast<float>(len * std::tan(r_spread) * std::sin(phi)));
+    }
+  } else {
+    // Stopped / ceramic dwell ejecta cone backward
+    const int n_rays = 10;
+    ray_coords.reserve(static_cast<std::size_t>(n_rays) * 6);
+    for (int k = 0; k < n_rays; ++k) {
+      const double phi = (static_cast<double>(k) / static_cast<double>(n_rays)) * 2.0 * kPi;
+      const double len = 0.24;
+      ray_coords.push_back(static_cast<float>(impact_x));
+      ray_coords.push_back(0.0f);
+      ray_coords.push_back(0.0f);
+      ray_coords.push_back(static_cast<float>(impact_x - len));
+      ray_coords.push_back(static_cast<float>(0.14 * std::cos(phi)));
+      ray_coords.push_back(static_cast<float>(0.14 * std::sin(phi)));
+    }
+  }
+
+  auto rays_geo = fs::make<fs::BufferGeometry>();
+  rays_geo->setAttribute("position", fs::attr(std::move(ray_coords), 3));
+  const std::uint32_t ray_hex = result.perforated ? 0xff7b72u : (result.ricocheted ? 0xe3b341u : 0x79c0ffu);
+  out.fragment_rays = fs::make<fs::LineSegments>(rays_geo, fs::lineBasic({.color = fs::Color(ray_hex)}));
+  out.fragment_rays->name = "terminal_fragment_rays";
+  out.scene->add(out.fragment_rays);
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.05, 50.0);
+  out.camera->position.set(0.10, 0.32, 1.85);
+  out.camera->lookAt(0.05, 0.0, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  out.scene->updateMatrixWorld(true);
+  return out;
+}
+
+DrivetrainGearPeScene buildDrivetrainGearPEScene(
+    const GearPairSpec& gear,
+    const GearStressWearResult& res,
+    double pinion_angle_rad) {
+  DrivetrainGearPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_drivetrain_scene";
+  out.scene->background = fs::Color(0x0c1118);
+
+  out.scene->add(fs::hemisphereLight(fs::Color(0xe6f0ff), fs::Color(0x1f2630), 0.75));
+  auto sun = fs::directionalLight(fs::Color(0xffffff), 1.2);
+  sun->position.set(0.5, 0.8, 1.0);
+  out.scene->add(sun);
+
+  constexpr double kPi = 3.14159265358979323846;
+  const double cos_beta = std::cos(gear.helix_angle_deg * kPi / 180.0);
+  const double m_t = gear.module_m / std::max(0.5, cos_beta);
+  const double r1 = 0.5 * m_t * static_cast<double>(std::max(6, gear.teeth_pinion));
+  const double r2 = 0.5 * m_t * static_cast<double>(std::max(6, gear.teeth_gear));
+  const double face_w = std::max(0.01, gear.face_width_m);
+
+  auto buildGearWheel = [&](int teeth, double pitch_r, std::uint32_t hex, const std::string& label) {
+    auto grp = fs::make<fs::Group>();
+    grp->name = label;
+    auto body_geo = fs::cylinderGeometry(pitch_r * 0.90, pitch_r * 0.90, face_w, 28);
+    auto body_mat = fs::phong({.color = fs::Color(hex), .shininess = 55.0});
+    auto body = fs::make<fs::Mesh>(body_geo, body_mat);
+    body->rotation.x = 0.5 * kPi;
+    grp->add(body);
+
+    const int n_teeth = std::clamp(teeth, 6, 80);
+    auto tooth_geo = fs::boxGeometry(1.7 * gear.module_m, 1.3 * gear.module_m, face_w * 0.96);
+    for (int i = 0; i < n_teeth; ++i) {
+      const double a = (static_cast<double>(i) / static_cast<double>(n_teeth)) * 2.0 * kPi;
+      auto tooth = fs::make<fs::Mesh>(tooth_geo, body_mat);
+      tooth->position.set(pitch_r * std::cos(a), pitch_r * std::sin(a), 0.0);
+      tooth->rotation.z = a;
+      grp->add(tooth);
+    }
+    return grp;
+  };
+
+  const std::uint32_t pinion_hex = res.root_fracture_risk ? 0xc93c37u : 0x586675u;
+  out.pinion_group = buildGearWheel(gear.teeth_pinion, r1, pinion_hex, "pinion_gear");
+  out.pinion_group->position.set(-r1, 0.0, 0.0);
+  out.scene->add(out.pinion_group);
+
+  out.wheel_group = buildGearWheel(gear.teeth_gear, r2, 0x3b4654u, "driven_ring_gear");
+  out.wheel_group->position.set(r2, 0.0, 0.0);
+  out.scene->add(out.wheel_group);
+
+  // Glowing Hertzian contact & Blok flash-temperature indicator sphere at pitch point (0, 0, 0)
+  const std::uint32_t flash_hex = res.scuffing_risk ? 0xff453au : (res.blok_flash_temp_rise_k > 60.0 ? 0xf0883eu : 0x3fb950u);
+  auto flash_geo = fs::sphereGeometry(std::max(0.008, 2.2 * gear.module_m), 16, 12);
+  auto flash_mat = fs::basic({.color = fs::Color(flash_hex), .name = "hertz_flash_zone"});
+  out.contact_flash_mesh = fs::make<fs::Mesh>(flash_geo, flash_mat);
+  out.contact_flash_mesh->name = "hertz_flash_zone";
+  out.contact_flash_mesh->position.set(0.0, 0.0, 0.5 * face_w + 0.004);
+  out.contact_flash_mesh->userData["hertz_pressure_mpa"] = res.hertz_contact_pressure_pa * 1e-6;
+  out.contact_flash_mesh->userData["peak_temp_k"] = res.peak_contact_temp_k;
+  out.scene->add(out.contact_flash_mesh);
+
+  const double span = (r1 + r2) * 2.2;
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.01, 20.0);
+  out.camera->position.set(0.5 * (r2 - r1), 0.04, std::max(0.28, span * 1.35));
+  out.camera->lookAt(0.5 * (r2 - r1), 0.0, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncDrivetrainGearPEScene(out, gear, pinion_angle_rad);
+  return out;
+}
+
+void syncDrivetrainGearPEScene(
+    DrivetrainGearPeScene& pe_scene,
+    const GearPairSpec& gear,
+    double pinion_angle_rad) {
+  const double ratio = static_cast<double>(std::max(1, gear.teeth_pinion)) /
+                       static_cast<double>(std::max(1, gear.teeth_gear));
+  if (pe_scene.pinion_group) {
+    pe_scene.pinion_group->rotation.z = pinion_angle_rad;
+  }
+  if (pe_scene.wheel_group) {
+    pe_scene.wheel_group->rotation.z = -pinion_angle_rad * ratio;
+  }
+  if (pe_scene.scene) {
+    pe_scene.scene->updateMatrixWorld(true);
+  }
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

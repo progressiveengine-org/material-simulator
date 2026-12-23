@@ -1,0 +1,125 @@
+{
+  "schema_version": "1.0.0",
+  "wave": "wave08_fibers_plasma_chem_cpfem_benchmarks",
+  "description": "Wave 8 balancing the five lowest-count domains to 75-100+ verified records each: M09 (paper, cellulose, fibers, ropes, aramid/Kevlar, composites), M11 (compressible gas, shock/detonation, plasma, FSI), M13 (corrosion, oxidation, electrochemistry, combustion, Sn-Ag-Cu solder wetting), M14 (CPFEM crystal plasticity, dislocation dynamics, EAM/MEAM/ReaxFF MD), and M16 (experimental benchmarks, SHPB Hopkinson bar, ballistic V50, NIST/AFLOW).",
+  "domains": [
+    {
+      "id": "M09",
+      "key": "paper_cellulose_fibers_ropes_aramid_composites",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"paper\" AND (all:\"tensile\" OR all:\"crease\" OR all:\"tear\" OR all:\"moisture\") AND all:\"cellulose\"",
+          "all:\"Kevlar\" OR all:\"aramid\" OR all:\"UHMWPE\" AND (all:\"tensile\" OR all:\"impact\" OR all:\"yarn\")",
+          "all:\"Cosserat\" AND (all:\"rod\" OR all:\"rope\" OR all:\"cable\" OR all:\"fiber\") AND all:\"bending\""
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"cellulose\" AND \"paper\" AND \"tensile strength\" AND \"humidity\"",
+          "\"aramid\" AND \"UHMWPE\" AND \"tensile modulus\" AND \"ballistic\""
+        ],
+        "osti": [
+          "Kevlar aramid fiber tensile modulus ballistic impact",
+          "cellulose paper mechanical properties moisture stiffness"
+        ],
+        "ntrs": [
+          "aramid Kevlar composite rope fiber tensile modulus"
+        ]
+      }
+    },
+    {
+      "id": "M11",
+      "key": "compressible_gas_detonation_plasma_fsi",
+      "tier": 2,
+      "queries": {
+        "arxiv": [
+          "all:\"JWL\" OR all:\"detonation\" AND (all:\"equation of state\" OR all:\"blast\" OR all:\"shock\")",
+          "all:\"fluid-structure interaction\" AND (all:\"elastic\" OR all:\"fracture\" OR all:\"impact\") AND all:\"pressure\"",
+          "all:\"plasma\" AND (all:\"conductivity\" OR all:\"breakdown\" OR all:\"arc\") AND all:\"temperature\""
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"shock wave\" AND \"blast\" AND \"overpressure\" AND \"equation of state\"",
+          "\"dielectric breakdown\" AND \"arc\" AND \"plasma\" AND \"voltage\""
+        ],
+        "osti": [
+          "JWL equation of state detonation velocity pressure explosive",
+          "compressible fluid structure interaction shock impact"
+        ],
+        "ntrs": [
+          "compressible flow shock wave plasma thermal conductivity"
+        ]
+      }
+    },
+    {
+      "id": "M13",
+      "key": "corrosion_oxidation_combustion_solder_metallurgy",
+      "tier": 2,
+      "queries": {
+        "arxiv": [
+          "all:\"Sn-Ag-Cu\" OR all:\"SAC305\" AND (all:\"solder\" OR all:\"creep\" OR all:\"melting\" OR all:\"wetting\")",
+          "all:\"corrosion\" AND (all:\"pitting\" OR all:\"stress corrosion cracking\" OR all:\"oxidation\") AND all:\"steel\""
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"SAC305\" AND \"solder\" AND \"intermetallic\" AND \"creep\"",
+          "\"stress corrosion cracking\" AND \"steel\" AND \"fracture toughness\"",
+          "\"parabolic oxidation\" AND \"activation energy\" AND \"alloy\""
+        ],
+        "osti": [
+          "stress corrosion cracking steel crack growth rate",
+          "lead free solder SAC305 creep constitutive parameters"
+        ],
+        "ntrs": [
+          "oxidation kinetics superalloy thermal barrier coating"
+        ]
+      }
+    },
+    {
+      "id": "M14",
+      "key": "cpfem_crystal_plasticity_dislocations_md_reaxff",
+      "tier": 2,
+      "queries": {
+        "arxiv": [
+          "all:\"crystal plasticity\" AND (all:\"CPFEM\" OR all:\"CRSS\" OR all:\"slip system\") AND (all:\"steel\" OR all:\"aluminum\" OR all:\"copper\")",
+          "all:\"ReaxFF\" OR all:\"EAM\" AND (all:\"molecular dynamics\" AND (all:\"fracture\" OR all:\"dislocation\" OR all:\"elastic\"))"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"crystal plasticity\" AND \"CPFEM\" AND \"critical resolved shear stress\"",
+          "\"molecular dynamics\" AND \"EAM\" AND \"dislocation\" AND \"yield\""
+        ],
+        "osti": [
+          "crystal plasticity finite element critical resolved shear stress steel aluminum",
+          "molecular dynamics EAM ReaxFF fracture energy dislocation"
+        ],
+        "ntrs": [
+          "crystal plasticity fatigue nickel superalloy grain"
+        ]
+      }
+    },
+    {
+      "id": "M16",
+      "key": "experimental_benchmarks_shpb_v50_validation",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"Split Hopkinson\" OR all:\"Kolsky bar\" AND (all:\"strain rate\" AND (all:\"steel\" OR all:\"aluminum\" OR all:\"concrete\"))",
+          "all:\"ballistic limit\" AND (all:\"V50\" OR all:\"residual velocity\") AND (all:\"aluminum\" OR all:\"steel\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"Split Hopkinson\" AND \"Johnson-Cook\" AND \"strain rate\"",
+          "\"ballistic limit\" AND \"Recht-Ipson\" AND \"steel\""
+        ],
+        "osti": [
+          "Split Hopkinson pressure bar Johnson-Cook validation benchmark",
+          "ballistic limit V50 experimental dataset armor plate"
+        ],
+        "ntrs": [
+          "ballistic impact V50 aluminum alloy validation dataset"
+        ]
+      }
+    }
+  ]
+}

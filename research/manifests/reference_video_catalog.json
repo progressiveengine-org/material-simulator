@@ -1,15 +1,15 @@
 {
-  "schema_version": "1.0.0",
-  "description": "Structured catalog of real-world experimental and high-speed video validation regimes (including public engineering tests and high-speed YouTube categories) for cross-checking Material Simulator fracture, ballistics, collapse, and hydraulic-press physics.",
+  "schema_version": "1.1.0",
+  "description": "Structured catalog of real-world experimental and high-speed video validation regimes (including verified public engineering tests and ultra-high-speed YouTube footage) for cross-checking Material Simulator fracture, ballistics, collapse, hydraulic-press, machining, and CRT physics.",
   "policy": {
-    "no_copyright_redistribution": "Never download or redistribute third-party videos in public Git. Store only structured observational metadata, public URLs, timestamps, material/geometry conditions, and measurable physical phenomena.",
-    "validation_protocol": "Each entry maps an observable real-world physical regime to quantitative simulator outputs (crack velocity, spall cone angle, fragment count, deflection curve, collapse sequence, spark shower kinematics)."
+    "no_copyright_redistribution": "Never download or redistribute third-party videos in public Git. Store only structured observational metadata, public URLs, author/title attribution, material/geometry conditions, and measurable physical phenomena.",
+    "validation_protocol": "Each entry maps an observable real-world physical regime to quantitative simulator outputs (crack velocity, spall cone angle, fragment count, deflection curve, collapse sequence, adiabatic heating, phosphor scanline kinematics)."
   },
   "reference_regimes": [
     {
       "id": "VID-BALLISTICS-01",
       "domain_id": "M05",
-      "category": "High-Speed Armor Penetration & Spallation (RHA / Sloped Steel / Ceramic SAPI)",
+      "category": "High-Speed Armor Penetration & Spallation (RHA / MIL-46100 Steel / Body Armor)",
       "observable_physics": [
         "petaling vs plugging vs adiabatic shear band failure mode transition with velocity",
         "oblique ricochet critical angle vs nose ogive and L/D ratio",
@@ -17,80 +17,163 @@
         "behind-armor spall cone angle, fragment velocity distribution, and pyrophoric spark streaks"
       ],
       "target_benchmarks": ["BENCH-M05-01", "BENCH-M05-02"],
-      "search_keywords": [
-        "high speed slow motion armor piercing RHA steel penetration spallation",
-        "ceramic body armor level IV slow motion 100000 fps",
-        "APFSDS sloped steel penetration slow motion schlieren"
-      ],
-      "curated_links": []
+      "curated_links": [
+        {
+          "title": "Slow Motion Showdown!: 3/8\" MIL-46100 Steel Armor Destroyed!!! Aimed Research",
+          "author": "Buffman - R.A.N.G.E.",
+          "url": "https://www.youtube.com/watch?v=6g2S8vHafo4",
+          "focus": "MIL-A-46100 high-hardness armor steel perforation, plugging, and behind-armor spall shower"
+        },
+        {
+          "title": "Steel Body Armor VS Armor Piercing Ammo",
+          "author": "ARFCOM News",
+          "url": "https://www.youtube.com/watch?v=wM_vkgBVQ0c",
+          "focus": "Hardened steel body armor vs AP core penetration and spall fragmentation"
+        },
+        {
+          "title": "Filming Bullets at 20,000,000 FPS! - Ballistic High-Speed",
+          "author": "Ballistic High-Speed",
+          "url": "https://www.youtube.com/watch?v=IM4zZchluX0",
+          "focus": "Ultra-high-speed shockwave, supersonic Mach cone, and projectile impact kinematics"
+        }
+      ]
     },
     {
       "id": "VID-PRESS-01",
       "domain_id": "M10",
-      "category": "Multi-Hundred-Ton Hydraulic Press Crushing (Hardened Steel, Glass, Brick, Wood, Paper)",
+      "category": "Multi-Hundred-Ton Hydraulic Press Crushing (Hardened Steel, Thermal Adiabatic Heating, Brick, Concrete)",
       "observable_physics": [
         "hardened 52100 bearing ball explosive brittle shatter vs mild steel ductile barreling",
-        "Prince Rupert's drop extreme compressive surface stress resistance and supersonic tail-snap disintegration",
+        "Taylor-Quinney adiabatic plastic work heating imaged via calibrated thermal camera",
         "brick/concrete diagonal shear cone formation and sudden spalling collapse",
-        "stacked paper ream lateral Poisson expansion and explosive delamination pop",
         "thin-walled steel tube elastic-plastic Euler buckling and concertina folding"
       ],
       "target_benchmarks": ["BENCH-M10-02", "BENCH-M07-01"],
-      "search_keywords": [
-        "hydraulic press 500 ton hardened steel bearing ball slow motion",
-        "hydraulic press concrete cylinder brick crushing compression test",
-        "hydraulic press stacked paper explosive failure slow motion"
-      ],
-      "curated_links": []
+      "curated_links": [
+        {
+          "title": "Crushing ball bearings with hydraulic press",
+          "author": "Hydraulic Press Channel",
+          "url": "https://www.youtube.com/watch?v=oXaSK2hOAVE",
+          "focus": "Hardened bearing steel brittle explosion vs ductile compression limit"
+        },
+        {
+          "title": "Crushing steel objects with hydraulic press THERMAL CAMERA EDITION!",
+          "author": "Hydraulic Press Channel",
+          "url": "https://www.youtube.com/watch?v=ZseVAaGlTbk",
+          "focus": "Infrared thermal imaging of Taylor-Quinney plastic shear heating during steel compression"
+        },
+        {
+          "title": "How Strong are Bricks? Hydraulic Press Test!",
+          "author": "Hydraulic Press Channel",
+          "url": "https://www.youtube.com/watch?v=2Spj8_ED0TA",
+          "focus": "Fired clay brick uniaxial compressive crushing and brittle shear cone failure"
+        },
+        {
+          "title": "How Strong Is Concrete? Hydraulic Press Test!",
+          "author": "Hydraulic Press Channel",
+          "url": "https://www.youtube.com/watch?v=qNej42HAuXk",
+          "focus": "Concrete specimen compressive load-to-failure and aggregate fracture modes"
+        }
+      ]
     },
     {
       "id": "VID-GLASS-01",
       "domain_id": "M07",
-      "category": "Dynamic Crack Branching in Annealed, Tempered & Laminated Glass",
+      "category": "Dynamic Crack Branching in Annealed & Tempered Glass (343k-800k FPS)",
       "observable_physics": [
-        "terminal crack speed (~1500 m/s) in soda-lime glass captured at 100k-1M fps",
+        "terminal crack speed (~1500 m/s) in soda-lime glass captured at 343k-800k fps",
         "tempered glass catastrophic dicing front driven by internal residual tension",
-        "PVB laminated windshield spiderweb retention and energy absorption"
+        "ceramic point-contact indentation triggering runaway crack network"
       ],
       "target_benchmarks": ["BENCH-M07-01"],
-      "search_keywords": [
-        "tempered glass crack propagation 1000000 fps slow motion",
-        "Prince Rupert drop slow motion crack speed"
-      ],
-      "curated_links": []
+      "curated_links": [
+        {
+          "title": "How fast does glass crack? - The Slow Mo Guys",
+          "author": "The Slow Mo Guys",
+          "url": "https://www.youtube.com/watch?v=GIMVge5TYz4",
+          "focus": "Quantitative high-speed measurement of Rayleigh-bounded crack propagation speed in glass"
+        },
+        {
+          "title": "Glass Explosion at 343,000FPS! - The Slow Mo Guys",
+          "author": "The Slow Mo Guys",
+          "url": "https://www.youtube.com/watch?v=xbuvcQrAOSk",
+          "focus": "Dynamic brittle fracture wave propagation and branching at 343,000 fps"
+        },
+        {
+          "title": "Spark Plug vs Car Window at 800,000FPS! - The Slow Mo Guys",
+          "author": "The Slow Mo Guys",
+          "url": "https://www.youtube.com/watch?v=EE7ug2okU-E",
+          "focus": "Tempered automotive glass dicing cascade initiated by alumina ceramic fragment at 800,000 fps"
+        }
+      ]
     },
     {
       "id": "VID-ARCH-01",
       "domain_id": "M04",
-      "category": "Masonry / Reinforced Concrete Shake-Table & Progressive Collapse Tests",
+      "category": "Masonry & Brick Structure Shake-Table Progressive Collapse Tests",
       "observable_physics": [
         "mortar head-joint/bed-joint step cracking before brick crushing",
-        "reinforced concrete column rebar buckling and stirrup rupture under cyclic load",
-        "pancake progressive collapse timing and debris pile repose angle"
+        "out-of-plane wall rocking, bond rupture, and sequential progressive structural collapse",
+        "falling debris kinematics and rubble pile angle of repose"
       ],
       "target_benchmarks": ["BENCH-M04-01", "BENCH-M04-02"],
-      "search_keywords": [
-        "unreinforced brick masonry wall shake table collapse test",
-        "reinforced concrete frame progressive collapse laboratory test"
-      ],
-      "curated_links": []
+      "curated_links": [
+        {
+          "title": "Shaking table test on a brick structure",
+          "author": "ISISE.HMS",
+          "url": "https://www.youtube.com/watch?v=pWGZDJgiVps",
+          "focus": "Laboratory shake-table seismic cracking and progressive failure of brick masonry structure"
+        },
+        {
+          "title": "Shaking Table Test: Collapse Test of Unconfined Masonry Wall",
+          "author": "TDMRC Media",
+          "url": "https://www.youtube.com/watch?v=ixXYLq_r8zc",
+          "focus": "Full mortar-joint debonding and progressive collapse of unreinforced masonry wall"
+        }
+      ]
     },
     {
       "id": "VID-MACHINING-01",
       "domain_id": "M10",
-      "category": "High-Speed CNC Milling, Laser Cutting, Die Casting & Soldering",
+      "category": "High-Speed 5-Axis CNC Milling & Chip Formation",
       "observable_physics": [
-        "continuous vs serrated/segmented chip curl and glowing spark ejection in steel/titanium milling",
-        "laser cutting molten dross kerf ejection and keyhole plasma plume",
-        "solder fillet capillary wetting on copper pads and rosin flux boiling"
+        "continuous vs serrated/segmented chip curl and glowing spark ejection in metal milling",
+        "primary shear zone plastic strain localization and tool-chip friction contact"
       ],
       "target_benchmarks": ["BENCH-M10-01", "BENCH-M10-04"],
-      "search_keywords": [
-        "high speed slow motion metal cutting chip formation milling steel titanium",
-        "high speed camera fiber laser cutting steel kerf melt pool",
-        "high pressure die casting transparent mold filling visualization"
+      "curated_links": [
+        {
+          "title": "SUPER Slow Motion CNC Milling at 600 FPS | DMG Mori DMC 75 monoBLOCK + RED V-Raptor 8K",
+          "author": "Astranis Manufacturing",
+          "url": "https://www.youtube.com/watch?v=367o7fcWcsU",
+          "focus": "5-axis CNC milling cutter engagement, chip evacuation, and flood/dry surface finish"
+        },
+        {
+          "title": "Slow Motion Chip Formation CNC Milling",
+          "author": "ufscrap",
+          "url": "https://www.youtube.com/watch?v=Dz2n11LJmBI",
+          "focus": "Microscopic metal shear plane and continuous/segmented chip curl formation"
+        }
+      ]
+    },
+    {
+      "id": "VID-CRT-01",
+      "domain_id": "M12",
+      "category": "High-Speed Cathode-Ray Tube (CRT) Phosphor Scanline & Persistence Visualization",
+      "observable_physics": [
+        "single electron-beam raster spot sweeping across RGB P22 phosphor triads",
+        "millisecond exponential cathodoluminescence afterglow persistence decay",
+        "horizontal and vertical magnetic yoke deflection timing"
       ],
-      "curated_links": []
+      "target_benchmarks": ["BENCH-M12-01"],
+      "curated_links": [
+        {
+          "title": "How a TV Works in Slow Motion - The Slow Mo Guys",
+          "author": "The Slow Mo Guys",
+          "url": "https://www.youtube.com/watch?v=3BJU2drrtCM",
+          "focus": "Up to 380,000 fps recording of CRT electron-beam scanline sweep and P22 phosphor glow decay"
+        }
+      ]
     }
   ]
 }

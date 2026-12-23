@@ -5,7 +5,9 @@
 #include <memory>
 #include <vector>
 
+#include "physics/ballistics_armor_solver.h"
 #include "physics/crt_electron_optics_solver.h"
+#include "physics/drivetrain_gear_solver.h"
 #include "physics/progressive_fracture_solver.h"
 
 #if MS_HAS_PROGRESSIVE_ENGINE
@@ -51,6 +53,45 @@ struct CrtTubePeScene {
 
 /// Builds a 3D Progressive Engine scene visualizing the simulated CRT electron beam.
 [[nodiscard]] CrtTubePeScene buildCrtBeamPEScene(const CrtTubeSpec& tube, const CrtBeamResult& beam);
+
+/// Live 3D Progressive Engine scene graph for sloped multi-layer armor & terminal ballistics.
+struct BallisticsPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Group> armor_stack_group;
+  std::shared_ptr<fs::Mesh> projectile_mesh;
+  std::shared_ptr<fs::LineSegments> fragment_rays;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+/// Builds a 3D Progressive Engine scene showing sloped armor layers, incoming projectile,
+/// and 3D spall/ricochet/dwell fragment rays.
+[[nodiscard]] BallisticsPeScene buildBallisticsPEScene(
+    const ProjectileSpec& proj,
+    const std::vector<ArmorLayerSpec>& stack,
+    const TerminalBallisticsResult& result,
+    double obliquity_deg);
+
+/// Live 3D Progressive Engine scene graph for automotive differential/gear pair & thermal contact.
+struct DrivetrainGearPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Group> pinion_group;
+  std::shared_ptr<fs::Group> wheel_group;
+  std::shared_ptr<fs::Mesh> contact_flash_mesh;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+/// Builds a 3D Progressive Engine scene showing counter-rotating gears and the Hertzian
+/// Blok flash-temperature contact zone.
+[[nodiscard]] DrivetrainGearPeScene buildDrivetrainGearPEScene(
+    const GearPairSpec& gear,
+    const GearStressWearResult& res,
+    double pinion_angle_rad = 0.0);
+
+/// Updates 3D pinion and driven gear rotations preserving exact tooth ratio `z1 / z2`.
+void syncDrivetrainGearPEScene(
+    DrivetrainGearPeScene& pe_scene,
+    const GearPairSpec& gear,
+    double pinion_angle_rad);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
