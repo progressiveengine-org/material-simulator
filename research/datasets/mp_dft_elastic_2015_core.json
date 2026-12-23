@@ -7,6 +7,72 @@
   "total_compounds_in_raw_dataset": 1181,
   "selected_engineering_compounds": [
     {
+      "formula": "Co",
+      "material_id": "mp-102",
+      "K_VRH": 211.57506365900002,
+      "G_VRH": 101.665480354,
+      "poisson_ratio": 0.292911254219,
+      "elastic_anisotropy": 1.1120580598,
+      "volume": 43.6855315409,
+      "nsites": 4,
+      "space_group": 225
+    },
+    {
+      "formula": "Hf",
+      "material_id": "mp-103",
+      "K_VRH": 107.972498567,
+      "G_VRH": 55.819668541400006,
+      "poisson_ratio": 0.279506693849,
+      "elastic_anisotropy": 0.0207887558064,
+      "volume": 45.0084012637,
+      "nsites": 2,
+      "space_group": 194
+    },
+    {
+      "formula": "Sb",
+      "material_id": "mp-104",
+      "K_VRH": 33.1623220471,
+      "G_VRH": 23.7809440654,
+      "poisson_ratio": 0.21061879739599998,
+      "elastic_anisotropy": 2.7403405122099995,
+      "volume": 63.5912480923,
+      "nsites": 2,
+      "space_group": 166
+    },
+    {
+      "formula": "Ag",
+      "material_id": "mp-10597",
+      "K_VRH": 87.5403579133,
+      "G_VRH": 27.8993729983,
+      "poisson_ratio": 0.355951414204,
+      "elastic_anisotropy": 0.23957379223900002,
+      "volume": 36.1630454135,
+      "nsites": 2,
+      "space_group": 194
+    },
+    {
+      "formula": "ZnS",
+      "material_id": "mp-10695",
+      "K_VRH": 68.253065272,
+      "G_VRH": 33.164499363400004,
+      "poisson_ratio": 0.290913010965,
+      "elastic_anisotropy": 0.814109160454,
+      "volume": 161.96863758,
+      "nsites": 8,
+      "space_group": 216
+    },
+    {
+      "formula": "TaC",
+      "material_id": "mp-1086",
+      "K_VRH": 323.936233216,
+      "G_VRH": 214.587491997,
+      "poisson_ratio": 0.228689926466,
+      "elastic_anisotropy": 0.298672156457,
+      "volume": 89.9649422725,
+      "nsites": 8,
+      "space_group": 225
+    },
+    {
       "formula": "Al2O3",
       "material_id": "mp-1143",
       "K_VRH": 232.321,
@@ -18,6 +84,17 @@
       "space_group": 167
     },
     {
+      "formula": "TiB2",
+      "material_id": "mp-1145",
+      "K_VRH": 253.291634054,
+      "G_VRH": 252.737515831,
+      "poisson_ratio": 0.12561561856200001,
+      "elastic_anisotropy": 0.140201065162,
+      "volume": 25.719456339,
+      "nsites": 3,
+      "space_group": 191
+    },
+    {
       "formula": "Sn",
       "material_id": "mp-117",
       "K_VRH": 38.4897580983,
@@ -27,6 +104,28 @@
       "volume": 294.161192539,
       "nsites": 8,
       "space_group": 227
+    },
+    {
+      "formula": "Pt",
+      "material_id": "mp-126",
+      "K_VRH": 243.72306728,
+      "G_VRH": 48.8733416149,
+      "poisson_ratio": 0.40601793064099995,
+      "elastic_anisotropy": 0.600110782356,
+      "volume": 62.8718776411,
+      "nsites": 4,
+      "space_group": 225
+    },
+    {
+      "formula": "MgO",
+      "material_id": "mp-1265",
+      "K_VRH": 151.49743407,
+      "G_VRH": 118.71361923200001,
+      "poisson_ratio": 0.189343005391,
+      "elastic_anisotropy": 0.231529469505,
+      "volume": 76.9606644533,
+      "nsites": 8,
+      "space_group": 225
     },
     {
       "formula": "Mo",
@@ -51,6 +150,17 @@
       "space_group": 229
     },
     {
+      "formula": "Zr",
+      "material_id": "mp-131",
+      "K_VRH": 94.1291217275,
+      "G_VRH": 34.0009386917,
+      "poisson_ratio": 0.338801221749,
+      "elastic_anisotropy": 0.280990739681,
+      "volume": 47.0548349073,
+      "nsites": 2,
+      "space_group": 194
+    },
+    {
       "formula": "Cu3Sn",
       "material_id": "mp-13138",
       "K_VRH": 106.418485103,
@@ -71,6 +181,39 @@
       "volume": 65.8586518468,
       "nsites": 4,
       "space_group": 225
+    },
+    {
+      "formula": "Mg2Si",
+      "material_id": "mp-1367",
+      "K_VRH": 52.8552188751,
+      "G_VRH": 44.5705496478,
+      "poisson_ratio": 0.170881790606,
+      "elastic_anisotropy": 0.000590242958862,
+      "volume": 257.714106871,
+      "nsites": 12,
+      "space_group": 225
+    },
+    {
+      "formula": "Ge",
+      "material_id": "mp-137",
+      "K_VRH": 52.9577744137,
+      "G_VRH": 42.3922741436,
+      "poisson_ratio": 0.184057225667,
+      "elastic_anisotropy": 0.37179250503300004,
+      "volume": 258.293616558,
+      "nsites": 12,
+      "space_group": 96
+    },
+    {
+      "formula": "V",
+      "material_id": "mp-146",
+      "K_VRH": 179.460906877,
+      "G_VRH": 30.4999823725,
+      "poisson_ratio": 0.419579250138,
+      "elastic_anisotropy": 3.42066105173,
+      "volume": 26.9463339454,
+      "nsites": 2,
+      "space_group": 229
     },
     {
       "formula": "Si",
@@ -128,6 +271,39 @@
       "space_group": 187
     },
     {
+      "formula": "Cr2O3",
+      "material_id": "mp-19399",
+      "K_VRH": 204.632,
+      "G_VRH": 114.20700000000001,
+      "poisson_ratio": 0.265,
+      "elastic_anisotropy": 0.147,
+      "volume": 309.061543326,
+      "nsites": 30,
+      "space_group": 167
+    },
+    {
+      "formula": "TiAl",
+      "material_id": "mp-1953",
+      "K_VRH": 115.05343424799999,
+      "G_VRH": 69.555925467,
+      "poisson_ratio": 0.248421013929,
+      "elastic_anisotropy": 0.976298788416,
+      "volume": 32.4419249823,
+      "nsites": 2,
+      "space_group": 123
+    },
+    {
+      "formula": "W2C",
+      "material_id": "mp-2034",
+      "K_VRH": 334.175445605,
+      "G_VRH": 167.468772188,
+      "poisson_ratio": 0.285295548375,
+      "elastic_anisotropy": 0.18371731523600002,
+      "volume": 152.16032752799998,
+      "nsites": 12,
+      "space_group": 60
+    },
+    {
       "formula": "Pb",
       "material_id": "mp-20483",
       "K_VRH": 37.3290442738,
@@ -150,6 +326,39 @@
       "space_group": 194
     },
     {
+      "formula": "HfC",
+      "material_id": "mp-21075",
+      "K_VRH": 236.17053396900002,
+      "G_VRH": 179.81513178400002,
+      "poisson_ratio": 0.196369941997,
+      "elastic_anisotropy": 0.0211223120403,
+      "volume": 100.52210728,
+      "nsites": 8,
+      "space_group": 225
+    },
+    {
+      "formula": "ZnO",
+      "material_id": "mp-2133",
+      "K_VRH": 129.64061638200002,
+      "G_VRH": 41.1582436963,
+      "poisson_ratio": 0.35645146899,
+      "elastic_anisotropy": 0.132448322776,
+      "volume": 49.6225189558,
+      "nsites": 4,
+      "space_group": 186
+    },
+    {
+      "formula": "ZnO",
+      "material_id": "mp-2229",
+      "K_VRH": 172.361786717,
+      "G_VRH": 65.18723932510001,
+      "poisson_ratio": 0.332070306802,
+      "elastic_anisotropy": 0.42981590235699996,
+      "volume": 81.5310122602,
+      "nsites": 8,
+      "space_group": 225
+    },
+    {
       "formula": "Ni",
       "material_id": "mp-23",
       "K_VRH": 198.07225457400003,
@@ -158,6 +367,61 @@
       "elastic_anisotropy": 0.8432178739149999,
       "volume": 43.6385414461,
       "nsites": 4,
+      "space_group": 225
+    },
+    {
+      "formula": "Bi",
+      "material_id": "mp-23152",
+      "K_VRH": 29.5052566054,
+      "G_VRH": 13.0975697176,
+      "poisson_ratio": 0.306655753403,
+      "elastic_anisotropy": 2.46493501592,
+      "volume": 73.5672556319,
+      "nsites": 2,
+      "space_group": 166
+    },
+    {
+      "formula": "GaAs",
+      "material_id": "mp-2534",
+      "K_VRH": 60.737048126000005,
+      "G_VRH": 40.8483375973,
+      "poisson_ratio": 0.225308667207,
+      "elastic_anisotropy": 0.407775529631,
+      "volume": 189.907125094,
+      "nsites": 8,
+      "space_group": 216
+    },
+    {
+      "formula": "CaO",
+      "material_id": "mp-2605",
+      "K_VRH": 105.007058215,
+      "G_VRH": 74.173121844,
+      "poisson_ratio": 0.214128177701,
+      "elastic_anisotropy": 0.00177598594644,
+      "volume": 113.211690485,
+      "nsites": 8,
+      "space_group": 225
+    },
+    {
+      "formula": "Y2O3",
+      "material_id": "mp-2652",
+      "K_VRH": 137.734881954,
+      "G_VRH": 61.495638934700004,
+      "poisson_ratio": 0.305680633957,
+      "elastic_anisotropy": 0.10247790511299999,
+      "volume": 1224.98331619,
+      "nsites": 80,
+      "space_group": 206
+    },
+    {
+      "formula": "GaN",
+      "material_id": "mp-2853",
+      "K_VRH": 209.303669585,
+      "G_VRH": 140.455134799,
+      "poisson_ratio": 0.225804287493,
+      "elastic_anisotropy": 1.16252928169,
+      "volume": 77.80755329029999,
+      "nsites": 8,
       "space_group": 225
     },
     {
@@ -172,6 +436,17 @@
       "space_group": 14
     },
     {
+      "formula": "BaTiO3",
+      "material_id": "mp-2998",
+      "K_VRH": 163.211279508,
+      "G_VRH": 106.714189444,
+      "poisson_ratio": 0.231580760464,
+      "elastic_anisotropy": 0.107278795181,
+      "volume": 65.64464054140001,
+      "nsites": 5,
+      "space_group": 221
+    },
+    {
       "formula": "Cu",
       "material_id": "mp-30",
       "K_VRH": 136.219771883,
@@ -181,6 +456,28 @@
       "volume": 47.9652669951,
       "nsites": 4,
       "space_group": 225
+    },
+    {
+      "formula": "Ge",
+      "material_id": "mp-32",
+      "K_VRH": 58.977631574899995,
+      "G_VRH": 45.3577256709,
+      "poisson_ratio": 0.19392955768800002,
+      "elastic_anisotropy": 0.31737943462900003,
+      "volume": 191.152094668,
+      "nsites": 8,
+      "space_group": 227
+    },
+    {
+      "formula": "Cu2O",
+      "material_id": "mp-361",
+      "K_VRH": 111.947,
+      "G_VRH": 7.999,
+      "poisson_ratio": 0.465,
+      "elastic_anisotropy": 0.076,
+      "volume": 79.64767881649999,
+      "nsites": 6,
+      "space_group": 224
     },
     {
       "formula": "Ta",
@@ -238,6 +535,17 @@
       "space_group": 62
     },
     {
+      "formula": "Co",
+      "material_id": "mp-54",
+      "K_VRH": 212.07557704400003,
+      "G_VRH": 104.664179779,
+      "poisson_ratio": 0.288097994784,
+      "elastic_anisotropy": 0.15130842760500002,
+      "volume": 21.758252886300003,
+      "nsites": 2,
+      "space_group": 194
+    },
+    {
       "formula": "SiO2",
       "material_id": "mp-546794",
       "K_VRH": 25.933000000000003,
@@ -247,6 +555,28 @@
       "volume": 186.51798327400002,
       "nsites": 12,
       "space_group": 122
+    },
+    {
+      "formula": "TiO2",
+      "material_id": "mp-554278",
+      "K_VRH": 180.127,
+      "G_VRH": 60.534,
+      "poisson_ratio": 0.349,
+      "elastic_anisotropy": 0.35100000000000003,
+      "volume": 293.221407474,
+      "nsites": 24,
+      "space_group": 12
+    },
+    {
+      "formula": "W2C",
+      "material_id": "mp-567397",
+      "K_VRH": 335.79824069299997,
+      "G_VRH": 165.728944845,
+      "poisson_ratio": 0.288092743948,
+      "elastic_anisotropy": 0.174210880086,
+      "volume": 114.37809531100001,
+      "nsites": 9,
+      "space_group": 162
     },
     {
       "formula": "C",
@@ -304,6 +634,28 @@
       "space_group": 225
     },
     {
+      "formula": "AlN",
+      "material_id": "mp-661",
+      "K_VRH": 194.405488958,
+      "G_VRH": 121.531014163,
+      "poisson_ratio": 0.241330723203,
+      "elastic_anisotropy": 0.0343664084954,
+      "volume": 42.503979015700004,
+      "nsites": 4,
+      "space_group": 186
+    },
+    {
+      "formula": "W2C",
+      "material_id": "mp-684602",
+      "K_VRH": 333.427417726,
+      "G_VRH": 169.445715247,
+      "poisson_ratio": 0.282711382705,
+      "elastic_anisotropy": 0.158408334179,
+      "volume": 76.0503282752,
+      "nsites": 6,
+      "space_group": 58
+    },
+    {
       "formula": "Ti",
       "material_id": "mp-72",
       "K_VRH": 113.07838359899999,
@@ -313,6 +665,17 @@
       "volume": 51.4070529547,
       "nsites": 3,
       "space_group": 191
+    },
+    {
+      "formula": "Nb",
+      "material_id": "mp-75",
+      "K_VRH": 174.472038104,
+      "G_VRH": 19.8965502879,
+      "poisson_ratio": 0.445068783821,
+      "elastic_anisotropy": 2.71028407426,
+      "volume": 36.663691811999996,
+      "nsites": 2,
+      "space_group": 229
     },
     {
       "formula": "SiC",
@@ -337,6 +700,17 @@
       "space_group": 194
     },
     {
+      "formula": "GaN",
+      "material_id": "mp-804",
+      "K_VRH": 171.712878201,
+      "G_VRH": 105.473088851,
+      "poisson_ratio": 0.245074694375,
+      "elastic_anisotropy": 0.13098720555600002,
+      "volume": 46.8829099793,
+      "nsites": 4,
+      "space_group": 186
+    },
+    {
       "formula": "SiC",
       "material_id": "mp-8062",
       "K_VRH": 211.380017053,
@@ -346,6 +720,50 @@
       "volume": 83.9440594096,
       "nsites": 8,
       "space_group": 216
+    },
+    {
+      "formula": "In",
+      "material_id": "mp-85",
+      "K_VRH": 33.1547484213,
+      "G_VRH": 4.90483551431,
+      "poisson_ratio": 0.429507348186,
+      "elastic_anisotropy": 1.04469900247,
+      "volume": 55.1835168724,
+      "nsites": 2,
+      "space_group": 225
+    },
+    {
+      "formula": "Ag",
+      "material_id": "mp-8566",
+      "K_VRH": 86.3153176355,
+      "G_VRH": 25.803139697600002,
+      "poisson_ratio": 0.364074335787,
+      "elastic_anisotropy": 0.299562855897,
+      "volume": 72.22720877270001,
+      "nsites": 4,
+      "space_group": 194
+    },
+    {
+      "formula": "Be",
+      "material_id": "mp-87",
+      "K_VRH": 121.762926825,
+      "G_VRH": 160.265213522,
+      "poisson_ratio": 0.0425820695328,
+      "elastic_anisotropy": 0.024956996618400003,
+      "volume": 15.850527066300002,
+      "nsites": 2,
+      "space_group": 194
+    },
+    {
+      "formula": "FeSi",
+      "material_id": "mp-871",
+      "K_VRH": 211.46491309799998,
+      "G_VRH": 138.637839636,
+      "poisson_ratio": 0.23098577586199998,
+      "elastic_anisotropy": 0.05515449177619999,
+      "volume": 88.15604042780001,
+      "nsites": 8,
+      "space_group": 198
     },
     {
       "formula": "Cr",
@@ -370,6 +788,17 @@
       "space_group": 229
     },
     {
+      "formula": "NbC",
+      "material_id": "mp-910",
+      "K_VRH": 300.148044888,
+      "G_VRH": 196.80312262799998,
+      "poisson_ratio": 0.230958831767,
+      "elastic_anisotropy": 0.215168551765,
+      "volume": 91.48870584950001,
+      "nsites": 8,
+      "space_group": 225
+    },
+    {
       "formula": "BN",
       "material_id": "mp-984",
       "K_VRH": 102.717241387,
@@ -379,6 +808,17 @@
       "volume": 43.223810066400006,
       "nsites": 4,
       "space_group": 194
+    },
+    {
+      "formula": "Si3N4",
+      "material_id": "mp-988",
+      "K_VRH": 234.447964685,
+      "G_VRH": 120.484069245,
+      "poisson_ratio": 0.28062640269699995,
+      "elastic_anisotropy": 0.37568304743600006,
+      "volume": 148.61779023,
+      "nsites": 14,
+      "space_group": 176
     }
   ]
 }

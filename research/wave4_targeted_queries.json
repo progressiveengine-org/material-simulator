@@ -1,0 +1,146 @@
+{
+  "schema_version": "1.0.0",
+  "wave": "wave04_masonry_hpdc_armor_soft_crt_gears",
+  "description": "Deep Wave 4 queries filling high-priority constitutive parameter tables across masonry/concrete CDP/asphalt, RHA/APFSDS/HEAT/JWL armor, HPDC/forging/springback/solder, glass/rubber/paper/ropes, automotive gears/engine blocks, and CRT cathodes/yokes/phosphors.",
+  "domains": [
+    {
+      "id": "M04",
+      "key": "masonry_cdp_concrete_asphalt_timber",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"masonry\" AND (all:\"mortar\" OR all:\"brick\") AND all:\"shear\"",
+          "all:\"concrete damaged plasticity\" OR (all:\"concrete\" AND all:\"fracture energy\" AND all:\"compression\")",
+          "all:\"wood\" AND all:\"orthotropic\" AND (all:\"elastic\" OR all:\"fracture\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"concrete damaged plasticity\" AND \"compressive strength\" AND \"fracture\"",
+          "\"asphalt\" AND \"Prony\" AND \"viscoelastic\" AND \"modulus\""
+        ],
+        "osti": [
+          "concrete fracture energy compressive strength triaxial",
+          "asphalt viscoelastic modulus rutting pavement"
+        ],
+        "ntrs": []
+      }
+    },
+    {
+      "id": "M05",
+      "key": "rha_apfsds_heat_jwl_body_armor",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"shaped charge\" AND (all:\"jet\" OR all:\"penetration\" OR all:\"liner\")",
+          "all:\"Kevlar\" AND (all:\"ballistic\" OR all:\"impact\" OR all:\"yarn\")",
+          "all:\"spall\" AND (all:\"copper\" OR all:\"steel\" OR all:\"aluminum\") AND all:\"shock\""
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"Kevlar\" AND \"UHMWPE\" AND \"ballistic\" AND \"impact\"",
+          "\"tungsten\" AND \"Johnson-Cook\" AND \"penetration\""
+        ],
+        "osti": [
+          "shaped charge jet copper liner penetration hydrocode",
+          "JWL detonation TNT Comp B RDX HMX parameters",
+          "tungsten heavy alloy ballistic penetration RHA steel"
+        ],
+        "ntrs": [
+          "Kevlar Nextel Whipple shield hypervelocity penetration"
+        ]
+      }
+    },
+    {
+      "id": "M10",
+      "key": "hpdc_forging_springback_solder_cnc",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"casting\" AND all:\"solidification\" AND (all:\"shrinkage\" OR all:\"porosity\" OR all:\"hot tearing\")",
+          "all:\"springback\" AND (all:\"bending\" OR all:\"stamping\")",
+          "all:\"solder\" AND (all:\"Sn-Ag-Cu\" OR all:\"SAC305\" OR all:\"Anand\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"Anand\" AND \"SAC305\" AND \"solder\" AND \"viscoplastic\"",
+          "\"hot tearing\" AND \"aluminum\" AND \"casting\" AND \"solidification\""
+        ],
+        "osti": [
+          "casting solidification shrinkage hot tearing aluminum alloy",
+          "SAC305 solder Anand constitutive thermal fatigue"
+        ],
+        "ntrs": [
+          "SAC305 solder thermal cycling fatigue life Anand"
+        ]
+      }
+    },
+    {
+      "id": "M08",
+      "key": "glass_rubber_paper_ropes_composites",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"tempered glass\" AND (all:\"fracture\" OR all:\"fragmentation\" OR all:\"residual stress\")",
+          "all:\"Ogden\" AND all:\"rubber\" AND (all:\"Mullins\" OR all:\"hyperelastic\")",
+          "all:\"paper\" AND (all:\"tearing\" OR all:\"folding\" OR all:\"creasing\" OR all:\"cellulose\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"Ogden\" AND \"hyperelastic\" AND \"rubber\" AND \"modulus\"",
+          "\"soda-lime glass\" AND \"fracture toughness\" AND \"crack\""
+        ],
+        "osti": [
+          "glass residual stress fracture fragmentation soda-lime",
+          "hyperelastic rubber Ogden Mooney-Rivlin Mullins parameters"
+        ],
+        "ntrs": [
+          "elastomer rubber hyperelastic Ogden seal material"
+        ]
+      }
+    },
+    {
+      "id": "M06",
+      "key": "gears_differentials_bearings_engine_tmf",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"bevel gear\" OR (all:\"gear\" AND all:\"tooth root\" AND all:\"bending\")",
+          "all:\"rolling contact fatigue\" AND all:\"bearing\""
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"ISO 6336\" AND \"gear\" AND \"bending\" AND \"contact\"",
+          "\"thermo-mechanical fatigue\" AND \"aluminum\" AND \"cylinder\""
+        ],
+        "osti": [
+          "cast iron aluminum cylinder head thermo-mechanical fatigue",
+          "gear steel carburized contact fatigue pitting wear"
+        ],
+        "ntrs": [
+          "spiral bevel gear contact stress bending fatigue transmission"
+        ]
+      }
+    },
+    {
+      "id": "M12",
+      "key": "crt_cathode_yoke_phosphor_em",
+      "tier": 2,
+      "queries": {
+        "arxiv": [
+          "all:\"Richardson-Dushman\" AND all:\"thermionic\" AND all:\"work function\"",
+          "all:\"electron beam\" AND all:\"magnetic deflection\" OR (all:\"cathode ray\" AND all:\"optics\")",
+          "all:\"ferrite\" AND all:\"Jiles-Atherton\" AND all:\"hysteresis\""
+        ],
+        "openalex": [],
+        "europepmc": [],
+        "osti": [
+          "thermionic cathode work function Richardson Dushman tungsten",
+          "ferrite core hysteresis eddy current magnetic deflection"
+        ],
+        "ntrs": [
+          "thermionic cathode emission work function electron gun"
+        ]
+      }
+    }
+  ]
+}

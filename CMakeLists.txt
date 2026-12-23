@@ -26,9 +26,12 @@ endif()
 add_library(ms_core STATIC
   src/materials/material_catalog.cpp
   src/materials/constitutive_models.cpp
+  src/materials/material_registry.cpp
   src/physics/bending_crack_forecast.cpp
+  src/physics/progressive_fracture_solver.cpp
 )
 target_include_directories(ms_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_compile_definitions(ms_core PUBLIC MS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_options(ms_core PRIVATE ${MS_WARN})
 
 find_package(Threads REQUIRED)
@@ -43,7 +46,7 @@ endif()
 
 if(MS_TESTS)
   enable_testing()
-  foreach(t material_invariants_test constitutive_models_test)
+  foreach(t material_invariants_test constitutive_models_test progressive_fracture_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE ms_core)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

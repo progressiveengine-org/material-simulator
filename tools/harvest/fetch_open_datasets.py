@@ -284,7 +284,11 @@ def fetch_mp_elastic_de_jong_2015(staging_dir: Path, git_dir: Path) -> Dict[str,
     col_idx = {c: i for i, c in enumerate(cols)}
     target_formulas = {
         "Fe", "Al", "Cu", "Ti", "W", "Ni", "Cr", "Mo", "Ta", "Si", "C", "Mg", "Zn", "Sn", "Pb",
-        "SiC", "Al2O3", "B4C", "SiO2", "TiC", "WC", "ZrO2", "TiN", "BN", "Fe3C", "Cu3Sn", "Ag3Sn",
+        "Au", "Ag", "Pt", "Co", "Mn", "V", "Zr", "Nb", "Hf", "Be", "B", "Ge", "Bi", "Sb", "In",
+        "SiC", "Al2O3", "B4C", "SiO2", "TiC", "WC", "ZrO2", "TiN", "BN", "AlN", "Si3N4", "MgO", "CaO",
+        "Fe3C", "Fe2O3", "Fe3O4", "Cu3Sn", "Ag3Sn", "Ni3Al", "TiAl", "FeAl", "NiTi", "CuZn", "ZnS",
+        "GaAs", "GaN", "ZnO", "BaTiO3", "PbTiO3", "Y2O3", "Cr2O3", "TiO2", "W2C", "ZrB2", "TiB2", "HfB2",
+        "CaCO3", "CaSiO3", "Al2SiO5", "Mg2Si", "FeSi", "Cu2O", "SnO2", "In2O3", "MoSi2", "TaC", "HfC", "NbC",
     }
     curated: List[Dict[str, Any]] = []
     for row in data_rows:
@@ -308,7 +312,7 @@ def fetch_mp_elastic_de_jong_2015(staging_dir: Path, git_dir: Path) -> Dict[str,
         "license": "CC-BY-4.0",
         "raw_sha256": sha,
         "total_compounds_in_raw_dataset": len(data_rows),
-        "selected_engineering_compounds": curated[:120],
+        "selected_engineering_compounds": curated[:180],
     }
     (git_dir / "mp_dft_elastic_2015_core.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
     return {
@@ -320,6 +324,70 @@ def fetch_mp_elastic_de_jong_2015(staging_dir: Path, git_dir: Path) -> Dict[str,
     }
 
 
+def fetch_pubchem_periodic_table(staging_dir: Path, git_dir: Path) -> Dict[str, Any]:
+    """Fetch complete 118-element periodic table physical/chemical properties from
+    U.S. NIH/NLM PubChem PUG-REST (Public Domain)."""
+    url = "https://pubchem.ncbi.nlm.nih.gov/rest/pug/periodictable/JSON"
+    try:
+        raw = http_get_bytes(url, timeout=30)
+    except Exception as exc:
+        return {"status": "error", "error": str(exc)}
+
+    raw_path = staging_dir / "pubchem_periodic_table_118.json"
+    raw_path.write_bytes(raw)
+    sha = hashlib.sha256(raw).hexdigest()
+
+    data = json.loads(raw.decode("utf-8", errors="replace"))
+    table = data.get("Table") or {}
+    cols = ((table.get("Columns") or {}).get("Column")) or []
+    rows = table.get("Row") or []
+
+    def to_num(val: str):
+        v = (val or "").strip()
+        if not v:
+            return None
+        try:
+            return float(v)
+        except ValueError:
+            return None
+
+    elements: List[Dict[str, Any]] = []
+    for r in rows:
+        cells = r.get("Cell") or []
+        row_map = {cols[i]: cells[i] for i in range(min(len(cols), len(cells)))}
+        z = to_num(row_map.get("AtomicNumber", ""))
+        if z is None:
+            continue
+        density_g_cm3 = to_num(row_map.get("Density", ""))
+        elements.append({
+            "atomic_number": int(z),
+            "symbol": row_map.get("Symbol", "").strip(),
+            "name": row_map.get("Name", "").strip(),
+            "atomic_mass_u": to_num(row_map.get("AtomicMass", "")),
+            "density_kg_m3": round(density_g_cm3 * 1000.0, 4) if density_g_cm3 is not None else None,
+            "melting_point_k": to_num(row_map.get("MeltingPoint", "")),
+            "boiling_point_k": to_num(row_map.get("BoilingPoint", "")),
+            "electronegativity": to_num(row_map.get("Electronegativity", "")),
+            "ionization_energy_ev": to_num(row_map.get("IonizationEnergy", "")),
+            "electron_affinity_ev": to_num(row_map.get("ElectronAffinity", "")),
+            "atomic_radius_pm": to_num(row_map.get("AtomicRadius", "")),
+            "standard_state": row_map.get("StandardState", "").strip(),
+            "group_block": row_map.get("GroupBlock", "").strip(),
+            "electron_configuration": row_map.get("ElectronConfiguration", "").strip(),
+        })
+
+    out = {
+        "dataset": "NIH/NLM PubChem Periodic Table Elemental Properties (Z=1..118)",
+        "source_url": url,
+        "license": "US-Gov-NLM-Public-Domain",
+        "raw_sha256": sha,
+        "element_count": len(elements),
+        "elements": elements,
+    }
+    (git_dir / "periodic_table_118.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
+    return {"status": "ok", "element_count": len(elements), "raw_bytes": len(raw), "sha256": sha}
+
+
 def main() -> int:
     repo = Path("/home/user/.gemini/antigravity/scratch/material-simulator")
     staging_dir = repo / "vault_staging" / "datasets"
@@ -329,6 +397,7 @@ def main() -> int:
 
     summary = {
         "codata_2022": fetch_codata_2022(staging_dir, git_dir),
+        "periodic_table_118": fetch_pubchem_periodic_table(staging_dir, git_dir),
         "openkim_cubic_elastic": fetch_openkim_elastic_benchmarks(staging_dir, git_dir),
         "mp_elastic_2015": fetch_mp_elastic_de_jong_2015(staging_dir, git_dir),
     }
