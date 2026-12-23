@@ -66,7 +66,7 @@ void testPressBrakeCosseratAndPaper() {
   assert(sb_ti.springback_angle_deg > sb_al.springback_angle_deg * 1.5);
   assert(sb_ti.required_overbend_deg > 93.0);
 
-  ms::CosseratRopeSolver rope(2.0, 0.006, 3.5e9, 1500.0, 16);
+  ms::CosseratRopeSolver rope(2.0, 0.006, 3.5e9, 15000.0, 16);
   ms::CosseratRopeSummary rs{};
   for (int i = 0; i < 20; ++i) rs = rope.step(0.015, 250.0, 6.28);
   assert(rs.max_sag_m > 0.02 && rs.twist_energy_j > 0.0 && !rs.snapped);

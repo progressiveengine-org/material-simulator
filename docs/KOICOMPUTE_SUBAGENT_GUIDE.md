@@ -38,7 +38,7 @@ Measured across **60 full-text PDF/JATS-XML papers** (`Wave 1`: 35 papers across
 | **Verified Records / Paper** | `8.40` | **`10.84`** | `+29%` yield per article after recovering Greek-bearing physics equations/tables. |
 | **Wall-Clock Throughput** | **`8.88 s/article`** (`7.67 s/art` full waves) | `14.06 s/article` (`13.41 s/art` Wave 1) | **Use `wave_size=6, papers_per_worker=2`**: ~1.55x faster than 3-paper workers because turn-3 context length and tail stragglers slow waves. |
 
-### Locked-In Production Recipe (Validated Across Waves 3-12)
+### Locked-In Production Recipe (Validated Across Waves 3-13)
 - **`wave_size = 6`**, **`papers_per_worker = 2`**, **`max_chunks_per_paper = 4`**, **`doc_to_chunks.py` Greek-to-ASCII transliteration + quantitative density ranking**:
   - **Wave 3**: `34/34` articles (`0` failures), `345` verified records, `96.91%` pass rate, `10.44 s/article`.
   - **Wave 4**: `31/31` articles (`0` failures), `283` verified records, `93.40%` pass rate, `11.01 s/article`.
@@ -50,4 +50,5 @@ Measured across **60 full-text PDF/JATS-XML papers** (`Wave 1`: 35 papers across
   - **Wave 10**: `29/29` articles (`0` failures), `298` verified records, **`99.33%` all-time record pass rate** (`0` non-Latin, `2` quote mismatches), `10.58 s/article` (`8.38 s/article` in Wave 2).
   - **Wave 11**: `26/26` articles (`0` failures), `199` verified records, `97.55%` pass rate (`0` quote mismatches, `5` non-Latin), **`7.47 s/article` all-time overall speed record** (`6.63 s/article` in Wave 1).
   - **Wave 12**: `23/23` articles (`0` failures), `166` verified records, `95.95%` pass rate, `8.30 s/article` (**`5.86 s/article` fastest full wave ever** in Wave 1).
-  - **Cumulative Waves 1-12**: **`346/346` articles (`0` failures)**, **`3,253` unique deduplicated verbatim-verified material & multiphysics records** (**`2,254` SI-normalized**), with every single domain `M01`-`M16` carrying **`109-347`** verified records.
+  - **Wave 13**: `25/25` articles (`0` failures), `269` verified records, `91.81%` pass rate, `12.76 s/article` (`8.98 s/article` in Wave 1).
+  - **Cumulative Waves 1-13**: **`371/371` articles (`0` failures)**, **`3,522` unique deduplicated verbatim-verified material & multiphysics records** (**`2,492` SI-normalized**), with every single domain `M01`-`M16` carrying **`109-350`** verified records.

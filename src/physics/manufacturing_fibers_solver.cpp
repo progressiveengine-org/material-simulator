@@ -291,21 +291,26 @@ CosseratRopeSummary CosseratRopeSolver::step(double dt_s, double center_load_n, 
   double max_tension = 0.0;
 
   for (int s = 0; s < sub; ++s) {
+    std::vector<double> prev_x(n), prev_y(n);
+    for (std::size_t i = 0; i < n; ++i) {
+      prev_x[i] = nodes_[i].x;
+      prev_y[i] = nodes_[i].y;
+    }
     // External gravity + hanging load
     for (std::size_t i = 1; i + 1 < n; ++i) {
       if (nodes_[i].inv_mass <= 0.0) continue;
       double fy = -PhysicalInvariants::kDefaultGravityMS2 / nodes_[i].inv_mass;
       if (i == mid) fy -= center_load_n;
       nodes_[i].vy += fy * nodes_[i].inv_mass * sdt;
-      nodes_[i].vx *= 0.996;
-      nodes_[i].vy *= 0.996;
+      nodes_[i].vx *= 0.992;
+      nodes_[i].vy *= 0.992;
       nodes_[i].x += nodes_[i].vx * sdt;
       nodes_[i].y += nodes_[i].vy * sdt;
     }
 
-    // XPBD axial stretch + discrete bending resistance
+    // XPBD axial stretch projection
     const double alpha_stretch = rest_seg_m_ / (ea_n_ * sdt * sdt);
-    for (int iter = 0; iter < 6; ++iter) {
+    for (int iter = 0; iter < 8; ++iter) {
       for (std::size_t i = 0; i + 1 < n; ++i) {
         if (snapped_ && i == mid) continue;
         auto& a = nodes_[i];
@@ -324,10 +329,20 @@ CosseratRopeSummary CosseratRopeSolver::step(double dt_s, double center_load_n, 
         a.y -= a.inv_mass * dl * ny;
         b.x += b.inv_mass * dl * nx;
         b.y += b.inv_mass * dl * ny;
-        const double tension = std::max(0.0, ea_n_ * (c / rest_seg_m_));
-        max_tension = std::max(max_tension, tension);
-        if (tension > breaking_tension_n_) snapped_ = true;
       }
+    }
+
+    // Update XPBD velocities and evaluate converged physical segment tension
+    for (std::size_t i = 1; i + 1 < n; ++i) {
+      nodes_[i].vx = (nodes_[i].x - prev_x[i]) / sdt;
+      nodes_[i].vy = (nodes_[i].y - prev_y[i]) / sdt;
+    }
+    for (std::size_t i = 0; i + 1 < n; ++i) {
+      if (snapped_ && i == mid) continue;
+      const double dist = std::hypot(nodes_[i + 1].x - nodes_[i].x, nodes_[i + 1].y - nodes_[i].y);
+      const double tension = std::max(0.0, ea_n_ * ((dist - rest_seg_m_) / rest_seg_m_));
+      max_tension = std::max(max_tension, tension);
+      if (tension > breaking_tension_n_) snapped_ = true;
     }
   }
 

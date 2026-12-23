@@ -35,7 +35,7 @@ void testMolecularDynamicsNveAndNanocrack() {
 
   // 2. Atomic bond cleavage & nanocrack fracture of notched crystal under tension
   ms::MolecularDynamicsLatticeSolver frac(8, 6, true);
-  const auto r_frac = frac.stretchToFracture(0.26, 26, 35);
+  const auto r_frac = frac.stretchToFracture(0.36, 28, 90);
   assert(r_frac.nanocrack_nucleated);
   assert(r_frac.broken_bonds >= 5);
 

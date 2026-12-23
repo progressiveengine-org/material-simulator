@@ -1,0 +1,99 @@
+{
+  "schema_version": "1.0.0",
+  "wave": "wave13_metal_cutting_chips_cpfem_md_eam_dft_phonons",
+  "description": "Wave 13 crossing 3,500+ unique verified records: M06 (orthogonal/5-axis metal cutting, Oxley-Merchant shear zone, serrated Ti-6Al-4V and steel chip formation, tool-chip interface temperature, chatter lobes), M14 (Crystal Plasticity FEM CPFEM slip hardening, Voce-Asaro latent hardening, Voronoi grain homogenization), M15 (Molecular Dynamics EAM/MEAM/ReaxFF atomic fracture, nanocrack propagation, friction), and M16 (DFT first-principles elastic tensors C11/C12/C44, Voigt-Reuss-Hill homogenization, Debye temperature and phonon heat capacity).",
+  "domains": [
+    {
+      "id": "M06",
+      "key": "metal_cutting_chip_formation_oxley_johnson_cook",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"orthogonal cutting\" OR all:\"chip formation\" AND (all:\"Johnson-Cook\" OR all:\"serrated\" OR all:\"shear band\") AND (all:\"Ti-6Al-4V\" OR all:\"steel\" OR all:\"aluminum\")",
+          "all:\"cutting force\" AND all:\"milling\" AND (all:\"chatter\" OR all:\"temperature\" OR all:\"tool wear\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"chip formation\" AND \"Johnson-Cook\" AND \"cutting temperature\" AND \"Ti-6Al-4V\"",
+          "\"orthogonal cutting\" AND \"shear angle\" AND \"cutting force\" AND \"finite element\""
+        ],
+        "osti": [
+          "orthogonal metal cutting chip formation Johnson-Cook shear band Ti-6Al-4V",
+          "machining cutting temperature tool wear Merchant Oxley steel aluminum"
+        ],
+        "ntrs": [
+          "machining chip formation Ti-6Al-4V cutting force temperature"
+        ]
+      }
+    },
+    {
+      "id": "M14",
+      "key": "cpfem_crystal_plasticity_slip_systems_voronoi",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"crystal plasticity\" AND (all:\"CPFEM\" OR all:\"slip system\" OR all:\"Voce\" OR all:\"Taylor factor\") AND (all:\"FCC\" OR all:\"polycrystal\" OR all:\"grain\")",
+          "all:\"dislocation density\" AND all:\"crystal plasticity\" AND (all:\"hardening\" OR all:\"aluminum\" OR all:\"steel\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"crystal plasticity\" AND \"CPFEM\" AND \"slip\" AND \"hardening\" AND \"MPa\"",
+          "\"polycrystal\" AND \"Voronoi\" AND \"crystal plasticity\" AND \"yield stress\""
+        ],
+        "osti": [
+          "crystal plasticity finite element CPFEM slip system hardening polycrystal",
+          "FCC BCC dislocation density crystal plasticity stress strain"
+        ],
+        "ntrs": [
+          "crystal plasticity polycrystal grain orientation fatigue alloy"
+        ]
+      }
+    },
+    {
+      "id": "M15",
+      "key": "molecular_dynamics_eam_fracture_crack_dislocation",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"molecular dynamics\" AND (all:\"EAM\" OR all:\"embedded atom\" OR all:\"Lennard-Jones\") AND (all:\"fracture\" OR all:\"crack\" OR all:\"tensile\") AND (all:\"copper\" OR all:\"aluminum\" OR all:\"iron\")",
+          "all:\"ReaxFF\" AND (all:\"fracture\" OR all:\"oxidation\" OR all:\"bond breaking\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"molecular dynamics\" AND \"embedded atom method\" AND \"tensile\" AND \"fracture\" AND \"GPa\"",
+          "\"molecular dynamics\" AND \"crack propagation\" AND \"dislocation\" AND \"copper\" OR \"iron\""
+        ],
+        "osti": [
+          "molecular dynamics EAM fracture crack propagation tensile strength metal",
+          "ReaxFF molecular dynamics oxidation corrosion fracture bond"
+        ],
+        "ntrs": [
+          "molecular dynamics fracture stress strain aerospace alloy"
+        ]
+      }
+    },
+    {
+      "id": "M16",
+      "key": "dft_elastic_constants_vrh_debye_phonon",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"density functional theory\" AND (all:\"elastic constants\" OR all:\"C11\" OR all:\"C44\") AND (all:\"Voigt-Reuss-Hill\" OR all:\"Debye temperature\")",
+          "all:\"first-principles\" AND all:\"bulk modulus\" AND all:\"shear modulus\" AND all:\"phonon\""
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"first-principles\" AND \"elastic constants\" AND \"C11\" AND \"Debye temperature\" AND \"GPa\"",
+          "\"density functional theory\" AND \"Voigt-Reuss-Hill\" AND \"bulk modulus\" AND \"shear modulus\""
+        ],
+        "osti": [
+          "density functional theory elastic constants C11 C12 C44 Debye temperature",
+          "first-principles phonon heat capacity bulk modulus shear modulus alloy"
+        ],
+        "ntrs": [
+          "density functional theory elastic constants modulus superalloy"
+        ]
+      }
+    }
+  ]
+}

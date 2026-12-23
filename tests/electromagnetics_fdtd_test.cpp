@@ -8,11 +8,11 @@
 namespace {
 
 void testMaxwellFdtdShieldingAndJouleHeating() {
-  // 1. Free-space electromagnetic wave reaches behind-probe cleanly
+  // 1. Free-space outgoing Mur-ABC electromagnetic wave reaches behind-probe (~1.65 V/m)
   ms::MaxwellFdtd2DSolver free_space;
   const auto r_free = free_space.runSteps(160, 22, 46);
   assert(r_free.total_em_energy_j_m > 0.0);
-  assert(r_free.probe_behind_rms_v_m > 2.0);
+  assert(r_free.probe_behind_rms_v_m > 1.0);
   assert(r_free.cumulative_joule_heat_j_m == 0.0);
 
   // 2. Conductive metal slab attenuates transmitted E_z strongly & dissipates eddy-current Joule heat

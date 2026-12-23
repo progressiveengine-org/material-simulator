@@ -157,7 +157,7 @@ constexpr double kLjSigma = 1.0;
 constexpr double kLjEps = 1.0;
 constexpr double kLjReq = 1.122462048309373;  // 2^(1/6) * sigma
 constexpr double kLjRcut = 2.50;
-constexpr double kBondBreakR = 1.38 * kLjReq;
+constexpr double kBondBreakR = 1.28 * kLjReq;
 
 // Shifted-force Lennard-Jones pair potential (C^1 continuous at r_cut -> exact NVE conservation)
 void ljShiftedForce(double r2, double& u_pair, double& f_over_r) noexcept {
@@ -317,19 +317,16 @@ MdLatticeSummary MolecularDynamicsLatticeSolver::stretchToFracture(
     for (auto& a : atoms_) {
       if (a.pulled_right) {
         a.x += dx_step;
-      } else if (!a.pinned_left) {
-        // Affine predictor keeps loading quasi-static
-        a.x += dx_step * (a.x / std::max(1.0, init_length_ * (1.0 + current_strain_ - d_eps)));
       }
       a.vx = 0.0;
       a.vy = 0.0;
     }
     computePairForces(pe, vir_xx, bonds);
-    for (int s = 0; s < std::max(5, relax_steps); ++s) {
+    for (int s = 0; s < std::max(20, relax_steps); ++s) {
       for (auto& a : atoms_) {
         if (a.pinned_left || a.pulled_right) continue;
-        a.vx = 0.88 * a.vx + a.fx * dt;
-        a.vy = 0.88 * a.vy + a.fy * dt;
+        a.vx = 0.85 * a.vx + a.fx * dt;
+        a.vy = 0.85 * a.vy + a.fy * dt;
         a.x += a.vx * dt;
         a.y += a.vy * dt;
       }
@@ -338,7 +335,7 @@ MdLatticeSummary MolecularDynamicsLatticeSolver::stretchToFracture(
     }
     const double stress_xx = vir_xx / std::max(1.0, init_length_ * init_height_ * (1.0 + current_strain_));
     peak_stress = std::max(peak_stress, stress_xx);
-    if (bonds + 4 < initial_bonds_ && stress_xx < 0.75 * peak_stress) {
+    if (bonds + 3 < initial_bonds_ && stress_xx < 0.80 * peak_stress) {
       cracked = true;
     }
   }
