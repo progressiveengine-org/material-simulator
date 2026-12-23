@@ -1,0 +1,121 @@
+{
+  "schema_version": "1.0.0",
+  "wave": "wave11_mls_mpm_rebar_concrete_asphalt_jwl_eos",
+  "description": "Wave 11 crossing 3,150+ unique verified records: M02 (MLS-MPM Moving Least Squares Material Point Method, APIC, 3D J2 plasticity & fracture), M04 (reinforced concrete CDP + rebar bond-slip + asphalt viscoelastic Prony rutting for DriveSim), M05 (JWL / Tillotson / Mie-Gruneisen shock EOS, spallation, adiabatic shear bands), M01 (Cowper-Symonds / Ludwik / Voce hardening & Taylor-Quinney heating), and M11 (blast overpressure & shock-structure interaction).",
+  "domains": [
+    {
+      "id": "M02",
+      "key": "mls_mpm_apic_j2_plasticity_fracture_contact",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"material point method\" AND (all:\"MLS-MPM\" OR all:\"APIC\" OR all:\"plasticity\") AND (all:\"fracture\" OR all:\"impact\")",
+          "all:\"return mapping\" AND (all:\"J2 plasticity\" OR all:\"von Mises\") AND all:\"finite element\""
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"material point method\" AND \"MPM\" AND \"plasticity\" AND \"large deformation\"",
+          "\"von Mises\" AND \"return mapping\" AND \"plasticity\" AND \"finite element\""
+        ],
+        "osti": [
+          "material point method MPM impact fracture plasticity",
+          "J2 plasticity radial return mapping Taylor Quinney adiabatic"
+        ],
+        "ntrs": [
+          "material point method impact fracture aerospace structure"
+        ]
+      }
+    },
+    {
+      "id": "M04",
+      "key": "reinforced_concrete_cdp_rebar_asphalt_prony_rutting",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"concrete damaged plasticity\" OR all:\"CDP\" AND (all:\"rebar\" OR all:\"reinforced concrete\" OR all:\"bond-slip\")",
+          "all:\"asphalt\" AND (all:\"Prony\" OR all:\"viscoelastic\" OR all:\"rutting\") AND all:\"pavement\""
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"concrete damaged plasticity\" AND \"reinforced concrete\" AND \"compressive strength\"",
+          "\"asphalt\" AND \"Prony\" AND \"viscoelastic\" AND \"modulus\"",
+          "\"rebar\" AND \"bond-slip\" AND \"concrete\" AND \"pull-out\""
+        ],
+        "osti": [
+          "concrete damaged plasticity rebar bond slip reinforced concrete",
+          "asphalt pavement viscoelastic Prony series rutting modulus"
+        ],
+        "ntrs": [
+          "reinforced concrete slab impact fracture rebar"
+        ]
+      }
+    },
+    {
+      "id": "M05",
+      "key": "jwl_tillotson_mie_gruneisen_shock_spallation",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"JWL\" OR all:\"Jones-Wilkins-Lee\" AND (all:\"detonation\" OR all:\"equation of state\" OR all:\"explosive\")",
+          "all:\"Tillotson\" OR all:\"Mie-Gruneisen\" AND (all:\"Hugoniot\" OR all:\"spall\" OR all:\"hypervelocity\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"Mie-Gruneisen\" AND \"Hugoniot\" AND \"shock\" AND \"impact\"",
+          "\"spall strength\" AND \"adiabatic shear\" AND \"steel\" OR \"aluminum\""
+        ],
+        "osti": [
+          "Jones Wilkins Lee JWL equation of state TNT C4 RDX detonation",
+          "Mie-Gruneisen Hugoniot spall strength titanium steel aluminum"
+        ],
+        "ntrs": [
+          "hypervelocity impact Tillotson Mie-Gruneisen aluminum shield"
+        ]
+      }
+    },
+    {
+      "id": "M01",
+      "key": "cowper_symonds_voce_hardening_taylor_quinney",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"Taylor-Quinney\" AND (all:\"plastic work\" OR all:\"adiabatic\" OR all:\"heating\") AND (all:\"steel\" OR all:\"aluminum\" OR all:\"titanium\")",
+          "all:\"Voce\" OR all:\"Cowper-Symonds\" AND (all:\"hardening\" OR all:\"strain rate\") AND all:\"yield\""
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"Taylor-Quinney\" AND \"adiabatic\" AND \"strain rate\" AND \"plastic\"",
+          "\"Cowper-Symonds\" AND \"yield stress\" AND \"strain rate\" AND \"steel\""
+        ],
+        "osti": [
+          "Taylor Quinney coefficient adiabatic heating plastic work metals",
+          "Voce hardening constitutive model strain rate steel aluminum"
+        ],
+        "ntrs": [
+          "Cowper-Symonds Johnson-Cook strain rate hardening alloy"
+        ]
+      }
+    },
+    {
+      "id": "M11",
+      "key": "blast_overpressure_shock_structure_fragmentation",
+      "tier": 2,
+      "queries": {
+        "arxiv": [
+          "all:\"blast\" AND (all:\"overpressure\" OR all:\"Friedlander\" OR all:\"shock wave\") AND (all:\"concrete\" OR all:\"plate\" OR all:\"wall\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"blast wave\" AND \"overpressure\" AND \"impulse\" AND \"concrete\" OR \"steel\""
+        ],
+        "osti": [
+          "blast overpressure impulse structural response concrete steel plate",
+          "explosive fragmentation Gurney velocity Mott distribution"
+        ],
+        "ntrs": [
+          "blast wave structural response shock tube overpressure"
+        ]
+      }
+    }
+  ]
+}

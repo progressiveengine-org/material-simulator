@@ -33,7 +33,7 @@ items below require institutional access, authorized preprints, or individual pu
 | `P1` | M13, M09 | 2022 | textbook | Atkins' Physical Chemistry (12th Edition) | Peter Atkins; Julio de Paula; James Keeler | Oxford University Press (978-0-19-884781-6) | Thermochemistry, phase equilibria, electrochemistry, corrosion kinetics, and reaction dynamics. |
 | `P2` | M01, M16 | 2016 | textbook | Materials Selection in Mechanical Design (5th Edition) | Michael F. Ashby | Butterworth-Heinemann (978-0-08-100599-6) | Cross-family material property charts (Ashby plots) spanning metals, ceramics, polymers, elastomers, foams, woods, and composites. |
 
-## 2. Harvested Closed-Access Journal Articles (25 total, Top 120 by Citations)
+## 2. Harvested Closed-Access Journal Articles (26 total, Top 120 by Citations)
 
 | Priority | Domains | Year | Citations | Title | Authors | Venue | DOI / Link |
 |---|---|---:|---:|---|---|---|---|
@@ -95,7 +95,10 @@ items below require institutional access, authorized preprints, or individual pu
 | `P1` | M09 | 2000 | 0 | Lunar and Planetary Science XXXI |  | Conference Proceedings | https://ntrs.nasa.gov/citations/20000080557 |
 > **Abstract (ntrs:20000080557)**: This CD-ROM presents papers presented to the Thirty-first Lunar and Planetary Science Conference, March 13-17, 2000, Houston, Texas. Eighty-one conference sessions, and over one thousand extended abstracts are included. Abstracts cover topics such as Martian surface properties and geology, meteoritic composition, Martian landing sites and roving vehicles, planned Mars Sample Return Missions, and general astrobiology.
 
-| `P1` | M03 | 1993 | 0 | 34th AIAA/ASME/ASCE/AHS/ASC Structures, Structural Dynamics, and Materials Conference, and AIAA/ASME Adaptive Structures Forum, La Jolla, CA, Apr. 19-22, 1993, Technical Papers. Pts. 1-6 | American Institute of Aeronautics and Astronautics | Conference Proceedings | https://ntrs.nasa.gov/citations/19930049879 |
+| `P1` | M02 | 2000 | 0 | Modeling of Ternary Element Site Substitution in NiAl | Bozzolo, Guillermo; Noebe, Ronald D.; Honecy, Frank | Reprint (Version printed in journal) | https://ntrs.nasa.gov/citations/20010017222 |
+> **Abstract (ntrs:20010017222)**: It is well recognized that ternary alloying additions can have a dramatic impact on the behavior of ordered intermetallic alloys such as nickel aluminides. Properties as diverse as yield strength, fracture strength, fracture mode, cyclic oxidation resistance, creep strength, and thermal and electrical diffusivity can change by orders of magnitude when a few percent or less of a ternary element is added. Yet our understanding of the resulting poin
+
+| `P1` | M02, M03 | 1993 | 0 | 34th AIAA/ASME/ASCE/AHS/ASC Structures, Structural Dynamics, and Materials Conference, and AIAA/ASME Adaptive Structures Forum, La Jolla, CA, Apr. 19-22, 1993, Technical Papers. Pts. 1-6 | American Institute of Aeronautics and Astronautics | Conference Proceedings | https://ntrs.nasa.gov/citations/19930049879 |
 > **Abstract (ntrs:19930049879)**: Topics addressed include the prediction of helicopter component loads using neural networks, spacecraft on-orbit coupled loads analysis, hypersonic flutter of a curved shallow panel with aerodynamic heating, thermal-acoustic fatigue of ceramic matrix composite materials, transition elements based on transfinite interpolation, damage progression in stiffened composite panels, a direct treatment of min-max dynamic response optimization problems, an
 
 | `P2` | M11 | 2002 | 0 | Lunar and Planetary Science XXXIII |  | Conference Proceedings | https://ntrs.nasa.gov/citations/20020045549 |
