@@ -56,6 +56,22 @@ html, body {
   gap: 0.5rem;
 }
 
+.engine-badge {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.3rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #1c222b;
+  color: var(--muted);
+}
+
+.engine-badge.wasm-live {
+  border-color: var(--safe);
+  background: rgba(46, 160, 67, 0.18);
+  color: #7ee787;
+}
+
 .pill-group {
   display: inline-flex;
   flex-wrap: wrap;

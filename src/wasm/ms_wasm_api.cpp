@@ -15,6 +15,7 @@
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/hpdc_solidification_solver.h"
+#include "physics/mpm_and_3d_plasticity_solver.h"
 #include "physics/multiphysics_continuum_extensions.h"
 #include "physics/progressive_fracture_solver.h"
 
@@ -191,6 +192,32 @@ MS_WASM_EXPORT double ms_eval_laser_peak_temp_k(
   cfg.scan_speed_x_m_s = scan_speed_mm_s * 1e-3;
   ms::CoupledThermomechanical2DSolver sim(*steel, cfg);
   return sim.step(duration_s).peak_temp_k;
+}
+
+MS_WASM_EXPORT double ms_eval_tet3d_plastic_temp_k(
+    const char* material_id,
+    double target_eps_yy) {
+  if (material_id == nullptr) return -1.0;
+  const auto* mat = ms::findSeedMaterial(material_id);
+  if (mat == nullptr) return -1.0;
+  ms::Tet3DPlasticConfig cfg;
+  cfg.nx = 2; cfg.ny = 2; cfg.nz = 2;
+  ms::Tet3DPlasticFractureSolver solver(*mat, cfg);
+  return solver.compressUniaxialIncremental(target_eps_yy, 8, 220).max_temperature_k;
+}
+
+MS_WASM_EXPORT double ms_eval_mpm_impact_plastic_strain(
+    const char* material_id,
+    double impact_speed_m_s) {
+  if (material_id == nullptr) return -1.0;
+  const auto* mat = ms::findSeedMaterial(material_id);
+  if (mat == nullptr) return -1.0;
+  ms::MlsMpm2DConfig cfg;
+  cfg.domain_size_m = 0.20;
+  cfg.grid_n = 40;
+  ms::MlsMpm2DSolver mpm(*mat, cfg);
+  mpm.addParticleBox(0.0875, 0.016, 0.025, 0.060, 6, 14, 0.0, -std::abs(impact_speed_m_s));
+  return mpm.step(0.00016).max_plastic_strain;
 }
 
 }  // extern "C"

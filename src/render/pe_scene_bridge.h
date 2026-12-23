@@ -9,6 +9,7 @@
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
+#include "physics/mpm_and_3d_plasticity_solver.h"
 #include "physics/multiphysics_continuum_extensions.h"
 #include "physics/progressive_fracture_solver.h"
 
@@ -131,6 +132,20 @@ struct ThermomechanicalPeScene {
 void syncThermomechanicalPEScene(
     ThermomechanicalPeScene& pe_scene,
     const CoupledThermomechanical2DSolver& sim);
+
+/// Live 3D Progressive Engine scene graph for an MLS-MPM continuum particle impact cloud.
+struct MpmParticlesPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Mesh> anvil_plate;
+  std::shared_ptr<fs::Points> particle_cloud;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+/// Builds a 3D Progressive Engine scene visualizing MLS-MPM particles colored by plastic strain.
+[[nodiscard]] MpmParticlesPeScene buildMpmParticlePEScene(const MlsMpm2DSolver& sim);
+
+/// Synchronizes MLS-MPM particle coordinates and plastic-strain/spall vertex colors in-place.
+void syncMpmParticlePEScene(MpmParticlesPeScene& pe_scene, const MlsMpm2DSolver& sim);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

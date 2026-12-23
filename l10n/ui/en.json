@@ -65,5 +65,7 @@
   "ui.mp_submode": "Physics Module",
   "ui.status_melt_active": "MELT POOL / KEYHOLE ACTIVE",
   "ui.status_thermal_ok": "THERMAL FIELD SUB-MELT",
-  "ui.status_mullins": "MULLINS CYCLIC HYSTERESIS ACTIVE"
+  "ui.status_mullins": "MULLINS CYCLIC HYSTERESIS ACTIVE",
+  "ui.wasm_active": "C++26 WASM Active",
+  "ui.wasm_fallback": "JS Mirror (WASM optional)"
 }

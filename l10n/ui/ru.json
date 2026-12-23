@@ -65,5 +65,7 @@
   "ui.mp_submode": "Физический модуль",
   "ui.status_melt_active": "АКТИВНАЯ ВАННА РАСПЛАВА / РЕЗКА",
   "ui.status_thermal_ok": "ТЕМПЕРАТУРА НИЖЕ ПЛАВЛЕНИЯ",
-  "ui.status_mullins": "АКТИВЕН ГИСТЕРЕЗИС МАЛЛИНЗА"
+  "ui.status_mullins": "АКТИВЕН ГИСТЕРЕЗИС МАЛЛИНЗА",
+  "ui.wasm_active": "Ядро C++26 WASM активно",
+  "ui.wasm_fallback": "JS-зеркало (WASM опционально)"
 }

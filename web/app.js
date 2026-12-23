@@ -36,6 +36,43 @@
   let activeTab = "masonry";
   let highPrecision = false;
   let running = true;
+  let wasmMod = null;
+
+  // Non-blocking loader for CI-built C++26 WebAssembly physics core (`web/wasm/ms_physics.js`).
+  // Automatically falls back to the 1-to-1 JS mirror if the `.wasm` artifact is not staged locally.
+  function initWasmBridge() {
+    const badge = document.getElementById("wasm-badge");
+    const script = document.createElement("script");
+    script.src = "wasm/ms_physics.js";
+    script.async = true;
+    script.onload = async () => {
+      if (typeof window.createMaterialSimWasm !== "function") return;
+      try {
+        wasmMod = await window.createMaterialSimWasm();
+        if (badge) {
+          badge.classList.add("wasm-live");
+          badge.setAttribute("data-i18n", "ui.wasm_active");
+          badge.textContent = t("ui.wasm_active", "C++26 WASM Active");
+        }
+      } catch (_err) {
+        wasmMod = null;
+      }
+    };
+    script.onerror = () => {
+      wasmMod = null;
+    };
+    document.head.appendChild(script);
+  }
+
+  function wasmCall(fnName, argTypes, args) {
+    if (!wasmMod || typeof wasmMod.ccall !== "function") return null;
+    try {
+      const val = wasmMod.ccall(fnName, "number", argTypes, args);
+      return Number.isFinite(val) && val >= 0 ? val : null;
+    } catch (_e) {
+      return null;
+    }
+  }
 
   const canvas = document.getElementById("sim-canvas");
   const ctx = canvas.getContext("2d");
@@ -798,7 +835,8 @@
 
     const vAn = Math.max(100, anodeV);
     const gamma = 1 + (QE * vAn) / (ME * C0 * C0);
-    const beta = Math.sqrt(Math.max(0, 1 - 1 / (gamma * gamma)));
+    const wasmBeta = wasmCall("ms_eval_crt_beta", ["number"], [vAn]);
+    const beta = wasmBeta !== null ? wasmBeta : Math.sqrt(Math.max(0, 1 - 1 / (gamma * gamma)));
     const v0 = beta * C0;
 
     const screenZ = 0.36;
@@ -1010,10 +1048,16 @@
     const volShrink = ((rhoS - rhoL) / rhoS) * 100;
     const pComp = 1 / (1 + dp / 25e6);
     const airEnt = vGate > 45 ? 0.045 * (vGate - 45) : 0.01 * vGate;
-    const porosity = Math.min(18, Math.max(0.05, volShrink * 0.45 * pComp + airEnt));
+    const wasmPor = wasmCall(
+      "ms_eval_hpdc_porosity_pct",
+      ["number", "number", "number", "number"],
+      [dp * 1e-6, tPourK - 273.15, tMoldK - 273.15, wallM * 1e3]
+    );
+    const porosity = wasmPor !== null ? wasmPor : Math.min(18, Math.max(0.05, volShrink * 0.45 * pComp + airEnt));
     const hotTearIdx = ((tLiq - tSol) / 85) * (1 + 0.6 * pComp) * (dTmold / 450);
     const surfJump = 0.55 * Math.max(0, tPourK - tMoldK);
-    const shockMpa = ((210e9 * 11.5e-6 * surfJump) / (1 - 0.30)) * 1e-6;
+    const wasmShock = wasmCall("ms_eval_hpdc_thermal_shock_mpa", ["number", "number"], [tPourK - 273.15, tMoldK - 273.15]);
+    const shockMpa = wasmShock !== null ? wasmShock : (((210e9 * 11.5e-6 * surfJump) / (1 - 0.30)) * 1e-6);
     const coldShut = fillTime > 0.35 * solidTime;
     const hotTear = hotTearIdx >= 1.0;
 
@@ -1260,7 +1304,12 @@
       const sigB = (6 * (q * L * L / 8)) / (b * h * h);
       const fL = 24e6 * kStr, fT = 0.5e6 * kStr;
       const fEff = (fL * fT) / (fL * s2 + fT * c2);
-      const sf = fEff / Math.max(1, sigB);
+      const wasmSf = wasmCall(
+        "ms_eval_timber_beam_sf",
+        ["number", "number", "number", "number", "number", "number"],
+        [L, b, h, loadNm, mc, grainDeg]
+      );
+      const sf = wasmSf !== null ? wasmSf : (fEff / Math.max(1, sigB));
 
       // Draw simply supported timber joist with rotated wood grain streamlines
       const x0 = 110, bwPx = 680, y0 = 220, bhPx = 78;
@@ -1483,6 +1532,7 @@
   const langs = navigator.languages || [navigator.language || "en"];
   const autoLocale = langs.some((l) => String(l).toLowerCase().startsWith("ru")) ? "ru" : "en";
   loadLocale(autoLocale);
+  initWasmBridge();
 
   resetMasonry();
   resetPress();

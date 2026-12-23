@@ -627,6 +627,76 @@ void syncThermomechanicalPEScene(
   }
 }
 
+MpmParticlesPeScene buildMpmParticlePEScene(const MlsMpm2DSolver& sim) {
+  MpmParticlesPeScene out{};
+  const double dom = sim.config().domain_size_m;
+
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_mpm_scene";
+  out.scene->background = fs::Color(0x090d14);
+  out.scene->add(fs::ambientLight(fs::Color(0xffffff), 1.0));
+
+  // Rigid anvil floor plate at domain bottom
+  auto anvil_geo = fs::boxGeometry(dom, 0.008, 0.06);
+  auto anvil_mat = fs::lambert({.color = fs::Color(0x30363d), .name = "mpm_rigid_anvil"});
+  out.anvil_plate = fs::make<fs::Mesh>(anvil_geo, anvil_mat);
+  out.anvil_plate->position.set(0.5 * dom, 0.006, 0.0);
+  out.scene->add(out.anvil_plate);
+
+  auto pts_geo = fs::make<fs::BufferGeometry>();
+  auto pts_mat = fs::pointsMaterial({.vertexColors = true, .name = "mpm_plastic_particles"});
+  pts_mat->size = 5.0;
+  pts_mat->sizeAttenuation = false;
+  out.particle_cloud = fs::make<fs::Points>(pts_geo, pts_mat);
+  out.particle_cloud->name = "mpm_particle_cloud";
+  out.scene->add(out.particle_cloud);
+
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.005, 10.0);
+  out.camera->position.set(0.5 * dom, 0.32 * dom, dom * 1.15);
+  out.camera->lookAt(0.5 * dom, 0.28 * dom, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncMpmParticlePEScene(out, sim);
+  return out;
+}
+
+void syncMpmParticlePEScene(MpmParticlesPeScene& pe_scene, const MlsMpm2DSolver& sim) {
+  if (!pe_scene.particle_cloud || !pe_scene.particle_cloud->geometry) return;
+  const auto& pts = sim.particles();
+  std::vector<float> pos;
+  std::vector<float> col;
+  pos.reserve(pts.size() * 3);
+  col.reserve(pts.size() * 3);
+
+  for (const auto& p : pts) {
+    pos.push_back(static_cast<float>(p.x));
+    pos.push_back(static_cast<float>(p.y));
+    pos.push_back(0.0f);
+    fs::Color c(0x58a6ffu);
+    if (p.fractured) {
+      c = fs::Color(0xff453au);
+    } else if (p.equiv_plastic_strain > 0.01) {
+      const double u = std::clamp(p.equiv_plastic_strain / 0.35, 0.0, 1.0);
+      c = fs::Color(0x58a6ffu).lerp(fs::Color(0xff9f43u), u);
+    }
+    col.push_back(static_cast<float>(c.r));
+    col.push_back(static_cast<float>(c.g));
+    col.push_back(static_cast<float>(c.b));
+  }
+
+  auto pos_attr = fs::attr(std::move(pos), 3);
+  pos_attr->setDynamic();
+  auto col_attr = fs::attr(std::move(col), 3);
+  col_attr->setDynamic();
+  pe_scene.particle_cloud->geometry->setAttribute("position", std::move(pos_attr));
+  pe_scene.particle_cloud->geometry->setAttribute("color", std::move(col_attr));
+
+  if (pe_scene.scene) {
+    pe_scene.scene->updateMatrixWorld(true);
+  }
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms
