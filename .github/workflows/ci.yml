@@ -31,4 +31,91 @@ jobs:
           cmake --build build -j4
 
       - name: Run unit tests
-        run: ctest --test-dir build --output-on-failure -j2
+        run: ctest --test-dir build --output-on-failure -V -j2
+
+  web-wasm:
+    name: Web Lab audit & Emscripten WebAssembly build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Audit Web Lab JS, DOM IDs, and EN/RU l10n parity
+        run: |
+          node --check web/app.js
+          python3 - <<'PY'
+          import json, re
+          html = open("web/index.html", encoding="utf-8").read()
+          js = open("web/app.js", encoding="utf-8").read()
+          en = json.load(open("l10n/ui/en.json", encoding="utf-8"))
+          ru = json.load(open("l10n/ui/ru.json", encoding="utf-8"))
+          html_ids = set(re.findall(r'id="([^"]+)"', html))
+          js_ids = set(re.findall(r'getElementById\("([^"]+)"\)', js))
+          missing_ids = js_ids - html_ids
+          assert not missing_ids, f"Missing DOM IDs: {missing_ids}"
+          keys = set(re.findall(r'data-i18n="([^"]+)"', html))
+          assert not (keys - set(en)), f"Missing EN keys: {keys - set(en)}"
+          assert not (keys - set(ru)), f"Missing RU keys: {keys - set(ru)}"
+          tabs = re.findall(r'data-tab="([^"]+)"', html)
+          print(f"Web Lab audit passed: {len(tabs)} tabs, {len(js_ids)} DOM refs, {len(keys)} EN/RU keys")
+          PY
+
+      - name: Setup Emscripten SDK
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+
+      - name: Build C++26 Physics Core to WebAssembly (.wasm)
+        run: |
+          mkdir -p build-wasm
+          em++ -O2 -std=c++23 -Wall -Wextra -Wno-unused-parameter \
+            -DMS_HAS_PROGRESSIVE_ENGINE=0 \
+            -Isrc \
+            src/materials/material_catalog.cpp \
+            src/materials/constitutive_models.cpp \
+            src/materials/material_registry.cpp \
+            src/physics/bending_crack_forecast.cpp \
+            src/physics/progressive_fracture_solver.cpp \
+            src/physics/ballistics_armor_solver.cpp \
+            src/physics/drivetrain_gear_solver.cpp \
+            src/physics/crt_electron_optics_solver.cpp \
+            src/physics/hpdc_solidification_solver.cpp \
+            src/physics/continuum_fem_fracture_solver.cpp \
+            src/physics/multiphysics_continuum_extensions.cpp \
+            src/wasm/ms_wasm_api.cpp \
+            -sMODULARIZE=1 \
+            -sEXPORT_NAME=createMaterialSimWasm \
+            -sALLOW_MEMORY_GROWTH=1 \
+            -sEXPORTED_RUNTIME_METHODS='["ccall","cwrap"]' \
+            -o build-wasm/ms_physics.js
+          ls -lh build-wasm/ms_physics.*
+
+      - name: Verify compiled WebAssembly module in Node.js
+        run: |
+          node - <<'JS'
+          const createWasm = require("./build-wasm/ms_physics.js");
+          (async () => {
+            const mod = await createWasm();
+            const beta = mod.ccall("ms_eval_crt_beta", "number", ["number"], [25000]);
+            const pen = mod.ccall("ms_eval_rha_penetration_mm", "number", ["string", "number", "number", "number"], ["120mm_apfsds_wha", 400, 1000, 30]);
+            const sfWood = mod.ccall("ms_eval_timber_beam_sf", "number", ["number", "number", "number", "number", "number", "number"], [2.0, 0.05, 0.15, 1800, 12, 0]);
+            const rubStress = mod.ccall("ms_eval_rubber_stress_mpa", "number", ["number", "number", "number"], [2.0, 1.5, 0.0]);
+            const femTip = mod.ccall("ms_eval_fem2d_cantilever_tip_mm", "number", ["string", "number", "number", "number", "number"], ["steel_4340_drivetrain", 1.2, 0.2, 80000, 0]);
+            const laserT = mod.ccall("ms_eval_laser_peak_temp_k", "number", ["number", "number", "number"], [1600, 12, 0.4]);
+            console.log({ beta, pen, sfWood, rubStress, femTip, laserT });
+            if (!(beta > 0.295 && beta < 0.310)) throw new Error("Bad CRT beta: " + beta);
+            if (!(pen > 500 && pen < 900)) throw new Error("Bad APFSDS pen: " + pen);
+            if (!(sfWood > 2.0 && sfWood < 10.0)) throw new Error("Bad timber SF: " + sfWood);
+            if (!(rubStress > 2.0 && rubStress < 3.5)) throw new Error("Bad rubber stress: " + rubStress);
+            if (!(femTip > 0.1 && femTip < 0.3)) throw new Error("Bad FEM tip: " + femTip);
+            if (!(laserT > 600)) throw new Error("Bad laser T: " + laserT);
+            console.log("WASM smoke verification PASSED");
+          })();
+          JS
+
+      - name: Upload WebAssembly build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: material-simulator-wasm
+          path: build-wasm/
+          retention-days: 14
