@@ -55,6 +55,25 @@ struct CrtBeamResult {
   std::vector<CrtTrajectoryPoint> trajectory;
 };
 
+/// External magnetic dipole (e.g., handheld neodymium magnet near the CRT glass faceplate)
+/// producing a 3D Biot-Savart dipole field B_dip(r) that distorts beam raster & RGB color purity.
+struct CrtExternalMagnet {
+  bool enabled = false;
+  double x_m = 0.0;           // Lateral magnet position on screen plane [m]
+  double y_m = 0.0;           // Vertical magnet position on screen plane [m]
+  double z_m = 0.375;         // Axial distance just in front of phosphor screen [m]
+  double moment_z_am2 = 8.0;  // Magnetic dipole moment along +Z [A*m^2] (~N52 bar magnet)
+};
+
+/// RGB tri-gun color CRT simulation output (Red, Green, Blue electron guns + purity error).
+struct CrtColorTriadResult {
+  CrtBeamResult red;
+  CrtBeamResult green;
+  CrtBeamResult blue;
+  double color_misconvergence_mm = 0.0;  // Max R-G-B landing separation at screen [mm]
+  double purity_distortion_idx = 0.0;    // Normalized rainbow purity error [0 = pure, >= 1 = severe]
+};
+
 /// Simulates a single electron beamlet from thermionic emission through relativistic
 /// acceleration and 3D Boris-pushed magnetic deflection `(bx_t, by_t)` [Tesla] onto
 /// the P22 phosphor screen (`bx_t` deflects vertically in Y; `by_t` deflects horizontally in X).
@@ -63,5 +82,25 @@ struct CrtBeamResult {
     double yoke_bx_tesla,
     double yoke_by_tesla,
     int n_steps = 120) noexcept;
+
+/// Simulates a single beamlet launched from `(gun_x_m, gun_y_m)` with convergence aim `(aim_vx_ratio, aim_vy_ratio)`
+/// under combined deflection yoke AND an external 3D neodymium dipole magnet.
+[[nodiscard]] CrtBeamResult simulateCrtElectronBeamWithMagnet(
+    const CrtTubeSpec& tube,
+    double yoke_bx_tesla,
+    double yoke_by_tesla,
+    const CrtExternalMagnet& magnet,
+    double gun_x_m = 0.0,
+    double gun_y_m = 0.0,
+    int n_steps = 120) noexcept;
+
+/// Simulates all three in-line color CRT guns (Red, Green, Blue) converged onto the same
+/// shadow-mask triad aperture, quantifying real Lorentz misconvergence under an external magnet.
+[[nodiscard]] CrtColorTriadResult simulateColorCrtTriad(
+    const CrtTubeSpec& tube,
+    double yoke_bx_tesla,
+    double yoke_by_tesla,
+    const CrtExternalMagnet& magnet,
+    int n_steps = 96) noexcept;
 
 }  // namespace ms

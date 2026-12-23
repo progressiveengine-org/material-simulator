@@ -73,6 +73,13 @@ struct CrtTubePeScene {
 /// Builds a 3D Progressive Engine scene visualizing the simulated CRT electron beam.
 [[nodiscard]] CrtTubePeScene buildCrtBeamPEScene(const CrtTubeSpec& tube, const CrtBeamResult& beam);
 
+/// Builds a 3D Progressive Engine scene for a 3-gun RGB color CRT television with
+/// Red/Green/Blue relativistic electron beams and optional external neodymium magnet puck.
+[[nodiscard]] CrtTubePeScene buildColorCrtPEScene(
+    const CrtTubeSpec& tube,
+    const CrtColorTriadResult& triad,
+    const CrtExternalMagnet& magnet);
+
 /// Live 3D Progressive Engine scene graph for sloped multi-layer armor & terminal ballistics.
 struct BallisticsPeScene {
   std::shared_ptr<fs::Scene> scene;

@@ -261,6 +261,50 @@ CrtTubePeScene buildCrtBeamPEScene(const CrtTubeSpec& tube, const CrtBeamResult&
   return out;
 }
 
+CrtTubePeScene buildColorCrtPEScene(
+    const CrtTubeSpec& tube,
+    const CrtColorTriadResult& triad,
+    const CrtExternalMagnet& magnet) {
+  CrtTubePeScene out = buildCrtBeamPEScene(tube, triad.green);
+  if (out.electron_beam_line && out.electron_beam_line->material) {
+    out.electron_beam_line->material->color.setHex(0x52ff7au);  // Green center gun
+  }
+
+  auto addBeam = [&](const CrtBeamResult& b, std::uint32_t hex, const char* nm) {
+    std::vector<fs::Vector3> pts;
+    pts.reserve(b.trajectory.size());
+    for (const auto& pt : b.trajectory) pts.emplace_back(pt.x_m, pt.y_m, pt.z_m);
+    auto geo = fs::make<fs::BufferGeometry>();
+    geo->setFromPoints(pts);
+    auto line = fs::make<fs::Line>(geo, fs::lineBasic({.color = fs::Color(hex), .name = nm}));
+    line->name = nm;
+    out.scene->add(line);
+
+    if (b.hit_phosphor_screen) {
+      auto sp = fs::make<fs::Mesh>(fs::boxGeometry(0.011, 0.011, 0.004), fs::basic({.color = fs::Color(hex)}));
+      sp->position.set(b.landing_x_m, b.landing_y_m, tube.screen_z_m - 0.0025);
+      out.scene->add(sp);
+    }
+  };
+  addBeam(triad.red, 0xff5252u, "crt_red_gun_beam");
+  addBeam(triad.blue, 0x4da6ffu, "crt_blue_gun_beam");
+
+  if (magnet.enabled) {
+    // 3D two-pole Neodymium magnet puck (Red N / Blue S) hovering in front of CRT faceplate
+    auto n_pole = fs::make<fs::Mesh>(fs::cylinderGeometry(0.022, 0.022, 0.014, 18), fs::phong({.color = fs::Color(0xe53935u), .shininess = 70.0}));
+    n_pole->rotation.x = 1.5707963267948966;
+    n_pole->position.set(magnet.x_m, magnet.y_m, magnet.z_m + 0.010);
+    auto s_pole = fs::make<fs::Mesh>(fs::cylinderGeometry(0.022, 0.022, 0.014, 18), fs::phong({.color = fs::Color(0x1e88e5u), .shininess = 70.0}));
+    s_pole->rotation.x = 1.5707963267948966;
+    s_pole->position.set(magnet.x_m, magnet.y_m, magnet.z_m + 0.024);
+    out.scene->add(n_pole);
+    out.scene->add(s_pole);
+  }
+
+  out.scene->updateMatrixWorld(true);
+  return out;
+}
+
 BallisticsPeScene buildBallisticsPEScene(
     const ProjectileSpec& proj,
     const std::vector<ArmorLayerSpec>& stack,

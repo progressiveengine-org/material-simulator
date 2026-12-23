@@ -77,6 +77,7 @@ struct Pe3DViewportApp {
   double crt_by_mt = 4.0;
   double crt_bx_mt = 0.0;
   bool crt_auto_raster = true;
+  ms::CrtExternalMagnet crt_magnet{};
   ms::CrtTubePeScene crt_pe{};
 
   std::string fem_mat_id = "concrete_c30_37";
@@ -198,8 +199,9 @@ struct Pe3DViewportApp {
     ms::CrtTubeSpec tube;
     tube.anode_voltage_v = std::clamp(crt_anode_kv, 5.0, 35.0) * 1000.0;
     tube.cathode_temp_k = std::clamp(crt_cathode_k, 750.0, 1400.0);
-    const auto beam = ms::simulateCrtElectronBeam(tube, bx_t, by_t, 72);
-    crt_pe = ms::buildCrtBeamPEScene(tube, beam);
+    crt_magnet.z_m = tube.screen_z_m + 0.015;
+    const auto triad = ms::simulateColorCrtTriad(tube, bx_t, by_t, crt_magnet, 72);
+    crt_pe = ms::buildColorCrtPEScene(tube, triad, crt_magnet);
   }
 
   void rebuildFem() {
@@ -822,6 +824,16 @@ PE3D_EXPORT void pe3d_set_crt_params(
   g_app.crt_by_mt = by_mt;
   g_app.crt_bx_mt = bx_mt;
   g_app.crt_auto_raster = (auto_raster != 0);
+  if (g_app.ready && !g_app.crt_auto_raster) {
+    g_app.rebuildCrt(g_app.crt_bx_mt * 1e-3, g_app.crt_by_mt * 1e-3);
+  }
+}
+
+PE3D_EXPORT void pe3d_set_crt_magnet(int enabled, double x_m, double y_m, double moment_am2) {
+  g_app.crt_magnet.enabled = (enabled != 0);
+  g_app.crt_magnet.x_m = std::clamp(x_m, -0.26, 0.26);
+  g_app.crt_magnet.y_m = std::clamp(y_m, -0.20, 0.20);
+  g_app.crt_magnet.moment_z_am2 = std::clamp(moment_am2, -25.0, 25.0);
   if (g_app.ready && !g_app.crt_auto_raster) {
     g_app.rebuildCrt(g_app.crt_bx_mt * 1e-3, g_app.crt_by_mt * 1e-3);
   }

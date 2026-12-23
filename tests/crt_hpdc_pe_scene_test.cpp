@@ -153,7 +153,7 @@ void testProgressiveEngineSceneBridge() {
   pe_scene.brick_meshes[top_mid_idx]->getWorldPosition(collapsed_top_pos);
   assert(collapsed_top_pos.y < initial_top_y - 0.01);
 
-  // Also verify 3D CRT beam scene graph in Progressive Engine
+  // Also verify 3D CRT beam scene graph and 3-gun RGB Color CRT with external neodymium magnet
   ms::CrtTubeSpec tube;
   const auto deflected = ms::simulateCrtElectronBeam(tube, 0.002, 0.004, 100);
   auto crt_scene = ms::buildCrtBeamPEScene(tube, deflected);
@@ -161,10 +161,21 @@ void testProgressiveEngineSceneBridge() {
   assert(crt_scene.electron_beam_line->geometry->position()->count() == deflected.trajectory.size());
   assert(crt_scene.impact_spot->visible);
 
-  std::printf("[PASS] Progressive Engine 3D Scene Bridge (36 brick meshes, raycast hits=%zu, crack verts=%zu, CRT beam pts=%zu)\n",
+  ms::CrtExternalMagnet no_mag{};
+  const auto triad_pure = ms::simulateColorCrtTriad(tube, 0.0, 0.0, no_mag, 96);
+  assert(triad_pure.color_misconvergence_mm < 0.1);
+
+  ms::CrtExternalMagnet strong_mag{true, 0.04, 0.02, tube.screen_z_m + 0.015, 10.0};
+  const auto triad_dist = ms::simulateColorCrtTriad(tube, 0.0, 0.0, strong_mag, 96);
+  assert(triad_dist.color_misconvergence_mm > 0.15 && triad_dist.color_misconvergence_mm < 80.0);
+  auto color_crt_scene = ms::buildColorCrtPEScene(tube, triad_dist, strong_mag);
+  assert(color_crt_scene.scene != nullptr);
+
+  std::printf("[PASS] Progressive Engine 3D Scene Bridge (36 brick meshes, raycast hits=%zu, crack verts=%zu, CRT beam pts=%zu, RGB magnet misconv=%.2f mm)\n",
               hits.size(),
               pe_scene.broken_bond_lines->geometry->position()->count(),
-              crt_scene.electron_beam_line->geometry->position()->count());
+              crt_scene.electron_beam_line->geometry->position()->count(),
+              triad_dist.color_misconvergence_mm);
 #else
   std::printf("[SKIP] Progressive Engine submodule unavailable in this build\n");
 #endif

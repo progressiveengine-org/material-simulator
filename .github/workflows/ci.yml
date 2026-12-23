@@ -51,12 +51,15 @@ jobs:
       - name: Audit Web Lab JS, DOM IDs, and EN/RU l10n parity
         run: |
           node --check web/app.js
+          node --check web/hp_worker.js
           python3 - <<'PY'
           import json, re
           html = open("web/index.html", encoding="utf-8").read()
           js = open("web/app.js", encoding="utf-8").read()
           en = json.load(open("l10n/ui/en.json", encoding="utf-8"))
           ru = json.load(open("l10n/ui/ru.json", encoding="utf-8"))
+          mdb = json.load(open("web/data/materials_index.json", encoding="utf-8"))
+          assert mdb["total"] >= 3500 and len(mdb["rows"]) == mdb["total"], "Bad web materials index"
           html_ids = set(re.findall(r'id="([^"]+)"', html))
           js_ids = set(re.findall(r'getElementById\("([^"]+)"\)', js))
           missing_ids = js_ids - html_ids
@@ -65,7 +68,7 @@ jobs:
           assert not (keys - set(en)), f"Missing EN keys: {keys - set(en)}"
           assert not (keys - set(ru)), f"Missing RU keys: {keys - set(ru)}"
           tabs = re.findall(r'data-tab="([^"]+)"', html)
-          print(f"Web Lab audit passed: {len(tabs)} tabs, {len(js_ids)} DOM refs, {len(keys)} EN/RU keys")
+          print(f"Web Lab audit passed: {len(tabs)} tabs, {len(js_ids)} DOM refs, {len(keys)} EN/RU keys, {mdb['total']} indexed materials")
           PY
 
       - name: Setup Emscripten SDK
@@ -162,7 +165,9 @@ jobs:
             for (let k = 0; k < 25; k++) mod.ccall("ms_cnc3d_step", "number", ["number"], [0.04]);
             const cncVol = mod.ccall("ms_cnc3d_removed_cm3", "number", [], []);
             const cncT = mod.ccall("ms_cnc3d_peak_temp_k", "number", [], []);
-            console.log({ beta, pen, sfWood, rubStress, femTip, laserT, tetT, mpmEp, rcSf, rutHot, jwlGpa, blastKpa, millFc, millT, sbDeg, shieldDb, jaLoss, debyeCu, cutCount, cutFc, cutT, cutCopied, millCount, millCutFc, millAngle, millRadMm, millChipV, balCount, balVx, balGpa, balFlags, balCopied, glassCount, glassShat, archN, archDet, cncGrid, cncVol, cncT });
+            const crtPure = mod.ccall("ms_eval_crt_rgb_misconvergence_mm", "number", ["number", "number", "number", "number"], [25000.0, 0.04, 0.02, 0.0]);
+            const crtMag = mod.ccall("ms_eval_crt_rgb_misconvergence_mm", "number", ["number", "number", "number", "number"], [25000.0, 0.04, 0.02, 10.0]);
+            console.log({ beta, pen, sfWood, rubStress, femTip, laserT, tetT, mpmEp, rcSf, rutHot, jwlGpa, blastKpa, millFc, millT, sbDeg, shieldDb, jaLoss, debyeCu, cutCount, cutFc, cutT, cutCopied, millCount, millCutFc, millAngle, millRadMm, millChipV, balCount, balVx, balGpa, balFlags, balCopied, glassCount, glassShat, archN, archDet, cncGrid, cncVol, cncT, crtPure, crtMag });
             if (!(beta > 0.295 && beta < 0.310)) throw new Error("Bad CRT beta: " + beta);
             if (!(pen > 500 && pen < 900)) throw new Error("Bad APFSDS pen: " + pen);
             if (!(sfWood > 2.0 && sfWood < 10.0)) throw new Error("Bad timber SF: " + sfWood);
@@ -189,7 +194,8 @@ jobs:
             if (!(glassCount >= 200 && glassShat >= 25)) throw new Error("Bad JH-2 glass shatter count: " + glassShat);
             if (!(archN === 48 && archDet >= 4)) throw new Error("Bad 3D architecture collapse: " + archN + " / " + archDet);
             if (!(cncGrid === 36 && cncVol > 1.0 && cncT > 600.0)) throw new Error("Bad 5-axis CNC carving: " + cncVol + " / " + cncT);
-            console.log("WASM smoke verification PASSED (28/28 C++26 physics bridges active)");
+            if (!(crtPure < 0.1 && crtMag > 0.15 && crtMag < 80.0)) throw new Error("Bad 3-gun CRT dipole magnet misconvergence: " + crtPure + " / " + crtMag);
+            console.log("WASM smoke verification PASSED (29/29 C++26 physics bridges active)");
           })();
           JS
 

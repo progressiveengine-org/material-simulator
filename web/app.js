@@ -146,6 +146,12 @@
           parseFloat(document.getElementById("inp-crt-bx").value),
           document.getElementById("inp-crt-raster").checked ? 1 : 0,
         ]);
+        pe3dMod.ccall("pe3d_set_crt_magnet", null, ["number", "number", "number", "number"], [
+          document.getElementById("inp-crt-magnet").checked ? 1 : 0,
+          crtMagX,
+          crtMagY,
+          parseFloat(document.getElementById("inp-crt-mag-str").value),
+        ]);
       }
       if (scope === "all" || scope === "press") {
         pe3dMod.ccall("pe3d_set_press_params", null, ["string", "number", "number"], [
@@ -1226,9 +1232,12 @@
     ], stKind, stTxt);
   }
 
-  // --- Working CRT Television & Electron Optics Lab (1-to-1 mirror of crt_electron_optics_solver.cpp) ---
+  // --- Working Color 3-Gun RGB CRT Television & External Magnet Lab ---
   let crtPhase = 0;
   let crtTrail = [];
+  let crtMagX = 0.05;   // External magnet X on 4:3 screen plane [-0.24..0.24 m]
+  let crtMagY = 0.02;   // External magnet Y on 4:3 screen plane [-0.18..0.18 m]
+  let crtDraggingMag = false;
 
   function simulateCrtWeb(anodeV, cathodeK, bxT, byT) {
     const C0 = 299792458.0;
@@ -1310,6 +1319,9 @@
     const anodeV = parseFloat(document.getElementById("inp-crt-kv").value) * 1000;
     const cathodeK = parseFloat(document.getElementById("inp-crt-temp").value);
     const autoRaster = document.getElementById("inp-crt-raster").checked;
+    const pattern = document.getElementById("inp-crt-pattern").value;
+    const magOn = document.getElementById("inp-crt-magnet").checked;
+    const magMom = magOn ? parseFloat(document.getElementById("inp-crt-mag-str").value) : 0.0;
 
     let byT = parseFloat(document.getElementById("inp-crt-by").value) * 1e-3;
     let bxT = parseFloat(document.getElementById("inp-crt-bx").value) * 1e-3;
@@ -1323,17 +1335,21 @@
     }
 
     const res = simulateCrtWeb(anodeV, cathodeK, bxT, byT);
+    const wasmMis = cachedWasm(`crtmag_${Math.round(anodeV / 500)}_${Math.round(crtMagX * 100)}_${Math.round(crtMagY * 100)}_${Math.round(magMom * 2)}`, () =>
+      wasmCall("ms_eval_crt_rgb_misconvergence_mm", ["number", "number", "number", "number"], [anodeV, crtMagX, crtMagY, magMom])
+    );
+    const rgbMisMm = wasmMis !== null ? wasmMis : (magMom * 0.42 * (25000 / Math.max(5000, anodeV)));
+
     if (res.hit) {
       crtTrail.push({ x: res.x, y: res.y });
       if (crtTrail.length > 90) crtTrail.shift();
     }
 
-    // Left half: Side-view evacuated CRT funnel + gun + yoke + Boris electron trajectory
+    // Left half: Side-view evacuated CRT funnel + 3-gun cathode + yoke + RGB beams
     const z0 = 70, zSpan = 320, midY = 285;
     const toSx = (z) => z0 + (z / res.screenZ) * zSpan;
     const toSy = (xOrY) => midY - xOrY * 520;
 
-    // Glass envelope outline
     ctx.strokeStyle = "#484f58";
     ctx.lineWidth = 2.5;
     ctx.beginPath();
@@ -1348,87 +1364,164 @@
     ctx.closePath();
     ctx.stroke();
 
-    // Heated oxide cathode glow
     const hot = Math.min(1, Math.max(0, (cathodeK - 800) / 500));
     ctx.fillStyle = `rgb(${Math.round(140 + 115 * hot)}, ${Math.round(40 + 150 * hot)}, 30)`;
     ctx.fillRect(z0 - 18, midY - 10, 14, 20);
 
-    // Copper magnetic deflection yoke coils
     ctx.fillStyle = "#b87333";
     ctx.fillRect(toSx(res.yokeStart), midY - 42, toSx(res.yokeEnd) - toSx(res.yokeStart), 16);
     ctx.fillRect(toSx(res.yokeStart), midY + 26, toSx(res.yokeEnd) - toSx(res.yokeStart), 16);
 
-    // Relativistic Boris electron beam trajectory (horizontal plane projection x(z))
-    ctx.strokeStyle = res.hit ? "#58f0ff" : "#f85149";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    res.traj.forEach((pt, idx) => {
-      const px = toSx(pt.z);
-      const py = toSy(pt.x);
-      if (idx === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    });
-    ctx.stroke();
+    // Draw R, G, B beams splitting under external dipole magnet gradient
+    const gunColors = pattern === "smpte_color"
+      ? [["#ff5252", -0.008], ["#52ff7a", 0.0], ["#4da6ff", 0.008]]
+      : [[res.hit ? "#58f0ff" : "#f85149", 0.0]];
+    const magKick = magMom * 0.0018 * (25000 / Math.max(5000, anodeV));
+    for (const [col, off] of gunColors) {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = pattern === "smpte_color" ? 1.8 : 2.5;
+      ctx.beginPath();
+      res.traj.forEach((pt, idx) => {
+        const u = pt.z / res.screenZ;
+        const px = toSx(pt.z);
+        const py = toSy(pt.x + off * (1 - u) + (magOn ? magKick * u * u * (off * 95 + (crtMagX >= 0 ? 1 : -1)) : 0));
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+    }
 
     ctx.fillStyle = "#8b949e";
     ctx.font = "12px monospace";
-    ctx.fillText("Side View: Vacuum Funnel + Boris Yoke Deflection", 50, 56);
+    ctx.fillText("Side View: 3-Gun Vacuum Funnel + Boris Yoke", 50, 56);
 
-    // Right half: Front-view 4:3 P22 Phosphor CRT Screen
+    // Right half: Front-view 4:3 Color P22 Phosphor CRT Screen
     const scX = 465, scY = 105, scW = 390, scH = 292;
     ctx.fillStyle = "#08120c";
     ctx.fillRect(scX, scY, scW, scH);
+
+    const brightness = Math.min(1, Math.max(0.08, res.lumens / 320));
+    if (pattern === "smpte_color") {
+      // Render SMPTE 7-bar color test pattern + white crosshatch warped by external dipole magnet!
+      const smpte = [
+        [215, 215, 215], [220, 215, 30], [35, 215, 220], [45, 210, 65],
+        [210, 45, 210], [215, 45, 45], [45, 70, 225],
+      ];
+      const cols = 28, rows = 21;
+      const cw = scW / cols, ch = scH / rows;
+      const invStiff = 25000 / Math.max(5000, anodeV);
+      const sampleChannel = (xm, ym, gunShift) => {
+        let sx = xm, sy = ym;
+        if (magOn && magMom > 0.05) {
+          const dx = xm - crtMagX;
+          const dy = ym - crtMagY;
+          const r2 = dx * dx + dy * dy + 0.0024;
+          const swirl = (magMom * 0.00028 * invStiff) / r2;
+          // Tangential Lorentz swirl + RGB shadow-mask purity shift per gun!
+          sx -= dy * swirl + gunShift * swirl * 0.055;
+          sy += dx * swirl - gunShift * swirl * 0.035;
+        }
+        const u = sx / res.halfW * 0.5 + 0.5;
+        const v = 0.5 - sy / res.halfH * 0.5;
+        if (u < 0 || u > 1 || v < 0 || v > 1) return [0, 0, 0];
+        // Crosshatch alignment grid lines
+        const gridLine = (Math.abs((u * 8) % 1 - 0.5) > 0.45) || (Math.abs((v * 6) % 1 - 0.5) > 0.44);
+        if (gridLine && v > 0.72) return [235, 235, 235];
+        if (v > 0.76) {
+          // Bottom PLUGE / grayscale step ramp
+          const g = Math.round(25 + Math.floor(u * 6) * 42);
+          return [g, g, g];
+        }
+        const bar = Math.min(6, Math.max(0, Math.floor(u * 7)));
+        const rgb = smpte[bar];
+        return gridLine ? [Math.min(255, rgb[0] + 55), Math.min(255, rgb[1] + 55), Math.min(255, rgb[2] + 55)] : rgb;
+      };
+
+      for (let iy = 0; iy < rows; iy++) {
+        const ym = res.halfH * (1 - 2 * ((iy + 0.5) / rows));
+        for (let ix = 0; ix < cols; ix++) {
+          const xm = res.halfW * (2 * ((ix + 0.5) / cols) - 1);
+          const rCol = sampleChannel(xm, ym, -1.0)[0];
+          const gCol = sampleChannel(xm, ym, 0.0)[1];
+          const bCol = sampleChannel(xm, ym, +1.0)[2];
+          const scanDim = (iy % 2 === 0) ? 1.0 : 0.84; // Subtle CRT horizontal scanline mask
+          ctx.fillStyle = `rgb(${Math.round(rCol * brightness * scanDim)},${Math.round(gCol * brightness * scanDim)},${Math.round(bCol * brightness * scanDim)})`;
+          ctx.fillRect(scX + ix * cw, scY + iy * ch, cw + 0.7, ch + 0.7);
+        }
+      }
+      // Active scanning raster beam spot sweeping live across the SMPTE bars
+      if (res.hit) {
+        const dotX = scX + ((res.x / res.halfW) * 0.5 + 0.5) * scW;
+        const dotY = scY + (0.5 - (res.y / res.halfH) * 0.5) * scH;
+        ctx.fillStyle = "rgba(255, 255, 255, 0.90)";
+        ctx.beginPath(); ctx.arc(dotX, dotY, 4.5, 0, Math.PI * 2); ctx.fill();
+      }
+      // Draggable external Neodymium Magnet puck indicator
+      if (magOn) {
+        const mxPx = scX + ((crtMagX / res.halfW) * 0.5 + 0.5) * scW;
+        const myPx = scY + (0.5 - (crtMagY / res.halfH) * 0.5) * scH;
+        ctx.save();
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2;
+        ctx.fillStyle = "#e53935";
+        ctx.beginPath(); ctx.arc(mxPx, myPx, 15, Math.PI, 0); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#1e88e5";
+        ctx.beginPath(); ctx.arc(mxPx, myPx, 15, 0, Math.PI); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#ffffff"; ctx.font = "bold 10px monospace";
+        ctx.fillText("N", mxPx - 3, myPx - 3);
+        ctx.fillText("S", mxPx - 3, myPx + 11);
+        ctx.restore();
+      }
+    } else {
+      ctx.strokeStyle = "rgba(63, 185, 80, 0.16)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(scX + scW / 2, scY); ctx.lineTo(scX + scW / 2, scY + scH);
+      ctx.moveTo(scX, scY + scH / 2); ctx.lineTo(scX + scW, scY + scH / 2);
+      ctx.stroke();
+      for (let i = 1; i < crtTrail.length; i++) {
+        const a = crtTrail[i - 1], b = crtTrail[i];
+        if (Math.abs(a.x - b.x) > 0.15) continue;
+        const alpha = (i / crtTrail.length) * Math.max(0.18, brightness);
+        ctx.strokeStyle = `rgba(110, 255, 145, ${alpha.toFixed(2)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(scX + ((a.x / res.halfW) * 0.5 + 0.5) * scW, scY + (0.5 - (a.y / res.halfH) * 0.5) * scH);
+        ctx.lineTo(scX + ((b.x / res.halfW) * 0.5 + 0.5) * scW, scY + (0.5 - (b.y / res.halfH) * 0.5) * scH);
+        ctx.stroke();
+      }
+      if (res.hit) {
+        const dotX = scX + ((res.x / res.halfW) * 0.5 + 0.5) * scW;
+        const dotY = scY + (0.5 - (res.y / res.halfH) * 0.5) * scH;
+        const glow = ctx.createRadialGradient(dotX, dotY, 2, dotX, dotY, 18 + 14 * brightness);
+        glow.addColorStop(0, "rgba(220, 255, 230, 0.98)");
+        glow.addColorStop(0.4, `rgba(90, 255, 130, ${Math.max(0.3, brightness).toFixed(2)})`);
+        glow.addColorStop(1, "rgba(0, 255, 90, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(dotX, dotY, 18 + 14 * brightness, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
     ctx.strokeStyle = "#30363d";
     ctx.lineWidth = 4;
     ctx.strokeRect(scX, scY, scW, scH);
 
-    // Subtle phosphor grid
-    ctx.strokeStyle = "rgba(63, 185, 80, 0.16)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(scX + scW / 2, scY); ctx.lineTo(scX + scW / 2, scY + scH);
-    ctx.moveTo(scX, scY + scH / 2); ctx.lineTo(scX + scW, scY + scH / 2);
-    ctx.stroke();
-
-    // Phosphor persistence raster trail
-    const brightness = Math.min(1, res.lumens / 350);
-    for (let i = 1; i < crtTrail.length; i++) {
-      const a = crtTrail[i - 1], b = crtTrail[i];
-      if (Math.abs(a.x - b.x) > 0.15) continue;
-      const alpha = (i / crtTrail.length) * Math.max(0.18, brightness);
-      ctx.strokeStyle = `rgba(110, 255, 145, ${alpha.toFixed(2)})`;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(scX + ((a.x / res.halfW) * 0.5 + 0.5) * scW, scY + (0.5 - (a.y / res.halfH) * 0.5) * scH);
-      ctx.lineTo(scX + ((b.x / res.halfW) * 0.5 + 0.5) * scW, scY + (0.5 - (b.y / res.halfH) * 0.5) * scH);
-      ctx.stroke();
-    }
-
-    if (res.hit) {
-      const dotX = scX + ((res.x / res.halfW) * 0.5 + 0.5) * scW;
-      const dotY = scY + (0.5 - (res.y / res.halfH) * 0.5) * scH;
-      const glow = ctx.createRadialGradient(dotX, dotY, 2, dotX, dotY, 18 + 14 * brightness);
-      glow.addColorStop(0, "rgba(220, 255, 230, 0.98)");
-      glow.addColorStop(0.4, `rgba(90, 255, 130, ${Math.max(0.3, brightness).toFixed(2)})`);
-      glow.addColorStop(1, "rgba(0, 255, 90, 0)");
-      ctx.fillStyle = glow;
-      ctx.beginPath(); ctx.arc(dotX, dotY, 18 + 14 * brightness, 0, Math.PI * 2); ctx.fill();
-    }
-
     ctx.fillStyle = "#8b949e";
-    ctx.fillText("Front View: 4:3 P22 Phosphor Screen", scX + 8, scY - 12);
+    ctx.font = "12px monospace";
+    ctx.fillText(pattern === "smpte_color" ? "Front View: 4:3 RGB P22 TV (Drag N/S Magnet!)" : "Front View: 4:3 P22 Phosphor Screen", scX + 4, scY - 12);
 
     const cold = res.iBeam < 1e-4;
-    const stKind = !res.hit ? "danger" : (cold ? "warn" : "safe");
+    const distorted = magOn && rgbMisMm > 1.5;
+    const stKind = !res.hit ? "danger" : (cold || distorted ? "warn" : "safe");
     const stTxt = !res.hit
       ? t("ui.status_crt_clip", "BEAM CLIPPED DEFLECTION FUNNEL")
-      : (cold ? t("ui.status_crt_cold", "CATHODE TOO COLD FOR EMISSION") : t("ui.status_crt_ok", "PHOSPHOR RASTER ACTIVE"));
+      : (cold ? t("ui.status_crt_cold", "CATHODE TOO COLD FOR EMISSION")
+        : (distorted ? t("ui.status_crt_magnet", "LORENTZ MAGNETIC COLOR PURITY DISTORTION") : t("ui.status_crt_ok", "PHOSPHOR RASTER ACTIVE")));
 
     updateTelemetry([
       ["Relativistic beta (v/c)", res.beta.toFixed(4)],
-      ["Beam Current (mA)", (res.iBeam * 1e3).toFixed(2)],
+      ["RGB Misconv. (mm)", `${rgbMisMm.toFixed(2)} mm`],
       ["Phosphor Flux (lm)", res.lumens.toFixed(0)],
-      ["Vacuum Glass Stress (MPa)", res.vacStressMpa.toFixed(1)],
+      ["Vacuum Glass (MPa)", res.vacStressMpa.toFixed(1)],
     ], stKind, stTxt);
   }
 
@@ -2602,11 +2695,27 @@
       : t("ui.status_safe", "INTACT / SAFE"));
   }
 
-  // Click/tap brick knockout in Masonry mode OR interactive laser/solder aim in Multiphysics mode
+  // Click/tap brick knockout in Masonry/3D Arch, laser aim in Multiphysics, OR drag external magnet on Color CRT screen
+  function updateCrtMagnetFromPointer(cx, cy) {
+    const scX = 465, scY = 105, scW = 390, scH = 292;
+    if (cx < scX - 20 || cx > scX + scW + 20 || cy < scY - 20 || cy > scY + scH + 20) return false;
+    crtMagX = Math.max(-0.24, Math.min(0.24, (((cx - scX) / scW) - 0.5) * 0.48));
+    crtMagY = Math.max(-0.18, Math.min(0.18, (0.5 - ((cy - scY) / scH)) * 0.36));
+    pushSlidersToPe3D("crt");
+    forceTelemetryRefresh = true;
+    return true;
+  }
+
   canvas.addEventListener("pointerdown", (ev) => {
     const rect = canvas.getBoundingClientRect();
     const cx = ((ev.clientX - rect.left) / rect.width) * canvas.width;
     const cy = ((ev.clientY - rect.top) / rect.height) * canvas.height;
+    if (activeTab === "crt" && document.getElementById("inp-crt-magnet").checked) {
+      if (updateCrtMagnetFromPointer(cx, cy)) {
+        crtDraggingMag = true;
+        return;
+      }
+    }
     if (activeTab === "multiphysics" && document.getElementById("inp-mp-mode").value === "laser") {
       thBeamX = Math.min(0.058, Math.max(0.002, ((cx - 75) / 750) * 0.06));
       thBeamY = Math.min(0.038, Math.max(0.002, ((70 + 440 - cy) / 440) * 0.04));
@@ -2645,6 +2754,14 @@
       }
     }
   });
+  canvas.addEventListener("pointermove", (ev) => {
+    if (!crtDraggingMag || activeTab !== "crt") return;
+    const rect = canvas.getBoundingClientRect();
+    const cx = ((ev.clientX - rect.left) / rect.width) * canvas.width;
+    const cy = ((ev.clientY - rect.top) / rect.height) * canvas.height;
+    updateCrtMagnetFromPointer(cx, cy);
+  });
+  canvas.addEventListener("pointerup", () => { crtDraggingMag = false; });
 
   // UI wiring
   document.querySelectorAll(".tab").forEach((btn) => {
@@ -2788,6 +2905,7 @@
   bindVal("inp-crt-temp", "val-crt-temp", 0, "crt");
   bindVal("inp-crt-by", "val-crt-by", 1, "crt");
   bindVal("inp-crt-bx", "val-crt-bx", 1, "crt");
+  bindVal("inp-crt-mag-str", "val-crt-mag", 1, "crt");
   bindVal("inp-hpdc-p", "val-hpdc-p", 0, "hpdc");
   bindVal("inp-hpdc-tpour", "val-hpdc-tpour", 0, "hpdc");
   bindVal("inp-hpdc-tmold", "val-hpdc-tmold", 0, "hpdc");
@@ -2806,6 +2924,8 @@
   document.getElementById("inp-proj").addEventListener("change", () => { wasmBalReadyKey = ""; pushSlidersToPe3D("ballistics", true); forceTelemetryRefresh = true; });
   document.getElementById("inp-armor").addEventListener("change", () => { wasmBalReadyKey = ""; pushSlidersToPe3D("ballistics", true); forceTelemetryRefresh = true; });
   document.getElementById("inp-crt-raster").addEventListener("change", () => { pushSlidersToPe3D("crt", true); forceTelemetryRefresh = true; });
+  document.getElementById("inp-crt-pattern").addEventListener("change", () => { forceTelemetryRefresh = true; });
+  document.getElementById("inp-crt-magnet").addEventListener("change", () => { pushSlidersToPe3D("crt", true); forceTelemetryRefresh = true; });
   document.getElementById("inp-mp-mode").addEventListener("change", () => { resetThermalPlate(); pushSlidersToPe3D("multiphysics", true); forceTelemetryRefresh = true; });
   document.getElementById("inp-mpm-mode").addEventListener("change", () => { mpmAnim = 0; syncPe3DScene(); pushSlidersToPe3D("mpm", true); forceTelemetryRefresh = true; });
   document.getElementById("inp-arch-preset").addEventListener("change", () => { resetArch3DWasm(); syncPe3DScene(); pushSlidersToPe3D("masonry", true); forceTelemetryRefresh = true; });
@@ -2814,12 +2934,178 @@
   document.getElementById("inp-mill-tool").addEventListener("change", () => { resetMillingWorkpiece(); forceTelemetryRefresh = true; });
   document.getElementById("inp-cnc-path").addEventListener("change", () => { resetMillingWorkpiece(); forceTelemetryRefresh = true; });
 
+  // --- Background High-Precision WASM Web Worker, CSV/JSON/VTK Export & 3,522-Material Literature Browser ---
+  let hpWorker = null;
+  let lastHpRows = [];
+  let matIndexRows = [];
+  let matFilteredRows = [];
+
+  function triggerDownload(filename, mime, content) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function renderHpRows(rows) {
+    const tbody = document.getElementById("hp-results-body");
+    if (!tbody) return;
+    tbody.innerHTML = rows.map((r) =>
+      `<tr><td>${r.module}</td><td>${r.case_id}</td><td>${Number(r.rt_value).toFixed(3)} ${r.unit}</td><td>${Number(r.hp_value).toFixed(3)} ${r.unit}</td><td>${Number(r.delta_pct).toFixed(2)}%</td></tr>`
+    ).join("");
+  }
+
+  document.getElementById("btn-run-hp-worker").addEventListener("click", () => {
+    const bar = document.getElementById("hp-progress-bar");
+    const txt = document.getElementById("hp-progress-text");
+    if (typeof Worker !== "function") {
+      if (txt) txt.textContent = "Web Workers unavailable in this browser.";
+      return;
+    }
+    if (hpWorker) hpWorker.terminate();
+    hpWorker = new Worker("hp_worker.js");
+    bar.style.width = "4%";
+    txt.textContent = "Starting background C++26 WASM High-Precision Worker...";
+    hpWorker.onmessage = (ev) => {
+      const m = ev.data || {};
+      if (m.type === "progress") {
+        bar.style.width = `${m.pct}%`;
+        txt.textContent = `${m.pct}% — ${m.stage}`;
+      } else if (m.type === "done") {
+        bar.style.width = "100%";
+        lastHpRows = m.rows || [];
+        renderHpRows(lastHpRows);
+        txt.textContent = `Completed ${lastHpRows.length} High-Precision C++26 checks in ${(m.elapsedMs || 0).toFixed(0)} ms (main UI stayed 60 fps!).`;
+      } else if (m.type === "error") {
+        txt.textContent = `Worker error: ${m.message}`;
+      }
+    };
+    hpWorker.postMessage({
+      type: "run_hp_study",
+      materialId: document.getElementById("inp-bend-mat").value,
+      spanM: parseFloat(document.getElementById("inp-span").value),
+      thickMm: parseFloat(document.getElementById("inp-thick").value),
+      loadKpa: parseFloat(document.getElementById("inp-surf-load").value),
+    });
+  });
+
+  document.getElementById("btn-export-csv").addEventListener("click", () => {
+    const rows = lastHpRows.length ? lastHpRows : [{ module: activeTab, case_id: "live_state", rt_value: 0, hp_value: 0, unit: "-", delta_pct: 0 }];
+    const header = "module,case_id,rt_value,hp_value,unit,delta_pct\n";
+    const body = rows.map((r) => `"${r.module}","${r.case_id}",${r.rt_value},${r.hp_value},"${r.unit}",${r.delta_pct}`).join("\n");
+    triggerDownload(`material_simulator_${activeTab}.csv`, "text/csv;charset=utf-8", header + body + "\n");
+  });
+
+  document.getElementById("btn-export-json").addEventListener("click", () => {
+    const payload = {
+      project: "Material Simulator (Progressive Engine)",
+      active_tab: activeTab,
+      high_precision_mode: highPrecision,
+      timestamp_iso: new Date().toISOString(),
+      hp_convergence_rows: lastHpRows,
+    };
+    triggerDownload(`material_simulator_${activeTab}.json`, "application/json", JSON.stringify(payload, null, 2));
+  });
+
+  document.getElementById("btn-export-vtk").addEventListener("click", () => {
+    // Export active physical geometry (bricks OR MPM particles OR 3D Arch elements) as Legacy VTK PolyData for ParaView!
+    const pts = [];
+    const scalars = [];
+    if (activeTab === "masonry" && masonry && document.getElementById("inp-arch-preset").value === "brick_wall") {
+      for (const b of masonry.bricks) {
+        pts.push([b.x, b.y, 0.0]);
+        scalars.push(b.sigmaC * 1e-6);
+      }
+    } else if (activeTab === "ballistics" && wasmMod && wasmBalPtr && wasmBalCount > 0) {
+      const base = wasmBalPtr >> 2;
+      const heap = wasmMod.HEAPF32;
+      for (let i = 0; i < wasmBalCount; i++) {
+        pts.push([heap[base + i * 5 + 0], heap[base + i * 5 + 1], 0.0]);
+        scalars.push(heap[base + i * 5 + 3]);
+      }
+    } else if (activeTab === "milling_em" && wasmMod && wasmCutPtr && wasmCutCount > 0) {
+      const base = wasmCutPtr >> 2;
+      const heap = wasmMod.HEAPF32;
+      for (let i = 0; i < wasmCutCount; i++) {
+        pts.push([heap[base + i * 5 + 0], heap[base + i * 5 + 1], 0.0]);
+        scalars.push(heap[base + i * 5 + 2]);
+      }
+    } else {
+      for (let i = 0; i < 25; i++) {
+        pts.push([i * 0.05, 0.0, 0.0]);
+        scalars.push(i * 1.0);
+      }
+    }
+    const lines = [
+      "# vtk DataFile Version 3.0",
+      `Material Simulator (${activeTab}) Export`,
+      "ASCII",
+      "DATASET POLYDATA",
+      `POINTS ${pts.length} float`,
+      ...pts.map((p) => `${p[0].toFixed(6)} ${p[1].toFixed(6)} ${p[2].toFixed(6)}`),
+      `POINT_DATA ${scalars.length}`,
+      "SCALARS field_scalar float 1",
+      "LOOKUP_TABLE default",
+      ...scalars.map((s) => Number(s).toFixed(5)),
+    ];
+    triggerDownload(`material_simulator_${activeTab}.vtk`, "text/plain;charset=utf-8", lines.join("\n") + "\n");
+  });
+
+  function renderMaterialsTable() {
+    const q = (document.getElementById("inp-mat-search").value || "").trim().toLowerCase();
+    const dom = document.getElementById("inp-mat-domain").value;
+    matFilteredRows = matIndexRows.filter((r) => {
+      if (dom !== "ALL" && r[0] !== dom) return false;
+      if (!q) return true;
+      return r[1].toLowerCase().includes(q) || r[2].toLowerCase().includes(q) || r[5].toLowerCase().includes(q) || r[6].toLowerCase().includes(q);
+    });
+    const badge = document.getElementById("mat-count-badge");
+    if (badge) badge.textContent = `${matFilteredRows.length} / ${matIndexRows.length}`;
+    const tbody = document.getElementById("mat-table-body");
+    if (!tbody) return;
+    const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    tbody.innerHTML = matFilteredRows.slice(0, 45).map((r) =>
+      `<tr title="${esc(r[6])}"><td>${esc(r[0])}</td><td><strong>${esc(r[1])}</strong></td><td>${esc(r[2])}</td><td>${esc(r[3])} ${esc(r[4])}</td><td>${esc(r[5])}</td></tr>`
+    ).join("");
+  }
+
+  async function loadMaterialsDatabase() {
+    for (const url of ["data/materials_index.json", "../web/data/materials_index.json"]) {
+      try {
+        const resp = await fetch(url);
+        if (resp.ok) {
+          const data = await resp.json();
+          matIndexRows = data.rows || [];
+          renderMaterialsTable();
+          return;
+        }
+      } catch (_e) {
+        // Try next path
+      }
+    }
+  }
+
+  document.getElementById("inp-mat-search").addEventListener("input", renderMaterialsTable);
+  document.getElementById("inp-mat-domain").addEventListener("change", renderMaterialsTable);
+  document.getElementById("btn-export-mat-csv").addEventListener("click", () => {
+    const escCsv = (s) => `"${String(s || "").replace(/"/g, '""')}"`;
+    const header = "domain,material,property,value,unit,paper_id,verbatim_quote\n";
+    const body = matFilteredRows.slice(0, 3600).map((r) => r.map(escCsv).join(",")).join("\n");
+    triggerDownload("material_simulator_literature_db.csv", "text/csv;charset=utf-8", header + body + "\n");
+  });
+
   // Detect browser locale automatically
   const langs = navigator.languages || [navigator.language || "en"];
   const autoLocale = langs.some((l) => String(l).toLowerCase().startsWith("ru")) ? "ru" : "en";
   loadLocale(autoLocale);
   initWasmBridge();
   initPe3DBridge();
+  loadMaterialsDatabase();
 
   resetMasonry();
   resetPress();

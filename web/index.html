@@ -217,6 +217,21 @@
           <input id="inp-crt-raster" type="checkbox" checked />
           <span data-i18n="ui.crt_auto_raster">Auto-Raster TV Deflection Sweep</span>
         </label>
+        <label class="field">
+          <span data-i18n="ui.crt_pattern">CRT Signal Pattern</span>
+          <select id="inp-crt-pattern">
+            <option value="smpte_color">3-Gun RGB Color TV (SMPTE Bars &amp; Crosshatch)</option>
+            <option value="mono_scope">Monochrome P22 Phosphor Oscilloscope</option>
+          </select>
+        </label>
+        <label class="field-inline">
+          <input id="inp-crt-magnet" type="checkbox" checked />
+          <span data-i18n="ui.crt_magnet_enable">External Neodymium Magnet (Drag on Screen)</span>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.crt_magnet_str">Magnet Dipole Moment (A*m^2)</span>: <strong id="val-crt-mag">8.0</strong></span>
+          <input id="inp-crt-mag-str" type="range" min="0" max="20" step="0.5" value="8.0" />
+        </label>
       </div>
 
       <!-- High-Pressure Die Casting (HPDC) & Mold Solidification controls -->
@@ -336,6 +351,83 @@
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
   </main>
+
+  <section class="tools-section">
+    <div class="tool-card">
+      <div class="tool-header">
+        <h2 data-i18n="ui.hp_worker_title">High-Precision Offline WASM Worker &amp; Export</h2>
+        <div class="tool-actions">
+          <button id="btn-run-hp-worker" class="primary" data-i18n="ui.hp_run_btn">Run High-Precision Study</button>
+          <button id="btn-export-csv" data-i18n="ui.export_csv">Export CSV</button>
+          <button id="btn-export-json" data-i18n="ui.export_json">Export JSON</button>
+          <button id="btn-export-vtk" data-i18n="ui.export_vtk">Export VTK (ParaView)</button>
+        </div>
+      </div>
+      <div class="progress-wrap">
+        <div id="hp-progress-bar" class="progress-fill" style="width: 0%"></div>
+      </div>
+      <div id="hp-progress-text" class="hint" data-i18n="ui.hp_idle_hint">
+        Runs multi-parameter Real-Time vs High-Precision C++26 convergence studies in a background Web Worker without blocking 60 fps rendering.
+      </div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Module</th>
+              <th>Case</th>
+              <th>Real-Time</th>
+              <th>High-Prec</th>
+              <th>Delta %</th>
+            </tr>
+          </thead>
+          <tbody id="hp-results-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tool-card">
+      <div class="tool-header">
+        <h2><span data-i18n="ui.mat_db_title">Verified Literature Materials Database</span> <span id="mat-count-badge" class="engine-badge">3,522 records</span></h2>
+        <button id="btn-export-mat-csv" data-i18n="ui.export_filtered_csv">Export Filtered CSV</button>
+      </div>
+      <div class="mat-filters">
+        <input id="inp-mat-search" type="search" placeholder="Search steel, Ti-6Al-4V, SiC, Young modulus, Johnson-Cook..." aria-label="Search materials database" />
+        <select id="inp-mat-domain" aria-label="Filter by taxonomy domain">
+          <option value="ALL">All 16 Domains (M01-M16)</option>
+          <option value="M01">M01 Metals &amp; Plasticity</option>
+          <option value="M02">M02 Ceramics &amp; Glass</option>
+          <option value="M03">M03 Concrete &amp; Masonry</option>
+          <option value="M04">M04 Timber &amp; Orthotropic</option>
+          <option value="M05">M05 Polymers &amp; Elastomers</option>
+          <option value="M06">M06 Fibers, Rope &amp; Paper</option>
+          <option value="M07">M07 Soil, Rock &amp; Asphalt</option>
+          <option value="M08">M08 Fracture &amp; Fatigue</option>
+          <option value="M09">M09 Shock, EOS &amp; Ballistics</option>
+          <option value="M10">M10 Tribology &amp; Wear</option>
+          <option value="M11">M11 Thermal &amp; Phase Change</option>
+          <option value="M12">M12 Manufacturing &amp; CNC</option>
+          <option value="M13">M13 Electromagnetism &amp; CRT</option>
+          <option value="M14">M14 Corrosion &amp; Chemistry</option>
+          <option value="M15">M15 Multiscale CPFEM/MD/DFT</option>
+          <option value="M16">M16 Numerical Solvers</option>
+        </select>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Domain</th>
+              <th>Material</th>
+              <th>Property</th>
+              <th>SI Value</th>
+              <th>Source</th>
+            </tr>
+          </thead>
+          <tbody id="mat-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
 
   <script src="app.js"></script>
 </body>

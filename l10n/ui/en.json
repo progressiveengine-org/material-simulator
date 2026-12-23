@@ -59,7 +59,11 @@
   "ui.crt_yoke_by": "Horizontal Yoke B_y (mT)",
   "ui.crt_yoke_bx": "Vertical Yoke B_x (mT)",
   "ui.crt_auto_raster": "Auto-Raster TV Deflection Sweep",
+  "ui.crt_pattern": "CRT Signal Pattern",
+  "ui.crt_magnet_enable": "External Neodymium Magnet (Drag on Screen)",
+  "ui.crt_magnet_str": "Magnet Dipole Moment (A*m^2)",
   "ui.status_crt_ok": "PHOSPHOR RASTER ACTIVE",
+  "ui.status_crt_magnet": "LORENTZ MAGNETIC COLOR PURITY DISTORTION",
   "ui.status_crt_clip": "BEAM CLIPPED DEFLECTION FUNNEL",
   "ui.status_crt_cold": "CATHODE TOO COLD FOR EMISSION",
   "ui.hpdc_pressure_mpa": "Injection Pressure (MPa)",
@@ -92,5 +96,13 @@
   "ui.view_2d": "2D Engineering View",
   "ui.view_3d_pe": "3D Progressive Engine (WebGL2)",
   "ui.pe3d_loading": "Loading PE WebGL2...",
-  "ui.pe3d_hint": "Drag to orbit 3D camera, scroll to zoom, click 3D objects to inspect telemetry (or knock out bricks / replay MPM impacts) via Progressive Engine Raycaster."
+  "ui.pe3d_hint": "Drag to orbit 3D camera, scroll to zoom, click 3D objects to inspect telemetry (or knock out bricks / replay MPM impacts) via Progressive Engine Raycaster.",
+  "ui.hp_worker_title": "High-Precision Offline WASM Worker & Export",
+  "ui.hp_run_btn": "Run High-Precision Study",
+  "ui.export_csv": "Export CSV",
+  "ui.export_json": "Export JSON",
+  "ui.export_vtk": "Export VTK (ParaView)",
+  "ui.hp_idle_hint": "Runs multi-parameter Real-Time vs High-Precision C++26 convergence studies in a background Web Worker without blocking 60 fps rendering.",
+  "ui.mat_db_title": "Verified Literature Materials Database",
+  "ui.export_filtered_csv": "Export Filtered CSV"
 }

@@ -133,6 +133,22 @@ MS_WASM_EXPORT double ms_eval_crt_lumens(
   return ms::simulateCrtElectronBeam(tube, yoke_bx_mt * 1e-3, yoke_by_mt * 1e-3, 120).phosphor_luminous_flux_lm;
 }
 
+MS_WASM_EXPORT double ms_eval_crt_rgb_misconvergence_mm(
+    double anode_voltage_v,
+    double magnet_x_m,
+    double magnet_y_m,
+    double magnet_moment_am2) {
+  ms::CrtTubeSpec tube;
+  tube.anode_voltage_v = anode_voltage_v;
+  ms::CrtExternalMagnet mag;
+  mag.enabled = std::abs(magnet_moment_am2) > 1e-6;
+  mag.x_m = magnet_x_m;
+  mag.y_m = magnet_y_m;
+  mag.z_m = tube.screen_z_m + 0.015;
+  mag.moment_z_am2 = magnet_moment_am2;
+  return ms::simulateColorCrtTriad(tube, 0.0, 0.0, mag, 96).color_misconvergence_mm;
+}
+
 MS_WASM_EXPORT double ms_eval_hpdc_porosity_pct(
     double injection_pressure_mpa,
     double pour_temp_c,

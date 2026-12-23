@@ -59,7 +59,11 @@
   "ui.crt_yoke_by": "Горизонтальная катушка B_y (мТл)",
   "ui.crt_yoke_bx": "Вертикальная катушка B_x (мТл)",
   "ui.crt_auto_raster": "Авторазвёртка ЭЛТ-телевизора",
+  "ui.crt_pattern": "Видеосигнал кинескопа",
+  "ui.crt_magnet_enable": "Внешний неодимовый магнит (тащите по экрану)",
+  "ui.crt_magnet_str": "Магнитный момент диполя (А*м^2)",
   "ui.status_crt_ok": "РАСТР ЛЮМИНОФОРА P22 АКТИВЕН",
+  "ui.status_crt_magnet": "ИСКАЖЕНИЕ ЦВЕТА И РАСТРА СИЛОЙ ЛОРЕНЦА",
   "ui.status_crt_clip": "ЛУЧ СРЕЗАН ГОРЛОВИНОЙ КИНЕСКОПА",
   "ui.status_crt_cold": "КАТОД ХОЛОДНЫЙ — ЭМИССИЯ МАЛА",
   "ui.hpdc_pressure_mpa": "Давление прессования (МПа)",
@@ -92,5 +96,13 @@
   "ui.view_2d": "2D инженерный вид",
   "ui.view_3d_pe": "3D Progressive Engine (WebGL2)",
   "ui.pe3d_loading": "Загрузка PE WebGL2...",
-  "ui.pe3d_hint": "Тяните для вращения 3D-камеры, колёсико — зум, клик по 3D-объекту открывает 3D-инспектор (выбивает кирпич или перезапускает MPM-удар) через Progressive Engine Raycaster."
+  "ui.pe3d_hint": "Тяните для вращения 3D-камеры, колёсико — зум, клик по 3D-объекту открывает 3D-инспектор (выбивает кирпич или перезапускает MPM-удар) через Progressive Engine Raycaster.",
+  "ui.hp_worker_title": "Точный фоновый WASM Web Worker и экспорт",
+  "ui.hp_run_btn": "Запустить точный расчёт",
+  "ui.export_csv": "Экспорт CSV",
+  "ui.export_json": "Экспорт JSON",
+  "ui.export_vtk": "Экспорт VTK (ParaView)",
+  "ui.hp_idle_hint": "Запускает многопараметрический точный расчёт C++26 (Real-Time vs High-Precision) в фоновом Web Worker без тормозов 60 fps интерфейса.",
+  "ui.mat_db_title": "База верифицированных материалов из литературы",
+  "ui.export_filtered_csv": "Скачать выборку CSV"
 }
