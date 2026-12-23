@@ -1,0 +1,76 @@
+{
+  "schema_version": "1.0.0",
+  "wave": "wave12_cnc_cosserat_fibers_em_fdtd_corrosion",
+  "description": "Wave 12 specialized harvest: M01/M06 (5-axis CNC milling chip formation, cutting forces, tool wear, chatter, press brake V-die forming), M03/M12 (Cosserat rods, fibrous ropes/cables, anisotropic paper/cardboard folding/tearing, fiber-reinforced composites), and M09/M13 (Maxwell FDTD electromagnetics, Jiles-Atherton ferromagnetic hysteresis, eddy currents, Joule heating, corrosion & oxidation kinetics).",
+  "domains": [
+    {
+      "id": "M06",
+      "key": "cnc_milling_chip_formation_tool_wear_press_brake",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"milling\" AND (all:\"cutting force\" OR all:\"tool wear\" OR all:\"chatter\" OR all:\"chip formation\") AND all:\"machining\"",
+          "all:\"press brake\" OR all:\"sheet metal bending\" AND (all:\"springback\" OR all:\"forming limit\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"milling\" AND \"cutting force\" AND \"tool wear\" AND \"stainless steel\" OR \"aluminum\"",
+          "\"sheet metal forming\" AND \"springback\" AND \"forming limit diagram\" AND \"V-die\""
+        ],
+        "osti": [
+          "machining cutting force tool wear chatter stability milling",
+          "sheet metal press brake bending springback forming limit"
+        ],
+        "ntrs": [
+          "high speed machining titanium aluminum cutting force tool wear"
+        ]
+      }
+    },
+    {
+      "id": "M12",
+      "key": "cosserat_rods_ropes_paper_cardboard_fibers",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"Cosserat rod\" OR all:\"discrete elastic rods\" AND (all:\"rope\" OR all:\"cable\" OR all:\"fiber\" OR all:\"yarn\")",
+          "all:\"paper\" AND (all:\"tearing\" OR all:\"folding\" OR all:\"anisotropic\" OR all:\"elastoplastic\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"twisted yarn\" OR \"fibrous rope\" AND \"tensile\" AND \"stiffness\" AND \"failure\"",
+          "\"paperboard\" OR \"cellulose paper\" AND \"anisotropic\" AND \"tensile strength\" AND \"moisture\""
+        ],
+        "osti": [
+          "rope cable fiber yarn tensile strength Cosserat rod constitutive",
+          "paper cardboard folding creasing tearing fracture mechanics"
+        ],
+        "ntrs": [
+          "woven fabric composite fiber tow tension shear strength"
+        ]
+      }
+    },
+    {
+      "id": "M13",
+      "key": "electromagnetism_fdtd_hysteresis_eddy_currents_corrosion",
+      "tier": 2,
+      "queries": {
+        "arxiv": [
+          "all:\"Jiles-Atherton\" AND (all:\"hysteresis\" OR all:\"magnetic\") AND (all:\"permeability\" OR all:\"steel\")",
+          "all:\"FDTD\" AND (all:\"Maxwell\" OR all:\"eddy current\" OR all:\"Joule heating\") AND (all:\"metal\" OR all:\"conductor\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"Jiles-Atherton\" AND \"magnetic hysteresis\" AND \"coercivity\" AND \"saturation\"",
+          "\"corrosion\" AND \"oxidation\" AND \"Arrhenius\" AND (all:\"steel\" OR all:\"aluminum\" OR all:\"copper\")"
+        ],
+        "osti": [
+          "Jiles-Atherton magnetic hysteresis ferromagnetic steel eddy current",
+          "electromagnetic FDTD Joule heating skin depth conductivity metal"
+        ],
+        "ntrs": [
+          "eddy current skin depth Joule heating electromagnetic interference"
+        ]
+      }
+    }
+  ]
+}

@@ -31,11 +31,14 @@ using ::ms::findSeedMaterial;
 using ::ms::seedMaterialCatalog;
 
 // Constitutive models (Johnson-Cook, Mie-Gruneisen, JH-2, Archard/Basquin)
-using ::ms::ArchardWearFatigueSpec;
-using ::ms::JohnsonCookSpec;
-using ::ms::MieGruneisenEosSpec;
+using ::ms::ArchardFatigueParams;
+using ::ms::JohnsonCookParams;
+using ::ms::JohnsonHolmquist2Params;
+using ::ms::MieGruneisenEOS;
 using ::ms::findArchardFatigue;
+using ::ms::findJH2Ceramic;
 using ::ms::findJohnsonCook;
+using ::ms::findMieGruneisen;
 
 // DriveSim upstream-ready vehicle & pavement physics
 using ::ms::AsphaltPavementSpec;
@@ -43,7 +46,7 @@ using ::ms::AsphaltRuttingResult;
 using ::ms::GearPairSpec;
 using ::ms::GearStressWearResult;
 using ::ms::HyperelasticRubberSpec;
-using ::ms::MullinsRubberResult;
+using ::ms::RubberUniaxialState;
 using ::ms::evaluateAsphaltPronyRutting;
 using ::ms::evaluateGearPairStressWear;
 using ::ms::evaluateMullinsRubberUniaxial;
