@@ -328,7 +328,7 @@ void Architecture3DSolver::computeStaticLoadPathsAndFailure(double dt_s) {
 
   // 1. Top-down tributary gravity + live floor/roof/traffic surcharge load distribution
   std::vector<double> vertical_force_n(n, 0.0);
-  const double g = PhysicalInvariants::kGravityMS2;
+  const double g = PhysicalInvariants::kDefaultGravityMS2;
   const double live_pa = std::max(0.0, cfg_.roof_or_deck_load_kpa) * 1.0e3;
 
   int max_story = -1;
@@ -448,7 +448,7 @@ ArchSandbox3DSummary Architecture3DSolver::step(double dt_s) {
 
   const int sub = (cfg_.mode == SimulationMode::HighPrecision) ? 16 : 6;
   const double sdt = dt / static_cast<double>(sub);
-  const double g = PhysicalInvariants::kGravityMS2;
+  const double g = PhysicalInvariants::kDefaultGravityMS2;
   const double lat_a = cfg_.seismic_accel_m_s2;
 
   for (int it = 0; it < sub; ++it) {
