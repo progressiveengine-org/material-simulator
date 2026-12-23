@@ -12,6 +12,7 @@
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
+#include "physics/mpm_metal_cutting_solver.h"
 #include "physics/multiphysics_continuum_extensions.h"
 #include "physics/progressive_fracture_solver.h"
 
@@ -173,6 +174,18 @@ struct MillingWorkpiecePeScene {
 };
 
 [[nodiscard]] MillingWorkpiecePeScene buildMillingWorkpiecePEScene(const MetalMillingWorkpieceSolver& sim);
+
+/// Live 3D Progressive Engine scene graph for 2D continuum MLS-MPM metal cutting & serrated chip flow.
+struct MpmMetalCuttingPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Mesh> vise_base;
+  std::shared_ptr<fs::Mesh> phantom_wedge;
+  std::shared_ptr<fs::Points> particle_cloud;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] MpmMetalCuttingPeScene buildMpmMetalCuttingPEScene(const MlsMpmMetalCuttingSolver& sim);
+void syncMpmMetalCuttingPEScene(MpmMetalCuttingPeScene& pe_scene, const MlsMpmMetalCuttingSolver& sim);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

@@ -95,11 +95,13 @@ jobs:
             src/physics/multiphysics_continuum_extensions.cpp \
             src/physics/multiscale_cpfem_md_dft_solver.cpp \
             src/physics/mpm_and_3d_plasticity_solver.cpp \
+            src/physics/mpm_metal_cutting_solver.cpp \
             src/wasm/ms_wasm_api.cpp \
             -sMODULARIZE=1 \
             -sEXPORT_NAME=createMaterialSimWasm \
             -sALLOW_MEMORY_GROWTH=1 \
-            -sEXPORTED_RUNTIME_METHODS='["ccall","cwrap"]' \
+            -sEXPORTED_FUNCTIONS='["_malloc","_free"]' \
+            -sEXPORTED_RUNTIME_METHODS='["ccall","cwrap","HEAPF32"]' \
             -o build-wasm/ms_physics.js
           ls -lh build-wasm/ms_physics.*
 
@@ -127,7 +129,13 @@ jobs:
             const shieldDb = mod.ccall("ms_eval_fdtd_shielding_db", "number", ["number"], [20000.0]);
             const jaLoss = mod.ccall("ms_eval_jiles_atherton_loss", "number", ["number", "number"], [450.0, 15000.0]);
             const debyeCu = mod.ccall("ms_eval_dft_debye_temp_k", "number", ["number", "number", "number", "number", "number"], [168.4, 121.4, 75.4, 8960.0, 0.063546]);
-            console.log({ beta, pen, sfWood, rubStress, femTip, laserT, tetT, mpmEp, rcSf, rutHot, jwlGpa, blastKpa, millFc, millT, sbDeg, shieldDb, jaLoss, debyeCu });
+            const cutCount = mod.ccall("ms_mpm_cut_init", "number", ["string", "number", "number", "number"], ["ti_6al_4v", 1.8, 12.0, 2.5]);
+            const cutFc = mod.ccall("ms_mpm_cut_step", "number", ["number"], [5.5]);
+            const cutT = mod.ccall("ms_mpm_cut_peak_temp_k", "number", [], []);
+            const cutPtr = mod._malloc(cutCount * 5 * 4);
+            const cutCopied = mod.ccall("ms_mpm_cut_copy_particles", "number", ["number", "number"], [cutPtr, cutCount]);
+            mod._free(cutPtr);
+            console.log({ beta, pen, sfWood, rubStress, femTip, laserT, tetT, mpmEp, rcSf, rutHot, jwlGpa, blastKpa, millFc, millT, sbDeg, shieldDb, jaLoss, debyeCu, cutCount, cutFc, cutT, cutCopied });
             if (!(beta > 0.295 && beta < 0.310)) throw new Error("Bad CRT beta: " + beta);
             if (!(pen > 500 && pen < 900)) throw new Error("Bad APFSDS pen: " + pen);
             if (!(sfWood > 2.0 && sfWood < 10.0)) throw new Error("Bad timber SF: " + sfWood);
@@ -146,7 +154,9 @@ jobs:
             if (!(shieldDb > 15.0)) throw new Error("Bad FDTD shielding dB: " + shieldDb);
             if (!(jaLoss > 500.0)) throw new Error("Bad Jiles-Atherton loss: " + jaLoss);
             if (!(debyeCu > 320.0 && debyeCu < 365.0)) throw new Error("Bad Cu Debye T: " + debyeCu);
-            console.log("WASM smoke verification PASSED (18/18 C++26 physics bridges active)");
+            if (!(cutCount >= 400 && cutCopied === cutCount)) throw new Error("Bad MPM cut particles: " + cutCount);
+            if (!(cutFc > 80.0 && cutT > 450.0)) throw new Error("Bad MPM Ti64 cut force/temp: " + cutFc + " / " + cutT);
+            console.log("WASM smoke verification PASSED (20/20 C++26 physics bridges active)");
           })();
           JS
 
@@ -155,4 +165,41 @@ jobs:
         with:
           name: material-simulator-wasm
           path: build-wasm/
+          retention-days: 14
+
+  pe-webgl2-wasm:
+    name: Progressive Engine 3D WebGL2 WASM build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Ninja
+        run: |
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 update -q
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 install -y -q --fix-missing ninja-build
+
+      - name: Setup Emscripten SDK
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+
+      - name: Build Progressive Engine 3D WebGL2 Viewport (.wasm)
+        run: |
+          emcmake cmake -B build-pe-wasm -G Ninja -DMS_WASM_PE_3D=ON -DMS_TESTS=OFF
+          cmake --build build-pe-wasm -j4
+          ls -lh build-pe-wasm/pe_3d_viewport.*
+          test -s build-pe-wasm/pe_3d_viewport.js
+          test -s build-pe-wasm/pe_3d_viewport.wasm
+
+      - name: Upload Progressive Engine 3D WebGL2 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: material-simulator-pe-3d-webgl2
+          path: |
+            build-pe-wasm/pe_3d_viewport.js
+            build-pe-wasm/pe_3d_viewport.wasm
           retention-days: 14

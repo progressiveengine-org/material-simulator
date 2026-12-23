@@ -41,6 +41,59 @@
   let highPrecision = false;
   let running = true;
   let wasmMod = null;
+  let pe3dMod = null;
+  let pe3dReady = false;
+  let usePe3D = false;
+
+  const TAB_TO_PE3D_SCENE = {
+    masonry: 0,
+    ballistics: 1,
+    drivetrain: 2,
+    crt: 3,
+    bending: 4,
+    press: 6,
+    hpdc: 5,
+    multiphysics: 5,
+    mpm: 6,
+    milling_em: 7,
+  };
+
+  function syncPe3DScene() {
+    if (!pe3dReady || !pe3dMod) return;
+    let sc = TAB_TO_PE3D_SCENE[activeTab] ?? 0;
+    if (activeTab === "mpm" && document.getElementById("inp-mpm-mode").value === "rc_blast") sc = 8;
+    pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
+  }
+
+  function initPe3DBridge() {
+    const statusBadge = document.getElementById("pe3d-status");
+    const script = document.createElement("script");
+    script.src = "wasm/pe_3d_viewport.js";
+    script.async = true;
+    script.onload = async () => {
+      if (typeof window.createPe3DViewport !== "function") return;
+      try {
+        pe3dMod = await window.createPe3DViewport();
+        const ok = pe3dMod.ccall("pe3d_init", "number", ["string", "number", "number"], ["pe-gl-canvas", 900, 560]);
+        if (ok) {
+          pe3dReady = true;
+          const gpu = pe3dMod.ccall("pe3d_renderer_name", "string", [], []) || "WebGL2";
+          if (statusBadge) {
+            statusBadge.classList.add("wasm-live");
+            statusBadge.textContent = `PE WebGL2: ${gpu.slice(0, 28)}`;
+          }
+          syncPe3DScene();
+        }
+      } catch (_err) {
+        pe3dMod = null;
+        pe3dReady = false;
+      }
+    };
+    script.onerror = () => {
+      if (statusBadge) statusBadge.textContent = "PE WebGL2 (CI artifact)";
+    };
+    document.head.appendChild(script);
+  }
 
   // Non-blocking loader for CI-built C++26 WebAssembly physics core (`web/wasm/ms_physics.js`).
   // Automatically falls back to the 1-to-1 JS mirror if the `.wasm` artifact is not staged locally.
@@ -79,6 +132,7 @@
   }
 
   const canvas = document.getElementById("sim-canvas");
+  const peCanvas = document.getElementById("pe-gl-canvas");
   const ctx = canvas.getContext("2d");
   const telemetryEl = document.getElementById("telemetry-grid");
   const statusEl = document.getElementById("status-banner");
@@ -1656,13 +1710,19 @@
     }
   }
 
-  // --- Tab 10: Metal Milling Chip Formation (Phantom Cutter), Maxwell FDTD/Jiles-Atherton & MD/DFT ---
+  // --- Tab 10: Continuum 2D MLS-MPM Metal Cutting (Phantom Wedge), Maxwell FDTD/Jiles-Atherton & MD/DFT ---
   const MILL_COLS = 96;
   let millHeights = new Float64Array(MILL_COLS).fill(1.0);
   let millTemps = new Float64Array(MILL_COLS).fill(AMBIENT_K);
   let millToolU = 0.08;
   let millFluteAng = 0;
   let millChips = [];
+  let wasmCutReadyKey = "";
+  let wasmCutPtr = 0;
+  let wasmCutCount = 0;
+  let wasmCutFc = 0;
+  let wasmCutPeakT = AMBIENT_K;
+  let wasmCutChipH = 0;
   let emPhase = 0;
   let mdPhase = 0;
 
@@ -1671,6 +1731,11 @@
     millTemps.fill(AMBIENT_K);
     millToolU = 0.08;
     millChips = [];
+    wasmCutReadyKey = "";
+    if (pe3dReady && pe3dMod) {
+      const matKey = document.getElementById("inp-mill-mat").value;
+      pe3dMod.ccall("pe3d_set_cutting_material", null, ["string"], [matKey]);
+    }
   }
 
   function renderMillingEmMultiscale() {
@@ -1681,10 +1746,98 @@
     const p2 = parseFloat(document.getElementById("inp-mill-p2").value);
 
     if (mode === "milling") {
-      // Realistic metal billet removal & serrated/continuous chip formation with minimal phantom cutter
+      // Live 2D Continuum MLS-MPM Metal Cutting & Serrated Chip Formation (direct C++26 WASM HEAPF32 particles!)
       const mat = MATERIALS[matKey] || MATERIALS.ti_6al_4v;
       const vMs = p1 / 60.0;
-      const apMm = p2;
+      const apMm = Math.min(3.5, Math.max(0.8, p2 * 0.6));
+      if (wasmMod && typeof wasmMod._malloc === "function" && wasmMod.HEAPF32) {
+        const key = `${matKey}_${apMm.toFixed(2)}_${vMs.toFixed(2)}`;
+        if (wasmCutReadyKey !== key) {
+          wasmCutCount = wasmMod.ccall("ms_mpm_cut_init", "number", ["string", "number", "number", "number"], [matKey, apMm, 12.0, vMs]);
+          if (wasmCutPtr) wasmMod._free(wasmCutPtr);
+          wasmCutPtr = wasmCutCount > 0 ? wasmMod._malloc(wasmCutCount * 5 * 4) : 0;
+          wasmCutReadyKey = key;
+          wasmCutFc = 0;
+          wasmCutPeakT = AMBIENT_K;
+          wasmCutChipH = 0;
+        }
+        if (wasmCutCount > 0 && wasmCutPtr) {
+          if (running) {
+            const txMm = wasmMod.ccall("ms_mpm_cut_tool_x_mm", "number", [], []);
+            if (txMm <= 6.0) {
+              wasmMod.ccall("ms_mpm_cut_init", "number", ["string", "number", "number", "number"], [matKey, apMm, 12.0, vMs]);
+            }
+            wasmCutFc = wasmMod.ccall("ms_mpm_cut_step", "number", ["number"], [0.16]);
+            wasmCutPeakT = wasmMod.ccall("ms_mpm_cut_peak_temp_k", "number", [], []);
+            wasmCutChipH = wasmMod.ccall("ms_mpm_cut_chip_height_mm", "number", [], []);
+          }
+          const nCopied = wasmMod.ccall("ms_mpm_cut_copy_particles", "number", ["number", "number"], [wasmCutPtr, wasmCutCount]);
+          const tipXMm = wasmMod.ccall("ms_mpm_cut_tool_x_mm", "number", [], []);
+          const base = wasmCutPtr >> 2;
+          const heap = wasmMod.HEAPF32;
+
+          // Map physical 24 mm x 16 mm cutting zone directly to canvas
+          const toX = (xm) => 55 + (xm / 0.024) * 790;
+          const toY = (ym) => 505 - (ym / 0.017) * 440;
+
+          // Vise clamping baseplate
+          ctx.fillStyle = "#252b34";
+          ctx.fillRect(toX(0.002), toY(0.0020), toX(0.020) - toX(0.002), 34);
+          ctx.strokeStyle = "#484f58";
+          ctx.strokeRect(toX(0.002), toY(0.0020), toX(0.020) - toX(0.002), 34);
+
+          // Render every real C++26 MLS-MPM continuum metal particle colored by adiabatic shear heat & damage
+          for (let i = 0; i < nCopied; i++) {
+            const px = toX(heap[base + i * 5 + 0]);
+            const py = toY(heap[base + i * 5 + 1]);
+            const tn = heap[base + i * 5 + 2];
+            const ep = heap[base + i * 5 + 3];
+            const dmg = heap[base + i * 5 + 4];
+            if (tn > 0.55 && dmg > 0.75) {
+              ctx.fillStyle = "#fff5b8"; // Incandescent spark / shear band
+            } else if (ep > 0.06) {
+              const hU = Math.min(1, tn * 1.45 + ep * 0.25);
+              ctx.fillStyle = `rgb(${Math.round(135 + 120 * hU)}, ${Math.round(150 - 30 * hU)}, ${Math.round(175 - 135 * hU)})`;
+            } else {
+              ctx.fillStyle = matKey === "al_6061_t6" ? "#9cb0c4" : (matKey === "ti_6al_4v" ? "#7e8e9f" : "#6f7d8c");
+            }
+            ctx.beginPath(); ctx.arc(px, py, 4.4, 0, Math.PI * 2); ctx.fill();
+          }
+
+          // Minimal semi-transparent phantom cutting wedge silhouette (ZERO machine frame!)
+          const tipX = toX(tipXMm * 1e-3);
+          const tipY = toY(0.0085 - apMm * 1e-3);
+          ctx.save();
+          ctx.fillStyle = "rgba(88, 240, 255, 0.16)";
+          ctx.strokeStyle = "rgba(88, 240, 255, 0.90)";
+          ctx.lineWidth = 2.0;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.moveTo(tipX, tipY);
+          ctx.lineTo(tipX + 36, tipY - 175);
+          ctx.lineTo(tipX + 160, tipY - 175);
+          ctx.lineTo(tipX + 160, tipY - 22);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.fillStyle = "#8b949e"; ctx.font = "12px monospace";
+          ctx.fillText(`Live C++26 WASM 2D MLS-MPM Metal Cutting (${nCopied} particles, ${mat.name}, a_p=${apMm.toFixed(1)} mm — Phantom Wedge Only)`, 55, 42);
+
+          const serrated = matKey === "ti_6al_4v" || wasmCutPeakT > 700;
+          updateTelemetry([
+            ["MPM Force F_c (N)", wasmCutFc.toFixed(0)],
+            ["Shear Temp (K)", `${wasmCutPeakT.toFixed(0)} K`],
+            ["Chip Curl Height", `${wasmCutChipH.toFixed(2)} mm`],
+            ["Live MPM Particles", `${nCopied}`],
+          ], serrated ? "warn" : "safe",
+          serrated ? t("ui.status_mill_serrated", "SAW-TOOTH SERRATED CHIPS & SPARKS") : t("ui.status_mill_cont", "CONTINUOUS DUCTILE CHIP FORMATION"));
+          return;
+        }
+      }
+
+      // Fallback 2D JS milling mirror when WASM is not yet loaded
       const fzMm = 0.12;
       const kTh = matKey === "al_6061_t6" ? 167.0 : (matKey === "ti_6al_4v" ? 6.7 : 44.5);
       const alphaTh = kTh / (mat.rho * mat.cp);
@@ -2012,9 +2165,55 @@
       document.getElementById("panel-multiphysics").classList.toggle("hidden", activeTab !== "multiphysics");
       document.getElementById("panel-mpm").classList.toggle("hidden", activeTab !== "mpm");
       document.getElementById("panel-milling-em").classList.toggle("hidden", activeTab !== "milling_em");
-      document.getElementById("canvas-hint").classList.toggle("hidden", activeTab !== "masonry");
+      document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
+      syncPe3DScene();
     });
   });
+
+  // 2D Engineering Canvas vs Real Progressive Engine 3D WebGL2 Viewport toggle
+  function setViewportMode(is3d) {
+    usePe3D = is3d;
+    document.getElementById("btn-view-2d").classList.toggle("active", !is3d);
+    document.getElementById("btn-view-3d").classList.toggle("active", is3d);
+    canvas.classList.toggle("hidden", is3d);
+    peCanvas.classList.toggle("hidden", !is3d);
+    document.getElementById("pe3d-hint").classList.toggle("hidden", !is3d);
+    document.getElementById("canvas-hint").classList.toggle("hidden", is3d || activeTab !== "masonry");
+    if (is3d) syncPe3DScene();
+  }
+  document.getElementById("btn-view-2d").addEventListener("click", () => setViewportMode(false));
+  document.getElementById("btn-view-3d").addEventListener("click", () => setViewportMode(true));
+
+  // Interactive 3D orbit drag, wheel zoom & Progressive Engine Raycaster click on #pe-gl-canvas
+  let peDrag = null;
+  let peMoved = false;
+  peCanvas.addEventListener("pointerdown", (ev) => {
+    peDrag = { x: ev.clientX, y: ev.clientY };
+    peMoved = false;
+    peCanvas.setPointerCapture(ev.pointerId);
+  });
+  peCanvas.addEventListener("pointermove", (ev) => {
+    if (!peDrag || !pe3dReady || !pe3dMod) return;
+    const dx = ev.clientX - peDrag.x;
+    const dy = ev.clientY - peDrag.y;
+    if (Math.hypot(dx, dy) > 3) peMoved = true;
+    peDrag = { x: ev.clientX, y: ev.clientY };
+    pe3dMod.ccall("pe3d_orbit", null, ["number", "number", "number"], [-dx * 0.008, dy * 0.008, 1.0]);
+  });
+  peCanvas.addEventListener("pointerup", (ev) => {
+    if (!peMoved && pe3dReady && pe3dMod) {
+      const rect = peCanvas.getBoundingClientRect();
+      const ndcX = ((ev.clientX - rect.left) / rect.width) * 2.0 - 1.0;
+      const ndcY = 1.0 - ((ev.clientY - rect.top) / rect.height) * 2.0;
+      pe3dMod.ccall("pe3d_click", "number", ["number", "number"], [ndcX, ndcY]);
+    }
+    peDrag = null;
+  });
+  peCanvas.addEventListener("wheel", (ev) => {
+    if (!pe3dReady || !pe3dMod) return;
+    ev.preventDefault();
+    pe3dMod.ccall("pe3d_orbit", null, ["number", "number", "number"], [0, 0, ev.deltaY > 0 ? 1.08 : 0.92]);
+  }, { passive: false });
 
   document.getElementById("btn-mode-rt").addEventListener("click", () => {
     highPrecision = false;
@@ -2036,6 +2235,7 @@
     mpmAnim = 0;
     resetMillingWorkpiece();
     resetThermalPlate();
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_reset", null, [], []);
   });
   document.getElementById("locale-select").addEventListener("change", (e) => loadLocale(e.target.value));
   document.getElementById("inp-press-mat").addEventListener("change", resetPress);
@@ -2075,7 +2275,7 @@
   bindVal("inp-mill-p1", "val-mill-p1", 0);
   bindVal("inp-mill-p2", "val-mill-p2", 1);
   document.getElementById("inp-mp-mode").addEventListener("change", resetThermalPlate);
-  document.getElementById("inp-mpm-mode").addEventListener("change", () => { mpmAnim = 0; });
+  document.getElementById("inp-mpm-mode").addEventListener("change", () => { mpmAnim = 0; syncPe3DScene(); });
   document.getElementById("inp-mill-mode").addEventListener("change", resetMillingWorkpiece);
   document.getElementById("inp-mill-mat").addEventListener("change", resetMillingWorkpiece);
 
@@ -2084,25 +2284,31 @@
   const autoLocale = langs.some((l) => String(l).toLowerCase().startsWith("ru")) ? "ru" : "en";
   loadLocale(autoLocale);
   initWasmBridge();
+  initPe3DBridge();
 
   resetMasonry();
   resetPress();
 
   function tick() {
+    if (usePe3D && pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_tick", null, ["number"], [running ? 0.016 : 0.0]);
+    }
     if (running) {
       if (activeTab === "masonry") stepMasonry(0.016);
       else if (activeTab === "press") stepPress(0.016);
     }
-    if (activeTab === "masonry") renderMasonry();
-    else if (activeTab === "press") renderPress();
-    else if (activeTab === "bending") renderBending();
-    else if (activeTab === "ballistics") renderBallistics();
-    else if (activeTab === "drivetrain") renderDrivetrain();
-    else if (activeTab === "crt") renderCrt();
-    else if (activeTab === "hpdc") renderHpdc();
-    else if (activeTab === "multiphysics") renderMultiphysics();
-    else if (activeTab === "mpm") renderMpmContinuum();
-    else renderMillingEmMultiscale();
+    if (!usePe3D) {
+      if (activeTab === "masonry") renderMasonry();
+      else if (activeTab === "press") renderPress();
+      else if (activeTab === "bending") renderBending();
+      else if (activeTab === "ballistics") renderBallistics();
+      else if (activeTab === "drivetrain") renderDrivetrain();
+      else if (activeTab === "crt") renderCrt();
+      else if (activeTab === "hpdc") renderHpdc();
+      else if (activeTab === "multiphysics") renderMultiphysics();
+      else if (activeTab === "mpm") renderMpmContinuum();
+      else renderMillingEmMultiscale();
+    }
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);

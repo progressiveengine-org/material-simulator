@@ -17,19 +17,26 @@ concurrency:
 
 jobs:
   build-pages:
-    name: Build C++26 WASM & stage Web Physics Lab
+    name: Build C++26 Physics + Progressive Engine 3D WebGL2 WASM & stage site
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
-      - name: Checkout repository
+      - name: Checkout repository with submodules
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Ninja
+        run: |
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 update -q
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 install -y -q --fix-missing ninja-build
 
       - name: Setup Emscripten SDK
         uses: mymindstorm/setup-emsdk@v14
         with:
           version: latest
 
-      - name: Compile C++26 Physics Core to WebAssembly (.wasm)
+      - name: Compile C++26 Physics Core + Progressive Engine 3D WebGL2 (.wasm)
         run: |
           mkdir -p site/wasm site/l10n/ui
           cp web/index.html web/styles.css web/app.js site/
@@ -53,12 +60,17 @@ jobs:
             src/physics/multiphysics_continuum_extensions.cpp \
             src/physics/multiscale_cpfem_md_dft_solver.cpp \
             src/physics/mpm_and_3d_plasticity_solver.cpp \
+            src/physics/mpm_metal_cutting_solver.cpp \
             src/wasm/ms_wasm_api.cpp \
             -sMODULARIZE=1 \
             -sEXPORT_NAME=createMaterialSimWasm \
             -sALLOW_MEMORY_GROWTH=1 \
-            -sEXPORTED_RUNTIME_METHODS='["ccall","cwrap"]' \
+            -sEXPORTED_FUNCTIONS='["_malloc","_free"]' \
+            -sEXPORTED_RUNTIME_METHODS='["ccall","cwrap","HEAPF32"]' \
             -o site/wasm/ms_physics.js
+          emcmake cmake -B build-pe-wasm -G Ninja -DMS_WASM_PE_3D=ON -DMS_TESTS=OFF
+          cmake --build build-pe-wasm -j4
+          cp build-pe-wasm/pe_3d_viewport.js build-pe-wasm/pe_3d_viewport.wasm site/wasm/
           ls -lh site/ site/wasm/ site/l10n/ui/
 
       - name: Configure GitHub Pages

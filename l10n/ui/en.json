@@ -80,5 +80,9 @@
   "ui.status_mill_cont": "CONTINUOUS DUCTILE CHIP FORMATION",
   "ui.status_mill_chatter": "REGENERATIVE CHATTER INSTABILITY",
   "ui.status_em_shield": "EDDY-CURRENT SHIELDING & HYSTERESIS ACTIVE",
-  "ui.status_md_crack": "ATOMIC BOND CLEAVAGE — NANOCRACK PROPAGATING"
+  "ui.status_md_crack": "ATOMIC BOND CLEAVAGE — NANOCRACK PROPAGATING",
+  "ui.view_2d": "2D Engineering View",
+  "ui.view_3d_pe": "3D Progressive Engine (WebGL2)",
+  "ui.pe3d_loading": "Loading PE WebGL2...",
+  "ui.pe3d_hint": "Drag to orbit 3D camera, scroll to zoom, click 3D bricks in Architecture mode to knock out via Progressive Engine Raycaster."
 }

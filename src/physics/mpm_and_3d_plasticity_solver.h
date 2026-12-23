@@ -160,6 +160,7 @@ class MlsMpm2DSolver {
   [[nodiscard]] MlsMpm2DSummary summarize(int substeps = 0) const noexcept;
   [[nodiscard]] const MlsMpm2DConfig& config() const noexcept { return cfg_; }
   [[nodiscard]] const std::vector<MpmParticle2D>& particles() const noexcept { return particles_; }
+  [[nodiscard]] double timeS() const noexcept { return time_s_; }
 
  private:
   [[nodiscard]] double computeStableSubstepDt() const noexcept;

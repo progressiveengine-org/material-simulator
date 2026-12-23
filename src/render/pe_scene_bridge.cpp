@@ -857,6 +857,88 @@ MillingWorkpiecePeScene buildMillingWorkpiecePEScene(const MetalMillingWorkpiece
   return out;
 }
 
+MpmMetalCuttingPeScene buildMpmMetalCuttingPEScene(const MlsMpmMetalCuttingSolver& sim) {
+  MpmMetalCuttingPeScene out{};
+  const double dom = sim.config().domain_size_m;
+
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_mpm_cutting_scene";
+  out.scene->background = fs::Color(0x090d14);
+  out.scene->add(fs::hemisphereLight(fs::Color(0xdbe8ff), fs::Color(0x202830), 0.85));
+  auto sun = fs::directionalLight(fs::Color(0xffffff), 1.10);
+  sun->position.set(dom, dom * 1.4, dom * 1.2);
+  out.scene->add(sun);
+
+  // Vise clamping fixture slab beneath workpiece
+  auto vise_geo = fs::boxGeometry(dom * 0.72, 0.0018, 0.008);
+  auto vise_mat = fs::lambert({.color = fs::Color(0x2d333b), .name = "cutting_vise_base"});
+  out.vise_base = fs::make<fs::Mesh>(vise_geo, vise_mat);
+  out.vise_base->position.set(0.0105, sim.billetBottomY() - 0.0010, 0.0);
+  out.scene->add(out.vise_base);
+
+  // Minimal analytical phantom cutting wedge silhouette (zero CNC machine frame)
+  auto wedge_geo = fs::boxGeometry(0.0046, 0.0075, 0.004);
+  auto wedge_mat = fs::phong({.color = fs::Color(0x58f0ffu), .shininess = 90.0, .name = "phantom_cutting_wedge"});
+  out.phantom_wedge = fs::make<fs::Mesh>(wedge_geo, wedge_mat);
+  constexpr double kDeg = 3.14159265358979323846 / 180.0;
+  out.phantom_wedge->rotation.z = -sim.config().rake_angle_deg * kDeg;
+  out.scene->add(out.phantom_wedge);
+
+  auto pts_geo = fs::make<fs::BufferGeometry>();
+  auto pts_mat = fs::pointsMaterial({.vertexColors = true, .name = "mpm_cutting_chips"});
+  pts_mat->size = 6.0;
+  pts_mat->sizeAttenuation = false;
+  out.particle_cloud = fs::make<fs::Points>(pts_geo, pts_mat);
+  out.scene->add(out.particle_cloud);
+
+  out.camera = fs::perspectiveCamera(38.0, 16.0 / 9.0, 0.001, 2.0);
+  out.camera->position.set(0.0115, 0.0085, 0.025);
+  out.camera->lookAt(0.0115, 0.0070, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncMpmMetalCuttingPEScene(out, sim);
+  return out;
+}
+
+void syncMpmMetalCuttingPEScene(MpmMetalCuttingPeScene& pe_scene, const MlsMpmMetalCuttingSolver& sim) {
+  if (!pe_scene.particle_cloud || !pe_scene.particle_cloud->geometry) return;
+  const auto& pts = sim.particles();
+  std::vector<float> pos;
+  std::vector<float> col;
+  pos.reserve(pts.size() * 3);
+  col.reserve(pts.size() * 3);
+
+  for (const auto& p : pts) {
+    pos.push_back(static_cast<float>(p.x));
+    pos.push_back(static_cast<float>(p.y));
+    pos.push_back(0.0f);
+    fs::Color c = thermalPaletteColor(p.temperature_k, PhysicalInvariants::kDefaultAmbientK, 1150.0);
+    if (p.is_spark) {
+      c = fs::Color(0xfff5c0u);
+    } else if (p.equiv_plastic_strain < 0.05) {
+      c = fs::Color(0x8b9db0u);
+    }
+    col.push_back(static_cast<float>(c.r));
+    col.push_back(static_cast<float>(c.g));
+    col.push_back(static_cast<float>(c.b));
+  }
+
+  auto pos_attr = fs::attr(std::move(pos), 3);
+  pos_attr->setDynamic();
+  auto col_attr = fs::attr(std::move(col), 3);
+  col_attr->setDynamic();
+  pe_scene.particle_cloud->geometry->setAttribute("position", std::move(pos_attr));
+  pe_scene.particle_cloud->geometry->setAttribute("color", std::move(col_attr));
+
+  if (pe_scene.phantom_wedge) {
+    pe_scene.phantom_wedge->position.set(sim.toolTipX() + 0.0028, sim.toolTipY() + 0.0036, 0.0);
+  }
+  if (pe_scene.scene) {
+    pe_scene.scene->updateMatrixWorld(true);
+  }
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

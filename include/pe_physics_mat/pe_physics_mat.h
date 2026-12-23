@@ -18,6 +18,7 @@
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
+#include "physics/mpm_metal_cutting_solver.h"
 #include "physics/multiphysics_continuum_extensions.h"
 #include "physics/multiscale_cpfem_md_dft_solver.h"
 #include "physics/progressive_fracture_solver.h"
@@ -89,6 +90,8 @@ using ::ms::JilesAthertonSpec;
 using ::ms::MaxwellFdtd2DSolver;
 using ::ms::MetalCuttingSpec;
 using ::ms::MetalMillingWorkpieceSolver;
+using ::ms::MlsMpmMetalCuttingSolver;
+using ::ms::MpmMetalCuttingConfig;
 using ::ms::MolecularDynamicsLatticeSolver;
 using ::ms::PressBrakeSpec;
 using ::ms::computeSkinDepthM;

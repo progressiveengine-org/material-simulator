@@ -41,9 +41,20 @@
 
   <main class="workspace">
     <section class="viewport-card">
+      <div class="viewport-bar">
+        <div class="pill-group" role="group" aria-label="Viewport renderer">
+          <button id="btn-view-2d" class="pill active" data-i18n="ui.view_2d">2D Engineering View</button>
+          <button id="btn-view-3d" class="pill" data-i18n="ui.view_3d_pe">3D Progressive Engine (WebGL2)</button>
+        </div>
+        <span id="pe3d-status" class="engine-badge" data-i18n="ui.pe3d_loading">Loading PE WebGL2...</span>
+      </div>
       <canvas id="sim-canvas" width="900" height="560" aria-label="Interactive materials physics canvas"></canvas>
+      <canvas id="pe-gl-canvas" width="900" height="560" class="hidden" aria-label="Progressive Engine 3D WebGL2 viewport"></canvas>
       <div id="canvas-hint" class="hint" data-i18n="ui.click_brick_hint">
         Click or tap any brick to remove support and observe load redistribution and progressive collapse.
+      </div>
+      <div id="pe3d-hint" class="hint hidden" data-i18n="ui.pe3d_hint">
+        Drag to orbit 3D camera, scroll to zoom, click 3D bricks in Architecture mode to knock out via Progressive Engine Raycaster.
       </div>
     </section>
 

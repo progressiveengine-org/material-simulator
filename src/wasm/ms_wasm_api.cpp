@@ -19,9 +19,15 @@
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
+#include "physics/mpm_metal_cutting_solver.h"
 #include "physics/multiphysics_continuum_extensions.h"
 #include "physics/multiscale_cpfem_md_dft_solver.h"
 #include "physics/progressive_fracture_solver.h"
+
+namespace {
+std::unique_ptr<ms::MlsMpmMetalCuttingSolver> g_mpm_cut;
+ms::MpmMetalCuttingSummary g_mpm_cut_sum{};
+}  // namespace
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
@@ -337,6 +343,51 @@ MS_WASM_EXPORT double ms_eval_dft_debye_temp_k(
     double molar_mass_kg_mol) {
   ms::DftCubicCrystalSpec dft{c11_gpa, c12_gpa, c44_gpa, rho_kg_m3, molar_mass_kg_mol, 300.0};
   return ms::upscaleDftCubicTensor(dft).debye_temp_k;
+}
+
+MS_WASM_EXPORT int ms_mpm_cut_init(
+    const char* material_id,
+    double depth_mm,
+    double rake_deg,
+    double speed_m_s) {
+  if (material_id == nullptr) return 0;
+  const auto* mat = ms::findSeedMaterial(material_id);
+  const auto* jc = ms::findJohnsonCook(material_id);
+  if (!mat || !jc) return 0;
+  ms::MpmMetalCuttingConfig cfg;
+  cfg.depth_of_cut_m = depth_mm * 1e-3;
+  cfg.rake_angle_deg = rake_deg;
+  cfg.physical_cutting_speed_m_s = speed_m_s;
+  cfg.mode = ms::SimulationMode::RealTime;
+  g_mpm_cut = std::make_unique<ms::MlsMpmMetalCuttingSolver>(*mat, *jc, cfg);
+  g_mpm_cut_sum = ms::MpmMetalCuttingSummary{};
+  g_mpm_cut_sum.tool_tip_x_m = g_mpm_cut->toolTipX();
+  g_mpm_cut_sum.tool_tip_y_m = g_mpm_cut->toolTipY();
+  g_mpm_cut_sum.particle_count = g_mpm_cut->particles().size();
+  return static_cast<int>(g_mpm_cut->particles().size());
+}
+
+MS_WASM_EXPORT double ms_mpm_cut_step(double distance_mm) {
+  if (!g_mpm_cut) return -1.0;
+  g_mpm_cut_sum = g_mpm_cut->advanceCut(distance_mm * 1e-3);
+  return g_mpm_cut_sum.measured_cutting_force_n;
+}
+
+MS_WASM_EXPORT double ms_mpm_cut_peak_temp_k() {
+  return g_mpm_cut ? g_mpm_cut_sum.peak_temperature_k : -1.0;
+}
+
+MS_WASM_EXPORT double ms_mpm_cut_chip_height_mm() {
+  return g_mpm_cut ? g_mpm_cut_sum.chip_max_height_mm : -1.0;
+}
+
+MS_WASM_EXPORT double ms_mpm_cut_tool_x_mm() {
+  return g_mpm_cut ? (g_mpm_cut->toolTipX() * 1000.0) : -1.0;
+}
+
+MS_WASM_EXPORT int ms_mpm_cut_copy_particles(float* out_buf, int max_particles) {
+  if (!g_mpm_cut || out_buf == nullptr || max_particles <= 0) return 0;
+  return static_cast<int>(g_mpm_cut->packParticlesForRender(out_buf, static_cast<std::size_t>(max_particles)));
 }
 
 }  // extern "C"

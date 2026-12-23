@@ -80,5 +80,9 @@
   "ui.status_mill_cont": "НЕПРЕРЫВНАЯ ПЛАСТИЧНАЯ СТРУЖКА",
   "ui.status_mill_chatter": "РИСК АВТОКОЛЕБАНИЙ (CHATTER) ПРИ РЕЗАНИИ",
   "ui.status_em_shield": "ВИХРЕВЫЕ ТОКИ И ГИСТЕРЕЗИС ДЖАЙЛСА–АТЕРТОНА",
-  "ui.status_md_crack": "РАЗРЫВ АТОМНЫХ СВЯЗЕЙ — НАНОТРЕЩИНА"
+  "ui.status_md_crack": "РАЗРЫВ АТОМНЫХ СВЯЗЕЙ — НАНОТРЕЩИНА",
+  "ui.view_2d": "2D инженерный вид",
+  "ui.view_3d_pe": "3D Progressive Engine (WebGL2)",
+  "ui.pe3d_loading": "Загрузка PE WebGL2...",
+  "ui.pe3d_hint": "Тяните для вращения 3D-камеры, колёсико — зум, клик по кирпичу в 3D-кладке выбивает его через Progressive Engine Raycaster."
 }

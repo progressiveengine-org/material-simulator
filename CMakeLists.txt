@@ -13,17 +13,19 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(MS_TESTS "Build Material Simulator unit tests" ON)
 option(MS_WITH_ENGINE "Link Progressive Engine submodule when initialized" ON)
+option(MS_WASM_PE_3D "Build Progressive Engine WebGL2 3D Viewport WASM app (Emscripten)" ${EMSCRIPTEN})
 
 set(MS_WARN -Wall -Wextra -Wpedantic -Wno-unused-parameter)
 
 set(MS_ENGINE_AVAILABLE FALSE)
 if(MS_WITH_ENGINE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/external/progressive-engine/CMakeLists.txt")
+  set(PE_WASM ${MS_WASM_PE_3D} CACHE BOOL "Build Progressive Engine for Emscripten WebGL2" FORCE)
   set(PE_TESTS OFF CACHE BOOL "Disable Progressive Engine tests in host build" FORCE)
   add_subdirectory(external/progressive-engine)
   set(MS_ENGINE_AVAILABLE TRUE)
 endif()
 
-add_library(ms_core STATIC
+set(MS_PHYSICS_SOURCES
   src/materials/material_catalog.cpp
   src/materials/constitutive_models.cpp
   src/materials/material_registry.cpp
@@ -40,7 +42,50 @@ add_library(ms_core STATIC
   src/physics/multiphysics_continuum_extensions.cpp
   src/physics/multiscale_cpfem_md_dft_solver.cpp
   src/physics/mpm_and_3d_plasticity_solver.cpp
+  src/physics/mpm_metal_cutting_solver.cpp
   src/render/pe_scene_bridge.cpp
+)
+
+if(MS_WASM_PE_3D)
+  set(CMAKE_CXX_EXTENSIONS ON)
+  add_executable(pe_3d_viewport
+    src/wasm/pe_3d_viewport_wasm.cpp
+    ${MS_PHYSICS_SOURCES}
+    ${PE_WASM_SOURCES}
+  )
+  target_include_directories(pe_3d_viewport PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include"
+  )
+  target_include_directories(pe_3d_viewport SYSTEM PRIVATE "${PE_INCLUDE_DIR}")
+  target_compile_definitions(pe_3d_viewport PRIVATE MS_HAS_PROGRESSIVE_ENGINE=1 MS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+  target_compile_options(pe_3d_viewport PRIVATE -O2 -Wall -Wextra -Wno-unused-parameter -fwasm-exceptions -sUSE_ZLIB=1)
+  set_target_properties(pe_3d_viewport PROPERTIES OUTPUT_NAME "pe_3d_viewport" SUFFIX ".js")
+  target_link_options(pe_3d_viewport PRIVATE
+    -O2 -fwasm-exceptions -sUSE_ZLIB=1
+    "SHELL:-s WASM=1"
+    "SHELL:-s MODULARIZE=1"
+    "SHELL:-s EXPORT_NAME=createPe3DViewport"
+    "SHELL:-s MIN_WEBGL_VERSION=2"
+    "SHELL:-s MAX_WEBGL_VERSION=2"
+    "SHELL:-s ALLOW_MEMORY_GROWTH=1"
+    "SHELL:-s INITIAL_MEMORY=67108864"
+    "SHELL:-s STACK_SIZE=2097152"
+    "SHELL:-s ENVIRONMENT=web"
+    "SHELL:-s EXIT_RUNTIME=0"
+    "SHELL:-s EXPORTED_RUNTIME_METHODS=['ccall','cwrap','UTF8ToString','stringToUTF8','lengthBytesUTF8','HEAPU8','HEAPF32','HEAPF64','HEAP32']"
+    "SHELL:-s EXPORT_EXCEPTION_HANDLING_HELPERS=1"
+    "SHELL:-s ASSERTIONS=0"
+  )
+  foreach(lib IN LISTS PE_WASM_JS_LIBS)
+    target_link_options(pe_3d_viewport PRIVATE "SHELL:--js-library ${lib}")
+  endforeach()
+  set_property(TARGET pe_3d_viewport APPEND PROPERTY LINK_DEPENDS ${PE_WASM_JS_LIBS})
+  return()
+endif()
+
+add_library(ms_core STATIC
+  ${MS_PHYSICS_SOURCES}
   src/wasm/ms_wasm_api.cpp
 )
 target_include_directories(ms_core PUBLIC
@@ -86,7 +131,8 @@ if(MS_TESTS)
       pe_physics_mat_facade_test
       manufacturing_fibers_test
       electromagnetics_fdtd_test
-      multiscale_cpfem_md_dft_test)
+      multiscale_cpfem_md_dft_test
+      mpm_metal_cutting_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})
