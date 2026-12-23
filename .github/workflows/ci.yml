@@ -82,8 +82,10 @@ jobs:
             src/materials/material_catalog.cpp \
             src/materials/constitutive_models.cpp \
             src/materials/material_registry.cpp \
+            src/physics/architecture_3d_solver.cpp \
             src/physics/bending_crack_forecast.cpp \
             src/physics/civil_asphalt_blast_solver.cpp \
+            src/physics/cnc_contour_3d_solver.cpp \
             src/physics/progressive_fracture_solver.cpp \
             src/physics/ballistics_armor_solver.cpp \
             src/physics/drivetrain_gear_solver.cpp \
@@ -151,7 +153,16 @@ jobs:
             const glassCount = mod.ccall("ms_mpm_bal_init", "number", ["string", "number", "number", "number"], ["bullet_glass", 850.0, 0.0, 1.0]);
             mod.ccall("ms_mpm_bal_step_us", "number", ["number"], [180.0]);
             const glassShat = mod.ccall("ms_mpm_bal_shattered_count", "number", [], []);
-            console.log({ beta, pen, sfWood, rubStress, femTip, laserT, tetT, mpmEp, rcSf, rutHot, jwlGpa, blastKpa, millFc, millT, sbDeg, shieldDb, jaLoss, debyeCu, cutCount, cutFc, cutT, cutCopied, millCount, millCutFc, millAngle, millRadMm, millChipV, balCount, balVx, balGpa, balFlags, balCopied, glassCount, glassShat });
+            const archN = mod.ccall("ms_arch3d_init", "number", ["string", "number", "number"], ["multi_story", 8.0, 0.0]);
+            mod.ccall("ms_arch3d_remove", "number", ["number"], [9]);
+            mod.ccall("ms_arch3d_remove", "number", ["number"], [10]);
+            for (let k = 0; k < 25; k++) mod.ccall("ms_arch3d_step", "number", ["number"], [0.02]);
+            const archDet = mod.ccall("ms_arch3d_detached_count", "number", [], []);
+            const cncGrid = mod.ccall("ms_cnc3d_init", "number", ["string", "string", "number", "number"], ["ti_6al_4v", "bevel_5axis", 140.0, 6.0]);
+            for (let k = 0; k < 25; k++) mod.ccall("ms_cnc3d_step", "number", ["number"], [0.04]);
+            const cncVol = mod.ccall("ms_cnc3d_removed_cm3", "number", [], []);
+            const cncT = mod.ccall("ms_cnc3d_peak_temp_k", "number", [], []);
+            console.log({ beta, pen, sfWood, rubStress, femTip, laserT, tetT, mpmEp, rcSf, rutHot, jwlGpa, blastKpa, millFc, millT, sbDeg, shieldDb, jaLoss, debyeCu, cutCount, cutFc, cutT, cutCopied, millCount, millCutFc, millAngle, millRadMm, millChipV, balCount, balVx, balGpa, balFlags, balCopied, glassCount, glassShat, archN, archDet, cncGrid, cncVol, cncT });
             if (!(beta > 0.295 && beta < 0.310)) throw new Error("Bad CRT beta: " + beta);
             if (!(pen > 500 && pen < 900)) throw new Error("Bad APFSDS pen: " + pen);
             if (!(sfWood > 2.0 && sfWood < 10.0)) throw new Error("Bad timber SF: " + sfWood);
@@ -176,7 +187,9 @@ jobs:
             if (!(millCutFc > 80.0 && millChipV > 4.0 && millChipV < 100.0)) throw new Error("Bad 4-flute cutting force/chip velocity: " + millCutFc + " / " + millChipV);
             if (!(balCount >= 250 && balCopied === balCount && balGpa > 3.0 && (balFlags & 4) !== 0)) throw new Error("Bad MPM Chobham/ERA impact: " + balGpa + " / flags=" + balFlags);
             if (!(glassCount >= 200 && glassShat >= 25)) throw new Error("Bad JH-2 glass shatter count: " + glassShat);
-            console.log("WASM smoke verification PASSED (25/25 C++26 physics bridges active)");
+            if (!(archN === 48 && archDet >= 4)) throw new Error("Bad 3D architecture collapse: " + archN + " / " + archDet);
+            if (!(cncGrid === 36 && cncVol > 1.0 && cncT > 600.0)) throw new Error("Bad 5-axis CNC carving: " + cncVol + " / " + cncT);
+            console.log("WASM smoke verification PASSED (28/28 C++26 physics bridges active)");
           })();
           JS
 

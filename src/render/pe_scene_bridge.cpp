@@ -1399,6 +1399,284 @@ void syncMpmBallisticsPEScene(MpmBallisticsPeScene& pe_scene, const MlsMpmBallis
   }
 }
 
+Architecture3DPeScene buildArchitecture3DPEScene(const Architecture3DSolver& sim) {
+  Architecture3DPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_arch3d_scene";
+  out.scene->background = fs::Color(0x0b1018);
+
+  out.scene->add(fs::hemisphereLight(fs::Color(0xe6f0ff), fs::Color(0x28323e), 0.85));
+  auto sun = fs::directionalLight(fs::Color(0xffffff), 1.15);
+  sun->position.set(10.0, 16.0, 12.0);
+  out.scene->add(sun);
+
+  const double grid_ext = (sim.config().preset == ArchPreset3D::BridgeOnPiles) ? 9.5 : 5.5;
+  addEngineeringFloorGrid(*out.scene, 0.0, 0.002, 0.0, grid_ext, 14);
+
+  // Translucent ground/soil datum plane at y = 0 so underground foundation piles stay visible!
+  auto soil_geo = fs::boxGeometry(grid_ext * 2.0, 0.04, grid_ext * 2.0);
+  auto soil_mat = fs::lambert({
+      .color = fs::Color(0x22303cu),
+      .transparent = true,
+      .opacity = 0.28,
+      .name = "soil_datum_plane",
+  });
+  out.soil_plane = fs::make<fs::Mesh>(soil_geo, soil_mat);
+  out.soil_plane->name = "soil_datum_plane";
+  out.soil_plane->position.set(0.0, -0.02, 0.0);
+  out.scene->add(out.soil_plane);
+
+  out.structure_group = fs::make<fs::Group>();
+  out.structure_group->name = "architecture_3d_group";
+  const auto& elems = sim.elements();
+  out.element_meshes.reserve(elems.size());
+
+  for (const auto& e : elems) {
+    auto geo = fs::boxGeometry(std::max(0.05, e.sx), std::max(0.05, e.sy), std::max(0.05, e.sz));
+    auto mat = fs::lambert({.color = fs::Color(0x3fb950u)});
+    auto mesh = fs::make<fs::Mesh>(geo, mat);
+    mesh->name = "arch_elem_" + std::to_string(e.id);
+    out.structure_group->add(mesh);
+    out.element_meshes.push_back(std::move(mesh));
+  }
+  out.scene->add(out.structure_group);
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.1, 120.0);
+  const double cam_dist = (sim.config().preset == ArchPreset3D::BridgeOnPiles) ? 16.5 : 12.5;
+  out.camera->position.set(cam_dist * 0.6, 5.2, cam_dist * 0.85);
+  out.camera->lookAt(0.0, 2.6, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncArchitecture3DPEScene(out, sim);
+  return out;
+}
+
+void syncArchitecture3DPEScene(Architecture3DPeScene& pe_scene, const Architecture3DSolver& sim) {
+  const auto& elems = sim.elements();
+  const std::size_t count = std::min(pe_scene.element_meshes.size(), elems.size());
+  for (std::size_t i = 0; i < count; ++i) {
+    const auto& e = elems[i];
+    auto& mesh = pe_scene.element_meshes[i];
+    mesh->position.set(e.x, e.y, e.z);
+    mesh->rotation.set(e.rx, e.ry, e.rz);
+
+    std::uint32_t hex = safetyFactorToHexColor(e.safety_factor, e.failed);
+    if (!e.failed && e.safety_factor > 2.2) {
+      if (e.kind == ArchElementKind::TimberLogWall || e.kind == ArchElementKind::RoofRafter) {
+        hex = 0x9c6f44u;  // Natural Scots Pine C24 tone when structurally safe
+      } else if (e.kind == ArchElementKind::FoundationPile) {
+        hex = 0x4b6a88u;  // Driven steel/concrete foundation pile tone when safe
+      }
+    }
+    if (mesh->material) {
+      mesh->material->color.setHex(static_cast<double>(hex));
+    }
+    mesh->userData["element_id"] = static_cast<double>(e.id);
+    mesh->userData["story"] = static_cast<double>(e.story);
+    mesh->userData["stress_mpa"] = e.axial_stress_pa * 1e-6;
+    mesh->userData["safety_factor"] = e.safety_factor;
+    mesh->userData["damage_pct"] = e.damage * 100.0;
+  }
+  if (pe_scene.scene) {
+    pe_scene.scene->updateMatrixWorld(true);
+  }
+}
+
+CncContour3DPeScene buildCncContour3DPEScene(const CncContour3DSolver& sim) {
+  CncContour3DPeScene out{};
+  const auto& cfg = sim.config();
+
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_cnc_contour_scene";
+  out.scene->background = fs::Color(0x090d14);
+
+  out.scene->add(fs::hemisphereLight(fs::Color(0xe6f0ff), fs::Color(0x222a34), 0.90));
+  auto sun = fs::directionalLight(fs::Color(0xffffff), 1.15);
+  sun->position.set(0.16, 0.22, 0.18);
+  out.scene->add(sun);
+
+  addEngineeringFloorGrid(*out.scene, 0.0, -0.001, 0.0, 0.095, 12);
+
+  auto wp_geo = fs::make<fs::BufferGeometry>();
+  auto wp_mat = fs::basic({.vertexColors = true, .side = fs::Side::Double, .name = "cnc_workpiece_heightfield"});
+  out.workpiece_mesh = fs::make<fs::Mesh>(wp_geo, wp_mat);
+  out.workpiece_mesh->name = "cnc_carved_billet";
+  out.scene->add(out.workpiece_mesh);
+
+  // Minimal 5-axis translucent phantom tool (4-flute end-mill OR focused fiber laser — ZERO CNC frame!)
+  out.phantom_tool_group = fs::make<fs::Group>();
+  out.phantom_tool_group->name = "phantom_5axis_tool";
+  const bool is_laser = (cfg.preset == CncToolpathPreset::LaserStarCutout);
+  const double tool_h = 0.045;
+  if (is_laser) {
+    auto beam_geo = fs::cylinderGeometry(cfg.tool_radius_m * 0.25, cfg.tool_radius_m * 0.40, tool_h * 1.4, 14);
+    auto beam_mat = fs::basic({
+        .color = fs::Color(0x66f5ffu),
+        .transparent = true,
+        .opacity = 0.78,
+        .name = "phantom_fiber_laser",
+    });
+    auto beam = fs::make<fs::Mesh>(beam_geo, beam_mat);
+    beam->position.set(0.0, 0.7 * tool_h, 0.0);
+    out.phantom_tool_group->add(beam);
+  } else {
+    auto core_mat = fs::phong({
+        .color = fs::Color(0x58f0ffu),
+        .transparent = true,
+        .opacity = 0.42,
+        .shininess = 90.0,
+        .name = "phantom_5axis_core",
+    });
+    auto flute_mat = fs::phong({
+        .color = fs::Color(0xa6f6ffu),
+        .transparent = true,
+        .opacity = 0.72,
+        .shininess = 110.0,
+        .name = "phantom_5axis_flute",
+    });
+    const double r = cfg.tool_radius_m;
+    auto core = fs::make<fs::Mesh>(fs::cylinderGeometry(0.48 * r, 0.48 * r, tool_h, 16), core_mat);
+    core->position.set(0.0, 0.5 * tool_h, 0.0);
+    out.phantom_tool_group->add(core);
+
+    auto blade_geo = fs::boxGeometry(0.65 * r, tool_h * 0.88, 0.24 * r);
+    constexpr double kHalfPi = 1.5707963267948966;
+    for (int f = 0; f < 4; ++f) {
+      const double a = static_cast<double>(f) * kHalfPi;
+      auto fl = fs::make<fs::Mesh>(blade_geo, flute_mat);
+      fl->position.set(0.68 * r * std::cos(a), 0.44 * tool_h, 0.68 * r * std::sin(a));
+      fl->rotation.y = -a;
+      out.phantom_tool_group->add(fl);
+    }
+  }
+  out.scene->add(out.phantom_tool_group);
+
+  auto sp_geo = fs::make<fs::BufferGeometry>();
+  auto sp_mat = fs::pointsMaterial({.vertexColors = true, .name = "cnc_sparks"});
+  sp_mat->size = 6.0;
+  sp_mat->sizeAttenuation = false;
+  out.spark_cloud = fs::make<fs::Points>(sp_geo, sp_mat);
+  out.spark_cloud->name = "cnc_sparks_cloud";
+  out.scene->add(out.spark_cloud);
+
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.005, 5.0);
+  out.camera->position.set(0.11, 0.13, 0.15);
+  out.camera->lookAt(0.0, 0.015, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncCncContour3DPEScene(out, sim);
+  return out;
+}
+
+void syncCncContour3DPEScene(CncContour3DPeScene& pe_scene, const CncContour3DSolver& sim) {
+  if (!pe_scene.workpiece_mesh || !pe_scene.workpiece_mesh->geometry) return;
+  const auto& cfg = sim.config();
+  const auto& heights = sim.heightsM();
+  const auto& temps = sim.tempsK();
+  const int n = cfg.grid_n;
+  const double dx = cfg.billet_size_x_m / static_cast<double>(n);
+  const double dz = cfg.billet_size_z_m / static_cast<double>(n);
+  const double h0 = std::max(1e-4, cfg.billet_height_m);
+
+  std::vector<float> pos;
+  std::vector<float> col;
+  pos.reserve(static_cast<std::size_t>(n * n) * 18);
+  col.reserve(static_cast<std::size_t>(n * n) * 18);
+
+  auto pushQuad = [&](double x0, double y0, double z0, double x1, double y1, double z1,
+                      double x2, double y2, double z2, double x3, double y3, double z3, const fs::Color& c) {
+    const float v[6][3] = {
+        {static_cast<float>(x0), static_cast<float>(y0), static_cast<float>(z0)},
+        {static_cast<float>(x1), static_cast<float>(y1), static_cast<float>(z1)},
+        {static_cast<float>(x2), static_cast<float>(y2), static_cast<float>(z2)},
+        {static_cast<float>(x0), static_cast<float>(y0), static_cast<float>(z0)},
+        {static_cast<float>(x2), static_cast<float>(y2), static_cast<float>(z2)},
+        {static_cast<float>(x3), static_cast<float>(y3), static_cast<float>(z3)},
+    };
+    for (int k = 0; k < 6; ++k) {
+      pos.push_back(v[k][0]);
+      pos.push_back(v[k][1]);
+      pos.push_back(v[k][2]);
+      col.push_back(static_cast<float>(c.r));
+      col.push_back(static_cast<float>(c.g));
+      col.push_back(static_cast<float>(c.b));
+    }
+  };
+
+  for (int iz = 0; iz < n; ++iz) {
+    const double z0 = -0.5 * cfg.billet_size_z_m + static_cast<double>(iz) * dz;
+    const double z1 = z0 + dz;
+    for (int ix = 0; ix < n; ++ix) {
+      const double x0 = -0.5 * cfg.billet_size_x_m + static_cast<double>(ix) * dx;
+      const double x1 = x0 + dx;
+      const std::size_t id = static_cast<std::size_t>(iz * n + ix);
+      const double y = heights[id];
+      const double tk = temps[id];
+      const double depth_shade = 0.55 + 0.45 * std::clamp(y / h0, 0.0, 1.0);
+
+      fs::Color c(0x7c8b9cu);
+      if (tk > PhysicalInvariants::kDefaultAmbientK + 25.0) {
+        c = thermalPaletteColor(tk, PhysicalInvariants::kDefaultAmbientK, 1300.0);
+      } else {
+        c.r *= depth_shade;
+        c.g *= depth_shade;
+        c.b *= depth_shade;
+      }
+      pushQuad(x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1, c);
+
+      // Outer billet skirt walls for solid 3D machined block silhouette
+      const fs::Color side_c(0x45505cu);
+      if (iz == 0) pushQuad(x0, 0.0, z0, x1, 0.0, z0, x1, y, z0, x0, y, z0, side_c);
+      if (iz == n - 1) pushQuad(x0, 0.0, z1, x1, 0.0, z1, x1, y, z1, x0, y, z1, side_c);
+      if (ix == 0) pushQuad(x0, 0.0, z0, x0, 0.0, z1, x0, y, z1, x0, y, z0, side_c);
+      if (ix == n - 1) pushQuad(x1, 0.0, z0, x1, 0.0, z1, x1, y, z1, x1, y, z0, side_c);
+    }
+  }
+
+  auto pos_attr = fs::attr(std::move(pos), 3);
+  pos_attr->setDynamic();
+  auto col_attr = fs::attr(std::move(col), 3);
+  col_attr->setDynamic();
+  pe_scene.workpiece_mesh->geometry->setAttribute("position", std::move(pos_attr));
+  pe_scene.workpiece_mesh->geometry->setAttribute("color", std::move(col_attr));
+
+  const auto& sum = sim.lastSummary();
+  if (pe_scene.phantom_tool_group) {
+    pe_scene.phantom_tool_group->position.set(sum.tool_x_m, sum.tool_y_m, sum.tool_z_m);
+    pe_scene.phantom_tool_group->rotation.set(sum.tool_tilt_x_rad, sum.spindle_angle_rad, sum.tool_tilt_z_rad);
+  }
+
+  if (pe_scene.spark_cloud && pe_scene.spark_cloud->geometry) {
+    const auto& sps = sim.sparks();
+    std::vector<float> spos;
+    std::vector<float> scol;
+    spos.reserve(sps.size() * 3);
+    scol.reserve(sps.size() * 3);
+    for (const auto& sp : sps) {
+      spos.push_back(static_cast<float>(sp.x));
+      spos.push_back(static_cast<float>(sp.y));
+      spos.push_back(static_cast<float>(sp.z));
+      const fs::Color cc = sp.is_spark ? fs::Color(0xfff4b8u) : thermalPaletteColor(sp.temperature_k, 293.15, 1150.0);
+      scol.push_back(static_cast<float>(cc.r));
+      scol.push_back(static_cast<float>(cc.g));
+      scol.push_back(static_cast<float>(cc.b));
+    }
+    auto sp_pos = fs::attr(std::move(spos), 3);
+    sp_pos->setDynamic();
+    auto sp_col = fs::attr(std::move(scol), 3);
+    sp_col->setDynamic();
+    pe_scene.spark_cloud->geometry->setAttribute("position", std::move(sp_pos));
+    pe_scene.spark_cloud->geometry->setAttribute("color", std::move(sp_col));
+    pe_scene.spark_cloud->visible = !sps.empty();
+  }
+
+  if (pe_scene.scene) {
+    pe_scene.scene->updateMatrixWorld(true);
+  }
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

@@ -47,8 +47,10 @@ jobs:
             src/materials/material_catalog.cpp \
             src/materials/constitutive_models.cpp \
             src/materials/material_registry.cpp \
+            src/physics/architecture_3d_solver.cpp \
             src/physics/bending_crack_forecast.cpp \
             src/physics/civil_asphalt_blast_solver.cpp \
+            src/physics/cnc_contour_3d_solver.cpp \
             src/physics/progressive_fracture_solver.cpp \
             src/physics/ballistics_armor_solver.cpp \
             src/physics/drivetrain_gear_solver.cpp \

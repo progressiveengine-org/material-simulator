@@ -14,8 +14,10 @@
 #include "engine/renderer.h"
 #include "materials/constitutive_models.h"
 #include "materials/material_spec.h"
+#include "physics/architecture_3d_solver.h"
 #include "physics/ballistics_armor_solver.h"
 #include "physics/civil_asphalt_blast_solver.h"
+#include "physics/cnc_contour_3d_solver.h"
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
@@ -47,7 +49,7 @@ struct Pe3DViewportApp {
   bool ready = false;
   int width = 900;
   int height = 560;
-  int active_scene = 0;  // 0=masonry,1=ballistics,2=drivetrain,3=crt,4=fem,5=laser,6=mpm_taylor,7=mpm_cut,8=rc_slab,9=press,10=hpdc,11=mpm_ballistics
+  int active_scene = 0;  // 0..11 + 12=arch3d, 13=cnc_contour_3d
   double anim_time = 0.0;
   OrbitCamState orbit{};
   std::string gpu_renderer = "WebGL2";
@@ -121,6 +123,21 @@ struct Pe3DViewportApp {
   double mpm_bal_obliq = 25.0;
   std::unique_ptr<ms::MlsMpmBallisticsImpactSolver> mpm_bal_sim;
   ms::MpmBallisticsPeScene mpm_bal_pe{};
+
+  // 12. 3D Architecture Sandbox (Multi-story Frame / Scots Pine Cabin / Bridge on Piles)
+  std::string arch3d_preset = "multi_story";
+  double arch3d_load_kpa = 8.0;
+  double arch3d_seismic_g = 0.0;
+  std::unique_ptr<ms::Architecture3DSolver> arch3d_sim;
+  ms::Architecture3DPeScene arch3d_pe{};
+
+  // 13. 5-Axis Contour CNC & Fiber Laser Carving
+  std::string cnc3d_mat_id = "ti_6al_4v";
+  std::string cnc3d_preset = "pocket_spiral";
+  double cnc3d_speed_m_s = 2.0;
+  double cnc3d_depth_mm = 6.0;
+  std::unique_ptr<ms::CncContour3DSolver> cnc3d_sim;
+  ms::CncContour3DPeScene cnc3d_pe{};
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -248,6 +265,32 @@ struct Pe3DViewportApp {
     mpm_bal_pe = ms::buildMpmBallisticsPEScene(*mpm_bal_sim);
   }
 
+  void rebuildArch3D() {
+    ms::ArchSandbox3DConfig cfg;
+    cfg.preset = ms::parseArchPreset3D(arch3d_preset);
+    cfg.roof_or_deck_load_kpa = arch3d_load_kpa;
+    cfg.seismic_accel_m_s2 = arch3d_seismic_g;
+    arch3d_sim = std::make_unique<ms::Architecture3DSolver>(cfg);
+    arch3d_pe = ms::buildArchitecture3DPEScene(*arch3d_sim);
+  }
+
+  void rebuildCnc3D() {
+    const auto* mat = ms::findSeedMaterial(cnc3d_mat_id);
+    const auto* jc = ms::findJohnsonCook(cnc3d_mat_id);
+    if (!mat || !jc) {
+      mat = ms::findSeedMaterial("ti_6al_4v");
+      jc = ms::findJohnsonCook("ti_6al_4v");
+    }
+    if (mat && jc) {
+      ms::CncContour3DConfig cfg;
+      cfg.preset = ms::parseCncToolpathPreset(cnc3d_preset);
+      cfg.cutting_speed_m_s = std::clamp(cnc3d_speed_m_s, 0.5, 12.0);
+      cfg.depth_of_cut_m = std::clamp(cnc3d_depth_mm, 1.5, 16.0) * 1e-3;
+      cnc3d_sim = std::make_unique<ms::CncContour3DSolver>(*mat, *jc, cfg);
+      cnc3d_pe = ms::buildCncContour3DPEScene(*cnc3d_sim);
+    }
+  }
+
   void rebuildAllScenes() {
     rebuildMasonry();
     rebuildBallistics();
@@ -266,6 +309,8 @@ struct Pe3DViewportApp {
     rebuildPress();
     rebuildHpdc();
     rebuildMpmBallistics();
+    rebuildArch3D();
+    rebuildCnc3D();
   }
 
   void rebuildMpmTaylor() {
@@ -444,7 +489,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 11:  // Continuum MLS-MPM Armor / Ceramic JH-2 / Glass Impact & Spall
-      default:
         if (mpm_bal_sim && mpm_bal_pe.scene) {
           if (!paused) {
             if (mpm_bal_sim->timeS() > 2.6e-4) rebuildMpmBallistics();
@@ -454,6 +498,33 @@ struct Pe3DViewportApp {
           sc = mpm_bal_pe.scene.get();
           cam = mpm_bal_pe.camera.get();
           tx = 0.32; ty = 0.22; tz = 0.0; dist = 0.68;
+        }
+        break;
+      case 12:  // 3D Architecture Sandbox (Multi-story Frame / Timber Cabin / Bridge on Piles)
+        if (arch3d_sim && arch3d_pe.scene) {
+          if (!paused) {
+            arch3d_sim->step(dt);
+            ms::syncArchitecture3DPEScene(arch3d_pe, *arch3d_sim);
+          }
+          sc = arch3d_pe.scene.get();
+          cam = arch3d_pe.camera.get();
+          tx = 0.0;
+          ty = (arch3d_sim->config().preset == ms::ArchPreset3D::TimberCabinC24) ? 1.5 : 3.2;
+          tz = 0.0;
+          dist = (arch3d_sim->config().preset == ms::ArchPreset3D::BridgeOnPiles) ? 16.5 : 13.5;
+        }
+        break;
+      case 13:  // 5-Axis Contour CNC & Fiber Laser Carving
+      default:
+        if (cnc3d_sim && cnc3d_pe.scene) {
+          if (!paused) {
+            if (cnc3d_sim->lastSummary().progress_pct >= 99.8) cnc3d_sim->reset();
+            cnc3d_sim->step(dt * 1.4);
+            ms::syncCncContour3DPEScene(cnc3d_pe, *cnc3d_sim);
+          }
+          sc = cnc3d_pe.scene.get();
+          cam = cnc3d_pe.camera.get();
+          tx = 0.0; ty = 0.015; tz = 0.0; dist = 0.20;
         }
         break;
     }
@@ -574,6 +645,28 @@ struct Pe3DViewportApp {
         last_inspect_info = buf;
         return 1;
       }
+    } else if (active_scene == 12 && arch3d_sim && arch3d_pe.structure_group && arch3d_pe.camera) {
+      fs::Raycaster ray;
+      ray.setFromCamera(fs::Vector2(ndc_x, ndc_y), *arch3d_pe.camera);
+      const auto hits = ray.intersectObjects(arch3d_pe.structure_group->children, false);
+      if (!hits.empty()) {
+        for (std::size_t i = 0; i < arch3d_pe.element_meshes.size(); ++i) {
+          if (arch3d_pe.element_meshes[i].get() == hits.front().object) {
+            const auto& el = arch3d_sim->elements()[i];
+            std::snprintf(
+                buf, sizeof(buf),
+                "3D Element #%d (story %d) knocked out | Axial: %.2f MPa | SF: %.2f",
+                el.id, el.story, el.axial_stress_pa * 1e-6, el.safety_factor);
+            last_inspect_info = buf;
+            arch3d_sim->removeElement(el.id);
+            return 1;
+          }
+        }
+      }
+    } else if (active_scene == 13 && cnc3d_sim) {
+      cnc3d_sim->reset();
+      last_inspect_info = "5-Axis CNC / Laser carving toolpath restarted";
+      return 1;
     } else if (active_scene == 11 && mpm_bal_sim) {
       rebuildMpmBallistics();
       last_inspect_info = "Continuum MLS-MPM Impact restarted (JH-2 / Spall / ERA active)";
@@ -622,7 +715,34 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  g_app.active_scene = std::clamp(scene_index, 0, 11);
+  g_app.active_scene = std::clamp(scene_index, 0, 13);
+}
+
+PE3D_EXPORT void pe3d_set_arch3d_params(const char* preset_id, double load_kpa, double seismic_g) {
+  const std::string next_preset = (preset_id != nullptr) ? std::string(preset_id) : "multi_story";
+  const bool preset_changed = (next_preset != g_app.arch3d_preset);
+  g_app.arch3d_preset = next_preset;
+  g_app.arch3d_load_kpa = std::clamp(load_kpa, 0.0, 250.0);
+  g_app.arch3d_seismic_g = std::clamp(seismic_g, 0.0, 18.0);
+  if (!g_app.ready) return;
+  if (preset_changed || !g_app.arch3d_sim) {
+    g_app.rebuildArch3D();
+  } else {
+    g_app.arch3d_sim->setLiveLoadKpa(g_app.arch3d_load_kpa);
+    g_app.arch3d_sim->setSeismicAccelMS2(g_app.arch3d_seismic_g);
+  }
+}
+
+PE3D_EXPORT void pe3d_set_cnc3d_params(
+    const char* material_id,
+    const char* preset_id,
+    double speed_m_min,
+    double depth_mm) {
+  if (material_id != nullptr) g_app.cnc3d_mat_id = material_id;
+  if (preset_id != nullptr) g_app.cnc3d_preset = preset_id;
+  g_app.cnc3d_speed_m_s = std::max(0.5, speed_m_min / 60.0);
+  g_app.cnc3d_depth_mm = std::clamp(depth_mm, 1.5, 16.0);
+  if (g_app.ready) g_app.rebuildCnc3D();
 }
 
 PE3D_EXPORT void pe3d_set_press_params(const char* material_id, double tonnage_t, double speed_mm_s) {

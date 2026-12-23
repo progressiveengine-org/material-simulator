@@ -5,8 +5,10 @@
 #include <memory>
 #include <vector>
 
+#include "physics/architecture_3d_solver.h"
 #include "physics/ballistics_armor_solver.h"
 #include "physics/civil_asphalt_blast_solver.h"
+#include "physics/cnc_contour_3d_solver.h"
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
@@ -247,6 +249,32 @@ struct MpmBallisticsPeScene {
 
 [[nodiscard]] MpmBallisticsPeScene buildMpmBallisticsPEScene(const MlsMpmBallisticsImpactSolver& sim);
 void syncMpmBallisticsPEScene(MpmBallisticsPeScene& pe_scene, const MlsMpmBallisticsImpactSolver& sim);
+
+/// Live 3D Progressive Engine scene graph for the 3D Architecture Sandbox
+/// (multi-story frame on piles, Scots Pine C24 log cabin, or 2-span bridge on river piles).
+struct Architecture3DPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Group> structure_group;
+  std::shared_ptr<fs::Mesh> soil_plane;
+  std::vector<std::shared_ptr<fs::Mesh>> element_meshes;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] Architecture3DPeScene buildArchitecture3DPEScene(const Architecture3DSolver& sim);
+void syncArchitecture3DPEScene(Architecture3DPeScene& pe_scene, const Architecture3DSolver& sim);
+
+/// Live 3D Progressive Engine scene graph for 5-Axis Contour CNC & Fiber Laser Carving
+/// (dynamic heightfield workpiece + HAZ thermal glow + minimal phantom tool + flying sparks).
+struct CncContour3DPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Mesh> workpiece_mesh;
+  std::shared_ptr<fs::Group> phantom_tool_group;
+  std::shared_ptr<fs::Points> spark_cloud;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] CncContour3DPeScene buildCncContour3DPEScene(const CncContour3DSolver& sim);
+void syncCncContour3DPEScene(CncContour3DPeScene& pe_scene, const CncContour3DSolver& sim);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

@@ -9,9 +9,11 @@
 
 #include "materials/constitutive_models.h"
 #include "materials/material_spec.h"
+#include "physics/architecture_3d_solver.h"
 #include "physics/ballistics_armor_solver.h"
 #include "physics/bending_crack_forecast.h"
 #include "physics/civil_asphalt_blast_solver.h"
+#include "physics/cnc_contour_3d_solver.h"
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
@@ -30,6 +32,10 @@ std::unique_ptr<ms::MlsMpmMetalCuttingSolver> g_mpm_cut;
 ms::MpmMetalCuttingSummary g_mpm_cut_sum{};
 std::unique_ptr<ms::MlsMpmBallisticsImpactSolver> g_mpm_bal;
 ms::MpmBallisticsSummary g_mpm_bal_sum{};
+std::unique_ptr<ms::Architecture3DSolver> g_arch3d;
+ms::ArchSandbox3DSummary g_arch3d_sum{};
+std::unique_ptr<ms::CncContour3DSolver> g_cnc3d;
+ms::CncContour3DSummary g_cnc3d_sum{};
 }  // namespace
 
 #ifdef __EMSCRIPTEN__
@@ -464,6 +470,106 @@ MS_WASM_EXPORT int ms_mpm_bal_flags() {
 MS_WASM_EXPORT int ms_mpm_bal_copy_particles(float* out_buf, int max_particles) {
   if (!g_mpm_bal || out_buf == nullptr || max_particles <= 0) return 0;
   return static_cast<int>(g_mpm_bal->packParticlesForRender(out_buf, static_cast<std::size_t>(max_particles)));
+}
+
+MS_WASM_EXPORT int ms_arch3d_init(const char* preset_id, double load_kpa, double seismic_g) {
+  ms::ArchSandbox3DConfig cfg;
+  cfg.preset = (preset_id != nullptr) ? ms::parseArchPreset3D(preset_id) : ms::ArchPreset3D::MultiStoryFrame;
+  cfg.roof_or_deck_load_kpa = load_kpa;
+  cfg.seismic_accel_m_s2 = seismic_g;
+  g_arch3d = std::make_unique<ms::Architecture3DSolver>(cfg);
+  g_arch3d_sum = g_arch3d->step(0.016);
+  return static_cast<int>(g_arch3d->elements().size());
+}
+
+MS_WASM_EXPORT void ms_arch3d_set_loads(double load_kpa, double seismic_g) {
+  if (!g_arch3d) return;
+  g_arch3d->setLiveLoadKpa(load_kpa);
+  g_arch3d->setSeismicAccelMS2(seismic_g);
+}
+
+MS_WASM_EXPORT int ms_arch3d_remove(int elem_id) {
+  return (g_arch3d && g_arch3d->removeElement(elem_id)) ? 1 : 0;
+}
+
+MS_WASM_EXPORT double ms_arch3d_step(double dt_s) {
+  if (!g_arch3d) return -1.0;
+  g_arch3d_sum = g_arch3d->step(dt_s);
+  return g_arch3d_sum.min_safety_factor;
+}
+
+MS_WASM_EXPORT double ms_arch3d_max_stress_mpa() {
+  return g_arch3d ? g_arch3d_sum.max_stress_mpa : 0.0;
+}
+
+MS_WASM_EXPORT int ms_arch3d_failed_count() {
+  return g_arch3d ? static_cast<int>(g_arch3d_sum.failed_elements) : 0;
+}
+
+MS_WASM_EXPORT int ms_arch3d_detached_count() {
+  return g_arch3d ? static_cast<int>(g_arch3d_sum.detached_elements) : 0;
+}
+
+MS_WASM_EXPORT int ms_arch3d_copy_elements(float* out_buf, int max_elems) {
+  if (!g_arch3d || out_buf == nullptr || max_elems <= 0) return 0;
+  return static_cast<int>(g_arch3d->packElementsForRender(out_buf, static_cast<std::size_t>(max_elems)));
+}
+
+MS_WASM_EXPORT int ms_cnc3d_init(
+    const char* material_id,
+    const char* preset_id,
+    double speed_m_min,
+    double depth_mm) {
+  const char* mid = (material_id != nullptr) ? material_id : "ti_6al_4v";
+  const auto* mat = ms::findSeedMaterial(mid);
+  const auto* jc = ms::findJohnsonCook(mid);
+  if (!mat || !jc) {
+    mat = ms::findSeedMaterial("ti_6al_4v");
+    jc = ms::findJohnsonCook("ti_6al_4v");
+  }
+  if (!mat || !jc) return 0;
+  ms::CncContour3DConfig cfg;
+  cfg.preset = (preset_id != nullptr) ? ms::parseCncToolpathPreset(preset_id) : ms::CncToolpathPreset::PocketSpiral;
+  cfg.cutting_speed_m_s = std::max(0.5, speed_m_min / 60.0);
+  cfg.depth_of_cut_m = depth_mm * 1e-3;
+  g_cnc3d = std::make_unique<ms::CncContour3DSolver>(*mat, *jc, cfg);
+  g_cnc3d_sum = g_cnc3d->lastSummary();
+  return cfg.grid_n;
+}
+
+MS_WASM_EXPORT double ms_cnc3d_step(double dt_s) {
+  if (!g_cnc3d) return -1.0;
+  g_cnc3d_sum = g_cnc3d->step(dt_s);
+  return g_cnc3d_sum.progress_pct;
+}
+
+MS_WASM_EXPORT double ms_cnc3d_removed_cm3() {
+  return g_cnc3d ? g_cnc3d_sum.removed_volume_cm3 : 0.0;
+}
+
+MS_WASM_EXPORT double ms_cnc3d_force_n() {
+  return g_cnc3d ? g_cnc3d_sum.cutting_force_n : 0.0;
+}
+
+MS_WASM_EXPORT double ms_cnc3d_peak_temp_k() {
+  return g_cnc3d ? g_cnc3d_sum.peak_haz_temp_k : 0.0;
+}
+
+MS_WASM_EXPORT double ms_cnc3d_chatter_index() {
+  return g_cnc3d ? g_cnc3d_sum.chatter_index : 0.0;
+}
+
+MS_WASM_EXPORT double ms_cnc3d_tool_x_mm() {
+  return g_cnc3d ? (g_cnc3d_sum.tool_x_m * 1000.0) : 0.0;
+}
+
+MS_WASM_EXPORT double ms_cnc3d_tool_z_mm() {
+  return g_cnc3d ? (g_cnc3d_sum.tool_z_m * 1000.0) : 0.0;
+}
+
+MS_WASM_EXPORT int ms_cnc3d_copy_heightfield(float* out_buf, int max_cells) {
+  if (!g_cnc3d || out_buf == nullptr || max_cells <= 0) return 0;
+  return static_cast<int>(g_cnc3d->packHeightfieldForRender(out_buf, static_cast<std::size_t>(max_cells)));
 }
 
 }  // extern "C"

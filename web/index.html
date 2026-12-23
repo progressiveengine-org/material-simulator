@@ -65,8 +65,17 @@
         <button id="btn-reset" data-i18n="ui.reset">Reset</button>
       </div>
 
-      <!-- Masonry controls -->
+      <!-- Masonry & 3D Architecture Sandbox controls -->
       <div id="panel-masonry" class="control-panel">
+        <label class="field">
+          <span data-i18n="ui.arch_structure">Structure / 3D Sandbox</span>
+          <select id="inp-arch-preset">
+            <option value="brick_wall">Discrete Brick &amp; Mortar Wall (2D/3D)</option>
+            <option value="multi_story">3D 3-Story Building on Piles (Pancake Collapse)</option>
+            <option value="timber_cabin">3D Scots Pine C24 Log Cabin &amp; Snow Roof</option>
+            <option value="bridge_piles">3D Two-Span Bridge on River Piles</option>
+          </select>
+        </label>
         <label class="field">
           <span><span data-i18n="ui.top_load_mpa">Top Surcharge (MPa)</span>: <strong id="val-top-load">0.5</strong></span>
           <input id="inp-top-load" type="range" min="0" max="35" step="0.5" value="0.5" />
@@ -284,6 +293,7 @@
           <span data-i18n="ui.mill_submode">Phase 6-8 Physics Module</span>
           <select id="inp-mill-mode">
             <option value="milling">Realistic Metal Milling &amp; Chip Formation (Phantom Cutter)</option>
+            <option value="cnc_5axis">5-Axis Contour CNC &amp; Laser 3D Workpiece Carving</option>
             <option value="em_fdtd">2D Maxwell FDTD Shielding &amp; Jiles-Atherton B-H Loop</option>
             <option value="multiscale">Atomic MD Nanocrack Lattice &amp; DFT/CPFEM Bridge</option>
           </select>
@@ -301,6 +311,15 @@
           <select id="inp-mill-tool">
             <option value="endmill4">4-Flute Rotating Phantom End-Mill (Crescent Chips)</option>
             <option value="wedge">Linear Phantom Cutting Wedge (Orthogonal)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.cnc_path">5-Axis Contour / Laser Path</span>
+          <select id="inp-cnc-path">
+            <option value="pocket_spiral">Aerospace Rib Spiral Pocket (4-Flute)</option>
+            <option value="gear_blank">Spur Gear Blank &amp; Hub Contour</option>
+            <option value="bevel_5axis">5-Axis Tilted Swarf Bevel (+/-22 deg)</option>
+            <option value="laser_star">Focused 2 kW Fiber Laser Star Cutout</option>
           </select>
         </label>
         <label class="field">

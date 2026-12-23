@@ -93,10 +93,12 @@
   function syncPe3DScene() {
     if (!pe3dReady || !pe3dMod) return;
     let sc = TAB_TO_PE3D_SCENE[activeTab] ?? 0;
+    if (activeTab === "masonry" && document.getElementById("inp-arch-preset").value !== "brick_wall") sc = 12;
     if (activeTab === "mpm" && document.getElementById("inp-mpm-mode").value === "rc_blast") sc = 8;
     if (activeTab === "ballistics") {
       sc = (document.getElementById("inp-bal-solver").value === "mpm_continuum") ? 11 : 1;
     }
+    if (activeTab === "milling_em" && document.getElementById("inp-mill-mode").value === "cnc_5axis") sc = 13;
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
   }
 
@@ -111,10 +113,13 @@
     if (!pe3dReady || !pe3dMod) return;
     const applyFast = () => {
       if (scope === "all" || scope === "masonry") {
-        pe3dMod.ccall("pe3d_set_masonry_params", null, ["number", "number"], [
-          parseFloat(document.getElementById("inp-top-load").value),
-          parseFloat(document.getElementById("inp-lateral-g").value),
-        ]);
+        const topLoad = parseFloat(document.getElementById("inp-top-load").value);
+        const latG = parseFloat(document.getElementById("inp-lateral-g").value);
+        pe3dMod.ccall("pe3d_set_masonry_params", null, ["number", "number"], [topLoad, latG]);
+        const archPreset = document.getElementById("inp-arch-preset").value;
+        if (archPreset !== "brick_wall") {
+          pe3dMod.ccall("pe3d_set_arch3d_params", null, ["string", "number", "number"], [archPreset, Math.max(2, topLoad * 8.0), latG]);
+        }
       }
       if (scope === "all" || scope === "ballistics") {
         const projId = document.getElementById("inp-proj").value;
@@ -195,11 +200,15 @@
         const p2 = parseFloat(document.getElementById("inp-mill-p2").value);
         const apMm = Math.min(3.5, Math.max(0.8, p2 * 0.6));
         const toolMode = document.getElementById("inp-mill-tool").value === "endmill4" ? 1 : 0;
+        const matId = document.getElementById("inp-mill-mat").value;
         pe3dMod.ccall("pe3d_set_milling_params", null, ["string", "number", "number", "number"], [
-          document.getElementById("inp-mill-mat").value,
+          matId, p1, apMm, toolMode,
+        ]);
+        pe3dMod.ccall("pe3d_set_cnc3d_params", null, ["string", "string", "number", "number"], [
+          matId,
+          document.getElementById("inp-cnc-path").value,
           p1,
-          apMm,
-          toolMode,
+          Math.max(2.0, p2 * 2.0),
         ]);
       }
     };
@@ -312,8 +321,17 @@
     });
   }
 
-  // --- Masonry Wall State ---
+  // --- Masonry Wall & 3D Architecture Sandbox State ---
   let masonry = null;
+  let wasmArchKey = "";
+  let wasmArchPtr = 0;
+  let wasmArchCount = 0;
+  let wasmArchBoxes2D = [];
+
+  function resetArch3DWasm() {
+    wasmArchKey = "";
+    wasmArchBoxes2D = [];
+  }
   function resetMasonry() {
     const cols = 8;
     const rows = 9;
@@ -471,6 +489,78 @@
   }
 
   function renderMasonry() {
+    const archPreset = document.getElementById("inp-arch-preset").value;
+    if (archPreset !== "brick_wall" && wasmMod && typeof wasmMod._malloc === "function" && wasmMod.HEAPF32) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const loadKpa = Math.max(2, parseFloat(document.getElementById("inp-top-load").value) * 8.0);
+      const latG = parseFloat(document.getElementById("inp-lateral-g").value);
+      if (wasmArchKey !== archPreset) {
+        wasmArchCount = wasmMod.ccall("ms_arch3d_init", "number", ["string", "number", "number"], [archPreset, loadKpa, latG]);
+        if (wasmArchPtr) wasmMod._free(wasmArchPtr);
+        wasmArchPtr = wasmArchCount > 0 ? wasmMod._malloc(wasmArchCount * 8 * 4) : 0;
+        wasmArchKey = archPreset;
+      }
+      wasmMod.ccall("ms_arch3d_set_loads", null, ["number", "number"], [loadKpa, latG]);
+      const minSf = running ? wasmMod.ccall("ms_arch3d_step", "number", ["number"], [0.016]) : wasmMod.ccall("ms_arch3d_step", "number", ["number"], [0.0001]);
+      const maxMpa = wasmMod.ccall("ms_arch3d_max_stress_mpa", "number", [], []);
+      const failedN = wasmMod.ccall("ms_arch3d_failed_count", "number", [], []);
+      const detachN = wasmMod.ccall("ms_arch3d_detached_count", "number", [], []);
+      const nCopied = wasmArchPtr ? wasmMod.ccall("ms_arch3d_copy_elements", "number", ["number", "number"], [wasmArchPtr, wasmArchCount]) : 0;
+      const base = wasmArchPtr >> 2;
+      const heap = wasmMod.HEAPF32;
+
+      // Ground datum line (y = 0) separating superstructure from underground foundation piles
+      const scale = archPreset === "bridge_piles" ? 42 : 48;
+      const ox = canvas.width * 0.5;
+      const oy = canvas.height * 0.72;
+      ctx.fillStyle = "rgba(33, 46, 62, 0.45)";
+      ctx.fillRect(0, oy, canvas.width, canvas.height - oy);
+      ctx.strokeStyle = "#388bfd";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(0, oy); ctx.lineTo(canvas.width, oy); ctx.stroke();
+
+      // Isometric 3D -> 2D painter's-order projection (back-to-front by x+z)
+      const items = [];
+      for (let i = 0; i < nCopied; i++) {
+        const x = heap[base + i * 8 + 0];
+        const y = heap[base + i * 8 + 1];
+        const z = heap[base + i * 8 + 2];
+        const sx = heap[base + i * 8 + 3];
+        const sy = heap[base + i * 8 + 4];
+        const sz = heap[base + i * 8 + 5];
+        const sf = heap[base + i * 8 + 6];
+        const fl = Math.round(heap[base + i * 8 + 7]);
+        items.push({ id: i, x, y, z, sx, sy, sz, sf, failed: (fl & 1) !== 0, depth: z - x * 0.35 + y * 0.05 });
+      }
+      items.sort((a, b) => a.depth - b.depth);
+      wasmArchBoxes2D = [];
+
+      for (const it of items) {
+        const px = ox + (it.x + it.z * 0.45) * scale;
+        const py = oy - (it.y - it.z * 0.16) * scale;
+        const pw = Math.max(10, (it.sx + it.sz * 0.25) * scale * 0.82);
+        const ph = Math.max(8, it.sy * scale);
+        ctx.fillStyle = sfColor(it.sf, it.failed);
+        ctx.fillRect(px - pw * 0.5, py - ph * 0.5, pw, ph);
+        ctx.strokeStyle = "#0d1117";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(px - pw * 0.5, py - ph * 0.5, pw, ph);
+        wasmArchBoxes2D.push({ id: it.id, x0: px - pw * 0.5, y0: py - ph * 0.5, x1: px + pw * 0.5, y1: py + ph * 0.5 });
+      }
+      ctx.fillStyle = "#8b949e"; ctx.font = "12px monospace";
+      ctx.fillText(`3D Architecture Sandbox (${archPreset} | ${nCopied} elements — Click any column/pile/pier to knock out; switch to 3D WebGL2 for full orbit!)`, 30, 32);
+
+      const collapsing = failedN > 0 || detachN >= 2;
+      updateTelemetry([
+        [t("ui.safety_factor", "Safety Factor"), minSf > 99 ? ">99" : minSf.toFixed(2)],
+        [t("ui.stress_mpa", "Stress (MPa)"), maxMpa.toFixed(2)],
+        ["Failed / Detached", `${failedN} / ${detachN}`],
+        ["3D Elements", `${nCopied}`],
+      ], collapsing ? "danger" : (minSf < 2.0 ? "warn" : "safe"),
+      collapsing ? t("ui.status_arch_collapse", "PROGRESSIVE 3D COLLAPSE IN PROGRESS") : t("ui.status_safe", "INTACT / SAFE"));
+      return;
+    }
+
     const m = masonry;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const scale = 280;
@@ -1984,6 +2074,10 @@
   let wasmCutPeakT = AMBIENT_K;
   let wasmCutChipH = 0;
   let wasmCutChipV = 0;
+  let wasmCncKey = "";
+  let wasmCncGridN = 0;
+  let wasmCncPtr = 0;
+  let wasmCncProg = 0;
   let emPhase = 0;
   let mdPhase = 0;
 
@@ -1993,6 +2087,7 @@
     millToolU = 0.08;
     millChips = [];
     wasmCutReadyKey = "";
+    wasmCncKey = "";
     pushSlidersToPe3D("milling_em", true);
   }
 
@@ -2298,6 +2393,78 @@
         ["Cutting Power (W)", (fcN * vMs).toFixed(0)],
         ["Chip Morphology", serrated ? "Saw-Tooth" : "Continuous"],
       ], stKind, stTxt);
+    } else if (mode === "cnc_5axis") {
+      // 5-Axis Contour CNC & Fiber Laser 3D Workpiece Carving (Top-Down Heightfield + HAZ in 2D / Full 3D in WebGL2!)
+      const pathId = document.getElementById("inp-cnc-path").value;
+      const depthMm = Math.max(2.0, p2 * 2.0);
+      if (wasmMod && typeof wasmMod._malloc === "function" && wasmMod.HEAPF32) {
+        const key = `${matKey}_${pathId}_${Math.round(p1)}_${depthMm.toFixed(1)}`;
+        if (wasmCncKey !== key) {
+          wasmCncGridN = wasmMod.ccall("ms_cnc3d_init", "number", ["string", "string", "number", "number"], [matKey, pathId, p1, depthMm]);
+          if (wasmCncPtr) wasmMod._free(wasmCncPtr);
+          wasmCncPtr = wasmCncGridN > 0 ? wasmMod._malloc(wasmCncGridN * wasmCncGridN * 2 * 4) : 0;
+          wasmCncKey = key;
+          wasmCncProg = 0;
+        }
+        if (wasmCncGridN > 0 && wasmCncPtr) {
+          if (running) {
+            if (wasmCncProg >= 99.8) {
+              wasmMod.ccall("ms_cnc3d_init", "number", ["string", "string", "number", "number"], [matKey, pathId, p1, depthMm]);
+            }
+            wasmCncProg = wasmMod.ccall("ms_cnc3d_step", "number", ["number"], [0.025]);
+          }
+          const cells = wasmCncGridN * wasmCncGridN;
+          wasmMod.ccall("ms_cnc3d_copy_heightfield", "number", ["number", "number"], [wasmCncPtr, cells]);
+          const remCm3 = wasmMod.ccall("ms_cnc3d_removed_cm3", "number", [], []);
+          const fcN = wasmMod.ccall("ms_cnc3d_force_n", "number", [], []);
+          const peakT = wasmMod.ccall("ms_cnc3d_peak_temp_k", "number", [], []);
+          const chatter = wasmMod.ccall("ms_cnc3d_chatter_index", "number", [], []);
+          const txMm = wasmMod.ccall("ms_cnc3d_tool_x_mm", "number", [], []);
+          const tzMm = wasmMod.ccall("ms_cnc3d_tool_z_mm", "number", [], []);
+
+          const base = wasmCncPtr >> 2;
+          const heap = wasmMod.HEAPF32;
+          const box = 440;
+          const ox = (canvas.width - box) * 0.5;
+          const oy = 68;
+          const cw = box / wasmCncGridN;
+
+          for (let iz = 0; iz < wasmCncGridN; iz++) {
+            for (let ix = 0; ix < wasmCncGridN; ix++) {
+              const idx = iz * wasmCncGridN + ix;
+              const hn = heap[base + idx * 2 + 0];
+              const tn = heap[base + idx * 2 + 1];
+              if (tn > 0.06) {
+                const u = Math.min(1, tn);
+                ctx.fillStyle = `rgb(${Math.round(130 + 125 * u)}, ${Math.round(70 + 165 * Math.pow(u, 1.5))}, ${Math.round(50 + 140 * Math.pow(u, 3))})`;
+              } else {
+                const s = Math.round(55 + 115 * hn);
+                ctx.fillStyle = `rgb(${s}, ${s + 10}, ${s + 22})`;
+              }
+              ctx.fillRect(ox + ix * cw, oy + iz * cw, cw + 0.8, cw + 0.8);
+            }
+          }
+          ctx.strokeStyle = "#58a6ff"; ctx.lineWidth = 2; ctx.strokeRect(ox, oy, box, box);
+
+          // Active 5-axis phantom cutter / laser crosshair
+          const cxPx = ox + ((txMm + 60) / 120) * box;
+          const czPx = oy + ((tzMm + 60) / 120) * box;
+          ctx.strokeStyle = "#58f0ff"; ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.arc(cxPx, czPx, pathId === "laser_star" ? 8 : 20, 0, Math.PI * 2); ctx.stroke();
+
+          ctx.fillStyle = "#8b949e"; ctx.font = "12px monospace";
+          ctx.fillText(`5-Axis CNC / Laser 3D Carving (${pathId}, ${matKey} — Switch to 3D WebGL2 for live carved 3D billet & 5-axis tilt!)`, 55, 42);
+
+          updateTelemetry([
+            ["Toolpath Progress", `${wasmCncProg.toFixed(0)} %`],
+            ["Removed Vol (cm^3)", remCm3.toFixed(2)],
+            ["Peak HAZ Temp (K)", `${peakT.toFixed(0)} K`],
+            [pathId === "laser_star" ? "Laser Mode" : "Force / Chatter", pathId === "laser_star" ? "2 kW Fiber" : `${fcN.toFixed(0)} N / ${chatter.toFixed(2)}`],
+          ], chatter >= 1.0 ? "danger" : (peakT > 900 ? "warn" : "safe"),
+          chatter >= 1.0 ? t("ui.status_mill_chatter", "REGENERATIVE CHATTER INSTABILITY") : t("ui.status_cnc_carving", "5-AXIS CONTOUR CARVING & HAZ ACTIVE"));
+          return;
+        }
+      }
     } else if (mode === "em_fdtd") {
       // 2D Maxwell FDTD Shielding Wave Visualization + Jiles-Atherton Ferromagnetic B-H Loop
       if (running) emPhase += 0.14;
@@ -2445,7 +2612,20 @@
       thBeamY = Math.min(0.038, Math.max(0.002, ((70 + 440 - cy) / 440) * 0.04));
       return;
     }
-    if (activeTab !== "masonry" || !masonry) return;
+    if (activeTab !== "masonry") return;
+    const archPreset = document.getElementById("inp-arch-preset").value;
+    if (archPreset !== "brick_wall" && wasmMod && wasmArchBoxes2D.length > 0) {
+      for (let i = wasmArchBoxes2D.length - 1; i >= 0; i--) {
+        const b = wasmArchBoxes2D[i];
+        if (cx >= b.x0 && cx <= b.x1 && cy >= b.y0 && cy <= b.y1) {
+          wasmMod.ccall("ms_arch3d_remove", "number", ["number"], [b.id]);
+          forceTelemetryRefresh = true;
+          return;
+        }
+      }
+      return;
+    }
+    if (!masonry) return;
     const scale = 280;
     const ox = 120;
     const oy = canvas.height - 48;
@@ -2563,6 +2743,7 @@
   document.getElementById("btn-play").addEventListener("click", () => { running = !running; });
   document.getElementById("btn-reset").addEventListener("click", () => {
     resetMasonry();
+    resetArch3DWasm();
     resetPress();
     crtTrail = [];
     crtPhase = 0;
@@ -2627,9 +2808,11 @@
   document.getElementById("inp-crt-raster").addEventListener("change", () => { pushSlidersToPe3D("crt", true); forceTelemetryRefresh = true; });
   document.getElementById("inp-mp-mode").addEventListener("change", () => { resetThermalPlate(); pushSlidersToPe3D("multiphysics", true); forceTelemetryRefresh = true; });
   document.getElementById("inp-mpm-mode").addEventListener("change", () => { mpmAnim = 0; syncPe3DScene(); pushSlidersToPe3D("mpm", true); forceTelemetryRefresh = true; });
-  document.getElementById("inp-mill-mode").addEventListener("change", () => { resetMillingWorkpiece(); forceTelemetryRefresh = true; });
+  document.getElementById("inp-arch-preset").addEventListener("change", () => { resetArch3DWasm(); syncPe3DScene(); pushSlidersToPe3D("masonry", true); forceTelemetryRefresh = true; });
+  document.getElementById("inp-mill-mode").addEventListener("change", () => { resetMillingWorkpiece(); syncPe3DScene(); forceTelemetryRefresh = true; });
   document.getElementById("inp-mill-mat").addEventListener("change", () => { resetMillingWorkpiece(); forceTelemetryRefresh = true; });
   document.getElementById("inp-mill-tool").addEventListener("change", () => { resetMillingWorkpiece(); forceTelemetryRefresh = true; });
+  document.getElementById("inp-cnc-path").addEventListener("change", () => { resetMillingWorkpiece(); forceTelemetryRefresh = true; });
 
   // Detect browser locale automatically
   const langs = navigator.languages || [navigator.language || "en"];
