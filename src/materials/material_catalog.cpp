@@ -10,7 +10,7 @@ namespace {
 // Seed baseline engineering materials spanning all flagship showcase regimes.
 // Every record will be superseded/expanded by provenance-verified JSON parameter
 // tables harvested in Phase 1 (research/extracted/).
-constexpr std::array<MaterialSpec, 8> kSeedMaterials = {{
+constexpr std::array<MaterialSpec, 9> kSeedMaterials = {{
     {
         "clay_brick_common",
         "Fired Clay Brick (Common Masonry)",
@@ -170,6 +170,26 @@ constexpr std::array<MaterialSpec, 8> kSeedMaterials = {{
         1.0,
         2.8,
         "Treloar:NaturalRubber-seed",
+    },
+    {
+        "al_6061_t6",
+        "Aluminum 6061-T6 Alloy",
+        MaterialClass::MetalAlloy,
+        2700.0,     // density [kg/m^3]
+        68.9e9,     // Young's modulus [Pa]
+        0.33,       // Poisson's ratio
+        324.0e6,    // tensile yield strength [Pa]
+        350.0e6,    // ultimate tensile strength [Pa]
+        360.0e6,    // compressive yield/strength [Pa]
+        15000.0,    // Mode-I fracture energy [J/m^2]
+        925.15,     // melting point [K]
+        167.0,      // thermal conductivity [W/(m*K)]
+        896.0,      // specific heat [J/(kg*K)]
+        23.6e-6,    // thermal expansion [1/K]
+        2.5e7,      // electrical conductivity [S/m]
+        1.0,        // relative permeability
+        1.0,        // relative permittivity
+        "JohnsonCook1985:Al6061T6-seed",
     },
 }};
 
