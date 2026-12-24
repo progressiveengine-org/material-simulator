@@ -21,7 +21,7 @@
 #endif
 
 #include "io/vtk_exporter.h"
-#include "materials/material_catalog.h"
+#include "materials/material_spec.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/blast_3d_combustion_solver.h"
 #include "physics/fluid_3d_phase_solver.h"

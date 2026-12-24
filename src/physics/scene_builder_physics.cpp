@@ -5,7 +5,7 @@
 #include <cmath>
 #include <cstdio>
 
-#include "materials/material_catalog.h"
+#include "materials/material_spec.h"
 
 namespace ms {
 

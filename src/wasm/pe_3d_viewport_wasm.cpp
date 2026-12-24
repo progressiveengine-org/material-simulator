@@ -1154,11 +1154,15 @@ struct Pe3DViewportApp {
       const auto hits = ray.intersectObjects(blast3d_pe.panel_group->children, false);
       if (!hits.empty() && hits.front().object) {
         const auto* obj = hits.front().object;
+        const auto getUd = [&](const char* k) {
+          const auto it = obj->userData.find(k);
+          return (it != obj->userData.end()) ? it->second : 0.0;
+        };
         std::snprintf(
             buf, sizeof(buf),
             "3D Blast Wall #%.0f | Peak Overpressure: %.1f kPa | Breached: %s",
-            obj->userData["panel_id"], obj->userData["peak_kpa"],
-            obj->userData["breached"] > 0.5 ? "YES" : "NO");
+            getUd("panel_id"), getUd("peak_kpa"),
+            getUd("breached") > 0.5 ? "YES" : "NO");
         last_inspect_info = buf;
         return 1;
       }
