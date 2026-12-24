@@ -3577,7 +3577,7 @@
       webGpuReady = true;
       if (badge) {
         badge.classList.add("wasm-live");
-        badge.textContent = `${eng.adapterName} (65,536 3D MPM)`;
+        badge.textContent = `${eng.adapterName} (${eng.numParticles.toLocaleString()} pts)`;
       }
       return true;
     }

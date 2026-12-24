@@ -804,7 +804,12 @@
         const ctx = canvasEl.getContext("webgpu");
         if (!ctx) return false;
         this.canvasFormat = navigator.gpu.getPreferredCanvasFormat();
-        ctx.configure({ device: this.device, format: this.canvasFormat, alphaMode: "opaque" });
+        ctx.configure({
+          device: this.device,
+          format: this.canvasFormat,
+          usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+          alphaMode: "premultiplied",
+        });
         this.renderCtx = ctx;
 
         const directMod = this.device.createShaderModule({ code: WGSL_DIRECT_PARTICLE_RENDER });
