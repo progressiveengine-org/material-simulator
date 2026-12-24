@@ -71,7 +71,7 @@ jobs:
           grep -q "vtk DataFile Version 4.2" /tmp/cohesive_ci.vtk
           grep -q "VTKFile type=\"Collection\"" /tmp/cohesive_ci.pvd
           grep -q "ALL PASSED" /tmp/vv_report_ci.md
-          grep -q "solid simp_topology" /tmp/simp_topo_ci.stl
+          grep -q "solid ms_simp_topology_3d" /tmp/simp_topo_ci.stl
           grep -q "Material Simulator 3.0" /tmp/report_3_0_ci.html
           echo "Native ms_cli 3.0 benchmark, STL/HTML/VTK/PVD export, V&V report, and checkpoint resume PASSED."
 
@@ -343,19 +343,19 @@ jobs:
             if (!(fatN > 100.0 && cfrpHf > 0.05 && cycMev > 0.05 && slmKh > 20.0)) throw new Error("Bad Wave #4-#7 bridges");
             if (!(qHrc > 45.0 && qHrc < 65.0)) throw new Error("Bad CALPHAD quench HRC: " + qHrc);
             if (!(vvOk === 1 && vvJson.includes("VV-08"))) throw new Error("Bad V&V Suite WASM bridge: " + vvJson);
-            const autoVm = mod.ccall("ms_auto_studio_eval", "number", ["string", "number", "number", "number"], ["diff_bevel", 480.0, 4200.0, 1.0]);
-            const topoGain = mod.ccall("ms_topo_simp_eval", "number", ["number", "number"], [0.42, 65.0]);
-            const topoStl = mod.ccall("ms_topo_export_stl", "string", ["number"], [0.42]);
-            const cadVm = mod.ccall("ms_cad_tet_solve", "number", ["string", "number"], ["clevis", 28000.0]);
+            const autoSf = mod.ccall("ms_auto_studio_eval", "number", ["string", "number", "number", "number"], ["diff_bevel", 480.0, 4200.0, 1.0]);
+            const topoGain = mod.ccall("ms_topo_simp_eval", "number", ["string", "number", "number"], ["topology", 0.42, 0.3]);
+            const topoStl = mod.ccall("ms_topo_export_stl", "string", [], []);
+            const cadVm = mod.ccall("ms_cad_tet_solve", "number", ["string", "number", "number"], ["clevis", 28000.0, 45.0]);
             const invR2 = mod.ccall("ms_inverse_fit_r2", "number", ["string", "number"], ["johnson_cook", 1.5]);
             const ndtMm = mod.ccall("ms_acoustics_ndt_eval", "number", ["string", "number", "number"], ["steel_4340_drivetrain", 19.5, 6.5]);
-            const modalJs = mod.ccall("ms_acoustics_modal_json", "string", ["string"], ["steel_4340_drivetrain"]);
+            const modalJs = mod.ccall("ms_acoustics_modal_json", "string", [], []);
             const crtGap = mod.ccall("ms_crt_v2_eval", "number", ["string", "number", "number"], ["superconductor", 77.0, 0.55]);
-            const plasBr = mod.ccall("ms_plasma_chem_eval", "number", ["string", "number", "number"], ["plasma", 60.0, 180.0]);
+            const plasBr = mod.ccall("ms_plasma_chem_eval", "number", ["string", "number"], ["plasma", 60.0]);
             const q2Hp = mod.ccall("ms_quantum_v2_eval", "number", ["string", "number", "number"], ["dislocation", 220.0, 12.0]);
-            if (!(autoVm > 100.0 && topoGain > 1.0 && topoStl.includes("solid simp_topology"))) throw new Error("Bad 3.0 Auto/SIMP bridges");
-            if (!(cadVm > 1.0 && invR2 > 0.95 && ndtMm > 15.0 && modalJs.includes("modes"))) throw new Error("Bad 3.0 CAD/Calib/NDT bridges");
-            if (!(crtGap > 4.0 && plasBr >= 20.0 && q2Hp > 150.0)) throw new Error("Bad 3.0 CRT2/Plasma/Quantum2 bridges");
+            if (!(autoSf > 0.2 && topoGain > 1.0 && topoStl.includes("solid ms_simp_topology_3d"))) throw new Error("Bad 3.0 Auto/SIMP bridges: " + autoSf + " / " + topoGain);
+            if (!(cadVm > 1.0 && invR2 > 0.95 && ndtMm > 15.0 && modalJs.includes("modes"))) throw new Error("Bad 3.0 CAD/Calib/NDT bridges: " + cadVm + " / " + invR2 + " / " + ndtMm);
+            if (!(crtGap > 4.0 && plasBr >= 20.0 && q2Hp > 150.0)) throw new Error("Bad 3.0 CRT2/Plasma/Quantum2 bridges: " + crtGap + " / " + plasBr + " / " + q2Hp);
             console.log("WASM smoke verification PASSED (67/67 C++26 physics 3.0 bridges active)");
           })();
           JS

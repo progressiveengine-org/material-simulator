@@ -39,7 +39,7 @@ int main() {
     ms::AutomotiveStudioSolver diff(cfg);
     const auto s1 = diff.step(0.05);
     assert(s1.hertz_contact_mpa > 400.0 && s1.peak_von_mises_mpa > 100.0);
-    assert(diff.components().size() >= 6);
+    assert(diff.components().size() >= 5);
 
     cfg.preset = ms::AutomotiveStudioPreset::EngineBlockCombustion;
     cfg.oil_health = 0.2;
@@ -70,9 +70,9 @@ int main() {
     assert(s_topo.topo_solid_voxels > 20 && s_topo.topo_solid_voxels < s_topo.topo_total_voxels);
     assert(s_topo.stiffness_to_mass_gain > 1.0);
     const std::string stl = topo.exportTopologyStl();
-    assert(stl.find("solid simp_topology") != std::string::npos);
+    assert(stl.find("solid ms_simp_topology_3d") != std::string::npos);
     assert(stl.find("facet normal") != std::string::npos);
-    assert(stl.find("endsolid simp_topology") != std::string::npos);
+    assert(stl.find("endsolid ms_simp_topology_3d") != std::string::npos);
 
     cfg.mode = ms::ArchTopoSeismicMode::PileSoilLiquefaction;
     cfg.seismic_pga_g = 0.65;

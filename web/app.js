@@ -5041,7 +5041,10 @@
   document.getElementById("btn-m18-stl").addEventListener("click", () => {
     let stl = "";
     if (pe3dReady && pe3dMod) stl = pe3dMod.ccall("pe3d_arch_topo_export_stl", "string", [], []) || "";
-    else if (wasmMod) stl = wasmMod.ccall("ms_topo_export_stl", "string", ["number"], [0.42]) || "";
+    else if (wasmMod) {
+      wasmMod.ccall("ms_topo_simp_eval", "number", ["string", "number", "number"], ["topology", 0.42, 0.3]);
+      stl = wasmMod.ccall("ms_topo_export_stl", "string", [], []) || "";
+    }
     if (stl && stl.includes("solid")) {
       triggerDownload("simp_topology_optimized_part.stl", "model/stl", stl);
       showPe3DInspector(`Exported 3D-printable SIMP Topology .STL (${(stl.length / 1024).toFixed(1)} KB)`);
@@ -5105,7 +5108,10 @@
   document.getElementById("btn-m19-strike").addEventListener("click", () => {
     let modalJson = "";
     if (pe3dReady && pe3dMod) modalJson = pe3dMod.ccall("pe3d_acoustics_modal_json", "string", [], []) || "";
-    else if (wasmMod) modalJson = wasmMod.ccall("ms_acoustics_modal_json", "string", ["string"], ["steel_4340_drivetrain"]) || "";
+    else if (wasmMod) {
+      wasmMod.ccall("ms_acoustics_ndt_eval", "number", ["string", "number", "number"], ["steel_4340_drivetrain", 19.5, 6.5]);
+      modalJson = wasmMod.ccall("ms_acoustics_modal_json", "string", [], []) || "";
+    }
     if (audioEngine) {
       if (!audioEngine.enabled) {
         audioEngine.toggle();

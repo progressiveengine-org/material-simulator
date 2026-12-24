@@ -17,10 +17,10 @@ double clampVal(double v, double lo, double hi) {
 }  // namespace
 
 ArchTopoSeismicMode parseArchTopoSeismicMode(std::string_view name) noexcept {
-  if (name == "pile" || name == "liquefaction" || name == "PileSoilLiquefaction") {
+  if (name == "pile" || name == "pile_liq" || name == "liquefaction" || name == "PileSoilLiquefaction") {
     return ArchTopoSeismicMode::PileSoilLiquefaction;
   }
-  if (name == "seismic" || name == "pancake" || name == "SeismicPancakeCollapse") {
+  if (name == "seismic" || name == "seismic_pancake" || name == "pancake" || name == "SeismicPancakeCollapse") {
     return ArchTopoSeismicMode::SeismicPancakeCollapse;
   }
   return ArchTopoSeismicMode::TopologyOpt3DSimp;

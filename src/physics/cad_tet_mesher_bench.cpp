@@ -88,7 +88,7 @@ double estimateMinDihedralDeg(
 
 CadBenchPartPreset parseCadBenchPartPreset(std::string_view name) noexcept {
   if (name == "hook" || name == "CraneHoistHook") return CadBenchPartPreset::CraneHoistHook;
-  if (name == "housing" || name == "BearingHousing") return CadBenchPartPreset::BearingHousing;
+  if (name == "housing" || name == "bearing" || name == "BearingHousing") return CadBenchPartPreset::BearingHousing;
   if (name == "turbine" || name == "TurbineRotorDisk") return CadBenchPartPreset::TurbineRotorDisk;
   if (name == "custom" || name == "CustomStlObjPart") return CadBenchPartPreset::CustomStlObjPart;
   return CadBenchPartPreset::NotchedClevisLug;
