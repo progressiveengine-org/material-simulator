@@ -31,11 +31,13 @@ set(MS_PHYSICS_SOURCES
   src/materials/constitutive_models.cpp
   src/materials/material_registry.cpp
   src/physics/acoustics_modal_ndt_solver.cpp
+  src/physics/adaptive_exact_compare_solver.cpp
   src/physics/adaptive_fem_v2_solver.cpp
   src/physics/alloy_designer_chem_v2_solver.cpp
   src/physics/arch_topo_seismic_solver.cpp
   src/physics/architecture_3d_solver.cpp
   src/physics/armor_range_3d_builder.cpp
+  src/physics/asphalt_frost_convoy_3d_solver.cpp
   src/physics/assembly_contact_solver.cpp
   src/physics/atomistic_eam_tersoff_cpfem_solver.cpp
   src/physics/automotive_studio_solver.cpp
@@ -48,6 +50,8 @@ set(MS_PHYSICS_SOURCES
   src/physics/blast_euler_fsi_solver.cpp
   src/physics/bridge_mechanics_3d_solver.cpp
   src/physics/building_collapse_soil_solver.cpp
+  src/physics/building_izba_collapse_3d_solver.cpp
+  src/physics/cad_drop_fracture_3d_solver.cpp
   src/physics/cad_step_tet_mesher.cpp
   src/physics/cad_tet_mesher_bench.cpp
   src/physics/civil_asphalt_blast_solver.cpp
@@ -62,8 +66,10 @@ set(MS_PHYSICS_SOURCES
   src/physics/crt_electron_optics_solver.cpp
   src/physics/crt_v2_devices_solver.cpp
   src/physics/devices_xray_crt3_solver.cpp
+  src/physics/drivesim_map_editor_bridge.cpp
   src/physics/electromagnetics_fdtd_solver.cpp
   src/physics/em_devices_battery_bga_solver.cpp
+  src/physics/em_laser_quantum_3d_solver.cpp
   src/physics/exact_job_replay_engine.cpp
   src/physics/fatigue_creep_corrosion_solver.cpp
   src/physics/fluid_3d_phase_solver.cpp
@@ -71,6 +77,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/fsi_leidenfrost_flutter_solver.cpp
   src/physics/generative_design_vv2_solver.cpp
   src/physics/hpdc_solidification_solver.cpp
+  src/physics/hydraulic_press_crash_3d_solver.cpp
   src/physics/implicit_fem_phase_field_3d.cpp
   src/physics/interactive_crt_v5_solver.cpp
   src/physics/inverse_calibration_solver.cpp
@@ -96,7 +103,9 @@ set(MS_PHYSICS_SOURCES
   src/physics/road_pavement_v3_solver.cpp
   src/physics/scene_builder_physics.cpp
   src/physics/shells_ropes_composites_solver.cpp
+  src/physics/soft_fiber_rope_paper_3d_solver.cpp
   src/physics/soft_paper_textile_dem_solver.cpp
+  src/physics/tank_xray_ballistics_3d_solver.cpp
   src/physics/tet10_contact_fem_solver.cpp
   src/physics/thermochem_cea_solver.cpp
   src/physics/unified_multiphysics_kernel.cpp
@@ -122,10 +131,10 @@ if(MS_WASM_PE_3D)
   )
   target_include_directories(pe_3d_viewport SYSTEM PRIVATE "${PE_INCLUDE_DIR}" "${PE_CONFIG_INCLUDE_DIR}")
   target_compile_definitions(pe_3d_viewport PRIVATE MS_HAS_PROGRESSIVE_ENGINE=1 MS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
-  target_compile_options(pe_3d_viewport PRIVATE -O2 -Wall -Wextra -Wno-unused-parameter -fwasm-exceptions -sUSE_ZLIB=1)
+  target_compile_options(pe_3d_viewport PRIVATE -O2 -msimd128 -Wall -Wextra -Wno-unused-parameter -fwasm-exceptions -sUSE_ZLIB=1)
   set_target_properties(pe_3d_viewport PROPERTIES OUTPUT_NAME "pe_3d_viewport" SUFFIX ".js")
   target_link_options(pe_3d_viewport PRIVATE
-    -O2 -fwasm-exceptions -sUSE_ZLIB=1
+    -O2 -msimd128 -fwasm-exceptions -sUSE_ZLIB=1
     "SHELL:-s WASM=1"
     "SHELL:-s MODULARIZE=1"
     "SHELL:-s EXPORT_NAME=createPe3DViewport"
@@ -220,7 +229,8 @@ if(MS_TESTS)
       mega_release_5_0_test
       bridge_mechanics_3d_test
       mega_release_6_0_test
-      ecosystem_downstream_integration_test)
+      ecosystem_downstream_integration_test
+      mega_release_7_0_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

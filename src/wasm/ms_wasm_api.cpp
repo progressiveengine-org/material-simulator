@@ -15,11 +15,13 @@
 #include "pe_physics_mat/bodysim_bridge.h"
 #include "pe_physics_mat/drivesim_bridge.h"
 #include "physics/acoustics_modal_ndt_solver.h"
+#include "physics/adaptive_exact_compare_solver.h"
 #include "physics/adaptive_fem_v2_solver.h"
 #include "physics/alloy_designer_chem_v2_solver.h"
 #include "physics/arch_topo_seismic_solver.h"
 #include "physics/architecture_3d_solver.h"
 #include "physics/armor_range_3d_builder.h"
+#include "physics/asphalt_frost_convoy_3d_solver.h"
 #include "physics/assembly_contact_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/automotive_studio_solver.h"
@@ -33,6 +35,8 @@
 #include "physics/blast_euler_fsi_solver.h"
 #include "physics/bridge_mechanics_3d_solver.h"
 #include "physics/building_collapse_soil_solver.h"
+#include "physics/building_izba_collapse_3d_solver.h"
+#include "physics/cad_drop_fracture_3d_solver.h"
 #include "physics/cad_step_tet_mesher.h"
 #include "physics/cad_tet_mesher_bench.h"
 #include "physics/civil_asphalt_blast_solver.h"
@@ -45,9 +49,11 @@
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/crt_v2_devices_solver.h"
 #include "physics/devices_xray_crt3_solver.h"
+#include "physics/drivesim_map_editor_bridge.h"
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/electromagnetics_fdtd_solver.h"
 #include "physics/em_devices_battery_bga_solver.h"
+#include "physics/em_laser_quantum_3d_solver.h"
 #include "physics/exact_job_replay_engine.h"
 #include "physics/fatigue_creep_corrosion_solver.h"
 #include "physics/fluid_3d_phase_solver.h"
@@ -55,6 +61,7 @@
 #include "physics/fsi_leidenfrost_flutter_solver.h"
 #include "physics/generative_design_vv2_solver.h"
 #include "physics/hpdc_solidification_solver.h"
+#include "physics/hydraulic_press_crash_3d_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
@@ -73,6 +80,8 @@
 #include "physics/powertrain_cutaway_3d_solver.h"
 #include "physics/press_multilayer_v3_solver.h"
 #include "physics/progressive_fracture_solver.h"
+#include "physics/soft_fiber_rope_paper_3d_solver.h"
+#include "physics/tank_xray_ballistics_3d_solver.h"
 #include "physics/quantum_dft_phonon_bio_solver.h"
 #include "physics/quantum_dft_reaxff_ddd_solver.h"
 #include "physics/quantum_dftb_calphad_solver.h"
@@ -1661,6 +1670,125 @@ MS_WASM_EXPORT double ms_sdk_bodysim_eval(double stretch_lam, double shear_rate,
   const auto bld = pe_mat::bodysim::evaluateCarreauYasudaBlood(shear_rate);
   const auto babt = pe_mat::bodysim::evaluateThoracicTrauma(proj_ke_j, vest_ad, 10.0);
   return hgo.cauchy_stress_kpa + babt.backface_signature_mm + bld.apparent_viscosity_pa_s * 100.0;
+}
+
+// --- Material Simulator 7.0 C++26 WASM Bridges (+14 bridges -> 124 total!) ---
+MS_WASM_EXPORT double ms_cad_drop_eval(const char* preset, const char* mat_name, double load_kn) {
+  ms::CadDropConfig c{};
+  c.preset = preset ? ms::parseCadPresetPart(preset) : ms::CadPresetPart::LBracket;
+  if (mat_name && mat_name[0]) c.material_name = mat_name;
+  c.load_kn = load_kn;
+  ms::CadDropFracture3DSolver sol(c);
+  ms::CadDropSummary s{};
+  for (int k = 0; k < 25; ++k) s = sol.step(0.05);
+  g_last_v5_buf = sol.statusJson();
+  return s.peak_von_mises_mpa;
+}
+MS_WASM_EXPORT int ms_cad_drop_load_stl(const char* mesh_text, const char* src_name) {
+  ms::CadDropFracture3DSolver sol;
+  if (!mesh_text || !sol.loadStlOrObjText(mesh_text, src_name ? src_name : "uploaded.stl")) return 0;
+  g_last_v5_buf = sol.statusJson();
+  return sol.summary().parsed_triangles;
+}
+MS_WASM_EXPORT double ms_building_izba_eval(const char* sys, const char* soil, int stories, int piles, double pga_g) {
+  ms::BuildingIzbaConfig c{};
+  c.system = sys ? ms::parseBuildingSystemType(sys) : ms::BuildingSystemType::TimberIzbaLogCabin;
+  c.soil = soil ? ms::parseSoilProfileType(soil) : ms::SoilProfileType::SoftClay;
+  c.stories = stories; c.pile_count = piles; c.seismic_pga_g = pga_g;
+  ms::BuildingIzbaCollapse3DSolver sol(c);
+  ms::BuildingIzbaSummary s{};
+  for (int k = 0; k < 20; ++k) s = sol.step(0.05);
+  g_last_v5_buf = sol.statusJson();
+  return s.pile_capacity_kn;
+}
+MS_WASM_EXPORT double ms_building_ec7_pile_kn(const char* soil, double diam_m, double len_m) {
+  return ms::BuildingIzbaCollapse3DSolver::analyticalEurocode7PileCapacityKn(
+      soil ? ms::parseSoilProfileType(soil) : ms::SoilProfileType::DenseSand, diam_m, len_m);
+}
+MS_WASM_EXPORT double ms_press_500t_eval(const char* spec, double max_t, double speed_mm_s) {
+  ms::HydraulicPress500tConfig c{};
+  c.specimen = spec ? ms::parsePressSpecimenType(spec) : ms::PressSpecimenType::TemperedGlassRupert;
+  c.max_force_tonnes = max_t; c.ram_speed_mm_s = speed_mm_s;
+  ms::HydraulicPressCrash3DSolver sol(c);
+  ms::HydraulicPress500tSummary s{};
+  for (int k = 0; k < 25; ++k) s = sol.step(0.04);
+  g_last_v5_buf = sol.statusJson();
+  return static_cast<double>(s.active_shards > 0 ? s.active_shards : static_cast<int>(s.force_tonnes));
+}
+MS_WASM_EXPORT double ms_tank_xray_eval(const char* ammo, const char* zone, double range_m, int era_on) {
+  ms::TankXrayConfig c{};
+  c.ammo = ammo ? ms::parseTankAmmoType(ammo) : ms::TankAmmoType::Apfsds120M829A4Du;
+  c.target_zone = zone ? ms::parseTankHitZone(zone) : ms::TankHitZone::UpperGlacisUfp;
+  c.range_m = range_m; c.era_enabled = (era_on != 0);
+  ms::TankXrayBallistics3DSolver sol(c);
+  ms::TankXraySummary s{};
+  for (int k = 0; k < 50; ++k) s = sol.step(60.0);
+  g_last_v5_buf = sol.statusJson();
+  return s.penetration_cap_rha_mm;
+}
+MS_WASM_EXPORT double ms_tank_recht_ipson_vel(double v_imp, double v50) {
+  return ms::TankXrayBallistics3DSolver::analyticalRechtIpsonResidualVel(v_imp, v50, 0.92, 2.0);
+}
+MS_WASM_EXPORT double ms_asphalt_frost_eval(const char* convoy, double temp_c, int cycles) {
+  ms::AsphaltFrostConfig c{};
+  c.convoy = convoy ? ms::parseHeavyConvoyType(convoy) : ms::HeavyConvoyType::HeavyLowLoader120t;
+  c.pavement_temp_c = temp_c; c.freeze_thaw_cycles = cycles;
+  ms::AsphaltFrostConvoy3DSolver sol(c);
+  ms::AsphaltFrostSummary s{};
+  for (int k = 0; k < 40; ++k) s = sol.step(0.05);
+  g_last_v5_buf = sol.statusJson();
+  return s.dynamic_modulus_mpa;
+}
+MS_WASM_EXPORT double ms_soft_body_eval(const char* scen, double load_val, double moist_pct) {
+  ms::SoftBodyConfig c{};
+  c.scenario = scen ? ms::parseSoftBodyScenario(scen) : ms::SoftBodyScenario::KevlarBallisticWeave;
+  c.tension_or_impact = load_val; c.moisture_pct = moist_pct;
+  ms::SoftFiberRopePaper3DSolver sol(c);
+  ms::SoftBodySummary s{};
+  for (int k = 0; k < 25; ++k) s = sol.step(0.05);
+  g_last_v5_buf = sol.statusJson();
+  return s.wave_speed_m_s;
+}
+MS_WASM_EXPORT double ms_em_quantum_eval(const char* mode, double drive, double load) {
+  ms::EmLaserQuantumConfig c{};
+  c.mode = mode ? ms::parseQuantumDeviceMode(mode) : ms::QuantumDeviceMode::ElectricMotor3D;
+  c.drive_param = drive; c.load_or_field = load;
+  ms::EmLaserQuantum3DSolver sol(c);
+  const auto s = sol.step(0.04);
+  g_last_v5_buf = sol.statusJson();
+  if (c.mode == ms::QuantumDeviceMode::SuperconductorMeissner3D) return s.levitation_gap_mm;
+  if (c.mode == ms::QuantumDeviceMode::MosfetSolar3D) return s.drain_current_ma;
+  if (c.mode == ms::QuantumDeviceMode::LaserCutSolder3D) return s.melt_depth_mm;
+  return s.rotor_rpm;
+}
+MS_WASM_EXPORT double ms_adaptive_exact_eval(const char* bench, double tol_pct) {
+  ms::AdaptiveExactConfig c{};
+  c.bench = bench ? ms::parseExactBenchmarkCase(bench) : ms::ExactBenchmarkCase::NafemsLe1EllipticMembrane;
+  c.target_error_pct = tol_pct;
+  ms::AdaptiveExactCompareSolver sol(c);
+  g_last_v5_buf = sol.statusJson();
+  return sol.summary().richardson_extrapolated;
+}
+MS_WASM_EXPORT const char* ms_adaptive_exact_report_md(const char* bench) {
+  ms::AdaptiveExactConfig c{};
+  c.bench = bench ? ms::parseExactBenchmarkCase(bench) : ms::ExactBenchmarkCase::NafemsLe1EllipticMembrane;
+  ms::AdaptiveExactCompareSolver sol(c);
+  g_last_v5_buf = sol.engineeringReportMarkdown();
+  return g_last_v5_buf.c_str();
+}
+MS_WASM_EXPORT int ms_drivesim_map_eval(int detonate) {
+  ms::DriveSimMapEditorBridge ed;
+  (void)ed.addEntity(ms::MapEntityKind::BuildingBlock, 1.2, -1.2, "Concrete C40");
+  if (detonate) ed.triggerMapDestruction(0.0, 0.0, 2.5);
+  const auto s = ed.step(0.05);
+  g_last_v5_buf = ed.statusJson();
+  return s.visible_entities;
+}
+MS_WASM_EXPORT const char* ms_drivesim_map_fspatch_json() {
+  ms::DriveSimMapEditorBridge ed;
+  (void)ed.addEntity(ms::MapEntityKind::BridgeSpan, 0.0, 1.4, "S355 Bridge Steel");
+  g_last_v5_buf = ed.exportFsPatchJson();
+  return g_last_v5_buf.c_str();
 }
 
 }  // extern "C"

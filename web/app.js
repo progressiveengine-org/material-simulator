@@ -80,6 +80,11 @@
     armor_range_vlab: 66,
     crt5_replay_player: 68,
     ecosystem_vv75_studio: 66,
+    cad_drop_press_7: 69,
+    building_izba_7: 70,
+    tank_xray_asphalt_7: 72,
+    soft_em_quantum_7: 74,
+    exact_drivesim_map_7: 77,
   };
 
   let pe3dDebounceTimer = 0;
@@ -208,6 +213,21 @@
     if (activeTab === "ecosystem_vv75_studio") {
       const sdk = document.getElementById("inp-m33-sdk").value;
       sc = (sdk === "bodysim") ? 62 : 64;
+    }
+    if (activeTab === "cad_drop_press_7") {
+      sc = (document.getElementById("inp-m34-mode").value === "press_500t") ? 71 : 69;
+    }
+    if (activeTab === "building_izba_7") {
+      sc = 70;
+    }
+    if (activeTab === "tank_xray_asphalt_7") {
+      sc = (document.getElementById("inp-m36-mode").value === "asphalt_frost") ? 73 : 72;
+    }
+    if (activeTab === "soft_em_quantum_7") {
+      sc = (document.getElementById("inp-m37-mode").value === "em_quantum") ? 75 : 74;
+    }
+    if (activeTab === "exact_drivesim_map_7") {
+      sc = (document.getElementById("inp-m38-mode").value === "adaptive_exact") ? 76 : 77;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -769,10 +789,71 @@
         pe3dMod.ccall("pe3d_set_crt5_params", null, ["string", "number", "number", "number", "number"], [pat, 25.0, mx, my, mt]);
         pe3dMod.ccall("pe3d_exj_set_scrub", null, ["number"], [scb]);
       }
+      if (scope === "all" || scope === "cad_drop_press_7") {
+        const m34 = document.getElementById("inp-m34-mode").value;
+        const pre = document.getElementById("inp-m34-preset").value;
+        const mat = document.getElementById("inp-m34-mat").value;
+        const load = parseFloat(document.getElementById("inp-m34-load").value);
+        if (m34 === "press_500t") {
+          const sp = ["glass", "paper", "brick", "bearing", "rubber", "timber", "cfrp", "honeycomb", "can"].includes(pre) ? pre : "glass";
+          pe3dMod.ccall("pe3d_set_press7_params", null, ["string", "number", "number", "number"], [sp, load, 24.0, 0]);
+        } else {
+          const cp = ["bracket", "impeller", "carrier", "truss"].includes(pre) ? pre : "bracket";
+          pe3dMod.ccall("pe3d_set_cad7_params", null, ["string", "string", "number", "number", "number"], [cp, mat, load, 25.0, 0]);
+        }
+      }
+      if (scope === "all" || scope === "building_izba_7") {
+        const sys = document.getElementById("inp-m35-sys").value;
+        const soil = document.getElementById("inp-m35-soil").value;
+        const st = parseInt(document.getElementById("inp-m35-stories").value, 10) || 3;
+        const balc = parseFloat(document.getElementById("inp-m35-balc").value) || 180.0;
+        const pga = parseFloat(document.getElementById("inp-m35-pga").value) || 0.0;
+        pe3dMod.ccall("pe3d_set_bld7_params", null,
+          ["string", "string", "number", "number", "number", "number", "number", "number"],
+          [sys, soil, st, Math.max(4, st * 2), 6.0, balc, 3.5 + pga * 8.0, pga]);
+      }
+      if (scope === "all" || scope === "tank_xray_asphalt_7") {
+        const m36 = document.getElementById("inp-m36-mode").value;
+        const pre = document.getElementById("inp-m36-preset").value;
+        const p1 = parseFloat(document.getElementById("inp-m36-p1").value);
+        const p2 = parseFloat(document.getElementById("inp-m36-p2").value);
+        const tog = document.getElementById("inp-m36-toggle").checked ? 1 : 0;
+        if (m36 === "asphalt_frost") {
+          const cv = ["40t", "120t", "240t", "68t"].includes(pre) ? pre : "120t";
+          const tc = Math.max(-30, Math.min(60, p1 > 65 ? 42 : p1));
+          pe3dMod.ccall("pe3d_set_asphalt7_params", null,
+            ["string", "number", "number", "number", "number", "number"],
+            [cv, tc, 0.72, Math.round(p2), tog, 48.0]);
+        } else {
+          const am = ["du", "dm63", "heat", "atgm", "he", "hesh"].includes(pre) ? pre : "du";
+          pe3dMod.ccall("pe3d_set_tank7_params", null,
+            ["string", "string", "number", "number", "number"],
+            [am, "ufp", Math.max(100, p1), Math.min(60, p2), tog]);
+        }
+      }
+      if (scope === "all" || scope === "soft_em_quantum_7") {
+        const m37 = document.getElementById("inp-m37-mode").value;
+        const pre = document.getElementById("inp-m37-preset").value;
+        const p1 = parseFloat(document.getElementById("inp-m37-p1").value);
+        const p2 = parseFloat(document.getElementById("inp-m37-p2").value);
+        const flt = document.getElementById("inp-m37-fault").checked ? 1 : 0;
+        if (m37 === "em_quantum") {
+          const dm = ["motor", "laser", "mosfet", "ybco"].includes(pre) ? pre : "motor";
+          pe3dMod.ccall("pe3d_set_dev7_params", null, ["string", "number", "number", "number"], [dm, p1, p2, flt]);
+        } else {
+          const sm = ["kevlar", "rope", "paper", "rubber", "contrast"].includes(pre) ? pre : "kevlar";
+          pe3dMod.ccall("pe3d_set_soft7_params", null, ["string", "number", "number"], [sm, p1, Math.min(100, p2)]);
+        }
+      }
+      if (scope === "all" || scope === "exact_drivesim_map_7") {
+        const b = document.getElementById("inp-m38-bench").value;
+        const tol = parseFloat(document.getElementById("inp-m38-tol").value) || 0.5;
+        pe3dMod.ccall("pe3d_set_exact7_params", null, ["string", "number"], [b, tol]);
+      }
     };
 
     applyFast();
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavy();
@@ -3940,6 +4021,11 @@
       document.getElementById("panel-m31").classList.toggle("hidden", activeTab !== "armor_range_vlab");
       document.getElementById("panel-m32").classList.toggle("hidden", activeTab !== "crt5_replay_player");
       document.getElementById("panel-m33").classList.toggle("hidden", activeTab !== "ecosystem_vv75_studio");
+      document.getElementById("panel-m34").classList.toggle("hidden", activeTab !== "cad_drop_press_7");
+      document.getElementById("panel-m35").classList.toggle("hidden", activeTab !== "building_izba_7");
+      document.getElementById("panel-m36").classList.toggle("hidden", activeTab !== "tank_xray_asphalt_7");
+      document.getElementById("panel-m37").classList.toggle("hidden", activeTab !== "soft_em_quantum_7");
+      document.getElementById("panel-m38").classList.toggle("hidden", activeTab !== "exact_drivesim_map_7");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -5000,7 +5086,12 @@
         const resp = await fetch(url);
         if (resp.ok) {
           const data = await resp.json();
-          matIndexRows = data.rows || [];
+          if (Array.isArray(data.dict) && Array.isArray(data.packed)) {
+            const d = data.dict;
+            matIndexRows = data.packed.map((r) => [d[r[0]], d[r[1]], d[r[2]], d[r[3]], d[r[4]], d[r[5]], d[r[6]]]);
+          } else {
+            matIndexRows = data.rows || [];
+          }
           renderMaterialsTable();
           return;
         }
@@ -5269,7 +5360,14 @@
   document.getElementById("inp-lab-search").addEventListener("input", filterLabTabs);
 
   document.getElementById("inp-sim-timescale").addEventListener("change", (ev) => {
-    simTimeScale = Math.max(0.005, Math.min(2.0, parseFloat(ev.target.value) || 1.0));
+    simTimeScale = Math.max(0.001, Math.min(4.0, parseFloat(ev.target.value) || 1.0));
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_set_time_scale", null, ["number"], [simTimeScale]);
+  });
+  document.getElementById("inp-wg-density").addEventListener("change", (ev) => {
+    const n = parseInt(ev.target.value, 10) || 100000;
+    if (webGpuLiveEngine && typeof webGpuLiveEngine.setParticleCount === "function") {
+      webGpuLiveEngine.setParticleCount(n);
+    }
   });
 
   document.getElementById("btn-audio-toggle").addEventListener("click", () => {
@@ -6704,7 +6802,307 @@
       ["Live C++26 SDK Evaluation", `${score.toFixed(1)} MPa coupled pavement/gear index`],
       ["Verification Status", "VV-66..VV-70 PASSED (75/75 V&V 4.0)"],
     ];
-    updateTelemetry(items, "safe", "PE_PHYSICS_MAT 6.0 ECOSYSTEM SDK READY");
+    updateTelemetry(items, "safe", "PE_PHYSICS_MAT 7.0 ECOSYSTEM SDK READY");
+  }
+
+  // --- Material Simulator 7.0 Listeners, Drag & Drop CAD, 1-Click Showcase & Tabs #34..#38 ---
+  bindVal("inp-m34-load", "val-m34-load", 0, "cad_drop_press_7");
+  bindVal("inp-m35-stories", "val-m35-stories", 0, "building_izba_7");
+  bindVal("inp-m35-balc", "val-m35-balc", 0, "building_izba_7");
+  bindVal("inp-m35-pga", "val-m35-pga", 2, "building_izba_7");
+  bindVal("inp-m36-p1", "val-m36-p1", 0, "tank_xray_asphalt_7");
+  bindVal("inp-m36-p2", "val-m36-p2", 0, "tank_xray_asphalt_7");
+  bindVal("inp-m37-p1", "val-m37-p1", 0, "soft_em_quantum_7");
+  bindVal("inp-m37-p2", "val-m37-p2", 0, "soft_em_quantum_7");
+  bindVal("inp-m38-tol", "val-m38-tol", 1, "exact_drivesim_map_7");
+
+  ["inp-m34-mode", "inp-m34-preset", "inp-m34-mat"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      if (id === "inp-m34-preset") {
+        const pv = document.getElementById("inp-m34-preset").value;
+        document.getElementById("inp-m34-mode").value = ["bracket", "impeller", "carrier", "truss"].includes(pv) ? "cad_drop" : "press_500t";
+      }
+      syncPe3DScene(); pushSlidersToPe3D("cad_drop_press_7", true); forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m34-impact").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      if (document.getElementById("inp-m34-mode").value === "press_500t") {
+        const sp = document.getElementById("inp-m34-preset").value;
+        pe3dMod.ccall("pe3d_set_press7_params", null, ["string", "number", "number", "number"],
+          [["glass", "paper", "brick", "bearing", "rubber", "timber", "cfrp", "honeycomb", "can"].includes(sp) ? sp : "glass", 500.0, 42.0, 1]);
+      } else {
+        pe3dMod.ccall("pe3d_cad7_impact", null, ["number"], [55.0]);
+      }
+    }
+    if (audioEngine) audioEngine.playImpactPreset("press_burst", 0.85);
+    forceTelemetryRefresh = true;
+  });
+
+  // Real Drag & Drop ASCII STL / OBJ file ingestion into C++26 CadDropFracture3DSolver!
+  const dropZone = document.getElementById("drop-cad7-zone");
+  const cadFileInp = document.getElementById("inp-cad7-file");
+  function handleUploadedCadFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const txt = String(reader.result || "");
+      document.getElementById("inp-m34-mode").value = "cad_drop";
+      syncPe3DScene();
+      let tris = 0;
+      if (pe3dReady && pe3dMod) {
+        tris = pe3dMod.ccall("pe3d_cad7_load_stl_obj", "number", ["string", "string"], [txt, file.name]);
+      } else if (wasmMod) {
+        tris = wasmMod.ccall("ms_cad_drop_load_stl", "number", ["string", "string"], [txt, file.name]);
+      }
+      showPe3DInspector(tris > 0 ? `Loaded CAD ${file.name}: ${tris} triangles voxelized for 3D fracture!` : `Could not parse ASCII STL/OBJ from ${file.name}`);
+      forceTelemetryRefresh = true;
+    };
+    reader.readAsText(file);
+  }
+  if (cadFileInp) cadFileInp.addEventListener("change", (e) => handleUploadedCadFile(e.target.files && e.target.files[0]));
+  if (dropZone) {
+    dropZone.addEventListener("dragover", (e) => { e.preventDefault(); dropZone.classList.add("drag-over"); });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-over"));
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault(); dropZone.classList.remove("drag-over");
+      handleUploadedCadFile(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]);
+    });
+  }
+
+  ["inp-m35-sys", "inp-m35-soil"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      syncPe3DScene(); pushSlidersToPe3D("building_izba_7", true); forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m35-demolish").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_bld7_demolish", null, [], []);
+    if (audioEngine) audioEngine.playImpactPreset("concrete_crunch", 0.9);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m35-reset").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_bld7_reset", null, [], []);
+    forceTelemetryRefresh = true;
+  });
+
+  ["inp-m36-mode", "inp-m36-preset", "inp-m36-toggle"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      if (id === "inp-m36-preset") {
+        const pv = document.getElementById("inp-m36-preset").value;
+        document.getElementById("inp-m36-mode").value = ["40t", "120t", "240t", "68t"].includes(pv) ? "asphalt_frost" : "tank_xray";
+      }
+      syncPe3DScene(); pushSlidersToPe3D("tank_xray_asphalt_7", true); forceTelemetryRefresh = true;
+    });
+  });
+
+  ["inp-m37-mode", "inp-m37-preset", "inp-m37-fault"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      if (id === "inp-m37-preset") {
+        const pv = document.getElementById("inp-m37-preset").value;
+        document.getElementById("inp-m37-mode").value = ["motor", "laser", "mosfet", "ybco"].includes(pv) ? "em_quantum" : "soft_body";
+      }
+      syncPe3DScene(); pushSlidersToPe3D("soft_em_quantum_7", true); forceTelemetryRefresh = true;
+    });
+  });
+
+  ["inp-m38-mode", "inp-m38-bench"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      syncPe3DScene(); pushSlidersToPe3D("exact_drivesim_map_7", true); forceTelemetryRefresh = true;
+    });
+  });
+  let map7Seed = 0;
+  document.getElementById("btn-m38-add-bld").addEventListener("click", () => {
+    map7Seed++;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_map7_add", "number", ["number", "number", "number", "string"],
+      [2, -2.5 + ((map7Seed * 1.1) % 5.0), (map7Seed % 2 === 0 ? 1.55 : -1.55), "Concrete C40"]);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m38-add-brg").addEventListener("click", () => {
+    map7Seed++;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_map7_add", "number", ["number", "number", "number", "string"],
+      [1, 0.0, (map7Seed % 2 === 0 ? 1.45 : -1.45), "S355 Bridge Steel"]);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m38-undo").addEventListener("click", () => { if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_map7_action", null, ["number"], [1]); forceTelemetryRefresh = true; });
+  document.getElementById("btn-m38-redo").addEventListener("click", () => { if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_map7_action", null, ["number"], [2]); forceTelemetryRefresh = true; });
+  document.getElementById("btn-m38-detonate").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_map7_action", null, ["number"], [3]);
+    if (audioEngine) audioEngine.playImpactPreset("concrete_crunch", 0.9);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m38-fspatch").addEventListener("click", () => {
+    let txt = "";
+    if (pe3dReady && pe3dMod) txt = pe3dMod.ccall("pe3d_map7_export_fspatch", "string", [], []) || "";
+    else if (wasmMod) txt = wasmMod.ccall("ms_drivesim_map_fspatch_json", "string", [], []) || "";
+    if (txt) triggerDownload("drivesim_material_destruction.fspatch.json", "application/json", txt);
+  });
+  document.getElementById("btn-m38-report").addEventListener("click", () => {
+    let md = "";
+    if (pe3dReady && pe3dMod) md = pe3dMod.ccall("pe3d_exact7_report_md", "string", [], []) || "";
+    else if (wasmMod) md = wasmMod.ccall("ms_adaptive_exact_report_md", "string", ["string"], [document.getElementById("inp-m38-bench").value]) || "";
+    if (md) triggerDownload("material_simulator_7_0_exact_convergence.md", "text/markdown", md);
+  });
+
+  // Track 12: One-Click Interactive Showcase Presets!
+  document.querySelectorAll("#showcase-quickbar [data-quick]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const q = btn.dataset.quick;
+      const clickTab = (tabName) => {
+        const el = document.querySelector(`.tabs .tab[data-tab="${tabName}"]`);
+        if (el) el.click();
+      };
+      setViewportMode("3d");
+      if (q === "bridge_pier") {
+        clickTab("bridges_3d");
+        setTimeout(() => { if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_bridge_sever_critical", "number", [], []); }, 180);
+      } else if (q === "press_glass") {
+        document.getElementById("inp-m34-mode").value = "press_500t";
+        document.getElementById("inp-m34-preset").value = "glass";
+        clickTab("cad_drop_press_7");
+      } else if (q === "tank_xray") {
+        document.getElementById("inp-m36-mode").value = "tank_xray";
+        document.getElementById("inp-m36-preset").value = "du";
+        document.getElementById("inp-pe-debug").value = "10";
+        clickTab("tank_xray_asphalt_7");
+        pushRenderQualityToPe3D();
+      } else if (q === "collapse_5f") {
+        document.getElementById("inp-m35-sys").value = "highrise";
+        document.getElementById("inp-m35-stories").value = "5";
+        clickTab("building_izba_7");
+        setTimeout(() => { if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_bld7_demolish", null, [], []); }, 200);
+      } else if (q === "ybco_lev") {
+        document.getElementById("inp-m37-mode").value = "em_quantum";
+        document.getElementById("inp-m37-preset").value = "ybco";
+        document.getElementById("inp-m37-p1").value = "77";
+        clickTab("soft_em_quantum_7");
+      } else if (q === "drivesim_map") {
+        document.getElementById("inp-m38-mode").value = "drivesim_map";
+        clickTab("exact_drivesim_map_7");
+        setTimeout(() => { if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_map7_action", null, ["number"], [3]); }, 200);
+      } else if (q === "cad_drop") {
+        document.getElementById("inp-m34-mode").value = "cad_drop";
+        document.getElementById("inp-m34-preset").value = "impeller";
+        clickTab("cad_drop_press_7");
+      }
+    });
+  });
+
+  function renderTab34CadPress7() {
+    const mode = document.getElementById("inp-m34-mode").value;
+    let s = {};
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall(mode === "press_500t" ? "pe3d_press7_status_json" : "pe3d_cad7_status_json", "string", [], []) || "{}");
+      }
+    } catch (_e) {}
+    if (audioEngine && s.fracture_impulse > 0.1) audioEngine.playSolverEvent(s.modal_freq_hz, s.fracture_impulse, mode === "press_500t" ? (s.specimen || "glass") : (s.material || "steel"));
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText(mode === "press_500t" ? `500t Press: ${s.specimen || "Prince Rupert Glass"}` : `3D CAD Drop Fracture: ${s.source || "L-Bracket"}`, 22, 34);
+    const items = (mode === "press_500t") ? [
+      ["Specimen", s.specimen || "Prince Rupert Glass"],
+      ["Ram Force / Stroke", `${Number(s.force_tonnes || 0).toFixed(1)} t | ${Number(s.stroke_mm || 0).toFixed(1)} mm`],
+      ["Active 6-DOF Shards", `${s.shards || 0} shards | T=${Number(s.peak_temp_c || 25).toFixed(0)} C`],
+      ["Absorbed Energy", `${Number(s.energy_kj || 0).toFixed(2)} kJ | Modal ${Number(s.modal_freq_hz || 0).toFixed(0)} Hz`],
+    ] : [
+      ["CAD Source / Mesh", `${s.source || "L-Bracket"} (${s.triangles || 840} tris / ${s.voxels || 64} vox)`],
+      ["Peak Von Mises / SF", `${Number(s.peak_vm_mpa || 0).toFixed(0)} MPa | SF ${Number(s.safety_factor || 1).toFixed(2)}`],
+      ["Detached Fragments", `${s.detached || 0} shards (${s.cracked || 0} cracked)`],
+      ["Modal Acoustic f1", `${Number(s.modal_freq_hz || 640).toFixed(0)} Hz | Mass ${Number(s.mass_kg || 0).toFixed(2)} kg`],
+    ];
+    updateTelemetry(items, (s.fractured || s.shattered) ? "danger" : "safe", s.status || "READY");
+  }
+
+  function renderTab35BuildingIzba7() {
+    let s = {};
+    try { if (pe3dReady && pe3dMod) s = JSON.parse(pe3dMod.ccall("pe3d_bld7_status_json", "string", [], []) || "{}"); } catch (_e) {}
+    if (audioEngine && s.fracture_impulse > 0.1) audioEngine.playSolverEvent(s.modal_freq_hz, s.fracture_impulse, s.system === 0 ? "wood" : "concrete");
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText(`3D Building / Timber Izba / Balcony & Eurocode 7 Piles (${s.intact || 0}/${s.total_blocks || 0} intact)`, 22, 34);
+    updateTelemetry([
+      ["Eurocode 7 Pile Capacity", `${Number(s.pile_cap_kn || 0).toFixed(0)} kN vs ${Number(s.weight_kn || 0).toFixed(0)} kN`],
+      ["Foundation Settlement", `${Number(s.settlement_mm || 0).toFixed(1)} mm | Min SF ${Number(s.min_sf || 2).toFixed(2)}`],
+      ["Balcony Hogging / Util", `${Number(s.balcony_m_knm || 0).toFixed(1)} kNm | ${(Number(s.punching_util || 0) * 100).toFixed(0)}%`],
+      ["Collapsed / Rebar Pullout", `${s.collapsed || 0} blocks | ${Number(s.rebar_pullout_kn || 0).toFixed(0)} kN`],
+    ], s.progressive_collapse ? "danger" : (Number(s.min_sf || 2) < 1.3 ? "warn" : "safe"), s.status || "EUROCODE PASS");
+  }
+
+  function renderTab36TankAsphalt7() {
+    const mode = document.getElementById("inp-m36-mode").value;
+    let s = {};
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall(mode === "asphalt_frost" ? "pe3d_asphalt7_status_json" : "pe3d_tank7_status_json", "string", [], []) || "{}");
+      }
+    } catch (_e) {}
+    if (audioEngine && s.fracture_impulse > 0.1) audioEngine.playSolverEvent(s.modal_freq_hz, s.fracture_impulse, mode === "asphalt_frost" ? "asphalt" : "tank");
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText(mode === "asphalt_frost" ? "3D Multi-Layer Asphalt, Frost-Thaw Heave & Heavy Convoy" : "Full 3D Tank X-Ray Ballistics & Internal Module Lethality", 22, 34);
+    const items = (mode === "asphalt_frost") ? [
+      ["WLF Dynamic Modulus E*", `${Number(s.e_dyn_mpa || 0).toFixed(0)} MPa @ ${Number(s.temp_c || 20).toFixed(0)} C`],
+      ["Rutting / Frost Heave", `${Number(s.max_rut_mm || 0).toFixed(1)} mm rut | ${Number(s.frost_heave_mm || 0).toFixed(1)} mm heave`],
+      ["Alligator Cracks / Potholes", `${Number(s.alligator_pct || 0).toFixed(1)}% | ${s.potholes || 0} potholes`],
+      ["Axle Load / Flying Chips", `${Number(s.axle_kn || 0).toFixed(0)} kN/axle | ${s.chips || 0} chips`],
+    ] : [
+      ["Penetration vs Armor RHA", `${Number(s.pen_rha_mm || 0).toFixed(0)} mm vs ${Number(s.eff_rha_mm || 0).toFixed(0)} mm RHA`],
+      ["Impact / Residual Vel", `${Number(s.v_impact_m_s || 0).toFixed(0)} -> ${Number(s.v_res_m_s || 0).toFixed(0)} m/s`],
+      ["Behind-Armor Spall Cone", `${s.spall_rays || 0} hot rays (${Number(s.spall_deg || 0).toFixed(0)} deg)`],
+      ["Internal Modules / Turret", `${s.modules_hit || 0} modules hit | Lift ${Number(s.turret_lift_m || 0).toFixed(2)} m`],
+    ];
+    updateTelemetry(items, (s.ammo_cookoff || s.perforated || (s.potholes || 0) >= 3) ? "danger" : "safe", s.status || "READY");
+  }
+
+  function renderTab37SoftQuantum7() {
+    const mode = document.getElementById("inp-m37-mode").value;
+    let s = {};
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall(mode === "em_quantum" ? "pe3d_dev7_status_json" : "pe3d_soft7_status_json", "string", [], []) || "{}");
+      }
+    } catch (_e) {}
+    if (audioEngine && s.fracture_impulse > 0.1) audioEngine.playSolverEvent(s.modal_freq_hz, s.fracture_impulse, mode === "em_quantum" ? "laser" : "wood");
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText(mode === "em_quantum" ? "Working 3D EM Motor, Fiber Laser/BGA, MOSFET & YBCO Meissner" : "3D XPBD Soft Bodies: Kevlar, Wire Rope Whip, Paper & 5-Material Contrast", 22, 34);
+    const items = (mode === "em_quantum") ? [
+      ["Motor RPM / Torque", `${Number(s.rotor_rpm || 0).toFixed(0)} / ${Number(s.sync_rpm || 1500).toFixed(0)} RPM | ${Number(s.torque_nm || 0).toFixed(1)} Nm`],
+      ["Laser Depth / Capillary dP", `${Number(s.melt_depth_mm || 0).toFixed(2)} mm | ${Number(s.capillary_pa || 0).toFixed(0)} Pa`],
+      ["MOSFET I_DS / Tunneling", `${Number(s.ids_ma || 0).toFixed(1)} mA | ${Number(s.tunnel_ua || 0).toFixed(2)} uA`],
+      ["YBCO Levitation / Peak T", `${Number(s.levitation_mm || 0).toFixed(1)} mm (Meissner ${(Number(s.meissner || 0) * 100).toFixed(0)}%) | ${Number(s.peak_temp_c || 25).toFixed(0)} C`],
+    ] : [
+      ["Wave Speed c = sqrt(E/rho)", `${Number(s.wave_speed_m_s || 0).toFixed(0)} m/s`],
+      ["Peak Stress / Strain", `${Number(s.peak_stress_mpa || 0).toFixed(0)} MPa | eps=${Number(s.max_strain || 0).toFixed(3)}`],
+      ["Wire Rope Intact / Whip", `${s.intact_strands ?? 7}/7 strands | ${Number(s.whip_m_s || 0).toFixed(1)} m/s recoil`],
+      ["Torn Fibers / Energy", `${s.torn || 0} torn | ${Number(s.energy_j || 0).toFixed(0)} J`],
+    ];
+    updateTelemetry(items, (s.ruptured || s.quench_or_fault) ? "danger" : "safe", s.status || "NOMINAL");
+  }
+
+  function renderTab38ExactMap7() {
+    const mode = document.getElementById("inp-m38-mode").value;
+    let s = {};
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall(mode === "adaptive_exact" ? "pe3d_exact7_status_json" : "pe3d_map7_status_json", "string", [], []) || "{}");
+      }
+    } catch (_e) {}
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText(mode === "adaptive_exact" ? "Realtime vs Exact h-Adaptive Convergence (NAFEMS)" : "DriveSim *.fspatch.json 3D World Editor & Material Destruction", 22, 34);
+    const items = (mode === "adaptive_exact") ? [
+      ["Realtime Coarse vs Exact", `${Number(s.realtime || 0).toFixed(2)} vs ${Number(s.exact || 0).toFixed(2)} ${s.unit || "MPa"}`],
+      ["Richardson Extrapolation", `${Number(s.richardson || 0).toFixed(3)} ${s.unit || "MPa"} (Ref ${Number(s.reference || 0).toFixed(2)})`],
+      ["RT Error -> Exact Error", `${Number(s.rt_err_pct || 0).toFixed(2)}% -> ${Number(s.exact_err_pct || 0).toFixed(3)}%`],
+      ["Observed Order / Elements", `O(h^${Number(s.order_p || 2).toFixed(2)}) | ${s.elements || 0} elems`],
+    ] : [
+      ["Map Entities (Visible)", `${s.visible || 0} / ${s.entities || 0} (Destroyed: ${s.destroyed || 0})`],
+      ["fspatch.v1 Ops / Undo", `${s.ops || 0} ops | Undo: ${s.undo || 0} | Redo: ${s.redo || 0}`],
+      ["World Structural Integrity", `${Number(s.integrity_pct || 100).toFixed(1)}%`],
+      ["Target Downstream Repo", "drivesim-org/driving-simulator.cpp (PR #14)"],
+    ];
+    updateTelemetry(items, s.destruction ? "danger" : "safe", s.status || "READY");
   }
 
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
@@ -6773,6 +7171,11 @@
     else if (activeTab === "armor_range_vlab") renderTab31ArmorRangeVLab();
     else if (activeTab === "crt5_replay_player") renderTab32Crt5Replay();
     else if (activeTab === "ecosystem_vv75_studio") renderTab33EcosystemVv75();
+    else if (activeTab === "cad_drop_press_7") renderTab34CadPress7();
+    else if (activeTab === "building_izba_7") renderTab35BuildingIzba7();
+    else if (activeTab === "tank_xray_asphalt_7") renderTab36TankAsphalt7();
+    else if (activeTab === "soft_em_quantum_7") renderTab37SoftQuantum7();
+    else if (activeTab === "exact_drivesim_map_7") renderTab38ExactMap7();
     else renderMillingEmMultiscale();
   }
 

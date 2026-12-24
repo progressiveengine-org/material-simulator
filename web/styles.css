@@ -577,3 +577,47 @@ button:hover, select:hover {
     grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)) !important;
   }
 }
+
+.showcase-quickbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.4rem 1rem 0.25rem;
+  background: #0b111b;
+  border-bottom: 1px solid var(--border);
+}
+
+.quick-pill {
+  background: linear-gradient(135deg, #17243a, #1d3557);
+  color: #e2e8f0;
+  border: 1px solid #38bdf866;
+  border-radius: 999px;
+  padding: 0.28rem 0.72rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+
+.quick-pill:hover {
+  border-color: #38bdf8;
+  transform: translateY(-1px);
+}
+
+.drop-cad-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.65rem;
+  border: 1.5px dashed #38bdf888;
+  border-radius: 0.5rem;
+  background: #0d1726;
+  font-size: 0.78rem;
+  color: #93c5fd;
+  text-align: center;
+}
+
+.drop-cad-zone.drag-over {
+  border-color: #22c55e;
+  background: #0f241c;
+}

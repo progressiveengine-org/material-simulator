@@ -29,10 +29,13 @@ struct PeVisualSettings {
   bool turntable_enabled = false;
   bool smooth_isosurface = false; // Toggle 3D Marching Isosurface surface mesh on fluid/MPM clouds
   PeStudioTheme theme = PeStudioTheme::DarkroomLab;
-  int debug_mode = 0;             // 0=Shaded PBR, 1=Wireframe, 2=Normals, 3=Depth, 4=X-Ray, 5=Schlieren
+  int debug_mode = 0;             // 0=PBR, 1..3=Diag, 4..9=Optics/Planck, 10=X-Ray Lethality, 11=RT-vs-Exact Error
   double exposure = 1.12;
   double bloom_strength = 0.42;
   double bloom_threshold = 0.78;
+  double ao_strength = 0.78;      // PE 0.2.0 GTAO/SSAO ambient occlusion intensity
+  int camera_mode = 0;            // 0=Orbit, 1=Bullet/Vehicle Follow-Cam, 2=Cutaway Side, 3=Top Blueprint
+  double time_scale = 1.0;        // Slow-Mo time dilation [0.001x .. 4.0x]
 
   // Engineering CAD 3D Clipping Plane Slicer
   int clip_axis = 0;              // 0=Off, 1=X, 2=Y, 3=Z
@@ -47,6 +50,9 @@ struct PeVisualSettings {
 [[nodiscard]] fs::TexturePtr proceduralConcreteMasonryTexture();
 [[nodiscard]] fs::TexturePtr proceduralTimberGrainTexture();
 [[nodiscard]] fs::TexturePtr proceduralLabFloorTexture();
+[[nodiscard]] fs::TexturePtr proceduralAsphaltAggregateTexture();
+[[nodiscard]] fs::TexturePtr proceduralCarbonFiberTexture();
+[[nodiscard]] fs::TexturePtr proceduralMilledMetalTexture();
 
 /// Global shared 3D CAD clipping-plane uniform (`vec4(nx, ny, nz, d)` where `dot(p, n) + d > 0` discards).
 /// Set to `(0,0,0,0)` when clipping is disabled.

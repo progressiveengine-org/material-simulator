@@ -354,28 +354,85 @@
           npos3.y = clamp(npos3.y, 0.08, 0.88);
           field_val = clamp(near_pier * 1.6 + max(0.0, npos3.y - 0.32) * 2.4, 0.0, 1.0);
           aux_val = clamp(select(0.0, 1.0, p.c1.w > 0.5) + near_pier * 0.5, 0.0, 1.0);
-        } else {
+        } else if (params.mode == 15u) {
           // Mode 15 (WebGPU 6.0): 3D Multi-Layer Ceramic+NERA+RHA Armor Cutaway & Incandescent Spall Cone
           let hit = vec3<f32>(0.46, 0.48, 0.50);
           let rel = npos3 - hit;
           let r = max(0.02, length(rel));
           if (p.c1.w > 1.5) {
-            // Back-face incandescent spall cone fragments
             nv3 = nv3 + vec3<f32>(1.2, -1.6, 0.0) * params.dt;
             npos3 = clamp(npos3 + nv3 * (params.dt * 1.5), vec3<f32>(0.05), vec3<f32>(0.95));
             field_val = clamp(0.75 + 0.25 * exp(-params.sim_time * 2.0), 0.0, 1.0);
             aux_val = 1.0;
           } else if (p.c1.w > 0.5) {
-            // Eroding 120mm DU long-rod penetrator
             npos3 = clamp(npos3 + vec3<f32>(2.8, -0.05, 0.0) * params.dt, vec3<f32>(0.05), vec3<f32>(0.95));
             field_val = 1.0;
             aux_val = 1.0;
           } else {
-            // Multi-layer SiC + NERA + RHA shock wave cratering
             let sw = exp(-r * 10.5) * exp(-params.sim_time * 4.5);
             npos3 = clamp(npos3 + normalize(rel + vec3<f32>(0.001)) * (sw * 0.55 * params.dt), vec3<f32>(0.05), vec3<f32>(0.95));
             field_val = clamp(max(p.vel_dmg.w * 0.996, sw * 2.2), 0.0, 1.0);
             aux_val = clamp(sw * 1.8, 0.0, 1.0);
+          }
+        } else if (params.mode == 16u) {
+          // Mode 16 (WebGPU 7.0): 250k-Particle 3D MLS-MPM Progressive Building Collapse & 500t Press Crushing
+          let floor_y = 0.06;
+          let press_y = max(0.22, 0.86 - params.sim_time * 0.42);
+          nv3.y = nv3.y - 9.81 * params.dt;
+          if (npos3.y > press_y) {
+            npos3.y = press_y;
+            let rad_out = normalize(vec3<f32>(npos3.x - 0.50 + 0.001, 0.0, npos3.z - 0.50 + 0.001));
+            nv3 = nv3 + rad_out * (2.6 * params.dt) + vec3<f32>(0.0, -1.2 * params.dt, 0.0);
+            field_val = clamp(field_val + 2.4 * params.dt, 0.0, 1.0);
+          }
+          npos3 = npos3 + nv3 * (params.dt * 0.9);
+          if (npos3.y < floor_y) { npos3.y = floor_y; nv3.y = -0.25 * nv3.y; nv3.x *= 0.82; nv3.z *= 0.82; }
+          npos3 = clamp(npos3, vec3<f32>(0.05), vec3<f32>(0.95));
+          aux_val = clamp(length(nv3) * 0.45 + field_val * 0.65, 0.0, 1.0);
+        } else if (params.mode == 17u) {
+          // Mode 17 (WebGPU 7.0): 100k-Particle 3D PBF-SPH Dam-Break & Bridge Pier Splash Wave
+          let pier = vec2<f32>(0.62, 0.50);
+          let dp = length(npos3.xz - pier);
+          let hit_p = exp(-dp * dp * 160.0);
+          nv3 = nv3 + vec3<f32>(1.15 - 1.8 * hit_p, -9.2 + 12.5 * hit_p, select(-1.4, 1.4, npos3.z > 0.50) * hit_p) * params.dt;
+          npos3 = npos3 + nv3 * (params.dt * 1.1);
+          if (npos3.y < 0.07) { npos3.y = 0.07; nv3.y = abs(nv3.y) * 0.35; }
+          if (npos3.x > 0.94) { npos3.x = 0.08; npos3.y = 0.14 + fract(p.pos_mass.w * 17.3) * 0.55; nv3 = vec3<f32>(1.8, 0.0, 0.0); }
+          npos3 = clamp(npos3, vec3<f32>(0.05), vec3<f32>(0.95));
+          field_val = clamp(hit_p * 1.6 + max(0.0, npos3.y - 0.38) * 1.8, 0.0, 1.0);
+          aux_val = clamp(length(nv3) * 0.35, 0.0, 1.0);
+        } else if (params.mode == 18u) {
+          // Mode 18 (WebGPU 7.0): 50k-Shard 3D Prince Rupert Tempered Glass Supersonic Shatter Wave
+          let tail = vec3<f32>(0.24, 0.46, 0.50);
+          let rel = npos3 - tail;
+          let r = max(0.015, length(rel));
+          let crack_r = params.sim_time * 4.4;
+          let burst = select(0.0, 1.0, r < crack_r);
+          nv3 = nv3 + (normalize(rel) * (burst * 4.2 * exp(-params.sim_time * 3.8)) + vec3<f32>(0.0, -8.8 * burst, 0.0)) * params.dt;
+          npos3 = npos3 + nv3 * (params.dt * 1.15);
+          if (npos3.y < 0.06) { npos3.y = 0.06; nv3.y = -0.35 * nv3.y; nv3.x *= 0.85; nv3.z *= 0.85; }
+          npos3 = clamp(npos3, vec3<f32>(0.04), vec3<f32>(0.96));
+          field_val = clamp(burst * 0.95, 0.0, 1.0);
+          aux_val = clamp(burst * exp(-abs(r - crack_r) * 18.0) + 0.35 * burst, 0.0, 1.0);
+        } else {
+          // Mode 19 (WebGPU 7.0): 3D Fiber Laser Keyhole Marangoni Melt Pool & Incandescent Spark Plume
+          let beam_x = 0.16 + fract(params.sim_time * 0.25) * 0.68;
+          let d_beam = length(vec2<f32>(npos3.x - beam_x, npos3.z - 0.50));
+          let in_pool = exp(-d_beam * d_beam * 120.0);
+          if (p.c1.w > 0.5) {
+            nv3 = nv3 + vec3<f32>(-0.8, -6.5, 0.0) * params.dt;
+            npos3 = npos3 + nv3 * (params.dt * 1.25);
+            if (npos3.y < 0.12 || npos3.y > 0.92) {
+              npos3 = vec3<f32>(beam_x, 0.28, 0.50);
+              let ang = p.pos_mass.w * 39.7 + params.sim_time * 17.0;
+              nv3 = vec3<f32>(-1.2 + 0.8 * cos(ang), 2.4 + 1.4 * abs(sin(ang)), 1.6 * sin(ang));
+            }
+            field_val = 1.0;
+            aux_val = 1.0;
+          } else {
+            npos3.y = clamp(0.24 - 0.09 * in_pool + 0.012 * sin(params.sim_time * 24.0 + npos3.x * 30.0) * in_pool, 0.08, 0.42);
+            field_val = clamp(max(p.vel_dmg.w * 0.992, in_pool * 1.4), 0.0, 1.0);
+            aux_val = in_pool;
           }
         }
 
@@ -844,7 +901,20 @@
       if (this.mode === "gpu_tokamak_mhd_4m") return 13;
       if (this.mode === "gpu_sph_river_bridge_flood") return 14;
       if (this.mode === "gpu_mpm_armor_cutaway_pbr") return 15;
+      if (this.mode === "gpu_mls_mpm_3d_250k") return 16;
+      if (this.mode === "gpu_pbf_sph_3d_100k") return 17;
+      if (this.mode === "gpu_glass_shatter_3d_50k") return 18;
+      if (this.mode === "gpu_laser_melt_3d") return 19;
       return 0;
+    }
+
+    setParticleCount(n) {
+      const clamped = Math.max(16384, Math.min(262144, Math.floor(Number(n) || 65536)));
+      if (clamped === this.numParticles) return;
+      this.numParticles = clamped;
+      if (this.available && this.device && this.buffers) {
+        this.resetParticles();
+      }
     }
 
     buildInitialParticles() {
@@ -1161,6 +1231,49 @@
               pInit[base + 6] = 1.4 * Math.sin(ang) * sp;
               pInit[base + 7] = 0.95;
               pInit[base + 15] = 2.0;
+            }
+          }
+          pInit[base + 3] = 0.5 + 0.5 * u;
+          pInit[base + 19] = dx * dx * dx * 0.2;
+        }
+      } else if (modeIdx >= 16 && modeIdx <= 19) {
+        // WebGPU 7.0 High-Density Kernels (16: 250k MLS-MPM Press/Collapse, 17: 100k PBF-SPH, 18: 50k Rupert Glass, 19: Laser Melt)
+        const nSolid = Math.floor(this.numParticles * 0.78);
+        for (let i = 0; i < this.numParticles; i++) {
+          const base = i * pStrideFloats;
+          const u = ((i * 2654435761) >>> 0) / 4294967296.0;
+          const v = (((i + 53) * 2246822519) >>> 0) / 4294967296.0;
+          const w = (((i + 127) * 3266489917) >>> 0) / 4294967296.0;
+          if (modeIdx === 16) {
+            pInit[base + 0] = 0.24 + 0.52 * u;
+            pInit[base + 1] = 0.08 + 0.68 * v;
+            pInit[base + 2] = 0.26 + 0.48 * w;
+          } else if (modeIdx === 17) {
+            pInit[base + 0] = 0.08 + 0.32 * u;
+            pInit[base + 1] = 0.10 + 0.62 * v;
+            pInit[base + 2] = 0.14 + 0.72 * w;
+            pInit[base + 4] = 1.9;
+          } else if (modeIdx === 18) {
+            const t = u;
+            const r = 0.14 * Math.sin(t * 3.14159) * Math.sqrt(v);
+            const ang = 6.2831853 * w;
+            pInit[base + 0] = 0.22 + 0.56 * t;
+            pInit[base + 1] = 0.46 + r * Math.cos(ang);
+            pInit[base + 2] = 0.50 + r * Math.sin(ang);
+          } else {
+            if (i < nSolid) {
+              pInit[base + 0] = 0.12 + 0.76 * u;
+              pInit[base + 1] = 0.14 + 0.12 * v;
+              pInit[base + 2] = 0.26 + 0.48 * w;
+              pInit[base + 15] = 0.0;
+            } else {
+              pInit[base + 0] = 0.20 + 0.04 * u;
+              pInit[base + 1] = 0.28 + 0.06 * v;
+              pInit[base + 2] = 0.48 + 0.04 * w;
+              pInit[base + 4] = -1.0 + 2.0 * u;
+              pInit[base + 5] = 2.6 * v;
+              pInit[base + 6] = -1.2 + 2.4 * w;
+              pInit[base + 15] = 1.0;
             }
           }
           pInit[base + 3] = 0.5 + 0.5 * u;

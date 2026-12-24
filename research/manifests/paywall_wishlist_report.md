@@ -33,7 +33,7 @@ items below require institutional access, authorized preprints, or individual pu
 | `P1` | M13, M09 | 2022 | textbook | Atkins' Physical Chemistry (12th Edition) | Peter Atkins; Julio de Paula; James Keeler | Oxford University Press (978-0-19-884781-6) | Thermochemistry, phase equilibria, electrochemistry, corrosion kinetics, and reaction dynamics. |
 | `P2` | M01, M16 | 2016 | textbook | Materials Selection in Mechanical Design (5th Edition) | Michael F. Ashby | Butterworth-Heinemann (978-0-08-100599-6) | Cross-family material property charts (Ashby plots) spanning metals, ceramics, polymers, elastomers, foams, woods, and composites. |
 
-## 2. Harvested Closed-Access Journal Articles (37 total, Top 120 by Citations)
+## 2. Harvested Closed-Access Journal Articles (38 total, Top 120 by Citations)
 
 | Priority | Domains | Year | Citations | Title | Authors | Venue | DOI / Link |
 |---|---|---:|---:|---|---|---|---|
@@ -60,6 +60,7 @@ items below require institutional access, authorized preprints, or individual pu
 | `P0` | M01 | 2017 | 557 | A survey on dielectric elastomer actuators for soft robots | Guoying Gu; Jian Zhu; Li-Min Zhu; Xiangyang Zhu | Bioinspiration & Biomimetics | https://doi.org/10.1088/1748-3190/12/1/011003 |
 > **Abstract (10.1088/1748-3190/12/1/011003)**: Conventional industrial robots with the rigid actuation technology have made great progress for humans in the fields of automation assembly and manufacturing. With an increasing number of robots needing to interact with humans and unstructured environments, there is a need for soft robots capable of sustaining large deformation while inducing little pressure or damage when maneuvering through confined spaces. The emergence of soft robotics offers
 
+| `P0` | M15 | 2017 | 513 | Springer Handbook of Electronic and Photonic Materials | Peter Capper; Safa O Kasap; Rainer Wesche | Springer Handbooks | https://doi.org/10.1007/978-3-319-48933-9 |
 | `P0` | M03 | 2016 | 384 | The material point method for simulating continuum materials | Chenfanfu Jiang; Craig Schroeder; Joseph M. Teran; Alexey Stomakhin et al. | ACM SIGGRAPH Courses | https://doi.org/10.1145/2897826.2927348 |
 > **Abstract (10.1145/2897826.2927348)**: Simulating the physical behaviors of deformable objects and fluids has been an important topic in computer graphics. While the Lagrangian Finite Element Method (FEM) is widely used for elasto-plastic solids, it usually requires additional computational components in the case of large deformation, mesh distortion, fracture, self-collision and coupling between materials. Often, special solvers and strategies need to be developed for a particular pr
 

@@ -1,0 +1,160 @@
+{
+  "schema_version": "1.0.0",
+  "wave": "wave25_30_mega_7_0_singularity",
+  "description": "Waves 25-30 literature harvest for Material Simulator 7.0 covering CAD STL/OBJ tet-meshing, progressive building collapse & Eurocode 7 piles, tempered glass Prince Rupert fracture, armored vehicle X-ray behind-armor debris, viscoplastic asphalt rutting & frost heave, XPBD textiles/ropes/paper, electric motor electromagnetic-thermal breakdown, laser melting & MOSFET/superconductor devices, WebGPU MLS-MPM, and modal fracture acoustics.",
+  "domains": [
+    {
+      "id": "M02",
+      "key": "cad_meshing_fracture_acoustics_nafems",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"tetrahedral mesh\" AND (all:\"fracture\" OR all:\"finite element\") AND all:\"3D\"",
+          "all:\"modal synthesis\" AND (all:\"fracture\" OR all:\"impact sound\" OR all:\"rigid body\")"
+        ],
+        "openalex": [
+          "CAD STL tetrahedral mesh adaptive refinement fracture mechanics finite element NAFEMS",
+          "physically based fracture sound synthesis modal acoustics brittle glass concrete impact"
+        ],
+        "europepmc": [
+          "\"modal\" AND \"acoustic\" AND \"fracture\" AND \"glass\""
+        ],
+        "osti": [
+          "adaptive mesh refinement finite element fracture mechanics convergence",
+          "tempered glass fragmentation residual stress dynamic fracture"
+        ],
+        "ntrs": [
+          "finite element verification NAFEMS structural collapse buckling"
+        ]
+      }
+    },
+    {
+      "id": "M04",
+      "key": "full_tank_ballistics_behind_armor_debris",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"ballistic\" AND all:\"spall\" AND (all:\"composite armor\" OR all:\"reactive armor\")",
+          "all:\"penetration\" AND all:\"oblique\" AND all:\"armor\""
+        ],
+        "openalex": [
+          "armored vehicle behind armor debris spall cone kinetic energy penetrator oblique impact",
+          "explosive reactive armor ERA tandem shaped charge defeat MIL-STD-662F V50"
+        ],
+        "europepmc": [
+          "\"ballistic\" AND \"kevlar\" AND \"yarn\" AND \"penetration\""
+        ],
+        "osti": [
+          "long rod penetrator oblique armor behind armor debris fragmentation",
+          "explosive reactive armor shaped charge jet interaction"
+        ],
+        "ntrs": [
+          "hypervelocity impact spall debris cloud shield penetration"
+        ]
+      }
+    },
+    {
+      "id": "M06",
+      "key": "soft_bodies_textiles_ropes_paper_rubber",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"position based dynamics\" AND (all:\"cloth\" OR all:\"tearing\" OR all:\"elastic\")",
+          "all:\"wire rope\" AND (all:\"strand\" OR all:\"fracture\" OR all:\"tension\")"
+        ],
+        "openalex": [
+          "kevlar woven fabric ballistic yarn pullout tearing finite element simulation",
+          "steel wire rope strand breakage snapback dynamic recoil paper moisture tearing"
+        ],
+        "europepmc": [
+          "\"woven fabric\" AND \"tearing\" AND \"finite element\""
+        ],
+        "osti": [
+          "elastomer rubber shear hyperelastic fracture tearing",
+          "cellulose paper fiber network moisture tensile fracture"
+        ],
+        "ntrs": [
+          "kevlar fabric tether cable rupture dynamic recoil"
+        ]
+      }
+    },
+    {
+      "id": "M07",
+      "key": "progressive_collapse_piles_timber_asphalt",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"progressive collapse\" AND (all:\"reinforced concrete\" OR all:\"column removal\")",
+          "all:\"asphalt\" AND (all:\"rutting\" OR all:\"frost heave\" OR all:\"fatigue cracking\")"
+        ],
+        "openalex": [
+          "reinforced concrete building progressive collapse column removal rebar pullout",
+          "Eurocode 7 pile foundation bearing capacity clay sand timber log wall orthotropic mechanics",
+          "asphalt pavement viscoplastic rutting heavy axle load frost heave alligator cracking"
+        ],
+        "europepmc": [
+          "\"progressive collapse\" AND \"reinforced concrete\" AND \"column\""
+        ],
+        "osti": [
+          "reinforced concrete slab progressive collapse dynamic demolition",
+          "asphalt concrete rutting fatigue pavement heavy vehicle"
+        ],
+        "ntrs": [
+          "timber orthotropic fracture pile foundation soil structure interaction"
+        ]
+      }
+    },
+    {
+      "id": "M11",
+      "key": "electric_motor_laser_solder_semiconductor",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"induction motor\" AND (all:\"electromagnetic\" OR all:\"thermal\" OR all:\"locked rotor\")",
+          "all:\"laser cutting\" AND (all:\"melt pool\" OR all:\"keyhole\" OR all:\"marangoni\")"
+        ],
+        "openalex": [
+          "induction motor BLDC electromagnetic torque rotor eddy current winding thermal breakdown",
+          "laser metal cutting keyhole melt pool capillary solder BGA wetting heat affected zone"
+        ],
+        "europepmc": [
+          "\"laser\" AND \"melt pool\" AND \"keyhole\" AND \"marangoni\""
+        ],
+        "osti": [
+          "laser melting keyhole fluid flow heat affected zone solidification",
+          "solder joint wetting capillary reflow thermal fatigue"
+        ],
+        "ntrs": [
+          "electric motor thermal electromagnetic winding insulation failure"
+        ]
+      }
+    },
+    {
+      "id": "M15",
+      "key": "mosfet_solar_superconductor_meissner_webgpu_mpm",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"MLS-MPM\" OR (all:\"material point method\" AND all:\"GPU\" AND all:\"fracture\")",
+          "all:\"Meissner\" AND all:\"superconductor\" AND all:\"levitation\" AND all:\"flux pinning\"",
+          "all:\"MOSFET\" AND (all:\"drift-diffusion\" OR all:\"thermal runaway\" OR all:\"tunneling\")"
+        ],
+        "openalex": [
+          "moving least squares material point method MLS-MPM GPU continuum fracture",
+          "YBCO high temperature superconductor Meissner levitation flux pinning finite element",
+          "silicon MOSFET p-n junction drift diffusion quantum tunneling photovoltaic cell"
+        ],
+        "europepmc": [
+          "\"superconductor\" AND \"levitation\" AND \"flux pinning\""
+        ],
+        "osti": [
+          "MOSFET drift diffusion quantum tunneling thermal breakdown semiconductor",
+          "high temperature superconductor Meissner effect magnetic levitation"
+        ],
+        "ntrs": [
+          "photovoltaic silicon solar cell quantum efficiency thermal degradation"
+        ]
+      }
+    }
+  ]
+}

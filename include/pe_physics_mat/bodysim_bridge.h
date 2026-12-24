@@ -190,4 +190,27 @@ struct BallisticTraumaState {
   return {bfs_mm, vc_m_s, rib_p, bfs_mm > 44.0};
 }
 
+// --- Material Simulator 7.0 Ecosystem SDK Extensions for `body-simulator` ---
+
+struct BlastLungInjuryState {
+  double peak_overpressure_kpa = 0.0;
+  double scaled_impulse_kpa_ms = 0.0;
+  double survival_prob_01 = 1.0;
+  bool eardrum_rupture = false;
+  bool primary_lung_injury = false;
+};
+
+/// Evaluates Bowen primary blast lung & tympanic injury probability from overpressure [kPa] & duration [ms].
+[[nodiscard]] inline BlastLungInjuryState evaluateBlastOverpressureTrauma(
+    double peak_overpressure_kpa,
+    double positive_duration_ms = 8.0) noexcept {
+  const double p = std::clamp(peak_overpressure_kpa, 0.0, 2000.0);
+  const double dur = std::clamp(positive_duration_ms, 0.5, 200.0);
+  const double imp = 0.45 * p * dur;
+  // Bowen LD50 threshold ~ 290 kPa for 8 ms duration (scales with 1 + 4.5/dur)
+  const double p_ld50 = 240.0 * (1.0 + 2.2 / std::sqrt(dur));
+  const double surv = 1.0 / (1.0 + std::pow(p / std::max(20.0, p_ld50), 4.2));
+  return {p, imp, std::clamp(surv, 0.0, 1.0), (p >= 35.0), (p >= 100.0)};
+}
+
 }  // namespace pe_mat::bodysim

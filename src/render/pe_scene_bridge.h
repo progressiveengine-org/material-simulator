@@ -6,11 +6,13 @@
 #include <vector>
 
 #include "physics/acoustics_modal_ndt_solver.h"
+#include "physics/adaptive_exact_compare_solver.h"
 #include "physics/adaptive_fem_v2_solver.h"
 #include "physics/alloy_designer_chem_v2_solver.h"
 #include "physics/arch_topo_seismic_solver.h"
 #include "physics/architecture_3d_solver.h"
 #include "physics/armor_range_3d_builder.h"
+#include "physics/asphalt_frost_convoy_3d_solver.h"
 #include "physics/assembly_contact_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/automotive_studio_solver.h"
@@ -23,6 +25,8 @@
 #include "physics/blast_euler_fsi_solver.h"
 #include "physics/bridge_mechanics_3d_solver.h"
 #include "physics/building_collapse_soil_solver.h"
+#include "physics/building_izba_collapse_3d_solver.h"
+#include "physics/cad_drop_fracture_3d_solver.h"
 #include "physics/cad_step_tet_mesher.h"
 #include "physics/cad_tet_mesher_bench.h"
 #include "physics/civil_asphalt_blast_solver.h"
@@ -35,8 +39,10 @@
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/crt_v2_devices_solver.h"
 #include "physics/devices_xray_crt3_solver.h"
+#include "physics/drivesim_map_editor_bridge.h"
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/em_devices_battery_bga_solver.h"
+#include "physics/em_laser_quantum_3d_solver.h"
 #include "physics/exact_job_replay_engine.h"
 #include "physics/fatigue_creep_corrosion_solver.h"
 #include "physics/fluid_3d_phase_solver.h"
@@ -44,6 +50,7 @@
 #include "physics/fsi_leidenfrost_flutter_solver.h"
 #include "physics/generative_design_vv2_solver.h"
 #include "physics/hpdc_solidification_solver.h"
+#include "physics/hydraulic_press_crash_3d_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/machining_joining_v3_solver.h"
@@ -67,7 +74,9 @@
 #include "physics/road_pavement_v3_solver.h"
 #include "physics/scene_builder_physics.h"
 #include "physics/shells_ropes_composites_solver.h"
+#include "physics/soft_fiber_rope_paper_3d_solver.h"
 #include "physics/soft_paper_textile_dem_solver.h"
+#include "physics/tank_xray_ballistics_3d_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/thermochem_cea_solver.h"
 #include "physics/unified_sandbox_sensors_solver.h"
@@ -840,6 +849,34 @@ void syncVirtualMaterialLabPEScene(GenericNodeBlockPeScene& pe_scene, const Virt
 
 [[nodiscard]] GenericNodeBlockPeScene buildInteractiveCrtV5PEScene(const InteractiveCrtV5Solver& sim);
 void syncInteractiveCrtV5PEScene(GenericNodeBlockPeScene& pe_scene, const InteractiveCrtV5Solver& sim);
+
+// --- Material Simulator 7.0 3D Scenes (Scenes 69..77 -> 78 total live PE 3D scenes!) ---
+[[nodiscard]] GenericNodeBlockPeScene buildCadDropFracturePEScene(const CadDropFracture3DSolver& sim);
+void syncCadDropFracturePEScene(GenericNodeBlockPeScene& pe_scene, const CadDropFracture3DSolver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildBuildingIzbaCollapsePEScene(const BuildingIzbaCollapse3DSolver& sim);
+void syncBuildingIzbaCollapsePEScene(GenericNodeBlockPeScene& pe_scene, const BuildingIzbaCollapse3DSolver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildHydraulicPressCrashPEScene(const HydraulicPressCrash3DSolver& sim);
+void syncHydraulicPressCrashPEScene(GenericNodeBlockPeScene& pe_scene, const HydraulicPressCrash3DSolver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildTankXrayBallisticsPEScene(const TankXrayBallistics3DSolver& sim);
+void syncTankXrayBallisticsPEScene(GenericNodeBlockPeScene& pe_scene, const TankXrayBallistics3DSolver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildAsphaltFrostConvoyPEScene(const AsphaltFrostConvoy3DSolver& sim);
+void syncAsphaltFrostConvoyPEScene(GenericNodeBlockPeScene& pe_scene, const AsphaltFrostConvoy3DSolver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildSoftFiberRopePaperPEScene(const SoftFiberRopePaper3DSolver& sim);
+void syncSoftFiberRopePaperPEScene(GenericNodeBlockPeScene& pe_scene, const SoftFiberRopePaper3DSolver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildEmLaserQuantumPEScene(const EmLaserQuantum3DSolver& sim);
+void syncEmLaserQuantumPEScene(GenericNodeBlockPeScene& pe_scene, const EmLaserQuantum3DSolver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildAdaptiveExactComparePEScene(const AdaptiveExactCompareSolver& sim);
+void syncAdaptiveExactComparePEScene(GenericNodeBlockPeScene& pe_scene, const AdaptiveExactCompareSolver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildDriveSimMapEditorPEScene(const DriveSimMapEditorBridge& sim);
+void syncDriveSimMapEditorPEScene(GenericNodeBlockPeScene& pe_scene, const DriveSimMapEditorBridge& sim);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

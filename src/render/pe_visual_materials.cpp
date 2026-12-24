@@ -154,6 +154,72 @@ fs::TexturePtr proceduralTimberGrainTexture() {
   return cached;
 }
 
+fs::TexturePtr proceduralAsphaltAggregateTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 128;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    for (int y = 0; y < kS; ++y) {
+      for (int x = 0; x < kS; ++x) {
+        const double stone = hash01(x / 3, y / 3, 0x714au);
+        const double fine = hash01(x, y, 0x9931u);
+        const double v = (stone > 0.84) ? (0.42 + 0.24 * fine) : (0.14 + 0.12 * stone + 0.06 * fine);
+        const std::size_t o = static_cast<std::size_t>((y * kS + x) * 4);
+        px[o + 0] = toU8(v);
+        px[o + 1] = toU8(v * 1.01);
+        px[o + 2] = toU8(v * 1.04);
+        px[o + 3] = 255;
+      }
+    }
+    return makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_asphalt_aggregate");
+  }();
+  return cached;
+}
+
+fs::TexturePtr proceduralCarbonFiberTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 128;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    for (int y = 0; y < kS; ++y) {
+      for (int x = 0; x < kS; ++x) {
+        // 2x2 twill carbon weave pattern
+        const int cell = ((x / 4) + (y / 4)) % 4;
+        const bool warp = (cell < 2);
+        const double sheen = warp ? (0.24 + 0.16 * std::sin((x % 4) * 0.785)) : (0.12 + 0.10 * std::sin((y % 4) * 0.785));
+        const std::size_t o = static_cast<std::size_t>((y * kS + x) * 4);
+        px[o + 0] = toU8(sheen * 0.96);
+        px[o + 1] = toU8(sheen);
+        px[o + 2] = toU8(sheen * 1.08);
+        px[o + 3] = 255;
+      }
+    }
+    return makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_carbon_fiber_twill");
+  }();
+  return cached;
+}
+
+fs::TexturePtr proceduralMilledMetalTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 128;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    for (int y = 0; y < kS; ++y) {
+      for (int x = 0; x < kS; ++x) {
+        // Concentric CNC face-mill scallop arc marks
+        const double dx = static_cast<double>(x - 64);
+        const double dy = static_cast<double>(y - 64);
+        const double r = std::hypot(dx, dy);
+        const double arc = 0.85 + 0.11 * std::sin(r * 1.15) + 0.04 * hash01(x, y, 0x3a21u);
+        const std::size_t o = static_cast<std::size_t>((y * kS + x) * 4);
+        px[o + 0] = toU8(arc * 0.96);
+        px[o + 1] = toU8(arc * 0.98);
+        px[o + 2] = toU8(arc);
+        px[o + 3] = 255;
+      }
+    }
+    return makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_cnc_milled_metal");
+  }();
+  return cached;
+}
+
 fs::TexturePtr proceduralLabFloorTexture() {
   static fs::TexturePtr cached = []() {
     constexpr int kS = 128;
@@ -973,6 +1039,40 @@ vec3 ironbowPalette(float t) {
 }
 
 void main() {
+  if (uOpticsMode > 7.5) {
+    // Mode 11: Realtime-vs-Exact Convergence Error Heatmap (Deep Indigo -> Teal -> Yellow -> Crimson Error Contours)
+    vec3 c0 = texture(tScene, vUv).rgb;
+    vec2 dx = vec2(uTexelSize.x * 1.1, 0.0);
+    vec2 dy = vec2(0.0, uTexelSize.y * 1.1);
+    float grad = length(texture(tScene, vUv + dx).rgb - texture(tScene, vUv - dx).rgb)
+               + length(texture(tScene, vUv + dy).rgb - texture(tScene, vUv - dy).rgb);
+    float errSignal = clamp(max(c0.r - c0.g * 0.35, 0.0) * 1.15 + grad * 0.95, 0.0, 1.0);
+    vec3 e0 = vec3(0.05, 0.08, 0.24);
+    vec3 e1 = vec3(0.06, 0.62, 0.68);
+    vec3 e2 = vec3(0.96, 0.84, 0.18);
+    vec3 e3 = vec3(0.95, 0.16, 0.18);
+    vec3 col = (errSignal < 0.33) ? mix(e0, e1, errSignal * 3.0)
+             : (errSignal < 0.66) ? mix(e1, e2, (errSignal - 0.33) * 3.0)
+             : mix(e2, e3, (errSignal - 0.66) * 3.0);
+    float contour = smoothstep(0.86, 0.96, abs(sin(errSignal * 31.4159)));
+    col = mix(col, vec3(1.0), contour * 0.32);
+    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    return;
+  }
+  if (uOpticsMode > 6.5) {
+    // Mode 10: Tactical Armor & Structure X-Ray Cutaway + Internal Module Lethality Highlight
+    vec3 c0 = texture(tScene, vUv).rgb;
+    vec3 bl = texture(tBloomB, vUv).rgb;
+    vec2 dx = vec2(uTexelSize.x * 0.85, 0.0);
+    vec2 dy = vec2(0.0, uTexelSize.y * 0.85);
+    float edge = length(texture(tScene, vUv + dx).rgb - texture(tScene, vUv - dx).rgb)
+               + length(texture(tScene, vUv + dy).rgb - texture(tScene, vUv - dy).rgb);
+    float hot = clamp((c0.r - c0.b * 0.45) * 1.85 + dot(bl, vec3(0.7, 0.3, 0.1)), 0.0, 1.0);
+    vec3 shell = vec3(0.03, 0.09, 0.18) + vec3(0.14, 0.68, 0.95) * clamp(edge * 2.4, 0.0, 1.0);
+    vec3 lethal = mix(vec3(1.0, 0.55, 0.08), vec3(1.0, 0.12, 0.18), hot) * hot * 1.45;
+    gl_FragColor = vec4(clamp(shell + lethal, 0.0, 1.0), 1.0);
+    return;
+  }
   if (uOpticsMode > 5.5) {
     // Volumetric Incandescent Fracture & Planck Blackbody Shader (600-2500 K glow + glowing crack rims)
     vec3 c0 = texture(tScene, vUv).rgb;
@@ -1207,7 +1307,7 @@ void PePostProcessPipeline::render(
   if (settings.debug_mode == 0 && settings.gi_ultra_enabled) {
     renderer.lighting.tier = fs::LightingTier::Ultra;
     renderer.lighting.giStrength = 0.85f;
-    renderer.lighting.aoStrength = 0.78f;
+    renderer.lighting.aoStrength = static_cast<float>(std::clamp(settings.ao_strength, 0.0, 1.5));
     renderer.lighting.contactShadows = 0.65f;
     renderer.lighting.bloomStrength = settings.bloom_enabled ? static_cast<float>(settings.bloom_strength) : 0.0f;
     renderer.lighting.shadowSoftness = 1.0f;
@@ -1249,6 +1349,8 @@ void PePostProcessPipeline::render(
   else if (settings.debug_mode == 7) optics = 4.0;
   else if (settings.debug_mode == 8) optics = 5.0;
   else if (settings.debug_mode == 9) optics = 6.0;
+  else if (settings.debug_mode == 10) optics = 7.0;
+  else if (settings.debug_mode == 11) optics = 8.0;
   u_optics_mode_->value = optics;
 
   renderer.renderFullscreen(bright_h_mat_, bloom_a_);

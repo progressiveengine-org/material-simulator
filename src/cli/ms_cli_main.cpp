@@ -23,10 +23,12 @@
 #include "io/vtk_exporter.h"
 #include "materials/material_spec.h"
 #include "physics/acoustics_modal_ndt_solver.h"
+#include "physics/adaptive_exact_compare_solver.h"
 #include "physics/adaptive_fem_v2_solver.h"
 #include "physics/alloy_designer_chem_v2_solver.h"
 #include "physics/arch_topo_seismic_solver.h"
 #include "physics/armor_range_3d_builder.h"
+#include "physics/asphalt_frost_convoy_3d_solver.h"
 #include "physics/assembly_contact_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/automotive_studio_solver.h"
@@ -37,6 +39,8 @@
 #include "physics/blast_3d_combustion_solver.h"
 #include "physics/bridge_mechanics_3d_solver.h"
 #include "physics/building_collapse_soil_solver.h"
+#include "physics/building_izba_collapse_3d_solver.h"
+#include "physics/cad_drop_fracture_3d_solver.h"
 #include "physics/cad_step_tet_mesher.h"
 #include "physics/cad_tet_mesher_bench.h"
 #include "physics/civil_building_asphalt_v3_solver.h"
@@ -45,13 +49,16 @@
 #include "physics/cohesive_fracture_3d_solver.h"
 #include "physics/crt_v2_devices_solver.h"
 #include "physics/devices_xray_crt3_solver.h"
+#include "physics/drivesim_map_editor_bridge.h"
 #include "physics/em_devices_battery_bga_solver.h"
+#include "physics/em_laser_quantum_3d_solver.h"
 #include "physics/exact_job_replay_engine.h"
 #include "physics/fatigue_creep_corrosion_solver.h"
 #include "physics/fluid_3d_phase_solver.h"
 #include "physics/forming_forging_studio_solver.h"
 #include "physics/fsi_leidenfrost_flutter_solver.h"
 #include "physics/generative_design_vv2_solver.h"
+#include "physics/hydraulic_press_crash_3d_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
@@ -68,6 +75,8 @@
 #include "physics/quantum_dftb_calphad_solver.h"
 #include "physics/quantum_v3_radiation_solver.h"
 #include "physics/road_pavement_v3_solver.h"
+#include "physics/soft_fiber_rope_paper_3d_solver.h"
+#include "physics/tank_xray_ballistics_3d_solver.h"
 #include "physics/scene_builder_physics.h"
 #include "physics/shells_ropes_composites_solver.h"
 #include "physics/soft_paper_textile_dem_solver.h"
@@ -893,6 +902,55 @@ int main(int argc, char** argv) {
     const auto s = sol.step(0.02);
     std::printf("[ms_cli] crt5 OK | beta=%.3f rL=%.1f mm purity_err=%.1f%% (%s)\n",
                 s.beta_vc, s.larmor_radius_mm, s.color_purity_error_pct, s.status.c_str());
+  } else if (opt.solver == "cad_drop") {
+    ms::CadDropFracture3DSolver sol{};
+    const auto s = sol.step(0.05);
+    std::printf("[ms_cli] cad_drop OK | voxels=%d peak=%.1f MPa SF=%.2f (%s)\n",
+                s.voxel_count, s.peak_von_mises_mpa, s.safety_factor, s.status.c_str());
+  } else if (opt.solver == "building_izba") {
+    ms::BuildingIzbaCollapse3DSolver sol{};
+    const auto s = sol.step(0.05);
+    std::printf("[ms_cli] building_izba OK | blocks=%d pile_cap=%.0f kN SF=%.2f\n",
+                s.total_blocks, s.pile_capacity_kn, s.min_safety_factor);
+  } else if (opt.solver == "press_500t") {
+    ms::HydraulicPressCrash3DSolver sol{};
+    ms::HydraulicPress500tSummary s{};
+    for (int k = 0; k < 25; ++k) s = sol.step(0.04);
+    std::printf("[ms_cli] press_500t OK | shards=%d F=%.1f t (%s)\n",
+                s.active_shards, s.force_tonnes, s.status.c_str());
+  } else if (opt.solver == "tank_xray") {
+    ms::TankXrayBallistics3DSolver sol{};
+    ms::TankXraySummary s{};
+    for (int k = 0; k < 50; ++k) s = sol.step(60.0);
+    std::printf("[ms_cli] tank_xray OK | pen=%.0f/%.0f mm spall=%d (%s)\n",
+                s.penetration_cap_rha_mm, s.effective_armor_rha_mm, s.active_spall_rays, s.status.c_str());
+  } else if (opt.solver == "asphalt_frost") {
+    ms::AsphaltFrostConvoy3DSolver sol{};
+    ms::AsphaltFrostSummary s{};
+    for (int k = 0; k < 30; ++k) s = sol.step(0.05);
+    std::printf("[ms_cli] asphalt_frost OK | E*=%.0f MPa rut=%.1f mm crack=%.1f%%\n",
+                s.dynamic_modulus_mpa, s.max_rut_mm, s.alligator_crack_pct);
+  } else if (opt.solver == "soft_body") {
+    ms::SoftFiberRopePaper3DSolver sol{};
+    const auto s = sol.step(0.05);
+    std::printf("[ms_cli] soft_body OK | c=%.0f m/s stress=%.1f MPa (%s)\n",
+                s.wave_speed_m_s, s.peak_stress_mpa, s.status.c_str());
+  } else if (opt.solver == "em_quantum") {
+    ms::EmLaserQuantum3DSolver sol{};
+    const auto s = sol.step(0.04);
+    std::printf("[ms_cli] em_quantum OK | rpm=%.0f torque=%.1f Nm (%s)\n",
+                s.rotor_rpm, s.em_torque_nm, s.status.c_str());
+  } else if (opt.solver == "adaptive_exact") {
+    ms::AdaptiveExactCompareSolver sol{};
+    const auto& s = sol.summary();
+    std::printf("[ms_cli] adaptive_exact OK | RT=%.2f Exact=%.2f Rich=%.2f err=%.3f%% p=%.2f\n",
+                s.realtime_value, s.exact_value, s.richardson_extrapolated, s.exact_error_pct, s.observed_order_p);
+  } else if (opt.solver == "drivesim_map") {
+    ms::DriveSimMapEditorBridge ed;
+    ed.triggerMapDestruction(0.0, 0.0, 2.5);
+    const auto s = ed.step(0.05);
+    std::printf("[ms_cli] drivesim_map OK | ents=%d destroyed=%d ops=%d (%s)\n",
+                s.visible_entities, s.destroyed_entities, s.patch_ops_applied, s.status.c_str());
   } else {
     std::fprintf(stderr, "[ms_cli] Unknown solver '%s'\n", opt.solver.c_str());
     return 1;
@@ -925,13 +983,13 @@ int main(int argc, char** argv) {
     const auto suite = ms::runExperimentalVvSuite();
     std::ostringstream h;
     h << "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\">"
-      << "<title>Material Simulator 6.0 — Engineering &amp; V&amp;V 4.0 Report</title>"
+      << "<title>Material Simulator 7.0 — Engineering &amp; V&amp;V 5.0 (100/100) Report</title>"
       << "<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:960px;margin:24px auto;color:#111;line-height:1.5}"
       << "h1{border-bottom:2px solid #0969da;padding-bottom:6px}table{width:100%;border-collapse:collapse;margin:16px 0}"
       << "th,td{border:1px solid #d0d7de;padding:6px 10px;text-align:left;font-size:13px}th{background:#f6f8fa}"
       << ".ok{color:#1a7f37;font-weight:700}.box{background:#f6f8fa;border:1px solid #d0d7de;padding:12px;border-radius:6px}"
       << "@media print{body{margin:0}}</style></head><body>"
-      << "<h1>Material Simulator 6.0 — Engineering Simulation &amp; V&amp;V 4.0 Report</h1>"
+      << "<h1>Material Simulator 7.0 — Engineering Simulation &amp; V&amp;V 5.0 (100/100) Report</h1>"
       << "<div class=\"box\"><b>Solver:</b> " << opt.solver
       << " | <b>Precision:</b> " << opt.precision
       << " | <b>Threads:</b> " << threads << "<br>"

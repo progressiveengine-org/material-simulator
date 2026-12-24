@@ -88,6 +88,15 @@ jobs:
           ./build/ms_cli --solver armor_range --preset 120du
           ./build/ms_cli --solver virtual_lab --preset charpy
           ./build/ms_cli --solver crt5 --preset smpte
+          ./build/ms_cli --solver cad_drop
+          ./build/ms_cli --solver building_izba
+          ./build/ms_cli --solver press_500t
+          ./build/ms_cli --solver tank_xray
+          ./build/ms_cli --solver asphalt_frost
+          ./build/ms_cli --solver soft_body
+          ./build/ms_cli --solver em_quantum
+          ./build/ms_cli --solver adaptive_exact
+          ./build/ms_cli --solver drivesim_map
           test -s /tmp/cad_step_ci.vtu
           grep -q "UnstructuredGrid" /tmp/cad_step_ci.vtu
           test -s /tmp/blast3d_ci.vtk
@@ -109,9 +118,10 @@ jobs:
           grep -q "VV-50" /tmp/vv_report_ci.md
           grep -q "VV-53" /tmp/vv_report_ci.md
           grep -q "VV-75" /tmp/vv_report_ci.md
+          grep -q "VV-100" /tmp/vv_report_ci.md
           grep -q "solid ms_simp_topology_3d" /tmp/simp_topo_ci.stl
-          grep -q "Material Simulator 6.0" /tmp/report_3_0_ci.html
-          echo "Native ms_cli 6.0 benchmark, target-error, STL/HTML/VTK/VTU/PVD/CSV export, 75 V&V 4.0 report, and checkpoint resume PASSED."
+          grep -q "Material Simulator 7.0" /tmp/report_3_0_ci.html
+          echo "Native ms_cli 7.0 benchmark, target-error, STL/HTML/VTK/VTU/PVD/CSV export, 100 V&V 5.0 report, and checkpoint resume PASSED."
 
   web-wasm:
     name: Web Lab audit & Emscripten WebAssembly build
@@ -134,7 +144,8 @@ jobs:
           js = open("web/app.js", encoding="utf-8").read()
           locales = {c: json.load(open(f"l10n/ui/{c}.json", encoding="utf-8")) for c in ("en", "ru", "de", "zh", "es")}
           mdb = json.load(open("web/data/materials_index.json", encoding="utf-8"))
-          assert mdb["total"] >= 100000 and len(mdb["rows"]) == mdb["total"], "Bad web materials index"
+          row_count = len(mdb["packed"]) if "packed" in mdb else len(mdb.get("rows", []))
+          assert mdb["total"] >= 250000 and row_count == mdb["total"], f"Bad web materials index: {mdb['total']} vs {row_count}"
           html_ids = set(re.findall(r'id="([^"]+)"', html))
           js_ids = set(re.findall(r'getElementById\("([^"]+)"\)', js))
           missing_ids = js_ids - html_ids
@@ -144,8 +155,8 @@ jobs:
               assert not (keys - set(data)), f"Missing {code.upper()} keys: {keys - set(data)}"
               assert set(data.keys()) == set(locales["en"].keys()), f"Key parity mismatch in {code}"
           tabs = re.findall(r'data-tab="([^"]+)"', html)
-          assert len(tabs) == 33, f"Expected 33 tabs, got {len(tabs)}"
-          print(f"Web Lab 6.0 audit passed: {len(tabs)} tabs, {len(js_ids)} DOM refs, {len(keys)} keys x 5 locales, {mdb['total']} indexed materials")
+          assert len(tabs) == 38, f"Expected 38 tabs, got {len(tabs)}"
+          print(f"Web Lab 7.0 audit passed: {len(tabs)} tabs, {len(js_ids)} DOM refs, {len(keys)} keys x 5 locales, {mdb['total']} indexed materials")
           PY
 
       - name: Setup Emscripten SDK
@@ -156,7 +167,7 @@ jobs:
       - name: Build C++26 Physics Core to WebAssembly (.wasm)
         run: |
           mkdir -p build-wasm
-          em++ -O2 -std=c++23 -Wall -Wextra -Wno-unused-parameter \
+          em++ -O2 -msimd128 -std=c++23 -Wall -Wextra -Wno-unused-parameter \
             -DMS_HAS_PROGRESSIVE_ENGINE=0 \
             -Isrc -Iinclude \
             src/io/vtk_exporter.cpp \
@@ -236,6 +247,15 @@ jobs:
             src/physics/armor_range_3d_builder.cpp \
             src/physics/virtual_material_lab_solver.cpp \
             src/physics/interactive_crt_v5_solver.cpp \
+            src/physics/cad_drop_fracture_3d_solver.cpp \
+            src/physics/building_izba_collapse_3d_solver.cpp \
+            src/physics/hydraulic_press_crash_3d_solver.cpp \
+            src/physics/tank_xray_ballistics_3d_solver.cpp \
+            src/physics/asphalt_frost_convoy_3d_solver.cpp \
+            src/physics/soft_fiber_rope_paper_3d_solver.cpp \
+            src/physics/em_laser_quantum_3d_solver.cpp \
+            src/physics/adaptive_exact_compare_solver.cpp \
+            src/physics/drivesim_map_editor_bridge.cpp \
             src/physics/vv_benchmark_suite.cpp \
             src/render/marching_cubes_3d.cpp \
             src/wasm/ms_wasm_api.cpp \
@@ -476,7 +496,23 @@ jobs:
             const sdkBs = mod.ccall("ms_sdk_bodysim_eval", "number", ["number", "number", "number", "number"], [1.25, 100.0, 3200.0, 28.0]);
             if (!(brMp > 25000 && brCJs.includes("msbridge-6.0") && ptRoot > 200 && ptLew > 300 && cncvFc > 100 && Math.abs(cncPhi - 33.0) < 0.1)) throw new Error("Bad 6.0 Bridges/Powertrain/CNC bridges");
             if (!(armPen > 10 && armLo > 400 && vlabHv > 150 && vlabJs.includes("ms-calibrated-material-6.0") && crtPur > 15 && crtRl > 45 && sdkDs > 1000 && sdkBs > 50 && vvJson.includes("VV-75"))) throw new Error("Bad 6.0 Armor/VLab/CRT5/SDK/VV75 bridges");
-            console.log("WASM smoke verification PASSED (110/110 C++26 physics bridges active, 75/75 V&V 4.0)");
+            const cadVm7 = mod.ccall("ms_cad_drop_eval", "number", ["string", "string", "number"], ["bracket", "AISI 4340 Steel", 260.0]);
+            const cadTri7 = mod.ccall("ms_cad_drop_load_stl", "number", ["string", "string"], ["solid s\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid s\n", "ci.stl"]);
+            const bldCap7 = mod.ccall("ms_building_izba_eval", "number", ["string", "string", "number", "number", "number"], ["izba", "sand", 3, 6, 0.2]);
+            const ec7Pile = mod.ccall("ms_building_ec7_pile_kn", "number", ["string", "number", "number"], ["sand", 0.4, 10.0]);
+            const prsSh7 = mod.ccall("ms_press_500t_eval", "number", ["string", "number", "number"], ["glass", 500.0, 25.0]);
+            const tnkPen7 = mod.ccall("ms_tank_xray_eval", "number", ["string", "string", "number", "number"], ["du", "lfp", 1200.0, 0]);
+            const tnkRi7 = mod.ccall("ms_tank_recht_ipson_vel", "number", ["number", "number"], [1600.0, 1100.0]);
+            const aspE7 = mod.ccall("ms_asphalt_frost_eval", "number", ["string", "number", "number"], ["240t", 42.0, 25]);
+            const sftC7 = mod.ccall("ms_soft_body_eval", "number", ["string", "number", "number"], ["kevlar", 120.0, 15.0]);
+            const dev7Gap = mod.ccall("ms_em_quantum_eval", "number", ["string", "number", "number"], ["ybco", 77.0, 220.0]);
+            const ex7Val = mod.ccall("ms_adaptive_exact_eval", "number", ["string", "number"], ["le1", 0.5]);
+            const ex7Md = mod.ccall("ms_adaptive_exact_report_md", "string", ["string"], ["le1"]);
+            const map7Cnt = mod.ccall("ms_drivesim_map_eval", "number", ["number"], [1]);
+            const map7Js = mod.ccall("ms_drivesim_map_fspatch_json", "string", [], []);
+            if (!(cadVm7 > 50 && cadTri7 === 1 && bldCap7 > 500 && ec7Pile > 1000 && prsSh7 === 96 && tnkPen7 > 500 && tnkRi7 > 900)) throw new Error("Bad 7.0 CAD/Building/Press/Tank bridges");
+            if (!(aspE7 > 200 && sftC7 > 7000 && dev7Gap > 5 && Math.abs(ex7Val - 92.7) < 0.5 && ex7Md.includes("Richardson") && map7Cnt > 10 && map7Js.includes("fspatch.v1") && vvJson.includes("VV-100"))) throw new Error("Bad 7.0 Asphalt/Soft/Quantum/Exact/Map/VV100 bridges");
+            console.log("WASM SIMD128 smoke verification PASSED (124/124 C++26 physics bridges active, 100/100 V&V 5.0)");
           })();
           JS
 

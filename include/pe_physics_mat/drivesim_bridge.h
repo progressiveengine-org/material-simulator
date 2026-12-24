@@ -228,4 +228,34 @@ struct GearboxToothFailureState {
   return {hertz, lewis, film_um, sf, (lewis > 740.0), (film_um < 0.25)};
 }
 
+// --- Material Simulator 7.0 Ecosystem SDK Extensions for `driving-simulator.cpp` ---
+
+struct ConvoyPavementDamageState {
+  double cumulative_rut_mm = 0.0;
+  double alligator_crack_01 = 0.0;
+  double effective_e_mpa = 2500.0;
+  bool pothole_formed = false;
+};
+
+/// Evaluates heavy convoy multi-pass viscoplastic rutting & frost-thaw alligator cracking.
+[[nodiscard]] inline ConvoyPavementDamageState evaluateHeavyConvoyRoadDamage(
+    double axle_load_kn,
+    double pavement_temp_c,
+    int freeze_thaw_cycles,
+    double water_saturation_01,
+    int wheel_passes = 500) noexcept {
+  const double load = std::clamp(axle_load_kn, 10.0, 400.0);
+  const double tc = std::clamp(pavement_temp_c, -30.0, 65.0);
+  const double sat = std::clamp(water_saturation_01, 0.0, 1.0);
+  const int cyc = std::clamp(freeze_thaw_cycles, 0, 120);
+  const auto pass = evaluateAsphaltPass(load, tc, 15.0);
+  const double thaw = (tc > 0.0 && cyc > 0)
+      ? std::max(0.42, 1.0 - 0.45 * sat * std::min(1.0, static_cast<double>(cyc) / 30.0))
+      : 1.0;
+  const double e_eff = pass.dynamic_modulus_mpa * thaw;
+  const double rut_mm = std::min(150.0, (pass.rut_increment_um * 1.0e-3) * std::max(1, wheel_passes) / thaw);
+  const double dmg = std::clamp(pass.fatigue_damage_inc * std::max(1, wheel_passes) * 850.0 / thaw + cyc * 0.004 * sat, 0.0, 1.0);
+  return {rut_mm, dmg, e_eff, (dmg >= 0.85 || rut_mm >= 45.0)};
+}
+
 }  // namespace pe_mat::drivesim

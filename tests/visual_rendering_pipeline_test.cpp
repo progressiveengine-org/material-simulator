@@ -397,6 +397,50 @@ int main() {
   auto crt5_pe = ms::buildInteractiveCrtV5PEScene(crt5_sim);
   runAndVerify(*crt5_pe.scene, *crt5_pe.camera, "InteractiveCrt5_68_GI");
 
+  // Material Simulator 7.0 Scenes 69..77 (78 Total Live PE 3D Scenes!)
+  ms::CadDropFracture3DSolver cad7_sim(ms::CadDropConfig{});
+  (void)cad7_sim.step(0.05);
+  auto cad7_pe = ms::buildCadDropFracturePEScene(cad7_sim);
+  runAndVerify(*cad7_pe.scene, *cad7_pe.camera, "CadDropFracture_69_GI");
+
+  ms::BuildingIzbaCollapse3DSolver bld7_sim(ms::BuildingIzbaConfig{});
+  (void)bld7_sim.step(0.05);
+  auto bld7_pe = ms::buildBuildingIzbaCollapsePEScene(bld7_sim);
+  runAndVerify(*bld7_pe.scene, *bld7_pe.camera, "BuildingIzbaCollapse_70_GI");
+
+  ms::HydraulicPressCrash3DSolver prs7_sim(ms::HydraulicPress500tConfig{});
+  (void)prs7_sim.step(0.05);
+  auto prs7_pe = ms::buildHydraulicPressCrashPEScene(prs7_sim);
+  runAndVerify(*prs7_pe.scene, *prs7_pe.camera, "HydraulicPress500t_71_GI");
+
+  ms::TankXrayBallistics3DSolver tnk7_sim(ms::TankXrayConfig{});
+  (void)tnk7_sim.step(80.0);
+  auto tnk7_pe = ms::buildTankXrayBallisticsPEScene(tnk7_sim);
+  runAndVerify(*tnk7_pe.scene, *tnk7_pe.camera, "TankXrayBallistics_72_GI");
+
+  ms::AsphaltFrostConvoy3DSolver asp7_sim(ms::AsphaltFrostConfig{});
+  (void)asp7_sim.step(0.05);
+  auto asp7_pe = ms::buildAsphaltFrostConvoyPEScene(asp7_sim);
+  runAndVerify(*asp7_pe.scene, *asp7_pe.camera, "AsphaltFrostConvoy_73_GI");
+
+  ms::SoftFiberRopePaper3DSolver sft7_sim(ms::SoftBodyConfig{});
+  (void)sft7_sim.step(0.05);
+  auto sft7_pe = ms::buildSoftFiberRopePaperPEScene(sft7_sim);
+  runAndVerify(*sft7_pe.scene, *sft7_pe.camera, "SoftFiberRopePaper_74_GI");
+
+  ms::EmLaserQuantum3DSolver dev7_sim(ms::EmLaserQuantumConfig{});
+  (void)dev7_sim.step(0.05);
+  auto dev7_pe = ms::buildEmLaserQuantumPEScene(dev7_sim);
+  runAndVerify(*dev7_pe.scene, *dev7_pe.camera, "EmLaserQuantum_75_GI");
+
+  ms::AdaptiveExactCompareSolver ex7_sim(ms::AdaptiveExactConfig{});
+  auto ex7_pe = ms::buildAdaptiveExactComparePEScene(ex7_sim);
+  runAndVerify(*ex7_pe.scene, *ex7_pe.camera, "AdaptiveExactCompare_76_GI");
+
+  ms::DriveSimMapEditorBridge map7_sim;
+  auto map7_pe = ms::buildDriveSimMapEditorPEScene(map7_sim);
+  runAndVerify(*map7_pe.scene, *map7_pe.camera, "DriveSimMapEditor_77_GI");
+
   // 3D CAD Clipping Plane Slicer along X=0
   vis.clip_axis = 1;
   vis.clip_pos = 0.0;
@@ -438,7 +482,13 @@ int main() {
   vis.debug_mode = 9;  // Volumetric Incandescent Fracture & Planck Blackbody Shader (600-2500K)
   runAndVerify(*armr_pe.scene, *armr_pe.camera, "Optics_VolumetricFrac_Mode9");
 
-  std::printf("ALL Progressive Engine Visuals v6 (69 Scenes + Bridges 2.0 + Volumetric Fracture Mode 9 + PE 0.2.0 GI) tests PASSED.\n");
+  vis.debug_mode = 10;  // Tactical Armor & Structure X-Ray Cutaway Lethality
+  runAndVerify(*tnk7_pe.scene, *tnk7_pe.camera, "Optics_TacticalXRay_Mode10");
+
+  vis.debug_mode = 11;  // Realtime-vs-Exact Convergence Error Heatmap
+  runAndVerify(*ex7_pe.scene, *ex7_pe.camera, "Optics_ExactErrorMap_Mode11");
+
+  std::printf("ALL Progressive Engine Visuals v7 (78 Scenes + Renderer 3.0 Modes 0..11 + 7 PBR Textures + PE 0.2.0 GI) tests PASSED.\n");
 #else
   std::printf("[SKIP] Built without Progressive Engine\n");
 #endif

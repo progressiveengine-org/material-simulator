@@ -17,10 +17,12 @@
 #include "materials/constitutive_models.h"
 #include "materials/material_spec.h"
 #include "physics/acoustics_modal_ndt_solver.h"
+#include "physics/adaptive_exact_compare_solver.h"
 #include "physics/alloy_designer_chem_v2_solver.h"
 #include "physics/arch_topo_seismic_solver.h"
 #include "physics/architecture_3d_solver.h"
 #include "physics/armor_range_3d_builder.h"
+#include "physics/asphalt_frost_convoy_3d_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/automotive_studio_solver.h"
 #include "physics/automotive_workshop_v2_solver.h"
@@ -30,6 +32,8 @@
 #include "physics/blast_3d_combustion_solver.h"
 #include "physics/blast_euler_fsi_solver.h"
 #include "physics/bridge_mechanics_3d_solver.h"
+#include "physics/building_izba_collapse_3d_solver.h"
+#include "physics/cad_drop_fracture_3d_solver.h"
 #include "physics/cad_tet_mesher_bench.h"
 #include "physics/civil_asphalt_blast_solver.h"
 #include "physics/civil_building_asphalt_v3_solver.h"
@@ -39,14 +43,17 @@
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/crt_v2_devices_solver.h"
 #include "physics/devices_xray_crt3_solver.h"
+#include "physics/drivesim_map_editor_bridge.h"
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/em_devices_battery_bga_solver.h"
+#include "physics/em_laser_quantum_3d_solver.h"
 #include "physics/fatigue_creep_corrosion_solver.h"
 #include "physics/fluid_3d_phase_solver.h"
 #include "physics/forming_forging_studio_solver.h"
 #include "physics/fsi_leidenfrost_flutter_solver.h"
 #include "physics/generative_design_vv2_solver.h"
 #include "physics/hpdc_solidification_solver.h"
+#include "physics/hydraulic_press_crash_3d_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
@@ -66,7 +73,9 @@
 #include "physics/quantum_v3_radiation_solver.h"
 #include "physics/scene_builder_physics.h"
 #include "physics/shells_ropes_composites_solver.h"
+#include "physics/soft_fiber_rope_paper_3d_solver.h"
 #include "physics/soft_paper_textile_dem_solver.h"
+#include "physics/tank_xray_ballistics_3d_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/unified_sandbox_sensors_solver.h"
 #include "physics/virtual_material_lab_solver.h"
@@ -585,6 +594,33 @@ struct Pe3DViewportApp {
 
   std::string crt5_pat = "smpte"; double crt5_kv = 25.0, crt5_mx = 0.0, crt5_my = 0.0, crt5_mt = 0.0;
   std::unique_ptr<ms::InteractiveCrtV5Solver> crt5_sim; ms::GenericNodeBlockPeScene crt5_pe{}; std::string last_crt5_json = "{}";
+
+  // --- Material Simulator 7.0 State (Scenes 69..77 -> 78 Total PE 3D Scenes!) ---
+  std::string cad7_preset = "bracket"; std::string cad7_mat = "AISI 4340 Steel"; double cad7_load = 220.0, cad7_temp = 25.0; int cad7_mode = 0;
+  std::unique_ptr<ms::CadDropFracture3DSolver> cad7_sim; ms::GenericNodeBlockPeScene cad7_pe{}; std::string last_cad7_json = "{}";
+
+  std::string bld7_sys = "izba"; std::string bld7_soil = "clay"; int bld7_stories = 3, bld7_piles = 6; double bld7_pile_len = 6.0, bld7_balc_mm = 180.0, bld7_snow = 4.0, bld7_pga = 0.0;
+  std::unique_ptr<ms::BuildingIzbaCollapse3DSolver> bld7_sim; ms::GenericNodeBlockPeScene bld7_pe{}; std::string last_bld7_json = "{}";
+
+  std::string prs7_spec = "glass"; double prs7_tonnes = 500.0, prs7_speed = 22.0; bool prs7_drop = false;
+  std::unique_ptr<ms::HydraulicPressCrash3DSolver> prs7_sim; ms::GenericNodeBlockPeScene prs7_pe{}; std::string last_prs7_json = "{}";
+
+  std::string tnk7_ammo = "du"; std::string tnk7_zone = "ufp"; double tnk7_range = 1500.0, tnk7_az = 15.0; bool tnk7_era = true;
+  std::unique_ptr<ms::TankXrayBallistics3DSolver> tnk7_sim; ms::GenericNodeBlockPeScene tnk7_pe{}; std::string last_tnk7_json = "{}";
+
+  std::string asp7_conv = "120t"; double asp7_temp = 42.0, asp7_water = 0.70, asp7_spd = 45.0; int asp7_cyc = 20; bool asp7_brake = false;
+  std::unique_ptr<ms::AsphaltFrostConvoy3DSolver> asp7_sim; ms::GenericNodeBlockPeScene asp7_pe{}; std::string last_asp7_json = "{}";
+
+  std::string sft7_scen = "kevlar"; double sft7_load = 120.0, sft7_moist = 20.0;
+  std::unique_ptr<ms::SoftFiberRopePaper3DSolver> sft7_sim; ms::GenericNodeBlockPeScene sft7_pe{}; std::string last_sft7_json = "{}";
+
+  std::string dev7_mode = "motor"; double dev7_drive = 400.0, dev7_load = 65.0; bool dev7_fault = false;
+  std::unique_ptr<ms::EmLaserQuantum3DSolver> dev7_sim; ms::GenericNodeBlockPeScene dev7_pe{}; std::string last_dev7_json = "{}";
+
+  std::string ex7_bench = "le1"; double ex7_tol = 0.5;
+  std::unique_ptr<ms::AdaptiveExactCompareSolver> ex7_sim; ms::GenericNodeBlockPeScene ex7_pe{}; std::string last_ex7_json = "{}";
+
+  std::unique_ptr<ms::DriveSimMapEditorBridge> map7_sim; ms::GenericNodeBlockPeScene map7_pe{}; std::string last_map7_json = "{}";
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -1366,6 +1402,67 @@ struct Pe3DViewportApp {
     crt5_sim = std::make_unique<ms::InteractiveCrtV5Solver>(c);
     crt5_pe = ms::buildInteractiveCrtV5PEScene(*crt5_sim);
   }
+  void rebuildCad7() {
+    ms::CadDropConfig c{};
+    c.preset = ms::parseCadPresetPart(cad7_preset);
+    c.material_name = cad7_mat; c.load_kn = cad7_load; c.ambient_temp_c = cad7_temp; c.load_mode = cad7_mode;
+    cad7_sim = std::make_unique<ms::CadDropFracture3DSolver>(c);
+    cad7_pe = ms::buildCadDropFracturePEScene(*cad7_sim);
+  }
+  void rebuildBld7() {
+    ms::BuildingIzbaConfig c{};
+    c.system = ms::parseBuildingSystemType(bld7_sys); c.soil = ms::parseSoilProfileType(bld7_soil);
+    c.stories = bld7_stories; c.pile_count = bld7_piles; c.pile_length_m = bld7_pile_len;
+    c.balcony_slab_mm = bld7_balc_mm; c.snow_live_kpa = bld7_snow; c.seismic_pga_g = bld7_pga;
+    bld7_sim = std::make_unique<ms::BuildingIzbaCollapse3DSolver>(c);
+    bld7_pe = ms::buildBuildingIzbaCollapsePEScene(*bld7_sim);
+  }
+  void rebuildPress7() {
+    ms::HydraulicPress500tConfig c{};
+    c.specimen = ms::parsePressSpecimenType(prs7_spec); c.max_force_tonnes = prs7_tonnes;
+    c.ram_speed_mm_s = prs7_speed; c.drop_hammer_mode = prs7_drop;
+    prs7_sim = std::make_unique<ms::HydraulicPressCrash3DSolver>(c);
+    prs7_pe = ms::buildHydraulicPressCrashPEScene(*prs7_sim);
+  }
+  void rebuildTank7() {
+    ms::TankXrayConfig c{};
+    c.ammo = ms::parseTankAmmoType(tnk7_ammo); c.target_zone = ms::parseTankHitZone(tnk7_zone);
+    c.range_m = tnk7_range; c.azimuth_deg = tnk7_az; c.era_enabled = tnk7_era;
+    tnk7_sim = std::make_unique<ms::TankXrayBallistics3DSolver>(c);
+    tnk7_pe = ms::buildTankXrayBallisticsPEScene(*tnk7_sim);
+  }
+  void rebuildAsphalt7() {
+    ms::AsphaltFrostConfig c{};
+    c.convoy = ms::parseHeavyConvoyType(asp7_conv); c.pavement_temp_c = asp7_temp;
+    c.water_table_01 = asp7_water; c.freeze_thaw_cycles = asp7_cyc;
+    c.emergency_braking = asp7_brake; c.speed_kmh = asp7_spd;
+    asp7_sim = std::make_unique<ms::AsphaltFrostConvoy3DSolver>(c);
+    asp7_pe = ms::buildAsphaltFrostConvoyPEScene(*asp7_sim);
+  }
+  void rebuildSoft7() {
+    ms::SoftBodyConfig c{};
+    c.scenario = ms::parseSoftBodyScenario(sft7_scen);
+    c.tension_or_impact = sft7_load; c.moisture_pct = sft7_moist;
+    sft7_sim = std::make_unique<ms::SoftFiberRopePaper3DSolver>(c);
+    sft7_pe = ms::buildSoftFiberRopePaperPEScene(*sft7_sim);
+  }
+  void rebuildDev7() {
+    ms::EmLaserQuantumConfig c{};
+    c.mode = ms::parseQuantumDeviceMode(dev7_mode);
+    c.drive_param = dev7_drive; c.load_or_field = dev7_load; c.fault_or_quench = dev7_fault;
+    dev7_sim = std::make_unique<ms::EmLaserQuantum3DSolver>(c);
+    dev7_pe = ms::buildEmLaserQuantumPEScene(*dev7_sim);
+  }
+  void rebuildExact7() {
+    ms::AdaptiveExactConfig c{};
+    c.bench = ms::parseExactBenchmarkCase(ex7_bench); c.target_error_pct = ex7_tol;
+    ex7_sim = std::make_unique<ms::AdaptiveExactCompareSolver>(c);
+    ex7_pe = ms::buildAdaptiveExactComparePEScene(*ex7_sim);
+  }
+  void rebuildMap7() {
+    map7_sim = std::make_unique<ms::DriveSimMapEditorBridge>();
+    map7_pe = ms::buildDriveSimMapEditorPEScene(*map7_sim);
+  }
 
   void rebuildMpmTaylor() {
     if (const auto* al = ms::findSeedMaterial("al_6061_t6")) {
@@ -1427,7 +1524,7 @@ struct Pe3DViewportApp {
   void stepAndRender(double dt_s) {
     if (!ready) return;
     const bool paused = (dt_s <= 0.0);
-    const double dt = paused ? 0.0 : std::clamp(dt_s, 0.001, 0.05);
+    const double dt = paused ? 0.0 : std::clamp(dt_s * std::clamp(visual.time_scale, 0.001, 4.0), 0.00005, 0.08);
     anim_time += dt;
 
     fs::Scene* sc = nullptr;
@@ -2194,12 +2291,100 @@ struct Pe3DViewportApp {
         }
         break;
       case 68:
-      default:
         if (!crt5_sim) rebuildCrtV5();
         if (crt5_sim && crt5_pe.scene) {
           if (!paused) { (void)crt5_sim->step(dt); ms::syncInteractiveCrtV5PEScene(crt5_pe, *crt5_sim); }
           sc = crt5_pe.scene.get(); cam = crt5_pe.camera.get();
           tx = 0.0; ty = 0.0; tz = 0.04; dist = 0.72;
+        }
+        break;
+      case 69:  // Track 1: Drag & Drop 3D CAD (STL/OBJ) Voxel Fracture
+        if (!cad7_sim) rebuildCad7();
+        if (cad7_sim && cad7_pe.scene) {
+          if (!paused) { (void)cad7_sim->step(dt); ms::syncCadDropFracturePEScene(cad7_pe, *cad7_sim); }
+          sc = cad7_pe.scene.get(); cam = cad7_pe.camera.get();
+          tx = 0.0; ty = 0.0; tz = 0.0; dist = 0.85;
+        }
+        break;
+      case 70:  // Track 2: Interactive 3D Building / Timber Izba / Balcony / Eurocode 7 Piles
+        if (!bld7_sim) rebuildBld7();
+        if (bld7_sim && bld7_pe.scene) {
+          if (!paused) { (void)bld7_sim->step(dt); ms::syncBuildingIzbaCollapsePEScene(bld7_pe, *bld7_sim); }
+          sc = bld7_pe.scene.get(); cam = bld7_pe.camera.get();
+          tx = 0.2; ty = 1.6; tz = 0.0; dist = 8.4;
+        }
+        break;
+      case 71:  // Track 3: Universal 500-Ton Hydraulic Press & Prince Rupert Glass Shatter
+        if (!prs7_sim) rebuildPress7();
+        if (prs7_sim && prs7_pe.scene) {
+          if (!paused) {
+            if (prs7_sim->summary().sim_time_s > 6.5) prs7_sim->reset();
+            (void)prs7_sim->step(dt);
+            ms::syncHydraulicPressCrashPEScene(prs7_pe, *prs7_sim);
+          }
+          sc = prs7_pe.scene.get(); cam = prs7_pe.camera.get();
+          tx = 0.0; ty = 0.16; tz = 0.0; dist = 0.84;
+        }
+        break;
+      case 72:  // Track 4: Full 3D Main Battle Tank X-Ray Ballistics & Internal Modules
+        if (!tnk7_sim) rebuildTank7();
+        if (tnk7_sim && tnk7_pe.scene) {
+          if (!paused) {
+            if (tnk7_sim->summary().sim_time_us > 4500.0) tnk7_sim->reset();
+            (void)tnk7_sim->step(dt * 1200.0);
+            ms::syncTankXrayBallisticsPEScene(tnk7_pe, *tnk7_sim);
+          }
+          sc = tnk7_pe.scene.get(); cam = tnk7_pe.camera.get();
+          if (visual.camera_mode == 1) {
+            // Bullet-Cam follows incoming APFSDS/ATGM dart!
+            tx = tnk7_sim->summary().proj_x; ty = tnk7_sim->summary().proj_y; tz = tnk7_sim->summary().proj_z; dist = 2.4;
+          } else {
+            tx = -0.2; ty = 0.85; tz = 0.0; dist = 5.4;
+          }
+        }
+        break;
+      case 73:  // Track 5: 3D Multi-Layer Asphalt Pavement, Frost-Thaw Heave & Heavy 240t Convoy
+        if (!asp7_sim) rebuildAsphalt7();
+        if (asp7_sim && asp7_pe.scene) {
+          if (!paused) { (void)asp7_sim->step(dt); ms::syncAsphaltFrostConvoyPEScene(asp7_pe, *asp7_sim); }
+          sc = asp7_pe.scene.get(); cam = asp7_pe.camera.get();
+          if (visual.camera_mode == 1) {
+            tx = asp7_sim->summary().vehicle_x_m; ty = 0.55; tz = 0.0; dist = 3.6;
+          } else {
+            tx = 0.0; ty = 0.35; tz = 0.0; dist = 6.2;
+          }
+        }
+        break;
+      case 74:  // Track 6: 3D XPBD Soft Bodies (Kevlar / Wire Rope / Paper / Rubber / 5-Material Contrast)
+        if (!sft7_sim) rebuildSoft7();
+        if (sft7_sim && sft7_pe.scene) {
+          if (!paused) { (void)sft7_sim->step(dt); ms::syncSoftFiberRopePaperPEScene(sft7_pe, *sft7_sim); }
+          sc = sft7_pe.scene.get(); cam = sft7_pe.camera.get();
+          tx = 0.0; ty = 0.0; tz = 0.0; dist = 1.75;
+        }
+        break;
+      case 75:  // Track 7: Working 3D EM Motor, Fiber Laser / BGA Solder, MOSFET & YBCO Superconductor
+        if (!dev7_sim) rebuildDev7();
+        if (dev7_sim && dev7_pe.scene) {
+          if (!paused) { (void)dev7_sim->step(dt); ms::syncEmLaserQuantumPEScene(dev7_pe, *dev7_sim); }
+          sc = dev7_pe.scene.get(); cam = dev7_pe.camera.get();
+          tx = 0.0; ty = 0.02; tz = 0.0; dist = 0.86;
+        }
+        break;
+      case 76:  // Track 9: True Realtime-vs-Exact h-Adaptive Convergence 3D Error Heatmap
+        if (!ex7_sim) rebuildExact7();
+        if (ex7_sim && ex7_pe.scene) {
+          sc = ex7_pe.scene.get(); cam = ex7_pe.camera.get();
+          tx = 0.0; ty = 0.05; tz = 0.0; dist = 1.05;
+        }
+        break;
+      case 77:  // Track 14: DriveSim `*.fspatch.json` 3D Map Editor & Live Material Destruction
+      default:
+        if (!map7_sim) rebuildMap7();
+        if (map7_sim && map7_pe.scene) {
+          if (!paused) { (void)map7_sim->step(dt); ms::syncDriveSimMapEditorPEScene(map7_pe, *map7_sim); }
+          sc = map7_pe.scene.get(); cam = map7_pe.camera.get();
+          tx = 0.0; ty = 0.35; tz = 0.0; dist = 6.6;
         }
         break;
     }
@@ -2239,7 +2424,11 @@ struct Pe3DViewportApp {
                           ? "Temper Oxide (n,k)"
                           : (visual.debug_mode == 9)
                               ? "Volumetric Fracture (600-2500K)"
-                              : (visual.debug_mode != 0)
+                              : (visual.debug_mode == 10)
+                                  ? "Tactical X-Ray Lethality"
+                                  : (visual.debug_mode == 11)
+                                      ? "RT-vs-Exact Error Map"
+                                      : (visual.debug_mode != 0)
                                   ? "Diagnostic"
                                   : (visual.gi_ultra_enabled ? "PE0.2 GI+FXAA" : (visual.bloom_enabled ? "HDR Bloom" : "Direct"));
       char sbuf[180];
@@ -2813,11 +3002,21 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  g_app.active_scene = std::clamp(scene_index, 0, 68);
+  g_app.active_scene = std::clamp(scene_index, 0, 77);
 }
 
 PE3D_EXPORT void pe3d_set_camera_mode(int mode) {
+  g_app.visual.camera_mode = std::clamp(mode, 0, 4);
   g_app.orbit.cam_mode = std::clamp(mode, 0, 3);
+}
+
+PE3D_EXPORT void pe3d_set_time_scale(double scale) {
+  g_app.visual.time_scale = std::clamp(scale, 0.001, 4.0);
+}
+
+PE3D_EXPORT void pe3d_set_bloom_ao(double bloom_strength, double ao_strength) {
+  g_app.visual.bloom_strength = std::clamp(bloom_strength, 0.0, 1.2);
+  g_app.visual.ao_strength = std::clamp(ao_strength, 0.0, 1.5);
 }
 
 PE3D_EXPORT void pe3d_pan(double dx, double dy) {
@@ -2848,7 +3047,7 @@ PE3D_EXPORT void pe3d_set_render_quality_v2(
   g_app.visual.theme = (studio_theme == 1)
       ? ms::PeStudioTheme::DaylightStudio
       : (studio_theme == 2 ? ms::PeStudioTheme::BlueprintCad : ms::PeStudioTheme::DarkroomLab);
-  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 9);
+  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 11);
   g_app.visual.exposure = std::clamp(exposure, 0.6, 2.0);
 }
 
@@ -3257,7 +3456,7 @@ PE3D_EXPORT void pe3d_set_render_quality(
   g_app.visual.theme = (studio_theme == 1)
       ? ms::PeStudioTheme::DaylightStudio
       : (studio_theme == 2 ? ms::PeStudioTheme::BlueprintCad : ms::PeStudioTheme::DarkroomLab);
-  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 9);
+  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 11);
   g_app.visual.exposure = std::clamp(exposure, 0.6, 2.0);
 }
 
@@ -4400,6 +4599,160 @@ PE3D_EXPORT void pe3d_exj_set_scrub(double phase_01) {
   g_app.exj_anim = std::clamp(phase_01, 0.0, 1.0);
   if (!g_app.exj_ready) g_app.rebuildExj();
   if (g_app.exj_pe.scene) ms::syncExactJobReplayPEScene(g_app.exj_pe, g_app.exj_res, g_app.exj_anim);
+}
+
+// --- Material Simulator 7.0 C-APIs (Scenes 69..77 -> 78 Live PE 3D Scenes!) ---
+PE3D_EXPORT void pe3d_set_cad7_params(const char* preset, const char* mat_name, double load_kn, double temp_c, int load_mode) {
+  if (preset && preset[0]) g_app.cad7_preset = preset;
+  if (mat_name && mat_name[0]) g_app.cad7_mat = mat_name;
+  g_app.cad7_load = load_kn; g_app.cad7_temp = temp_c; g_app.cad7_mode = load_mode;
+  if (g_app.ready) g_app.rebuildCad7();
+}
+PE3D_EXPORT int pe3d_cad7_load_stl_obj(const char* mesh_text, const char* file_name) {
+  if (!g_app.cad7_sim) g_app.rebuildCad7();
+  if (!g_app.cad7_sim || !mesh_text) return 0;
+  const bool ok = g_app.cad7_sim->loadStlOrObjText(mesh_text, file_name ? file_name : "uploaded.stl");
+  if (ok && g_app.cad7_pe.scene) ms::syncCadDropFracturePEScene(g_app.cad7_pe, *g_app.cad7_sim);
+  return ok ? g_app.cad7_sim->summary().parsed_triangles : 0;
+}
+PE3D_EXPORT void pe3d_cad7_impact(double vel_m_s) {
+  if (!g_app.cad7_sim) g_app.rebuildCad7();
+  if (g_app.cad7_sim) g_app.cad7_sim->applyImpactPulse(vel_m_s);
+}
+PE3D_EXPORT const char* pe3d_cad7_status_json() {
+  if (!g_app.cad7_sim) g_app.rebuildCad7();
+  g_app.last_cad7_json = g_app.cad7_sim ? g_app.cad7_sim->statusJson() : "{}";
+  return g_app.last_cad7_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_bld7_params(const char* sys, const char* soil, int stories, int piles, double pile_len, double balc_mm, double snow, double pga) {
+  const bool topo_changed = (sys && sys[0] && g_app.bld7_sys != sys) ||
+                            (soil && soil[0] && g_app.bld7_soil != soil) ||
+                            (stories != g_app.bld7_stories) || (piles != g_app.bld7_piles) ||
+                            (std::abs(pile_len - g_app.bld7_pile_len) > 0.1);
+  if (sys && sys[0]) g_app.bld7_sys = sys;
+  if (soil && soil[0]) g_app.bld7_soil = soil;
+  g_app.bld7_stories = stories; g_app.bld7_piles = piles; g_app.bld7_pile_len = pile_len;
+  g_app.bld7_balc_mm = balc_mm; g_app.bld7_snow = snow; g_app.bld7_pga = pga;
+  if (!g_app.ready) return;
+  if (!g_app.bld7_sim || topo_changed) g_app.rebuildBld7();
+  else g_app.bld7_sim->updateLiveLoading(snow, pga, balc_mm);
+}
+PE3D_EXPORT void pe3d_bld7_demolish() {
+  if (!g_app.bld7_sim) g_app.rebuildBld7();
+  if (g_app.bld7_sim) g_app.bld7_sim->triggerColumnDemolition();
+}
+PE3D_EXPORT void pe3d_bld7_reset() {
+  if (g_app.ready) g_app.rebuildBld7();
+}
+PE3D_EXPORT const char* pe3d_bld7_status_json() {
+  if (!g_app.bld7_sim) g_app.rebuildBld7();
+  g_app.last_bld7_json = g_app.bld7_sim ? g_app.bld7_sim->statusJson() : "{}";
+  return g_app.last_bld7_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_press7_params(const char* spec, double max_t, double speed_mm_s, int drop_mode) {
+  if (spec && spec[0]) g_app.prs7_spec = spec;
+  g_app.prs7_tonnes = max_t; g_app.prs7_speed = speed_mm_s; g_app.prs7_drop = (drop_mode != 0);
+  if (g_app.ready) g_app.rebuildPress7();
+}
+PE3D_EXPORT const char* pe3d_press7_status_json() {
+  if (!g_app.prs7_sim) g_app.rebuildPress7();
+  g_app.last_prs7_json = g_app.prs7_sim ? g_app.prs7_sim->statusJson() : "{}";
+  return g_app.last_prs7_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_tank7_params(const char* ammo, const char* zone, double range_m, double az_deg, int era_on) {
+  if (ammo && ammo[0]) g_app.tnk7_ammo = ammo;
+  if (zone && zone[0]) g_app.tnk7_zone = zone;
+  g_app.tnk7_range = range_m; g_app.tnk7_az = az_deg; g_app.tnk7_era = (era_on != 0);
+  if (g_app.ready) g_app.rebuildTank7();
+}
+PE3D_EXPORT const char* pe3d_tank7_status_json() {
+  if (!g_app.tnk7_sim) g_app.rebuildTank7();
+  g_app.last_tnk7_json = g_app.tnk7_sim ? g_app.tnk7_sim->statusJson() : "{}";
+  return g_app.last_tnk7_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_asphalt7_params(const char* convoy, double temp_c, double water_01, int cycles, int brake_on, double speed_kmh) {
+  const bool rebuild = (convoy && convoy[0] && g_app.asp7_conv != convoy) ||
+                       (std::abs(water_01 - g_app.asp7_water) > 0.05) || (cycles != g_app.asp7_cyc);
+  if (convoy && convoy[0]) g_app.asp7_conv = convoy;
+  g_app.asp7_temp = temp_c; g_app.asp7_water = water_01; g_app.asp7_cyc = cycles;
+  g_app.asp7_brake = (brake_on != 0); g_app.asp7_spd = speed_kmh;
+  if (!g_app.ready) return;
+  if (!g_app.asp7_sim || rebuild) g_app.rebuildAsphalt7();
+  else g_app.asp7_sim->updateLiveTraffic(temp_c, g_app.asp7_brake, speed_kmh);
+}
+PE3D_EXPORT const char* pe3d_asphalt7_status_json() {
+  if (!g_app.asp7_sim) g_app.rebuildAsphalt7();
+  g_app.last_asp7_json = g_app.asp7_sim ? g_app.asp7_sim->statusJson() : "{}";
+  return g_app.last_asp7_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_soft7_params(const char* scen, double load_val, double moist_pct) {
+  if (scen && scen[0]) g_app.sft7_scen = scen;
+  g_app.sft7_load = load_val; g_app.sft7_moist = moist_pct;
+  if (g_app.ready) g_app.rebuildSoft7();
+}
+PE3D_EXPORT const char* pe3d_soft7_status_json() {
+  if (!g_app.sft7_sim) g_app.rebuildSoft7();
+  g_app.last_sft7_json = g_app.sft7_sim ? g_app.sft7_sim->statusJson() : "{}";
+  return g_app.last_sft7_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_dev7_params(const char* mode, double drive, double load, int fault) {
+  if (mode && mode[0]) g_app.dev7_mode = mode;
+  g_app.dev7_drive = drive; g_app.dev7_load = load; g_app.dev7_fault = (fault != 0);
+  if (g_app.ready) g_app.rebuildDev7();
+}
+PE3D_EXPORT const char* pe3d_dev7_status_json() {
+  if (!g_app.dev7_sim) g_app.rebuildDev7();
+  g_app.last_dev7_json = g_app.dev7_sim ? g_app.dev7_sim->statusJson() : "{}";
+  return g_app.last_dev7_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_exact7_params(const char* bench, double tol_pct) {
+  if (bench && bench[0]) g_app.ex7_bench = bench;
+  g_app.ex7_tol = tol_pct;
+  if (g_app.ready) g_app.rebuildExact7();
+}
+PE3D_EXPORT const char* pe3d_exact7_status_json() {
+  if (!g_app.ex7_sim) g_app.rebuildExact7();
+  g_app.last_ex7_json = g_app.ex7_sim ? g_app.ex7_sim->statusJson() : "{}";
+  return g_app.last_ex7_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_exact7_report_md() {
+  if (!g_app.ex7_sim) g_app.rebuildExact7();
+  g_app.last_export_buf = g_app.ex7_sim ? g_app.ex7_sim->engineeringReportMarkdown() : "";
+  return g_app.last_export_buf.c_str();
+}
+
+PE3D_EXPORT int pe3d_map7_add(int kind, double x, double z, const char* mat) {
+  if (!g_app.map7_sim) g_app.rebuildMap7();
+  const int id = g_app.map7_sim ? g_app.map7_sim->addEntity(
+      static_cast<ms::MapEntityKind>(std::clamp(kind, 0, 5)), x, z, mat ? mat : "Concrete C40") : 0;
+  if (g_app.map7_sim && g_app.map7_pe.scene) ms::syncDriveSimMapEditorPEScene(g_app.map7_pe, *g_app.map7_sim);
+  return id;
+}
+PE3D_EXPORT void pe3d_map7_action(int act) {
+  if (!g_app.map7_sim) g_app.rebuildMap7();
+  if (!g_app.map7_sim) return;
+  if (act == 1) (void)g_app.map7_sim->undo();
+  else if (act == 2) (void)g_app.map7_sim->redo();
+  else if (act == 3) g_app.map7_sim->triggerMapDestruction(0.0, 0.0, 2.8);
+  else g_app.map7_sim->loadDefaultWorld();
+  if (g_app.map7_pe.scene) ms::syncDriveSimMapEditorPEScene(g_app.map7_pe, *g_app.map7_sim);
+}
+PE3D_EXPORT const char* pe3d_map7_status_json() {
+  if (!g_app.map7_sim) g_app.rebuildMap7();
+  g_app.last_map7_json = g_app.map7_sim ? g_app.map7_sim->statusJson() : "{}";
+  return g_app.last_map7_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_map7_export_fspatch() {
+  if (!g_app.map7_sim) g_app.rebuildMap7();
+  g_app.last_export_buf = g_app.map7_sim ? g_app.map7_sim->exportFsPatchJson() : "{}";
+  return g_app.last_export_buf.c_str();
 }
 
 }  // extern "C"

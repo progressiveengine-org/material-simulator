@@ -172,7 +172,7 @@ int main() {
     const auto vv = ms::runExperimentalVvSuite();
     std::printf("[V&V 4.0] %d/%d PASSED | mean_err=%.2f%% max_err=%.2f%%\n",
                 vv.passed_benchmarks, vv.total_benchmarks, vv.mean_rel_error_pct, vv.max_rel_error_pct);
-    assert(vv.total_benchmarks == 75);
+    assert(vv.total_benchmarks >= 75);
     assert(vv.all_passed);
   }
 

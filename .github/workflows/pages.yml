@@ -42,7 +42,7 @@ jobs:
           cp web/index.html web/styles.css web/app.js web/hp_worker.js web/webgpu_mpm_compute.js web/physics_audio.js web/manifest.webmanifest web/sw.js site/
           cp web/data/materials_index.json site/data/
           cp l10n/ui/*.json site/l10n/ui/
-          em++ -O2 -std=c++23 -Wall -Wextra -Wno-unused-parameter \
+          em++ -O2 -msimd128 -std=c++23 -Wall -Wextra -Wno-unused-parameter \
             -DMS_HAS_PROGRESSIVE_ENGINE=0 \
             -Isrc -Iinclude \
             src/io/vtk_exporter.cpp \
@@ -122,6 +122,15 @@ jobs:
             src/physics/armor_range_3d_builder.cpp \
             src/physics/virtual_material_lab_solver.cpp \
             src/physics/interactive_crt_v5_solver.cpp \
+            src/physics/cad_drop_fracture_3d_solver.cpp \
+            src/physics/building_izba_collapse_3d_solver.cpp \
+            src/physics/hydraulic_press_crash_3d_solver.cpp \
+            src/physics/tank_xray_ballistics_3d_solver.cpp \
+            src/physics/asphalt_frost_convoy_3d_solver.cpp \
+            src/physics/soft_fiber_rope_paper_3d_solver.cpp \
+            src/physics/em_laser_quantum_3d_solver.cpp \
+            src/physics/adaptive_exact_compare_solver.cpp \
+            src/physics/drivesim_map_editor_bridge.cpp \
             src/physics/vv_benchmark_suite.cpp \
             src/render/marching_cubes_3d.cpp \
             src/wasm/ms_wasm_api.cpp \

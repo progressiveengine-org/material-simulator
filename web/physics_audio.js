@@ -11,6 +11,12 @@
     constructor() {
       this.ctx = null;
       this.enabled = false;
+      this.masterVolume = 0.65;
+      this.lastImpulseTs = 0;
+    }
+
+    setMasterVolume(vol) {
+      this.masterVolume = Math.max(0.0, Math.min(1.0, Number(vol) || 0.0));
     }
 
     ensureContext() {
@@ -192,6 +198,49 @@
       osc2.start(now);
       osc1.stop(now + 1.6);
       osc2.stop(now + 1.6);
+    }
+
+    // Material Simulator 7.0 (Track 10): Live C++26 Solver-Driven Modal & Fracture Impulse Synthesizer
+    // Automatically synthesizes damped modal eigenmodes + fracture noise burst directly from C++ telemetry!
+    playSolverEvent(modalFreqHz, fractureImpulse, materialClass = "steel") {
+      if (!this.enabled) return;
+      const imp = Math.max(0, Math.min(1, Number(fractureImpulse) || 0));
+      if (imp < 0.08) return;
+      const nowMs = (typeof performance !== "undefined") ? performance.now() : Date.now();
+      if (nowMs - this.lastImpulseTs < 140) return;  // Rate-limit bursts cleanly
+      this.lastImpulseTs = nowMs;
+
+      const f0 = Math.max(70, Math.min(4800, Number(modalFreqHz) || 480));
+      const gain = Math.min(0.42, imp * this.masterVolume * 0.45);
+      const cls = String(materialClass || "steel").toLowerCase();
+
+      if (cls.includes("glass") || cls.includes("ceramic")) {
+        this.playImpactPreset("glass_shatter", imp * this.masterVolume);
+      } else if (cls.includes("wood") || cls.includes("timber") || cls.includes("izba") || cls.includes("paper")) {
+        this.playImpactPreset("wood_crack", imp * this.masterVolume);
+      } else if (cls.includes("concrete") || cls.includes("brick") || cls.includes("asphalt") || cls.includes("stone")) {
+        this.playImpactPreset("concrete_crunch", imp * this.masterVolume);
+      } else if (cls.includes("cnc") || cls.includes("titanium") || cls.includes("laser")) {
+        // High-frequency metallic machining / spark chatter modes
+        this.playModalSpectrum({
+          modes: [
+            { f: f0, z: 0.008, a: 0.85 },
+            { f: f0 * 1.92, z: 0.010, a: 0.65 },
+            { f: f0 * 3.45, z: 0.014, a: 0.45 },
+          ],
+        }, gain);
+      } else if (cls.includes("tank") || cls.includes("armor") || cls.includes("press")) {
+        this.playImpactPreset("press_burst", imp * this.masterVolume);
+      } else {
+        // Real Euler-Bernoulli bar/plate harmonic ratios driven by live C++26 f0
+        this.playModalSpectrum({
+          modes: [
+            { f: f0, z: 0.0022, a: 0.95 },
+            { f: Math.min(11500, f0 * 2.756), z: 0.0032, a: 0.62 },
+            { f: Math.min(11800, f0 * 5.404), z: 0.0045, a: 0.35 },
+          ],
+        }, gain);
+      }
     }
   }
 
