@@ -47,7 +47,8 @@ int main() {
     ms::FormingStudioConfig hcfg{};
     hcfg.preset = ms::FormingSpecimenPreset::HoneycombAlCrush;
     ms::FormingForgingStudioSolver honey(hcfg);
-    const auto hs = honey.step(0.25);
+    ms::FormingStudioSummary hs{};
+    for (int k = 0; k < 12; ++k) hs = honey.step(0.05);
     assert(std::abs(hs.plateau_stress_mpa - 12.49) < 0.25);
     assert(hs.energy_absorbed_kj > 1.0);
 

@@ -19,9 +19,10 @@ GenerativeDesignResult GenerativeDesignOptimizer::optimize(const GenerativeDesig
       {"steel_4340_drivetrain", 7850.0, 792.0, 4.2},
       {"al_6061_t6", 2700.0, 324.0, 5.8},
       {"ti_6al_4v", 4430.0, 1098.0, 38.0},
+      {"cfrp_t300_epoxy", 1580.0, 950.0, 48.0},
       {"concrete_c30_37", 2400.0, 38.0, 0.25},
   };
-  constexpr double kVolFracs[] = {0.32, 0.45, 0.60, 0.78};
+  constexpr double kVolFracs[] = {0.28, 0.40, 0.52, 0.65, 0.80};
 
   const double load_kn = std::clamp(req.design_load_kn, 5.0, 500.0);
   const double min_sf = std::clamp(req.min_safety_factor, 1.1, 6.0);
