@@ -293,7 +293,7 @@ button:hover, select:hover {
 }
 
 .hidden {
-  display: none;
+  display: none !important;
 }
 
 .field {

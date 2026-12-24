@@ -364,7 +364,9 @@
           const gpu = pe3dMod.ccall("pe3d_renderer_name", "string", [], []) || "WebGL2";
           if (statusBadge) {
             statusBadge.classList.add("wasm-live");
-            statusBadge.textContent = `PE WebGL2: ${gpu.slice(0, 28)}`;
+            statusBadge.title = gpu;
+            const shortGpu = gpu.length > 26 ? `${gpu.slice(0, 23)}...` : gpu;
+            statusBadge.textContent = `PE WebGL2: ${shortGpu}`;
           }
           syncPe3DScene();
           pushSlidersToPe3D("all", true);
@@ -3781,7 +3783,26 @@
     const mode = document.getElementById("inp-bf-mode").value;
     document.getElementById("builder-edit-box").classList.toggle("hidden", mode !== "world_builder");
   }
+  function getBuilderSummaryText(prefix) {
+    if (!pe3dReady || !pe3dMod) return prefix;
+    try {
+      const st = JSON.parse(pe3dMod.ccall("pe3d_builder_status_json", "string", [], []) || "{}");
+      return `${prefix} (Parts: ${st.count ?? 0}, Min SF: ${(st.min_sf ?? 0).toFixed(2)}, Selected: #${st.selected || "-"})`;
+    } catch (_e) {
+      return prefix;
+    }
+  }
   document.getElementById("inp-bf-mode").addEventListener("change", () => {
+    const mode = document.getElementById("inp-bf-mode").value;
+    const preEl = document.getElementById("inp-bf-preset");
+    const pre = preEl.value;
+    if (mode === "water_3d" && pre !== "dam_break" && pre !== "phase_change" && pre !== "splash") {
+      preEl.value = "dam_break";
+    } else if (mode === "blast_3d" && pre !== "urban_3d" && pre !== "thermobaric" && pre !== "open_air") {
+      preEl.value = "thermobaric";
+    } else if (mode === "world_builder" && (pre === "dam_break" || pre === "phase_change" || pre === "splash" || pre === "urban_3d" || pre === "thermobaric" || pre === "open_air")) {
+      preEl.value = "two_story_frame";
+    }
     bfWasmWaterKey = "";
     bfWasmBlastKey = "";
     syncBuilderBoxVis();
@@ -3833,21 +3854,25 @@
   document.getElementById("btn-bf-rot").addEventListener("click", () => {
     if (!pe3dReady || !pe3dMod) return;
     pe3dMod.ccall("pe3d_builder_transform_selected", "number", ["number", "number", "number", "number", "number"], [0, 0, 0, 15.0, 1.0]);
+    showPe3DInspector(getBuilderSummaryText("WorldBuilder: Rotated selected +15°"));
     forceTelemetryRefresh = true;
   });
   document.getElementById("btn-bf-del").addEventListener("click", () => {
     if (!pe3dReady || !pe3dMod) return;
-    pe3dMod.ccall("pe3d_builder_remove_selected", "number", [], []);
+    const ok = pe3dMod.ccall("pe3d_builder_remove_selected", "number", [], []);
+    showPe3DInspector(getBuilderSummaryText(ok ? "WorldBuilder: Deleted selected part" : "WorldBuilder: No part selected"));
     forceTelemetryRefresh = true;
   });
   document.getElementById("btn-bf-undo").addEventListener("click", () => {
     if (!pe3dReady || !pe3dMod) return;
-    pe3dMod.ccall("pe3d_builder_undo", "number", [], []);
+    const ok = pe3dMod.ccall("pe3d_builder_undo", "number", [], []);
+    showPe3DInspector(getBuilderSummaryText(ok ? "WorldBuilder: Undo applied" : "WorldBuilder: Nothing to undo"));
     forceTelemetryRefresh = true;
   });
   document.getElementById("btn-bf-redo").addEventListener("click", () => {
     if (!pe3dReady || !pe3dMod) return;
-    pe3dMod.ccall("pe3d_builder_redo", "number", [], []);
+    const ok = pe3dMod.ccall("pe3d_builder_redo", "number", [], []);
+    showPe3DInspector(getBuilderSummaryText(ok ? "WorldBuilder: Redo applied" : "WorldBuilder: Nothing to redo"));
     forceTelemetryRefresh = true;
   });
   document.getElementById("btn-bf-patch").addEventListener("click", () => {
@@ -3891,13 +3916,17 @@
       ctx.fillText(`Elements: ${bStatus.count || 0} | Mass: ${Math.round(bStatus.mass_kg || 0)} kg | Min SF: ${(bStatus.min_sf || 0).toFixed(2)}`, 210, 260);
       ctx.fillText(`Failed: ${bStatus.failed || 0} | Selected ID: #${bStatus.selected || "-"} | Format: *.fspatch.json`, 210, 295);
 
+      const failedCnt = bStatus.failed || 0;
+      const minSf = bStatus.min_sf || 0;
+      const bStatusKind = failedCnt > 0 ? "danger" : (minSf > 0 && minSf < 1.2 ? "warn" : "safe");
       updateTelemetry([
-        { label: "pe_worldedit Parts", value: String(bStatus.count || 0) },
-        { label: "Total Mass (kg)", value: String(Math.round(bStatus.mass_kg || 0)) },
-        { label: "Min Safety Factor", value: (bStatus.min_sf || 0).toFixed(2), warn: (bStatus.min_sf || 9) < 1.2 },
-        { label: "Failed Parts", value: String(bStatus.failed || 0), warn: (bStatus.failed || 0) > 0 },
-      ]);
-      setStatus((bStatus.failed || 0) > 0 ? t("ui.status_arch_collapse") : t("ui.status_builder_ready"), (bStatus.failed || 0) > 0);
+        ["pe_worldedit Parts", String(bStatus.count || 0)],
+        ["Total Mass (kg)", String(Math.round(bStatus.mass_kg || 0))],
+        ["Min Safety Factor", minSf.toFixed(2)],
+        ["Failed Parts", String(failedCnt)],
+      ], bStatusKind, failedCnt > 0
+        ? t("ui.status_arch_collapse", "STRUCTURAL FAILURE / COLLAPSE")
+        : t("ui.status_builder_ready", "3D WORLD BUILDER (pe_worldedit) READY"));
     } else if (mode === "water_3d") {
       const wPre = (preset === "phase_change" || preset === "splash") ? preset : "dam_break";
       const tempK = Math.max(185.0, Math.min(600.0, p1 < 180 ? 293.15 : p1));
@@ -3928,12 +3957,11 @@
       ctx.fillText(`Peak Velocity: ${bfLastWaterStats.v.toFixed(2)} m/s | Pier Impact Force: ${bfLastWaterStats.pierF.toFixed(1)} N`, 120, 352);
 
       updateTelemetry([
-        { label: "3D Fluid Particles", value: String(bfLastWaterStats.pts) },
-        { label: "Ice / Steam Count", value: `${bfLastWaterStats.ice} / ${bfLastWaterStats.steam}` },
-        { label: "Mean Temp (K)", value: bfLastWaterStats.tK.toFixed(1) },
-        { label: "Pier Force (N)", value: bfLastWaterStats.pierF.toFixed(1) },
-      ]);
-      setStatus(t("ui.status_water3d_active"), false);
+        ["3D Fluid Particles", String(bfLastWaterStats.pts)],
+        ["Ice / Steam Count", `${bfLastWaterStats.ice} / ${bfLastWaterStats.steam}`],
+        ["Mean Temp (K)", `${bfLastWaterStats.tK.toFixed(1)} K`],
+        ["Pier Force (N)", `${bfLastWaterStats.pierF.toFixed(1)} N`],
+      ], "safe", t("ui.status_water3d_active", "3D WATER / ICE / STEAM HYDRODYNAMICS ACTIVE"));
     } else {
       const bPre = (preset === "thermobaric" || preset === "open_air") ? preset : "urban_3d";
       const tnt = Math.max(5.0, p1);
@@ -3967,13 +3995,15 @@
       ctx.fillText(`3D Cells: ${bfLastBlastStats.cells} | Peak dP: ${bfLastBlastStats.dp.toFixed(1)} kPa | Peak T: ${bfLastBlastStats.peakT.toFixed(0)} K`, 80, 485);
       ctx.fillText(`Combustion Q: ${bfLastBlastStats.combMj.toFixed(2)} MJ | Breached 3D Panels: ${bfLastBlastStats.breached}`, 80, 515);
 
+      const blastKind = bfLastBlastStats.breached > 0 ? "danger" : (bfLastBlastStats.dp > 100 ? "warn" : "safe");
       updateTelemetry([
-        { label: "3D Euler Cells", value: String(bfLastBlastStats.cells) },
-        { label: "Peak Overpressure (kPa)", value: bfLastBlastStats.dp.toFixed(1), warn: bfLastBlastStats.dp > 100 },
-        { label: "Combustion Release (MJ)", value: bfLastBlastStats.combMj.toFixed(2) },
-        { label: "Breached 3D Panels", value: String(bfLastBlastStats.breached), warn: bfLastBlastStats.breached > 0 },
-      ]);
-      setStatus(bfLastBlastStats.breached > 0 ? t("ui.status_fsi_breach") : t("ui.status_blast3d_comb"), bfLastBlastStats.breached > 0);
+        ["3D Euler Cells", String(bfLastBlastStats.cells)],
+        ["Peak Overpressure", `${bfLastBlastStats.dp.toFixed(1)} kPa`],
+        ["Combustion Release", `${bfLastBlastStats.combMj.toFixed(2)} MJ`],
+        ["Breached 3D Panels", String(bfLastBlastStats.breached)],
+      ], blastKind, bfLastBlastStats.breached > 0
+        ? t("ui.status_fsi_breach", "TWO-WAY FSI PANEL BREACHED — SHOCK INSIDE")
+        : t("ui.status_blast3d_comb", "3D MUSCL-HLLC BLAST & ARRHENIUS COMBUSTION ACTIVE"));
     }
   }
 
@@ -4314,7 +4344,11 @@
     }
     if ((!usePe3D && !useWebGpu3D) || forceTelemetryRefresh || (frameTick % 10 === 0)) {
       forceTelemetryRefresh = false;
-      renderActiveTab2D();
+      try {
+        renderActiveTab2D();
+      } catch (err) {
+        console.error("renderActiveTab2D error:", err);
+      }
     }
     requestAnimationFrame(tick);
   }
