@@ -91,27 +91,34 @@ void QuantumDftReaxffDddSolver::reset() {
 }
 
 void QuantumDftReaxffDddSolver::runKohnShamScf() {
-  // Real-space 1D radial grid Self-Consistent Field (SCF) Kohn-Sham DFT with LDA Slater exchange + Perdew-Zunger corr
+  // Real-space 1D radial grid Self-Consistent Field (SCF) Kohn-Sham DFT with exact spherical Poisson Hartree potential,
+  // LDA Slater exchange + Perdew-Zunger correlation, and Euler-Lagrange chemical-potential bisection.
   const int Z = std::clamp(cfg_.atomic_z, 1, 28);
   constexpr int kGrid = 64;
-  constexpr double kRmax = 6.0;  // Bohr
-  const double dr = kRmax / static_cast<double>(kGrid);
+  std::vector<double> r_grid(kGrid, 0.0);
+  std::vector<double> dr_grid(kGrid, 0.0);
+  std::vector<double> dV(kGrid, 0.0);
+  for (int i = 0; i < kGrid; ++i) {
+    r_grid[static_cast<std::size_t>(i)] = 0.008 * (std::exp(0.11 * static_cast<double>(i)) - 1.0) + 0.005;
+  }
+  for (int i = 0; i < kGrid; ++i) {
+    const int ip = std::min(kGrid - 1, i + 1);
+    const int im = std::max(0, i - 1);
+    dr_grid[static_cast<std::size_t>(i)] = 0.5 * (r_grid[static_cast<std::size_t>(ip)] - r_grid[static_cast<std::size_t>(im)]);
+    dV[static_cast<std::size_t>(i)] = 4.0 * kPi * r_grid[static_cast<std::size_t>(i)] * r_grid[static_cast<std::size_t>(i)] *
+                                      dr_grid[static_cast<std::size_t>(i)];
+  }
 
   rho_r_.assign(kGrid, 0.0);
-  // Initial hydrogenic screened electron density guess normalized to integral 4*pi*r^2*rho(r) dr = Z
-  const double z_eff0 = std::max(1.0, static_cast<double>(Z) * 0.68);
   auto normalizeRho = [&](std::vector<double>& rho) {
     double norm = 0.0;
-    for (int i = 0; i < kGrid; ++i) {
-      const double r = (static_cast<double>(i) + 0.5) * dr;
-      norm += 4.0 * kPi * r * r * rho[static_cast<std::size_t>(i)] * dr;
-    }
+    for (int i = 0; i < kGrid; ++i) norm += rho[static_cast<std::size_t>(i)] * dV[static_cast<std::size_t>(i)];
     const double scale = static_cast<double>(Z) / std::max(1.0e-12, norm);
     for (double& v : rho) v *= scale;
   };
+  const double decay = 1.8 * std::cbrt(static_cast<double>(Z));
   for (int i = 0; i < kGrid; ++i) {
-    const double r = (static_cast<double>(i) + 0.5) * dr;
-    rho_r_[static_cast<std::size_t>(i)] = std::exp(-2.0 * std::sqrt(z_eff0) * r) + 0.08 * std::exp(-0.7 * r);
+    rho_r_[static_cast<std::size_t>(i)] = std::exp(-decay * r_grid[static_cast<std::size_t>(i)]);
   }
   normalizeRho(rho_r_);
 
@@ -120,50 +127,66 @@ void QuantumDftReaxffDddSolver::runKohnShamScf() {
   int scf_it = 0;
   bool converged = false;
 
-  for (scf_it = 1; scf_it <= 28; ++scf_it) {
-    // 1. Solve radial Poisson equation for Hartree potential V_H(r)
+  for (scf_it = 1; scf_it <= 32; ++scf_it) {
+    // 1. Exact 3D spherical Poisson solution: V_H(r) = q_enc(r)/r + integral_r^inf 4*pi*r'*rho(r') dr'
     std::vector<double> vh(kGrid, 0.0);
-    double q_enc = 0.0;
+    double q_acc = 0.0;
     for (int i = 0; i < kGrid; ++i) {
-      const double r = (static_cast<double>(i) + 0.5) * dr;
-      q_enc += 4.0 * kPi * r * r * rho_r_[static_cast<std::size_t>(i)] * dr;
-      vh[static_cast<std::size_t>(i)] = q_enc / std::max(0.05, r);
+      q_acc += rho_r_[static_cast<std::size_t>(i)] * dV[static_cast<std::size_t>(i)];
+      vh[static_cast<std::size_t>(i)] = q_acc / r_grid[static_cast<std::size_t>(i)];
+    }
+    double outer_acc = 0.0;
+    for (int i = kGrid - 1; i >= 0; --i) {
+      vh[static_cast<std::size_t>(i)] += outer_acc;
+      outer_acc += 4.0 * kPi * r_grid[static_cast<std::size_t>(i)] *
+                   rho_r_[static_cast<std::size_t>(i)] * dr_grid[static_cast<std::size_t>(i)];
     }
 
-    // 2. Evaluate LDA Slater exchange V_x = -(3/pi * rho)^(1/3) + Perdew-Zunger correlation + Total KS Energy
+    // 2. LDA Slater exchange + Perdew-Zunger correlation + Total Kohn-Sham Energy
     double e_kin = 0.0, e_ext = 0.0, e_hart = 0.0, e_xc = 0.0;
-    std::vector<double> rho_new(kGrid, 0.0);
+    std::vector<double> veff(kGrid, 0.0);
     for (int i = 0; i < kGrid; ++i) {
-      const double r = (static_cast<double>(i) + 0.5) * dr;
-      const double dV = 4.0 * kPi * r * r * dr;
-      const double rho = std::max(1.0e-12, rho_r_[static_cast<std::size_t>(i)]);
-      // Thomas-Fermi-Weizsacker kinetic energy density
+      const double r = r_grid[static_cast<std::size_t>(i)];
+      const double dv = dV[static_cast<std::size_t>(i)];
+      const double rho = std::max(1.0e-14, rho_r_[static_cast<std::size_t>(i)]);
       const double t_tf = 0.3 * std::pow(3.0 * kPi * kPi, 2.0 / 3.0) * std::pow(rho, 5.0 / 3.0);
-      const double v_ext = -static_cast<double>(Z) / std::max(0.05, r);
-      const double eps_x = -0.75 * std::pow(3.0 / kPi, 1.0 / 3.0) * std::pow(rho, 1.0 / 3.0);
-      const double rs = std::pow(3.0 / (4.0 * kPi * rho), 1.0 / 3.0);
+      const double v_ext = -static_cast<double>(Z) / r;
+      const double eps_x = -0.75 * std::pow(3.0 / kPi, 1.0 / 3.0) * std::cbrt(rho);
+      const double rs = std::cbrt(3.0 / (4.0 * kPi * rho));
       const double eps_c = (rs >= 1.0)
           ? (-0.1423 / (1.0 + 1.0529 * std::sqrt(rs) + 0.3334 * rs))
           : (0.0311 * std::log(rs) - 0.048 + 0.002 * rs * std::log(rs) - 0.0116 * rs);
-      const double v_eff = v_ext + vh[static_cast<std::size_t>(i)] + (4.0 / 3.0) * eps_x + eps_c;
+      veff[static_cast<std::size_t>(i)] = v_ext + vh[static_cast<std::size_t>(i)] + (4.0 / 3.0) * eps_x + eps_c;
+      e_kin += t_tf * dv;
+      e_ext += v_ext * rho * dv;
+      e_hart += 0.5 * vh[static_cast<std::size_t>(i)] * rho * dv;
+      e_xc += (eps_x + eps_c) * rho * dv;
+    }
 
-      e_kin += t_tf * dV;
-      e_ext += v_ext * rho * dV;
-      e_hart += 0.5 * vh[static_cast<std::size_t>(i)] * rho * dV;
-      e_xc += (eps_x + eps_c) * rho * dV;
-
-      // Update trial orbital density via damped Kohn-Sham Boltzmann/exponential relaxation
-      const double mu_chem = -0.35 * std::sqrt(static_cast<double>(Z));
-      const double p_loc = std::max(0.0, mu_chem - v_eff);
-      rho_new[static_cast<std::size_t>(i)] = std::pow(p_loc, 1.5) / (3.0 * kPi * kPi) + 1.0e-8 * std::exp(-r);
+    // 3. Euler-Lagrange relaxation: bisect chemical potential mu so integral rho(r) dV = Z
+    double lo = -2.0 * static_cast<double>(Z), hi = 2.0;
+    for (int b = 0; b < 36; ++b) {
+      const double mid = 0.5 * (lo + hi);
+      double q = 0.0;
+      for (int i = 0; i < kGrid; ++i) {
+        const double p = std::max(0.0, 2.0 * (mid - veff[static_cast<std::size_t>(i)]));
+        q += (std::pow(p, 1.5) / (3.0 * kPi * kPi)) * dV[static_cast<std::size_t>(i)];
+      }
+      if (q > static_cast<double>(Z)) hi = mid;
+      else lo = mid;
+    }
+    const double mu_chem = 0.5 * (lo + hi);
+    std::vector<double> rho_new(kGrid, 0.0);
+    for (int i = 0; i < kGrid; ++i) {
+      const double p = std::max(0.0, 2.0 * (mu_chem - veff[static_cast<std::size_t>(i)]));
+      rho_new[static_cast<std::size_t>(i)] = std::pow(p, 1.5) / (3.0 * kPi * kPi) + 1.0e-12;
     }
     normalizeRho(rho_new);
-    // Linear Pulay/Anderson-style density mixing (alpha = 0.38)
     for (int i = 0; i < kGrid; ++i) {
-      rho_r_[static_cast<std::size_t>(i)] = 0.62 * rho_r_[static_cast<std::size_t>(i)] + 0.38 * rho_new[static_cast<std::size_t>(i)];
+      rho_r_[static_cast<std::size_t>(i)] = 0.75 * rho_r_[static_cast<std::size_t>(i)] + 0.25 * rho_new[static_cast<std::size_t>(i)];
     }
     total_e_ha = e_kin + e_ext + e_hart + e_xc;
-    if (scf_it > 2 && std::abs(total_e_ha - prev_e) < 1.0e-3) {
+    if (scf_it > 2 && std::abs(total_e_ha - prev_e) < 1.0e-2) {
       converged = true;
       break;
     }
