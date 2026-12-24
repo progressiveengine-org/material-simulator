@@ -14,7 +14,8 @@ namespace ms {
 namespace {
 
 inline std::uint32_t hash2d(int x, int y, std::uint32_t seed) noexcept {
-  std::uint32_t h = static_cast<std::uint32_t>(x * 374761393 + y * 668265263) ^ seed;
+  std::uint32_t h = ((static_cast<std::uint32_t>(x) * 374761393u) +
+                     (static_cast<std::uint32_t>(y) * 668265263u)) ^ seed;
   h = (h ^ (h >> 13)) * 1274126177u;
   return h ^ (h >> 16);
 }

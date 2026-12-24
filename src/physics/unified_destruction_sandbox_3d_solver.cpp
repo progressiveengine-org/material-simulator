@@ -214,12 +214,15 @@ UnifiedDestructionSummary UnifiedDestructionSandbox3DSolver::step(double dt_s) {
     if (cfg_.tool == DestructionToolKind::TsunamiDamRelease && time_s_ < 0.20) {
       a.vx += 16.0 * pwr * dt;
     }
-    // SPH pressure repulsion from neighbor water particles
-    for (std::size_t j = i + 1; j < actors_.size(); ++j) {
+    // SPH pressure repulsion from neighbor water particles + true 2-way fluid-solid coupling
+    for (std::size_t j = 0; j < actors_.size(); ++j) {
+      if (j == i) continue;
       auto& b = actors_[j];
+      // Avoid double-counting symmetric water-water repulsion pairs
+      if (b.kind == ArenaActorKind::SphWaterParticle && j < i) continue;
       const double dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
       const double d2 = dx * dx + dy * dy + dz * dz;
-      const double h = 0.36;
+      const double h = (b.kind == ArenaActorKind::SphWaterParticle) ? 0.36 : 0.44;
       if (d2 > 1e-6 && d2 < h * h) {
         const double d = std::sqrt(d2);
         const double q = 1.0 - d / h;

@@ -27,7 +27,7 @@ jobs:
             runner: ubuntu-24.04
             archive: tar.gz
           - os_label: macos-arm64
-            runner: macos-14
+            runner: macos-latest
             archive: tar.gz
           - os_label: windows-x86_64
             runner: windows-2022
@@ -84,9 +84,8 @@ jobs:
             mingw-w64-clang-x86_64-clang
             mingw-w64-clang-x86_64-cmake
             mingw-w64-clang-x86_64-ninja
-            mingw-w64-clang-x86_64-openmp
 
-      - name: Build & Package on Windows (x86_64 CLANG64 + OpenMP)
+      - name: Build & Package on Windows (x86_64 CLANG64)
         if: matrix.os_label == 'windows-x86_64'
         shell: msys2 {0}
         run: |
@@ -98,7 +97,7 @@ jobs:
           PKG="material-simulator-8.0-windows-x86_64"
           mkdir -p "dist/$PKG"
           cp build/ms_cli.exe "dist/$PKG/ms_cli.exe"
-          cp /clang64/bin/libomp.dll "dist/$PKG/" 2>/dev/null || true
+          cp /clang64/bin/libc++.dll /clang64/bin/libunwind.dll /clang64/bin/libomp.dll "dist/$PKG/" 2>/dev/null || true
           cp -r web l10n LICENSE README.md "dist/$PKG/"
           powershell -Command "Compress-Archive -Path 'dist/$PKG' -DestinationPath 'dist/$PKG.zip' -Force"
           ls -lh dist/
