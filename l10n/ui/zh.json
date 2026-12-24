@@ -187,8 +187,8 @@
   "ui.m17_zoom": "无缝多尺度缩放 (宏观 -> 晶粒 -> 量子原子)",
   "ui.m17_vv_run": "运行 25 项实验 V&V 2.0 基准",
   "ui.m17_vv_md": "下载 V&V 报告 (.md)",
-  "ui.vv_card_title": "内置实验验证与确认套件 (V&V 7.0)",
-  "cat.all": "全部 44 个实验室",
+  "ui.vv_card_title": "内置实验验证与确认套件 (V&V 7.5)",
+  "cat.all": "全部 45 个实验室",
   "cat.structures": "建筑与有限元",
   "cat.ballistics": "弹道与断裂",
   "cat.automotive": "汽车、CNC 与 CAD",
@@ -432,5 +432,14 @@
   "ui.m44_anchor": "立柱地基锚固",
   "ui.m44_speed": "撞击速度 (km/h)",
   "ui.m44_width": "候车亭宽度 (m) [>3.0m 增加第5根立柱]",
-  "ui.m44_esg": "钢化 ESG 安全玻璃墙（Voronoi 碎裂）"
+  "ui.m44_esg": "钢化 ESG 安全玻璃墙（Voronoi 碎裂）",
+  "ui.quick_glass9": "击碎挡风玻璃 / 钢化玻璃",
+  "showcase.glass_fracture_9": "多边形玻璃破碎实验室（夹胶风挡 / ESG / 浮法 / BR7 防弹）",
+  "ui.m45_glass": "玻璃类型与结构",
+  "ui.m45_impactor": "撞击物 / 触发方式",
+  "ui.m45_energy": "撞击能量 / 框体扭曲倍率",
+  "ui.m45_thick": "玻璃厚度 (mm)",
+  "ui.m45_temp": "环境温度 (°C) [低温脆化 PVB/PC]",
+  "ui.m45_tint": "防爆/贴膜（粘住钢化玻璃碎粒）",
+  "ui.m45_strike": "+ 添加石子击打（或直接点击 3D 玻璃！）"
 }

@@ -70,6 +70,7 @@
 #include "physics/metal_tube_shell_3d_solver.h"
 #include "physics/drivesim_roadside_impact_3d_solver.h"
 #include "physics/drivesim_transit_stop_3d_solver.h"
+#include "physics/glass_fracture_3d_solver.h"
 #include "physics/mpm_3d_continuum_solver.h"
 #include "physics/naval_aerospace_extreme_3d_solver.h"
 #include "physics/phase_field_3d_xfem_solver.h"
@@ -1078,6 +1079,15 @@ int main(int argc, char** argv) {
     std::printf("[ms_cli] stop9 OK | w=%.1fm cols=%d/%d buckled shards=%d roof_drop=%.2fm ASI=%.2f (%s)\n",
                 s.shelter_width_m, s.buckled_columns, s.total_columns, s.flying_glass_shards,
                 s.roof_drop_m, s.en1317_asi, s.status.c_str());
+  } else if (opt.solver == "glass9") {
+    ms::GlassFractureConfig c{};
+    if (!opt.preset.empty()) c.glass = ms::parseGlassMaterialKind(opt.preset);
+    ms::GlassFracture3DSolver sol(c);
+    ms::GlassFractureSummary s{};
+    for (int k = 0; k < 25; ++k) s = sol.step(0.02);
+    std::printf("[ms_cli] glass9 OK | glass=%s cracks=%.1fm shards=%d/%d det=%d bulge=%.1fmm obsc=%.0f%% (%s)\n",
+                s.glass_name.c_str(), s.total_crack_length_m, s.cracked_shards, s.total_shards,
+                s.detached_shards, s.max_pvb_bulge_mm, s.driver_view_obscuration_pct, s.status.c_str());
   } else {
     std::fprintf(stderr, "[ms_cli] Unknown solver '%s'\n", opt.solver.c_str());
     return 1;

@@ -187,8 +187,8 @@
   "ui.m17_zoom": "Seamless Multiscale Zoom (Macro -> Grains -> Atoms)",
   "ui.m17_vv_run": "Run 25-Benchmark V&V 2.0 Suite",
   "ui.m17_vv_md": "Download V&V Report (.md)",
-  "ui.vv_card_title": "Built-In Experimental Verification & Validation (V&V 7.0) Suite",
-  "cat.all": "All 44 Labs",
+  "ui.vv_card_title": "Built-In Experimental Verification & Validation (V&V 7.5) Suite",
+  "cat.all": "All 45 Labs",
   "cat.structures": "Structures & Civil",
   "cat.ballistics": "Ballistics & Fracture",
   "cat.automotive": "Auto, CNC & CAD",
@@ -432,5 +432,14 @@
   "ui.m44_anchor": "Column Base Foundation",
   "ui.m44_speed": "Impact Speed (km/h)",
   "ui.m44_width": "Procedural Shelter Width (m) [>3.0m adds 5th Post]",
-  "ui.m44_esg": "Tempered ESG Safety Glass Walls (Voronoi Dice Shatter)"
+  "ui.m44_esg": "Tempered ESG Safety Glass Walls (Voronoi Dice Shatter)",
+  "ui.quick_glass9": "Shatter Windshield / ESG Glass",
+  "showcase.glass_fracture_9": "Polygonal Glass Fracture Lab (Windshield VSG / ESG / Float / BR7)",
+  "ui.m45_glass": "Glass Type & Glazing Architecture",
+  "ui.m45_impactor": "Impactor / Failure Trigger",
+  "ui.m45_energy": "Impact Energy / Racking Scale",
+  "ui.m45_thick": "Glass Thickness (mm)",
+  "ui.m45_temp": "Ambient Temperature (C) [Cold Embrittles PVB/PC]",
+  "ui.m45_tint": "Window Tint / Security Film (Holds Shattered ESG Curtain)",
+  "ui.m45_strike": "+ Strike Stone Chip (or Click 3D Glass!)"
 }

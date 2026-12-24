@@ -136,10 +136,13 @@ jobs:
           grep -q "VV-150" /tmp/vv_report_ci.md
           grep -q "VV-165" /tmp/vv_report_ci.md
           grep -q "VV-175" /tmp/vv_report_ci.md
+          grep -q "VV-185" /tmp/vv_report_ci.md
           ./build/ms_cli --solver tube9 --preset combined_bend_twist
           ./build/ms_cli --solver roadside9 --preset sign_205_yield
           ./build/ms_cli --solver roadside9 --preset traffic_light_cantilever
           ./build/ms_cli --solver stop9 --preset standard_38m
+          ./build/ms_cli --solver glass9 --preset laminated_windshield
+          ./build/ms_cli --solver glass9 --preset tempered_esg
           grep -q "solid ms_simp_topology_3d" /tmp/simp_topo_ci.stl
           grep -q "Material Simulator 8.0" /tmp/report_3_0_ci.html
           echo "Native ms_cli 8.0 benchmark, .msjob cluster run, STL/HTML/VTK/VTU/PVD/CSV export, 150 V&V 6.0 report PASSED."
@@ -176,8 +179,8 @@ jobs:
               assert not (keys - set(data)), f"Missing {code.upper()} keys: {keys - set(data)}"
               assert set(data.keys()) == set(locales["en"].keys()), f"Key parity mismatch in {code}"
           tabs = re.findall(r'data-tab="([^"]+)"', html)
-          assert len(tabs) == 44, f"Expected 44 tabs, got {len(tabs)}"
-          print(f"Web Lab 8.6 audit passed: {len(tabs)} tabs, {len(js_ids)} DOM refs, {len(keys)} keys x 5 locales, {mdb['total']} indexed materials")
+          assert len(tabs) == 45, f"Expected 45 tabs, got {len(tabs)}"
+          print(f"Web Lab 8.7 audit passed: {len(tabs)} tabs, {len(js_ids)} DOM refs, {len(keys)} keys x 5 locales, {mdb['total']} indexed materials")
           PY
 
       - name: Setup Emscripten SDK
@@ -288,6 +291,7 @@ jobs:
             src/physics/metal_tube_shell_3d_solver.cpp \
             src/physics/drivesim_roadside_impact_3d_solver.cpp \
             src/physics/drivesim_transit_stop_3d_solver.cpp \
+            src/physics/glass_fracture_3d_solver.cpp \
             src/physics/vv_benchmark_suite.cpp \
             src/render/marching_cubes_3d.cpp \
             src/wasm/ms_wasm_api.cpp \
@@ -581,9 +585,10 @@ jobs:
             const tube9 = mod.ccall("ms_tube9_eval", "number", ["string", "string", "string", "number", "number", "number", "number", "number"], ["combined_bend_twist", "circular", "s235_galv", 60.0, 2.2, 1.15, 0.7, 0.0]);
             const road9 = mod.ccall("ms_roadside9_eval", "number", ["string", "string", "string", "number", "number", "number"], ["sign_205_yield", "concrete_socket", "passat_3bg", 68.0, 0.16, 0.54]);
             const stop9 = mod.ccall("ms_stop9_eval", "number", ["string", "string", "string", "string", "number", "number", "number"], ["standard_38m", "oblique_35", "passat_1500", "bolts_4m12", 55.0, 3.8, 1]);
+            const glass9 = mod.ccall("ms_glass9_eval", "number", ["string", "string", "number", "number", "number", "number"], ["laminated_windshield", "headform_40kmh", 1.0, 20.0, 5.0, 0]);
             if (!(sfDisp8 > 0.01 && sfVtu8.includes("Mode1_Eigen") && dst8 >= 20 && ccSf8 > 0.5 && ccHtml8.includes("Dossier"))) throw new Error("Bad 8.0 SparseFEM/Destruction/CodeCheck bridges");
-            if (!(vehCr8 > 50 && mgSf8 > 0.3 && naSf8 > 0.5 && Math.abs(qNorm8 - 1.0) < 0.01 && fitR28 > 0.99 && fitDyna8.includes("*MAT_JOHNSON_COOK") && fitAbq8.includes("*PLASTIC") && hc8 >= 1 && tube9 > 40 && road9 > 25 && stop9 > 80 && vvJson.includes("VV-175"))) throw new Error("Bad 8.0/8.6 Tube/Roadside/Stop/VV175 bridges");
-            console.log("WASM SIMD128 + pthreads smoke verification PASSED (146/146 C++26 physics bridges active, 175/175 V&V 7.0)");
+            if (!(vehCr8 > 50 && mgSf8 > 0.3 && naSf8 > 0.5 && Math.abs(qNorm8 - 1.0) < 0.01 && fitR28 > 0.99 && fitDyna8.includes("*MAT_JOHNSON_COOK") && fitAbq8.includes("*PLASTIC") && hc8 >= 1 && tube9 > 40 && road9 > 25 && stop9 > 80 && glass9 > 50 && vvJson.includes("VV-185"))) throw new Error("Bad 8.0/8.7 Tube/Roadside/Stop/Glass/VV185 bridges");
+            console.log("WASM SIMD128 + pthreads smoke verification PASSED (148/148 C++26 physics bridges active, 185/185 V&V 7.5)");
           })();
           JS
 

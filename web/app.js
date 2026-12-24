@@ -91,6 +91,7 @@
     quantum_tdse_fit_8: 84,
     tube_roadside_9: 86,
     drivesim_stop_9: 88,
+    glass_fracture_9: 89,
   };
 
   let pe3dDebounceTimer = 0;
@@ -252,6 +253,9 @@
     }
     if (activeTab === "drivesim_stop_9") {
       sc = 88;
+    }
+    if (activeTab === "glass_fracture_9") {
+      sc = 89;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -962,10 +966,19 @@
         const eg = document.getElementById("inp-m44-esg").checked ? 1 : 0;
         pe3dMod.ccall("pe3d_set_stop9_params", null, ["string", "string", "string", "string", "number", "number", "number"], [vr, an, vh, ac, sp, wd, eg]);
       }
+      if (scope === "all" || scope === "glass_fracture_9") {
+        const gl = document.getElementById("inp-m45-glass").value;
+        const im = document.getElementById("inp-m45-impactor").value;
+        const en = parseFloat(document.getElementById("inp-m45-energy").value) || 1.0;
+        const th = parseFloat(document.getElementById("inp-m45-thick").value) || 5.0;
+        const tp = parseFloat(document.getElementById("inp-m45-temp").value) || 20.0;
+        const tn = document.getElementById("inp-m45-tint").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_glass9_params", null, ["string", "string", "number", "number", "number", "number"], [gl, im, en, tp, th, tn]);
+      }
     };
 
     applyFast();
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavy();
@@ -4170,6 +4183,7 @@
       document.getElementById("panel-m42").classList.toggle("hidden", activeTab !== "quantum_tdse_fit_8");
       document.getElementById("panel-m43").classList.toggle("hidden", activeTab !== "tube_roadside_9");
       document.getElementById("panel-m44").classList.toggle("hidden", activeTab !== "drivesim_stop_9");
+      document.getElementById("panel-m45").classList.toggle("hidden", activeTab !== "glass_fracture_9");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -7179,6 +7193,12 @@
         document.getElementById("inp-m44-speed").value = "58";
         document.getElementById("val-m44-speed").textContent = "58";
         clickTab("drivesim_stop_9");
+      } else if (q === "glass_shatter9") {
+        document.getElementById("inp-m45-glass").value = "laminated_windshield";
+        document.getElementById("inp-m45-impactor").value = "headform_40kmh";
+        document.getElementById("inp-m45-energy").value = "1.00";
+        document.getElementById("val-m45-energy").textContent = "1.00";
+        clickTab("glass_fracture_9");
       }
     });
   });
@@ -7328,6 +7348,35 @@
       document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
       pushSlidersToPe3D("drivesim_stop_9", false); forceTelemetryRefresh = true;
     });
+  });
+
+  // Tab #45: Realistic Multi-Type Polygonal Glass Fracture Lab Controls
+  ["inp-m45-glass", "inp-m45-impactor", "inp-m45-tint"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      if (id === "inp-m45-glass") {
+        const g = document.getElementById("inp-m45-glass").value;
+        const th = (g === "armored_br7") ? "54" : (g === "gorilla_ion" ? "3" : (g === "annealed_float" ? "6" : "5"));
+        document.getElementById("inp-m45-thick").value = th;
+        document.getElementById("val-m45-thick").textContent = th;
+      }
+      syncPe3DScene(); pushSlidersToPe3D("glass_fracture_9", true); forceTelemetryRefresh = true;
+    });
+  });
+  ["inp-m45-energy", "inp-m45-thick", "inp-m45-temp"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("glass_fracture_9", false); forceTelemetryRefresh = true;
+    });
+  });
+  let glassStrikeSeq = 0;
+  document.getElementById("btn-m45-strike").addEventListener("click", () => {
+    glassStrikeSeq++;
+    const u = 0.22 + ((glassStrikeSeq * 0.29) % 0.58);
+    const v = 0.26 + ((glassStrikeSeq * 0.37) % 0.50);
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_glass9_strike", null, ["number", "number"], [u, v]);
+    }
+    forceTelemetryRefresh = true;
   });
 
   function renderTab39SparseFemDestruct8() {
@@ -7609,6 +7658,80 @@
     updateTelemetry(items, (s.roof_collapsed || (s.shards || 0) >= 18) ? "danger" : ((s.cols_buckled || 0) > 0 ? "warn" : "safe"), s.status || "READY");
   }
 
+  function renderTab45GlassFracture9() {
+    const gl = document.getElementById("inp-m45-glass").value;
+    const im = document.getElementById("inp-m45-impactor").value;
+    const en = parseFloat(document.getElementById("inp-m45-energy").value) || 1.0;
+    const th = parseFloat(document.getElementById("inp-m45-thick").value) || 5.0;
+    const tp = parseFloat(document.getElementById("inp-m45-temp").value) || 20.0;
+    const tn = document.getElementById("inp-m45-tint").checked ? 1 : 0;
+    let s = {};
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_glass9_status_json", "string", [], []) || "{}");
+      } else if (wasmMod) {
+        wasmMod.ccall("ms_glass9_eval", "number", ["string", "string", "number", "number", "number", "number"], [gl, im, en, tp, th, tn]);
+        s = JSON.parse(wasmMod.ccall("ms_glass9_json", "string", [], []) || "{}");
+      }
+    } catch (_e) {}
+
+    ctx.fillStyle = "#070c14";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText(`Polygonal Glass Fracture: ${s.glass || "ECE R43 Laminated Windshield"} — ${s.pattern || "INTACT"}`, 22, 32);
+
+    // 2D Glass Pane Fracture Schematic & DriveSim Driver View Obscuration (`noView > 60%`) Gauge
+    const px = 48, py = 58, pw = W - 96, ph = H - 122;
+    ctx.fillStyle = "rgba(125, 211, 252, 0.14)";
+    ctx.fillRect(px, py, pw, ph);
+    ctx.strokeStyle = "#475569"; ctx.lineWidth = 4;
+    ctx.strokeRect(px, py, pw, ph);
+    ctx.lineWidth = 1;
+    const hcx = px + pw * 0.46, hcy = py + ph * 0.52;
+    const isVoronoi = (gl === "tempered_esg" || gl === "gorilla_ion");
+    ctx.strokeStyle = "rgba(241, 245, 249, 0.85)";
+    if (isVoronoi) {
+      const cols = 14, rows = 8;
+      for (let r = 0; r < rows; ++r) {
+        for (let c = 0; c < cols; ++c) {
+          const x0 = px + (c / cols) * pw, y0 = py + (r / rows) * ph;
+          ctx.strokeRect(x0 + 2, y0 + 2, pw / cols - 4, ph / rows - 4);
+        }
+      }
+    } else {
+      const spokes = (gl === "annealed_float") ? 10 : 18;
+      const rings = (gl === "annealed_float") ? 2 : 6;
+      const maxR = Math.min(pw, ph) * 0.52;
+      for (let k = 0; k < spokes; ++k) {
+        const a = (k / spokes) * Math.PI * 2 + 0.15 * Math.sin(k * 3.1);
+        ctx.beginPath(); ctx.moveTo(hcx, hcy); ctx.lineTo(hcx + Math.cos(a) * maxR, hcy + Math.sin(a) * maxR); ctx.stroke();
+      }
+      for (let r = 1; r <= rings; ++r) {
+        ctx.beginPath(); ctx.arc(hcx, hcy, maxR * Math.pow(r / rings, 1.4), 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+    // Hertzian pulverized white core
+    const grad = ctx.createRadialGradient(hcx, hcy, 2, hcx, hcy, 28);
+    grad.addColorStop(0, "rgba(255,255,255,0.95)");
+    grad.addColorStop(1, "rgba(255,255,255,0.0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(hcx, hcy, 28, 0, Math.PI * 2); ctx.fill();
+
+    // DriveSim `noView` (>60%) Obscuration Bar
+    const obsc = Number(s.obscuration_pct || 0);
+    ctx.fillStyle = "#cbd5e1"; ctx.font = "13px system-ui, sans-serif";
+    ctx.fillText(`Crack Speed: ${Number(s.v_crack_ms || 1500).toFixed(0)} m/s | Total Cracks: ${Number(s.crack_len_m || 0).toFixed(1)} m | DriveSim View Obscuration: ${obsc.toFixed(0)}% ${obsc > 60 ? "(noView VIOLATION!)" : ""}`, 24, H - 22);
+
+    const items = [
+      ["Fracture Pattern / Wave", `${s.pattern || "INTACT"} | v=${Number(s.v_crack_ms || 1500).toFixed(0)} m/s`],
+      ["Polygonal Shards / Area", `${s.shards_cracked || 0}/${s.shards_total || 0} cracked (${s.shards_detached || 0} flying) | Mean ${Number(s.mean_area_cm2 || 0).toFixed(1)} cm2`],
+      ["Hertz p0 / Prestress / PVB", `p0=${Number(s.hertz_mpa || 0).toFixed(0)} MPa | Comp ${Number(s.prestress_mpa || 0).toFixed(0)} MPa | Bulge ${Number(s.pvb_bulge_mm || 0).toFixed(1)} mm`],
+      ["DriveSim Obscuration / EN12150", `${obsc.toFixed(0)}% ${obsc > 60 ? "noView!" : "clear"} | ${s.en12150_dice || 0} dice/50mm2 | ${s.strikes || 0} hits`],
+    ];
+    updateTelemetry(items, (s.perforated || (s.shards_detached || 0) > 20 || obsc > 60) ? "danger" : ((s.shards_cracked || 0) > 0 ? "warn" : "safe"), s.status || "INTACT");
+  }
+
   function renderTab34CadPress7() {
     const mode = document.getElementById("inp-m34-mode").value;
     let s = {};
@@ -7804,6 +7927,7 @@
     else if (activeTab === "quantum_tdse_fit_8") renderTab42QuantumFit8();
     else if (activeTab === "tube_roadside_9") renderTab43TubeRoadside9();
     else if (activeTab === "drivesim_stop_9") renderTab44DriveSimStop9();
+    else if (activeTab === "glass_fracture_9") renderTab45GlassFracture9();
     else renderMillingEmMultiscale();
   }
 

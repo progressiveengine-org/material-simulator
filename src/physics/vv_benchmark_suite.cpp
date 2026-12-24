@@ -51,6 +51,7 @@
 #include "physics/metal_tube_shell_3d_solver.h"
 #include "physics/drivesim_roadside_impact_3d_solver.h"
 #include "physics/drivesim_transit_stop_3d_solver.h"
+#include "physics/glass_fracture_3d_solver.h"
 #include "physics/plasma_chemistry_solver.h"
 #include "physics/powertrain_cutaway_3d_solver.h"
 #include "physics/press_multilayer_v3_solver.h"
@@ -2321,6 +2322,124 @@ VvSuiteSummary runExperimentalVvSuite() {
     const bool ok = (r_bus.roof_collapsed && r_bus.delta_v_kmh < r_car.delta_v_kmh * 0.40);
     pushVv("VV-175", "14t Citaro Bus vs 1.5t Passat Momentum Parity Through Stop Shelter", "Conservation of Momentum / EN 1317",
            "Bus dV < Car", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-176 .. VV-185: Realistic Multi-Type Polygonal Glass Fracture Mechanics (V&V 7.5 -> 185 Total!)
+  // VV-176: Griffith Critical Fracture Stress for Soda-Lime Float Glass (K_Ic=0.75, a=50um)
+  {
+    const auto t0 = Clock::now();
+    const double sim_s = GlassFracture3DSolver::analyticalGriffithStressMpa(0.75, 50.0, 1.12);
+    const double ref_s = 0.75 / (1.12 * std::sqrt(3.14159265358979323846 * 50.0e-6));
+    pushVv("VV-176", "Griffith Soda-Lime Float Glass Critical Tensile Stress (a=50 um)", "Griffith (1921) / Lawn Fracture of Brittle Solids",
+           "Stress sig_f", sim_s, ref_s, "MPa", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-177: Rayleigh Wave & Yoffe/Kerkhof Terminal Glass Crack Branching Speed (~1500 m/s)
+  {
+    const auto t0 = Clock::now();
+    const double sim_v = GlassFracture3DSolver::analyticalYoffeBranchSpeedMs(70.0, 0.22, 2500.0);
+    const double cs = std::sqrt((70.0e9 / (2.0 * 1.22)) / 2500.0);
+    const double ref_v = 0.48 * cs * ((0.862 + 1.14 * 0.22) / 1.22);
+    pushVv("VV-177", "Yoffe/Kerkhof Soda-Lime Glass Terminal Crack Branching Velocity", "Kerkhof (1970) / Yoffe Phil. Mag. (1951)",
+           "Crack v_br", sim_v, ref_v, "m/s", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-178: Hertzian Contact Peak Pressure of Al2O3 Ceramic Spark-Plug Tip (r=0.3mm, F=200N)
+  {
+    const auto t0 = Clock::now();
+    const double sim_p = GlassFracture3DSolver::analyticalHertzContactMpa(200.0, 0.30, 70.0, 0.22, 380.0, 0.22);
+    const double inv_e = (1.0 - 0.22 * 0.22) / 70.0e9 + (1.0 - 0.22 * 0.22) / 380.0e9;
+    const double es = 1.0 / inv_e;
+    const double pi = 3.14159265358979323846;
+    const double ref_p = std::cbrt((6.0 * 200.0 * es * es) / (pi * pi * pi * 0.3e-3 * 0.3e-3)) * 1e-6;
+    pushVv("VV-178", "Hertzian Contact Pressure of Al2O3 Ceramic Tip on Tempered Glass", "Johnson Contact Mechanics / Hertz (1882)",
+           "Hertz p_0", sim_p, ref_p, "MPa", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-179: Tempered ESG Glass Stored Equi-Biaxial Core Strain Energy Density U/V
+  {
+    const auto t0 = Clock::now();
+    const double sim_u = GlassFracture3DSolver::analyticalTemperedStrainEnergyDensityJm3(54.0, 70.0, 0.22);
+    const double ref_u = ((1.0 - 0.22) / 70.0e9) * (54.0e6 * 54.0e6);
+    pushVv("VV-179", "Tempered ESG Glass Quenched Core Elastic Strain Energy Density", "EN 12150 / Gardon Glass Tempering Physics",
+           "Energy U/V", sim_u, ref_u, "J/m3", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-180: Ceramic Spark-Plug Tip (0.65 J) Explodes Tempered ESG vs Local Chip on Laminated VSG
+  {
+    const auto t0 = Clock::now();
+    GlassFractureConfig c_esg{}; c_esg.glass = GlassMaterialKind::TemperedAutoSideEsg; c_esg.impactor = GlassImpactorKind::CeramicSparkPlugTip;
+    GlassFractureConfig c_vsg = c_esg; c_vsg.glass = GlassMaterialKind::LaminatedWindshieldVsg;
+    GlassFracture3DSolver s_esg(c_esg), s_vsg(c_vsg);
+    GlassFractureSummary r_esg{}, r_vsg{};
+    for (int k = 0; k < 25; ++k) { r_esg = s_esg.step(0.02); r_vsg = s_vsg.step(0.02); }
+    const bool ok = (r_esg.detached_shards >= 100 && r_esg.en12150_dice_per_50mm_sq >= 40 && r_vsg.detached_shards == 0 && r_vsg.driver_view_obscuration_pct < 25.0);
+    pushVv("VV-180", "0.65 J Ceramic Spark-Plug Tip: ESG Supersonic Explosion vs VSG Chip", "ECE R43 / EN 12150 Thermal Pre-Stress",
+           "ESG vs VSG", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-181: Euro-NCAP 4.5 kg Headform on Laminated Windshield -> Spiderweb + PVB Bulge (No Tear)
+  {
+    const auto t0 = Clock::now();
+    GlassFractureConfig c{}; c.glass = GlassMaterialKind::LaminatedWindshieldVsg; c.impactor = GlassImpactorKind::PedestrianHeadform45kg;
+    GlassFracture3DSolver sol(c); GlassFractureSummary s{};
+    for (int k = 0; k < 25; ++k) s = sol.step(0.02);
+    const bool ok = (s.max_pvb_bulge_mm > 50.0 && !s.pvb_membrane_torn && s.detached_shards == 0 && s.total_crack_length_m > 8.0);
+    pushVv("VV-181", "Euro-NCAP 4.5 kg Headform on Laminated Windshield: Spiderweb + PVB Bulge", "ECE R43 / Euro-NCAP Pedestrian Headform",
+           "PVB Bulge", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-182: Heavy 1200 J Pole Impact Rips Open Laminated Windshield PVB Membrane
+  {
+    const auto t0 = Clock::now();
+    GlassFractureConfig c{}; c.glass = GlassMaterialKind::LaminatedWindshieldVsg; c.impactor = GlassImpactorKind::HeavySteelPoleCorner;
+    GlassFracture3DSolver sol(c); GlassFractureSummary s{};
+    for (int k = 0; k < 25; ++k) s = sol.step(0.02);
+    const bool ok = (s.pvb_membrane_torn && s.perforated && s.detached_shards > 0);
+    pushVv("VV-182", "1200 J Heavy Impact Tears Laminated Windshield PVB Interlayer", "PVB Interlayer Tearing Toughness",
+           "PVB Torn", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-183: Annealed Float Glass Forms Large Sharp Frame-Wedged Radial Daggers (>4x ESG Area)
+  {
+    const auto t0 = Clock::now();
+    GlassFractureConfig c_fl{}; c_fl.glass = GlassMaterialKind::AnnealedFloatWindow; c_fl.impactor = GlassImpactorKind::PedestrianHeadform45kg;
+    GlassFractureConfig c_esg = c_fl; c_esg.glass = GlassMaterialKind::TemperedAutoSideEsg;
+    GlassFracture3DSolver s_fl(c_fl), s_esg(c_esg);
+    GlassFractureSummary r_fl{}, r_esg{};
+    for (int k = 0; k < 25; ++k) { r_fl = s_fl.step(0.02); r_esg = s_esg.step(0.02); }
+    const bool ok = (r_fl.mean_shard_area_cm2 > r_esg.mean_shard_area_cm2 * 4.0 && r_fl.frame_wedged_daggers >= 4);
+    pushVv("VV-183", "Annealed Float Large Sharp Frame-Wedged Daggers vs Tempered ESG Dice", "EN 12150 / Architectural Glazing Safety",
+           "Dagger Ratio", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-184: Multi-Layer Armored BR7 Arrests 7.62 AP Below V50 (Zero Spall) & Perforates Above V50
+  {
+    const auto t0 = Clock::now();
+    GlassFractureConfig c_lo{}; c_lo.glass = GlassMaterialKind::ArmoredBulletproofBr7; c_lo.impactor = GlassImpactorKind::Rifle762ApBullet; c_lo.energy_scale = 0.95;
+    GlassFractureConfig c_hi = c_lo; c_hi.energy_scale = 1.60;
+    GlassFracture3DSolver s_lo(c_lo), s_hi(c_hi);
+    GlassFractureSummary r_lo{}, r_hi{};
+    for (int k = 0; k < 25; ++k) { r_lo = s_lo.step(0.02); r_hi = s_hi.step(0.02); }
+    const bool ok = (!r_lo.perforated && r_lo.behind_glass_spall_count == 0 && r_hi.perforated && r_hi.behind_glass_spall_count > 0);
+    pushVv("VV-184", "EN 1063 BR7 Armored Glass Ballistic V50 Arrest (Zero Spall) vs Perforation", "EN 1063 BR7 Ballistic Glazing Standard",
+           "BR7 V50", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-185: Multi-Strike DriveSim Windshield UV Accumulation & Extruded 3D Prism Mesh Validity
+  {
+    const auto t0 = Clock::now();
+    GlassFractureConfig c{}; c.glass = GlassMaterialKind::LaminatedWindshieldVsg; c.impactor = GlassImpactorKind::HighwayGravelStone;
+    GlassFracture3DSolver sol(c);
+    for (int k = 0; k < 15; ++k) (void)sol.step(0.02);
+    const double ob1 = sol.summary().driver_view_obscuration_pct;
+    sol.strikeUv(0.28, 0.52, 85.0, 15.0);
+    sol.strikeUv(0.72, 0.48, 85.0, 15.0);
+    const auto s2 = sol.step(0.02);
+    const auto mesh = sol.buildFracturedGlassMesh();
+    const bool ok = (s2.strike_count == 3 && s2.driver_view_obscuration_pct > ob1 && !mesh.positions.empty() && !mesh.crack_line_pos.empty());
+    pushVv("VV-185", "DriveSim Multi-Strike UV Windshield Obscuration & 3D Extruded Prism Mesh", "DriveSim windscreen.h / Multi-Impact Glazing",
+           "Multi-Strike", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
            std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
   }
 

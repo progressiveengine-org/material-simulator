@@ -682,6 +682,11 @@ struct Pe3DViewportApp {
   double stop9_speed = 52.0, stop9_width = 3.80; bool stop9_esg = true;
   std::unique_ptr<ms::DriveSimTransitStop3DSolver> stop9_sim; ms::DriveSimTransitStopPeScene stop9_pe{}; std::string last_stop9_json = "{}";
 
+  // Scene 89: Realistic Multi-Type Polygonal Glass Fracture (90 Total Live PE 3D Scenes!)
+  std::string glass9_mat = "laminated_windshield", glass9_imp = "headform_40kmh";
+  double glass9_energy = 1.0, glass9_temp = 20.0, glass9_thick = 5.0; bool glass9_tint = false;
+  std::unique_ptr<ms::GlassFracture3DSolver> glass9_sim; ms::GlassFracturePeScene glass9_pe{}; std::string last_glass9_json = "{}";
+
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
       return {{"RHA 400mm", 0.40, 7850.0, 950.0e6, false, false, false, 0.0}};
@@ -1265,6 +1270,7 @@ struct Pe3DViewportApp {
     tube9_sim.reset();
     road9_sim.reset();
     stop9_sim.reset();
+    glass9_sim.reset();
   }
 
   void rebuildTank3() {
@@ -1618,6 +1624,17 @@ struct Pe3DViewportApp {
     c.tempered_esg_walls = stop9_esg;
     stop9_sim = std::make_unique<ms::DriveSimTransitStop3DSolver>(c);
     stop9_pe = ms::buildDriveSimTransitStopPEScene(*stop9_sim);
+  }
+  void rebuildGlass9() {
+    ms::GlassFractureConfig c{};
+    c.glass = ms::parseGlassMaterialKind(glass9_mat);
+    c.impactor = ms::parseGlassImpactorKind(glass9_imp);
+    c.energy_scale = std::clamp(glass9_energy, 0.15, 3.0);
+    c.temperature_c = std::clamp(glass9_temp, -30.0, 50.0);
+    c.thickness_mm = glass9_thick;
+    c.window_tint_film = glass9_tint;
+    glass9_sim = std::make_unique<ms::GlassFracture3DSolver>(c);
+    glass9_pe = ms::buildGlassFracture3DPEScene(*glass9_sim);
   }
 
   void rebuildMpmTaylor() {
@@ -2647,7 +2664,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 88:  // Full Procedural DriveSim Bus/Tram Transit Stop Destruction (stopmodels.cpp parity!)
-      default:
         if (!stop9_sim) rebuildStop9();
         if (stop9_sim && stop9_pe.scene) {
           if (!paused) {
@@ -2657,6 +2673,19 @@ struct Pe3DViewportApp {
           }
           sc = stop9_pe.scene.get(); cam = stop9_pe.camera.get();
           tx = 0.0; ty = 1.25; tz = 0.15; dist = 7.4;
+        }
+        break;
+      case 89:  // Realistic Multi-Type Polygonal Glass Fracture & Interactive Click-to-Shatter
+      default:
+        if (!glass9_sim) rebuildGlass9();
+        if (glass9_sim && glass9_pe.scene) {
+          if (!paused) {
+            if (glass9_sim->summary().sim_time_s > 3.2 && glass9_sim->summary().strike_count <= 1) glass9_sim->reset();
+            (void)glass9_sim->step(dt);
+            ms::syncGlassFracture3DPEScene(glass9_pe, *glass9_sim);
+          }
+          sc = glass9_pe.scene.get(); cam = glass9_pe.camera.get();
+          tx = 0.0; ty = 0.85; tz = 0.0; dist = 2.35;
         }
         break;
     }
@@ -2730,6 +2759,20 @@ struct Pe3DViewportApp {
   int handleClick(double ndc_x, double ndc_y) {
     if (!ready) return 0;
     char buf[256];
+    if (active_scene == 89 && glass9_sim) {
+      const double u = std::clamp(0.5 - ndc_x * 0.55, 0.10, 0.90);
+      const double v = std::clamp(0.5 + ndc_y * 0.55, 0.10, 0.90);
+      glass9_sim->strikeUv(u, v);
+      const auto gs = glass9_sim->step(0.016);
+      ms::syncGlassFracture3DPEScene(glass9_pe, *glass9_sim);
+      std::snprintf(buf, sizeof(buf),
+                    "Glass Strike #%d @ UV(%.2f, %.2f) | %s | Obscuration %.0f%% | Cracks %.1f m | Shards %d/%d",
+                    gs.strike_count, u, v, gs.fracture_pattern.c_str(),
+                    gs.driver_view_obscuration_pct, gs.total_crack_length_m,
+                    gs.detached_shards, gs.total_shards);
+      last_inspector = buf;
+      return 1;
+    }
     if (probe_mode > 0) {
       // Interactive 3D Virtual Strain Gauge / Thermocouple / 3D Laser Ruler placement
       const double px = ndc_x * 1.25;
@@ -3316,7 +3359,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  g_app.active_scene = std::clamp(scene_index, 0, 88);
+  g_app.active_scene = std::clamp(scene_index, 0, 89);
 }
 
 PE3D_EXPORT void pe3d_set_quad_view(int enabled) {
@@ -5299,6 +5342,26 @@ PE3D_EXPORT const char* pe3d_stop9_status_json() {
   if (!g_app.stop9_sim) g_app.rebuildStop9();
   g_app.last_stop9_json = g_app.stop9_sim ? g_app.stop9_sim->statusJson() : "{}";
   return g_app.last_stop9_json.c_str();
+}
+PE3D_EXPORT void pe3d_set_glass9_params(const char* glass, const char* impactor, double energy_scale,
+                                        double temp_c, double thick_mm, int tint_film) {
+  if (glass && glass[0]) g_app.glass9_mat = glass;
+  if (impactor && impactor[0]) g_app.glass9_imp = impactor;
+  g_app.glass9_energy = energy_scale; g_app.glass9_temp = temp_c;
+  g_app.glass9_thick = thick_mm; g_app.glass9_tint = (tint_film != 0);
+  if (g_app.ready) g_app.rebuildGlass9();
+}
+PE3D_EXPORT void pe3d_glass9_strike(double u, double v) {
+  if (!g_app.glass9_sim) g_app.rebuildGlass9();
+  if (!g_app.glass9_sim) return;
+  g_app.glass9_sim->strikeUv(u, v);
+  (void)g_app.glass9_sim->step(0.016);
+  if (g_app.glass9_pe.scene) ms::syncGlassFracture3DPEScene(g_app.glass9_pe, *g_app.glass9_sim);
+}
+PE3D_EXPORT const char* pe3d_glass9_status_json() {
+  if (!g_app.glass9_sim) g_app.rebuildGlass9();
+  g_app.last_glass9_json = g_app.glass9_sim ? g_app.glass9_sim->statusJson() : "{}";
+  return g_app.last_glass9_json.c_str();
 }
 
 }  // extern "C"

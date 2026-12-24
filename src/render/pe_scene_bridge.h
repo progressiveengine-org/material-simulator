@@ -50,6 +50,7 @@
 #include "physics/fluid_3d_phase_solver.h"
 #include "physics/forming_forging_studio_solver.h"
 #include "physics/fsi_leidenfrost_flutter_solver.h"
+#include "physics/glass_fracture_3d_solver.h"
 #include "physics/generative_design_vv2_solver.h"
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/hydraulic_press_crash_3d_solver.h"
@@ -957,6 +958,19 @@ struct DriveSimTransitStopPeScene {
 
 [[nodiscard]] DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransitStop3DSolver& sim);
 void syncDriveSimTransitStopPEScene(DriveSimTransitStopPeScene& pe_scene, const DriveSimTransitStop3DSolver& sim);
+
+// Scene 89: Realistic Multi-Type Polygonal Glass Fracture & Crack Propagation (90 Total Live PE 3D Scenes!)
+struct GlassFracturePeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Group> frame_group;
+  std::shared_ptr<fs::Mesh> glass_prism_mesh;
+  std::shared_ptr<fs::LineSegments> crack_lines;
+  std::shared_ptr<fs::Mesh> impactor_mesh;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] GlassFracturePeScene buildGlassFracture3DPEScene(const GlassFracture3DSolver& sim);
+void syncGlassFracture3DPEScene(GlassFracturePeScene& pe_scene, const GlassFracture3DSolver& sim);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

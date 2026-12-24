@@ -187,8 +187,8 @@
   "ui.m17_zoom": "Zoom Multiescala Continuo (Macro -> Granos -> Átomos)",
   "ui.m17_vv_run": "Ejecutar 25 Pruebas V&V 2.0",
   "ui.m17_vv_md": "Descargar Informe V&V (.md)",
-  "ui.vv_card_title": "Suite de Verificación Experimental (V&V 7.0)",
-  "cat.all": "Los 44 laboratorios",
+  "ui.vv_card_title": "Suite de Verificación Experimental (V&V 7.5)",
+  "cat.all": "Los 45 laboratorios",
   "cat.structures": "Estructuras y Civil",
   "cat.ballistics": "Balística y Fractura",
   "cat.automotive": "Auto, CNC y CAD",
@@ -432,5 +432,14 @@
   "ui.m44_anchor": "Anclaje de Columnas",
   "ui.m44_speed": "Velocidad de Impacto (km/h)",
   "ui.m44_width": "Ancho de Marquesina (m) [>3.0m añade 5º poste]",
-  "ui.m44_esg": "Paredes de Vidrio Templado ESG (Fragmentos Voronoi)"
+  "ui.m44_esg": "Paredes de Vidrio Templado ESG (Fragmentos Voronoi)",
+  "ui.quick_glass9": "Romper Parabrisas / Vidrio ESG",
+  "showcase.glass_fracture_9": "Fractura Poligonal de Vidrio (VSG / ESG / Float / Blindado BR7)",
+  "ui.m45_glass": "Tipo de Vidrio y Acristalamiento",
+  "ui.m45_impactor": "Impactador / Disparador",
+  "ui.m45_energy": "Escala de Energía / Torsión de Marco",
+  "ui.m45_thick": "Espesor del Vidrio (mm)",
+  "ui.m45_temp": "Temperatura (°C) [El frío fragiliza PVB/PC]",
+  "ui.m45_tint": "Lámina de Seguridad / Polarizado (retiene ESG)",
+  "ui.m45_strike": "+ Golpe de Piedra (o clic en vidrio 3D!)"
 }

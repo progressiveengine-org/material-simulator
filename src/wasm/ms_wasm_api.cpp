@@ -70,6 +70,7 @@
 #include "physics/fluid_3d_phase_solver.h"
 #include "physics/forming_forging_studio_solver.h"
 #include "physics/fsi_leidenfrost_flutter_solver.h"
+#include "physics/glass_fracture_3d_solver.h"
 #include "physics/generative_design_vv2_solver.h"
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/hydraulic_press_crash_3d_solver.h"
@@ -1981,5 +1982,20 @@ MS_WASM_EXPORT double ms_stop9_eval(const char* variant, const char* angle_mode,
   return static_cast<double>(s.flying_glass_shards) + s.max_column_kink_deg + s.roof_drop_m * 100.0;
 }
 MS_WASM_EXPORT const char* ms_stop9_json() { return g_last_v5_buf.c_str(); }
+
+// --- Realistic Multi-Type Polygonal Glass Fracture WASM Bridges (+2 -> 148 total!) ---
+MS_WASM_EXPORT double ms_glass9_eval(const char* glass, const char* impactor, double energy_scale,
+                                     double temp_c, double thick_mm, int tint_film) {
+  ms::GlassFractureConfig c{};
+  c.glass = glass ? ms::parseGlassMaterialKind(glass) : ms::GlassMaterialKind::LaminatedWindshieldVsg;
+  c.impactor = impactor ? ms::parseGlassImpactorKind(impactor) : ms::GlassImpactorKind::PedestrianHeadform45kg;
+  c.energy_scale = energy_scale; c.temperature_c = temp_c; c.thickness_mm = thick_mm; c.window_tint_film = (tint_film != 0);
+  ms::GlassFracture3DSolver sol(c);
+  ms::GlassFractureSummary s{};
+  for (int k = 0; k < 25; ++k) s = sol.step(0.02);
+  g_last_v5_buf = sol.statusJson();
+  return s.total_crack_length_m + static_cast<double>(s.cracked_shards);
+}
+MS_WASM_EXPORT const char* ms_glass9_json() { return g_last_v5_buf.c_str(); }
 
 }  // extern "C"

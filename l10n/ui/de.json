@@ -187,8 +187,8 @@
   "ui.m17_zoom": "Nahtloser Multiskalen-Zoom (Makro -> Körner -> Atome)",
   "ui.m17_vv_run": "25 V&V 2.0-Benchmarks ausführen",
   "ui.m17_vv_md": "V&V-Bericht (.md) laden",
-  "ui.vv_card_title": "Integrierte experimentelle Verifikation (V&V 7.0)",
-  "cat.all": "Alle 44 Labore",
+  "ui.vv_card_title": "Integrierte experimentelle Verifikation (V&V 7.5)",
+  "cat.all": "Alle 45 Labore",
   "cat.structures": "Bauwesen & FEM",
   "cat.ballistics": "Ballistik & Bruch",
   "cat.automotive": "Auto, CNC & CAD",
@@ -432,5 +432,14 @@
   "ui.m44_anchor": "Pfosten-Verankerung",
   "ui.m44_speed": "Aufprallgeschwindigkeit (km/h)",
   "ui.m44_width": "Wartehäuschen-Breite (m) [>3.0m = 5. Pfosten]",
-  "ui.m44_esg": "ESG-Sicherheitsglaswände (Voronoi-Splitter)"
+  "ui.m44_esg": "ESG-Sicherheitsglaswände (Voronoi-Splitter)",
+  "ui.quick_glass9": "Windschutzscheibe / ESG Glasbruch",
+  "showcase.glass_fracture_9": "Polygonaler Glasbruch (VSG-Frontscheibe / ESG / Float / BR7)",
+  "ui.m45_glass": "Glastyp & Verglasungsaufbau",
+  "ui.m45_impactor": "Stoßkörper / Bruchauslöser",
+  "ui.m45_energy": "Aufprallenergie / Rahmenverzug",
+  "ui.m45_thick": "Glasdicke (mm)",
+  "ui.m45_temp": "Temperatur (°C) [Kälte versprödet PVB/PC]",
+  "ui.m45_tint": "Tönungs- / Sicherheitsfolie (hält ESG-Splitter)",
+  "ui.m45_strike": "+ Steinschlag (oder auf 3D-Glas klicken!)"
 }

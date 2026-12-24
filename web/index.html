@@ -4,10 +4,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Material Simulator 8.6 — Progressive Engine Multiphysics Lab</title>
+  <title>Material Simulator 8.7 — Progressive Engine Multiphysics Lab</title>
   <meta name="theme-color" content="#1f6feb" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=27" />
+  <link rel="stylesheet" href="styles.css?v=28" />
 </head>
 <body>
   <header class="topbar">
@@ -33,13 +33,13 @@
 
   <div class="lab-nav-bar">
     <div id="cat-pills" class="pill-group" role="group" aria-label="Lab category filter">
-      <button type="button" class="pill active" data-cat-filter="all" data-i18n="cat.all">All 44 Labs</button>
+      <button type="button" class="pill active" data-cat-filter="all" data-i18n="cat.all">All 45 Labs</button>
       <button type="button" class="pill" data-cat-filter="structures" data-i18n="cat.structures">Structures &amp; Civil</button>
       <button type="button" class="pill" data-cat-filter="ballistics" data-i18n="cat.ballistics">Ballistics &amp; Fracture</button>
       <button type="button" class="pill" data-cat-filter="automotive" data-i18n="cat.automotive">Auto, CNC &amp; CAD</button>
       <button type="button" class="pill" data-cat-filter="quantum" data-i18n="cat.quantum">EM, Plasma &amp; Quantum</button>
     </div>
-    <input id="inp-lab-search" type="search" placeholder="Search 44 physics labs (DriveSim Bus/Tram Stop Collapse, Metal Tube Brazier/Twist/Tear, Yield Sign/Ampel, Sparse 3D FEM/GLB, 175 V&amp;V...)" aria-label="Search physics labs" />
+    <input id="inp-lab-search" type="search" placeholder="Search 45 physics labs (Laminated Windshield Spiderweb, ESG Voronoi Glass, DriveSim Bus Stop, Metal Tube Brazier/Twist, 185 V&amp;V...)" aria-label="Search physics labs" />
   </div>
   <div id="showcase-quickbar" class="showcase-quickbar" aria-label="One-click interactive demo presets">
     <button type="button" class="quick-pill" data-quick="bridge_pier" data-i18n="ui.quick_bridge_pier">Demolish Bridge Pier</button>
@@ -55,6 +55,7 @@
     <button type="button" class="quick-pill" data-quick="tube_bend_twist9" data-i18n="ui.quick_tube9">Bend / Twist / Snap Metal Tube</button>
     <button type="button" class="quick-pill" data-quick="drivesim_sign_hit9" data-i18n="ui.quick_roadside9">Hit DriveSim Yield Sign / Ampel</button>
     <button type="button" class="quick-pill" data-quick="drivesim_stop_hit9" data-i18n="ui.quick_stop9">Smash DriveSim Bus/Tram Stop</button>
+    <button type="button" class="quick-pill" data-quick="glass_shatter9" data-i18n="ui.quick_glass9">Shatter Windshield / ESG Glass</button>
   </div>
 
   <nav class="tabs" role="tablist">
@@ -102,6 +103,7 @@
     <button class="tab" data-tab="quantum_tdse_fit_8" data-cat="quantum" data-i18n="showcase.quantum_tdse_fit_8">Quantum TDSE FFT, Stealth RCS / Li-Ion &amp; Lab CSV Fit</button>
     <button class="tab" data-tab="tube_roadside_9" data-cat="automotive" data-i18n="showcase.tube_roadside_9">Metal Tube Shell (Brazier/Twist/Tear) &amp; DriveSim Roadside Impact</button>
     <button class="tab" data-tab="drivesim_stop_9" data-cat="structures" data-i18n="showcase.drivesim_stop_9">DriveSim Procedural Bus/Tram Stop Destruction (stopmodels.cpp)</button>
+    <button class="tab" data-tab="glass_fracture_9" data-cat="ballistics" data-i18n="showcase.glass_fracture_9">Polygonal Glass Fracture Lab (Windshield VSG / ESG / Float / BR7)</button>
   </nav>
 
   <main class="workspace">
@@ -2072,6 +2074,51 @@ G01 X-110 Y20 Z-24</textarea>
         </label>
       </div>
 
+      <!-- Tab #45: Realistic Multi-Type Polygonal Glass Fracture & Crack Propagation Lab -->
+      <div id="panel-m45" class="control-group hidden">
+        <label class="field">
+          <span data-i18n="ui.m45_glass">Glass Type &amp; Glazing Architecture</span>
+          <select id="inp-m45-glass">
+            <option value="laminated_windshield">ECE R43 Laminated Windshield (VSG / PVB Spiderweb + Bulge)</option>
+            <option value="tempered_esg">EN 12150 Tempered Side / Shelter Glass (ESG Voronoi Cascade)</option>
+            <option value="annealed_float">Annealed Float Building Window (Sharp Radial Daggers)</option>
+            <option value="armored_br7">EN 1063 Armored Bulletproof Glass (BR7 54mm + PC Backer)</option>
+            <option value="gorilla_ion">Ion-Exchanged Gorilla / HUD Glass (-820 MPa Comp Skin)</option>
+            <option value="polycarbonate_lens">DriveSim Polycarbonate Headlight / Ampel Lens (PC)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m45_impactor">Impactor / Failure Trigger</span>
+          <select id="inp-m45-impactor">
+            <option value="headform_40kmh">Euro-NCAP Pedestrian Headform (4.5 kg @ 40 km/h, 278 J)</option>
+            <option value="gravel_stone">Highway Gravel Stone Chip (18 g @ 120 km/h, 10.5 J)</option>
+            <option value="spark_plug">Al2O3 Ceramic Spark-Plug Tip (0.65 J, r=0.3 mm)</option>
+            <option value="pole_impact">Heavy Steel Pole / Corner Impact (1200 J, Tears PVB)</option>
+            <option value="bullet_762ap">7.62x51 AP Rifle Round (830 m/s, 3270 J — BR7 Test)</option>
+            <option value="frame_racking">DriveSim Frame Racking Twist (A-Pillar / Shelter Drift)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m45_energy">Impact Energy / Racking Scale</span>: <strong id="val-m45-energy">1.00</strong>x</span>
+          <input id="inp-m45-energy" type="range" min="0.20" max="2.50" step="0.05" value="1.00" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m45_thick">Glass Thickness (mm)</span>: <strong id="val-m45-thick">5.0</strong></span>
+          <input id="inp-m45-thick" type="range" min="2.0" max="60.0" step="1.0" value="5.0" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m45_temp">Ambient Temperature (C) [Cold Embrittles PVB/PC]</span>: <strong id="val-m45-temp">20</strong></span>
+          <input id="inp-m45-temp" type="range" min="-30" max="50" step="5" value="20" />
+        </label>
+        <label class="field-inline">
+          <input id="inp-m45-tint" type="checkbox" />
+          <span data-i18n="ui.m45_tint">Window Tint / Security Film (Holds Shattered ESG Curtain)</span>
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m45-strike" type="button" class="primary" data-i18n="ui.m45_strike">+ Strike Stone Chip (or Click 3D Glass!)</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -2156,7 +2203,7 @@ G01 X-110 Y20 Z-24</textarea>
 
     <div class="tool-card">
       <div class="tool-header">
-        <h2><span data-i18n="ui.vv_card_title">Built-In Experimental Verification &amp; Validation (V&amp;V 7.0) Suite</span> <span id="vv-summary-badge" class="engine-badge">175 Published Benchmarks</span></h2>
+        <h2><span data-i18n="ui.vv_card_title">Built-In Experimental Verification &amp; Validation (V&amp;V 7.5) Suite</span> <span id="vv-summary-badge" class="engine-badge">185 Published Benchmarks</span></h2>
       </div>
       <div class="table-scroll">
         <table class="data-table">
@@ -2176,8 +2223,8 @@ G01 X-110 Y20 Z-24</textarea>
     </div>
   </section>
 
-  <script src="webgpu_mpm_compute.js?v=27"></script>
-  <script src="physics_audio.js?v=27"></script>
-  <script src="app.js?v=27"></script>
+  <script src="webgpu_mpm_compute.js?v=28"></script>
+  <script src="physics_audio.js?v=28"></script>
+  <script src="app.js?v=28"></script>
 </body>
 </html>
