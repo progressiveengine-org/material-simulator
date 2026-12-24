@@ -34,8 +34,12 @@ int main() {
       assert(s.total_shards >= 10);
       assert(s.fracture_initiated);
       assert(!mesh.positions.empty());
+      assert(mesh.normals.size() == mesh.positions.size());
       assert(mesh.colors.size() == mesh.positions.size());
       assert(!mesh.indices.empty());
+      assert(s.active_spall_particles > 0);
+      if (k == ms::GlassMaterialKind::TemperedAutoSideEsg) assert(s.total_shards >= 300);
+      if (k == ms::GlassMaterialKind::LaminatedWindshieldVsg) assert(!mesh.pvb_positions.empty());
       assert(!sol.statusJson().empty());
     }
     std::printf("[GLASS-1] All 6 Glass Types + Extruded 3D Polygonal Prism & TIR Crack Meshes OK\n");

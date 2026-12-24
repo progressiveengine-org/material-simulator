@@ -2685,7 +2685,7 @@ struct Pe3DViewportApp {
             ms::syncGlassFracture3DPEScene(glass9_pe, *glass9_sim);
           }
           sc = glass9_pe.scene.get(); cam = glass9_pe.camera.get();
-          tx = 0.0; ty = 0.85; tz = 0.0; dist = 2.35;
+          tx = 0.0; ty = 0.86; tz = 0.0; dist = 1.88;
         }
         break;
     }
@@ -2760,7 +2760,7 @@ struct Pe3DViewportApp {
     if (!ready) return 0;
     char buf[256];
     if (active_scene == 89 && glass9_sim) {
-      const double u = std::clamp(0.5 - ndc_x * 0.55, 0.10, 0.90);
+      const double u = std::clamp(0.5 + ndc_x * 0.55, 0.10, 0.90);
       const double v = std::clamp(0.5 + ndc_y * 0.55, 0.10, 0.90);
       glass9_sim->strikeUv(u, v);
       const auto gs = glass9_sim->step(0.016);

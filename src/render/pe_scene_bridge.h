@@ -963,8 +963,12 @@ void syncDriveSimTransitStopPEScene(DriveSimTransitStopPeScene& pe_scene, const 
 struct GlassFracturePeScene {
   std::shared_ptr<fs::Scene> scene;
   std::shared_ptr<fs::Group> frame_group;
+  std::shared_ptr<fs::Mesh> backdrop_wall;
   std::shared_ptr<fs::Mesh> glass_prism_mesh;
+  std::shared_ptr<fs::Mesh> pvb_membrane_mesh;
   std::shared_ptr<fs::LineSegments> crack_lines;
+  std::shared_ptr<fs::Points> spall_points;
+  std::shared_ptr<fs::Group> impactor_group;
   std::shared_ptr<fs::Mesh> impactor_mesh;
   std::shared_ptr<fs::Camera> camera;
 };

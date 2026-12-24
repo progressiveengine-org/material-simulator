@@ -307,6 +307,87 @@ fs::TexturePtr proceduralRebarConcreteTexture() {
   return cached;
 }
 
+fs::TexturePtr proceduralCrashTestWallTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kW = 256;
+    constexpr int kH = 256;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kW * kH * 4), 255);
+    for (int y = 0; y < kH; ++y) {
+      const double v = static_cast<double>(y) / static_cast<double>(kH - 1);
+      for (int x = 0; x < kW; ++x) {
+        const double u = static_cast<double>(x) / static_cast<double>(kW - 1);
+        // Bright daylight sky-to-road laboratory calibration bay backdrop (high optical refraction contrast!)
+        double r = 0.0, g = 0.0, b = 0.0;
+        if (v < 0.44) {
+          // Lower half: crisp asphalt & studio optical grid with high-contrast road lane stripes
+          const double t = v / 0.44;
+          r = 46.0 + 26.0 * t;
+          g = 54.0 + 30.0 * t;
+          b = 66.0 + 34.0 * t;
+          // Perspective road lane markings visible cleanly through clear glass and distorted across shards!
+          const double cx = (u - 0.5) / std::max(0.14, 1.0 - t * 0.78);
+          if (std::abs(cx) < 0.022 && ((y / 14) % 2 == 0)) {
+            r = 248.0; g = 212.0; b = 68.0;  // Yellow center dashed highway line
+          } else if (std::abs(std::abs(cx) - 0.34) < 0.020) {
+            r = 236.0; g = 244.0; b = 252.0;  // Crisp white road edge lane stripes
+          }
+        } else if (v < 0.475) {
+          // Horizon safety calibration stripe (black & amber Euro-NCAP high-speed camera tape)
+          const bool blk = (((x / 16) % 2) == 0);
+          r = blk ? 24.0 : 242.0;
+          g = blk ? 28.0 : 186.0;
+          b = blk ? 34.0 : 28.0;
+        } else {
+          // Upper half: luminous architectural sky / studio lightbox gradient with subtle calibration grid
+          const double t = (v - 0.475) / 0.525;
+          r = 158.0 + 62.0 * (1.0 - t * 0.65);
+          g = 192.0 + 48.0 * (1.0 - t * 0.45);
+          b = 224.0 + 28.0 * (1.0 - t * 0.25);
+          // Studio skylight window mullions for unmistakably crisp optical distortion through cracked shards!
+          const bool vline = ((x % 32) <= 1);
+          const bool hline = ((y % 32) <= 1);
+          if (vline || hline) {
+            r *= 0.68; g *= 0.72; b *= 0.78;
+          }
+          // Overhead bright linear softbox bar
+          if (v > 0.78 && v < 0.88 && u > 0.14 && u < 0.86) {
+            r = 252.0; g = 254.0; b = 255.0;
+          }
+        }
+
+        // Euro-NCAP / IIHS circular quadrant fiducial targets in upper-left & upper-right corners
+        for (const auto& fc : std::array<std::array<double, 2>, 2>{{{0.18, 0.66}, {0.82, 0.66}}}) {
+          const double dx = u - fc[0];
+          const double dy = v - fc[1];
+          const double rr = std::hypot(dx, dy);
+          if (rr < 0.055) {
+            const bool quad = (dx >= 0.0) == (dy >= 0.0);
+            if (rr > 0.048) {
+              r = 22.0; g = 26.0; b = 32.0;
+            } else {
+              r = quad ? 248.0 : 20.0;
+              g = quad ? 204.0 : 24.0;
+              b = quad ? 24.0 : 30.0;
+            }
+          }
+        }
+
+        const std::size_t idx = static_cast<std::size_t>((y * kW + x) * 4);
+        px[idx + 0] = static_cast<std::uint8_t>(std::clamp(r, 0.0, 255.0));
+        px[idx + 1] = static_cast<std::uint8_t>(std::clamp(g, 0.0, 255.0));
+        px[idx + 2] = static_cast<std::uint8_t>(std::clamp(b, 0.0, 255.0));
+        px[idx + 3] = 255;
+      }
+    }
+    auto tex = makeRepeatSrgbTexture(std::move(px), kW, kH, "proc_crash_test_wall");
+    tex->wrapS = fs::Wrapping::ClampToEdge;
+    tex->wrapT = fs::Wrapping::ClampToEdge;
+    tex->repeat.set(1.0, 1.0);
+    return tex;
+  }();
+  return cached;
+}
+
 fs::ShaderPatchPtr createPbr4DamageDecalPatch(
     double crack_damage,
     double scorch_heat,
@@ -792,6 +873,192 @@ void main() {
     uSize->value = fs::Vector2(static_cast<double>(w), static_cast<double>(h));
     if (auto* v3 = std::get_if<fs::Vector3>(&uOptical->value)) {
       v3->z += 0.032;
+    }
+  };
+  return mat;
+}
+
+fs::MaterialPtr createFracturedGlassOpticalMaterial(
+    double ior,
+    double tint_r,
+    double tint_g,
+    double tint_b,
+    double edge_green,
+    const char* name) {
+  static const char* kGlassVs = R"GLSL(
+varying vec3 vWorldPos;
+varying vec3 vViewPos;
+varying vec3 vViewNormal;
+varying vec3 vWorldNormal;
+varying vec3 vGlassMask;
+
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vViewPos = -mv.xyz;
+  vViewNormal = normalize(normalMatrix * normal);
+  vWorldNormal = normalize(mat3(modelMatrix) * normal);
+#ifdef USE_COLOR
+  vGlassMask = color;
+#else
+  vGlassMask = vec3(0.0);
+#endif
+  gl_Position = projectionMatrix * mv;
+}
+)GLSL";
+
+  static const char* kGlassFs = R"GLSL(
+uniform sampler2D tRefractColor;
+uniform vec2 uViewportSize;
+uniform vec4 uMsClipPlane;
+uniform vec3 uGlassTint;
+uniform vec3 uGlassOptics; // x=ior, y=edgeGreenStrength, z=time
+varying vec3 vWorldPos;
+varying vec3 vViewPos;
+varying vec3 vViewNormal;
+varying vec3 vWorldNormal;
+varying vec3 vGlassMask;   // r=TIR bevel edge, g=Hertz frost/craze, b=ceramic black frit
+
+// Crisp procedural overhead studio softbox + skylight horizon reflection environment (symmetric in Z!)
+vec3 sampleGlassStudioEnv(vec3 R) {
+  vec3 dir = normalize(R);
+  float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
+  vec3 env = mix(vec3(0.08, 0.12, 0.18), vec3(0.52, 0.68, 0.86), pow(h, 0.82));
+  // Primary overhead studio softbox bar (gives unmistakable automotive glass sheen from front or back!)
+  float az = abs(dir.z);
+  float box1 = smoothstep(0.28, 0.58, dir.y) * smoothstep(0.66, 0.16, abs(dir.x - 0.12)) * smoothstep(0.95, 0.15, az);
+  env += vec3(1.85, 1.92, 2.02) * box1;
+  // Crisp angled studio window strip light (makes tilted & flying 3D shards flash like real glass!)
+  float strip = smoothstep(0.80, 0.95, dot(vec3(dir.x, dir.y, az), normalize(vec3(-0.55, 0.48, 0.68))));
+  env += vec3(1.45, 1.58, 1.78) * strip;
+  // Subtle warm lab rim window on opposite side
+  float warmRim = smoothstep(0.84, 0.96, dot(vec3(dir.x, dir.y, az), normalize(vec3(0.68, 0.24, 0.69))));
+  env += vec3(1.25, 1.04, 0.84) * warmRim * 0.80;
+  return env;
+}
+
+void main() {
+  if (dot(vWorldPos, uMsClipPlane.xyz) + uMsClipPlane.w > 0.0) discard;
+
+  vec3 Nv = normalize(gl_FrontFacing ? vViewNormal : -vViewNormal);
+  vec3 Nw = normalize(gl_FrontFacing ? vWorldNormal : -vWorldNormal);
+  vec3 Vv = normalize(vViewPos);
+  vec3 Vw = normalize(transpose(mat3(viewMatrix)) * Vv);
+  float ndotv = clamp(dot(Nv, Vv), 0.0, 1.0);
+
+  float tirBevel = clamp(vGlassMask.r, 0.0, 1.0);
+  float frost    = clamp(vGlassMask.g, 0.0, 1.0);
+  float frit     = clamp(vGlassMask.b, 0.0, 1.0);
+
+  // 1. Ceramic black automotive frit silkscreen border (matte dark enamel with faint clearcoat glint)
+  if (frit > 0.65) {
+    vec3 Rfrit = reflect(-Vw, Nw);
+    vec3 envF = sampleGlassStudioEnv(Rfrit);
+    float fFrit = 0.04 + 0.45 * pow(1.0 - ndotv, 4.0);
+    vec3 colFrit = vec3(0.018, 0.022, 0.028) + envF * fFrit * 0.48;
+#ifdef TONE_MAPPING
+    colFrit = toneMapping(colFrit);
+#endif
+    gl_FragColor = linearToOutputTexel(vec4(colFrit, 0.97));
+    return;
+  }
+
+  // 2. Dielectric Schlick Fresnel (n = 1.52 soda-lime glass -> F0 = 0.0426)
+  float ior = max(1.10, uGlassOptics.x);
+  float f0 = pow((ior - 1.0) / (ior + 1.0), 2.0);
+  float fresnel = f0 + (1.0 - f0) * pow(1.0 - ndotv, 5.0);
+
+  // 3. True Screen-Space Refraction with Cauchy RGB Chromatic Dispersion across every tilted 3D shard!
+  vec2 screenUv = gl_FragCoord.xy / max(vec2(1.0), uViewportSize);
+  // Subtle geometric displacement on intact faces; sharper prismatic bend on tilted/fractured bevels
+  float bend = (ior - 1.0) * (0.048 + 0.095 * tirBevel) * (1.0 - 0.25 * ndotv);
+  vec2 refrOffset = Nv.xy * bend;
+  vec2 uvR = clamp(screenUv + refrOffset * 0.91, vec2(0.002), vec2(0.998));
+  vec2 uvG = clamp(screenUv + refrOffset * 1.00, vec2(0.002), vec2(0.998));
+  vec2 uvB = clamp(screenUv + refrOffset * 1.11, vec2(0.002), vec2(0.998));
+
+  vec3 bgRefract = vec3(
+      texture(tRefractColor, uvR).r,
+      texture(tRefractColor, uvG).g,
+      texture(tRefractColor, uvB).b);
+
+  // Soda-lime Fe2O3 iron-oxide green-aqua edge tint (real automotive / architectural glass look!)
+  vec3 cutEdgeTint = mix(vec3(0.76, 0.95, 0.90), vec3(0.26, 0.78, 0.66), clamp(uGlassOptics.y, 0.0, 1.0));
+  vec3 transmitted = bgRefract * mix(uGlassTint, cutEdgeTint, tirBevel * 0.55);
+
+  // 4. Studio Environment Reflection + Razor-Sharp Specular Glints on Individual Shard Facets
+  vec3 Rw = reflect(-Vw, Nw);
+  vec3 envRefl = sampleGlassStudioEnv(Rw);
+  vec3 Lkey = normalize(vec3(0.42, 0.76, 0.50));
+  vec3 Lrim = normalize(vec3(-0.60, 0.44, 0.66));
+  float specKey = pow(max(0.0, dot(Nw, normalize(Lkey + Vw))), 160.0) * 2.4;
+  float specRim = pow(max(0.0, dot(Nw, normalize(Lrim + Vw))), 110.0) * 1.5;
+
+  // 5. Total Internal Reflection (TIR) + Prismatic Rainbow Dispersion along Fractured Bevels!
+  float anglePhase = dot(Nw, Vw) * 14.0 + vWorldPos.x * 18.0 + vWorldPos.y * 15.0;
+  vec3 prismDisp = 0.5 + 0.5 * cos(anglePhase + vec3(0.0, 2.094, 4.188));
+  vec3 tirGlow = mix(cutEdgeTint * 1.25, vec3(1.18, 1.24, 1.32), 0.62) + prismDisp * 0.24 * (1.0 - ndotv);
+
+  // 6. Hertzian Pulverized White Powder & Micro-Craze Scattering (opaque milky white at impact crater!)
+  float litDiff = 0.52 + 0.48 * max(0.0, dot(Nw, Lkey));
+  vec3 frostCol = mix(vec3(0.84, 0.90, 0.95), vec3(1.05, 1.08, 1.12), frost) * litDiff;
+  // Subtle micro-sparkle grain inside pulverized glass zone
+  float sparkle = pow(fract(sin(dot(floor(vWorldPos.xy * 180.0), vec2(12.9898, 78.233))) * 43758.5453), 12.0);
+  frostCol += vec3(0.95, 0.98, 1.05) * sparkle * frost * 0.65;
+
+  // Combine physically: clear refractive face -> TIR sparkling bevel -> milky Hertzian scatter
+  float reflWeight = clamp(fresnel * 1.45 + 0.06, 0.05, 0.88);
+  vec3 col = mix(transmitted, envRefl, reflWeight);
+  col = mix(col, tirGlow, tirBevel * clamp(0.68 + 0.30 * (1.0 - ndotv), 0.0, 0.96));
+  col = mix(col, frostCol, frost * 0.88);
+  col += vec3(1.0, 0.99, 0.97) * (specKey + specRim) * (1.0 - 0.55 * frost);
+
+#ifdef TONE_MAPPING
+  col = toneMapping(col);
+#endif
+  gl_FragColor = linearToOutputTexel(vec4(col, 0.99));
+}
+)GLSL";
+
+  auto uColor = fs::uniform(fs::TexturePtr{});
+  auto uSize = fs::uniform(fs::Vector2(800.0, 500.0));
+  auto uOptics = fs::uniform(fs::Vector3(ior, edge_green, 0.0));
+
+  std::map<std::string, fs::UniformPtr> uniforms;
+  uniforms["tRefractColor"] = uColor;
+  uniforms["uViewportSize"] = uSize;
+  uniforms["uMsClipPlane"] = sharedClipPlaneUniform();
+  uniforms["uGlassTint"] = fs::uniform(fs::Vector3(tint_r, tint_g, tint_b));
+  uniforms["uGlassOptics"] = uOptics;
+
+  fs::MaterialParams mp{};
+  mp.transparent = true;
+  mp.depthWrite = true;
+  mp.vertexColors = true;
+  mp.side = fs::Side::Double;
+  mp.toneMapped = true;
+  mp.name = name;
+
+  auto mat = fs::shaderMaterial(kGlassVs, kGlassFs, std::move(uniforms), mp);
+  mat->onBeforeRender = [uColor, uSize, uOptics](fs::Renderer& r, fs::Scene&, fs::Camera&) {
+    const auto activeRt = r.getRenderTarget();
+    const int w = std::max(64, activeRt ? activeRt->width : r.bufferWidth());
+    const int h = std::max(64, activeRt ? activeRt->height : r.bufferHeight());
+    auto& refRt = sharedRefractionTarget();
+    if (!refRt || refRt->width != w || refRt->height != h) {
+      refRt = fs::make<fs::RenderTarget>(w, h, true, 1);
+      refRt->depthTexture = true;
+      refRt->halfFloat = false;
+      refRt->texture->minFilter = fs::Filter::Linear;
+      refRt->texture->magFilter = fs::Filter::Linear;
+    }
+    if (r.copyColorDepth(refRt, activeRt)) {
+      uColor->value = refRt->texture;
+    }
+    uSize->value = fs::Vector2(static_cast<double>(w), static_cast<double>(h));
+    if (auto* v3 = std::get_if<fs::Vector3>(&uOptics->value)) {
+      v3->z += 0.016;
     }
   };
   return mat;

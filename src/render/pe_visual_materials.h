@@ -58,6 +58,7 @@ struct PeVisualSettings {
 [[nodiscard]] fs::TexturePtr proceduralScorchSootDecalTexture();
 [[nodiscard]] fs::TexturePtr proceduralWetIceReflectionTexture();
 [[nodiscard]] fs::TexturePtr proceduralRebarConcreteTexture();
+[[nodiscard]] fs::TexturePtr proceduralCrashTestWallTexture();
 
 /// PBR 4.0 Multi-Channel Surface Damage, Scorch/Burn & Wet/Ice Fresnel Decal ShaderPatch.
 [[nodiscard]] fs::ShaderPatchPtr createPbr4DamageDecalPatch(
@@ -118,6 +119,21 @@ void attachUniversalCadClipPatch(fs::Scene& scene);
     double tint_g = 0.72,
     double tint_b = 0.96,
     const char* name = "refractive_glass_water");
+
+/// Physically-based Dielectric Fractured Glass Optical Shader:
+/// - True Screen-Space Refraction (`renderer.copyColorDepth()`) with Cauchy RGB chromatic dispersion
+/// - Schlick Fresnel (n = 1.52 soda-lime / 1.58 polycarbonate / 1.51 Gorilla) + dual studio softbox IBL
+/// - Per-vertex optical channels in `color`:
+///     R = TIR fracture bevel mask (silver-white internal reflection + soda-lime green cut edge + prism glint)
+///     G = Hertzian pulverized white crater / frosting / polycarbonate stress-whitening scatter
+///     B = Ceramic automotive black frit border mask (>0.6 = black silkscreen frit)
+[[nodiscard]] fs::MaterialPtr createFracturedGlassOpticalMaterial(
+    double ior = 1.52,
+    double tint_r = 0.84,
+    double tint_g = 0.96,
+    double tint_b = 0.93,
+    double edge_green = 0.55,
+    const char* name = "optical_fractured_glass");
 
 /// Creates a custom GLSL ES 3.00 ray-traced lit 3D sphere-impostor + HDR incandescent glow + CAD clip
 /// material for `fs::Points` clouds (replaces flat square GL_POINTS across MPM, Maxwell, MD, sparks).

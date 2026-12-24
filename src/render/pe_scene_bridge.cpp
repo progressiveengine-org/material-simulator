@@ -8419,7 +8419,7 @@ void syncDriveSimTransitStopPEScene(DriveSimTransitStopPeScene& pe_scene, const 
 
 // Scene 89: Realistic Multi-Type Polygonal Glass Fracture & TIR Crack Propagation (90 Total Live PE 3D Scenes!)
 GlassFracturePeScene buildGlassFracture3DPEScene(const GlassFracture3DSolver& sim) {
-  auto base = makeStudioBaseScene("ms_glass_fracture_89", 0.55, 1.15, -2.15, 0.0, 0.88, 0.0);
+  auto base = makeStudioBaseScene("ms_glass_fracture_89", 0.36, 0.98, -1.78, 0.0, 0.88, 0.0);
   GlassFracturePeScene out{};
   out.scene = base.scene;
   out.camera = base.camera;
@@ -8428,73 +8428,255 @@ GlassFracturePeScene buildGlassFracture3DPEScene(const GlassFracture3DSolver& si
   const double W = std::clamp(cfg.width_m, 0.4, 3.0);
   const double H = std::clamp(cfg.height_m, 0.3, 2.5);
   const double cy = 0.88;
-  const double bar = 0.055;
+  const double bar = 0.052;
+  const bool is_auto_windshield = (cfg.glass == GlassMaterialKind::LaminatedWindshieldVsg ||
+                                   cfg.glass == GlassMaterialKind::ArmoredBulletproofBr7);
+  const double cz_edge = (cfg.glass == GlassMaterialKind::LaminatedWindshieldVsg)
+                             ? -std::clamp(cfg.crown_depth_m, 0.0, 0.16)
+                             : 0.0;
 
-  // Metallic A-pillar / architectural window frame holding the glass pane at y = cy
+  // 1. High-Contrast Euro-NCAP / DriveSim Calibration Test-Bay Backdrop Wall behind the glass (-Z side)!
+  // Enables true real-time Screen-Space Refraction & optical distortion visibility through every 3D glass shard!
+  {
+    fs::MaterialParams bm{};
+    bm.map = proceduralCrashTestWallTexture();
+    bm.color = fs::Color(0xeef4fcu);
+    bm.emissive = fs::Color(0x4a5b72u);
+    bm.emissiveIntensity = 0.55;
+    bm.shininess = 18.0;
+    bm.side = fs::Side::Front;
+    bm.name = "glass_test_bay_backdrop";
+    out.backdrop_wall = fs::make<fs::Mesh>(fs::planeGeometry(5.6, 3.2), fs::phong(bm));
+    out.backdrop_wall->position.set(0.0, 1.38, -1.65);
+    out.backdrop_wall->rotation.y = 0.0;  // Face toward +Z default orbit camera!
+    out.backdrop_wall->receiveShadow = true;
+    out.scene->add(out.backdrop_wall);
+
+    // Contrasting yellow/black calibration witness poles placed directly behind the glass (z = -0.68 m)
+    fs::MaterialParams ymat{};
+    ymat.color = fs::Color(0xfacc15u);
+    ymat.shininess = 55.0;
+    auto pole_y = fs::phong(ymat);
+    fs::MaterialParams bmat{};
+    bmat.color = fs::Color(0x111827u);
+    bmat.shininess = 40.0;
+    auto pole_b = fs::phong(bmat);
+    for (double px : {-0.48, 0.48}) {
+      for (int seg = 0; seg < 6; ++seg) {
+        auto cyl = fs::make<fs::Mesh>(fs::cylinderGeometry(0.024, 0.024, 0.24, 12), (seg % 2 == 0) ? pole_y : pole_b);
+        cyl->position.set(px, 0.12 + static_cast<double>(seg) * 0.24, -0.68);
+        cyl->castShadow = true;
+        out.scene->add(cyl);
+      }
+    }
+  }
+
+  // 2. Detailed Automotive A-Pillar / Architectural Glazing Frame + Rubber Gasket + Test Stand
   out.frame_group = fs::make<fs::Group>();
   {
     fs::MaterialParams fm{};
-    fm.color = fs::Color(0x1f2937u);
-    fm.specular = fs::Color(0x94a3b8u);
-    fm.shininess = 68.0;
-    auto mat = fs::phong(fm);
-    const double cz_edge = (cfg.glass == GlassMaterialKind::LaminatedWindshieldVsg) ? -std::clamp(cfg.crown_depth_m, 0.0, 0.16) : 0.0;
+    fm.color = fs::Color(is_auto_windshield ? 0x263140u : 0x526071u);
+    fm.specular = fs::Color(0xcbd5e1u);
+    fm.shininess = 96.0;
+    auto metal_mat = fs::phong(fm);
+    metal_mat->patch = createMetallicIblBumpPatch(0.82, 0.24, 0.22);
 
-    auto top = fs::make<fs::Mesh>(fs::boxGeometry(W + 2.0 * bar, bar, 0.08), mat);
-    top->position.set(0.0, cy + 0.5 * H + 0.5 * bar, 0.5 * cz_edge);
+    fs::MaterialParams gask_p{};
+    gask_p.color = fs::Color(0x0b0f16u);
+    gask_p.shininess = 18.0;
+    auto gasket_mat = fs::phong(gask_p);
+
+    // Top & bottom curved/straight structural header beams + inner rubber seal
+    auto top = fs::make<fs::Mesh>(fs::boxGeometry(W + 2.0 * bar, bar, 0.075), metal_mat);
+    top->position.set(0.0, cy + 0.5 * H + 0.5 * bar, 0.55 * cz_edge);
     top->castShadow = true;
     out.frame_group->add(top);
 
-    auto bot = fs::make<fs::Mesh>(fs::boxGeometry(W + 2.0 * bar, bar, 0.08), mat);
-    bot->position.set(0.0, cy - 0.5 * H - 0.5 * bar, 0.5 * cz_edge);
+    auto top_seal = fs::make<fs::Mesh>(fs::boxGeometry(W + 0.02, 0.018, 0.045), gasket_mat);
+    top_seal->position.set(0.0, cy + 0.5 * H + 0.004, 0.55 * cz_edge);
+    out.frame_group->add(top_seal);
+
+    auto bot = fs::make<fs::Mesh>(fs::boxGeometry(W + 2.0 * bar, bar * 1.15, 0.095), metal_mat);
+    bot->position.set(0.0, cy - 0.5 * H - 0.55 * bar, 0.55 * cz_edge);
     bot->castShadow = true;
     out.frame_group->add(bot);
 
+    auto bot_seal = fs::make<fs::Mesh>(fs::boxGeometry(W + 0.02, 0.020, 0.050), gasket_mat);
+    bot_seal->position.set(0.0, cy - 0.5 * H - 0.005, 0.55 * cz_edge);
+    out.frame_group->add(bot_seal);
+
+    // Automotive cowl / dashboard sill beneath windshield for authentic DriveSim car context!
+    if (is_auto_windshield) {
+      auto cowl = fs::make<fs::Mesh>(fs::boxGeometry(W + 0.20, 0.09, 0.34), gasket_mat);
+      cowl->position.set(0.0, cy - 0.5 * H - 0.085, cz_edge - 0.10);
+      cowl->receiveShadow = true;
+      out.frame_group->add(cowl);
+    }
+
     for (double sx : {-1.0, 1.0}) {
-      auto pillar = fs::make<fs::Mesh>(fs::boxGeometry(bar, H + 2.0 * bar, 0.08), mat);
+      auto pillar = fs::make<fs::Mesh>(fs::boxGeometry(bar, H + 2.0 * bar, 0.085), metal_mat);
       pillar->position.set(sx * (0.5 * W + 0.5 * bar), cy, cz_edge);
       pillar->castShadow = true;
       out.frame_group->add(pillar);
 
-      auto leg = fs::make<fs::Mesh>(fs::boxGeometry(0.07, cy - 0.5 * H, 0.14), mat);
-      leg->position.set(sx * (0.5 * W + 0.5 * bar), 0.5 * (cy - 0.5 * H), cz_edge);
+      auto side_seal = fs::make<fs::Mesh>(fs::boxGeometry(0.018, H + 0.01, 0.048), gasket_mat);
+      side_seal->position.set(sx * (0.5 * W + 0.004), cy, cz_edge);
+      out.frame_group->add(side_seal);
+
+      // Heavy laboratory pedestal stanchion + floor foot plate
+      const double leg_h = std::max(0.12, cy - 0.5 * H - 0.04);
+      auto leg = fs::make<fs::Mesh>(fs::boxGeometry(0.068, leg_h, 0.13), metal_mat);
+      leg->position.set(sx * (0.5 * W + 0.5 * bar), 0.5 * leg_h, cz_edge);
       leg->castShadow = true;
       out.frame_group->add(leg);
+
+      auto foot = fs::make<fs::Mesh>(fs::boxGeometry(0.22, 0.026, 0.34), metal_mat);
+      foot->position.set(sx * (0.5 * W + 0.5 * bar), 0.013, cz_edge);
+      foot->receiveShadow = true;
+      out.frame_group->add(foot);
     }
   }
   out.scene->add(out.frame_group);
 
-  // Real extruded 3D polygonal glass prism mesh (glossy translucent face + bright TIR bevel edges!)
+  // 3. Physically-Based Dielectric Optical 3D Fractured Glass Mesh (Refraction + Dispersion + Fresnel + TIR Bevels!)
   auto glass_geo = fs::make<fs::BufferGeometry>();
-  fs::MaterialParams gm{};
-  gm.vertexColors = true;
-  gm.transparent = true;
-  gm.opacity = 0.80;
-  gm.side = fs::Side::Double;
-  gm.specular = fs::Color(0xffffffu);
-  gm.shininess = 135.0;
-  gm.name = "polygonal_fracturing_glass";
-  out.glass_prism_mesh = fs::make<fs::Mesh>(glass_geo, fs::phong(gm));
+  double ior = 1.52, tr = 0.88, tg = 0.97, tb = 0.94, eg = 0.58;
+  if (cfg.glass == GlassMaterialKind::ArmoredBulletproofBr7) {
+    ior = 1.54; tr = 0.70; tg = 0.92; tb = 0.84; eg = 0.92;  // Thick greenish multi-layer ballistic glass!
+  } else if (cfg.glass == GlassMaterialKind::PolycarbonateHeadlightLens) {
+    ior = 1.585; tr = 0.96; tg = 0.98; tb = 1.00; eg = 0.08;
+  } else if (cfg.glass == GlassMaterialKind::ChemicallyTemperedGorilla) {
+    ior = 1.51; tr = 0.86; tg = 0.94; tb = 1.00; eg = 0.30;
+  } else if (cfg.glass == GlassMaterialKind::AnnealedFloatWindow) {
+    ior = 1.52; tr = 0.90; tg = 0.98; tb = 0.95; eg = 0.65;
+  }
+  auto glass_mat = createFracturedGlassOpticalMaterial(ior, tr, tg, tb, eg, "polygonal_fracturing_glass");
+  out.glass_prism_mesh = fs::make<fs::Mesh>(glass_geo, glass_mat);
   out.glass_prism_mesh->position.set(0.0, cy, 0.0);
-  out.glass_prism_mesh->castShadow = true;
+  out.glass_prism_mesh->castShadow = false;
   out.scene->add(out.glass_prism_mesh);
 
-  // Luminous silver-white Total Internal Reflection (TIR) spiderweb & Voronoi crack lines!
+  // 4. Stretched / Torn PVB Polymer Interlayer Membrane (for VSG Windshield & Tinted ESG!)
+  auto pvb_geo = fs::make<fs::BufferGeometry>();
+  fs::MaterialParams pvb_p{};
+  pvb_p.color = fs::Color(0xdbeafeu);
+  pvb_p.specular = fs::Color(0xffffffu);
+  pvb_p.shininess = 90.0;
+  pvb_p.transparent = true;
+  pvb_p.opacity = 0.22;
+  pvb_p.depthWrite = false;
+  pvb_p.side = fs::Side::Double;
+  pvb_p.name = "glass_pvb_interlayer";
+  out.pvb_membrane_mesh = fs::make<fs::Mesh>(pvb_geo, fs::phong(pvb_p));
+  out.pvb_membrane_mesh->position.set(0.0, cy, 0.0);
+  out.pvb_membrane_mesh->visible = false;
+  out.scene->add(out.pvb_membrane_mesh);
+
+  // 5. Dual-Ply Parallax Luminous Silver-White Total Internal Reflection (TIR) Crack Network Lines!
   auto crack_geo = fs::make<fs::BufferGeometry>();
-  auto crack_mat = fs::lineBasic({.vertexColors = true, .name = "glass_tir_cracks"});
+  fs::MaterialParams cm{};
+  cm.vertexColors = true;
+  cm.transparent = true;
+  cm.opacity = 0.92;
+  cm.depthWrite = false;
+  cm.name = "glass_tir_cracks";
+  auto crack_mat = fs::lineBasic(cm);
   out.crack_lines = fs::make<fs::LineSegments>(crack_geo, crack_mat);
   out.crack_lines->position.set(0.0, cy, 0.0);
   out.scene->add(out.crack_lines);
 
-  // Live 3D Impactor projectile (headform sphere / gravel stone / ceramic spark-plug tip / steel pole / 7.62 bullet)
-  fs::MaterialParams im{};
-  im.color = fs::Color(0xf97316u);
-  im.emissive = fs::Color(0x9a3412u);
-  im.emissiveIntensity = 0.28;
-  im.shininess = 90.0;
-  out.impactor_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(0.075, 16, 12), fs::phong(im));
-  out.impactor_mesh->castShadow = true;
-  out.scene->add(out.impactor_mesh);
+  // 6. Ballistic Glass-Powder & Sparkling Micro-Splinter Spall Cloud (High-Speed Camera Mist!)
+  auto spall_geo = fs::make<fs::BufferGeometry>();
+  auto spall_mat = createLitSphereParticlesMaterial(4.5, 1.35, "glass_spall_mist");
+  out.spall_points = fs::make<fs::Points>(spall_geo, spall_mat);
+  out.spall_points->position.set(0.0, cy, 0.0);
+  out.spall_points->visible = false;
+  out.scene->add(out.spall_points);
+
+  // 7. Realistic 3D Impactor Assembly (distinct physical geometry per impactor type!)
+  out.impactor_group = fs::make<fs::Group>();
+  {
+    fs::MaterialParams im{};
+    im.shininess = 110.0;
+    if (cfg.impactor == GlassImpactorKind::PedestrianHeadform45kg) {
+      // Euro-NCAP 4.5 kg instrumented aluminum + vinyl pedestrian headform with yellow/black sensor band!
+      im.color = fs::Color(0xd97706u);
+      im.specular = fs::Color(0xfef3c7u);
+      auto head = fs::make<fs::Mesh>(fs::sphereGeometry(0.082, 20, 16), fs::phong(im));
+      head->castShadow = true;
+      out.impactor_mesh = head;
+      out.impactor_group->add(head);
+
+      fs::MaterialParams band_p{};
+      band_p.color = fs::Color(0x1e293bu);
+      band_p.specular = fs::Color(0x94a3b8u);
+      band_p.shininess = 130.0;
+      auto band = fs::make<fs::Mesh>(fs::cylinderGeometry(0.084, 0.084, 0.024, 20), fs::phong(band_p));
+      band->rotation.x = 1.5707963267948966;
+      out.impactor_group->add(band);
+    } else if (cfg.impactor == GlassImpactorKind::CeramicSparkPlugTip) {
+      // Glazed white Al2O3 ceramic spark plug shard with steel hex body!
+      im.color = fs::Color(0xf8fafcu);
+      im.specular = fs::Color(0xffffffu);
+      auto tip = fs::make<fs::Mesh>(fs::coneGeometry(0.016, 0.048, 8), fs::phong(im));
+      tip->rotation.x = 1.5707963267948966;
+      tip->position.set(0.0, 0.0, 0.014);
+      out.impactor_mesh = tip;
+      out.impactor_group->add(tip);
+
+      fs::MaterialParams hex_p{};
+      hex_p.color = fs::Color(0x64748bu);
+      hex_p.shininess = 140.0;
+      auto base_hex = fs::make<fs::Mesh>(fs::cylinderGeometry(0.018, 0.018, 0.032, 6), fs::phong(hex_p));
+      base_hex->rotation.x = 1.5707963267948966;
+      base_hex->position.set(0.0, 0.0, -0.022);
+      out.impactor_group->add(base_hex);
+    } else if (cfg.impactor == GlassImpactorKind::Rifle762ApBullet) {
+      // Brass-copper 7.62x51 AP bullet with black hardened steel armor-piercing tip!
+      im.color = fs::Color(0xd97706u);
+      im.specular = fs::Color(0xfde68au);
+      auto jacket = fs::make<fs::Mesh>(fs::cylinderGeometry(0.014, 0.014, 0.046, 12), fs::phong(im));
+      jacket->rotation.x = 1.5707963267948966;
+      out.impactor_mesh = jacket;
+      out.impactor_group->add(jacket);
+
+      fs::MaterialParams ap_p{};
+      ap_p.color = fs::Color(0x111827u);
+      ap_p.specular = fs::Color(0x94a3b8u);
+      ap_p.shininess = 160.0;
+      auto nose = fs::make<fs::Mesh>(fs::coneGeometry(0.014, 0.034, 12), fs::phong(ap_p));
+      nose->rotation.x = 1.5707963267948966;
+      nose->position.set(0.0, 0.0, 0.040);
+      out.impactor_group->add(nose);
+    } else if (cfg.impactor == GlassImpactorKind::HeavySteelPoleCorner) {
+      // Heavy industrial steel crash pole with hazard-yellow collar!
+      im.color = fs::Color(0x475569u);
+      im.specular = fs::Color(0xcbd5e1u);
+      auto pole = fs::make<fs::Mesh>(fs::cylinderGeometry(0.055, 0.055, 0.42, 16), fs::phong(im));
+      pole->rotation.x = 1.5707963267948966;
+      pole->castShadow = true;
+      out.impactor_mesh = pole;
+      out.impactor_group->add(pole);
+
+      fs::MaterialParams haz_p{};
+      haz_p.color = fs::Color(0xfacc15u);
+      auto ring = fs::make<fs::Mesh>(fs::cylinderGeometry(0.057, 0.057, 0.07, 16), fs::phong(haz_p));
+      ring->rotation.x = 1.5707963267948966;
+      ring->position.set(0.0, 0.0, 0.14);
+      out.impactor_group->add(ring);
+    } else {
+      // Angular crushed highway granite gravel stone
+      im.color = fs::Color(0x94a3b8u);
+      im.flatShading = true;
+      im.shininess = 28.0;
+      auto rock = fs::make<fs::Mesh>(fs::sphereGeometry(0.028, 7, 5), fs::phong(im));
+      rock->scale.set(1.25, 0.85, 1.05);
+      rock->castShadow = true;
+      out.impactor_mesh = rock;
+      out.impactor_group->add(rock);
+    }
+  }
+  out.scene->add(out.impactor_group);
 
   syncGlassFracture3DPEScene(out, sim);
   return out;
@@ -8505,12 +8687,31 @@ void syncGlassFracture3DPEScene(GlassFracturePeScene& pe_scene, const GlassFract
   if (pe_scene.glass_prism_mesh && pe_scene.glass_prism_mesh->geometry && !data.positions.empty() && !data.indices.empty()) {
     auto& geo = *pe_scene.glass_prism_mesh->geometry;
     std::vector<float> pos = data.positions;
+    std::vector<float> nrm = data.normals;
     std::vector<float> col = data.colors;
     geo.setAttribute("position", fs::attr(std::move(pos), 3));
+    if (nrm.size() == data.positions.size()) {
+      geo.setAttribute("normal", fs::attr(std::move(nrm), 3));
+    } else {
+      geo.computeVertexNormals();
+    }
     geo.setAttribute("color", fs::attr(std::move(col), 3));
     geo.setIndex(data.indices);
-    geo.computeVertexNormals();
     geo.computeBoundingSphere();
+  }
+  if (pe_scene.pvb_membrane_mesh && pe_scene.pvb_membrane_mesh->geometry) {
+    if (!data.pvb_positions.empty() && !data.pvb_indices.empty()) {
+      pe_scene.pvb_membrane_mesh->visible = true;
+      auto& pgeo = *pe_scene.pvb_membrane_mesh->geometry;
+      std::vector<float> pp = data.pvb_positions;
+      std::vector<float> pn = data.pvb_normals;
+      pgeo.setAttribute("position", fs::attr(std::move(pp), 3));
+      pgeo.setAttribute("normal", fs::attr(std::move(pn), 3));
+      pgeo.setIndex(data.pvb_indices);
+      pgeo.computeBoundingSphere();
+    } else {
+      pe_scene.pvb_membrane_mesh->visible = false;
+    }
   }
   if (pe_scene.crack_lines && pe_scene.crack_lines->geometry) {
     if (!data.crack_line_pos.empty()) {
@@ -8524,25 +8725,33 @@ void syncGlassFracture3DPEScene(GlassFracturePeScene& pe_scene, const GlassFract
       pe_scene.crack_lines->visible = false;
     }
   }
-  if (pe_scene.impactor_mesh) {
+  if (pe_scene.spall_points && pe_scene.spall_points->geometry) {
+    if (!data.spall_positions.empty()) {
+      pe_scene.spall_points->visible = true;
+      std::vector<float> sp = data.spall_positions;
+      std::vector<float> sc = data.spall_colors;
+      pe_scene.spall_points->geometry->setAttribute("position", fs::attr(std::move(sp), 3));
+      pe_scene.spall_points->geometry->setAttribute("color", fs::attr(std::move(sc), 3));
+      pe_scene.spall_points->geometry->computeBoundingSphere();
+    } else {
+      pe_scene.spall_points->visible = false;
+    }
+  }
+  if (pe_scene.impactor_group) {
     const auto& cfg = sim.config();
     const auto& sum = sim.summary();
     const bool hide_imp = (cfg.impactor == GlassImpactorKind::FrameRackingTwist);
-    pe_scene.impactor_mesh->visible = !hide_imp;
+    pe_scene.impactor_group->visible = !hide_imp;
     if (!hide_imp) {
       const double W = std::clamp(cfg.width_m, 0.4, 3.0);
       const double H = std::clamp(cfg.height_m, 0.3, 2.5);
       const double hx = (std::clamp(cfg.impact_u, 0.08, 0.92) - 0.5) * W;
       const double hy = 0.88 + (std::clamp(cfg.impact_v, 0.08, 0.92) - 0.5) * H;
-      double sc = 1.0;
-      std::uint32_t hex = 0xf97316u;
-      if (cfg.impactor == GlassImpactorKind::CeramicSparkPlugTip) { sc = 0.32; hex = 0xf8fafcu; }
-      else if (cfg.impactor == GlassImpactorKind::HighwayGravelStone) { sc = 0.42; hex = 0x94a3b8u; }
-      else if (cfg.impactor == GlassImpactorKind::Rifle762ApBullet) { sc = 0.36; hex = 0xfacc15u; }
-      else if (cfg.impactor == GlassImpactorKind::HeavySteelPoleCorner) { sc = 1.35; hex = 0x64748bu; }
-      pe_scene.impactor_mesh->scale.set(sc, sc, cfg.impactor == GlassImpactorKind::HeavySteelPoleCorner ? 2.4 : sc);
-      pe_scene.impactor_mesh->position.set(hx, hy, sum.impactor_z_m);
-      if (pe_scene.impactor_mesh->material) pe_scene.impactor_mesh->material->color = fs::Color(hex);
+      pe_scene.impactor_group->position.set(hx, hy, sum.impactor_z_m);
+      // Spin gravel stone / spark plug naturally during flight
+      if (cfg.impactor == GlassImpactorKind::HighwayGravelStone || cfg.impactor == GlassImpactorKind::CeramicSparkPlugTip) {
+        pe_scene.impactor_group->rotation.z = sum.sim_time_s * 11.0;
+      }
     }
   }
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);

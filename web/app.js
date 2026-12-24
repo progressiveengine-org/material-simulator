@@ -7723,11 +7723,12 @@
     ctx.fillStyle = "#cbd5e1"; ctx.font = "13px system-ui, sans-serif";
     ctx.fillText(`Crack Speed: ${Number(s.v_crack_ms || 1500).toFixed(0)} m/s | Total Cracks: ${Number(s.crack_len_m || 0).toFixed(1)} m | DriveSim View Obscuration: ${obsc.toFixed(0)}% ${obsc > 60 ? "(noView VIOLATION!)" : ""}`, 24, H - 22);
 
+    const patShort = String(s.pattern || "INTACT").replace("VSG_SPIDERWEB_", "VSG ").replace("ESG_SUPERSONIC_", "ESG ").replace("ESG_TINT_HELD_", "ESG Tint ").replace("FLOAT_RAZOR_", "Float ").replace("BR7_HERTZ_CONE_", "BR7 ").replace("ION_EXCHANGE_", "Gorilla ").replace(/_/g, " ");
     const items = [
-      ["Fracture Pattern / Wave", `${s.pattern || "INTACT"} | v=${Number(s.v_crack_ms || 1500).toFixed(0)} m/s`],
-      ["Polygonal Shards / Area", `${s.shards_cracked || 0}/${s.shards_total || 0} cracked (${s.shards_detached || 0} flying) | Mean ${Number(s.mean_area_cm2 || 0).toFixed(1)} cm2`],
-      ["Hertz p0 / Prestress / PVB", `p0=${Number(s.hertz_mpa || 0).toFixed(0)} MPa | Comp ${Number(s.prestress_mpa || 0).toFixed(0)} MPa | Bulge ${Number(s.pvb_bulge_mm || 0).toFixed(1)} mm`],
-      ["DriveSim Obscuration / EN12150", `${obsc.toFixed(0)}% ${obsc > 60 ? "noView!" : "clear"} | ${s.en12150_dice || 0} dice/50mm2 | ${s.strikes || 0} hits`],
+      ["Fracture Pattern / Wave", `${patShort} | v=${Number(s.v_crack_ms || 1500).toFixed(0)} m/s`],
+      ["Polygonal Shards / Spall", `${s.shards_cracked || 0}/${s.shards_total || 0} (${s.shards_detached || 0} flying) | ${s.spall_particles || 0} mist`],
+      ["Hertz p0 / Prestress / PVB", `p0=${Number(s.hertz_mpa || 0).toFixed(0)} MPa | ${Number(s.prestress_mpa || 0).toFixed(0)} MPa | Bulge ${Number(s.pvb_bulge_mm || 0).toFixed(1)} mm`],
+      ["DriveSim Obscuration / EN12150", `${obsc.toFixed(0)}% obs (${obsc > 60 ? "noView!" : "OK"}) | ${s.en12150_dice || 0} dice/50mm2 | ${s.strikes || 0} hits`],
     ];
     updateTelemetry(items, (s.perforated || (s.shards_detached || 0) > 20 || obsc > 60) ? "danger" : ((s.shards_cracked || 0) > 0 ? "warn" : "safe"), s.status || "INTACT");
   }

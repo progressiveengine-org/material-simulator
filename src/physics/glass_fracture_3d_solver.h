@@ -62,9 +62,10 @@ struct GlassShard3D {
   double vx = 0.0, vy = 0.0, vz = 0.0;
   double rx = 0.0, ry = 0.0, rz = 0.0;
   double wx = 0.0, wy = 0.0, wz = 0.0;
+  double tilt_x = 0.0, tilt_y = 0.0;          // Stress-relaxation micro-tilt (+/- 1.5..4.5 deg) for facet optical glint!
   double area_cm2 = 1.0;
   double dist_from_hit_m = 0.0;
-  double crack_arrival_s = 0.0;               // Real finite-speed crack wave arrival time!
+  double crack_arrival_s = 0.0;               // Finite-speed crack wave arrival time (High-Speed Camera visual wave!)
   double bulge_z_m = 0.0;                     // PVB laminated membrane tenting displacement
   double hertz_white_01 = 0.0;                // Pulverized white Hertzian cone / stress-whitening factor
   bool cracked = false;
@@ -78,14 +79,30 @@ struct GlassCrackSegment3D {
   float x1 = 0.0f, y1 = 0.0f, z1 = 0.0f;
   double arrival_s = 0.0;
   bool is_concentric = false;
+  bool is_inner_ply = false;                  // Secondary inner-glass ply parallax line for laminated VSG/BR7
+  float intensity = 1.0f;                     // Brightness weight [0.35 .. 1.0] (micro-hairline vs main through-crack)
+};
+
+struct GlassSpallParticle3D {
+  double x = 0.0, y = 0.0, z = 0.0;
+  double vx = 0.0, vy = 0.0, vz = 0.0;
+  float sparkle = 1.0f;
+  double age_s = 0.0;
+  bool active = false;
 };
 
 struct FracturedGlassMeshData {
-  std::vector<float> positions;       // 3 * Nv (extruded 3D polygonal glass prisms: front, back, bright TIR side edges!)
-  std::vector<float> colors;          // 3 * Nv
+  std::vector<float> positions;       // 3 * Nv (sharp flat-faceted 3D extruded glass prisms: front, back, TIR bevels)
+  std::vector<float> normals;         // 3 * Nv (exact per-face flat normals so every shard facet glints sharply!)
+  std::vector<float> colors;          // 3 * Nv (optical shader channels: R=TIR bevel, G=Hertz frost, B=ceramic frit)
   std::vector<std::uint32_t> indices;
-  std::vector<float> crack_line_pos;  // 6 * Nseg (luminous silver-white TIR crack network!)
+  std::vector<float> crack_line_pos;  // 6 * Nseg (dual-ply parallax silver-white TIR crack network!)
   std::vector<float> crack_line_col;  // 6 * Nseg
+  std::vector<float> pvb_positions;   // 3 * Npvb (stretched / torn PVB interlayer membrane mesh for VSG/BR7/tinted ESG)
+  std::vector<float> pvb_normals;     // 3 * Npvb
+  std::vector<std::uint32_t> pvb_indices;
+  std::vector<float> spall_positions; // 3 * Nspall (ballistic glass powder & micro-splinter mist cloud!)
+  std::vector<float> spall_colors;    // 3 * Nspall
 };
 
 struct GlassFractureSummary {
@@ -105,6 +122,7 @@ struct GlassFractureSummary {
   int cracked_shards = 0;
   int detached_shards = 0;
   int frame_wedged_daggers = 0;
+  int active_spall_particles = 0;
   int strike_count = 0;
   bool fracture_initiated = false;
   bool pvb_membrane_torn = false;
@@ -120,11 +138,12 @@ struct GlassFractureSummary {
 [[nodiscard]] GlassImpactorKind parseGlassImpactorKind(std::string_view name) noexcept;
 
 /// Realistic Multi-Type Polygonal Glass Fracture & Crack Propagation 3D Solver.
-/// Generates exact Sutherland-Hodgman clipped Voronoi mosaics (Tempered ESG / Gorilla) and
-/// radial-concentric spiderweb polygonal meshes (Laminated VSG/PVB Windshield, Annealed Float,
-/// Armored BR7, Polycarbonate), complete with finite-speed Rayleigh/Yoffe crack-wave propagation,
-/// bright Total Internal Reflection (TIR) bevel crack edges, PVB membrane tenting/tearing,
-/// DriveSim `GlassShape` UV multi-strike API, and `driver_view_obscuration_pct` (`noView`).
+/// Generates high-density spatial-grid Sutherland-Hodgman Voronoi mosaics (320-360 cells for
+/// Tempered ESG / Gorilla with butterfly impact concentration), organic Yoffe-bifurcating
+/// staggered-hoop spiderwebs (Laminated VSG/PVB Windshield, Armored BR7, Annealed Float daggers,
+/// Polycarbonate), true flat-faceted 3D extruded prisms with optical refraction/TIR channels,
+/// stretched/torn PVB interlayer meshes, ballistic glass-powder spall clouds, DriveSim
+/// `GlassShape` UV multi-strike polygon splitting, and `driver_view_obscuration_pct` (`noView`).
 class GlassFracture3DSolver {
  public:
   explicit GlassFracture3DSolver(const GlassFractureConfig& cfg = {});
@@ -156,13 +175,17 @@ class GlassFracture3DSolver {
   [[nodiscard]] const std::vector<GlassShard3D>& shards() const noexcept { return shards_; }
   [[nodiscard]] const std::vector<GlassCrackSegment3D>& crackSegments() const noexcept { return cracks_; }
   [[nodiscard]] const std::vector<GlassStrikeRecord>& strikes() const noexcept { return strikes_; }
+  [[nodiscard]] const std::vector<GlassSpallParticle3D>& spallParticles() const noexcept { return spall_; }
 
  private:
   void resolveMaterialProps();
   void buildPolygonalTessellation();
   void buildVoronoiMosaic(double hit_x, double hit_y, int target_cells);
-  void buildSpiderwebPolygons(double hit_x, double hit_y, int n_spokes, int n_rings, bool jagged_float);
+  void buildOrganicSpiderweb(double hit_x, double hit_y, int base_spokes, int n_rings, bool jagged_float, bool enable_bifurcation);
+  void subdivideShardsAroundStrike(double hx, double hy, double radius_m, int strike_idx);
+  void emitSpallBurst(double hx, double hy, double hz, double energy_j, int count, bool bidirectional);
   double crownZ(double x) const noexcept;
+  double crownNormalX(double x) const noexcept;
   void evaluateImpactPhysics(const GlassStrikeRecord& st);
 
   GlassFractureConfig cfg_{};
@@ -170,6 +193,7 @@ class GlassFracture3DSolver {
   std::vector<GlassShard3D> shards_;
   std::vector<GlassCrackSegment3D> cracks_;
   std::vector<GlassStrikeRecord> strikes_;
+  std::vector<GlassSpallParticle3D> spall_;
 
   // Resolved glass constitutive parameters
   double E_gpa_ = 70.0;
