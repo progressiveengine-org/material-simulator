@@ -302,7 +302,7 @@ int main() {
   runAndVerify(*pf3d_pe.scene, *pf3d_pe.camera, "PhaseField3D_52_GI");
 
   const auto exj_res = ms::ExactJobReplayEngine::runExactJob({});
-  auto exj_pe = ms::buildExactJobConvergencePEScene(exj_res);
+  auto exj_pe = ms::buildExactJobReplayPEScene(exj_res, 0.5);
   runAndVerify(*exj_pe.scene, *exj_pe.camera, "ExactJobConv_53_GI");
 
   ms::CadStepTetMesher cad5_sim;
