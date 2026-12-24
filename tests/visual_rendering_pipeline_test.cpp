@@ -27,6 +27,7 @@
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/adaptive_fem_v2_solver.h"
 #include "physics/ballistics_composite_v4_solver.h"
+#include "physics/bridge_mechanics_3d_solver.h"
 #include "physics/building_collapse_soil_solver.h"
 #include "physics/cad_step_tet_mesher.h"
 #include "physics/cnc_5axis_gcode_solver.h"
@@ -346,6 +347,24 @@ int main() {
   auto qb4_pe = ms::buildQuantumBioV4PEScene(qb4_sim);
   runAndVerify(*qb4_pe.scene, *qb4_pe.camera, "QuantumBioV4_62_GI");
 
+  // Scene 63: Multi-Type 3D Bridge Structural Mechanics Lab (Warren Truss, Suspension, Stone Arch)
+  ms::BridgeMechanicsConfig br_cfg{};
+  br_cfg.type = ms::BridgeArchType::WarrenTruss;
+  ms::BridgeMechanics3DSolver br_warren(br_cfg);
+  auto br_warren_pe = ms::buildBridgeMechanics3DPEScene(br_warren);
+  runAndVerify(*br_warren_pe.scene, *br_warren_pe.camera, "Bridge3D_Warren_63_GI");
+
+  br_cfg.type = ms::BridgeArchType::SuspensionCatenary;
+  ms::BridgeMechanics3DSolver br_susp(br_cfg);
+  auto br_susp_pe = ms::buildBridgeMechanics3DPEScene(br_susp);
+  runAndVerify(*br_susp_pe.scene, *br_susp_pe.camera, "Bridge3D_Susp_63_GI");
+
+  br_cfg.type = ms::BridgeArchType::StoneMasonryArch;
+  br_cfg.material = ms::BridgeMaterialKind::StoneMasonry;
+  ms::BridgeMechanics3DSolver br_arch(br_cfg);
+  auto br_arch_pe = ms::buildBridgeMechanics3DPEScene(br_arch);
+  runAndVerify(*br_arch_pe.scene, *br_arch_pe.camera, "Bridge3D_Arch_63_GI");
+
   // 3D CAD Clipping Plane Slicer along X=0
   vis.clip_axis = 1;
   vis.clip_pos = 0.0;
@@ -384,7 +403,7 @@ int main() {
   vis.debug_mode = 8;  // Steel Temper Oxide Thin-Film (220-340C) + Complex (n,k) Conductor PBR
   runAndVerify(*afem2_pe.scene, *afem2_pe.camera, "Optics_TemperOxide_Mode8");
 
-  std::printf("ALL Progressive Engine Visuals v5 (63 Scenes + PE 0.2.0 GI + X-Ray + Schlieren + FLIR + Photoelastic + Temper Oxide + CAD Clip) tests PASSED.\n");
+  std::printf("ALL Progressive Engine Visuals v5 (64 Scenes + Multi-Type 3D Bridges + PE 0.2.0 GI + X-Ray + Schlieren + FLIR + Photoelastic + Temper Oxide + CAD Clip) tests PASSED.\n");
 #else
   std::printf("[SKIP] Built without Progressive Engine\n");
 #endif

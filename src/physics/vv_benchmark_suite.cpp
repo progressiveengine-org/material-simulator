@@ -16,6 +16,7 @@
 #include "physics/ballistics_composite_v4_solver.h"
 #include "physics/ballistics_v2_heat_hefrag_solver.h"
 #include "physics/blast_3d_combustion_solver.h"
+#include "physics/bridge_mechanics_3d_solver.h"
 #include "physics/building_collapse_soil_solver.h"
 #include "physics/cad_step_tet_mesher.h"
 #include "physics/civil_building_asphalt_v3_solver.h"
@@ -941,6 +942,47 @@ VvSuiteSummary runExperimentalVvSuite() {
     QuantumDftPhononBioSolver sol(cfg);
     pushVv("VV-50", "Bingham Plastic Fresh Concrete Viscosity (10 s^-1)", "Tattersall Concrete Rheology",
            "Apparent mu", sol.lastSummary().apparent_visc_pa_s, 83.0, "Pa*s", 1.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-51: Simply-Supported 48m Steel Box-Girder Bridge Midspan Deflection (Roark / Timoshenko)
+  {
+    const auto t0 = Clock::now();
+    // L = 48 m, P = 650 kN (65t MBT at midspan), w = 32 kN/m dead load, E = 210 GPa, I = 0.65 m^4
+    const double sim_mm = BridgeMechanics3DSolver::analyticalBeamMidspanDeflectionMm(
+        48.0, 650000.0, 32000.0, 210.0e9, 0.65);
+    const double ref_mm = (650000.0 * 48.0 * 48.0 * 48.0 / (48.0 * 210.0e9 * 0.65) +
+                           5.0 * 32000.0 * 48.0 * 48.0 * 48.0 * 48.0 / (384.0 * 210.0e9 * 0.65)) * 1000.0;
+    pushVv("VV-51", "48m Steel Box-Girder Bridge Midspan Deflection (65t MBT)", "Roark / Timoshenko Beam Theory",
+           "Midspan sag", sim_mm, ref_mm, "mm", 1.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-52: Suspension Bridge Parabolic Main Cable Horizontal Tension H = w*L^2/(8*f)
+  {
+    const auto t0 = Clock::now();
+    BridgeMechanicsConfig cfg{};
+    cfg.type = BridgeArchType::SuspensionCatenary;
+    cfg.material = BridgeMaterialKind::StructuralSteel;
+    cfg.span_m = 60.0;
+    BridgeMechanics3DSolver sol(cfg);
+    const double w_kn_m = (sol.lastSummary().total_mass_tons * 9.81) / 60.0;
+    const double h_pylon = std::max(8.0, std::min(20.0, 60.0 * 0.24));
+    const double f_sag = h_pylon * 0.78;
+    const double ref_h = (w_kn_m * 60.0 * 60.0) / (8.0 * f_sag);
+    pushVv("VV-52", "60m Suspension Bridge Parabolic Main Cable Tension H", "Irvine Cable Structures (1981)",
+           "Cable tension H", sol.lastSummary().cable_horiz_tension_kn, ref_h, "kN", 1.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-53: Eurocode 3 / Euler Column Buckling Critical Stress (Slender Steel Truss Diagonal)
+  {
+    const auto t0 = Clock::now();
+    const double sim_mpa = BridgeMechanics3DSolver::analyticalEulerBucklingMpa(210.0, 7.2, 0.085, 1.0);
+    const double kl_r = 7.2 / 0.085;
+    const double ref_mpa = (3.14159265358979323846 * 3.14159265358979323846 * 210000.0) / (kl_r * kl_r);
+    pushVv("VV-53", "Euler Column Buckling Critical Stress of Steel Truss Strut", "Eurocode 3 / Timoshenko Stability",
+           "Buckling sigma_cr", sim_mpa, ref_mpa, "MPa", 1.0,
            std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
   }
 

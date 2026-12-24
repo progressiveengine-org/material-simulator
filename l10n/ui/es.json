@@ -188,7 +188,7 @@
   "ui.m17_vv_run": "Ejecutar 25 Pruebas V&V 2.0",
   "ui.m17_vv_md": "Descargar Informe V&V (.md)",
   "ui.vv_card_title": "Suite de Verificación y Validación Experimental (V&V 3.0)",
-  "cat.all": "Todos (28 Labs)",
+  "cat.all": "Todos (29 Labs)",
   "cat.structures": "Estructuras y Civil",
   "cat.ballistics": "Balística y Fractura",
   "cat.automotive": "Auto, CNC y CAD",
@@ -279,5 +279,15 @@
   "ui.m28_p1": "Relación Equiv (x0.01) / Temp (K) / Estiramiento / Cizalla",
   "ui.m28_p2": "Índice Combustible / Cristal / Biofluido (0..3)",
   "ui.m28_vv50": "Ejecutar 50 V&V 3.0",
-  "ui.m28_report": "Informe Técnico PDF/HTML"
+  "ui.m28_report": "Informe Técnico PDF/HTML",
+  "showcase.bridges_3d": "Laboratorio 3D de Puentes (10 Tipos: Cercha/Arco/Colgante/Pontón)",
+  "ui.br_type": "Tipo Estructural de Puente (10 Arquitecturas)",
+  "ui.br_mat": "Material Estructural del Puente",
+  "ui.br_scen": "Escenario Dinámico de Carga y Colapso",
+  "ui.br_span": "Luz Libre del Tramo (m)",
+  "ui.br_load": "Carga Vehicular / Viva (t)",
+  "ui.br_haz": "Intensidad de Viento / Sismo / Impacto",
+  "ui.br_cut": "Cortar Elemento Crítico",
+  "ui.br_truck": "+ Lanzar Camión Pesado / Tanque",
+  "ui.br_reset": "Reconstruir Puente"
 }

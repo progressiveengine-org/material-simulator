@@ -71,6 +71,7 @@
     <button class="tab" data-tab="cnc5_press3_devices4" data-cat="automotive" data-i18n="showcase.cnc5_press3_devices4">5-Axis G-Code CNC, 2000t Press 3.0 &amp; ICE/Railgun/Tokamak 4.0</button>
     <button class="tab" data-tab="collapse_road3_bal4" data-cat="ballistics" data-i18n="showcase.collapse_road3_bal4">Building Collapse/Soil, Road 3.0 &amp; Composite/NIJ Armor 4.0</button>
     <button class="tab" data-tab="cea_quantum4_bio_vv50" data-cat="quantum" data-i18n="showcase.cea_quantum4_bio_vv50">NASA CEA Chem, Quantum 4.0/HGO Bio &amp; 50 V&amp;V 3.0</button>
+    <button class="tab" data-tab="bridges_3d" data-cat="structures" data-i18n="showcase.bridges_3d">3D Bridges Lab (10 Types: Truss/Arch/Suspension/Pontoon)</button>
   </nav>
 
   <main class="workspace">
@@ -1264,6 +1265,64 @@
         </div>
       </div>
 
+      <!-- Tab #29: Multi-Type 3D Bridge Structural Mechanics & Progressive Collapse Lab -->
+      <div id="panel-bridges3d" class="control-group hidden">
+        <label class="field">
+          <span data-i18n="ui.br_type">Bridge Structural Type (10 Architectures)</span>
+          <select id="inp-br-type">
+            <option value="warren_truss">Warren Truss (Alternating Compression/Tension)</option>
+            <option value="pratt_truss">Pratt Steel Truss (Tension Diagonals + Compression Posts)</option>
+            <option value="howe_truss">Howe Timber/Iron Truss (Compression Diagonals + Tension Ties)</option>
+            <option value="beam_girder">Continuous Box-Girder Beam Bridge (Bending + River Piers)</option>
+            <option value="stone_masonry_arch">Roman Stone Masonry Arch (Compression Thrust Line / 4-Hinge)</option>
+            <option value="tied_arch_bowstring">Steel Tied-Arch Bowstring (Compression Arch + Tension Tie)</option>
+            <option value="cantilever_truss">Forth Double-Cantilever Truss (Twin Diamond Towers)</option>
+            <option value="suspension_catenary">Golden Gate Suspension Bridge (Catenary Cables + Hangers)</option>
+            <option value="cable_stayed_fan">Millau / Russky Fan Cable-Stayed Bridge (Stays + Axial Deck)</option>
+            <option value="bailey_pontoon_floating">Floating Pontoon / Ribbon Bridge (Archimedes Buoyancy)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.br_mat">Bridge Structural Material</span>
+          <select id="inp-br-mat">
+            <option value="structural_steel">S355 / AISI 4340 Structural Steel (Ductile)</option>
+            <option value="reinforced_concrete">C40/50 Reinforced Concrete + Rebar</option>
+            <option value="glulam_timber">GL28h Engineered Glulam Timber</option>
+            <option value="stone_masonry">Granite / Brick Stone Masonry (Compression-Only!)</option>
+            <option value="cast_iron">Historic 19th-Century Cast Iron (Brittle)</option>
+            <option value="cfrp_composite">T700 Carbon Fiber CFRP Composite</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.br_scen">Dynamic Loading &amp; Failure Scenario</span>
+          <select id="inp-br-scen">
+            <option value="moving_convoy">Moving 65t MBT / 80t Heavy Truck Convoy (Live Influence Line)</option>
+            <option value="overload_ramp">Progressive Overload Ramp -> Euler Buckling &amp; Collapse</option>
+            <option value="wind_flutter">Crosswind Vortex Shedding &amp; Tacoma Torsional Flutter</option>
+            <option value="seismic_quake">Earthquake Ground Motion (PGA Shaking)</option>
+            <option value="ship_pier_impact">Cargo Ship / Barge Impact into River Pier</option>
+            <option value="cable_member_snap">Sudden Primary Cable / Chord Fracture</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.br_span">Clear Span Length (m)</span>: <strong id="val-br-span">48</strong></span>
+          <input id="inp-br-span" type="range" min="24" max="120" step="4" value="48" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.br_load">Vehicle / Live Load (tons)</span>: <strong id="val-br-load">65</strong></span>
+          <input id="inp-br-load" type="range" min="15" max="280" step="5" value="65" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.br_haz">Wind / Seismic / Impact Intensity</span>: <strong id="val-br-haz">0.45</strong></span>
+          <input id="inp-br-haz" type="range" min="0" max="1.5" step="0.05" value="0.45" />
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-br-cut" type="button" class="primary" data-i18n="ui.br_cut">Sever Critical Member</button>
+          <button id="btn-br-truck" type="button" data-i18n="ui.br_truck">+ Launch Heavy Truck/Tank</button>
+          <button id="btn-br-reset" type="button" data-i18n="ui.br_reset">Rebuild Bridge</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -1348,7 +1407,7 @@
 
     <div class="tool-card">
       <div class="tool-header">
-        <h2><span data-i18n="ui.vv_card_title">Built-In Experimental Verification &amp; Validation (V&amp;V 3.0) Suite</span> <span id="vv-summary-badge" class="engine-badge">50 Published Benchmarks</span></h2>
+        <h2><span data-i18n="ui.vv_card_title">Built-In Experimental Verification &amp; Validation (V&amp;V 3.0) Suite</span> <span id="vv-summary-badge" class="engine-badge">53 Published Benchmarks</span></h2>
       </div>
       <div class="table-scroll">
         <table class="data-table">
@@ -1368,8 +1427,8 @@
     </div>
   </section>
 
-  <script src="webgpu_mpm_compute.js?v=18"></script>
-  <script src="physics_audio.js?v=18"></script>
-  <script src="app.js?v=18"></script>
+  <script src="webgpu_mpm_compute.js?v=19"></script>
+  <script src="physics_audio.js?v=19"></script>
+  <script src="app.js?v=19"></script>
 </body>
 </html>

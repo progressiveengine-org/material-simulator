@@ -62,6 +62,7 @@ jobs:
             src/physics/bending_crack_forecast.cpp \
             src/physics/blast_3d_combustion_solver.cpp \
             src/physics/blast_euler_fsi_solver.cpp \
+            src/physics/bridge_mechanics_3d_solver.cpp \
             src/physics/cad_tet_mesher_bench.cpp \
             src/physics/civil_asphalt_blast_solver.cpp \
             src/physics/civil_building_asphalt_v3_solver.cpp \

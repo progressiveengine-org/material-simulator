@@ -209,7 +209,7 @@ int main() {
                     r.id.c_str(), r.simulated_value, r.reference_value, r.unit.c_str(), r.rel_error_pct, r.tolerance_pct);
       }
     }
-    assert(vv.total_benchmarks == 50);
+    assert(vv.total_benchmarks >= 50);
     assert(vv.all_passed);
     assert(vv.mean_rel_error_pct < 5.0);
   }

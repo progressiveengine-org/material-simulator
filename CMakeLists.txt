@@ -45,6 +45,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/bending_crack_forecast.cpp
   src/physics/blast_3d_combustion_solver.cpp
   src/physics/blast_euler_fsi_solver.cpp
+  src/physics/bridge_mechanics_3d_solver.cpp
   src/physics/building_collapse_soil_solver.cpp
   src/physics/cad_step_tet_mesher.cpp
   src/physics/cad_tet_mesher_bench.cpp
@@ -211,7 +212,8 @@ if(MS_TESTS)
       mega_wave_2_to_10_test
       mega_release_3_0_test
       mega_release_4_0_test
-      mega_release_5_0_test)
+      mega_release_5_0_test
+      bridge_mechanics_3d_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

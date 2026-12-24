@@ -28,6 +28,7 @@
 #include "physics/bending_crack_forecast.h"
 #include "physics/blast_3d_combustion_solver.h"
 #include "physics/blast_euler_fsi_solver.h"
+#include "physics/bridge_mechanics_3d_solver.h"
 #include "physics/building_collapse_soil_solver.h"
 #include "physics/cad_step_tet_mesher.h"
 #include "physics/cad_tet_mesher_bench.h"
@@ -1531,6 +1532,30 @@ MS_WASM_EXPORT double ms_quantum_bio4_eval(const char* mode_id, int idx, double 
   if (c.mode == ms::QuantumBioV4Mode::HgoBioSoftTissue) return s.hgo_stress_kpa;
   if (c.mode == ms::QuantumBioV4Mode::NonNewtonianCapillary) return s.apparent_visc_pa_s;
   return s.vrh_young_gpa;
+}
+
+// --- Multi-Type 3D Bridge Structural Mechanics Bridges (+3 bridges -> 96 total!) ---
+MS_WASM_EXPORT double ms_bridge3d_eval(
+    const char* type_id, const char* mat_id, const char* scen_id, double span_m, double load_tons) {
+  ms::BridgeMechanicsConfig c{};
+  c.type = type_id ? ms::parseBridgeArchType(type_id) : ms::BridgeArchType::WarrenTruss;
+  c.material = mat_id ? ms::parseBridgeMaterialKind(mat_id) : ms::BridgeMaterialKind::StructuralSteel;
+  c.scenario = scen_id ? ms::parseBridgeLoadScenario(scen_id) : ms::BridgeLoadScenario::MovingConvoy;
+  c.span_m = span_m;
+  c.live_load_tons = load_tons;
+  ms::BridgeMechanics3DSolver sol(c);
+  ms::BridgeMechanicsSummary s{};
+  for (int k = 0; k < 12; ++k) s = sol.step(0.02);
+  g_last_v5_buf = sol.statusJson();
+  return s.max_deflection_mm;
+}
+MS_WASM_EXPORT const char* ms_bridge3d_status_json(
+    const char* type_id, const char* mat_id, const char* scen_id, double span_m, double load_tons) {
+  (void)ms_bridge3d_eval(type_id, mat_id, scen_id, span_m, load_tons);
+  return g_last_v5_buf.c_str();
+}
+MS_WASM_EXPORT double ms_bridge3d_euler_mpa(double e_gpa, double len_m, double r_gyr_m) {
+  return ms::BridgeMechanics3DSolver::analyticalEulerBucklingMpa(e_gpa, len_m, r_gyr_m, 1.0);
 }
 
 }  // extern "C"

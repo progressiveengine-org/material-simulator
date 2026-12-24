@@ -20,6 +20,7 @@
 #include "physics/ballistics_v2_heat_hefrag_solver.h"
 #include "physics/blast_3d_combustion_solver.h"
 #include "physics/blast_euler_fsi_solver.h"
+#include "physics/bridge_mechanics_3d_solver.h"
 #include "physics/building_collapse_soil_solver.h"
 #include "physics/cad_step_tet_mesher.h"
 #include "physics/cad_tet_mesher_bench.h"
@@ -798,6 +799,19 @@ void syncThermoChemCeaPEScene(GenericNodeBlockPeScene& pe_scene, const ThermoChe
 
 [[nodiscard]] GenericNodeBlockPeScene buildQuantumBioV4PEScene(const QuantumDftPhononBioSolver& sim);
 void syncQuantumBioV4PEScene(GenericNodeBlockPeScene& pe_scene, const QuantumDftPhononBioSolver& sim);
+
+// --- Scene 63: Multi-Type 3D Bridge Structural Mechanics & Progressive Collapse Lab ---
+struct BridgeMechanicsPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Group> member_group;
+  std::vector<std::shared_ptr<fs::Mesh>> member_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> vehicle_meshes;
+  std::shared_ptr<fs::Mesh> water_mesh;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] BridgeMechanicsPeScene buildBridgeMechanics3DPEScene(const BridgeMechanics3DSolver& sim);
+void syncBridgeMechanics3DPEScene(BridgeMechanicsPeScene& pe_scene, const BridgeMechanics3DSolver& sim);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

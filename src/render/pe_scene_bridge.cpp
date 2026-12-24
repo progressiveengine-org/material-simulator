@@ -6233,6 +6233,166 @@ void syncQuantumBioV4PEScene(GenericNodeBlockPeScene& pe_scene, const QuantumDft
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// Scene 63: Multi-Type 3D Bridge Structural Mechanics & Progressive Collapse Lab (10 Types x 6 Materials)
+BridgeMechanicsPeScene buildBridgeMechanics3DPEScene(const BridgeMechanics3DSolver& sim) {
+  BridgeMechanicsPeScene out{};
+  const double span = std::max(24.0, sim.config().span_m);
+  const double sc = 0.68 / span;  // Normalize any 24..120m span cleanly into Progressive Engine studio frustum!
+  const double half_w = 0.5 * span * sc;
+
+  auto base = makeStudioBaseScene("ms_bridges_3d_scene", 0.34, 0.24, 0.72, 0.0, 0.03, 0.0);
+  out.scene = base.scene;
+  out.camera = base.camera;
+  out.member_group = fs::make<fs::Group>();
+  out.scene->add(out.member_group);
+
+  // Left & Right Concrete Abutments + Canyon Banks
+  fs::MaterialParams abut_mp{};
+  abut_mp.color = fs::Color(0x64748bu);
+  abut_mp.shininess = 28.0;
+  auto abut_mat = fs::phong(abut_mp);
+  abut_mat->map = proceduralConcreteMasonryTexture();
+  for (int side : {-1, 1}) {
+    auto bank = fs::make<fs::Mesh>(fs::boxGeometry(0.18, 0.24, 0.24), abut_mat);
+    bank->position.set(side * (half_w + 0.09), -0.12, 0.0);
+    out.scene->add(bank);
+  }
+
+  // Shimmering Translucent River Water Plane (raised to waterline for Floating Pontoon!)
+  const double water_y = (sim.config().type == BridgeArchType::FloatingPontoon) ? (-0.35 * sc) : (-5.5 * sc);
+  fs::MaterialParams wmp{};
+  wmp.color = fs::Color(0x0284c7u);
+  wmp.emissive = fs::Color(0x0369a1u);
+  wmp.emissiveIntensity = 0.28;
+  wmp.shininess = 120.0;
+  wmp.transparent = true;
+  wmp.opacity = 0.62;
+  out.water_mesh = fs::make<fs::Mesh>(fs::boxGeometry(half_w * 2.15, 0.014, 0.34), fs::phong(wmp));
+  out.water_mesh->position.set(0.0, water_y - 0.008, 0.0);
+  out.scene->add(out.water_mesh);
+
+  // Build one dynamically oriented 3D structural member mesh per truss/cable/arch/pylon element!
+  auto pbr = createPbrClearcoatSssPatch(0.70, 0.35, 0.20, 0.24);
+  for (const auto& mem : sim.members()) {
+    double thick_w = 0.011;
+    double thick_h = 0.011;
+    switch (mem.role) {
+      case BridgeMemberRole::DeckGirder:   thick_w = 0.018; thick_h = 0.014; break;
+      case BridgeMemberRole::PylonPier:    thick_w = 0.020; thick_h = 0.020; break;
+      case BridgeMemberRole::ArchRib:      thick_w = 0.017; thick_h = 0.017; break;
+      case BridgeMemberRole::TopChord:     thick_w = 0.014; thick_h = 0.014; break;
+      case BridgeMemberRole::PontoonFloat: thick_w = 0.024; thick_h = 0.020; break;
+      case BridgeMemberRole::TensionCable: thick_w = 0.009; thick_h = 0.009; break;
+      case BridgeMemberRole::HangerStay:   thick_w = 0.006; thick_h = 0.006; break;
+      case BridgeMemberRole::LateralBrace: thick_w = 0.007; thick_h = 0.007; break;
+      default:                             thick_w = 0.010; thick_h = 0.010; break;
+    }
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(0x94a3b8u);
+    mp.shininess = 95.0;
+    auto mat = fs::phong(mp);
+    mat->patch = pbr;
+    // Unit length 1.0 along local +Z so lookAt(B) + scale.z = length aligns any 3D strut seamlessly!
+    auto m = fs::make<fs::Mesh>(fs::boxGeometry(thick_w, thick_h, 1.0), mat);
+    out.member_group->add(m);
+    out.member_meshes.push_back(std::move(m));
+  }
+
+  // Up to 4 live moving 3D heavy vehicles / tanks rolling across the deformed deck!
+  for (int vi = 0; vi < 4; ++vi) {
+    fs::MaterialParams vmp{};
+    vmp.color = fs::Color(vi == 0 ? 0xfacc15u : 0xf97316u);
+    vmp.emissive = fs::Color(0xeab308u);
+    vmp.emissiveIntensity = 0.35;
+    vmp.shininess = 100.0;
+    auto vm = fs::make<fs::Mesh>(fs::boxGeometry(0.068, 0.028, 0.036), fs::phong(vmp));
+    vm->visible = false;
+    out.scene->add(vm);
+    out.vehicle_meshes.push_back(std::move(vm));
+  }
+
+  syncBridgeMechanics3DPEScene(out, sim);
+  return out;
+}
+
+void syncBridgeMechanics3DPEScene(BridgeMechanicsPeScene& pe_scene, const BridgeMechanics3DSolver& sim) {
+  const double span = std::max(24.0, sim.config().span_m);
+  const double sc = 0.68 / span;
+  const auto& nds = sim.nodes();
+  const auto& mems = sim.members();
+  const std::size_t n = std::min(mems.size(), pe_scene.member_meshes.size());
+
+  for (std::size_t i = 0; i < n; ++i) {
+    const auto& mem = mems[i];
+    auto& m = pe_scene.member_meshes[i];
+    if (mem.broken) {
+      m->visible = false;
+      continue;
+    }
+    m->visible = true;
+    const auto& na = nds[static_cast<std::size_t>(mem.node_a)];
+    const auto& nb = nds[static_cast<std::size_t>(mem.node_b)];
+    const double ax = na.x * sc, ay = na.y * sc, az = na.z * sc;
+    const double bx = nb.x * sc, by = nb.y * sc, bz = nb.z * sc;
+    const double dx = bx - ax, dy = by - ay, dz = bz - az;
+    const double seg_len = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (seg_len < 1.0e-5) {
+      m->visible = false;
+      continue;
+    }
+
+    m->position.set(0.5 * (ax + bx), 0.5 * (ay + by), 0.5 * (az + bz));
+    m->scale.set(1.0, 1.0, seg_len);
+    if (std::hypot(dx, dz) < 1.0e-5) {
+      // Exact 90-deg X rotation avoids vertical up-vector degeneracy in lookAt()
+      m->quaternion.set(0.70710678, 0.0, 0.0, 0.70710678);
+    } else {
+      m->lookAt(bx, by, bz);
+    }
+
+    // Crystal-clear Force-Path Color Map:
+    //   TENSION (> 0)     -> Cyan -> Electric Blue (#38bdf8 -> #2563eb)
+    //   COMPRESSION (< 0) -> Amber -> Crimson Red  (#f59e0b -> #ef4444)
+    //   BUCKLING WARNING  -> Bright Yellow-White   (#fef08a)
+    if (m->material) {
+      const double u = std::clamp(mem.utilization, 0.0, 1.0);
+      if (mem.buckled) {
+        m->material->color = fs::Color(0xfef08au);
+        m->material->emissive = fs::Color(0xfacc15u);
+        m->material->emissiveIntensity = 1.45;
+      } else if (mem.stress_mpa > 0.35) {
+        m->material->color = fs::Color(0x64748bu).lerp(fs::Color(0x38bdf8u), 0.35 + 0.65 * u);
+        m->material->emissive = fs::Color(0x0284c7u);
+        m->material->emissiveIntensity = 0.25 + 0.95 * u;
+      } else if (mem.stress_mpa < -0.35) {
+        m->material->color = fs::Color(0x94a3b8u).lerp(fs::Color(0xef4444u), 0.35 + 0.65 * u);
+        m->material->emissive = fs::Color(0xdc2626u);
+        m->material->emissiveIntensity = 0.25 + 1.05 * u;
+      } else {
+        m->material->color = fs::Color(mem.role == BridgeMemberRole::PontoonFloat ? 0x475569u : 0x7c8aa0u);
+        m->material->emissive = fs::Color(0x000000u);
+        m->material->emissiveIntensity = 0.0;
+      }
+    }
+  }
+
+  // Sync moving 3D heavy vehicles / tanks on the bridge deck
+  const auto& vehs = sim.vehicles();
+  for (std::size_t vi = 0; vi < pe_scene.vehicle_meshes.size(); ++vi) {
+    auto& vm = pe_scene.vehicle_meshes[vi];
+    if (vi < vehs.size()) {
+      const auto& v = vehs[vi];
+      vm->visible = true;
+      vm->position.set(v.x * sc, v.y * sc + 0.012, v.z * sc);
+      vm->rotation.set(0.0, 0.0, v.pitch_rad);
+    } else {
+      vm->visible = false;
+    }
+  }
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

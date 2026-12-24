@@ -75,6 +75,7 @@
     cnc5_press3_devices4: 55,
     collapse_road3_bal4: 58,
     cea_quantum4_bio_vv50: 61,
+    bridges_3d: 63,
   };
 
   let pe3dDebounceTimer = 0;
@@ -184,6 +185,9 @@
     if (activeTab === "cea_quantum4_bio_vv50") {
       const m28 = document.getElementById("inp-m28-mode").value;
       sc = (m28 === "quantum4") ? 62 : 61;
+    }
+    if (activeTab === "bridges_3d") {
+      sc = 63;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -685,10 +689,21 @@
           pe3dMod.ccall("pe3d_set_qb4_params", null, ["string", "number", "number"], [pre, p2, val1]);
         }
       }
+      if (scope === "all" || scope === "bridges_3d") {
+        const bt = document.getElementById("inp-br-type").value;
+        const bm = document.getElementById("inp-br-mat").value;
+        const bs = document.getElementById("inp-br-scen").value;
+        const span = parseFloat(document.getElementById("inp-br-span").value);
+        const load = parseFloat(document.getElementById("inp-br-load").value);
+        const haz = parseFloat(document.getElementById("inp-br-haz").value);
+        pe3dMod.ccall("pe3d_set_bridge_params", null,
+          ["string", "string", "string", "number", "number", "number"],
+          [bt, bm, bs, span, load, haz]);
+      }
     };
 
     applyFast();
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavy();
@@ -3851,6 +3866,7 @@
       document.getElementById("panel-m26").classList.toggle("hidden", activeTab !== "cnc5_press3_devices4");
       document.getElementById("panel-m27").classList.toggle("hidden", activeTab !== "collapse_road3_bal4");
       document.getElementById("panel-m28").classList.toggle("hidden", activeTab !== "cea_quantum4_bio_vv50");
+      document.getElementById("panel-bridges3d").classList.toggle("hidden", activeTab !== "bridges_3d");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -4209,6 +4225,9 @@
   bindVal("inp-m27-p2", "val-m27-p2", 0, "collapse_road3_bal4");
   bindVal("inp-m28-p1", "val-m28-p1", 0, "cea_quantum4_bio_vv50");
   bindVal("inp-m28-p2", "val-m28-p2", 0, "cea_quantum4_bio_vv50");
+  bindVal("inp-br-span", "val-br-span", 0, "bridges_3d");
+  bindVal("inp-br-load", "val-br-load", 0, "bridges_3d");
+  bindVal("inp-br-haz", "val-br-haz", 2, "bridges_3d");
   document.getElementById("inp-m17-zoom").addEventListener("input", () => {
     const z = parseFloat(document.getElementById("inp-m17-zoom").value);
     document.getElementById("val-m17-zoom").textContent = z.toFixed(2);
@@ -6185,6 +6204,164 @@
     });
   }
 
+  // --- Tab #29: Multi-Type 3D Bridges Structural Physics Lab ---
+  ["inp-br-type", "inp-br-mat", "inp-br-scen"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      syncPe3DScene(); pushSlidersToPe3D("bridges_3d", true); forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-br-cut").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      const cutId = pe3dMod.ccall("pe3d_bridge_cut_critical", "number", [], []);
+      if (cutId >= 0) showPe3DInspector(`Severed critical bridge member #${cutId} — load redistributing live!`);
+    }
+    const bm = document.getElementById("inp-br-mat").value;
+    if (window.msPhysicsAudio && window.msPhysicsAudio.playImpactPreset) {
+      const snd = (bm === "glulam_timber") ? "wood_crack" : ((bm === "stone_masonry" || bm === "reinforced_concrete") ? "concrete_crunch" : "metal_ring");
+      window.msPhysicsAudio.playImpactPreset(snd, 0.9);
+    }
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-br-truck").addEventListener("click", () => {
+    const load = parseFloat(document.getElementById("inp-br-load").value) || 80;
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_bridge_spawn_vehicle", null, ["number", "number"], [load, 11.5]);
+      showPe3DInspector(`Launched ${load.toFixed(0)}t heavy convoy vehicle onto live 3D bridge deck!`);
+    }
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-br-reset").addEventListener("click", () => {
+    pushSlidersToPe3D("bridges_3d", true);
+    showPe3DInspector("Bridge rebuilt intact");
+    forceTelemetryRefresh = true;
+  });
+
+  function renderTab29Bridges3D() {
+    const bt = document.getElementById("inp-br-type").value;
+    const bm = document.getElementById("inp-br-mat").value;
+    const bs = document.getElementById("inp-br-scen").value;
+    const span = parseFloat(document.getElementById("inp-br-span").value);
+    const load = parseFloat(document.getElementById("inp-br-load").value);
+
+    // Rich 2D Engineering Elevation & Tension/Compression Force-Path Schematic
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = "#070c15"; ctx.fillRect(0, 0, W, H);
+    const waterY = (bt === "bailey_pontoon_floating") ? H * 0.64 : H * 0.80;
+    ctx.fillStyle = "rgba(2, 132, 199, 0.32)";
+    ctx.fillRect(0, waterY, W, H - waterY);
+    ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(0, waterY); ctx.lineTo(W, waterY); ctx.stroke();
+
+    // Concrete embankments
+    const xL = W * 0.12, xR = W * 0.88, deckY = H * 0.60;
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(0, deckY, xL, H - deckY);
+    ctx.fillRect(xR, deckY, W - xR, H - deckY);
+
+    let s = {};
+    if (pe3dReady && pe3dMod) {
+      try { s = JSON.parse(pe3dMod.ccall("pe3d_bridge_status_json", "string", [], []) || "{}"); } catch (_e) {}
+    } else if (wasmMod) {
+      try { s = JSON.parse(wasmMod.ccall("ms_bridge3d_status_json", "string", ["string", "string", "string", "number", "number"], [bt, bm, bs, span, load]) || "{}"); } catch (_e) {}
+    }
+
+    const nb = 8;
+    const sagPx = Math.min(48, Number(s.def ?? 12) * 0.08);
+    const pt = (i, yOff) => {
+      const u = i / nb;
+      const x = xL + u * (xR - xL);
+      const sag = Math.sin(u * Math.PI) * sagPx;
+      return [x, deckY + yOff + sag];
+    };
+    const drawBar = (p1, p2, color, lw) => {
+      ctx.strokeStyle = color; ctx.lineWidth = lw;
+      ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
+    };
+
+    // Draw structural elevation showing authentic Tension (Cyan) vs Compression (Red-Orange) force paths!
+    for (let i = 0; i < nb; i++) {
+      const a = pt(i, 0), b = pt(i + 1, 0);
+      const deckCol = (bt === "cable_stayed_fan") ? "#f97316" : ((bt === "stone_masonry_arch") ? "#f59e0b" : "#38bdf8");
+      drawBar(a, b, deckCol, 5);
+      if (bt === "warren_truss" || bt === "pratt_truss" || bt === "howe_truss") {
+        const topH = -H * 0.17;
+        const t1 = pt(i + (bt === "warren_truss" ? 0.5 : 0), topH);
+        const t2 = pt(i + (bt === "warren_truss" ? 1.5 : 1), topH);
+        if (i < nb - (bt === "warren_truss" ? 1 : 0)) drawBar(t1, t2, "#ef4444", 4);
+        if (bt === "warren_truss") {
+          drawBar(a, t1, i < nb / 2 ? "#ef4444" : "#38bdf8", 3);
+          drawBar(t1, b, i < nb / 2 ? "#38bdf8" : "#ef4444", 3);
+        } else {
+          drawBar(a, pt(i, topH), bt === "pratt_truss" ? "#ef4444" : "#38bdf8", 2.8);
+          const left = i < nb / 2;
+          if ((bt === "pratt_truss" && left) || (bt === "howe_truss" && !left)) {
+            drawBar(pt(i, topH), b, bt === "pratt_truss" ? "#38bdf8" : "#ef4444", 3);
+          } else {
+            drawBar(a, pt(i + 1, topH), bt === "pratt_truss" ? "#38bdf8" : "#ef4444", 3);
+          }
+        }
+      } else if (bt === "stone_masonry_arch") {
+        const u1 = (i / nb) * 2 - 1, u2 = ((i + 1) / nb) * 2 - 1;
+        const ar1 = pt(i, H * 0.18 * u1 * u1 + 10), ar2 = pt(i + 1, H * 0.18 * u2 * u2 + 10);
+        drawBar(ar1, ar2, "#ef4444", 7);
+        drawBar(ar1, a, "#f59e0b", 3);
+      } else if (bt === "tied_arch_bowstring") {
+        const u1 = (i / nb) * 2 - 1, u2 = ((i + 1) / nb) * 2 - 1;
+        const ar1 = pt(i, -H * 0.22 * (1 - u1 * u1)), ar2 = pt(i + 1, -H * 0.22 * (1 - u2 * u2));
+        drawBar(ar1, ar2, "#ef4444", 5.5);
+        drawBar(a, ar1, "#38bdf8", 2.2);
+      } else if (bt === "suspension_catenary") {
+        const u1 = (i / nb) * 2 - 1, u2 = ((i + 1) / nb) * 2 - 1;
+        const c1 = pt(i, -H * 0.28 + H * 0.22 * (1 - u1 * u1)), c2 = pt(i + 1, -H * 0.28 + H * 0.22 * (1 - u2 * u2));
+        drawBar(c1, c2, "#38bdf8", 4);
+        drawBar(a, c1, "#60a5fa", 1.8);
+      } else if (bt === "cable_stayed_fan") {
+        const py = pt(i < nb / 2 ? 2 : 6, -H * 0.30);
+        drawBar(a, py, "#38bdf8", 2.0);
+      } else if (bt === "cantilever_truss") {
+        const h1 = -H * 0.24 * Math.max(0.3, 1 - 0.32 * Math.min(Math.abs(i - 2), Math.abs(i - 6)));
+        const h2 = -H * 0.24 * Math.max(0.3, 1 - 0.32 * Math.min(Math.abs(i + 1 - 2), Math.abs(i + 1 - 6)));
+        drawBar(pt(i, h1), pt(i + 1, h2), "#38bdf8", 4);
+        drawBar(a, pt(i, h1), "#ef4444", 2.5);
+        drawBar(a, pt(i + 1, h2), "#f59e0b", 2.5);
+      } else if (bt === "bailey_pontoon_floating") {
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(a[0] + 6, a[1] + 2, (xR - xL) / nb - 12, 16);
+      } else {
+        drawBar(pt(i, 16), pt(i + 1, 16), "#38bdf8", 4);
+        drawBar(a, pt(i, 16), "#ef4444", 3);
+      }
+    }
+    if (bt === "suspension_catenary" || bt === "cable_stayed_fan" || bt === "beam_girder" || bt === "cantilever_truss") {
+      [2, 6].forEach((col) => {
+        const topY = (bt === "beam_girder") ? 0 : -H * 0.30;
+        drawBar(pt(col, topY), [pt(col, 0)[0], H * 0.90], "#ef4444", 7);
+      });
+    }
+
+    // Moving truck marker
+    const vx = xL + (((simClockS * 0.16) % 1.0) * (xR - xL));
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(vx - 18, deckY - 14 + sagPx * 0.6, 36, 12);
+
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText(`3D Bridges Lab: ${s.type || bt} (${bm}, L=${span}m)`, 22, 32);
+    ctx.fillStyle = "#38bdf8"; ctx.font = "12.5px system-ui, sans-serif";
+    ctx.fillText("CYAN = Tension | RED/AMBER = Compression/Buckling — Switch to '3D Progressive Engine (WebGL2)' & click ANY bar to sever it!", 22, 54);
+
+    const items = [
+      ["3D Structural Mesh", `${s.nodes ?? 0} nodes | ${s.mems ?? 0} members (${s.nt ?? 0} T / ${s.nc ?? 0} C)`],
+      ["Max Tension / Compression", `+${Number(s.sigt ?? 0).toFixed(1)} MPa / -${Number(s.sigc ?? 0).toFixed(1)} MPa`],
+      ["Max Deck Sag / Safety Factor", `${Number(s.def ?? 0).toFixed(1)} mm | SF ${Number(s.sf ?? 2).toFixed(2)}`],
+      ["Broken / Buckled Members", `${s.brk ?? 0} snapped | ${s.bkl ?? 0} Euler buckled`],
+      ["Freq f1 / Mass / Cable H", `${Number(s.f1 ?? 1.8).toFixed(2)} Hz | ${Number(s.mass ?? 0).toFixed(0)} t | ${bt === "bailey_pontoon_floating" ? `Draft ${Number(s.drft ?? 0).toFixed(0)} mm` : `H=${Number(s.cab ?? 0).toFixed(0)} kN`}`],
+    ];
+    let statusKind = "safe", statusMsg = s.mode || "INTACT";
+    if (s.col) statusKind = "danger";
+    else if ((s.brk ?? 0) > 0 || (s.bkl ?? 0) > 0 || (s.sf ?? 2) < 1.3) statusKind = "warn";
+    updateTelemetry(items, statusKind, statusMsg);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -6246,6 +6423,7 @@
     else if (activeTab === "cnc5_press3_devices4") renderTab26Cnc5Press3Devices4();
     else if (activeTab === "collapse_road3_bal4") renderTab27CollapseRoad3Bal4();
     else if (activeTab === "cea_quantum4_bio_vv50") renderTab28CeaQuantum4BioVv50();
+    else if (activeTab === "bridges_3d") renderTab29Bridges3D();
     else renderMillingEmMultiscale();
   }
 

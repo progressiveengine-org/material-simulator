@@ -188,7 +188,7 @@
   "ui.m17_vv_run": "运行 25 项实验 V&V 2.0 基准",
   "ui.m17_vv_md": "下载 V&V 报告 (.md)",
   "ui.vv_card_title": "内置实验验证与确认 (V&V 3.0) 基准套件",
-  "cat.all": "全部 (28 个实验室)",
+  "cat.all": "全部 (29 个实验室)",
   "cat.structures": "建筑与有限元",
   "cat.ballistics": "弹道与断裂",
   "cat.automotive": "汽车、CNC 与 CAD",
@@ -279,5 +279,15 @@
   "ui.m28_p1": "当量比 (x0.01) / 温度 (K) / 拉伸 / 剪切",
   "ui.m28_p2": "燃料 / 晶体 / 生物流体索引 (0..3)",
   "ui.m28_vv50": "运行 50 项 V&V 3.0",
-  "ui.m28_report": "工程 PDF/HTML 报告"
+  "ui.m28_report": "工程 PDF/HTML 报告",
+  "showcase.bridges_3d": "3D 桥梁物理实验室 (10种桥型: 桁架/拱桥/悬索/斜拉/浮桥)",
+  "ui.br_type": "桥梁结构类型 (10种经典桥型)",
+  "ui.br_mat": "桥梁结构材料",
+  "ui.br_scen": "动态载荷与破坏工况",
+  "ui.br_span": "主跨跨度 (m)",
+  "ui.br_load": "车辆 / 活载质量 (吨)",
+  "ui.br_haz": "风振 / 地震 / 船撞强度",
+  "ui.br_cut": "切断关键受拉/受压杆件",
+  "ui.br_truck": "+ 放行重型卡车/坦克",
+  "ui.br_reset": "重建桥梁"
 }

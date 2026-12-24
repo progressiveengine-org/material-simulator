@@ -188,7 +188,7 @@
   "ui.m17_vv_run": "Run 25-Benchmark V&V 2.0 Suite",
   "ui.m17_vv_md": "Download V&V Report (.md)",
   "ui.vv_card_title": "Built-In Experimental Verification & Validation (V&V 3.0) Suite",
-  "cat.all": "All (28 Labs)",
+  "cat.all": "All (29 Labs)",
   "cat.structures": "Structures & Civil",
   "cat.ballistics": "Ballistics & Fracture",
   "cat.automotive": "Auto, CNC & CAD",
@@ -279,5 +279,15 @@
   "ui.m28_p1": "Equiv Ratio (x0.01) / Temp (K) / Stretch (x0.01) / Shear",
   "ui.m28_p2": "Fuel / Crystal / Bio-Fluid Index (0..3)",
   "ui.m28_vv50": "Run 50 V&V 3.0",
-  "ui.m28_report": "Engineering PDF/HTML Report"
+  "ui.m28_report": "Engineering PDF/HTML Report",
+  "showcase.bridges_3d": "3D Bridges Lab (10 Types: Truss/Arch/Suspension/Pontoon)",
+  "ui.br_type": "Bridge Structural Type (10 Architectures)",
+  "ui.br_mat": "Bridge Structural Material",
+  "ui.br_scen": "Dynamic Loading & Failure Scenario",
+  "ui.br_span": "Clear Span Length (m)",
+  "ui.br_load": "Vehicle / Live Load (tons)",
+  "ui.br_haz": "Wind / Seismic / Impact Intensity",
+  "ui.br_cut": "Sever Critical Member",
+  "ui.br_truck": "+ Launch Heavy Truck/Tank",
+  "ui.br_reset": "Rebuild Bridge"
 }

@@ -188,7 +188,7 @@
   "ui.m17_vv_run": "25 V&V 2.0-Benchmarks ausführen",
   "ui.m17_vv_md": "V&V-Bericht (.md) laden",
   "ui.vv_card_title": "Experimentelle Verifikation & Validierung (V&V 3.0)",
-  "cat.all": "Alle (28 Labore)",
+  "cat.all": "Alle (29 Labore)",
   "cat.structures": "Bauwesen & FEM",
   "cat.ballistics": "Ballistik & Bruch",
   "cat.automotive": "Auto, CNC & CAD",
@@ -279,5 +279,15 @@
   "ui.m28_p1": "Äquivalenz (x0,01) / Temp (K) / Dehnung / Scherung",
   "ui.m28_p2": "Kraftstoff / Kristall / Biofluid Index (0..3)",
   "ui.m28_vv50": "50 V&V 3.0 starten",
-  "ui.m28_report": "Ingenieurbericht PDF/HTML"
+  "ui.m28_report": "Ingenieurbericht PDF/HTML",
+  "showcase.bridges_3d": "3D Brückenlabor (10 Bauarten: Fachwerk/Bogen/Hänge/Ponton)",
+  "ui.br_type": "Brückenbauart (10 Konstruktionen)",
+  "ui.br_mat": "Brückenbaustoff",
+  "ui.br_scen": "Dynamischer Last- & Versagensfall",
+  "ui.br_span": "Stützweite / Spannweite (m)",
+  "ui.br_load": "Fahrzeug- / Verkehrslast (t)",
+  "ui.br_haz": "Wind- / Erdbeben- / Anprallintensität",
+  "ui.br_cut": "Kritisches Bauteil trennen",
+  "ui.br_truck": "+ Schwerlast-LKW / Panzer starten",
+  "ui.br_reset": "Brücke wiederherstellen"
 }

@@ -34,6 +34,7 @@
 #include "physics/ballistics_composite_v4_solver.h"
 #include "physics/ballistics_v2_heat_hefrag_solver.h"
 #include "physics/blast_3d_combustion_solver.h"
+#include "physics/bridge_mechanics_3d_solver.h"
 #include "physics/building_collapse_soil_solver.h"
 #include "physics/cad_step_tet_mesher.h"
 #include "physics/cad_tet_mesher_bench.h"
@@ -839,6 +840,16 @@ int main(int argc, char** argv) {
     const auto s = sol.lastSummary();
     std::printf("[ms_cli] quantum4 OK | E_VRH=%.1f GPa Cv=%.2f J/molK HGO=%.1f kPa mu=%.4f Pa*s\n",
                 s.vrh_young_gpa, s.debye_cv_j_molk, s.hgo_stress_kpa, s.apparent_visc_pa_s);
+  } else if (opt.solver == "bridges3d") {
+    ms::BridgeMechanicsConfig c{};
+    if (!opt.preset.empty()) c.type = ms::parseBridgeArchType(opt.preset);
+    if (!opt.material.empty()) c.material = ms::parseBridgeMaterialKind(opt.material);
+    ms::BridgeMechanics3DSolver sol(c);
+    ms::BridgeMechanicsSummary s{};
+    for (int k = 0; k < std::max(10, opt.steps); ++k) s = sol.step(0.02);
+    std::printf("[ms_cli] bridges3d OK | type=%s nodes=%d mems=%d brk=%d def=%.1f mm SF=%.2f (%s)\n",
+                ms::bridgeArchTypeLabel(c.type), s.node_count, s.member_count, s.broken_members,
+                s.max_deflection_mm, s.min_safety_factor, s.failure_mode.c_str());
   } else {
     std::fprintf(stderr, "[ms_cli] Unknown solver '%s'\n", opt.solver.c_str());
     return 1;

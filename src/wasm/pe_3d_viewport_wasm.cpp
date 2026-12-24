@@ -28,6 +28,7 @@
 #include "physics/ballistics_v2_heat_hefrag_solver.h"
 #include "physics/blast_3d_combustion_solver.h"
 #include "physics/blast_euler_fsi_solver.h"
+#include "physics/bridge_mechanics_3d_solver.h"
 #include "physics/cad_tet_mesher_bench.h"
 #include "physics/civil_asphalt_blast_solver.h"
 #include "physics/civil_building_asphalt_v3_solver.h"
@@ -551,6 +552,16 @@ struct Pe3DViewportApp {
 
   std::string qb4_mode = "dft_phonon"; int qb4_idx = 0; double qb4_param = 300.0;
   std::unique_ptr<ms::QuantumDftPhononBioSolver> qb4_sim; ms::GenericNodeBlockPeScene qb4_pe{}; std::string last_qb4_json = "{}";
+  // 63: Multi-Type 3D Bridge Structural Mechanics Lab (10 Bridge Types x 6 Materials x 6 Scenarios)
+  std::string br3_type = "warren_truss";
+  std::string br3_mat = "structural_steel";
+  std::string br3_scen = "moving_convoy";
+  double br3_span = 48.0;
+  double br3_load = 65.0;
+  double br3_haz = 0.45;
+  std::unique_ptr<ms::BridgeMechanics3DSolver> br3_sim;
+  ms::BridgeMechanicsPeScene br3_pe{};
+  std::string last_br3_json = "{}";
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -1281,6 +1292,17 @@ struct Pe3DViewportApp {
     ms::QuantumBioV4Config c{}; c.mode = ms::parseQuantumBioV4Mode(qb4_mode); c.crystal_or_fluid = qb4_idx; c.temp_or_stretch = qb4_param;
     qb4_sim = std::make_unique<ms::QuantumDftPhononBioSolver>(c);
     qb4_pe = ms::buildQuantumBioV4PEScene(*qb4_sim);
+  }
+  void rebuildBridge3D() {
+    ms::BridgeMechanicsConfig c{};
+    c.type = ms::parseBridgeArchType(br3_type);
+    c.material = ms::parseBridgeMaterialKind(br3_mat);
+    c.scenario = ms::parseBridgeLoadScenario(br3_scen);
+    c.span_m = br3_span;
+    c.live_load_tons = br3_load;
+    c.hazard_intensity = br3_haz;
+    br3_sim = std::make_unique<ms::BridgeMechanics3DSolver>(c);
+    br3_pe = ms::buildBridgeMechanics3DPEScene(*br3_sim);
   }
 
   void rebuildMpmTaylor() {
@@ -2053,12 +2075,20 @@ struct Pe3DViewportApp {
         }
         break;
       case 62:
-      default:
         if (!qb4_sim) rebuildQb4();
         if (qb4_sim && qb4_pe.scene) {
           if (!paused) { (void)qb4_sim->step(dt); ms::syncQuantumBioV4PEScene(qb4_pe, *qb4_sim); }
           sc = qb4_pe.scene.get(); cam = qb4_pe.camera.get();
           tx = 0.0; ty = 0.02; tz = 0.0; dist = 0.60;
+        }
+        break;
+      case 63:
+      default:
+        if (!br3_sim) rebuildBridge3D();
+        if (br3_sim && br3_pe.scene) {
+          if (!paused) { (void)br3_sim->step(dt); ms::syncBridgeMechanics3DPEScene(br3_pe, *br3_sim); }
+          sc = br3_pe.scene.get(); cam = br3_pe.camera.get();
+          tx = 0.0; ty = 0.02; tz = 0.0; dist = 0.74;
         }
         break;
     }
@@ -2222,6 +2252,26 @@ struct Pe3DViewportApp {
             hpdc_res.h13_mold_thermal_shock_mpa);
         last_inspect_info = buf;
         return 1;
+      }
+    } else if (active_scene == 63 && br3_sim && br3_pe.member_group && br3_pe.camera) {
+      fs::Raycaster ray;
+      ray.setFromCamera(fs::Vector2(ndc_x, ndc_y), *br3_pe.camera);
+      const auto hits = ray.intersectObjects(br3_pe.member_group->children, false);
+      if (!hits.empty()) {
+        for (std::size_t i = 0; i < br3_pe.member_meshes.size(); ++i) {
+          if (br3_pe.member_meshes[i].get() == hits.front().object) {
+            const auto& mem = br3_sim->members()[i];
+            std::snprintf(
+                buf, sizeof(buf),
+                "Severed Bridge Member #%d | %s %.1f MPa (F=%.0f kN, Util=%.0f%%)",
+                mem.id, mem.stress_mpa >= 0.0 ? "TENSION" : "COMPRESSION",
+                std::abs(mem.stress_mpa), std::abs(mem.axial_force_kn), mem.utilization * 100.0);
+            last_inspect_info = buf;
+            br3_sim->severMember(static_cast<int>(i));
+            ms::syncBridgeMechanics3DPEScene(br3_pe, *br3_sim);
+            return 1;
+          }
+        }
       }
     } else if (active_scene == 12 && arch3d_sim && arch3d_pe.structure_group && arch3d_pe.camera) {
       fs::Raycaster ray;
@@ -2580,6 +2630,10 @@ struct Pe3DViewportApp {
         title = "Quantum Phonon / HGO Bio"; unit = "GPa/kPa"; lo = 0.0; mid = 120.0; hi = 300.0;
         grad = "linear-gradient(90deg,#06b6d4,#6366f1,#ec4899,#f97316)";
         break;
+      case 63:
+        title = "Bridge Force: Comp (Red) <-> Tens (Cyan)"; unit = "MPa"; lo = -250.0; mid = 0.0; hi = 250.0;
+        grad = "linear-gradient(90deg,#ef4444,#f59e0b,#64748b,#38bdf8,#2563eb)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -2625,7 +2679,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  g_app.active_scene = std::clamp(scene_index, 0, 62);
+  g_app.active_scene = std::clamp(scene_index, 0, 63);
 }
 
 PE3D_EXPORT void pe3d_set_camera_mode(int mode) {
@@ -4039,6 +4093,34 @@ PE3D_EXPORT const char* pe3d_qb4_status_json() {
       s.md_atom_count, s.hgo_stress_kpa, s.fiber_anisotropy_ratio, s.apparent_visc_pa_s, s.capillary_contact_deg);
   g_app.last_qb4_json = buf;
   return g_app.last_qb4_json.c_str();
+}
+
+// --- Scene 63: Multi-Type 3D Bridge Structural Mechanics Lab C-APIs ---
+PE3D_EXPORT void pe3d_set_bridge_params(
+    const char* type_id, const char* mat_id, const char* scen_id,
+    double span_m, double load_tons, double hazard) {
+  if (type_id && type_id[0]) g_app.br3_type = type_id;
+  if (mat_id && mat_id[0]) g_app.br3_mat = mat_id;
+  if (scen_id && scen_id[0]) g_app.br3_scen = scen_id;
+  g_app.br3_span = std::clamp(span_m, 24.0, 120.0);
+  g_app.br3_load = std::clamp(load_tons, 10.0, 320.0);
+  g_app.br3_haz = std::clamp(hazard, 0.0, 1.8);
+  if (g_app.ready) g_app.rebuildBridge3D();
+}
+PE3D_EXPORT int pe3d_bridge_cut_critical() {
+  if (!g_app.br3_sim) g_app.rebuildBridge3D();
+  const int cut = g_app.br3_sim ? g_app.br3_sim->severCriticalMember() : -1;
+  if (g_app.br3_sim && g_app.br3_pe.scene) ms::syncBridgeMechanics3DPEScene(g_app.br3_pe, *g_app.br3_sim);
+  return cut;
+}
+PE3D_EXPORT void pe3d_bridge_spawn_vehicle(double mass_tons, double speed_m_s) {
+  if (!g_app.br3_sim) g_app.rebuildBridge3D();
+  if (g_app.br3_sim) g_app.br3_sim->spawnHeavyVehicle(mass_tons, speed_m_s);
+}
+PE3D_EXPORT const char* pe3d_bridge_status_json() {
+  if (!g_app.br3_sim) g_app.rebuildBridge3D();
+  g_app.last_br3_json = g_app.br3_sim ? g_app.br3_sim->statusJson() : "{}";
+  return g_app.last_br3_json.c_str();
 }
 
 }  // extern "C"

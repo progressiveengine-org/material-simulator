@@ -80,6 +80,9 @@ jobs:
           ./build/ms_cli --solver ballistics4 --preset tandem_heat
           ./build/ms_cli --solver thermochem --preset combustion_ddt
           ./build/ms_cli --solver quantum4 --preset dft_phonon
+          ./build/ms_cli --solver bridges3d --preset warren_truss
+          ./build/ms_cli --solver bridges3d --preset suspension_catenary
+          ./build/ms_cli --solver bridges3d --preset stone_masonry_arch --material stone_masonry
           test -s /tmp/cad_step_ci.vtu
           grep -q "UnstructuredGrid" /tmp/cad_step_ci.vtu
           test -s /tmp/blast3d_ci.vtk
@@ -99,6 +102,7 @@ jobs:
           grep -q "VTKFile type=\"Collection\"" /tmp/cohesive_ci.pvd
           grep -q "ALL PASSED" /tmp/vv_report_ci.md
           grep -q "VV-50" /tmp/vv_report_ci.md
+          grep -q "VV-53" /tmp/vv_report_ci.md
           grep -q "solid ms_simp_topology_3d" /tmp/simp_topo_ci.stl
           grep -q "Material Simulator 5.0" /tmp/report_3_0_ci.html
           echo "Native ms_cli 5.0 benchmark, target-error, STL/HTML/VTK/VTU/PVD/CSV export, 50 V&V 3.0 report, and checkpoint resume PASSED."
@@ -134,8 +138,8 @@ jobs:
               assert not (keys - set(data)), f"Missing {code.upper()} keys: {keys - set(data)}"
               assert set(data.keys()) == set(locales["en"].keys()), f"Key parity mismatch in {code}"
           tabs = re.findall(r'data-tab="([^"]+)"', html)
-          assert len(tabs) == 28, f"Expected 28 tabs, got {len(tabs)}"
-          print(f"Web Lab 5.0 audit passed: {len(tabs)} tabs, {len(js_ids)} DOM refs, {len(keys)} keys x 5 locales, {mdb['total']} indexed materials")
+          assert len(tabs) == 29, f"Expected 29 tabs, got {len(tabs)}"
+          print(f"Web Lab 5.1 audit passed: {len(tabs)} tabs, {len(js_ids)} DOM refs, {len(keys)} keys x 5 locales, {mdb['total']} indexed materials")
           PY
 
       - name: Setup Emscripten SDK
@@ -166,6 +170,7 @@ jobs:
             src/physics/bending_crack_forecast.cpp \
             src/physics/blast_3d_combustion_solver.cpp \
             src/physics/blast_euler_fsi_solver.cpp \
+            src/physics/bridge_mechanics_3d_solver.cpp \
             src/physics/cad_tet_mesher_bench.cpp \
             src/physics/civil_asphalt_blast_solver.cpp \
             src/physics/civil_building_asphalt_v3_solver.cpp \
@@ -440,7 +445,11 @@ jobs:
             const qbE = mod.ccall("ms_quantum_bio4_eval", "number", ["string", "number", "number"], ["dft_phonon", 0, 300.0]);
             if (!(afemP > 50.0 && pfArea > 0.1 && exJob.includes("achieved_err_pct") && cadVm5 > 5.0 && cadVtu.includes("UnstructuredGrid") && cadGltf.includes("\"asset\""))) throw new Error("Bad 5.0 FEM2/PF3D/ExactJob/CAD5 bridges");
             if (!(cncFc > 50.0 && prAe > 40.0 && dvBeta > 0.1 && bldSet > 0.5 && rdFrost > 1.0 && balPen4 > 200.0 && ceaTad > 2000.0 && qbE > 100.0)) throw new Error("Bad 5.0 CNC5/Press3/Dev4/Collapse/Road3/Bal4/CEA/Quantum4 bridges");
-            console.log("WASM smoke verification PASSED (93/93 C++26 physics 5.0 bridges active, 50/50 V&V 3.0)");
+            const brDef = mod.ccall("ms_bridge3d_eval", "number", ["string", "string", "string", "number", "number"], ["warren_truss", "structural_steel", "moving_convoy", 48.0, 65.0]);
+            const brJs = mod.ccall("ms_bridge3d_status_json", "string", ["string", "string", "string", "number", "number"], ["suspension_catenary", "structural_steel", "moving_convoy", 60.0, 65.0]);
+            const brEu = mod.ccall("ms_bridge3d_euler_mpa", "number", ["number", "number", "number"], [210.0, 7.2, 0.085]);
+            if (!(brDef >= 0.0 && brJs.includes("Suspension") && brEu > 250.0 && vvJson.includes("VV-53"))) throw new Error("Bad 3D Bridges WASM/VV53 bridges: " + brDef + " / " + brEu);
+            console.log("WASM smoke verification PASSED (96/96 C++26 physics bridges active, 53/53 V&V 3.0+)");
           })();
           JS
 
