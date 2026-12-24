@@ -218,7 +218,7 @@
       view_proj: mat4x4<f32>,
       cam_right: vec4<f32>,
       cam_up: vec4<f32>,
-      meta: vec4<f32>, // x = mode (0/1/2), y = radius, z = aspect, w = time
+      cam_info: vec4<f32>, // x = mode (0/1/2), y = radius, z = aspect, w = time
     };
 
     struct Particle {
@@ -247,8 +247,8 @@
       );
       let c = corners[vid];
       let p = particles[iid];
-      let mode = u32(cam.meta.x + 0.5);
-      var radius = cam.meta.y;
+      let mode = u32(cam.cam_info.x + 0.5);
+      var radius = cam.cam_info.y;
       if (mode == 2u && p.c1.w < 0.5) {
         radius = radius * (1.2 + 1.3 * p.c0.w);
       }
@@ -317,7 +317,7 @@
       view_proj: mat4x4<f32>,
       cam_right: vec4<f32>,
       cam_up: vec4<f32>,
-      meta: vec4<f32>,
+      cam_info: vec4<f32>,
     };
     struct Particle {
       pos_mass: vec4<f32>,
@@ -344,7 +344,7 @@
       );
       let c = corners[vid];
       let p = particles[iid];
-      let radius = cam.meta.y * 1.65;
+      let radius = cam.cam_info.y * 1.65;
       let world = p.pos_mass.xyz
         + cam.cam_right.xyz * (c.x * radius)
         + cam.cam_up.xyz * (c.y * radius);
