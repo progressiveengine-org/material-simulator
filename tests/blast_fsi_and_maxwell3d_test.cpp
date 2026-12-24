@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "pe_physics_mat/pe_physics_mat.h"
+#include "render/pe_scene_bridge.h"
 
 int main() {
   // 1. Verify 1D Sod Shock Tube Riemann Benchmark via MUSCL-HLLC Euler solver

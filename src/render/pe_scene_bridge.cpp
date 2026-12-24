@@ -2108,6 +2108,144 @@ void syncMaxwell3DPEScene(Maxwell3DPeScene& pe_scene, const Maxwell3DPicInductio
   }
 }
 
+AtomisticMd3DPeScene buildAtomisticMd3DPEScene(const AtomisticMd3DSolver& sim) {
+  AtomisticMd3DPeScene out{};
+  const double lx = sim.boxLxA() * 0.1;  // nm
+  const double ly = sim.boxLyA() * 0.1;
+  const double lz = sim.boxLzA() * 0.1;
+
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_atomistic_md3d_scene";
+  out.scene->background = fs::Color(0x090d14);
+  out.scene->add(fs::ambientLight(fs::Color(0xffffff), 1.0));
+
+  addEngineeringFloorGrid(*out.scene, 0.5 * lx, -0.05, 0.5 * lz, std::max(0.8, 0.85 * lx), 10);
+
+  auto pts_geo = fs::make<fs::BufferGeometry>();
+  auto pts_mat = fs::pointsMaterial({.vertexColors = true, .name = "atomistic_eam_tersoff_cloud"});
+  pts_mat->size = 9.5;
+  pts_mat->sizeAttenuation = false;
+  out.atom_cloud = fs::make<fs::Points>(pts_geo, pts_mat);
+  out.atom_cloud->name = "atomistic_md3d_cloud";
+  out.scene->add(out.atom_cloud);
+
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.02, 40.0);
+  out.camera->position.set(0.5 * lx + 1.1, 0.5 * ly + 0.85, 0.5 * lz + std::max(2.2, lx * 1.9));
+  out.camera->lookAt(0.5 * lx, 0.5 * ly, 0.5 * lz);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncAtomisticMd3DPEScene(out, sim);
+  return out;
+}
+
+void syncAtomisticMd3DPEScene(AtomisticMd3DPeScene& pe_scene, const AtomisticMd3DSolver& sim) {
+  if (!pe_scene.atom_cloud || !pe_scene.atom_cloud->geometry) return;
+  const auto& atoms = sim.atoms();
+  std::vector<float> pos;
+  std::vector<float> col;
+  pos.reserve(atoms.size() * 3);
+  col.reserve(atoms.size() * 3);
+
+  for (const auto& a : atoms) {
+    pos.push_back(static_cast<float>(a.x * 0.1));
+    pos.push_back(static_cast<float>(a.y * 0.1));
+    pos.push_back(static_cast<float>(a.z * 0.1));
+
+    // Highlight strained/cleaving high-potential atoms in bright gold-crimson vs bonded cyan-blue
+    const double e_strain = std::clamp((a.pe_ev + 4.0) / 2.2, 0.0, 1.0);
+    fs::Color c = (a.species == 1)
+        ? fs::Color(0xf0883eu).lerp(fs::Color(0xfff5c0u), e_strain)
+        : fs::Color(0x388bfdu).lerp(fs::Color(0xff7b72u), e_strain);
+    col.push_back(static_cast<float>(c.r));
+    col.push_back(static_cast<float>(c.g));
+    col.push_back(static_cast<float>(c.b));
+  }
+
+  auto pos_attr = fs::attr(std::move(pos), 3);
+  pos_attr->setDynamic();
+  auto col_attr = fs::attr(std::move(col), 3);
+  col_attr->setDynamic();
+  pe_scene.atom_cloud->geometry->setAttribute("position", std::move(pos_attr));
+  pe_scene.atom_cloud->geometry->setAttribute("color", std::move(col_attr));
+
+  if (pe_scene.scene) {
+    pe_scene.scene->updateMatrixWorld(true);
+  }
+}
+
+FftCpfem3DPeScene buildFftCpfem3DPEScene(const FftCpfemPolycrystal3DSolver& sim) {
+  FftCpfem3DPeScene out{};
+  const int n = sim.config().grid_n;
+  const double pitch = 0.14 / static_cast<double>(n);
+
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_fft_cpfem3d_scene";
+  out.scene->background = fs::Color(0x0b1018);
+
+  out.scene->add(fs::hemisphereLight(fs::Color(0xe6f0ff), fs::Color(0x28323e), 0.85));
+  auto sun = fs::directionalLight(fs::Color(0xffffff), 1.15);
+  sun->position.set(0.30, 0.40, 0.45);
+  out.scene->add(sun);
+
+  addEngineeringFloorGrid(*out.scene, 0.0, -0.09, 0.0, 0.22, 10);
+
+  out.grain_group = fs::make<fs::Group>();
+  out.grain_group->name = "fft_cpfem_voronoi_rve";
+  auto vox_geo = fs::boxGeometry(pitch * 0.94, pitch * 0.94, pitch * 0.94);
+
+  const auto& gids = sim.grainIds();
+  const auto& mises = sim.voxelMisesMpa();
+  const double peak_m = std::max(1.0, sim.lastSummary().peak_local_mises_mpa);
+  const double avg_m = std::max(1.0, sim.lastSummary().homogenized_yield_mpa);
+
+  // Render outer shell of the 3D polycrystal cube (plus cutaway quadrant to reveal interior grain boundaries!)
+  for (int z = 0; z < n; ++z) {
+    for (int y = 0; y < n; ++y) {
+      for (int x = 0; x < n; ++x) {
+        const bool cut_corner = (x >= n / 2 && y >= n / 2 && z >= n / 2);
+        if (cut_corner) continue;
+        const bool on_shell = (x == 0 || x == n - 1 || y == 0 || y == n - 1 || z == 0 || z == n - 1 ||
+                               (x == n / 2 - 1 && y >= n / 2 && z >= n / 2) ||
+                               (y == n / 2 - 1 && x >= n / 2 && z >= n / 2) ||
+                               (z == n / 2 - 1 && x >= n / 2 && y >= n / 2));
+        if (!on_shell) continue;
+
+        const std::size_t id = static_cast<std::size_t>((z * n + y) * n + x);
+        const int g = gids[id];
+        const double vm = mises[id];
+        const double hot = std::clamp((vm - 0.75 * avg_m) / std::max(20.0, peak_m - 0.75 * avg_m), 0.0, 1.0);
+        // Distinct crystal grain hue blended with local grain-boundary Mises hotspot
+        const std::uint32_t grain_pal[6] = {0x388bfdu, 0x2ea043u, 0x8957e5u, 0x1f6febu, 0x2f81f7u, 0x3fb950u};
+        const fs::Color base_c(grain_pal[static_cast<std::size_t>(g % 6)]);
+        const fs::Color c = base_c.lerp(fs::Color(0xff7b72u), hot * 0.80);
+
+        auto mat = fs::lambert({.color = c});
+        auto mesh = fs::make<fs::Mesh>(vox_geo, mat);
+        mesh->name = "cpfem_grain_" + std::to_string(g);
+        mesh->position.set(
+            (static_cast<double>(x) + 0.5 - 0.5 * n) * pitch,
+            (static_cast<double>(y) + 0.5 - 0.5 * n) * pitch,
+            (static_cast<double>(z) + 0.5 - 0.5 * n) * pitch);
+        mesh->userData["grain_id"] = static_cast<double>(g);
+        mesh->userData["von_mises_mpa"] = vm;
+        mesh->userData["macro_yield_mpa"] = avg_m;
+        out.grain_group->add(mesh);
+        out.voxel_meshes.push_back(std::move(mesh));
+      }
+    }
+  }
+  out.scene->add(out.grain_group);
+
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.005, 10.0);
+  out.camera->position.set(0.18, 0.14, 0.24);
+  out.camera->lookAt(0.0, 0.0, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+  out.scene->updateMatrixWorld(true);
+  return out;
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

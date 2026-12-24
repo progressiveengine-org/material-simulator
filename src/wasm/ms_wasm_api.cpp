@@ -12,6 +12,7 @@
 #include "materials/constitutive_models.h"
 #include "materials/material_spec.h"
 #include "physics/architecture_3d_solver.h"
+#include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/ballistics_armor_solver.h"
 #include "physics/bending_crack_forecast.h"
 #include "physics/blast_euler_fsi_solver.h"
@@ -32,6 +33,7 @@
 #include "physics/multiphysics_continuum_extensions.h"
 #include "physics/multiscale_cpfem_md_dft_solver.h"
 #include "physics/progressive_fracture_solver.h"
+#include "physics/unified_multiphysics_kernel.h"
 
 namespace {
 std::unique_ptr<ms::MlsMpmMetalCuttingSolver> g_mpm_cut;
@@ -50,6 +52,11 @@ std::unique_ptr<ms::BlastEulerFsiSolver> g_blast_fsi;
 ms::BlastFsiSummary g_blast_fsi_sum{};
 std::unique_ptr<ms::Maxwell3DPicInductionSolver> g_maxwell3d;
 ms::Maxwell3DSummary g_maxwell3d_sum{};
+std::unique_ptr<ms::AtomisticMd3DSolver> g_atom_md3d;
+ms::AtomisticMd3DSummary g_atom_md3d_sum{};
+std::unique_ptr<ms::FftCpfemPolycrystal3DSolver> g_cpfem3d;
+ms::FftCpfem3DSummary g_cpfem3d_sum{};
+ms::FidelityErrorReport g_mp_err_report{};
 }  // namespace
 
 #ifdef __EMSCRIPTEN__
@@ -786,5 +793,85 @@ MS_WASM_EXPORT int ms_maxwell3d_copy_state(float* out_buf, int max_items) {
   if (!g_maxwell3d || out_buf == nullptr || max_items <= 0) return 0;
   return static_cast<int>(g_maxwell3d->packStateForRender(out_buf, static_cast<std::size_t>(max_items)));
 }
+
+MS_WASM_EXPORT int ms_atom_md3d_init(const char* potential_id, double target_temp_k, int pre_notched) {
+  ms::AtomisticMd3DConfig cfg;
+  cfg.potential = (potential_id != nullptr)
+      ? ms::parseAtomisticPotential(potential_id)
+      : ms::AtomisticPotentialKind::EamFinnisSinclairFe;
+  cfg.target_temp_k = std::clamp(target_temp_k, 50.0, 2000.0);
+  cfg.pre_notched = (pre_notched != 0);
+  g_atom_md3d = std::make_unique<ms::AtomisticMd3DSolver>(cfg);
+  g_atom_md3d_sum = g_atom_md3d->step(8, 0.0);
+  return static_cast<int>(g_atom_md3d->atoms().size());
+}
+
+MS_WASM_EXPORT double ms_atom_md3d_step(int n_steps, double strain_inc) {
+  if (!g_atom_md3d) return 0.0;
+  g_atom_md3d_sum = g_atom_md3d->step(n_steps, strain_inc);
+  return g_atom_md3d_sum.virial_stress_xx_gpa;
+}
+
+MS_WASM_EXPORT double ms_atom_md3d_temp_k() { return g_atom_md3d ? g_atom_md3d_sum.temperature_k : 300.0; }
+MS_WASM_EXPORT double ms_atom_md3d_youngs_gpa() { return g_atom_md3d ? g_atom_md3d_sum.measured_youngs_gpa : 0.0; }
+MS_WASM_EXPORT double ms_atom_md3d_peak_gpa() { return g_atom_md3d ? g_atom_md3d_sum.peak_cohesive_stress_gpa : 0.0; }
+MS_WASM_EXPORT double ms_atom_md3d_gc_jm2() { return g_atom_md3d ? g_atom_md3d_sum.fracture_energy_gc_j_m2 : 0.0; }
+MS_WASM_EXPORT double ms_atom_md3d_strain() { return g_atom_md3d ? g_atom_md3d_sum.applied_strain_xx : 0.0; }
+
+MS_WASM_EXPORT int ms_atom_md3d_copy_atoms(float* out_buf, int max_atoms) {
+  if (!g_atom_md3d || out_buf == nullptr || max_atoms <= 0) return 0;
+  return static_cast<int>(g_atom_md3d->packAtomsForRender(out_buf, static_cast<std::size_t>(max_atoms)));
+}
+
+MS_WASM_EXPORT double ms_cpfem3d_solve(const char* potential_id, double strain_xx) {
+  const auto pot = (potential_id != nullptr)
+      ? ms::parseAtomisticPotential(potential_id)
+      : ms::AtomisticPotentialKind::EamFinnisSinclairFe;
+  ms::FftCpfem3DConfig cfg;
+  cfg.grid_n = 8;
+  cfg.grain_count = 12;
+  cfg.applied_strain_xx = std::clamp(strain_xx, 0.005, 0.12);
+  if (pot == ms::AtomisticPotentialKind::EamFinnisSinclairAl) {
+    cfg.c11_gpa = 107.3; cfg.c12_gpa = 60.8; cfg.c44_gpa = 28.3; cfg.crss_tau0_mpa = 108.0;
+  } else if (pot == ms::AtomisticPotentialKind::EamFinnisSinclairCu) {
+    cfg.c11_gpa = 168.4; cfg.c12_gpa = 121.4; cfg.c44_gpa = 75.4; cfg.crss_tau0_mpa = 78.0;
+  } else if (pot == ms::AtomisticPotentialKind::TersoffCovalentSiC) {
+    cfg.c11_gpa = 390.0; cfg.c12_gpa = 142.0; cfg.c44_gpa = 256.0; cfg.crss_tau0_mpa = 1250.0;
+  }
+  g_cpfem3d = std::make_unique<ms::FftCpfemPolycrystal3DSolver>(cfg);
+  g_cpfem3d_sum = g_cpfem3d->solveHomogenization();
+  return g_cpfem3d_sum.homogenized_yield_mpa;
+}
+
+MS_WASM_EXPORT double ms_cpfem3d_youngs_gpa() { return g_cpfem3d ? g_cpfem3d_sum.homogenized_youngs_gpa : 0.0; }
+MS_WASM_EXPORT double ms_cpfem3d_peak_mises_mpa() { return g_cpfem3d ? g_cpfem3d_sum.peak_local_mises_mpa : 0.0; }
+MS_WASM_EXPORT double ms_cpfem3d_hetero_ratio() { return g_cpfem3d ? g_cpfem3d_sum.stress_heterogeneity_ratio : 1.0; }
+MS_WASM_EXPORT double ms_cpfem3d_taylor_m() { return g_cpfem3d ? g_cpfem3d_sum.effective_taylor_factor : 3.06; }
+MS_WASM_EXPORT double ms_cpfem3d_fft_res() { return g_cpfem3d ? g_cpfem3d_sum.fft_equilibrium_residual : 0.0; }
+
+MS_WASM_EXPORT int ms_cpfem3d_copy_voxels(float* out_buf, int max_voxels) {
+  if (!g_cpfem3d || out_buf == nullptr || max_voxels <= 0) return 0;
+  return static_cast<int>(g_cpfem3d->packVoxelsForRender(out_buf, static_cast<std::size_t>(max_voxels)));
+}
+
+MS_WASM_EXPORT double ms_multiphysics_eval_error(
+    const char* material_id,
+    double em_power_w,
+    double mech_load_mpa) {
+  const auto* mat = ms::findSeedMaterial((material_id != nullptr) ? material_id : "steel_4340_drivetrain");
+  if (!mat) mat = ms::findSeedMaterial("steel_4340_drivetrain");
+  if (!mat) return -1.0;
+  ms::UnifiedMultiphysicsConfig cfg;
+  cfg.em_power_w = std::clamp(em_power_w, 50.0, 12000.0);
+  cfg.mechanical_load_mpa = std::clamp(mech_load_mpa, 10.0, 1200.0);
+  g_mp_err_report = ms::evaluateMultiphysicsErrorBounds(*mat, cfg);
+  return g_mp_err_report.max_combined_error_pct;
+}
+
+MS_WASM_EXPORT double ms_multiphysics_rt_temp_k() { return g_mp_err_report.realtime_state.peak_temp_k; }
+MS_WASM_EXPORT double ms_multiphysics_hp_temp_k() { return g_mp_err_report.precision_state.peak_temp_k; }
+MS_WASM_EXPORT double ms_multiphysics_rich_temp_k() { return g_mp_err_report.richardson_extrapolated_temp_k; }
+MS_WASM_EXPORT double ms_multiphysics_hp_mises_mpa() { return g_mp_err_report.precision_state.max_von_mises_mpa; }
+MS_WASM_EXPORT double ms_multiphysics_hp_damage() { return g_mp_err_report.precision_state.max_damage; }
 
 }  // extern "C"

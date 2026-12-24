@@ -18,6 +18,7 @@
   "showcase.milling_em_multiscale": "Metal Milling, EM FDTD & Atomic/DFT",
   "showcase.fem3d_mpm3d": "3D Implicit FEM (STL/OBJ) & 3D MPM",
   "showcase.blast_em3d": "Blast Euler FSI & 3D Maxwell/PIC",
+  "showcase.atom_cpfem_gpu": "Atoms EAM/Tersoff, 3D CPFEM & WebGPU",
   "showcase.quantum": "Multiscale Atomistic & Quantum Bridge",
   "ui.safety_factor": "Safety Factor",
   "ui.crack_risk": "Crack Initiation Risk",
@@ -122,5 +123,13 @@
   "ui.status_fsi_breach": "TWO-WAY FSI PANEL BREACHED — SHOCK INSIDE",
   "ui.status_blast_wave": "SUPERSONIC MUSCL-HLLC SHOCK WAVE PROPAGATING",
   "ui.status_em_melting": "3D EDDY-CURRENT INDUCTION MELTING ACTIVE",
-  "ui.status_em3d_active": "3D YEE MAXWELL FDTD / LORENTZ / PIC ACTIVE"
+  "ui.status_em3d_active": "3D YEE MAXWELL FDTD / LORENTZ / PIC ACTIVE",
+  "ui.s3_submode": "Multiscale / Compute Module",
+  "ui.s3_pot": "Interatomic Potential / Alloy",
+  "ui.s3_p1": "NVT Temp (K) / Strain (%) / EM Power (W)",
+  "ui.s3_p2": "Mech Load (MPa) / CPFEM Strain (%)",
+  "ui.s3_webgpu_btn": "Run WebGPU WGSL 65k Benchmark",
+  "ui.status_atom_md3d": "3D EAM / TERSOFF MD WITH NOSE-HOOVER NVT ACTIVE",
+  "ui.status_cpfem3d": "3D SPECTRAL FFT-CPFEM POLYCRYSTAL HOMOGENIZED",
+  "ui.status_mp_verified": "4-WAY MULTIPHYSICS RT<->HP ERROR BOUNDS VERIFIED"
 }

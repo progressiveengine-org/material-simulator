@@ -39,6 +39,7 @@
     <button class="tab" data-tab="milling_em" data-i18n="showcase.milling_em_multiscale">Metal Milling, EM FDTD &amp; Atomic/DFT</button>
     <button class="tab" data-tab="fem3d_mpm3d" data-i18n="showcase.fem3d_mpm3d">3D Implicit FEM (STL/OBJ) &amp; 3D MPM</button>
     <button class="tab" data-tab="blast_em3d" data-i18n="showcase.blast_em3d">Blast Euler FSI &amp; 3D Maxwell/PIC</button>
+    <button class="tab" data-tab="atom_cpfem_gpu" data-i18n="showcase.atom_cpfem_gpu">Atoms EAM/Tersoff, 3D CPFEM &amp; WebGPU</button>
   </nav>
 
   <main class="workspace">
@@ -428,6 +429,38 @@
         </label>
       </div>
 
+      <!-- Mega-Sprint 3: 3D EAM/Tersoff Atomistics, 3D Spectral FFT-CPFEM, Unified Multiphysics & WebGPU Compute -->
+      <div id="panel-atom-cpfem-gpu" class="control-panel hidden">
+        <label class="field">
+          <span data-i18n="ui.s3_submode">Multiscale / Compute Module</span>
+          <select id="inp-s3-mode">
+            <option value="atom_md3d">3D Atomistics: Finnis-Sinclair EAM / Tersoff MD (Nose-Hoover)</option>
+            <option value="fft_cpfem3d">3D Spectral FFT-CPFEM Polycrystal (Voronoi RVE -> MaterialSpec)</option>
+            <option value="multiphysics_webgpu">Unified 4-Way Multiphysics Error Bounds &amp; WebGPU WGSL Compute</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.s3_pot">Interatomic Potential / Alloy</span>
+          <select id="inp-s3-pot">
+            <option value="eam_fe">BCC Alpha-Iron (Finnis-Sinclair EAM)</option>
+            <option value="eam_al">FCC Aluminum (Finnis-Sinclair EAM)</option>
+            <option value="eam_cu">FCC Copper (Finnis-Sinclair EAM)</option>
+            <option value="tersoff_sic">3C-SiC Ceramic (Tersoff 3-Body Bond-Order)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.s3_p1">NVT Temp (K) / Strain (%) / EM Power (W)</span>: <strong id="val-s3-p1">300</strong></span>
+          <input id="inp-s3-p1" type="range" min="100" max="1500" step="25" value="300" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.s3_p2">Mech Load (MPa) / CPFEM Strain (%)</span>: <strong id="val-s3-p2">380</strong></span>
+          <input id="inp-s3-p2" type="range" min="50" max="900" step="20" value="380" />
+        </label>
+        <div class="action-row">
+          <button id="btn-webgpu-bench" class="primary" data-i18n="ui.s3_webgpu_btn">Run WebGPU WGSL 65k Benchmark</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -510,6 +543,7 @@
     </div>
   </section>
 
+  <script src="webgpu_mpm_compute.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

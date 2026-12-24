@@ -16,6 +16,7 @@
 #include "materials/constitutive_models.h"
 #include "materials/material_spec.h"
 #include "physics/architecture_3d_solver.h"
+#include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/ballistics_armor_solver.h"
 #include "physics/blast_euler_fsi_solver.h"
 #include "physics/civil_asphalt_blast_solver.h"
@@ -54,7 +55,7 @@ struct Pe3DViewportApp {
   bool ready = false;
   int width = 900;
   int height = 560;
-  int active_scene = 0;  // 0..15 + 16=blast_euler_fsi, 17=maxwell_3d_pic_induction
+  int active_scene = 0;  // 0..17 + 18=atomistic_md3d, 19=fft_cpfem3d
   double anim_time = 0.0;
   OrbitCamState orbit{};
   std::string gpu_renderer = "WebGL2";
@@ -175,6 +176,19 @@ struct Pe3DViewportApp {
   double maxwell_bz_mt = 45.0;
   std::unique_ptr<ms::Maxwell3DPicInductionSolver> maxwell_sim;
   ms::Maxwell3DPeScene maxwell_pe{};
+
+  // 18. 3D Atomistics (Finnis-Sinclair EAM Metals + Tersoff Covalent SiC + Nose-Hoover)
+  std::string atom_pot = "eam_fe";
+  double atom_temp_k = 300.0;
+  bool atom_notched = true;
+  std::unique_ptr<ms::AtomisticMd3DSolver> atom_sim;
+  ms::AtomisticMd3DPeScene atom_pe{};
+
+  // 19. 3D Spectral FFT-CPFEM Polycrystal Voronoi RVE
+  std::string cpfem_pot = "eam_fe";
+  double cpfem_strain = 0.04;
+  std::unique_ptr<ms::FftCpfemPolycrystal3DSolver> cpfem_sim;
+  ms::FftCpfem3DPeScene cpfem_pe{};
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -390,6 +404,34 @@ struct Pe3DViewportApp {
     maxwell_pe = ms::buildMaxwell3DPEScene(*maxwell_sim);
   }
 
+  void rebuildAtomMd3D() {
+    ms::AtomisticMd3DConfig cfg;
+    cfg.potential = ms::parseAtomisticPotential(atom_pot);
+    cfg.target_temp_k = std::clamp(atom_temp_k, 50.0, 1800.0);
+    cfg.pre_notched = atom_notched;
+    atom_sim = std::make_unique<ms::AtomisticMd3DSolver>(cfg);
+    atom_sim->step(6, 0.0);
+    atom_pe = ms::buildAtomisticMd3DPEScene(*atom_sim);
+  }
+
+  void rebuildFftCpfem3D() {
+    const auto pot = ms::parseAtomisticPotential(cpfem_pot);
+    ms::FftCpfem3DConfig cfg;
+    cfg.grid_n = 8;
+    cfg.grain_count = 12;
+    cfg.applied_strain_xx = std::clamp(cpfem_strain, 0.005, 0.12);
+    if (pot == ms::AtomisticPotentialKind::EamFinnisSinclairAl) {
+      cfg.c11_gpa = 107.3; cfg.c12_gpa = 60.8; cfg.c44_gpa = 28.3; cfg.crss_tau0_mpa = 108.0;
+    } else if (pot == ms::AtomisticPotentialKind::EamFinnisSinclairCu) {
+      cfg.c11_gpa = 168.4; cfg.c12_gpa = 121.4; cfg.c44_gpa = 75.4; cfg.crss_tau0_mpa = 78.0;
+    } else if (pot == ms::AtomisticPotentialKind::TersoffCovalentSiC) {
+      cfg.c11_gpa = 390.0; cfg.c12_gpa = 142.0; cfg.c44_gpa = 256.0; cfg.crss_tau0_mpa = 1250.0;
+    }
+    cpfem_sim = std::make_unique<ms::FftCpfemPolycrystal3DSolver>(cfg);
+    (void)cpfem_sim->solveHomogenization();
+    cpfem_pe = ms::buildFftCpfem3DPEScene(*cpfem_sim);
+  }
+
   void rebuildAllScenes() {
     rebuildMasonry();
     rebuildBallistics();
@@ -414,6 +456,8 @@ struct Pe3DViewportApp {
     rebuildMpm3D();
     rebuildBlastFsi();
     rebuildMaxwell3D();
+    rebuildAtomMd3D();
+    rebuildFftCpfem3D();
   }
 
   void rebuildMpmTaylor() {
@@ -670,7 +714,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 17:  // Full 3D Yee Maxwell FDTD + Induction Melting / Railgun / 3D PIC
-      default:
         if (maxwell_sim && maxwell_pe.scene) {
           if (!paused) {
             maxwell_sim->step(4, 0.08);
@@ -682,6 +725,29 @@ struct Pe3DViewportApp {
           ty = 0.5 * static_cast<double>(maxwell_sim->ny()) * maxwell_sim->dx();
           tz = 0.5 * static_cast<double>(maxwell_sim->nz()) * maxwell_sim->dx();
           dist = 0.28;
+        }
+        break;
+      case 18:  // 3D Atomistics (EAM Metals / Tersoff Covalent SiC + Nose-Hoover)
+        if (atom_sim && atom_pe.scene) {
+          if (!paused) {
+            if (atom_sim->lastSummary().applied_strain_xx > 0.22) rebuildAtomMd3D();
+            atom_sim->step(3, 0.003);
+            ms::syncAtomisticMd3DPEScene(atom_pe, *atom_sim);
+          }
+          sc = atom_pe.scene.get();
+          cam = atom_pe.camera.get();
+          tx = 0.05 * atom_sim->boxLxA();
+          ty = 0.05 * atom_sim->boxLyA();
+          tz = 0.05 * atom_sim->boxLzA();
+          dist = std::max(2.2, atom_sim->boxLxA() * 0.22);
+        }
+        break;
+      case 19:  // 3D Spectral FFT-CPFEM Polycrystal Voronoi RVE
+      default:
+        if (cpfem_sim && cpfem_pe.scene) {
+          sc = cpfem_pe.scene.get();
+          cam = cpfem_pe.camera.get();
+          tx = 0.0; ty = 0.0; tz = 0.0; dist = 0.30;
         }
         break;
     }
@@ -850,6 +916,25 @@ struct Pe3DViewportApp {
       rebuildMaxwell3D();
       last_inspect_info = "3D Yee Maxwell FDTD + Induction / Railgun / PIC restarted";
       return 1;
+    } else if (active_scene == 18 && atom_sim) {
+      rebuildAtomMd3D();
+      last_inspect_info = "3D EAM/Tersoff Atomistic MD tensile stretch restarted";
+      return 1;
+    } else if (active_scene == 19 && cpfem_pe.grain_group && cpfem_pe.camera) {
+      fs::Raycaster ray;
+      ray.setFromCamera(fs::Vector2(ndc_x, ndc_y), *cpfem_pe.camera);
+      const auto hits = ray.intersectObjects(cpfem_pe.grain_group->children, false);
+      if (!hits.empty() && hits.front().object) {
+        const auto* obj = hits.front().object;
+        std::snprintf(
+            buf, sizeof(buf),
+            "Polycrystal Grain #%.0f | Local Mises: %.1f MPa | Macro Yield: %.1f MPa",
+            obj->userData.count("grain_id") ? obj->userData.at("grain_id") : 0.0,
+            obj->userData.count("von_mises_mpa") ? obj->userData.at("von_mises_mpa") : 0.0,
+            obj->userData.count("macro_yield_mpa") ? obj->userData.at("macro_yield_mpa") : 0.0);
+        last_inspect_info = buf;
+        return 1;
+      }
     } else if (active_scene == 13 && cnc3d_sim) {
       cnc3d_sim->reset();
       last_inspect_info = "5-Axis CNC / Laser carving toolpath restarted";
@@ -902,7 +987,20 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  g_app.active_scene = std::clamp(scene_index, 0, 17);
+  g_app.active_scene = std::clamp(scene_index, 0, 19);
+}
+
+PE3D_EXPORT void pe3d_set_atom_md3d_params(const char* potential_id, double temp_k, int pre_notched) {
+  if (potential_id != nullptr) g_app.atom_pot = potential_id;
+  g_app.atom_temp_k = std::clamp(temp_k, 50.0, 1800.0);
+  g_app.atom_notched = (pre_notched != 0);
+  if (g_app.ready) g_app.rebuildAtomMd3D();
+}
+
+PE3D_EXPORT void pe3d_set_cpfem3d_params(const char* potential_id, double strain_xx) {
+  if (potential_id != nullptr) g_app.cpfem_pot = potential_id;
+  g_app.cpfem_strain = std::clamp(strain_xx, 0.005, 0.12);
+  if (g_app.ready) g_app.rebuildFftCpfem3D();
 }
 
 PE3D_EXPORT void pe3d_set_blast_fsi_params(const char* preset_id, double tnt_kg, double wall_strength) {

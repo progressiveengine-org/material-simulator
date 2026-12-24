@@ -52,6 +52,7 @@ jobs:
         run: |
           node --check web/app.js
           node --check web/hp_worker.js
+          node --check web/webgpu_mpm_compute.js
           python3 - <<'PY'
           import json, re
           html = open("web/index.html", encoding="utf-8").read()
@@ -86,6 +87,7 @@ jobs:
             src/materials/constitutive_models.cpp \
             src/materials/material_registry.cpp \
             src/physics/architecture_3d_solver.cpp \
+            src/physics/atomistic_eam_tersoff_cpfem_solver.cpp \
             src/physics/bending_crack_forecast.cpp \
             src/physics/blast_euler_fsi_solver.cpp \
             src/physics/civil_asphalt_blast_solver.cpp \
@@ -106,6 +108,7 @@ jobs:
             src/physics/mpm_and_3d_plasticity_solver.cpp \
             src/physics/mpm_ballistics_impact_solver.cpp \
             src/physics/mpm_metal_cutting_solver.cpp \
+            src/physics/unified_multiphysics_kernel.cpp \
             src/wasm/ms_wasm_api.cpp \
             -sMODULARIZE=1 \
             -sEXPORT_NAME=createMaterialSimWasm \
@@ -194,7 +197,17 @@ jobs:
             mod.ccall("ms_maxwell3d_init", "number", ["string", "number", "number", "number"], ["railgun", 450.0, 35.0, 45.0]);
             for (let k = 0; k < 20; k++) mod.ccall("ms_maxwell3d_step", "number", ["number", "number"], [4, 0.05]);
             const railV = mod.ccall("ms_maxwell3d_armature_v", "number", [], []);
-            console.log({ beta, pen, sfWood, rubStress, femTip, laserT, tetT, mpmEp, rcSf, rutHot, jwlGpa, blastKpa, millFc, millT, sbDeg, shieldDb, jaLoss, debyeCu, cutCount, cutFc, cutT, cutCopied, millCount, millCutFc, millAngle, millRadMm, millChipV, balCount, balVx, balGpa, balFlags, balCopied, glassCount, glassShat, archN, archDet, cncGrid, cncVol, cncT, crtPure, crtMag, fem3dN, fem3dD, fem3dCracked, objElems, mpm3dN, mpm3dGpa, mpm3dDmg, blastCells, blastRefKpa, blastBreached, emCells, indT, indMolten, railV });
+            const mdAtoms = mod.ccall("ms_atom_md3d_init", "number", ["string", "number", "number"], ["eam_fe", 300.0, 0]);
+            for (let k = 0; k < 10; k++) mod.ccall("ms_atom_md3d_step", "number", ["number", "number"], [4, 0.012]);
+            const mdPeakGpa = mod.ccall("ms_atom_md3d_peak_gpa", "number", [], []);
+            const sicAtoms = mod.ccall("ms_atom_md3d_init", "number", ["string", "number", "number"], ["tersoff_sic", 300.0, 0]);
+            for (let k = 0; k < 8; k++) mod.ccall("ms_atom_md3d_step", "number", ["number", "number"], [4, 0.012]);
+            const sicPeakGpa = mod.ccall("ms_atom_md3d_peak_gpa", "number", [], []);
+            const cpfemSy = mod.ccall("ms_cpfem3d_solve", "number", ["string", "number"], ["eam_fe", 0.04]);
+            const cpfemHet = mod.ccall("ms_cpfem3d_hetero_ratio", "number", [], []);
+            const mpErr = mod.ccall("ms_multiphysics_eval_error", "number", ["string", "number", "number"], ["steel_4340_drivetrain", 2400.0, 380.0]);
+            const mpRichT = mod.ccall("ms_multiphysics_rich_temp_k", "number", [], []);
+            console.log({ beta, pen, sfWood, rubStress, femTip, laserT, tetT, mpmEp, rcSf, rutHot, jwlGpa, blastKpa, millFc, millT, sbDeg, shieldDb, jaLoss, debyeCu, cutCount, cutFc, cutT, cutCopied, millCount, millCutFc, millAngle, millRadMm, millChipV, balCount, balVx, balGpa, balFlags, balCopied, glassCount, glassShat, archN, archDet, cncGrid, cncVol, cncT, crtPure, crtMag, fem3dN, fem3dD, fem3dCracked, objElems, mpm3dN, mpm3dGpa, mpm3dDmg, blastCells, blastRefKpa, blastBreached, emCells, indT, indMolten, railV, mdAtoms, mdPeakGpa, sicAtoms, sicPeakGpa, cpfemSy, cpfemHet, mpErr, mpRichT });
             if (!(beta > 0.295 && beta < 0.310)) throw new Error("Bad CRT beta: " + beta);
             if (!(pen > 500 && pen < 900)) throw new Error("Bad APFSDS pen: " + pen);
             if (!(sfWood > 2.0 && sfWood < 10.0)) throw new Error("Bad timber SF: " + sfWood);
@@ -228,7 +241,11 @@ jobs:
             if (!(blastCells >= 1000 && blastRefKpa > 120.0 && blastBreached >= 1)) throw new Error("Bad Blast Euler FSI: " + blastRefKpa + " / " + blastBreached);
             if (!(emCells >= 1000 && indT >= 1790.0 && indMolten >= 1)) throw new Error("Bad 3D Maxwell Induction melting: " + indT + " / " + indMolten);
             if (!(railV > 200.0)) throw new Error("Bad 3D Railgun Lorentz velocity: " + railV);
-            console.log("WASM smoke verification PASSED (35/35 C++26 physics bridges active)");
+            if (!(mdAtoms >= 50 && mdPeakGpa > 1.0)) throw new Error("Bad EAM Fe 3D MD: " + mdAtoms + " / " + mdPeakGpa);
+            if (!(sicAtoms >= 60 && sicPeakGpa > 1.0)) throw new Error("Bad Tersoff SiC 3D MD: " + sicAtoms + " / " + sicPeakGpa);
+            if (!(cpfemSy > 150.0 && cpfemHet > 1.01)) throw new Error("Bad 3D FFT-CPFEM: " + cpfemSy + " / " + cpfemHet);
+            if (!(mpErr >= 0.0 && mpErr < 25.0 && mpRichT > 315.0)) throw new Error("Bad Unified Multiphysics error estimator: " + mpErr + " / " + mpRichT);
+            console.log("WASM smoke verification PASSED (40/40 C++26 physics bridges active)");
           })();
           JS
 

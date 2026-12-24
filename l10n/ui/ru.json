@@ -18,6 +18,7 @@
   "showcase.milling_em_multiscale": "Фрезеровка металла, FDTD и атомистика/DFT",
   "showcase.fem3d_mpm3d": "3D Неявный МКЭ (STL/OBJ) и 3D MPM",
   "showcase.blast_em3d": "Газодинамика взрыва FSI и 3D Максвелл/PIC",
+  "showcase.atom_cpfem_gpu": "Атомистика EAM/Tersoff, 3D CPFEM и WebGPU",
   "showcase.quantum": "Многомасштабный атомистический и квантовый мост",
   "ui.safety_factor": "Запас прочности",
   "ui.crack_risk": "Риск трещинообразования",
@@ -122,5 +123,13 @@
   "ui.status_fsi_breach": "ПРОЛОМ СТЕНЫ (2-WAY FSI) — УДАРНАЯ ВОЛНА ВНУТРИ",
   "ui.status_blast_wave": "СВЕРХЗВУКОВАЯ УДАРНАЯ ВОЛНА MUSCL-HLLC",
   "ui.status_em_melting": "3D ИНДУКЦИОННОЕ ПЛАВЛЕНИЕ ВИХРЕВЫМИ ТОКАМИ",
-  "ui.status_em3d_active": "3D МАКСВЕЛЛ YEE FDTD / ЛОРЕНЦ / PIC АКТИВНЫ"
+  "ui.status_em3d_active": "3D МАКСВЕЛЛ YEE FDTD / ЛОРЕНЦ / PIC АКТИВНЫ",
+  "ui.s3_submode": "Многомасштабный / GPU-модуль",
+  "ui.s3_pot": "Межатомный потенциал / кристалл",
+  "ui.s3_p1": "Термостат NVT (К) / Мощность ЭМ (Вт)",
+  "ui.s3_p2": "Мех. нагрузка (МПа) / Деформация CPFEM",
+  "ui.s3_webgpu_btn": "Тест WebGPU WGSL (65 536 частиц)",
+  "ui.status_atom_md3d": "3D МОЛЕКУЛЯРНАЯ ДИНАМИКА EAM/TERSOFF + НОЗЕ–ГУВЕР",
+  "ui.status_cpfem3d": "3D СПЕКТРАЛЬНЫЙ FFT-CPFEM ПОЛИКРИСТАЛЛ ГОМОГЕНИЗИРОВАН",
+  "ui.status_mp_verified": "4-ПОЛЬНАЯ МУЛЬТИФИЗИКА: ОЦЕНКА ОШИБКИ RT<->HP ВЫПОЛНЕНА"
 }

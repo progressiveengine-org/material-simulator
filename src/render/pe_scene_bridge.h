@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "physics/architecture_3d_solver.h"
+#include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/ballistics_armor_solver.h"
 #include "physics/blast_euler_fsi_solver.h"
 #include "physics/civil_asphalt_blast_solver.h"
@@ -336,6 +337,27 @@ struct Maxwell3DPeScene {
 
 [[nodiscard]] Maxwell3DPeScene buildMaxwell3DPEScene(const Maxwell3DPicInductionSolver& sim);
 void syncMaxwell3DPEScene(Maxwell3DPeScene& pe_scene, const Maxwell3DPicInductionSolver& sim);
+
+/// Live 3D Progressive Engine scene graph for 3D EAM/Tersoff Molecular Dynamics Lattice.
+struct AtomisticMd3DPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Points> atom_cloud;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] AtomisticMd3DPeScene buildAtomisticMd3DPEScene(const AtomisticMd3DSolver& sim);
+void syncAtomisticMd3DPEScene(AtomisticMd3DPeScene& pe_scene, const AtomisticMd3DSolver& sim);
+
+/// Live 3D Progressive Engine scene graph for 3D Spectral FFT-CPFEM Polycrystal RVE
+/// (Voronoi crystal grains colored by Mises stress concentration + 3D Raycaster grain inspection).
+struct FftCpfem3DPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Group> grain_group;
+  std::vector<std::shared_ptr<fs::Mesh>> voxel_meshes;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] FftCpfem3DPeScene buildFftCpfem3DPEScene(const FftCpfemPolycrystal3DSolver& sim);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

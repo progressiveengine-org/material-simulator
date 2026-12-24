@@ -39,7 +39,7 @@ jobs:
       - name: Compile C++26 Physics Core + Progressive Engine 3D WebGL2 (.wasm)
         run: |
           mkdir -p site/wasm site/l10n/ui site/data
-          cp web/index.html web/styles.css web/app.js web/hp_worker.js site/
+          cp web/index.html web/styles.css web/app.js web/hp_worker.js web/webgpu_mpm_compute.js site/
           cp web/data/materials_index.json site/data/
           cp l10n/ui/*.json site/l10n/ui/
           em++ -O2 -std=c++23 -Wall -Wextra -Wno-unused-parameter \
@@ -49,6 +49,7 @@ jobs:
             src/materials/constitutive_models.cpp \
             src/materials/material_registry.cpp \
             src/physics/architecture_3d_solver.cpp \
+            src/physics/atomistic_eam_tersoff_cpfem_solver.cpp \
             src/physics/bending_crack_forecast.cpp \
             src/physics/blast_euler_fsi_solver.cpp \
             src/physics/civil_asphalt_blast_solver.cpp \
@@ -69,6 +70,7 @@ jobs:
             src/physics/mpm_and_3d_plasticity_solver.cpp \
             src/physics/mpm_ballistics_impact_solver.cpp \
             src/physics/mpm_metal_cutting_solver.cpp \
+            src/physics/unified_multiphysics_kernel.cpp \
             src/wasm/ms_wasm_api.cpp \
             -sMODULARIZE=1 \
             -sEXPORT_NAME=createMaterialSimWasm \

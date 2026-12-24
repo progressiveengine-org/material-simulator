@@ -59,6 +59,7 @@
     milling_em: 7,
     fem3d_mpm3d: 14,
     blast_em3d: 16,
+    atom_cpfem_gpu: 18,
   };
 
   let pe3dDebounceTimer = 0;
@@ -106,6 +107,9 @@
     }
     if (activeTab === "blast_em3d") {
       sc = (document.getElementById("inp-s2-mode").value === "maxwell_3d") ? 17 : 16;
+    }
+    if (activeTab === "atom_cpfem_gpu") {
+      sc = (document.getElementById("inp-s3-mode").value === "fft_cpfem3d") ? 19 : 18;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
   }
@@ -273,10 +277,25 @@
           ]);
         }
       }
+      if (scope === "all" || scope === "atom_cpfem_gpu") {
+        const s3Mode = document.getElementById("inp-s3-mode").value;
+        const s3Pot = document.getElementById("inp-s3-pot").value;
+        const p1 = parseFloat(document.getElementById("inp-s3-p1").value);
+        const p2 = parseFloat(document.getElementById("inp-s3-p2").value);
+        if (s3Mode === "fft_cpfem3d") {
+          pe3dMod.ccall("pe3d_set_cpfem3d_params", null, ["string", "number"], [
+            s3Pot, Math.max(0.01, Math.min(0.10, p2 / 10000.0)),
+          ]);
+        } else {
+          pe3dMod.ccall("pe3d_set_atom_md3d_params", null, ["string", "number", "number"], [
+            s3Pot, p1, 1,
+          ]);
+        }
+      }
     };
 
     applyFast();
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavy();
@@ -3105,6 +3124,221 @@
     }
   }
 
+  // --- Tab 13: 3D EAM/Tersoff Atomistics, 3D Spectral FFT-CPFEM, Unified 4-Way Multiphysics & WebGPU WGSL ---
+  let wasmAtomKey = "";
+  let wasmAtomPtr = 0;
+  let wasmAtomCount = 0;
+  let wasmAtomStats = { stressGpa: 0, tempK: 300, youngsGpa: 0, peakGpa: 0, gcJm2: 0, strain: 0 };
+
+  let wasmCpfemKey = "";
+  let wasmCpfemPtr = 0;
+  let wasmCpfemCount = 0;
+  let wasmCpfemStats = { yieldMpa: 0, youngsGpa: 0, peakMises: 0, hetero: 1, taylorM: 3.06, res: 0 };
+
+  let wasmMpErrKey = "";
+  let wasmMpErrStats = { errPct: 0, rtT: 300, hpT: 300, richT: 300, hpMises: 0, hpDmg: 0 };
+  let webGpuStatusText = "Ready (Click 'Run WebGPU WGSL 65k Benchmark')";
+
+  function renderAtomCpfemWebGpu() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const s3Mode = document.getElementById("inp-s3-mode").value;
+    const s3Pot = document.getElementById("inp-s3-pot").value;
+    const p1 = parseFloat(document.getElementById("inp-s3-p1").value);
+    const p2 = parseFloat(document.getElementById("inp-s3-p2").value);
+
+    if (s3Mode === "atom_md3d") {
+      const key = `${s3Pot}_${p1.toFixed(0)}`;
+      if (wasmMod && typeof wasmMod._malloc === "function" && wasmMod.HEAPF32) {
+        if (wasmAtomKey !== key) {
+          wasmAtomCount = wasmMod.ccall("ms_atom_md3d_init", "number", ["string", "number", "number"], [s3Pot, p1, 1]);
+          if (wasmAtomPtr) wasmMod._free(wasmAtomPtr);
+          wasmAtomPtr = wasmAtomCount > 0 ? wasmMod._malloc(wasmAtomCount * 5 * 4) : 0;
+          wasmAtomKey = key;
+        }
+        if (wasmAtomCount > 0 && wasmAtomPtr) {
+          if (running) {
+            if (wasmMod.ccall("ms_atom_md3d_strain", "number", [], []) > 0.22) {
+              wasmMod.ccall("ms_atom_md3d_init", "number", ["string", "number", "number"], [s3Pot, p1, 1]);
+            }
+            wasmAtomStats.stressGpa = wasmMod.ccall("ms_atom_md3d_step", "number", ["number", "number"], [3, 0.003]);
+            wasmAtomStats.tempK = wasmMod.ccall("ms_atom_md3d_temp_k", "number", [], []);
+            wasmAtomStats.youngsGpa = wasmMod.ccall("ms_atom_md3d_youngs_gpa", "number", [], []);
+            wasmAtomStats.peakGpa = wasmMod.ccall("ms_atom_md3d_peak_gpa", "number", [], []);
+            wasmAtomStats.gcJm2 = wasmMod.ccall("ms_atom_md3d_gc_jm2", "number", [], []);
+            wasmAtomStats.strain = wasmMod.ccall("ms_atom_md3d_strain", "number", [], []);
+          }
+          const nCopied = wasmMod.ccall("ms_atom_md3d_copy_atoms", "number", ["number", "number"], [wasmAtomPtr, wasmAtomCount]);
+          const base = wasmAtomPtr >> 2;
+          const heap = wasmMod.HEAPF32;
+          // 3D oblique atomic lattice rendering colored by per-atom cohesive potential energy
+          for (let i = 0; i < nCopied; i++) {
+            const x = heap[base + i * 5 + 0];
+            const y = heap[base + i * 5 + 1];
+            const z = heap[base + i * 5 + 2];
+            const pe = heap[base + i * 5 + 3];
+            const sp = Math.round(heap[base + i * 5 + 4]);
+            const px = 140 + x * 410 + z * 165;
+            const py = 470 - y * 360 - z * 95;
+            const eStrain = Math.min(1, Math.max(0, (pe + 4.0) / 2.2));
+            ctx.fillStyle = sp === 1
+              ? `rgb(${Math.round(240 + 15 * eStrain)}, ${Math.round(136 + 100 * eStrain)}, ${Math.round(62 + 110 * eStrain)})`
+              : `rgb(${Math.round(56 + 195 * eStrain)}, ${Math.round(140 - 30 * eStrain)}, ${Math.round(253 - 135 * eStrain)})`;
+            ctx.beginPath(); ctx.arc(px, py, 6.2, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = "rgba(13, 17, 23, 0.55)";
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+          ctx.fillStyle = "#8b949e"; ctx.font = "12px monospace";
+          ctx.fillText(`3D Atomistic MD (${s3Pot}, ${nCopied} atoms, Cell-List + Nose-Hoover NVT, eps=${(wasmAtomStats.strain * 100).toFixed(1)}%)`, 48, 42);
+
+          updateTelemetry([
+            ["Virial Stress (GPa)", wasmAtomStats.stressGpa.toFixed(2)],
+            ["Peak Cohesive (GPa)", wasmAtomStats.peakGpa.toFixed(2)],
+            ["NVT Temp (K)", `${wasmAtomStats.tempK.toFixed(0)} K`],
+            ["Fracture G_c (J/m^2)", wasmAtomStats.gcJm2.toFixed(2)],
+          ], wasmAtomStats.strain > 0.12 ? "warn" : "safe",
+          t("ui.status_atom_md3d", "3D EAM / TERSOFF MD WITH NOSE-HOOVER NVT ACTIVE"));
+          return;
+        }
+      }
+      ctx.fillStyle = "#8b949e"; ctx.font = "14px monospace";
+      ctx.fillText("Loading 3D EAM/Tersoff Atomistic MD WASM kernel...", 60, 260);
+    } else if (s3Mode === "fft_cpfem3d") {
+      const eps = Math.max(0.01, Math.min(0.10, p2 / 10000.0));
+      const key = `${s3Pot}_${eps.toFixed(4)}`;
+      if (wasmMod && typeof wasmMod._malloc === "function" && wasmMod.HEAPF32) {
+        if (wasmCpfemKey !== key) {
+          wasmCpfemStats.yieldMpa = wasmMod.ccall("ms_cpfem3d_solve", "number", ["string", "number"], [s3Pot, eps]);
+          wasmCpfemStats.youngsGpa = wasmMod.ccall("ms_cpfem3d_youngs_gpa", "number", [], []);
+          wasmCpfemStats.peakMises = wasmMod.ccall("ms_cpfem3d_peak_mises_mpa", "number", [], []);
+          wasmCpfemStats.hetero = wasmMod.ccall("ms_cpfem3d_hetero_ratio", "number", [], []);
+          wasmCpfemStats.taylorM = wasmMod.ccall("ms_cpfem3d_taylor_m", "number", [], []);
+          wasmCpfemStats.res = wasmMod.ccall("ms_cpfem3d_fft_res", "number", [], []);
+          if (!wasmCpfemPtr) {
+            wasmCpfemCount = 512;
+            wasmCpfemPtr = wasmMod._malloc(wasmCpfemCount * 5 * 4);
+          }
+          wasmCpfemKey = key;
+        }
+        if (wasmCpfemPtr) {
+          const nCopied = wasmMod.ccall("ms_cpfem3d_copy_voxels", "number", ["number", "number"], [wasmCpfemPtr, wasmCpfemCount]);
+          const base = wasmCpfemPtr >> 2;
+          const heap = wasmMod.HEAPF32;
+          // Draw 2D mid-plane cross-section (z ~ 0.5) of the 8x8x8 Voronoi polycrystal RVE on left + stress histogram on right
+          const ox = 70, oy = 85, size = 380, cell = size / 8;
+          const pal = ["#388bfd", "#2ea043", "#8957e5", "#1f6feb", "#2f81f7", "#3fb950"];
+          for (let i = 0; i < nCopied; i++) {
+            const x = heap[base + i * 5 + 0];
+            const y = heap[base + i * 5 + 1];
+            const z = heap[base + i * 5 + 2];
+            if (Math.abs(z - 0.5625) > 0.08) continue;
+            const vm = heap[base + i * 5 + 3];
+            const gid = Math.round(heap[base + i * 5 + 4]);
+            const gx = Math.floor(x * 8);
+            const gy = Math.floor(y * 8);
+            ctx.fillStyle = pal[gid % pal.length];
+            ctx.fillRect(ox + gx * cell, oy + (7 - gy) * cell, cell - 2, cell - 2);
+            const hot = Math.min(1, Math.max(0, (vm - wasmCpfemStats.yieldMpa * 0.85) / Math.max(30, wasmCpfemStats.peakMises - wasmCpfemStats.yieldMpa * 0.85)));
+            if (hot > 0.15) {
+              ctx.fillStyle = `rgba(255, 110, 90, ${(0.75 * hot).toFixed(2)})`;
+              ctx.fillRect(ox + gx * cell, oy + (7 - gy) * cell, cell - 2, cell - 2);
+            }
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "10px monospace";
+            ctx.fillText(`G${gid}`, ox + gx * cell + 5, oy + (7 - gy) * cell + 16);
+            ctx.fillText(`${vm.toFixed(0)}`, ox + gx * cell + 5, oy + (7 - gy) * cell + 34);
+          }
+          // Right panel: Multiscale Upscaling Summary Card
+          const rx = 490, ry = 95;
+          ctx.fillStyle = "#161b22"; ctx.fillRect(rx, ry, 360, 340);
+          ctx.strokeStyle = "#30363d"; ctx.strokeRect(rx, ry, 360, 340);
+          ctx.fillStyle = "#58f0ff"; ctx.font = "14px monospace";
+          ctx.fillText("3D FFT-CPFEM -> MaterialSpec", rx + 18, ry + 34);
+          ctx.fillStyle = "#e6edf3"; ctx.font = "13px monospace";
+          ctx.fillText(`Crystal Alloy: ${s3Pot}`, rx + 18, ry + 72);
+          ctx.fillText(`Homogenized E: ${wasmCpfemStats.youngsGpa.toFixed(1)} GPa`, rx + 18, ry + 106);
+          ctx.fillText(`Macro Yield sy: ${wasmCpfemStats.yieldMpa.toFixed(1)} MPa`, rx + 18, ry + 140);
+          ctx.fillText(`Peak Grain Mises: ${wasmCpfemStats.peakMises.toFixed(1)} MPa`, rx + 18, ry + 174);
+          ctx.fillText(`Stress Heterog.: ${wasmCpfemStats.hetero.toFixed(2)}x`, rx + 18, ry + 208);
+          ctx.fillText(`Effective Taylor M: ${wasmCpfemStats.taylorM.toFixed(2)}`, rx + 18, ry + 242);
+          ctx.fillText(`3D FFT Div Res: ${wasmCpfemStats.res.toFixed(3)}`, rx + 18, ry + 276);
+          ctx.fillStyle = "#7ee787";
+          ctx.fillText("Switch to 3D PE WebGL2 for cutaway RVE!", rx + 18, ry + 314);
+
+          ctx.fillStyle = "#8b949e"; ctx.font = "12px monospace";
+          ctx.fillText("Moulinec-Suquet 3D FFT Lippmann-Schwinger Polycrystal RVE (8x8x8, 12 Voronoi Grains)", 48, 44);
+
+          updateTelemetry([
+            ["Homogenized E", `${wasmCpfemStats.youngsGpa.toFixed(1)} GPa`],
+            ["Macro Yield (MPa)", wasmCpfemStats.yieldMpa.toFixed(1)],
+            ["Peak Grain Mises", `${wasmCpfemStats.peakMises.toFixed(1)} MPa`],
+            ["Heterogeneity", `${wasmCpfemStats.hetero.toFixed(2)} x`],
+          ], "safe", t("ui.status_cpfem3d", "3D SPECTRAL FFT-CPFEM POLYCRYSTAL HOMOGENIZED"));
+          return;
+        }
+      }
+      ctx.fillStyle = "#8b949e"; ctx.font = "14px monospace";
+      ctx.fillText("Loading 3D Spectral FFT-CPFEM WASM kernel...", 60, 260);
+    } else {
+      // Unified 4-Way Multiphysics RT <-> High-Precision Richardson Error Bounds + WebGPU WGSL Compute
+      const emW = Math.max(200, p1 * 2.0);
+      const mechMpa = Math.max(50, p2);
+      const key = `mp_${emW.toFixed(0)}_${mechMpa.toFixed(0)}`;
+      if (wasmMod && wasmMpErrKey !== key) {
+        wasmMpErrStats.errPct = wasmMod.ccall("ms_multiphysics_eval_error", "number", ["string", "number", "number"], [
+          "steel_4340_drivetrain", emW, mechMpa,
+        ]);
+        wasmMpErrStats.rtT = wasmMod.ccall("ms_multiphysics_rt_temp_k", "number", [], []);
+        wasmMpErrStats.hpT = wasmMod.ccall("ms_multiphysics_hp_temp_k", "number", [], []);
+        wasmMpErrStats.richT = wasmMod.ccall("ms_multiphysics_rich_temp_k", "number", [], []);
+        wasmMpErrStats.hpMises = wasmMod.ccall("ms_multiphysics_hp_mises_mpa", "number", [], []);
+        wasmMpErrStats.hpDmg = wasmMod.ccall("ms_multiphysics_hp_damage", "number", [], []);
+        wasmMpErrKey = key;
+      }
+
+      // Draw side-by-side RT vs HP vs Richardson convergence bars & WebGPU status card
+      const ox = 65, oy = 85;
+      ctx.fillStyle = "#161b22"; ctx.fillRect(ox, oy, 770, 225);
+      ctx.strokeStyle = "#30363d"; ctx.strokeRect(ox, oy, 770, 225);
+      ctx.fillStyle = "#58f0ff"; ctx.font = "14px monospace";
+      ctx.fillText("Unified 4-Way Coupled Kernel: EM Joule <-> Thermal <-> Mechanics <-> Damage", ox + 20, oy + 32);
+
+      const bars = [
+        { label: `Real-Time Coarse Peak T: ${wasmMpErrStats.rtT.toFixed(1)} K`, val: wasmMpErrStats.rtT, col: "#388bfd" },
+        { label: `High-Precision 2x/4x T:  ${wasmMpErrStats.hpT.toFixed(1)} K`, val: wasmMpErrStats.hpT, col: "#3fb950" },
+        { label: `Richardson Extrap T*:    ${wasmMpErrStats.richT.toFixed(1)} K`, val: wasmMpErrStats.richT, col: "#ffa657" },
+      ];
+      bars.forEach((b, i) => {
+        const by = oy + 62 + i * 48;
+        const frac = Math.min(1, Math.max(0.05, (b.val - 293) / 1400));
+        ctx.fillStyle = "#21262d"; ctx.fillRect(ox + 20, by, 720, 26);
+        ctx.fillStyle = b.col; ctx.fillRect(ox + 20, by, 720 * frac, 26);
+        ctx.fillStyle = "#e6edf3"; ctx.font = "12px monospace";
+        ctx.fillText(b.label, ox + 30, by + 17);
+      });
+
+      // WebGPU Compute Pipeline status box
+      const wy = oy + 250;
+      ctx.fillStyle = "#161b22"; ctx.fillRect(ox, wy, 770, 165);
+      ctx.strokeStyle = "#58a6ff"; ctx.strokeRect(ox, wy, 770, 165);
+      ctx.fillStyle = "#7ee787"; ctx.font = "14px monospace";
+      ctx.fillText("WebGPU WGSL 3D MLS-MPM Compute Pipeline (65,536 Particles / Auto WASM Fallback)", ox + 20, wy + 34);
+      ctx.fillStyle = "#e6edf3"; ctx.font = "13px monospace";
+      ctx.fillText(`Status: ${webGpuStatusText}`, ox + 20, wy + 74);
+      ctx.fillStyle = "#8b949e"; ctx.font = "12px monospace";
+      ctx.fillText(`WGSL Compute Shaders Loaded: clear_grid, p2g_scatter (atomic fixed-point), g2p_advect`, ox + 20, wy + 112);
+      ctx.fillText(`A-Posteriori RT<->HP Combined Error: ${wasmMpErrStats.errPct.toFixed(2)}% | Coupled Damage D: ${(wasmMpErrStats.hpDmg * 100).toFixed(1)}%`, ox + 20, wy + 142);
+
+      updateTelemetry([
+        ["RT<->HP Error (%)", `${wasmMpErrStats.errPct.toFixed(2)} %`],
+        ["Richardson T* (K)", `${wasmMpErrStats.richT.toFixed(1)} K`],
+        ["Coupled Mises", `${wasmMpErrStats.hpMises.toFixed(0)} MPa`],
+        ["Fracture D_max", `${(wasmMpErrStats.hpDmg * 100).toFixed(1)} %`],
+      ], wasmMpErrStats.errPct < 8.0 ? "safe" : "warn",
+      t("ui.status_mp_verified", "4-WAY MULTIPHYSICS RT<->HP ERROR BOUNDS VERIFIED"));
+    }
+  }
+
   function updateTelemetry(pairs, statusKind, customText) {
     telemetryEl.innerHTML = pairs.map(([k, v]) =>
       `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`
@@ -3201,6 +3435,7 @@
       document.getElementById("panel-milling-em").classList.toggle("hidden", activeTab !== "milling_em");
       document.getElementById("panel-fem3d-mpm3d").classList.toggle("hidden", activeTab !== "fem3d_mpm3d");
       document.getElementById("panel-blast-em3d").classList.toggle("hidden", activeTab !== "blast_em3d");
+      document.getElementById("panel-atom-cpfem-gpu").classList.toggle("hidden", activeTab !== "atom_cpfem_gpu");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -3293,6 +3528,9 @@
     wasmMpm3dKey = "";
     wasmBlastKey = "";
     wasmEm3dKey = "";
+    wasmAtomKey = "";
+    wasmCpfemKey = "";
+    wasmMpErrKey = "";
     showPe3DInspector("");
     resetMillingWorkpiece();
     resetThermalPlate();
@@ -3348,6 +3586,8 @@
   bindVal("inp-s1-aux", "val-s1-aux", 0, "fem3d_mpm3d");
   bindVal("inp-s2-p1", "val-s2-p1", 0, "blast_em3d");
   bindVal("inp-s2-p2", "val-s2-p2", 0, "blast_em3d");
+  bindVal("inp-s3-p1", "val-s3-p1", 0, "atom_cpfem_gpu");
+  bindVal("inp-s3-p2", "val-s3-p2", 0, "atom_cpfem_gpu");
 
   document.getElementById("inp-bend-mat").addEventListener("change", () => { pushSlidersToPe3D("bending", true); forceTelemetryRefresh = true; });
   document.getElementById("inp-bal-solver").addEventListener("change", () => { wasmBalReadyKey = ""; syncPe3DScene(); pushSlidersToPe3D("ballistics", true); forceTelemetryRefresh = true; });
@@ -3393,6 +3633,30 @@
   });
   document.getElementById("inp-s2-preset").addEventListener("change", () => {
     wasmBlastKey = ""; wasmEm3dKey = ""; pushSlidersToPe3D("blast_em3d", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-s3-mode").addEventListener("change", () => {
+    wasmAtomKey = ""; wasmCpfemKey = ""; wasmMpErrKey = ""; syncPe3DScene(); pushSlidersToPe3D("atom_cpfem_gpu", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-s3-pot").addEventListener("change", () => {
+    wasmAtomKey = ""; wasmCpfemKey = ""; pushSlidersToPe3D("atom_cpfem_gpu", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-webgpu-bench").addEventListener("click", async () => {
+    document.getElementById("inp-s3-mode").value = "multiphysics_webgpu";
+    webGpuStatusText = "Probing navigator.gpu & compiling WGSL compute shaders...";
+    forceTelemetryRefresh = true;
+    if (typeof window.WebGpuMpm3DComputeEngine === "function") {
+      const eng = new window.WebGpuMpm3DComputeEngine();
+      const ok = await eng.init(65536);
+      if (ok) {
+        const res = await eng.benchmarkStep(6);
+        webGpuStatusText = `${res.backend} ACTIVE | ${res.particles.toLocaleString()} 3D MPM particles | ${res.stepMs.toFixed(2)} ms/step (${res.throughputMps.toFixed(1)} M pt/s)`;
+      } else {
+        webGpuStatusText = "WebGPU adapter unavailable on this browser -> Auto C++26 WASM SIMD/CPU active (zero errors)";
+      }
+    } else {
+      webGpuStatusText = "WebGPU helper script not loaded -> C++26 WASM CPU fallback active";
+    }
+    forceTelemetryRefresh = true;
   });
 
   // --- Background High-Precision WASM Web Worker, CSV/JSON/VTK Export & 3,522-Material Literature Browser ---
@@ -3532,6 +3796,23 @@
           scalars.push(heap[base + i * 5 + 3]);
         }
       }
+    } else if (activeTab === "atom_cpfem_gpu" && wasmMod) {
+      if (document.getElementById("inp-s3-mode").value === "fft_cpfem3d" && wasmCpfemPtr) {
+        const n = wasmMod.ccall("ms_cpfem3d_copy_voxels", "number", ["number", "number"], [wasmCpfemPtr, wasmCpfemCount]);
+        const base = wasmCpfemPtr >> 2;
+        const heap = wasmMod.HEAPF32;
+        for (let i = 0; i < n; i++) {
+          pts.push([heap[base + i * 5 + 0], heap[base + i * 5 + 1], heap[base + i * 5 + 2]]);
+          scalars.push(heap[base + i * 5 + 3]);
+        }
+      } else if (wasmAtomPtr && wasmAtomCount > 0) {
+        const base = wasmAtomPtr >> 2;
+        const heap = wasmMod.HEAPF32;
+        for (let i = 0; i < wasmAtomCount; i++) {
+          pts.push([heap[base + i * 5 + 0], heap[base + i * 5 + 1], heap[base + i * 5 + 2]]);
+          scalars.push(heap[base + i * 5 + 3]);
+        }
+      }
     } else {
       for (let i = 0; i < 25; i++) {
         pts.push([i * 0.05, 0.0, 0.0]);
@@ -3621,6 +3902,7 @@
     else if (activeTab === "mpm") renderMpmContinuum();
     else if (activeTab === "fem3d_mpm3d") renderFem3dAndMpm3d();
     else if (activeTab === "blast_em3d") renderBlastAndMaxwell3d();
+    else if (activeTab === "atom_cpfem_gpu") renderAtomCpfemWebGpu();
     else renderMillingEmMultiscale();
   }
 

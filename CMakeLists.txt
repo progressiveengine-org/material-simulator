@@ -30,6 +30,7 @@ set(MS_PHYSICS_SOURCES
   src/materials/constitutive_models.cpp
   src/materials/material_registry.cpp
   src/physics/architecture_3d_solver.cpp
+  src/physics/atomistic_eam_tersoff_cpfem_solver.cpp
   src/physics/bending_crack_forecast.cpp
   src/physics/blast_euler_fsi_solver.cpp
   src/physics/civil_asphalt_blast_solver.cpp
@@ -50,6 +51,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/mpm_and_3d_plasticity_solver.cpp
   src/physics/mpm_ballistics_impact_solver.cpp
   src/physics/mpm_metal_cutting_solver.cpp
+  src/physics/unified_multiphysics_kernel.cpp
   src/render/pe_scene_bridge.cpp
 )
 
@@ -144,7 +146,8 @@ if(MS_TESTS)
       mpm_ballistics_and_3d_scenes_test
       architecture_3d_and_cnc_contour_test
       implicit_fem3d_and_mpm3d_test
-      blast_fsi_and_maxwell3d_test)
+      blast_fsi_and_maxwell3d_test
+      atomistic_cpfem_multiphysics_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

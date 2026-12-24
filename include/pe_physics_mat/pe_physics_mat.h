@@ -9,6 +9,7 @@
 #include "materials/material_registry.h"
 #include "materials/material_spec.h"
 #include "physics/architecture_3d_solver.h"
+#include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/ballistics_armor_solver.h"
 #include "physics/bending_crack_forecast.h"
 #include "physics/blast_euler_fsi_solver.h"
@@ -29,6 +30,7 @@
 #include "physics/multiphysics_continuum_extensions.h"
 #include "physics/multiscale_cpfem_md_dft_solver.h"
 #include "physics/progressive_fracture_solver.h"
+#include "physics/unified_multiphysics_kernel.h"
 
 namespace pe::physics_mat {
 
@@ -140,6 +142,22 @@ using ::ms::Maxwell3DSummary;
 using ::ms::PicParticle3D;
 using ::ms::parseBlastFsiPreset;
 using ::ms::parseMaxwell3DPreset;
+using ::ms::Atom3D;
+using ::ms::AtomisticMd3DConfig;
+using ::ms::AtomisticMd3DSolver;
+using ::ms::AtomisticMd3DSummary;
+using ::ms::AtomisticPotentialKind;
+using ::ms::FftCpfem3DConfig;
+using ::ms::FftCpfem3DSummary;
+using ::ms::FftCpfemPolycrystal3DSolver;
+using ::ms::FidelityErrorReport;
+using ::ms::UnifiedMultiphysicsConfig;
+using ::ms::UnifiedMultiphysicsKernel;
+using ::ms::UnifiedMultiphysicsState;
+using ::ms::UpscaledMaterialResult;
+using ::ms::evaluateMultiphysicsErrorBounds;
+using ::ms::parseAtomisticPotential;
+using ::ms::runFullMultiscaleUpscaling;
 using ::ms::CuttingToolMode;
 using ::ms::MlsMpmMetalCuttingSolver;
 using ::ms::parseArchPreset3D;

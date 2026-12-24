@@ -286,11 +286,15 @@ void Maxwell3DPicInductionSolver::stepInductionThermal3D(double macro_dt_s) {
   const double cz = 0.5 * static_cast<double>(cfg_.nz) * cfg_.dx_m;
   const double r_billet = 2.6 * cfg_.dx_m;
 
-  // Surface magnetic field H_0 = (N_turns * I) / L_coil -> surface eddy power density q0 = (H_0^2) / (sigma * delta^2)
+  // Surface magnetic field H_0 = (N_turns * I_eff) / L_coil
+  // Finite-volume skin-layer eddy power conservation: surface flux P'' = H_0^2 / (2 * sigma * delta) [W/m^2]
+  // deposited conservatively over voxel depth [d0, d0 + dx] regardless of mesh size vs skin depth!
   const double l_coil = std::max(0.04, static_cast<double>(cfg_.nx - 6) * cfg_.dx_m);
   const double n_turns = 6.0;
-  const double h0 = (n_turns * cfg_.drive_current_ka * 1.0e3 * 0.08) / l_coil;
-  const double q_surf_w_m3 = std::min(1.6e9, (h0 * h0) / std::max(1.0e-4, cfg_.billet_sigma_s_m * delta_m * delta_m));
+  const double h0 = (n_turns * cfg_.drive_current_ka * 1.0e3 * 0.14) / l_coil;
+  const double p_surf_w_m2 = (h0 * h0) / std::max(1.0e-3, 2.0 * cfg_.billet_sigma_s_m * delta_m);
+  const double delta_eff = std::max(delta_m, 0.35 * cfg_.dx_m);
+  const double q_vol_base = std::min(3.5e9, p_surf_w_m2 / cfg_.dx_m);
 
   const double rho_cp = 7850.0 * 475.0;  // Steel volumetric heat capacity [J/(m^3*K)]
   const double k_th = 44.5;              // Steel thermal conductivity [W/(m*K)]
@@ -307,8 +311,8 @@ void Maxwell3DPicInductionSolver::stepInductionThermal3D(double macro_dt_s) {
       for (int iy = 1; iy < cfg_.ny - 1; ++iy) {
         const double y = (static_cast<double>(iy) + 0.5) * cfg_.dx_m;
         const double r = std::hypot(y - cy, z - cz);
-        const double depth = std::max(0.0, r_billet - r);
-        const double skin_att = std::exp(-2.0 * depth / std::max(1.5e-3, delta_m));
+        const double d0 = std::max(0.0, r_billet - r - 0.5 * cfg_.dx_m);
+        const double skin_frac = std::exp(-2.0 * d0 / delta_eff) - std::exp(-2.0 * (d0 + cfg_.dx_m) / delta_eff);
         for (int ix = 1; ix < cfg_.nx - 1; ++ix) {
           const std::size_t id = idx(ix, iy, iz);
           if (mat_tag_[id] != 1) continue;
@@ -323,12 +327,12 @@ void Maxwell3DPicInductionSolver::stepInductionThermal3D(double macro_dt_s) {
                               fetchT(ix, iy, iz + 1) + fetchT(ix, iy, iz - 1) - 6.0 * tc)
                            / (cfg_.dx_m * cfg_.dx_m);
 
-          // Combine Yee induced |E| modulation + skin-depth eddy heating Q = sigma |E|^2
+          // Combine Yee induced |E| modulation + finite-volume skin-layer eddy power Q_voxel
           const double e_mag = std::sqrt(Ex_[id] * Ex_[id] + Ey_[id] * Ey_[id] + Ez_[id] * Ez_[id]);
-          const double yee_boost = 1.0 + std::min(0.6, e_mag * 1.0e-5);
-          const double q_joule = q_surf_w_m3 * skin_att * yee_boost;
+          const double yee_boost = 1.0 + std::min(0.5, e_mag * 1.0e-5);
+          const double q_joule = q_vol_base * skin_frac * yee_boost;
           // Stefan-Boltzmann radiative + convective cooling on surface voxels
-          const double q_loss = (depth < cfg_.dx_m)
+          const double q_loss = (d0 < 0.5 * cfg_.dx_m)
               ? (45.0 * (tc - PhysicalInvariants::kDefaultAmbientK)
                  + 0.45 * 5.670374e-8 * (std::pow(tc, 4) - std::pow(PhysicalInvariants::kDefaultAmbientK, 4))) / cfg_.dx_m
               : 0.0;
