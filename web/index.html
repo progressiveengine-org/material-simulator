@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Material Simulator 5.0 — Progressive Engine Physics Lab</title>
+  <title>Material Simulator 6.0 — Progressive Engine Physics Lab</title>
   <meta name="theme-color" content="#1f6feb" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="styles.css?v=18" />
@@ -33,13 +33,13 @@
 
   <div class="lab-nav-bar">
     <div id="cat-pills" class="pill-group" role="group" aria-label="Lab category filter">
-      <button type="button" class="pill active" data-cat-filter="all" data-i18n="cat.all">All 28 Labs</button>
+      <button type="button" class="pill active" data-cat-filter="all" data-i18n="cat.all">All 33 Labs</button>
       <button type="button" class="pill" data-cat-filter="structures" data-i18n="cat.structures">Structures &amp; Civil</button>
       <button type="button" class="pill" data-cat-filter="ballistics" data-i18n="cat.ballistics">Ballistics &amp; Fracture</button>
       <button type="button" class="pill" data-cat-filter="automotive" data-i18n="cat.automotive">Auto, CNC &amp; CAD</button>
       <button type="button" class="pill" data-cat-filter="quantum" data-i18n="cat.quantum">EM, Plasma &amp; Quantum</button>
     </div>
-    <input id="inp-lab-search" type="search" placeholder="Search 28 physics labs (Adaptive FEM, Phase-Field, STEP CAD, G-Code, Tokamak, Collapse, NIJ Armor, NASA CEA, HGO...)" aria-label="Search physics labs" />
+    <input id="inp-lab-search" type="search" placeholder="Search 33 physics labs (Bridges 2.0, Powertrain Cutaway, Voxel CNC, Armor Builder, ASTM Lab, CRT 5.0, DriveSim/BodySim SDK, 75 V&V...)" aria-label="Search physics labs" />
   </div>
 
   <nav class="tabs" role="tablist">
@@ -71,7 +71,11 @@
     <button class="tab" data-tab="cnc5_press3_devices4" data-cat="automotive" data-i18n="showcase.cnc5_press3_devices4">5-Axis G-Code CNC, 2000t Press 3.0 &amp; ICE/Railgun/Tokamak 4.0</button>
     <button class="tab" data-tab="collapse_road3_bal4" data-cat="ballistics" data-i18n="showcase.collapse_road3_bal4">Building Collapse/Soil, Road 3.0 &amp; Composite/NIJ Armor 4.0</button>
     <button class="tab" data-tab="cea_quantum4_bio_vv50" data-cat="quantum" data-i18n="showcase.cea_quantum4_bio_vv50">NASA CEA Chem, Quantum 4.0/HGO Bio &amp; 50 V&amp;V 3.0</button>
-    <button class="tab" data-tab="bridges_3d" data-cat="structures" data-i18n="showcase.bridges_3d">3D Bridges Lab (10 Types: Truss/Arch/Suspension/Pontoon)</button>
+    <button class="tab" data-tab="bridges_3d" data-cat="structures" data-i18n="showcase.bridges_3d">3D Bridges 2.0 (11 Types + Debris + Train + Flood FSI)</button>
+    <button class="tab" data-tab="powertrain_cnc_voxel" data-cat="automotive" data-i18n="showcase.powertrain_cnc_voxel">3D Powertrain Cutaway &amp; Voxel CNC Chips</button>
+    <button class="tab" data-tab="armor_range_vlab" data-cat="ballistics" data-i18n="showcase.armor_range_vlab">Custom Multi-Layer Armor Range &amp; Virtual ASTM/GOST Lab</button>
+    <button class="tab" data-tab="crt5_replay_player" data-cat="quantum" data-i18n="showcase.crt5_replay_player">Interactive 3D CRT 5.0 (Magnet/Implosion) &amp; .msreplay</button>
+    <button class="tab" data-tab="ecosystem_vv75_studio" data-cat="structures" data-i18n="showcase.ecosystem_vv75_studio">DriveSim/BodySim SDK, Volumetric Fracture &amp; 75 V&amp;V 4.0</button>
   </nav>
 
   <main class="workspace">
@@ -126,6 +130,7 @@
           <option value="6">FLIR Thermal IR (Ironbow)</option>
           <option value="7">Photoelastic Stress Polariscope</option>
           <option value="8">Steel Temper Oxide (220-340C n,k)</option>
+          <option value="9">Volumetric Incandescent Fracture (600-2500K)</option>
         </select>
         <span id="pe3d-stats" class="engine-badge">PE0.2 GI+PCF</span>
       </div>
@@ -175,6 +180,8 @@
           <option value="gpu_fdtd_maxwell_3d">GPU 5.0: 3D Yee Maxwell FDTD Dipole &amp; Induction Waves</option>
           <option value="gpu_phase_field_3d">GPU 5.0: 3D Miehe Phase-Field Dynamic Y-Branching Crack</option>
           <option value="gpu_tokamak_mhd_4m">GPU 5.0: 3D Tokamak MHD Plasma Torus &amp; Tungsten Divertor</option>
+          <option value="gpu_sph_river_bridge_flood">GPU 6.0: 3D SPH River Flood Surge + Ice Floes vs Bridge Piers</option>
+          <option value="gpu_mpm_armor_cutaway_pbr">GPU 6.0: 3D Multi-Layer Armor Cutaway PBR &amp; Spall Cone</option>
         </select>
         <select id="inp-wg-count" aria-label="WebGPU particle budget">
           <option value="65536">65,536 Particles</option>
@@ -1280,6 +1287,7 @@
             <option value="suspension_catenary">Golden Gate Suspension Bridge (Catenary Cables + Hangers)</option>
             <option value="cable_stayed_fan">Millau / Russky Fan Cable-Stayed Bridge (Stays + Axial Deck)</option>
             <option value="bailey_pontoon_floating">Floating Pontoon / Ribbon Bridge (Archimedes Buoyancy)</option>
+            <option value="custom_designer">Custom 3D Designer Bridge (Build Your Own Bridge!)</option>
           </select>
         </label>
         <label class="field">
@@ -1296,13 +1304,26 @@
         <label class="field">
           <span data-i18n="ui.br_scen">Dynamic Loading &amp; Failure Scenario</span>
           <select id="inp-br-scen">
-            <option value="moving_convoy">Moving 65t MBT / 80t Heavy Truck Convoy (Live Influence Line)</option>
-            <option value="overload_ramp">Progressive Overload Ramp -> Euler Buckling &amp; Collapse</option>
+            <option value="moving_convoy">Moving 65t MBT / 80t Semi / 240t Freight Train Convoy</option>
+            <option value="overload_ramp">Progressive Overload Ramp -> Plastic Hinges &amp; Collapse</option>
             <option value="wind_flutter">Crosswind Vortex Shedding &amp; Tacoma Torsional Flutter</option>
             <option value="seismic_quake">Earthquake Ground Motion (PGA Shaking)</option>
             <option value="ship_pier_impact">Cargo Ship / Barge Impact into River Pier</option>
             <option value="cable_member_snap">Sudden Primary Cable / Chord Fracture</option>
+            <option value="flood_ice_scour">2-Way FSI River Flood Surge + Floating Ice Floes &amp; Pier Scour</option>
           </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.br_veh">Multi-Axle Articulated Vehicle Class</span>
+          <select id="inp-br-veh">
+            <option value="0">65t Tracked Main Battle Tank (MBT)</option>
+            <option value="1">80t Articulated Semi-Truck (Tractor + Trailer)</option>
+            <option value="2">240t 4-Car Heavy Freight Train (Independent Cars)</option>
+          </select>
+        </label>
+        <label class="field-inline">
+          <input id="inp-br-moment" type="checkbox" />
+          <span data-i18n="ui.br_moment">Show 3D Timoshenko Bending Moment Diagram M(x)</span>
         </label>
         <label class="field">
           <span><span data-i18n="ui.br_span">Clear Span Length (m)</span>: <strong id="val-br-span">48</strong></span>
@@ -1313,13 +1334,189 @@
           <input id="inp-br-load" type="range" min="15" max="280" step="5" value="65" />
         </label>
         <label class="field">
-          <span><span data-i18n="ui.br_haz">Wind / Seismic / Impact Intensity</span>: <strong id="val-br-haz">0.45</strong></span>
-          <input id="inp-br-haz" type="range" min="0" max="1.5" step="0.05" value="0.45" />
+          <span><span data-i18n="ui.br_haz">Wind / Seismic / Flood Intensity</span>: <strong id="val-br-haz">0.45</strong></span>
+          <input id="inp-br-haz" type="range" min="0" max="1.8" step="0.05" value="0.45" />
         </label>
         <div class="action-row builder-actions">
           <button id="btn-br-cut" type="button" class="primary" data-i18n="ui.br_cut">Sever Critical Member</button>
-          <button id="btn-br-truck" type="button" data-i18n="ui.br_truck">+ Launch Heavy Truck/Tank</button>
+          <button id="btn-br-truck" type="button" data-i18n="ui.br_truck">+ Launch Convoy</button>
           <button id="btn-br-reset" type="button" data-i18n="ui.br_reset">Rebuild Bridge</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-br-add-pier" type="button" data-i18n="ui.br_add_pier">+ Pier</button>
+          <button id="btn-br-add-arch" type="button" data-i18n="ui.br_add_arch">+ Arch</button>
+          <button id="btn-br-add-stay" type="button" data-i18n="ui.br_add_stay">+ Stay Fan</button>
+          <button id="btn-br-add-truss" type="button" data-i18n="ui.br_add_truss">+ Truss</button>
+          <button id="btn-br-export" type="button" data-i18n="ui.br_export">.msbridge.json</button>
+        </div>
+      </div>
+
+      <!-- Tab #30: Interactive 3D Automotive Powertrain Cutaway & Voxel CNC Chips -->
+      <div id="panel-m30" class="control-group hidden">
+        <label class="field">
+          <span data-i18n="ui.m30_mode">Powertrain Cutaway 3D / Voxel CNC Chip Studio</span>
+          <select id="inp-m30-mode">
+            <option value="powertrain3d">3D Automotive Powertrain Cutaway (ISO 6336 Tooth Shear / Diff / 4-Cyl)</option>
+            <option value="cnc_voxel">3D Subtractive Voxel Billet Milling &amp; Turning + Curled Chips &amp; Sparks</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m30_preset">Drivetrain Assembly / CNC Workpiece Material</span>
+          <select id="inp-m30-preset">
+            <option value="gearbox">5-Speed Spur/Helical Gearbox (ISO 6336 Tooth Fracture)</option>
+            <option value="center_diff">Center Differential (Open / Torsen Split-Mu Bias)</option>
+            <option value="cranktrain">4-Cyl Engine Cranktrain (Oil Starvation Bearing Seizure)</option>
+            <option value="cnc_ti64">CNC Voxel: Ti-6Al-4V Titanium (Incandescent Sparks!)</option>
+            <option value="cnc_4340">CNC Voxel: AISI 4340 Hardened Alloy Steel</option>
+            <option value="cnc_al6061">CNC Voxel: Al 6061-T6 High-Speed Aluminum</option>
+            <option value="cnc_oak">CNC Voxel: European Oak Timber Relief</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m30_p1">Torque (Nm) / Spindle RPM (x10)</span>: <strong id="val-m30-p1">620</strong></span>
+          <input id="inp-m30-p1" type="range" min="100" max="2200" step="20" value="620" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m30_p2">Oil Health (%) / Cut Depth a_p (0.1 mm)</span>: <strong id="val-m30-p2">80</strong></span>
+          <input id="inp-m30-p2" type="range" min="8" max="100" step="2" value="80" />
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m30_gcode_lbl">Custom ISO G-Code Toolpath (Voxel Billet)</span>
+          <textarea id="inp-m30-gcode" rows="3" style="width:100%;font-family:monospace;font-size:11px;background:#0d1524;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:6px;">G01 X-110 Y-55 Z-14
+G01 X110 Y-55 Z-14
+G01 X110 Y20 Z-24
+G01 X-110 Y20 Z-24</textarea>
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m30-shock" type="button" class="primary" data-i18n="ui.m30_shock">Clutch Dump Shock!</button>
+          <button id="btn-m30-gcode" type="button" data-i18n="ui.m30_gcode">Run Custom G-Code</button>
+        </div>
+      </div>
+
+      <!-- Tab #31: Custom Multi-Layer Armor Stack Builder & Virtual ASTM/GOST Materials Lab -->
+      <div id="panel-m31" class="control-group hidden">
+        <label class="field">
+          <span data-i18n="ui.m31_mode">Custom Armor Cutaway Range / Virtual ASTM-GOST Rig</span>
+          <select id="inp-m31-mode">
+            <option value="armor_range">10,000 fps Multi-Layer Armor Stack Builder &amp; Cutaway Range</option>
+            <option value="virtual_lab">Virtual ASTM/GOST Rig (Instron / Charpy DBTT / 3-Pt Bend / Vickers)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m31_preset">Armor Stack Preset / ASTM-GOST Test Machine</span>
+          <select id="inp-m31-preset">
+            <option value="preset0_mbt">Armor: MBT Composite (HHA + SiC + NERA + Gap + RHA)</option>
+            <option value="preset1_nij4">Armor: NIJ Level IV Personal Vest (B4C + Dyneema + Ti)</option>
+            <option value="preset2_era">Armor: Heavy ERA Turret (ERA + Gap + HHA + SiC + RHA)</option>
+            <option value="preset3_bunker">Armor: Ballistic Glass + UHPC Fortified Bunker</option>
+            <option value="tensile">ASTM E8 / GOST 1497 Instron Uniaxial Tensile (Necking &amp; Split)</option>
+            <option value="charpy">ASTM E23 / GOST 9454 Charpy V-Notch Impact Pendulum (DBTT)</option>
+            <option value="bend">ASTM C293 3-Point Flexural Bending Beam</option>
+            <option value="vickers">ASTM E92 136-deg Vickers Diamond Pyramid Indenter</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m31_proj">Projectile Threat / Specimen Material</span>
+          <select id="inp-m31-proj">
+            <option value="120du">120mm M829A4 DU APFSDS (1650 m/s)</option>
+            <option value="120wha">120mm DM53 WHA APFSDS (1680 m/s)</option>
+            <option value="heat">152mm Tandem HEAT ATGM (8200 m/s Jet)</option>
+            <option value="30mm">30mm Autocannon APFSDS (1120 m/s)</option>
+            <option value="127">12.7x99mm M903 SLAP API (890 m/s)</option>
+            <option value="762">7.62x51mm M993 Tungsten AP (850 m/s)</option>
+            <option value="9mm">9x19mm NATO FMJ (380 m/s)</option>
+            <option value="155mm">155mm Artillery HE-FRAG (1420 m/s)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m31_mat">Virtual Lab Material Coupon</span>
+          <select id="inp-m31-mat">
+            <option value="Steel S355">Structural Steel S355J2</option>
+            <option value="AISI 4340">AISI 4340 Alloy Steel</option>
+            <option value="Al 6061-T6">Aluminum Al 6061-T6</option>
+            <option value="Ti-6Al-4V">Titanium Ti-6Al-4V Grade 5</option>
+            <option value="SiC Ceramic">Sintered SiC Armor Ceramic</option>
+            <option value="Concrete C40">Concrete C40/50</option>
+            <option value="SBR Rubber">SBR Hyperelastic Rubber</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m31_p1">Obliquity Angle (deg) / Test Temp (C)</span>: <strong id="val-m31-p1">30</strong></span>
+          <input id="inp-m31-p1" type="range" min="-120" max="300" step="5" value="30" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m31_p2">Custom SiC Thickness (mm) / Vickers Load (kgf)</span>: <strong id="val-m31-p2">60</strong></span>
+          <input id="inp-m31-p2" type="range" min="5" max="150" step="5" value="60" />
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m31-custom3" type="button" class="primary" data-i18n="ui.m31_custom3">Custom SiC+NERA+RHA</button>
+          <button id="btn-m31-caljson" type="button" data-i18n="ui.m31_caljson">Export Calibrated JSON</button>
+        </div>
+      </div>
+
+      <!-- Tab #32: Working Interactive 3D CRT 5.0 & Exact .msreplay 3D Player -->
+      <div id="panel-m32" class="control-group hidden">
+        <label class="field">
+          <span data-i18n="ui.m32_mode">Interactive 3D CRT 5.0 / Exact .msreplay Scrubber</span>
+          <select id="inp-m32-mode">
+            <option value="crt5">Interactive 3D CRT TV 5.0 (Neodymium Magnet + Degauss + Implosion)</option>
+            <option value="exact_replay">Exact Offline Solver .msreplay 3D Keyframe Scrubber &amp; Player</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m32_pat">CRT Broadcast Test Pattern</span>
+          <select id="inp-m32-pat">
+            <option value="smpte">SMPTE Color Bars (Shadow-Mask Purity Test)</option>
+            <option value="grid">Precision Crosshatch Convergence Grid</option>
+            <option value="scope">Live 60 Hz Oscilloscope Lissajous Trace</option>
+            <option value="thermal">RGB Spectral Phosphor Sweep</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m32_mx">Neodymium Magnet X (cm)</span>: <strong id="val-m32-mx">4</strong></span>
+          <input id="inp-m32-mx" type="range" min="-20" max="20" step="1" value="4" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m32_my">Neodymium Magnet Y (cm)</span>: <strong id="val-m32-my">2</strong></span>
+          <input id="inp-m32-my" type="range" min="-14" max="14" step="1" value="2" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m32_mt">Neodymium Magnet Field B (mT)</span>: <strong id="val-m32-mt">220</strong></span>
+          <input id="inp-m32-mt" type="range" min="0" max="450" step="10" value="220" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m32_scrub">Exact .msreplay 3D Timeline Scrubber (%)</span>: <strong id="val-m32-scrub">50</strong></span>
+          <input id="inp-m32-scrub" type="range" min="0" max="100" step="1" value="50" />
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m32-degauss" type="button" class="primary" data-i18n="ui.m32_degauss">60 Hz Degauss</button>
+          <button id="btn-m32-implode" type="button" data-i18n="ui.m32_implode">Drop Wrench (Implode!)</button>
+          <button id="btn-m32-reset" type="button" data-i18n="ui.m32_reset">New CRT Tube</button>
+          <button id="btn-m32-replay" type="button" data-i18n="ui.m32_replay">.msreplay.json</button>
+        </div>
+      </div>
+
+      <!-- Tab #33: DriveSim/BodySim 6.0 Ecosystem SDK, Volumetric Fracture & 75/75 V&V 4.0 -->
+      <div id="panel-m33" class="control-group hidden">
+        <label class="field">
+          <span data-i18n="ui.m33_sdk">Downstream Progressive Engine Ecosystem SDK (`pe_physics_mat` 6.0)</span>
+          <select id="inp-m33-sdk">
+            <option value="drivesim">driving-simulator.cpp SDK (WLF Road, Bridge Contact, Frost Heave, ISO 6336 Gear)</option>
+            <option value="bodysim">body-simulator SDK (HGO Collagen, Carreau-Yasuda Blood, XCOM X-Ray, NIJ BABT)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m33_p1">Road Temp (C) / Soft Tissue Stretch (x0.01)</span>: <strong id="val-m33-p1">25</strong></span>
+          <input id="inp-m33-p1" type="range" min="-25" max="160" step="5" value="25" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m33_p2">Drivetrain Torque (Nm) / Threat Energy (x10 J)</span>: <strong id="val-m33-p2">480</strong></span>
+          <input id="inp-m33-p2" type="range" min="50" max="1600" step="25" value="480" />
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m33-vv75" type="button" class="primary" data-i18n="ui.m33_vv75">Run 75 V&amp;V 4.0</button>
+          <button id="btn-m33-frac" type="button" data-i18n="ui.m33_frac">Volumetric Fracture Shader</button>
+          <button id="btn-m33-report" type="button" data-i18n="ui.m33_report">Report 6.0 PDF/HTML</button>
         </div>
       </div>
 
@@ -1364,7 +1561,7 @@
 
     <div class="tool-card">
       <div class="tool-header">
-        <h2><span data-i18n="ui.mat_db_title">Verified Literature Materials Database</span> <span id="mat-count-badge" class="engine-badge">50,000+ records</span></h2>
+        <h2><span data-i18n="ui.mat_db_title">Verified Literature Materials Database</span> <span id="mat-count-badge" class="engine-badge">100,000+ records</span></h2>
         <button id="btn-export-mat-csv" data-i18n="ui.export_filtered_csv">Export Filtered CSV</button>
       </div>
       <div class="mat-filters">
@@ -1407,7 +1604,7 @@
 
     <div class="tool-card">
       <div class="tool-header">
-        <h2><span data-i18n="ui.vv_card_title">Built-In Experimental Verification &amp; Validation (V&amp;V 3.0) Suite</span> <span id="vv-summary-badge" class="engine-badge">53 Published Benchmarks</span></h2>
+        <h2><span data-i18n="ui.vv_card_title">Built-In Experimental Verification &amp; Validation (V&amp;V 4.0) Suite</span> <span id="vv-summary-badge" class="engine-badge">75 Published Benchmarks</span></h2>
       </div>
       <div class="table-scroll">
         <table class="data-table">
@@ -1427,8 +1624,8 @@
     </div>
   </section>
 
-  <script src="webgpu_mpm_compute.js?v=21"></script>
-  <script src="physics_audio.js?v=21"></script>
-  <script src="app.js?v=21"></script>
+  <script src="webgpu_mpm_compute.js?v=22"></script>
+  <script src="physics_audio.js?v=22"></script>
+  <script src="app.js?v=22"></script>
 </body>
 </html>

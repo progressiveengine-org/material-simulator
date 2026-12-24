@@ -20,6 +20,7 @@
 #include "physics/alloy_designer_chem_v2_solver.h"
 #include "physics/arch_topo_seismic_solver.h"
 #include "physics/architecture_3d_solver.h"
+#include "physics/armor_range_3d_builder.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/automotive_studio_solver.h"
 #include "physics/automotive_workshop_v2_solver.h"
@@ -33,6 +34,7 @@
 #include "physics/civil_asphalt_blast_solver.h"
 #include "physics/civil_building_asphalt_v3_solver.h"
 #include "physics/cnc_contour_3d_solver.h"
+#include "physics/cnc_voxel_chip_3d_solver.h"
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/crt_v2_devices_solver.h"
@@ -46,6 +48,7 @@
 #include "physics/generative_design_vv2_solver.h"
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
+#include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -56,6 +59,7 @@
 #include "physics/mpm_metal_cutting_solver.h"
 #include "physics/multiphysics_continuum_extensions.h"
 #include "physics/plasma_chemistry_solver.h"
+#include "physics/powertrain_cutaway_3d_solver.h"
 #include "physics/progressive_fracture_solver.h"
 #include "physics/quantum_dft_reaxff_ddd_solver.h"
 #include "physics/quantum_dftb_calphad_solver.h"
@@ -65,6 +69,7 @@
 #include "physics/soft_paper_textile_dem_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/unified_sandbox_sensors_solver.h"
+#include "physics/virtual_material_lab_solver.h"
 #include "physics/vv_benchmark_suite.h"
 #include "platform/glhost.h"
 #include "render/pe_scene_bridge.h"
@@ -552,16 +557,34 @@ struct Pe3DViewportApp {
 
   std::string qb4_mode = "dft_phonon"; int qb4_idx = 0; double qb4_param = 300.0;
   std::unique_ptr<ms::QuantumDftPhononBioSolver> qb4_sim; ms::GenericNodeBlockPeScene qb4_pe{}; std::string last_qb4_json = "{}";
-  // 63: Multi-Type 3D Bridge Structural Mechanics Lab (10 Bridge Types x 6 Materials x 6 Scenarios)
+  // 63: Multi-Type 3D Bridge 2.0 Structural Mechanics Lab (11 Types x 6 Materials x 7 Scenarios)
   std::string br3_type = "warren_truss";
   std::string br3_mat = "structural_steel";
   std::string br3_scen = "moving_convoy";
+  int br3_veh_kind = 0;
+  bool br3_show_moment = false;
   double br3_span = 48.0;
   double br3_load = 65.0;
   double br3_haz = 0.45;
   std::unique_ptr<ms::BridgeMechanics3DSolver> br3_sim;
   ms::BridgeMechanicsPeScene br3_pe{};
   std::string last_br3_json = "{}";
+
+  // --- Material Simulator 6.0 State (Scenes 64..68 -> 69 Total PE 3D Scenes!) ---
+  std::string pt_mode = "gearbox"; double pt_torque = 620.0, pt_rpm = 3800.0, pt_oil = 1.0; int pt_gear = 1;
+  std::unique_ptr<ms::PowertrainCutaway3DSolver> pt_sim; ms::GenericNodeBlockPeScene pt_pe{}; std::string last_pt_json = "{}";
+
+  int cncv_mat = 1; int cncv_tool = 0; double cncv_rpm = 5400.0, cncv_ap = 2.6, cncv_feed = 680.0; bool cncv_cool = false;
+  std::unique_ptr<ms::CncVoxelChip3DSolver> cncv_sim; ms::GenericNodeBlockPeScene cncv_pe{}; std::string last_cncv_json = "{}";
+
+  int armr_preset = 0; std::string armr_proj = "120du"; double armr_obliq = 30.0, armr_vel = 0.0;
+  std::unique_ptr<ms::ArmorRange3DBuilder> armr_sim; ms::GenericNodeBlockPeScene armr_pe{}; std::string last_armr_json = "{}";
+
+  std::string vlab_test = "tensile"; std::string vlab_mat = "Steel S355"; double vlab_temp = 20.0, vlab_load = 30.0;
+  std::unique_ptr<ms::VirtualMaterialLabSolver> vlab_sim; ms::GenericNodeBlockPeScene vlab_pe{}; std::string last_vlab_json = "{}";
+
+  std::string crt5_pat = "smpte"; double crt5_kv = 25.0, crt5_mx = 0.0, crt5_my = 0.0, crt5_mt = 0.0;
+  std::unique_ptr<ms::InteractiveCrtV5Solver> crt5_sim; ms::GenericNodeBlockPeScene crt5_pe{}; std::string last_crt5_json = "{}";
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -1299,11 +1322,49 @@ struct Pe3DViewportApp {
     c.type = ms::parseBridgeArchType(br3_type);
     c.material = ms::parseBridgeMaterialKind(br3_mat);
     c.scenario = ms::parseBridgeLoadScenario(br3_scen);
+    c.vehicle_kind = br3_veh_kind;
     c.span_m = br3_span;
     c.live_load_tons = br3_load;
     c.hazard_intensity = br3_haz;
     br3_sim = std::make_unique<ms::BridgeMechanics3DSolver>(c);
     br3_pe = ms::buildBridgeMechanics3DPEScene(*br3_sim);
+  }
+  void rebuildPowertrain() {
+    ms::PowertrainCutawayConfig c{};
+    c.mode = ms::parsePowertrainCutawayMode(pt_mode);
+    c.torque_nm = pt_torque; c.rpm = pt_rpm; c.oil_health_01 = pt_oil; c.gear_ratio_idx = pt_gear;
+    pt_sim = std::make_unique<ms::PowertrainCutaway3DSolver>(c);
+    pt_pe = ms::buildPowertrainCutawayPEScene(*pt_sim);
+  }
+  void rebuildCncVoxel() {
+    ms::CncVoxelChipConfig c{};
+    c.material_idx = cncv_mat; c.tool_kind = cncv_tool; c.spindle_rpm = cncv_rpm;
+    c.depth_ap_mm = cncv_ap; c.feed_mm_min = cncv_feed; c.coolant_on = cncv_cool;
+    cncv_sim = std::make_unique<ms::CncVoxelChip3DSolver>(c);
+    cncv_pe = ms::buildCncVoxelChipPEScene(*cncv_sim);
+  }
+  void rebuildArmorRange() {
+    ms::ArmorRangeConfig c{};
+    c.preset_id = armr_preset;
+    c.projectile = ms::parseArmorProjectileType(armr_proj);
+    c.obliquity_deg = armr_obliq;
+    c.velocity_override_m_s = armr_vel;
+    armr_sim = std::make_unique<ms::ArmorRange3DBuilder>(c);
+    armr_pe = ms::buildArmorRangeCutawayPEScene(*armr_sim);
+  }
+  void rebuildVirtualLab() {
+    ms::VirtualTestConfig c{};
+    c.test_type = ms::parseVirtualTestType(vlab_test);
+    c.material_name = vlab_mat; c.test_temp_c = vlab_temp; c.load_param = vlab_load;
+    vlab_sim = std::make_unique<ms::VirtualMaterialLabSolver>(c);
+    vlab_pe = ms::buildVirtualMaterialLabPEScene(*vlab_sim);
+  }
+  void rebuildCrtV5() {
+    ms::CrtV5Config c{};
+    c.pattern = ms::parseCrtTestPattern(crt5_pat);
+    c.anode_kv = crt5_kv; c.magnet_x = crt5_mx; c.magnet_y = crt5_my; c.magnet_strength_mt = crt5_mt;
+    crt5_sim = std::make_unique<ms::InteractiveCrtV5Solver>(c);
+    crt5_pe = ms::buildInteractiveCrtV5PEScene(*crt5_sim);
   }
 
   void rebuildMpmTaylor() {
@@ -2084,12 +2145,61 @@ struct Pe3DViewportApp {
         }
         break;
       case 63:
-      default:
         if (!br3_sim) rebuildBridge3D();
         if (br3_sim && br3_pe.scene) {
-          if (!paused) { (void)br3_sim->step(dt); ms::syncBridgeMechanics3DPEScene(br3_pe, *br3_sim); }
+          if (!paused) { (void)br3_sim->step(dt); }
+          ms::syncBridgeMechanics3DPEScene(br3_pe, *br3_sim, br3_show_moment);
           sc = br3_pe.scene.get(); cam = br3_pe.camera.get();
           tx = 0.0; ty = 0.02; tz = 0.0; dist = 0.74;
+        }
+        break;
+      case 64:
+        if (!pt_sim) rebuildPowertrain();
+        if (pt_sim && pt_pe.scene) {
+          if (!paused) { (void)pt_sim->step(dt); ms::syncPowertrainCutawayPEScene(pt_pe, *pt_sim); }
+          sc = pt_pe.scene.get(); cam = pt_pe.camera.get();
+          tx = 0.0; ty = 0.0; tz = 0.0; dist = 0.44;
+        }
+        break;
+      case 65:
+        if (!cncv_sim) rebuildCncVoxel();
+        if (cncv_sim && cncv_pe.scene) {
+          if (!paused) { (void)cncv_sim->step(dt); ms::syncCncVoxelChipPEScene(cncv_pe, *cncv_sim); }
+          sc = cncv_pe.scene.get(); cam = cncv_pe.camera.get();
+          tx = 0.0; ty = 0.04; tz = 0.0; dist = 0.36;
+        }
+        break;
+      case 66:
+        if (!armr_sim) rebuildArmorRange();
+        if (armr_sim && armr_pe.scene) {
+          if (!paused) {
+            if (armr_sim->lastSummary().sim_time_us > 1400.0) armr_sim->reset();
+            (void)armr_sim->step(18.0);
+            ms::syncArmorRangeCutawayPEScene(armr_pe, *armr_sim);
+          }
+          sc = armr_pe.scene.get(); cam = armr_pe.camera.get();
+          tx = 0.14; ty = 0.02; tz = 0.0; dist = 0.64;
+        }
+        break;
+      case 67:
+        if (!vlab_sim) rebuildVirtualLab();
+        if (vlab_sim && vlab_pe.scene) {
+          if (!paused) {
+            if (vlab_sim->lastSummary().progress_01 >= 1.0) vlab_sim->reset();
+            (void)vlab_sim->step(dt);
+            ms::syncVirtualMaterialLabPEScene(vlab_pe, *vlab_sim);
+          }
+          sc = vlab_pe.scene.get(); cam = vlab_pe.camera.get();
+          tx = 0.0; ty = 0.02; tz = 0.0; dist = 0.56;
+        }
+        break;
+      case 68:
+      default:
+        if (!crt5_sim) rebuildCrtV5();
+        if (crt5_sim && crt5_pe.scene) {
+          if (!paused) { (void)crt5_sim->step(dt); ms::syncInteractiveCrtV5PEScene(crt5_pe, *crt5_sim); }
+          sc = crt5_pe.scene.get(); cam = crt5_pe.camera.get();
+          tx = 0.0; ty = 0.0; tz = 0.04; dist = 0.72;
         }
         break;
     }
@@ -2127,9 +2237,11 @@ struct Pe3DViewportApp {
                       ? "Photoelastic"
                       : (visual.debug_mode == 8)
                           ? "Temper Oxide (n,k)"
-                          : (visual.debug_mode != 0)
-                              ? "Diagnostic"
-                              : (visual.gi_ultra_enabled ? "PE0.2 GI+FXAA" : (visual.bloom_enabled ? "HDR Bloom" : "Direct"));
+                          : (visual.debug_mode == 9)
+                              ? "Volumetric Fracture (600-2500K)"
+                              : (visual.debug_mode != 0)
+                                  ? "Diagnostic"
+                                  : (visual.gi_ultra_enabled ? "PE0.2 GI+FXAA" : (visual.bloom_enabled ? "HDR Bloom" : "Direct"));
       char sbuf[180];
       std::snprintf(
           sbuf, sizeof(sbuf),
@@ -2636,6 +2748,26 @@ struct Pe3DViewportApp {
         title = "Bridge Force: Comp (Red) <-> Tens (Cyan)"; unit = "MPa"; lo = -250.0; mid = 0.0; hi = 250.0;
         grad = "linear-gradient(90deg,#ef4444,#f59e0b,#64748b,#38bdf8,#2563eb)";
         break;
+      case 64:
+        title = "ISO 6336 Gear Stress & Oil Temp"; unit = "MPa"; lo = 0.0; mid = 680.0; hi = 1580.0;
+        grad = "linear-gradient(90deg,#64748b,#f59e0b,#ef4444,#fffbeb)";
+        break;
+      case 65:
+        title = "CNC Shear Zone / Chip Temp"; unit = "K"; lo = 298.0; mid = 750.0; hi = 1250.0;
+        grad = "linear-gradient(90deg,#64748b,#f59e0b,#f97316,#fffbeb)";
+        break;
+      case 66:
+        title = "Cutaway Armor Shock & Spall Heat"; unit = "GPa"; lo = 0.0; mid = 22.0; hi = 50.0;
+        grad = "linear-gradient(90deg,#4f46e5,#0d9488,#f97316,#fffbeb)";
+        break;
+      case 67:
+        title = "ASTM/GOST Specimen Stress"; unit = "MPa"; lo = 0.0; mid = 350.0; hi = 900.0;
+        grad = "linear-gradient(90deg,#64748b,#38bdf8,#f59e0b,#ef4444)";
+        break;
+      case 68:
+        title = "CRT P22 RGB & Magnet Field"; unit = "mT"; lo = 0.0; mid = 180.0; hi = 450.0;
+        grad = "linear-gradient(90deg,#ef4444,#22c55e,#3b82f6,#facc15)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -2681,7 +2813,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  g_app.active_scene = std::clamp(scene_index, 0, 63);
+  g_app.active_scene = std::clamp(scene_index, 0, 68);
 }
 
 PE3D_EXPORT void pe3d_set_camera_mode(int mode) {
@@ -2716,7 +2848,7 @@ PE3D_EXPORT void pe3d_set_render_quality_v2(
   g_app.visual.theme = (studio_theme == 1)
       ? ms::PeStudioTheme::DaylightStudio
       : (studio_theme == 2 ? ms::PeStudioTheme::BlueprintCad : ms::PeStudioTheme::DarkroomLab);
-  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 8);
+  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 9);
   g_app.visual.exposure = std::clamp(exposure, 0.6, 2.0);
 }
 
@@ -3125,7 +3257,7 @@ PE3D_EXPORT void pe3d_set_render_quality(
   g_app.visual.theme = (studio_theme == 1)
       ? ms::PeStudioTheme::DaylightStudio
       : (studio_theme == 2 ? ms::PeStudioTheme::BlueprintCad : ms::PeStudioTheme::DarkroomLab);
-  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 8);
+  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 9);
   g_app.visual.exposure = std::clamp(exposure, 0.6, 2.0);
 }
 
@@ -4138,6 +4270,136 @@ PE3D_EXPORT const char* pe3d_bridge_status_json() {
   if (!g_app.br3_sim) g_app.rebuildBridge3D();
   g_app.last_br3_json = g_app.br3_sim ? g_app.br3_sim->statusJson() : "{}";
   return g_app.last_br3_json.c_str();
+}
+PE3D_EXPORT void pe3d_bridge_set_vehicle_kind(int veh_kind) {
+  g_app.br3_veh_kind = std::clamp(veh_kind, 0, 2);
+  if (g_app.br3_sim) {
+    g_app.br3_sim->setLiveLoads(
+        ms::parseBridgeLoadScenario(g_app.br3_scen), g_app.br3_load, g_app.br3_haz, g_app.br3_veh_kind);
+  }
+}
+PE3D_EXPORT void pe3d_bridge_set_moment_vis(int on) {
+  g_app.br3_show_moment = (on != 0);
+  if (g_app.br3_sim && g_app.br3_pe.scene) {
+    ms::syncBridgeMechanics3DPEScene(g_app.br3_pe, *g_app.br3_sim, g_app.br3_show_moment);
+  }
+}
+PE3D_EXPORT int pe3d_bridge_add_custom(int kind) {
+  if (!g_app.br3_sim) g_app.rebuildBridge3D();
+  const int added = g_app.br3_sim ? g_app.br3_sim->addCustomReinforcement(kind) : 0;
+  if (g_app.br3_sim && g_app.br3_pe.scene) {
+    ms::syncBridgeMechanics3DPEScene(g_app.br3_pe, *g_app.br3_sim, g_app.br3_show_moment);
+  }
+  return added;
+}
+PE3D_EXPORT const char* pe3d_bridge_export_json() {
+  if (!g_app.br3_sim) g_app.rebuildBridge3D();
+  g_app.last_export_buf = g_app.br3_sim ? g_app.br3_sim->exportBridgeJson() : "{}";
+  return g_app.last_export_buf.c_str();
+}
+
+// --- Material Simulator 6.0 C-APIs (Scenes 64..68 + Live .msreplay Scrubber) ---
+PE3D_EXPORT void pe3d_set_powertrain_params(const char* mode, double torque_nm, double rpm, double oil_01, int gear_idx) {
+  if (mode && mode[0]) g_app.pt_mode = mode;
+  g_app.pt_torque = torque_nm; g_app.pt_rpm = rpm; g_app.pt_oil = oil_01; g_app.pt_gear = gear_idx;
+  if (g_app.ready) g_app.rebuildPowertrain();
+}
+PE3D_EXPORT void pe3d_powertrain_shock() {
+  if (!g_app.pt_sim) g_app.rebuildPowertrain();
+  if (g_app.pt_sim) g_app.pt_sim->triggerClutchDumpShock();
+}
+PE3D_EXPORT const char* pe3d_powertrain_status_json() {
+  if (!g_app.pt_sim) g_app.rebuildPowertrain();
+  g_app.last_pt_json = g_app.pt_sim ? g_app.pt_sim->statusJson() : "{}";
+  return g_app.last_pt_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_cnc_voxel_params(int mat_idx, int tool_kind, double rpm, double ap_mm, double feed, int coolant) {
+  g_app.cncv_mat = mat_idx; g_app.cncv_tool = tool_kind; g_app.cncv_rpm = rpm;
+  g_app.cncv_ap = ap_mm; g_app.cncv_feed = feed; g_app.cncv_cool = (coolant != 0);
+  if (g_app.ready) g_app.rebuildCncVoxel();
+}
+PE3D_EXPORT void pe3d_cnc_voxel_gcode(const char* gcode) {
+  if (!g_app.cncv_sim) g_app.rebuildCncVoxel();
+  if (g_app.cncv_sim && gcode && gcode[0]) g_app.cncv_sim->loadCustomGCode(gcode);
+}
+PE3D_EXPORT const char* pe3d_cnc_voxel_status_json() {
+  if (!g_app.cncv_sim) g_app.rebuildCncVoxel();
+  g_app.last_cncv_json = g_app.cncv_sim ? g_app.cncv_sim->statusJson() : "{}";
+  return g_app.last_cncv_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_armor_range_params(int preset_id, const char* proj_id, double obliq_deg, double vel_override) {
+  g_app.armr_preset = preset_id;
+  if (proj_id && proj_id[0]) g_app.armr_proj = proj_id;
+  g_app.armr_obliq = obliq_deg; g_app.armr_vel = vel_override;
+  if (g_app.ready) g_app.rebuildArmorRange();
+}
+PE3D_EXPORT void pe3d_armor_range_custom3(const char* m1, double t1, const char* m2, double t2, const char* m3, double t3) {
+  if (!g_app.armr_sim) g_app.rebuildArmorRange();
+  if (g_app.armr_sim) {
+    g_app.armr_sim->setCustomStack({
+        {ms::parseArmorLayerMaterial(m1 ? m1 : "sic"), t1},
+        {ms::parseArmorLayerMaterial(m2 ? m2 : "nera"), t2},
+        {ms::parseArmorLayerMaterial(m3 ? m3 : "rha"), t3},
+    });
+    ms::syncArmorRangeCutawayPEScene(g_app.armr_pe, *g_app.armr_sim);
+  }
+}
+PE3D_EXPORT const char* pe3d_armor_range_status_json() {
+  if (!g_app.armr_sim) g_app.rebuildArmorRange();
+  g_app.last_armr_json = g_app.armr_sim ? g_app.armr_sim->statusJson() : "{}";
+  return g_app.last_armr_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_vlab_params(const char* test_id, const char* mat_name, double temp_c, double load_param) {
+  if (test_id && test_id[0]) g_app.vlab_test = test_id;
+  if (mat_name && mat_name[0]) g_app.vlab_mat = mat_name;
+  g_app.vlab_temp = temp_c; g_app.vlab_load = load_param;
+  if (g_app.ready) g_app.rebuildVirtualLab();
+}
+PE3D_EXPORT const char* pe3d_vlab_status_json() {
+  if (!g_app.vlab_sim) g_app.rebuildVirtualLab();
+  g_app.last_vlab_json = g_app.vlab_sim ? g_app.vlab_sim->statusJson() : "{}";
+  return g_app.last_vlab_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_vlab_export_json() {
+  if (!g_app.vlab_sim) g_app.rebuildVirtualLab();
+  g_app.last_export_buf = g_app.vlab_sim ? g_app.vlab_sim->exportCalibratedMaterialJson() : "{}";
+  return g_app.last_export_buf.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_crt5_params(const char* pat_id, double anode_kv, double mx, double my, double mag_mt) {
+  const bool pat_changed = (pat_id && pat_id[0] && g_app.crt5_pat != pat_id);
+  if (pat_id && pat_id[0]) g_app.crt5_pat = pat_id;
+  g_app.crt5_kv = anode_kv; g_app.crt5_mx = mx; g_app.crt5_my = my; g_app.crt5_mt = mag_mt;
+  if (!g_app.ready) return;
+  if (!g_app.crt5_sim || pat_changed) {
+    g_app.rebuildCrtV5();
+  } else {
+    g_app.crt5_sim->setMagnet(mx, my, mag_mt);
+  }
+}
+PE3D_EXPORT void pe3d_crt5_degauss() {
+  if (!g_app.crt5_sim) g_app.rebuildCrtV5();
+  if (g_app.crt5_sim) g_app.crt5_sim->triggerDegauss();
+}
+PE3D_EXPORT void pe3d_crt5_implode() {
+  if (!g_app.crt5_sim) g_app.rebuildCrtV5();
+  if (g_app.crt5_sim) g_app.crt5_sim->triggerVacuumImplosion();
+}
+PE3D_EXPORT void pe3d_crt5_reset() {
+  if (g_app.ready) g_app.rebuildCrtV5();
+}
+PE3D_EXPORT const char* pe3d_crt5_status_json() {
+  if (!g_app.crt5_sim) g_app.rebuildCrtV5();
+  g_app.last_crt5_json = g_app.crt5_sim ? g_app.crt5_sim->statusJson() : "{}";
+  return g_app.last_crt5_json.c_str();
+}
+PE3D_EXPORT void pe3d_exj_set_scrub(double phase_01) {
+  g_app.exj_anim = std::clamp(phase_01, 0.0, 1.0);
+  if (!g_app.exj_ready) g_app.rebuildExj();
+  if (g_app.exj_pe.scene) ms::syncExactJobReplayPEScene(g_app.exj_pe, g_app.exj_res, g_app.exj_anim);
 }
 
 }  // extern "C"

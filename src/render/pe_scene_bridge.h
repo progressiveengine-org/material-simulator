@@ -10,6 +10,7 @@
 #include "physics/alloy_designer_chem_v2_solver.h"
 #include "physics/arch_topo_seismic_solver.h"
 #include "physics/architecture_3d_solver.h"
+#include "physics/armor_range_3d_builder.h"
 #include "physics/assembly_contact_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/automotive_studio_solver.h"
@@ -28,6 +29,7 @@
 #include "physics/civil_building_asphalt_v3_solver.h"
 #include "physics/cnc_5axis_gcode_solver.h"
 #include "physics/cnc_contour_3d_solver.h"
+#include "physics/cnc_voxel_chip_3d_solver.h"
 #include "physics/cohesive_fracture_3d_solver.h"
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
@@ -43,6 +45,7 @@
 #include "physics/generative_design_vv2_solver.h"
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
+#include "physics/interactive_crt_v5_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -54,6 +57,7 @@
 #include "physics/multiphysics_continuum_extensions.h"
 #include "physics/phase_field_3d_xfem_solver.h"
 #include "physics/plasma_chemistry_solver.h"
+#include "physics/powertrain_cutaway_3d_solver.h"
 #include "physics/press_multilayer_v3_solver.h"
 #include "physics/progressive_fracture_solver.h"
 #include "physics/quantum_dft_phonon_bio_solver.h"
@@ -67,6 +71,7 @@
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/thermochem_cea_solver.h"
 #include "physics/unified_sandbox_sensors_solver.h"
+#include "physics/virtual_material_lab_solver.h"
 #include "physics/working_devices_v4_solver.h"
 
 #if MS_HAS_PROGRESSIVE_ENGINE
@@ -800,18 +805,41 @@ void syncThermoChemCeaPEScene(GenericNodeBlockPeScene& pe_scene, const ThermoChe
 [[nodiscard]] GenericNodeBlockPeScene buildQuantumBioV4PEScene(const QuantumDftPhononBioSolver& sim);
 void syncQuantumBioV4PEScene(GenericNodeBlockPeScene& pe_scene, const QuantumDftPhononBioSolver& sim);
 
-// --- Scene 63: Multi-Type 3D Bridge Structural Mechanics & Progressive Collapse Lab ---
+// --- Scene 63: Multi-Type 3D Bridge 2.0 (Tumbling Debris, Water Splashes, Floes, 3D Moment Diagram) ---
 struct BridgeMechanicsPeScene {
   std::shared_ptr<fs::Scene> scene;
   std::shared_ptr<fs::Group> member_group;
   std::vector<std::shared_ptr<fs::Mesh>> member_meshes;
   std::vector<std::shared_ptr<fs::Mesh>> vehicle_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> debris_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> floe_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> moment_bars;
+  std::shared_ptr<fs::Points> splash_cloud;
   std::shared_ptr<fs::Mesh> water_mesh;
   std::shared_ptr<fs::Camera> camera;
 };
 
 [[nodiscard]] BridgeMechanicsPeScene buildBridgeMechanics3DPEScene(const BridgeMechanics3DSolver& sim);
-void syncBridgeMechanics3DPEScene(BridgeMechanicsPeScene& pe_scene, const BridgeMechanics3DSolver& sim);
+void syncBridgeMechanics3DPEScene(
+    BridgeMechanicsPeScene& pe_scene,
+    const BridgeMechanics3DSolver& sim,
+    bool show_moment_diagram = false);
+
+// --- Material Simulator 6.0 3D Scenes (Scenes 64..68 -> 69 total PE 3D scenes!) ---
+[[nodiscard]] GenericNodeBlockPeScene buildPowertrainCutawayPEScene(const PowertrainCutaway3DSolver& sim);
+void syncPowertrainCutawayPEScene(GenericNodeBlockPeScene& pe_scene, const PowertrainCutaway3DSolver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildCncVoxelChipPEScene(const CncVoxelChip3DSolver& sim);
+void syncCncVoxelChipPEScene(GenericNodeBlockPeScene& pe_scene, const CncVoxelChip3DSolver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildArmorRangeCutawayPEScene(const ArmorRange3DBuilder& sim);
+void syncArmorRangeCutawayPEScene(GenericNodeBlockPeScene& pe_scene, const ArmorRange3DBuilder& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildVirtualMaterialLabPEScene(const VirtualMaterialLabSolver& sim);
+void syncVirtualMaterialLabPEScene(GenericNodeBlockPeScene& pe_scene, const VirtualMaterialLabSolver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildInteractiveCrtV5PEScene(const InteractiveCrtV5Solver& sim);
+void syncInteractiveCrtV5PEScene(GenericNodeBlockPeScene& pe_scene, const InteractiveCrtV5Solver& sim);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

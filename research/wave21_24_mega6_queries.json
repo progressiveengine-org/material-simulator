@@ -1,0 +1,90 @@
+{
+  "wave": "wave21_24_mega_6_0",
+  "description": "Waves 21-24 Open-Access Literature & Dataset Pack for Material Simulator 6.0 (All 15 Tracks: 6-DOF Timoshenko Bridges/Plastic Hinges/Pier Scour/Debris, ISO 6336 Gear Tooth Root Fracture & Oil Starvation, Voxel CNC Chip Formation, Custom Multi-Layer Armor Cutaway, ASTM Tensile/Charpy/Vickers Testing, CRT Relativistic Deflection & Vacuum Implosion, WebGPU Lit PBR SPH/MPM, Temperature & Strain-Rate Material Curves).",
+  "domains": [
+    {
+      "id": "M03",
+      "key": "bridge_timoshenko_plastic_hinge_pier_scour_debris",
+      "tier": 1,
+      "queries": {
+        "arxiv": ["bridge progressive collapse plastic hinge finite element", "bridge pier scour hydrodynamic flood fluid structure interaction"],
+        "openalex": ["Timoshenko beam nonlinear corotational plastic hinge collapse"],
+        "europepmc": ["bridge collapse debris impact structural redundancy"],
+        "osti": ["suspension bridge flutter aerodynamic collapse simulation"],
+        "ntrs": ["structural truss bridge dynamic vehicle load impact factor"]
+      }
+    },
+    {
+      "id": "M08",
+      "key": "volumetric_fracture_charpy_dbtt_tensile_necking",
+      "tier": 1,
+      "queries": {
+        "arxiv": ["ductile tensile necking Considere cup cone fracture simulation", "Charpy V notch impact DBTT ductile brittle transition"],
+        "openalex": ["Vickers diamond pyramid indentation hardness finite element"],
+        "europepmc": ["brittle cleavage fracture volumetric crack splitting"],
+        "osti": ["ASTM E8 tensile test Johnson Cook calibration necking"],
+        "ntrs": ["fracture mechanics crack propagation high speed shards"]
+      }
+    },
+    {
+      "id": "M09",
+      "key": "multilayer_armor_cutaway_ceramic_nera_du_ballistics",
+      "tier": 1,
+      "queries": {
+        "arxiv": ["multilayer ceramic composite armor dwell penetration cutaway", "oblique projectile ricochet spall cone behind armor"],
+        "openalex": ["Lanz Odermatt long rod penetrator RHA ceramic efficiency"],
+        "europepmc": ["ballistic trauma back face signature ceramic vest"],
+        "osti": ["depleted uranium tungsten heavy alloy long rod penetration"],
+        "ntrs": ["hypervelocity impact multi wall shield debris cloud"]
+      }
+    },
+    {
+      "id": "M10",
+      "key": "iso6336_gear_tooth_fracture_oil_starvation_scuffing",
+      "tier": 1,
+      "queries": {
+        "arxiv": ["gear tooth root bending fatigue fracture ISO 6336 finite element", "elastohydrodynamic lubrication oil starvation scuffing seizure"],
+        "openalex": ["differential bevel gear Hertzian contact pitting fatigue"],
+        "europepmc": ["crankshaft journal bearing lubrication film breakdown"],
+        "osti": ["automotive transmission gear tooth cracking contact stress"],
+        "ntrs": ["spur gear tooth bending fatigue life prediction"]
+      }
+    },
+    {
+      "id": "M12",
+      "key": "cnc_voxel_chip_formation_chatter_roughness_gcode",
+      "tier": 1,
+      "queries": {
+        "arxiv": ["milling chip formation serrated titanium cutting sparks simulation", "machining chatter surface roughness Ra stability lobe"],
+        "openalex": ["five axis CNC voxel material removal cutting force"],
+        "europepmc": ["high speed machining thermal softening chip curl"],
+        "osti": ["titanium alloy Ti6Al4V milling tool wear cutting temperature"],
+        "ntrs": ["CNC toolpath material removal rate force prediction"]
+      }
+    },
+    {
+      "id": "M13",
+      "key": "crt_relativistic_magnetic_deflection_vacuum_implosion",
+      "tier": 1,
+      "queries": {
+        "arxiv": ["relativistic electron beam Lorentz magnetic deflection optics", "glass vacuum tube implosion fracture shock wave"],
+        "openalex": ["cathode ray tube shadow mask electron gun focusing"],
+        "europepmc": ["degaussing magnetic hysteresis ferromagnetic coil"],
+        "osti": ["charged particle beam relativistic Boris pusher magnetic field"],
+        "ntrs": ["electron optics deflection aberration magnetic lens"]
+      }
+    },
+    {
+      "id": "M01",
+      "key": "temperature_strain_rate_constitutive_curves_metals",
+      "tier": 1,
+      "queries": {
+        "arxiv": ["temperature dependent Young modulus yield strength alloy database", "Johnson Cook constitutive parameters high strain rate metals"],
+        "openalex": ["elevated temperature mechanical properties structural steel"],
+        "europepmc": ["high strain rate split Hopkinson pressure bar flow stress"],
+        "osti": ["thermophysical properties metals temperature conductivity specific heat"],
+        "ntrs": ["MMPDS metallic materials properties elevated temperature"]
+      }
+    }
+  ]
+}

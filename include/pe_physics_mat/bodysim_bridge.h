@@ -114,4 +114,80 @@ struct MedicalXrayState {
   return {mu, trans, hu};
 }
 
+// --- Material Simulator 6.0 Ecosystem SDK Extensions for `body-simulator` ---
+
+struct HgoTissueState {
+  double cauchy_stress_kpa = 0.0;
+  double collagen_fiber_kpa = 0.0;
+  double i4_invariant = 1.0;
+  bool fiber_ruptured = false;
+};
+
+struct BloodRheologyState {
+  double apparent_viscosity_pa_s = 0.00345;
+  double wall_shear_stress_pa = 0.0;
+  bool rouleaux_regime = false;
+};
+
+struct BallisticTraumaState {
+  double backface_signature_mm = 0.0;
+  double viscous_criterion_m_s = 0.0;
+  double rib_fracture_prob_01 = 0.0;
+  bool nij_limit_exceeded = false;  // NIJ 0101.06 clay BFS limit = 44 mm
+};
+
+/// Evaluates Holzapfel-Gasser-Ogden (HGO) anisotropic arterial/tendon/dermis collagen tissue stress.
+[[nodiscard]] inline HgoTissueState evaluateHgoAnisotropicTissue(
+    double stretch_lambda,
+    double c10_kpa = 18.0,
+    double k1_kpa = 120.0,
+    double k2 = 8.5,
+    double fiber_angle_deg = 28.0) noexcept {
+  const double lam = std::clamp(stretch_lambda, 0.75, 1.85);
+  const double rad = std::clamp(fiber_angle_deg, 0.0, 89.0) * (3.14159265358979323846 / 180.0);
+  const double c = std::cos(rad);
+  const double s = std::sin(rad);
+  // Isotropic Neo-Hookean matrix: sigma_iso = 2*c10*(lam^2 - 1/lam)
+  const double sig_iso = 2.0 * std::max(0.5, c10_kpa) * (lam * lam - 1.0 / lam);
+  // Invariant I4 along two symmetric collagen fiber families under uniaxial stretch
+  const double i4 = lam * lam * c * c + (1.0 / lam) * s * s;
+  const double e_f = std::max(0.0, i4 - 1.0);
+  const double sig_fib = 2.0 * std::max(0.0, k1_kpa) * e_f * std::exp(std::min(12.0, std::max(0.1, k2) * e_f * e_f))
+                       * (lam * lam * c * c);
+  const double tot = sig_iso + sig_fib;
+  return {tot, sig_fib, i4, tot > 1400.0};
+}
+
+/// Evaluates Carreau-Yasuda non-Newtonian whole human blood viscosity (Cho & Kensey 1991).
+[[nodiscard]] inline BloodRheologyState evaluateCarreauYasudaBlood(
+    double shear_rate_s1,
+    double hematocrit_01 = 0.45) noexcept {
+  const double gdot = std::max(1e-4, std::abs(shear_rate_s1));
+  const double hct = std::clamp(hematocrit_01, 0.20, 0.65);
+  const double hct_scale = std::exp(2.4 * (hct - 0.45));
+  const double mu_inf = 0.00345 * hct_scale;
+  const double mu_0 = 0.056 * hct_scale;
+  const double lam = 3.313;
+  const double n = 0.3568;
+  const double mu = mu_inf + (mu_0 - mu_inf) * std::pow(1.0 + std::pow(lam * gdot, 2.0), (n - 1.0) * 0.5);
+  return {mu, mu * gdot, gdot < 5.0};
+}
+
+/// Evaluates Behind-Armor Blunt Trauma (BABT) clay Back-Face Signature & Viscous Criterion (NIJ 0101.06).
+[[nodiscard]] inline BallisticTraumaState evaluateThoracicTrauma(
+    double projectile_ke_j,
+    double vest_areal_density_kg_m2,
+    double ceramic_strike_face_mm = 10.0) noexcept {
+  const double ke = std::clamp(projectile_ke_j, 50.0, 6000.0);
+  const double ad = std::clamp(vest_areal_density_kg_m2, 4.0, 55.0);
+  const double cer = std::clamp(ceramic_strike_face_mm, 0.0, 30.0);
+  // Rigid ceramic strike face spreads impulse area; heavier backing reduces BFS momentum transfer
+  const double spread = 1.0 + 0.14 * cer;
+  const double bfs_mm = std::clamp((0.28 * ke) / (ad * spread), 2.0, 95.0);
+  // Viscous criterion V*C [m/s] (Lau & Viano: >1.0 m/s carries >25% severe thoracic injury risk)
+  const double vc_m_s = std::clamp((bfs_mm / 230.0) * (12.0 * std::sqrt(ke / 3000.0)), 0.02, 3.2);
+  const double rib_p = 1.0 / (1.0 + std::exp(-5.5 * (vc_m_s - 0.95)));
+  return {bfs_mm, vc_m_s, rib_p, bfs_mm > 44.0};
+}
+
 }  // namespace pe_mat::bodysim

@@ -35,6 +35,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/alloy_designer_chem_v2_solver.cpp
   src/physics/arch_topo_seismic_solver.cpp
   src/physics/architecture_3d_solver.cpp
+  src/physics/armor_range_3d_builder.cpp
   src/physics/assembly_contact_solver.cpp
   src/physics/atomistic_eam_tersoff_cpfem_solver.cpp
   src/physics/automotive_studio_solver.cpp
@@ -53,6 +54,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/civil_building_asphalt_v3_solver.cpp
   src/physics/cnc_5axis_gcode_solver.cpp
   src/physics/cnc_contour_3d_solver.cpp
+  src/physics/cnc_voxel_chip_3d_solver.cpp
   src/physics/cohesive_fracture_3d_solver.cpp
   src/physics/progressive_fracture_solver.cpp
   src/physics/ballistics_armor_solver.cpp
@@ -70,6 +72,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/generative_design_vv2_solver.cpp
   src/physics/hpdc_solidification_solver.cpp
   src/physics/implicit_fem_phase_field_3d.cpp
+  src/physics/interactive_crt_v5_solver.cpp
   src/physics/inverse_calibration_solver.cpp
   src/physics/machining_joining_v3_solver.cpp
   src/physics/manufacturing_fibers_solver.cpp
@@ -84,6 +87,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/mpm_metal_cutting_solver.cpp
   src/physics/phase_field_3d_xfem_solver.cpp
   src/physics/plasma_chemistry_solver.cpp
+  src/physics/powertrain_cutaway_3d_solver.cpp
   src/physics/press_multilayer_v3_solver.cpp
   src/physics/quantum_dft_phonon_bio_solver.cpp
   src/physics/quantum_dft_reaxff_ddd_solver.cpp
@@ -97,6 +101,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/thermochem_cea_solver.cpp
   src/physics/unified_multiphysics_kernel.cpp
   src/physics/unified_sandbox_sensors_solver.cpp
+  src/physics/virtual_material_lab_solver.cpp
   src/physics/vv_benchmark_suite.cpp
   src/physics/working_devices_v4_solver.cpp
   src/render/marching_cubes_3d.cpp
@@ -213,7 +218,9 @@ if(MS_TESTS)
       mega_release_3_0_test
       mega_release_4_0_test
       mega_release_5_0_test
-      bridge_mechanics_3d_test)
+      bridge_mechanics_3d_test
+      mega_release_6_0_test
+      ecosystem_downstream_integration_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

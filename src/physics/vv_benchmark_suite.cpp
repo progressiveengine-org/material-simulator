@@ -9,8 +9,11 @@
 
 #include "materials/constitutive_models.h"
 #include "materials/material_spec.h"
+#include "pe_physics_mat/bodysim_bridge.h"
+#include "pe_physics_mat/drivesim_bridge.h"
 #include "physics/acoustics_modal_ndt_solver.h"
 #include "physics/adaptive_fem_v2_solver.h"
+#include "physics/armor_range_3d_builder.h"
 #include "physics/automotive_workshop_v2_solver.h"
 #include "physics/ballistics_3d_tank_solver.h"
 #include "physics/ballistics_composite_v4_solver.h"
@@ -21,6 +24,7 @@
 #include "physics/cad_step_tet_mesher.h"
 #include "physics/civil_building_asphalt_v3_solver.h"
 #include "physics/cnc_5axis_gcode_solver.h"
+#include "physics/cnc_voxel_chip_3d_solver.h"
 #include "physics/crt_v2_devices_solver.h"
 #include "physics/devices_xray_crt3_solver.h"
 #include "physics/exact_job_replay_engine.h"
@@ -28,11 +32,13 @@
 #include "physics/forming_forging_studio_solver.h"
 #include "physics/fsi_leidenfrost_flutter_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
+#include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
 #include "physics/phase_field_3d_xfem_solver.h"
 #include "physics/plasma_chemistry_solver.h"
+#include "physics/powertrain_cutaway_3d_solver.h"
 #include "physics/press_multilayer_v3_solver.h"
 #include "physics/quantum_dft_phonon_bio_solver.h"
 #include "physics/quantum_dft_reaxff_ddd_solver.h"
@@ -42,6 +48,7 @@
 #include "physics/shells_ropes_composites_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/thermochem_cea_solver.h"
+#include "physics/virtual_material_lab_solver.h"
 #include "physics/working_devices_v4_solver.h"
 
 namespace ms {
@@ -983,6 +990,241 @@ VvSuiteSummary runExperimentalVvSuite() {
     const double ref_mpa = (3.14159265358979323846 * 3.14159265358979323846 * 210000.0) / (kl_r * kl_r);
     pushVv("VV-53", "Euler Column Buckling Critical Stress of Steel Truss Strut", "Eurocode 3 / Timoshenko Stability",
            "Buckling sigma_cr", sim_mpa, ref_mpa, "MPa", 1.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // ==========================================================================
+  // V&V 4.0 Extension (VV-54 .. VV-75 -> 75/75 Published Multiphysics Benchmarks)
+  // ==========================================================================
+
+  // VV-54: Timoshenko Rectangular Plastic Hinge Moment M_p = 0.25 * b * h^2 * sigma_y (S355)
+  {
+    const auto t0 = Clock::now();
+    const double sim_mp = BridgeMechanics3DSolver::analyticalPlasticHingeMomentKnm(0.45, 0.80, 355.0);
+    const double ref_mp = 0.25 * 0.45 * 0.80 * 0.80 * 355.0 * 1000.0;
+    pushVv("VV-54", "Timoshenko Beam Plastic Hinge Capacity M_p (S355 Steel)", "Eurocode 3 / Horne Plastic Analysis",
+           "Plastic moment M_p", sim_mp, ref_mp, "kNm", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-55: Parabolic Suspension Main Cable Horizontal Thrust H = w * L^2 / (8 * f)
+  {
+    const auto t0 = Clock::now();
+    const double sim_h = BridgeMechanics3DSolver::analyticalParabolicCableTensionKn(80.0, 12.0, 45.0);
+    const double ref_h = (45.0 * 80.0 * 80.0) / (8.0 * 12.0);
+    pushVv("VV-55", "80m Suspension Cable Horizontal Thrust H = wL^2/(8f)", "Irvine Cable Structures / Timoshenko",
+           "Cable thrust H", sim_h, ref_h, "kN", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-56: ISO 6336-3 Gearbox Spur Pinion Tooth Root Bending Stress (Lewis Form Factor)
+  {
+    const auto t0 = Clock::now();
+    const double sim_sf = PowertrainCutaway3DSolver::analyticalIso6336LewisMpa(650.0, 0.040, 0.028, 0.004, 2.42);
+    const double ref_sf = ((650.0 / 0.040) / (0.028 * 0.004)) * 2.42 * 1.0e-6;
+    pushVv("VV-56", "ISO 6336-3 Gearbox Tooth Root Bending Stress (650 Nm)", "ISO 6336-3 / Lewis Bending Law",
+           "Root bending sigma_F", sim_sf, ref_sf, "MPa", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-57: ISO 6336-2 Hertzian Line Contact Gear Pitting Pressure
+  {
+    const auto t0 = Clock::now();
+    const double sim_sh = PowertrainCutaway3DSolver::analyticalHertzGearContactMpa(16250.0, 0.028, 0.00879, 115.0);
+    const double ref_sh = std::sqrt((16250.0 * 115.0e9) / (3.14159265358979323846 * 0.028 * 0.00879)) * 1.0e-6;
+    pushVv("VV-57", "ISO 6336-2 Gear Pitch-Line Hertz Contact Pitting Stress", "ISO 6336-2 / Hertz (1882)",
+           "Contact sigma_H", sim_sh, ref_sh, "MPa", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-58: Merchant-Oxley Orthogonal CNC Metal Cutting Shear Plane Angle
+  {
+    const auto t0 = Clock::now();
+    const double sim_phi = CncVoxelChip3DSolver::analyticalMerchantShearAngleDeg(34.0, 10.0);
+    pushVv("VV-58", "Merchant-Oxley Orthogonal Cutting Shear Angle (Ti-6Al-4V)", "Merchant (1945) / Oxley Mechanics",
+           "Shear angle phi", sim_phi, 33.0, "deg", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-59: Brammertz / ISO 4287 Machined Surface Roughness Ra = f^2 / (32 * r_nose)
+  {
+    const auto t0 = Clock::now();
+    const double sim_ra = CncVoxelChip3DSolver::analyticalSurfaceRoughnessRaUm(0.16, 0.80);
+    const double ref_ra = ((0.16 * 0.16) / (32.0 * 0.80)) * 1000.0;
+    pushVv("VV-59", "ISO 4287 Kinematic Machined Surface Roughness Ra", "Brammertz / ISO 4287 Turning-Milling",
+           "Roughness Ra", sim_ra, ref_ra, "um", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-60: Lanz-Odermatt 120mm WHA APFSDS Long-Rod Penetration into 300 HB RHA
+  {
+    const auto t0 = Clock::now();
+    ArmorRangeConfig acfg{};
+    acfg.projectile = ArmorProjectileType::Tank120WhaApfsds;
+    acfg.obliquity_deg = 0.0;
+    ArmorRange3DBuilder sol(acfg);
+    const double ref_pen = ArmorRange3DBuilder::analyticalLanzOdermattRhaMm(620.0, 25.0, 17600.0, 1680.0, 0.0, 300.0);
+    pushVv("VV-60", "Lanz-Odermatt 120mm WHA APFSDS Penetration into 300 HB RHA", "Lanz & Odermatt (2000) Ballistics",
+           "RHA penetration P", sol.lastSummary().predicted_pen_mm, ref_pen, "mm", 1.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-61: Lundberg Ceramic Armor Interface Dwell Transit Duration (SiC 20mm)
+  {
+    const auto t0 = Clock::now();
+    const double sim_dw = ArmorRange3DBuilder::analyticalCeramicDwellUs(20.0, 11800.0, 1400.0);
+    const double ref_dw = ((2.0 * 0.020) / 11800.0) * (1.85 * std::exp(-500.0 / 1550.0)) * 1.0e6;
+    pushVv("VV-61", "SiC Ceramic Armor Elastic-Wave Interface Dwell Time", "Lundberg et al. (2000) Int. J. Impact",
+           "Dwell duration t_d", sim_dw, ref_dw, "us", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-62: ASTM E92 Vickers 136-deg Diamond Pyramid Indenter Hardness (Steel S355, 30 kgf)
+  {
+    const auto t0 = Clock::now();
+    VirtualTestConfig vcfg{};
+    vcfg.test_type = VirtualTestType::VickersIndenter;
+    vcfg.material_name = "Steel S355";
+    vcfg.load_param = 30.0;
+    VirtualMaterialLabSolver sol(vcfg);
+    const auto s = sol.step(3.0);
+    pushVv("VV-62", "ASTM E92 Vickers 136-deg Diamond Pyramid Indentation HV", "ASTM E92 / ISO 6507 Hardness",
+           "Vickers hardness", s.vickers_hv, 175.0, "HV", 1.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-63: Considere Uniaxial Tensile Necking Instability Strain eps_u = n (Hollomon S355)
+  {
+    const auto t0 = Clock::now();
+    const double sim_eu = VirtualMaterialLabSolver::analyticalConsidereStrain(0.24);
+    pushVv("VV-63", "Considere Uniaxial Tensile Necking Criterion (eps_u = n)", "Considere (1885) / ASTM E8",
+           "Uniform strain eps_u", sim_eu, 0.24, "-", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-64: ASTM E23 Charpy V-Notch Ductile-to-Brittle Transition Mid-Shelf Energy
+  {
+    const auto t0 = Clock::now();
+    const double sim_kv = VirtualMaterialLabSolver::analyticalCharpyDbttJ(-15.0, -15.0, 14.0, 185.0, 36.0);
+    pushVv("VV-64", "ASTM E23 Charpy V-Notch DBTT Inflection Energy (-15 C)", "ASTM E23 / GOST 9454 Impact",
+           "Impact energy KV", sim_kv, 99.5, "J", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-65: Relativistic CRT Electron Larmor Gyroradius (25 kV Anode, B = 10 mT)
+  {
+    const auto t0 = Clock::now();
+    const double sim_rl = InteractiveCrtV5Solver::analyticalLorentzRadiusMm(25.0, 10.0);
+    const double g = 1.0 + 25000.0 / 510998.95;
+    const double b = std::sqrt(1.0 - 1.0 / (g * g));
+    const double ref_rl = (g * 9.1093837015e-31 * b * 2.99792458e8) / (1.602176634e-19 * 0.010) * 1000.0;
+    pushVv("VV-65", "Relativistic CRT Electron Larmor Gyroradius (25 kV, 10 mT)", "Jackson Classical Electrodynamics",
+           "Larmor radius r_L", sim_rl, ref_rl, "mm", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-66: DriveSim SDK - WLF Temperature-Shifted Asphalt Dynamic Modulus at 20 C
+  {
+    const auto t0 = Clock::now();
+    const auto st = pe_mat::drivesim::evaluateAsphaltPass(80.0, 20.0, 20.0);
+    const double ref_e = 1150.0 + 1850.0 * std::log10(1.0 + (20.0 / 0.25) * 10.0);
+    pushVv("VV-66", "DriveSim SDK: WLF Viscoelastic Asphalt Modulus (20 C, 20 m/s)", "Williams-Landel-Ferry / AASHTO MEPDG",
+           "Dynamic modulus E*", st.dynamic_modulus_mpa, ref_e, "MPa", 1.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-67: DriveSim SDK - Ventilated Cast-Iron Brake Rotor Thermal Rise (45 kW, 0.1 s)
+  {
+    const auto t0 = Clock::now();
+    const auto st = pe_mat::drivesim::stepBrakeDiscThermal(80.0, 45000.0, 25.0, 0.1, false);
+    const double h = 24.0 + 4.8 * std::pow(25.0, 0.78);
+    const double q_c = h * 0.165 * 60.0;
+    const double q_r = 0.62 * 5.6703744e-8 * 0.165 * (std::pow(353.15, 4.0) - std::pow(293.15, 4.0));
+    const double ref_t = 80.0 + ((45000.0 - q_c - q_r) / (4.8 * 490.0)) * 0.1;
+    pushVv("VV-67", "DriveSim SDK: Ventilated Brake Disc Energy Balance (45 kW)", "SAE J2522 / Stefan-Boltzmann",
+           "Rotor temp T", st.rotor_temp_c, ref_t, "C", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-68: DriveSim SDK - Abramowicz-Jones Frontal Crash-Box Accordion Mean Crush Force
+  {
+    const auto t0 = Clock::now();
+    const auto st = pe_mat::drivesim::evaluateFrontalCrashRail(1600.0, 15.6, false);
+    const double ref_kn = 13.06 * 440.0e6 * std::pow(0.0024, 1.67) * std::pow(0.09, 0.33) * 1.0e-3;
+    pushVv("VV-68", "DriveSim SDK: Abramowicz-Jones Steel Crash-Rail Crush Force", "Abramowicz & Jones (1984) EuroNCAP",
+           "Mean crush P_m", st.mean_crush_force_kn, ref_kn, "kN", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-69: DriveSim SDK - ISO 6336 Gearbox Tooth Root Stress (400 Nm, 2nd Gear 2.12:1)
+  {
+    const auto t0 = Clock::now();
+    const auto st = pe_mat::drivesim::evaluateGearboxToothStress(400.0, 3500.0, 1.0, 1);
+    const double ref_r = ((400.0 * 2.12 / 0.052) * 2.42) / (0.030 * 0.0035) * 1.0e-6;
+    pushVv("VV-69", "DriveSim SDK: ISO 6336-3 Gearbox 2nd-Gear Tooth Root Stress", "ISO 6336-3 / Automotive Drivetrain",
+           "Lewis root stress", st.lewis_root_mpa, ref_r, "MPa", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-70: DriveSim SDK - AASHTO LRFD Bridge Deck Dynamic Load Allowance (20 m/s)
+  {
+    const auto t0 = Clock::now();
+    const auto st = pe_mat::drivesim::evaluateBridgeDeckContact(100.0, 12.0, 0.0, 20.0);
+    pushVv("VV-70", "DriveSim SDK: AASHTO LRFD Bridge Dynamic Impact Factor", "AASHTO LRFD Bridge Design Specs",
+           "Impact factor IM", st.dynamic_impact_factor, 1.24, "-", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-71: BodySim SDK - Uniaxial Incompressible Ogden Soft Tissue Stress (lambda=1.30)
+  {
+    const auto t0 = Clock::now();
+    const auto st = pe_mat::bodysim::evaluateOgdenSoftTissue(1.30, 24.0, 9.5, 380.0);
+    const double ref_s = (48.0 / 9.5) * (std::pow(1.30, 9.5) - std::pow(1.30, -4.75));
+    pushVv("VV-71", "BodySim SDK: Ogden Hyperelastic Skeletal Muscle Stress", "Ogden (1972) / Fung Biomechanics",
+           "Cauchy stress", st.cauchy_stress_kpa, ref_s, "kPa", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-72: BodySim SDK - Holzapfel-Gasser-Ogden (HGO) Anisotropic Collagen Tissue
+  {
+    const auto t0 = Clock::now();
+    const auto st = pe_mat::bodysim::evaluateHgoAnisotropicTissue(1.25, 18.0, 120.0, 8.5, 28.0);
+    const double rad = 28.0 * (3.14159265358979323846 / 180.0);
+    const double c = std::cos(rad), s = std::sin(rad);
+    const double i4 = 1.25 * 1.25 * c * c + (1.0 / 1.25) * s * s;
+    const double ef = i4 - 1.0;
+    const double ref_s = 36.0 * (1.25 * 1.25 - 0.8) + 240.0 * ef * std::exp(8.5 * ef * ef) * 1.25 * 1.25 * c * c;
+    pushVv("VV-72", "BodySim SDK: HGO Anisotropic Collagen Fiber Tissue Stress", "Holzapfel, Gasser & Ogden (2000)",
+           "HGO stress", st.cauchy_stress_kpa, ref_s, "kPa", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-73: BodySim SDK - Carreau-Yasuda Human Whole Blood Viscosity at 100 s^-1
+  {
+    const auto t0 = Clock::now();
+    const auto st = pe_mat::bodysim::evaluateCarreauYasudaBlood(100.0, 0.45);
+    pushVv("VV-73", "BodySim SDK: Carreau-Yasuda Whole Blood Viscosity (100/s)", "Cho & Kensey (1991) Biorheology",
+           "Blood viscosity", st.apparent_viscosity_pa_s, 0.00470, "Pa*s", 3.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-74: BodySim SDK - NIST XCOM Cortical Bone Medical X-Ray Attenuation (80 kVp)
+  {
+    const auto t0 = Clock::now();
+    const auto st = pe_mat::bodysim::evaluateMedicalXray(1, 2.0, 80.0);
+    const double ref_mu = 0.34 + 0.72 * std::pow(35.0 / 36.0, 2.75);
+    pushVv("VV-74", "BodySim SDK: NIST XCOM Cortical Bone Attenuation (80 kVp)", "NIST XCOM Photon Cross-Sections",
+           "Linear mu", st.mu_linear_cm1, ref_mu, "1/cm", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-75: BodySim SDK - NIJ 0101.06 Level IV Vest Behind-Armor Blunt Trauma Clay BFS
+  {
+    const auto t0 = Clock::now();
+    const auto st = pe_mat::bodysim::evaluateThoracicTrauma(3200.0, 28.0, 10.0);
+    const double ref_bfs = (0.28 * 3200.0) / (28.0 * (1.0 + 0.14 * 10.0));
+    pushVv("VV-75", "BodySim SDK: NIJ 0101.06 Behind-Armor Blunt Trauma Clay BFS", "NIJ Standard 0101.06 / Lau-Viano",
+           "Clay BFS depth", st.backface_signature_mm, ref_bfs, "mm", 0.5,
            std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
   }
 

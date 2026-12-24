@@ -973,6 +973,35 @@ vec3 ironbowPalette(float t) {
 }
 
 void main() {
+  if (uOpticsMode > 5.5) {
+    // Volumetric Incandescent Fracture & Planck Blackbody Shader (600-2500 K glow + glowing crack rims)
+    vec3 c0 = texture(tScene, vUv).rgb;
+    vec3 bl = texture(tBloomB, vUv).rgb;
+    vec2 dx = vec2(uTexelSize.x * 0.95, 0.0);
+    vec2 dy = vec2(0.0, uTexelSize.y * 0.95);
+    float edge = length(texture(tScene, vUv + dx).rgb - texture(tScene, vUv - dx).rgb)
+               + length(texture(tScene, vUv + dy).rgb - texture(tScene, vUv - dy).rgb);
+    float luma = dot(c0, vec3(0.2126, 0.7152, 0.0722));
+    float hotSignal = clamp(max(0.0, c0.r - c0.b * 0.55) * 1.15 + dot(bl, vec3(0.55, 0.35, 0.15)) + edge * 0.68, 0.0, 1.0);
+    // Physically calibrated Planck blackbody color ramp (600 K cherry -> 1100 K orange -> 1800 K gold -> 2500 K white)
+    vec3 b0 = vec3(0.10, 0.12, 0.16);
+    vec3 b1 = vec3(0.68, 0.08, 0.03);
+    vec3 b2 = vec3(1.00, 0.44, 0.06);
+    vec3 b3 = vec3(1.00, 0.88, 0.42);
+    vec3 b4 = vec3(1.00, 0.99, 0.95);
+    vec3 bb = b0;
+    if (hotSignal < 0.25) bb = mix(b0, b1, hotSignal * 4.0);
+    else if (hotSignal < 0.52) bb = mix(b1, b2, (hotSignal - 0.25) / 0.27);
+    else if (hotSignal < 0.80) bb = mix(b2, b3, (hotSignal - 0.52) / 0.28);
+    else bb = mix(b3, b4, (hotSignal - 0.80) / 0.20);
+    float crackRim = smoothstep(0.12, 0.58, edge);
+    vec3 coolBase = c0 * vec3(0.45, 0.52, 0.64);
+    vec3 col = mix(coolBase, bb * (0.75 + 0.65 * luma), smoothstep(0.10, 0.65, hotSignal))
+             + vec3(1.0, 0.58, 0.16) * crackRim * (0.45 + 0.85 * hotSignal)
+             + bl * vec3(1.1, 0.72, 0.32) * 0.65;
+    gl_FragColor = vec4(clamp(acesFilmic(col * uExposure), 0.0, 1.0), 1.0);
+    return;
+  }
   if (uOpticsMode > 4.5) {
     // Steel Temper Oxide Thin-Film Interference (220-340 C Fe3O4) + Complex (n,k) Conductor Fresnel & SSR Sheen
     vec3 c0 = texture(tScene, vUv).rgb;
@@ -1219,6 +1248,7 @@ void PePostProcessPipeline::render(
   else if (settings.debug_mode == 6) optics = 3.0;
   else if (settings.debug_mode == 7) optics = 4.0;
   else if (settings.debug_mode == 8) optics = 5.0;
+  else if (settings.debug_mode == 9) optics = 6.0;
   u_optics_mode_->value = optics;
 
   renderer.renderFullscreen(bright_h_mat_, bloom_a_);

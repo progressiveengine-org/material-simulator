@@ -145,4 +145,87 @@ struct DiffGearState {
   return {hertz, root, sf, (oil < 0.35 || hertz > 1420.0)};
 }
 
+// --- Material Simulator 6.0 Ecosystem SDK Extensions for `driving-simulator.cpp` ---
+
+struct BridgeDeckContactState {
+  double vertical_reaction_kn = 0.0;
+  double dynamic_impact_factor = 1.15;
+  double effective_deck_stiffness_kn_m = 2500.0;
+  double ride_drop_mm = 0.0;
+  bool deck_collapsed = false;
+};
+
+struct FrostHeaveState {
+  double heave_displacement_mm = 0.0;
+  double thaw_modulus_ratio = 1.0;
+  double pothole_risk_01 = 0.0;
+  bool ice_lens_active = false;
+};
+
+struct GearboxToothFailureState {
+  double hertz_contact_mpa = 0.0;
+  double lewis_root_mpa = 0.0;
+  double ehl_oil_film_um = 4.0;
+  double safety_factor = 2.5;
+  bool tooth_sheared = false;
+  bool bearing_seized = false;
+};
+
+/// Couples vehicle tire axle load onto a live deformable/collapsing bridge deck (AASHTO LRFD IM).
+[[nodiscard]] inline BridgeDeckContactState evaluateBridgeDeckContact(
+    double axle_load_kn,
+    double deck_deflection_mm,
+    double bridge_damage_01,
+    double speed_m_s) noexcept {
+  const double load = std::clamp(axle_load_kn, 1.0, 450.0);
+  const double dmg = std::clamp(bridge_damage_01, 0.0, 1.0);
+  const double v = std::clamp(std::abs(speed_m_s), 0.0, 65.0);
+  // AASHTO dynamic load allowance rises with vehicle speed and deck roughness
+  const double im = 1.0 + std::min(0.35, 0.012 * v + 0.18 * dmg);
+  const bool collapsed = (dmg >= 0.99);
+  const double stiff = collapsed ? 0.0 : (3200.0 * (1.0 - 0.85 * dmg));
+  const double rx = collapsed ? 0.0 : (load * im);
+  const double drop = collapsed ? std::max(500.0, deck_deflection_mm) : std::max(0.0, deck_deflection_mm);
+  return {rx, im, stiff, drop, collapsed};
+}
+
+/// Evaluates cryogenic ice-lens frost heave & spring thaw road modulus collapse.
+[[nodiscard]] inline FrostHeaveState evaluateFrostHeaveRoad(
+    double pavement_temp_c,
+    double subgrade_moisture_01,
+    double freezing_days) noexcept {
+  const double m = std::clamp(subgrade_moisture_01, 0.0, 1.0);
+  const double days = std::max(0.0, freezing_days);
+  const bool ice = (pavement_temp_c < -0.5 && m > 0.25 && days > 1.0);
+  // Segregated ice lens growth proportional to sqrt(freezing index) * moisture
+  const double heave_mm = ice ? (4.8 * m * std::sqrt(days * std::abs(pavement_temp_c))) : 0.0;
+  // Spring thaw weakens unbound base up to 62% when transitioning 0..+8 C after deep freeze
+  const bool thawing = (pavement_temp_c >= 0.0 && pavement_temp_c <= 8.0 && days > 5.0);
+  const double thaw_ratio = thawing ? std::clamp(1.0 - 0.58 * m * std::min(1.0, days / 25.0), 0.35, 1.0)
+                                    : (ice ? 1.85 : 1.0);
+  const double pothole = std::clamp((1.0 - thaw_ratio) * 1.45 + (heave_mm / 120.0), 0.0, 1.0);
+  return {heave_mm, thaw_ratio, pothole, ice};
+}
+
+/// Evaluates ISO 6336-2/3 gearbox meshing tooth stress, EHL oil film thickness & oil starvation failure.
+[[nodiscard]] inline GearboxToothFailureState evaluateGearboxToothStress(
+    double input_torque_nm,
+    double rpm,
+    double oil_health_01,
+    int gear_idx = 1) noexcept {
+  static constexpr double kRatios[4] = {3.58, 2.12, 1.41, 1.00};
+  const int gi = std::clamp(gear_idx, 0, 3);
+  const double tq = std::clamp(std::abs(input_torque_nm), 5.0, 4000.0) * kRatios[gi];
+  const double oil = std::clamp(oil_health_01, 0.05, 1.0);
+  const double pitch_r = 0.052;
+  const double face_w = 0.030;
+  const double mod_m = 0.0035;
+  const double ft = tq / pitch_r;
+  const double lewis = (ft * 2.42) / (face_w * mod_m) * 1.0e-6;
+  const double hertz = std::sqrt((ft * 115.0e9) / (3.14159265 * face_w * 0.0155)) * 1.0e-6 / std::sqrt(oil);
+  const double film_um = std::clamp(0.45 * std::pow(std::max(100.0, rpm) / 1000.0, 0.68) * oil * 3.8, 0.05, 12.0);
+  const double sf = std::min(1650.0 / std::max(1.0, hertz), 740.0 / std::max(1.0, lewis));
+  return {hertz, lewis, film_um, sf, (lewis > 740.0), (film_um < 0.25)};
+}
+
 }  // namespace pe_mat::drivesim

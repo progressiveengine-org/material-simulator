@@ -12,11 +12,14 @@
 #include "io/vtk_exporter.h"
 #include "materials/constitutive_models.h"
 #include "materials/material_spec.h"
+#include "pe_physics_mat/bodysim_bridge.h"
+#include "pe_physics_mat/drivesim_bridge.h"
 #include "physics/acoustics_modal_ndt_solver.h"
 #include "physics/adaptive_fem_v2_solver.h"
 #include "physics/alloy_designer_chem_v2_solver.h"
 #include "physics/arch_topo_seismic_solver.h"
 #include "physics/architecture_3d_solver.h"
+#include "physics/armor_range_3d_builder.h"
 #include "physics/assembly_contact_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/automotive_studio_solver.h"
@@ -36,6 +39,7 @@
 #include "physics/civil_building_asphalt_v3_solver.h"
 #include "physics/cnc_5axis_gcode_solver.h"
 #include "physics/cnc_contour_3d_solver.h"
+#include "physics/cnc_voxel_chip_3d_solver.h"
 #include "physics/cohesive_fracture_3d_solver.h"
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
@@ -52,6 +56,7 @@
 #include "physics/generative_design_vv2_solver.h"
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
+#include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
@@ -65,6 +70,7 @@
 #include "physics/multiscale_cpfem_md_dft_solver.h"
 #include "physics/phase_field_3d_xfem_solver.h"
 #include "physics/plasma_chemistry_solver.h"
+#include "physics/powertrain_cutaway_3d_solver.h"
 #include "physics/press_multilayer_v3_solver.h"
 #include "physics/progressive_fracture_solver.h"
 #include "physics/quantum_dft_phonon_bio_solver.h"
@@ -78,6 +84,7 @@
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/thermochem_cea_solver.h"
 #include "physics/unified_multiphysics_kernel.h"
+#include "physics/virtual_material_lab_solver.h"
 #include "physics/unified_sandbox_sensors_solver.h"
 #include "physics/vv_benchmark_suite.h"
 #include "physics/working_devices_v4_solver.h"
@@ -1556,6 +1563,104 @@ MS_WASM_EXPORT const char* ms_bridge3d_status_json(
 }
 MS_WASM_EXPORT double ms_bridge3d_euler_mpa(double e_gpa, double len_m, double r_gyr_m) {
   return ms::BridgeMechanics3DSolver::analyticalEulerBucklingMpa(e_gpa, len_m, r_gyr_m, 1.0);
+}
+
+// --- Material Simulator 6.0 C++26 WASM Bridges (+14 bridges -> 110 total!) ---
+MS_WASM_EXPORT double ms_bridge3d_plastic_mp_knm(double b_m, double h_m, double sigma_y_mpa) {
+  return ms::BridgeMechanics3DSolver::analyticalPlasticHingeMomentKnm(b_m, h_m, sigma_y_mpa);
+}
+MS_WASM_EXPORT const char* ms_bridge3d_custom_json(double span_m, int add_kind) {
+  ms::BridgeMechanicsConfig c{};
+  c.type = ms::BridgeArchType::CustomDesigner;
+  c.span_m = span_m;
+  ms::BridgeMechanics3DSolver sol(c);
+  if (add_kind >= 0) (void)sol.addCustomReinforcement(add_kind);
+  g_last_v5_buf = sol.exportBridgeJson();
+  return g_last_v5_buf.c_str();
+}
+MS_WASM_EXPORT double ms_powertrain3d_eval(const char* mode_id, double torque_nm, double rpm, double oil_01) {
+  ms::PowertrainCutawayConfig c{};
+  c.mode = mode_id ? ms::parsePowertrainCutawayMode(mode_id) : ms::PowertrainCutawayMode::GearboxSpurHelical;
+  c.torque_nm = torque_nm; c.rpm = rpm; c.oil_health_01 = oil_01;
+  ms::PowertrainCutaway3DSolver sol(c);
+  ms::PowertrainCutawaySummary s{};
+  for (int k = 0; k < 15; ++k) s = sol.step(0.03);
+  g_last_v5_buf = sol.statusJson();
+  return s.lewis_root_mpa;
+}
+MS_WASM_EXPORT double ms_powertrain3d_lewis_mpa(double torque_nm, double pitch_r_m, double face_w_m, double mod_m) {
+  return ms::PowertrainCutaway3DSolver::analyticalIso6336LewisMpa(torque_nm, pitch_r_m, face_w_m, mod_m, 2.42);
+}
+MS_WASM_EXPORT double ms_cnc_voxel_eval(int mat_idx, double rpm, double ap_mm, double feed) {
+  ms::CncVoxelChipConfig c{};
+  c.material_idx = mat_idx; c.spindle_rpm = rpm; c.depth_ap_mm = ap_mm; c.feed_mm_min = feed;
+  ms::CncVoxelChip3DSolver sol(c);
+  ms::CncVoxelChipSummary s{};
+  for (int k = 0; k < 20; ++k) s = sol.step(0.04);
+  g_last_v5_buf = sol.statusJson();
+  return s.cutting_force_n;
+}
+MS_WASM_EXPORT double ms_cnc_merchant_phi_deg(double fric_deg, double rake_deg) {
+  return ms::CncVoxelChip3DSolver::analyticalMerchantShearAngleDeg(fric_deg, rake_deg);
+}
+MS_WASM_EXPORT double ms_armor_range_eval(int preset_id, const char* proj_id, double obliq_deg) {
+  ms::ArmorRangeConfig c{};
+  c.preset_id = preset_id;
+  c.projectile = proj_id ? ms::parseArmorProjectileType(proj_id) : ms::ArmorProjectileType::Tank120DuApfsds;
+  c.obliquity_deg = obliq_deg;
+  ms::ArmorRange3DBuilder sol(c);
+  ms::ArmorRangeSummary s{};
+  for (int k = 0; k < 35; ++k) s = sol.step(18.0);
+  g_last_v5_buf = sol.statusJson();
+  return s.penetrated_mm;
+}
+MS_WASM_EXPORT double ms_armor_lanz_odermatt_mm(double l_mm, double d_mm, double rho_p, double v_m_s, double obliq_deg) {
+  return ms::ArmorRange3DBuilder::analyticalLanzOdermattRhaMm(l_mm, d_mm, rho_p, v_m_s, obliq_deg, 300.0);
+}
+MS_WASM_EXPORT double ms_virtual_lab_eval(const char* test_id, const char* mat_name, double temp_c, double load_param) {
+  ms::VirtualTestConfig c{};
+  c.test_type = test_id ? ms::parseVirtualTestType(test_id) : ms::VirtualTestType::InstronTensile;
+  if (mat_name && mat_name[0]) c.material_name = mat_name;
+  c.test_temp_c = temp_c; c.load_param = load_param;
+  ms::VirtualMaterialLabSolver sol(c);
+  ms::VirtualTestSummary s{};
+  for (int k = 0; k < 25; ++k) s = sol.step(0.1);
+  g_last_v5_buf = sol.statusJson();
+  if (c.test_type == ms::VirtualTestType::CharpyImpact) return s.absorbed_energy_j;
+  if (c.test_type == ms::VirtualTestType::VickersIndenter) return s.vickers_hv;
+  return s.uts_mpa;
+}
+MS_WASM_EXPORT const char* ms_virtual_lab_calibrated_json(const char* test_id, const char* mat_name) {
+  ms::VirtualTestConfig c{};
+  c.test_type = test_id ? ms::parseVirtualTestType(test_id) : ms::VirtualTestType::InstronTensile;
+  if (mat_name && mat_name[0]) c.material_name = mat_name;
+  ms::VirtualMaterialLabSolver sol(c);
+  g_last_v5_buf = sol.exportCalibratedMaterialJson();
+  return g_last_v5_buf.c_str();
+}
+MS_WASM_EXPORT double ms_crt5_eval(const char* pattern_id, double anode_kv, double magnet_mt) {
+  ms::CrtV5Config c{};
+  c.pattern = pattern_id ? ms::parseCrtTestPattern(pattern_id) : ms::CrtTestPattern::SmpteColorBars;
+  c.anode_kv = anode_kv; c.magnet_strength_mt = magnet_mt;
+  ms::InteractiveCrtV5Solver sol(c);
+  const auto s = sol.step(0.02);
+  g_last_v5_buf = sol.statusJson();
+  return s.color_purity_error_pct;
+}
+MS_WASM_EXPORT double ms_crt5_larmor_mm(double anode_kv, double b_mt) {
+  return ms::InteractiveCrtV5Solver::analyticalLorentzRadiusMm(anode_kv, b_mt);
+}
+MS_WASM_EXPORT double ms_sdk_drivesim_eval(double axle_kn, double temp_c, double speed_m_s, double torque_nm, double oil_01) {
+  const auto road = pe_mat::drivesim::evaluateAsphaltPass(axle_kn, temp_c, speed_m_s);
+  const auto gear = pe_mat::drivesim::evaluateGearboxToothStress(torque_nm, 3400.0, oil_01, 1);
+  const auto brg = pe_mat::drivesim::evaluateBridgeDeckContact(axle_kn, 14.0, 0.15, speed_m_s);
+  return road.dynamic_modulus_mpa + gear.lewis_root_mpa * 0.01 + brg.dynamic_impact_factor;
+}
+MS_WASM_EXPORT double ms_sdk_bodysim_eval(double stretch_lam, double shear_rate, double proj_ke_j, double vest_ad) {
+  const auto hgo = pe_mat::bodysim::evaluateHgoAnisotropicTissue(stretch_lam);
+  const auto bld = pe_mat::bodysim::evaluateCarreauYasudaBlood(shear_rate);
+  const auto babt = pe_mat::bodysim::evaluateThoracicTrauma(proj_ke_j, vest_ad, 10.0);
+  return hgo.cauchy_stress_kpa + babt.backface_signature_mm + bld.apparent_viscosity_pa_s * 100.0;
 }
 
 }  // extern "C"

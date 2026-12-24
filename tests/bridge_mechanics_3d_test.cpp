@@ -142,15 +142,47 @@ int main() {
     assert(!sol.vehicles().empty() && std::abs(sol.vehicles()[0].mass_tons - 240.0) < 0.01);
   }
 
-  // 4. Verify 53/53 Experimental & Analytical V&V 3.0+ benchmarks (including VV-51..VV-53)
+  // 3d. Bridges 2.0 (Material Simulator 6.0): 6-DOF Tumbling Debris, Custom Designer, .msbridge.json,
+  //     4-Car 240t Freight Train, Timoshenko Plastic Hinges M_p, and 2-Way FSI FloodIceScour!
+  {
+    ms::BridgeMechanicsConfig cfg{};
+    cfg.type = ms::BridgeArchType::CustomDesigner;
+    cfg.material = ms::BridgeMaterialKind::StructuralSteel;
+    cfg.scenario = ms::BridgeLoadScenario::FloodIceScour;
+    cfg.vehicle_kind = 2;  // 4-Car 240t Freight Train
+    cfg.live_load_tons = 240.0;
+    cfg.hazard_intensity = 1.45;
+    ms::BridgeMechanics3DSolver sol(cfg);
+    assert(sol.vehicles().size() == 4u);
+    assert(!sol.riverFloes().empty());
+    const int before_mems = static_cast<int>(sol.members().size());
+    assert(sol.addCustomReinforcement(0) > 0);  // Add river pier
+    assert(sol.addCustomReinforcement(1) > 0);  // Add overhead arch rib
+    assert(static_cast<int>(sol.members().size()) > before_mems);
+    const std::string json = sol.exportBridgeJson();
+    assert(json.find("msbridge-6.0") != std::string::npos);
+    assert(sol.importBridgeJson(json));
+
+    (void)sol.severCriticalMember();
+    (void)sol.severCriticalMember();
+    ms::BridgeMechanicsSummary s{};
+    for (int k = 0; k < 25; ++k) s = sol.step(0.03);
+    assert(sol.debris().size() >= 4u);
+    assert(s.pier_scour_depth_m > 0.0);
+    assert(s.max_moment_knm > 0.0);
+    std::printf("[BRIDGES 2.0] Custom+Train+Flood OK | debris=%zu splashes=%zu scour=%.2fm maxM=%.1fkNm\n",
+                sol.debris().size(), sol.splashes().size(), s.pier_scour_depth_m, s.max_moment_knm);
+  }
+
+  // 4. Verify 75/75 Experimental & Analytical V&V 4.0 benchmarks (including VV-51..VV-75)
   {
     const auto vv = ms::runExperimentalVvSuite();
-    std::printf("[V&V 3.0+ Bridges] %d/%d PASSED | mean_err=%.2f%%\n",
+    std::printf("[V&V 4.0 Bridges+] %d/%d PASSED | mean_err=%.2f%%\n",
                 vv.passed_benchmarks, vv.total_benchmarks, vv.mean_rel_error_pct);
-    assert(vv.total_benchmarks >= 53);
+    assert(vv.total_benchmarks >= 75);
     assert(vv.all_passed);
   }
 
-  std::printf("ALL Multi-Type 3D Bridge Structural Mechanics (10 Types + 6 Materials + 53/53 V&V) tests PASSED.\n");
+  std::printf("ALL Multi-Type 3D Bridge 2.0 (11 Types + Debris + Train + Flood + 75/75 V&V) tests PASSED.\n");
   return 0;
 }

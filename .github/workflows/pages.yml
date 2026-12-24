@@ -44,7 +44,7 @@ jobs:
           cp l10n/ui/*.json site/l10n/ui/
           em++ -O2 -std=c++23 -Wall -Wextra -Wno-unused-parameter \
             -DMS_HAS_PROGRESSIVE_ENGINE=0 \
-            -Isrc \
+            -Isrc -Iinclude \
             src/io/vtk_exporter.cpp \
             src/materials/material_catalog.cpp \
             src/materials/constitutive_models.cpp \
@@ -117,6 +117,11 @@ jobs:
             src/physics/ballistics_composite_v4_solver.cpp \
             src/physics/thermochem_cea_solver.cpp \
             src/physics/quantum_dft_phonon_bio_solver.cpp \
+            src/physics/powertrain_cutaway_3d_solver.cpp \
+            src/physics/cnc_voxel_chip_3d_solver.cpp \
+            src/physics/armor_range_3d_builder.cpp \
+            src/physics/virtual_material_lab_solver.cpp \
+            src/physics/interactive_crt_v5_solver.cpp \
             src/physics/vv_benchmark_suite.cpp \
             src/render/marching_cubes_3d.cpp \
             src/wasm/ms_wasm_api.cpp \

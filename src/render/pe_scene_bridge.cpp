@@ -6298,11 +6298,11 @@ BridgeMechanicsPeScene buildBridgeMechanics3DPEScene(const BridgeMechanics3DSolv
     out.member_meshes.push_back(std::move(m));
   }
 
-  // Up to 4 live moving 3D heavy vehicles / tanks rolling across the deformed deck!
-  for (int vi = 0; vi < 4; ++vi) {
+  // Up to 6 live moving 3D articulated vehicles / 4-car freight train rolling across the deformed deck!
+  for (int vi = 0; vi < 6; ++vi) {
     fs::MaterialParams vmp{};
-    vmp.color = fs::Color(vi == 0 ? 0xfacc15u : 0xf97316u);
-    vmp.emissive = fs::Color(0xeab308u);
+    vmp.color = fs::Color(vi == 0 ? 0xfacc15u : (vi % 2 == 1 ? 0xf97316u : 0x38bdf8u));
+    vmp.emissive = fs::Color(vi == 0 ? 0xeab308u : 0xd97706u);
     vmp.emissiveIntensity = 0.35;
     vmp.shininess = 100.0;
     auto vm = fs::make<fs::Mesh>(fs::boxGeometry(0.068, 0.028, 0.036), fs::phong(vmp));
@@ -6311,17 +6311,82 @@ BridgeMechanicsPeScene buildBridgeMechanics3DPEScene(const BridgeMechanics3DSolv
     out.vehicle_meshes.push_back(std::move(vm));
   }
 
-  syncBridgeMechanics3DPEScene(out, sim);
+  // Pool of 48 real 6-DOF tumbling debris fragments spawned on member fracture!
+  for (int di = 0; di < 48; ++di) {
+    fs::MaterialParams dmp{};
+    dmp.color = fs::Color(0xf97316u);
+    dmp.emissive = fs::Color(0xdc2626u);
+    dmp.emissiveIntensity = 0.45;
+    dmp.shininess = 60.0;
+    auto dm = fs::make<fs::Mesh>(fs::boxGeometry(0.014, 0.012, 0.042), fs::phong(dmp));
+    dm->visible = false;
+    out.scene->add(dm);
+    out.debris_meshes.push_back(std::move(dm));
+  }
+
+  // Pool of 12 floating river ice floes / flood logs (2-Way FSI FloodIceScour)
+  for (int fi = 0; fi < 12; ++fi) {
+    fs::MaterialParams fmp{};
+    fmp.color = fs::Color((fi % 3 == 0) ? 0x92400eu : 0xe0f2feu);
+    fmp.emissive = fs::Color((fi % 3 == 0) ? 0x451a03u : 0x38bdf8u);
+    fmp.emissiveIntensity = 0.25;
+    fmp.shininess = 85.0;
+    auto fm = fs::make<fs::Mesh>(fs::boxGeometry(0.042, 0.010, 0.032), fs::phong(fmp));
+    fm->visible = false;
+    out.scene->add(fm);
+    out.floe_meshes.push_back(std::move(fm));
+  }
+
+  // Pool of 24 glowing 3D Timoshenko Bending Moment M(x) diagram bars
+  for (int mi = 0; mi < 24; ++mi) {
+    fs::MaterialParams mmp{};
+    mmp.color = fs::Color(0xd946efu);
+    mmp.emissive = fs::Color(0xc026d3u);
+    mmp.emissiveIntensity = 0.85;
+    mmp.transparent = true;
+    mmp.opacity = 0.72;
+    auto mm = fs::make<fs::Mesh>(fs::boxGeometry(0.016, 1.0, 0.016), fs::phong(mmp));
+    mm->visible = false;
+    out.scene->add(mm);
+    out.moment_bars.push_back(std::move(mm));
+  }
+
+  // Lit 3D sphere particle cloud for water splashes, steel sparks & concrete dust!
+  auto sp_geo = fs::make<fs::BufferGeometry>();
+  sp_geo->setAttribute("position", fs::attr(std::vector<float>{0.0f, -10.0f, 0.0f}, 3));
+  sp_geo->setAttribute("color", fs::attr(std::vector<float>{0.5f, 0.9f, 1.0f}, 3));
+  out.splash_cloud = fs::make<fs::Points>(sp_geo, createLitSphereParticlesMaterial(9.5, 1.2, "bridge_splashes"));
+  out.scene->add(out.splash_cloud);
+
+  syncBridgeMechanics3DPEScene(out, sim, false);
   return out;
 }
 
-void syncBridgeMechanics3DPEScene(BridgeMechanicsPeScene& pe_scene, const BridgeMechanics3DSolver& sim) {
+void syncBridgeMechanics3DPEScene(
+    BridgeMechanicsPeScene& pe_scene,
+    const BridgeMechanics3DSolver& sim,
+    bool show_moment_diagram) {
   const double span = std::max(24.0, sim.config().span_m);
   const double sc = 0.68 / span;
   const auto& nds = sim.nodes();
   const auto& mems = sim.members();
-  const std::size_t n = std::min(mems.size(), pe_scene.member_meshes.size());
 
+  // Dynamically grow member_meshes if user added custom reinforcements in Designer mode!
+  if (mems.size() > pe_scene.member_meshes.size() && pe_scene.member_group) {
+    auto pbr = createPbrClearcoatSssPatch(0.70, 0.35, 0.20, 0.24);
+    for (std::size_t i = pe_scene.member_meshes.size(); i < mems.size(); ++i) {
+      fs::MaterialParams mp{};
+      mp.color = fs::Color(0x94a3b8u);
+      mp.shininess = 95.0;
+      auto mat = fs::phong(mp);
+      mat->patch = pbr;
+      auto m = fs::make<fs::Mesh>(fs::boxGeometry(0.013, 0.013, 1.0), mat);
+      pe_scene.member_group->add(m);
+      pe_scene.member_meshes.push_back(std::move(m));
+    }
+  }
+
+  const std::size_t n = std::min(mems.size(), pe_scene.member_meshes.size());
   for (std::size_t i = 0; i < n; ++i) {
     const auto& mem = mems[i];
     auto& m = pe_scene.member_meshes[i];
@@ -6344,19 +6409,19 @@ void syncBridgeMechanics3DPEScene(BridgeMechanicsPeScene& pe_scene, const Bridge
     m->position.set(0.5 * (ax + bx), 0.5 * (ay + by), 0.5 * (az + bz));
     m->scale.set(1.0, 1.0, seg_len);
     if (std::hypot(dx, dz) < 1.0e-5) {
-      // Exact 90-deg X rotation avoids vertical up-vector degeneracy in lookAt()
       m->quaternion.set(0.70710678, 0.0, 0.0, 0.70710678);
     } else {
       m->lookAt(bx, by, bz);
     }
 
-    // Crystal-clear Force-Path Color Map:
-    //   TENSION (> 0)     -> Cyan -> Electric Blue (#38bdf8 -> #2563eb)
-    //   COMPRESSION (< 0) -> Amber -> Crimson Red  (#f59e0b -> #ef4444)
-    //   BUCKLING WARNING  -> Bright Yellow-White   (#fef08a)
     if (m->material) {
       const double u = std::clamp(mem.utilization, 0.0, 1.0);
-      if (mem.buckled) {
+      if (mem.plastic_hinge) {
+        // Active Timoshenko Plastic Hinge |M| >= M_p glows bright magenta-gold!
+        m->material->color = fs::Color(0xf0abfcu);
+        m->material->emissive = fs::Color(0xd946efu);
+        m->material->emissiveIntensity = 1.65;
+      } else if (mem.buckled) {
         m->material->color = fs::Color(0xfef08au);
         m->material->emissive = fs::Color(0xfacc15u);
         m->material->emissiveIntensity = 1.45;
@@ -6376,7 +6441,12 @@ void syncBridgeMechanics3DPEScene(BridgeMechanicsPeScene& pe_scene, const Bridge
     }
   }
 
-  // Sync moving 3D heavy vehicles / tanks on the bridge deck
+  // Sync dynamic river water height (rises visibly during FloodIceScour!)
+  if (pe_scene.water_mesh) {
+    pe_scene.water_mesh->position.y = sim.lastSummary().water_level_y * sc - 0.008;
+  }
+
+  // Sync moving 3D articulated vehicles (MBT, 80t Tractor+Trailer, 4-Car 240t Freight Train)
   const auto& vehs = sim.vehicles();
   for (std::size_t vi = 0; vi < pe_scene.vehicle_meshes.size(); ++vi) {
     auto& vm = pe_scene.vehicle_meshes[vi];
@@ -6385,11 +6455,465 @@ void syncBridgeMechanics3DPEScene(BridgeMechanicsPeScene& pe_scene, const Bridge
       vm->visible = true;
       vm->position.set(v.x * sc, v.y * sc + 0.012, v.z * sc);
       vm->rotation.set(0.0, 0.0, v.pitch_rad);
+      const double len_s = std::clamp((v.length_m * sc) / 0.068, 0.55, 2.2);
+      vm->scale.set(len_s, (v.vehicle_kind == 2) ? 1.25 : 1.0, 1.0);
     } else {
       vm->visible = false;
     }
   }
 
+  // Sync real 6-DOF tumbling debris beams!
+  const auto& deb = sim.debris();
+  for (std::size_t di = 0; di < pe_scene.debris_meshes.size(); ++di) {
+    auto& dm = pe_scene.debris_meshes[di];
+    if (di < deb.size()) {
+      const auto& d = deb[di];
+      dm->visible = true;
+      dm->position.set(d.x * sc, d.y * sc, d.z * sc);
+      dm->rotation.set(d.rx, d.ry, d.rz);
+      dm->scale.set(1.0, 1.0, std::clamp((d.len_m * sc) / 0.042, 0.4, 2.5));
+    } else {
+      dm->visible = false;
+    }
+  }
+
+  // Sync floating river ice floes / flood logs
+  const auto& floes = sim.riverFloes();
+  for (std::size_t fi = 0; fi < pe_scene.floe_meshes.size(); ++fi) {
+    auto& fm = pe_scene.floe_meshes[fi];
+    if (fi < floes.size() && sim.config().scenario == BridgeLoadScenario::FloodIceScour) {
+      const auto& f = floes[fi];
+      fm->visible = true;
+      fm->position.set(f.x * sc, f.y * sc + 0.005, f.z * sc);
+      fm->scale.set(std::clamp(f.sx * sc / 0.042, 0.5, 2.2), 1.0, std::clamp(f.sz * sc / 0.032, 0.5, 2.2));
+    } else {
+      fm->visible = false;
+    }
+  }
+
+  // Sync optional glowing 3D Timoshenko Bending Moment M(x) ribbon bars!
+  std::size_t mb_idx = 0;
+  for (const auto& mem : mems) {
+    if (!show_moment_diagram || mb_idx >= pe_scene.moment_bars.size()) break;
+    if (mem.broken || mem.role != BridgeMemberRole::DeckGirder) continue;
+    const auto& na = nds[static_cast<std::size_t>(mem.node_a)];
+    const auto& nb = nds[static_cast<std::size_t>(mem.node_b)];
+    const double h_bar = std::clamp(std::abs(mem.moment_knm) * 0.00018, 0.006, 0.14);
+    auto& mm = pe_scene.moment_bars[mb_idx++];
+    mm->visible = true;
+    mm->position.set(0.5 * (na.x + nb.x) * sc, 0.5 * (na.y + nb.y) * sc + 0.025 + 0.5 * h_bar, 0.5 * (na.z + nb.z) * sc);
+    mm->scale.set(1.0, h_bar, 1.0);
+    if (mm->material) {
+      mm->material->color = fs::Color(mem.plastic_hinge ? 0xef4444u : (mem.moment_knm >= 0.0 ? 0xd946efu : 0x38bdf8u));
+      mm->material->emissive = mm->material->color;
+    }
+  }
+  for (; mb_idx < pe_scene.moment_bars.size(); ++mb_idx) {
+    pe_scene.moment_bars[mb_idx]->visible = false;
+  }
+
+  // Sync water splashes, steel fracture sparks & concrete dust particles!
+  if (pe_scene.splash_cloud) {
+    std::vector<float> pos, col;
+    for (const auto& sp : sim.splashes()) {
+      pos.push_back(static_cast<float>(sp.x * sc));
+      pos.push_back(static_cast<float>(sp.y * sc));
+      pos.push_back(static_cast<float>(sp.z * sc));
+      if (sp.kind == 0) {
+        col.push_back(0.62f); col.push_back(0.92f); col.push_back(1.00f);
+      } else if (sp.kind == 1) {
+        col.push_back(1.00f); col.push_back(0.76f); col.push_back(0.24f);
+      } else {
+        col.push_back(0.75f); col.push_back(0.78f); col.push_back(0.82f);
+      }
+    }
+    if (pos.empty()) {
+      pos = {0.0f, -10.0f, 0.0f};
+      col = {0.5f, 0.8f, 1.0f};
+    }
+    auto g = fs::make<fs::BufferGeometry>();
+    g->setAttribute("position", fs::attr(std::move(pos), 3));
+    g->setAttribute("color", fs::attr(std::move(col), 3));
+    pe_scene.splash_cloud->geometry = g;
+  }
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Material Simulator 6.0 Progressive Engine 3D Scenes (Scenes 64..68 -> 69 Total!)
+// ============================================================================
+
+// Scene 64: Interactive 3D Automotive Powertrain Cutaway Studio
+GenericNodeBlockPeScene buildPowertrainCutawayPEScene(const PowertrainCutaway3DSolver& sim) {
+  auto out = makeStudioBaseScene("ms_powertrain_cutaway_64", 0.24, 0.18, 0.44, 0.0, 0.0, 0.0);
+  auto metal_tex = proceduralBrushedMetalTexture();
+  auto pbr = createMetallicIblBumpPatch(0.88, 0.20, 0.28);
+  for (int i = 0; i < 96; ++i) {
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(0x94a3b8u);
+    mp.map = metal_tex;
+    mp.shininess = 110.0;
+    auto mat = fs::phong(mp);
+    mat->patch = pbr;
+    auto m = fs::make<fs::Mesh>(fs::boxGeometry(1.0, 1.0, 1.0), mat);
+    m->visible = false;
+    out.scene->add(m);
+    out.meshes.push_back(std::move(m));
+  }
+  syncPowertrainCutawayPEScene(out, sim);
+  return out;
+}
+
+void syncPowertrainCutawayPEScene(GenericNodeBlockPeScene& pe_scene, const PowertrainCutaway3DSolver& sim) {
+  const auto& pts = sim.parts();
+  for (std::size_t i = 0; i < pe_scene.meshes.size(); ++i) {
+    auto& m = pe_scene.meshes[i];
+    if (i < pts.size()) {
+      const auto& p = pts[i];
+      m->visible = true;
+      m->position.set(p.x, p.y, p.z);
+      m->scale.set(std::max(0.005, p.sx), std::max(0.005, p.sy), std::max(0.005, p.sz));
+      m->rotation.set(p.rx, p.ry, p.rz);
+      if (m->material) {
+        const double hot = std::clamp((p.temp_c - 85.0) / 360.0, 0.0, 1.0);
+        const double str = std::clamp(p.stress_mpa / 1200.0, 0.0, 1.0);
+        if (p.kind == 4 || p.broken) {
+          m->material->color = fs::Color(0xf97316u);
+          m->material->emissive = fs::Color(0xef4444u);
+          m->material->emissiveIntensity = 1.1;
+        } else if (p.kind == 3) {
+          m->material->color = fs::Color(0xcbd5e1u).lerp(fs::Color(0xf59e0bu), hot);
+          m->material->emissive = fs::Color(0xea580cu);
+          m->material->emissiveIntensity = hot * 1.25;
+        } else {
+          m->material->color = fs::Color(p.kind == 1 ? 0x64748bu : 0x94a3b8u).lerp(fs::Color(0xef4444u), std::max(hot, str));
+          m->material->emissive = fs::Color(0xf97316u);
+          m->material->emissiveIntensity = std::max(hot, str * 0.7) * 1.2;
+        }
+      }
+    } else {
+      m->visible = false;
+    }
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// Scene 65: True 3D Subtractive Voxel Billet Milling & Turning + Curled Chips & Sparks
+GenericNodeBlockPeScene buildCncVoxelChipPEScene(const CncVoxelChip3DSolver& sim) {
+  auto out = makeStudioBaseScene("ms_cnc_voxel_chip_65", 0.24, 0.22, 0.34, 0.0, 0.04, 0.0);
+  auto metal_tex = proceduralBrushedMetalTexture();
+  auto pbr = createMetallicIblBumpPatch(0.85, 0.24, 0.30);
+  for (std::size_t i = 0; i < sim.voxels().size(); ++i) {
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(0x94a3b8u);
+    mp.map = metal_tex;
+    mp.shininess = 98.0;
+    auto mat = fs::phong(mp);
+    mat->patch = pbr;
+    auto m = fs::make<fs::Mesh>(fs::boxGeometry(0.0182, 1.0, 0.0176), mat);
+    out.scene->add(m);
+    out.meshes.push_back(std::move(m));
+  }
+  // Minimal translucent phantom cutter (strictly NO heavy machine housing!)
+  fs::MaterialParams tmp{};
+  tmp.color = fs::Color(0x38bdf8u);
+  tmp.emissive = fs::Color(0x0284c7u);
+  tmp.emissiveIntensity = 0.75;
+  tmp.transparent = true;
+  tmp.opacity = 0.62;
+  out.aux_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.008, 0.008, 0.075, 16), fs::phong(tmp));
+  out.scene->add(out.aux_mesh);
+
+  auto cg = fs::make<fs::BufferGeometry>();
+  cg->setAttribute("position", fs::attr(std::vector<float>{0.0f, 0.06f, 0.0f}, 3));
+  cg->setAttribute("color", fs::attr(std::vector<float>{1.0f, 0.8f, 0.2f}, 3));
+  out.cloud = fs::make<fs::Points>(cg, createLitSphereParticlesMaterial(9.0, 1.8, "cnc_voxel_chips"));
+  out.scene->add(out.cloud);
+
+  syncCncVoxelChipPEScene(out, sim);
+  return out;
+}
+
+void syncCncVoxelChipPEScene(GenericNodeBlockPeScene& pe_scene, const CncVoxelChip3DSolver& sim) {
+  const auto& vox = sim.voxels();
+  const std::size_t n = std::min(vox.size(), pe_scene.meshes.size());
+  const std::uint32_t base_hex = (sim.config().material_idx == 1) ? 0x94a3b8u
+      : (sim.config().material_idx == 2 ? 0xdbeafeu : (sim.config().material_idx == 3 ? 0xb45309u : 0x64748bu));
+  for (std::size_t i = 0; i < n; ++i) {
+    const auto& v = vox[i];
+    auto& m = pe_scene.meshes[i];
+    const double h = std::max(0.004, v.height_m);
+    m->position.set(v.x, 0.5 * h, v.z);
+    m->scale.set(1.0, h, 1.0);
+    if (m->material) {
+      const double hot = std::clamp((v.temp_k - 305.0) / 700.0, 0.0, 1.0);
+      m->material->color = fs::Color(base_hex).lerp(fs::Color(0xf97316u), hot);
+      m->material->emissive = fs::Color(0xff5a1fu);
+      m->material->emissiveIntensity = hot * 1.45;
+    }
+  }
+  if (pe_scene.aux_mesh) {
+    const auto& s = sim.lastSummary();
+    pe_scene.aux_mesh->position.set(s.tool_x_m, s.tool_y_m + 0.036, s.tool_z_m);
+    pe_scene.aux_mesh->rotation.set(0.0, s.sim_time_s * 24.0, s.tool_tilt_rad);
+  }
+  if (pe_scene.cloud) {
+    std::vector<float> pos, col;
+    for (const auto& c : sim.chips()) {
+      pos.push_back(static_cast<float>(c.x));
+      pos.push_back(static_cast<float>(c.y));
+      pos.push_back(static_cast<float>(c.z));
+      if (c.is_spark) {
+        col.push_back(1.0f); col.push_back(0.92f); col.push_back(0.45f);
+      } else {
+        col.push_back(0.95f); col.push_back(0.55f); col.push_back(0.18f);
+      }
+    }
+    if (pos.empty()) { pos = {0.0f, 0.06f, 0.0f}; col = {1.0f, 0.7f, 0.2f}; }
+    auto g = fs::make<fs::BufferGeometry>();
+    g->setAttribute("position", fs::attr(std::move(pos), 3));
+    g->setAttribute("color", fs::attr(std::move(col), 3));
+    pe_scene.cloud->geometry = g;
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// Scene 66: Custom Multi-Layer Armor Stack Builder & 10,000 fps Cutaway Ballistics Range
+GenericNodeBlockPeScene buildArmorRangeCutawayPEScene(const ArmorRange3DBuilder& sim) {
+  auto out = makeStudioBaseScene("ms_armor_range_cutaway_66", 0.28, 0.22, 0.62, 0.14, 0.02, 0.0);
+  auto pbr = createPbrClearcoatSssPatch(0.75, 0.35, 0.25, 0.22);
+  for (int i = 0; i < 6; ++i) {
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(0x64748bu);
+    mp.shininess = 90.0;
+    auto mat = fs::phong(mp);
+    mat->patch = pbr;
+    auto m = fs::make<fs::Mesh>(fs::boxGeometry(1.0, 0.28, 0.22), mat);
+    m->visible = false;
+    out.scene->add(m);
+    out.meshes.push_back(std::move(m));
+  }
+  // Penetrator rod / shaped charge jet mesh
+  fs::MaterialParams pmp{};
+  pmp.color = fs::Color(0xfacc15u);
+  pmp.emissive = fs::Color(0xf97316u);
+  pmp.emissiveIntensity = 1.25;
+  out.aux_mesh = fs::make<fs::Mesh>(fs::boxGeometry(1.0, 0.024, 0.024), fs::phong(pmp));
+  out.scene->add(out.aux_mesh);
+
+  auto sg = fs::make<fs::BufferGeometry>();
+  sg->setAttribute("position", fs::attr(std::vector<float>{0.0f, 0.0f, 0.0f}, 3));
+  sg->setAttribute("color", fs::attr(std::vector<float>{1.0f, 0.7f, 0.2f}, 3));
+  out.cloud = fs::make<fs::Points>(sg, createLitSphereParticlesMaterial(9.5, 1.9, "armor_range_spall"));
+  out.scene->add(out.cloud);
+
+  syncArmorRangeCutawayPEScene(out, sim);
+  return out;
+}
+
+void syncArmorRangeCutawayPEScene(GenericNodeBlockPeScene& pe_scene, const ArmorRange3DBuilder& sim) {
+  const auto& lys = sim.layers();
+  const double obliq_rad = sim.config().obliquity_deg * (3.14159265358979323846 / 180.0);
+  for (std::size_t i = 0; i < pe_scene.meshes.size(); ++i) {
+    auto& m = pe_scene.meshes[i];
+    if (i < lys.size()) {
+      const auto& ly = lys[i];
+      const bool is_air = (ly.material == ArmorLayerMaterial::AirGap);
+      m->visible = !is_air;
+      m->position.set(ly.x0_m + 0.5 * ly.thickness_m, 0.02, 0.0);
+      m->scale.set(std::max(0.008, ly.thickness_m), 1.0, 1.0);
+      m->rotation.set(0.0, 0.0, -obliq_rad * 0.45);
+      if (m->material) {
+        std::uint32_t hex = 0x4d7c0fu;
+        switch (ly.material) {
+          case ArmorLayerMaterial::RhaSteel: hex = 0x4d7c0fu; break;
+          case ArmorLayerMaterial::HhaSteel: hex = 0x64748bu; break;
+          case ArmorLayerMaterial::SicCeramic: hex = 0x7c3aedu; break;
+          case ArmorLayerMaterial::B4cCeramic: hex = 0x4f46e5u; break;
+          case ArmorLayerMaterial::NeraSandwich: hex = 0x0d9488u; break;
+          case ArmorLayerMaterial::EraExplosive: hex = 0xd97706u; break;
+          case ArmorLayerMaterial::Ti6Al4V: hex = 0x94a3b8u; break;
+          case ArmorLayerMaterial::UhmwpeDyneema: hex = 0xe2e8f0u; break;
+          case ArmorLayerMaterial::BallisticGlass: hex = 0x38bdf8u; break;
+          case ArmorLayerMaterial::UhpcConcrete: hex = 0x9ca3afu; break;
+          default: hex = 0x334155u; break;
+        }
+        m->material->color = fs::Color(hex).lerp(fs::Color(0xef4444u), ly.damage_01 * 0.75);
+        m->material->emissive = fs::Color(ly.era_detonated ? 0xff4500u : 0xf97316u);
+        m->material->emissiveIntensity = ly.damage_01 * 1.4 + (ly.era_detonated ? 0.9 : 0.0);
+      }
+    } else {
+      m->visible = false;
+    }
+  }
+  if (pe_scene.aux_mesh) {
+    const auto& s = sim.lastSummary();
+    const double vis_len = std::clamp(s.proj_len_m * 0.55, 0.03, 0.30);
+    pe_scene.aux_mesh->scale.set(vis_len, 1.0, 1.0);
+    pe_scene.aux_mesh->position.set(s.proj_x_m - 0.5 * vis_len, 0.02, 0.0);
+  }
+  if (pe_scene.cloud) {
+    std::vector<float> pos, col;
+    for (const auto& sh : sim.shards()) {
+      pos.push_back(static_cast<float>(sh.x));
+      pos.push_back(static_cast<float>(sh.y + 0.02));
+      pos.push_back(static_cast<float>(sh.z));
+      if (sh.kind == 0) { col.push_back(0.76f); col.push_back(0.65f); col.push_back(0.98f); }
+      else if (sh.kind == 3) { col.push_back(1.0f); col.push_back(0.45f); col.push_back(0.10f); }
+      else { col.push_back(1.0f); col.push_back(0.86f); col.push_back(0.32f); }
+    }
+    if (pos.empty()) { pos = {-0.15f, 0.02f, 0.0f}; col = {1.0f, 0.85f, 0.3f}; }
+    auto g = fs::make<fs::BufferGeometry>();
+    g->setAttribute("position", fs::attr(std::move(pos), 3));
+    g->setAttribute("color", fs::attr(std::move(col), 3));
+    pe_scene.cloud->geometry = g;
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// Scene 67: Virtual ASTM/GOST Materials Testing Rig (Instron / Charpy / 3-Pt Bend / Vickers)
+GenericNodeBlockPeScene buildVirtualMaterialLabPEScene(const VirtualMaterialLabSolver& sim) {
+  auto out = makeStudioBaseScene("ms_virtual_material_lab_67", 0.24, 0.16, 0.54, 0.0, 0.0, 0.0);
+  auto pbr = createMetallicIblBumpPatch(0.82, 0.22, 0.24);
+  for (int i = 0; i < 16; ++i) {
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(0x94a3b8u);
+    mp.shininess = 100.0;
+    auto mat = fs::phong(mp);
+    mat->patch = pbr;
+    auto m = fs::make<fs::Mesh>(fs::boxGeometry(1.0, 1.0, 1.0), mat);
+    out.scene->add(m);
+    out.meshes.push_back(std::move(m));
+  }
+  // Moving actuator / Charpy pendulum hammer / Vickers diamond pyramid indenter
+  fs::MaterialParams amp{};
+  amp.color = fs::Color(0x38bdf8u);
+  amp.emissive = fs::Color(0x0284c7u);
+  amp.emissiveIntensity = 0.55;
+  amp.shininess = 120.0;
+  out.aux_mesh = fs::make<fs::Mesh>(fs::boxGeometry(0.055, 0.045, 0.055), fs::phong(amp));
+  out.scene->add(out.aux_mesh);
+
+  syncVirtualMaterialLabPEScene(out, sim);
+  return out;
+}
+
+void syncVirtualMaterialLabPEScene(GenericNodeBlockPeScene& pe_scene, const VirtualMaterialLabSolver& sim) {
+  const auto& sls = sim.slices();
+  const std::size_t n = std::min(sls.size(), pe_scene.meshes.size());
+  for (std::size_t i = 0; i < n; ++i) {
+    const auto& sl = sls[i];
+    auto& m = pe_scene.meshes[i];
+    m->position.set(sl.x, sl.y, sl.z);
+    m->scale.set(std::max(0.008, sl.rx * 2.0), std::max(0.008, sl.ry * 1.4), std::max(0.008, sl.rz * 2.0));
+    if (m->material) {
+      const double u = std::clamp(sl.stress_mpa / std::max(50.0, sim.lastSummary().uts_mpa), 0.0, 1.0);
+      m->material->color = fs::Color(0x64748bu).lerp(fs::Color(sl.separated ? 0xef4444u : 0xf59e0bu), u);
+      m->material->emissive = fs::Color(sl.separated ? 0xdc2626u : 0xf97316u);
+      m->material->emissiveIntensity = sl.separated ? 0.85 : u * 0.95;
+    }
+  }
+  if (pe_scene.aux_mesh) {
+    const auto& s = sim.lastSummary();
+    if (sim.config().test_type == VirtualTestType::CharpyImpact) {
+      const double r = 0.22;
+      pe_scene.aux_mesh->position.set(0.0, 0.22 - r * std::cos(s.pendulum_angle_rad), r * std::sin(s.pendulum_angle_rad));
+      pe_scene.aux_mesh->rotation.set(s.pendulum_angle_rad, 0.0, 0.0);
+    } else if (sim.config().test_type == VirtualTestType::InstronTensile) {
+      pe_scene.aux_mesh->position.set(0.0, 0.17 + s.progress_01 * 0.06, 0.0);
+      pe_scene.aux_mesh->rotation.set(0.0, 0.0, 0.0);
+    } else if (sim.config().test_type == VirtualTestType::ThreePointBend) {
+      pe_scene.aux_mesh->position.set(0.0, 0.075 - s.progress_01 * 0.075, 0.0);
+      pe_scene.aux_mesh->rotation.set(0.0, 0.0, 0.0);
+    } else {
+      pe_scene.aux_mesh->position.set(0.0, 0.055 - s.progress_01 * 0.045, 0.0);
+      pe_scene.aux_mesh->rotation.set(0.785, 0.785, 0.0);
+    }
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// Scene 68: Working Interactive 3D CRT TV 5.0 (Magnet + 60 Hz Degauss + Vacuum Implosion)
+GenericNodeBlockPeScene buildInteractiveCrtV5PEScene(const InteractiveCrtV5Solver& sim) {
+  auto out = makeStudioBaseScene("ms_interactive_crt_v5_68", 0.34, 0.18, 0.72, 0.0, 0.0, 0.04);
+  // 16x12 = 192 glowing RGB phosphor screen tiles
+  for (int i = 0; i < 192; ++i) {
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(0x22c55eu);
+    mp.emissive = fs::Color(0x22c55eu);
+    mp.emissiveIntensity = 0.85;
+    auto m = fs::make<fs::Mesh>(fs::boxGeometry(0.024, 0.023, 0.008), fs::phong(mp));
+    out.scene->add(m);
+    out.meshes.push_back(std::move(m));
+  }
+  // External draggable Neodymium N52 Magnet cylinder
+  fs::MaterialParams mag_mp{};
+  mag_mp.color = fs::Color(0xef4444u);
+  mag_mp.emissive = fs::Color(0xdc2626u);
+  mag_mp.emissiveIntensity = 0.75;
+  out.aux_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.022, 0.022, 0.045, 16), fs::phong(mag_mp));
+  out.aux_mesh->rotation.x = 1.5707963;
+  out.scene->add(out.aux_mesh);
+
+  // Relativistic RGB electron beam rays + Vacuum implosion glass shards cloud
+  auto bg = fs::make<fs::BufferGeometry>();
+  bg->setAttribute("position", fs::attr(std::vector<float>{0.0f, 0.0f, 0.0f}, 3));
+  bg->setAttribute("color", fs::attr(std::vector<float>{0.3f, 0.9f, 1.0f}, 3));
+  out.cloud = fs::make<fs::Points>(bg, createLitSphereParticlesMaterial(9.0, 1.8, "crt5_beams_shards"));
+  out.scene->add(out.cloud);
+
+  syncInteractiveCrtV5PEScene(out, sim);
+  return out;
+}
+
+void syncInteractiveCrtV5PEScene(GenericNodeBlockPeScene& pe_scene, const InteractiveCrtV5Solver& sim) {
+  const auto& grid = sim.phosphorGrid();
+  const std::size_t n = std::min(grid.size(), pe_scene.meshes.size());
+  for (std::size_t i = 0; i < n; ++i) {
+    const auto& cell = grid[i];
+    auto& m = pe_scene.meshes[i];
+    m->visible = !sim.lastSummary().imploded;
+    m->position.set(cell.x, cell.y, cell.z);
+    if (m->material) {
+      m->material->color = fs::Color(cell.r, cell.g, cell.b);
+      m->material->emissive = fs::Color(cell.r, cell.g, cell.b);
+      m->material->emissiveIntensity = 0.95;
+    }
+  }
+  if (pe_scene.aux_mesh) {
+    const bool mag_on = (sim.config().magnet_strength_mt > 1.0);
+    pe_scene.aux_mesh->visible = mag_on;
+    pe_scene.aux_mesh->position.set(sim.config().magnet_x, sim.config().magnet_y, 0.28);
+  }
+  if (pe_scene.cloud) {
+    std::vector<float> pos, col;
+    if (!sim.lastSummary().imploded) {
+      for (const auto& ray : sim.beams()) {
+        const float r = (ray.gun == 0) ? 1.0f : 0.15f;
+        const float g = (ray.gun == 1) ? 1.0f : 0.15f;
+        const float b = (ray.gun == 2) ? 1.0f : 0.20f;
+        for (const auto& pt : ray.points) {
+          pos.push_back(static_cast<float>(pt[0]));
+          pos.push_back(static_cast<float>(pt[1]));
+          pos.push_back(static_cast<float>(pt[2]));
+          col.push_back(r); col.push_back(g); col.push_back(b);
+        }
+      }
+    } else {
+      for (const auto& sh : sim.shards()) {
+        pos.push_back(static_cast<float>(sh.x));
+        pos.push_back(static_cast<float>(sh.y));
+        pos.push_back(static_cast<float>(sh.z));
+        col.push_back(0.62f); col.push_back(0.90f); col.push_back(1.00f);
+      }
+    }
+    if (pos.empty()) { pos = {0.0f, 0.0f, 0.0f}; col = {0.4f, 0.9f, 1.0f}; }
+    auto g = fs::make<fs::BufferGeometry>();
+    g->setAttribute("position", fs::attr(std::move(pos), 3));
+    g->setAttribute("color", fs::attr(std::move(col), 3));
+    pe_scene.cloud->geometry = g;
+  }
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 

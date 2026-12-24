@@ -26,17 +26,22 @@
 #include "physics/shells_ropes_composites_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/adaptive_fem_v2_solver.h"
+#include "physics/armor_range_3d_builder.h"
 #include "physics/ballistics_composite_v4_solver.h"
 #include "physics/bridge_mechanics_3d_solver.h"
 #include "physics/building_collapse_soil_solver.h"
 #include "physics/cad_step_tet_mesher.h"
 #include "physics/cnc_5axis_gcode_solver.h"
+#include "physics/cnc_voxel_chip_3d_solver.h"
 #include "physics/exact_job_replay_engine.h"
+#include "physics/interactive_crt_v5_solver.h"
 #include "physics/phase_field_3d_xfem_solver.h"
+#include "physics/powertrain_cutaway_3d_solver.h"
 #include "physics/press_multilayer_v3_solver.h"
 #include "physics/quantum_dft_phonon_bio_solver.h"
 #include "physics/road_pavement_v3_solver.h"
 #include "physics/thermochem_cea_solver.h"
+#include "physics/virtual_material_lab_solver.h"
 #include "physics/working_devices_v4_solver.h"
 #include "render/pe_scene_bridge.h"
 #include "render/pe_visual_materials.h"
@@ -365,6 +370,33 @@ int main() {
   auto br_arch_pe = ms::buildBridgeMechanics3DPEScene(br_arch);
   runAndVerify(*br_arch_pe.scene, *br_arch_pe.camera, "Bridge3D_Arch_63_GI");
 
+  // Material Simulator 6.0 Scenes 64..68 (69 Total PE 3D Scenes!)
+  ms::PowertrainCutaway3DSolver pt_sim(ms::PowertrainCutawayConfig{});
+  (void)pt_sim.step(0.05);
+  auto pt_pe = ms::buildPowertrainCutawayPEScene(pt_sim);
+  runAndVerify(*pt_pe.scene, *pt_pe.camera, "PowertrainCutaway_64_GI");
+
+  ms::CncVoxelChip3DSolver cncv_sim(ms::CncVoxelChipConfig{});
+  (void)cncv_sim.step(0.05);
+  auto cncv_pe = ms::buildCncVoxelChipPEScene(cncv_sim);
+  runAndVerify(*cncv_pe.scene, *cncv_pe.camera, "CncVoxelChips_65_GI");
+
+  ms::ArmorRange3DBuilder armr_sim(ms::ArmorRangeConfig{});
+  (void)armr_sim.step(30.0);
+  auto armr_pe = ms::buildArmorRangeCutawayPEScene(armr_sim);
+  runAndVerify(*armr_pe.scene, *armr_pe.camera, "ArmorRangeCutaway_66_GI");
+
+  ms::VirtualMaterialLabSolver vlab_sim(ms::VirtualTestConfig{});
+  (void)vlab_sim.step(0.6);
+  auto vlab_pe = ms::buildVirtualMaterialLabPEScene(vlab_sim);
+  runAndVerify(*vlab_pe.scene, *vlab_pe.camera, "VirtualAstmLab_67_GI");
+
+  ms::InteractiveCrtV5Solver crt5_sim(ms::CrtV5Config{});
+  crt5_sim.setMagnet(0.04, 0.02, 240.0);
+  (void)crt5_sim.step(0.04);
+  auto crt5_pe = ms::buildInteractiveCrtV5PEScene(crt5_sim);
+  runAndVerify(*crt5_pe.scene, *crt5_pe.camera, "InteractiveCrt5_68_GI");
+
   // 3D CAD Clipping Plane Slicer along X=0
   vis.clip_axis = 1;
   vis.clip_pos = 0.0;
@@ -403,7 +435,10 @@ int main() {
   vis.debug_mode = 8;  // Steel Temper Oxide Thin-Film (220-340C) + Complex (n,k) Conductor PBR
   runAndVerify(*afem2_pe.scene, *afem2_pe.camera, "Optics_TemperOxide_Mode8");
 
-  std::printf("ALL Progressive Engine Visuals v5 (64 Scenes + Multi-Type 3D Bridges + PE 0.2.0 GI + X-Ray + Schlieren + FLIR + Photoelastic + Temper Oxide + CAD Clip) tests PASSED.\n");
+  vis.debug_mode = 9;  // Volumetric Incandescent Fracture & Planck Blackbody Shader (600-2500K)
+  runAndVerify(*armr_pe.scene, *armr_pe.camera, "Optics_VolumetricFrac_Mode9");
+
+  std::printf("ALL Progressive Engine Visuals v6 (69 Scenes + Bridges 2.0 + Volumetric Fracture Mode 9 + PE 0.2.0 GI) tests PASSED.\n");
 #else
   std::printf("[SKIP] Built without Progressive Engine\n");
 #endif

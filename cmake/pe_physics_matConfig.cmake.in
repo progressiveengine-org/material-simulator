@@ -1,0 +1,13 @@
+@PACKAGE_INIT@
+
+# Material Simulator 6.0 Downstream Ecosystem SDK (`pe_physics_mat`)
+# Zero-breakage header-only C++26 interface for `driving-simulator.cpp` and `body-simulator`.
+if(NOT TARGET pe_physics_mat::pe_physics_mat)
+  add_library(pe_physics_mat::pe_physics_mat INTERFACE IMPORTED)
+  set_target_properties(pe_physics_mat::pe_physics_mat PROPERTIES
+    INTERFACE_INCLUDE_DIRECTORIES "${PACKAGE_PREFIX_DIR}/include"
+    INTERFACE_COMPILE_FEATURES "cxx_std_20"
+  )
+endif()
+
+check_required_components(pe_physics_mat)

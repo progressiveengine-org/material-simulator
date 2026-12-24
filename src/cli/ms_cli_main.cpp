@@ -26,6 +26,7 @@
 #include "physics/adaptive_fem_v2_solver.h"
 #include "physics/alloy_designer_chem_v2_solver.h"
 #include "physics/arch_topo_seismic_solver.h"
+#include "physics/armor_range_3d_builder.h"
 #include "physics/assembly_contact_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/automotive_studio_solver.h"
@@ -40,6 +41,7 @@
 #include "physics/cad_tet_mesher_bench.h"
 #include "physics/civil_building_asphalt_v3_solver.h"
 #include "physics/cnc_5axis_gcode_solver.h"
+#include "physics/cnc_voxel_chip_3d_solver.h"
 #include "physics/cohesive_fracture_3d_solver.h"
 #include "physics/crt_v2_devices_solver.h"
 #include "physics/devices_xray_crt3_solver.h"
@@ -51,6 +53,7 @@
 #include "physics/fsi_leidenfrost_flutter_solver.h"
 #include "physics/generative_design_vv2_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
+#include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -58,6 +61,7 @@
 #include "physics/mpm_3d_continuum_solver.h"
 #include "physics/phase_field_3d_xfem_solver.h"
 #include "physics/plasma_chemistry_solver.h"
+#include "physics/powertrain_cutaway_3d_solver.h"
 #include "physics/press_multilayer_v3_solver.h"
 #include "physics/quantum_dft_phonon_bio_solver.h"
 #include "physics/quantum_dft_reaxff_ddd_solver.h"
@@ -71,6 +75,7 @@
 #include "physics/thermochem_cea_solver.h"
 #include "physics/unified_multiphysics_kernel.h"
 #include "physics/unified_sandbox_sensors_solver.h"
+#include "physics/virtual_material_lab_solver.h"
 #include "physics/vv_benchmark_suite.h"
 #include "physics/working_devices_v4_solver.h"
 
@@ -850,6 +855,44 @@ int main(int argc, char** argv) {
     std::printf("[ms_cli] bridges3d OK | type=%s nodes=%d mems=%d brk=%d def=%.1f mm SF=%.2f (%s)\n",
                 ms::bridgeArchTypeLabel(c.type), s.node_count, s.member_count, s.broken_members,
                 s.max_deflection_mm, s.min_safety_factor, s.failure_mode.c_str());
+  } else if (opt.solver == "powertrain3d") {
+    ms::PowertrainCutawayConfig c{};
+    if (!opt.preset.empty()) c.mode = ms::parsePowertrainCutawayMode(opt.preset);
+    ms::PowertrainCutaway3DSolver sol(c);
+    ms::PowertrainCutawaySummary s{};
+    for (int k = 0; k < 20; ++k) s = sol.step(0.03);
+    std::printf("[ms_cli] powertrain3d OK | root=%.1f MPa hertz=%.1f MPa oil=%.2f um sheared=%d (%s)\n",
+                s.lewis_root_mpa, s.hertz_contact_mpa, s.oil_film_um, s.sheared_teeth, s.status.c_str());
+  } else if (opt.solver == "cnc_voxel") {
+    ms::CncVoxelChip3DSolver sol{};
+    ms::CncVoxelChipSummary s{};
+    for (int k = 0; k < 25; ++k) s = sol.step(0.04);
+    std::printf("[ms_cli] cnc_voxel OK | Fc=%.0f N phi=%.1f deg Ra=%.2f um vol=%.2f cm3 sparks=%d\n",
+                s.cutting_force_n, s.shear_angle_deg, s.roughness_ra_um, s.removed_vol_cm3, s.spark_count);
+  } else if (opt.solver == "armor_range") {
+    ms::ArmorRangeConfig c{};
+    if (!opt.preset.empty()) c.projectile = ms::parseArmorProjectileType(opt.preset);
+    ms::ArmorRange3DBuilder sol(c);
+    ms::ArmorRangeSummary s{};
+    for (int k = 0; k < 40; ++k) s = sol.step(18.0);
+    std::printf("[ms_cli] armor_range OK | RHAeq=%.0f mm pen=%.0f mm Pmax=%.1f GPa spall=%d (%s)\n",
+                s.total_rha_equiv_mm, s.penetrated_mm, s.peak_pressure_gpa, s.spall_count, s.status.c_str());
+  } else if (opt.solver == "virtual_lab") {
+    ms::VirtualTestConfig c{};
+    if (!opt.preset.empty()) c.test_type = ms::parseVirtualTestType(opt.preset);
+    ms::VirtualMaterialLabSolver sol(c);
+    ms::VirtualTestSummary s{};
+    for (int k = 0; k < 30; ++k) s = sol.step(0.1);
+    std::printf("[ms_cli] virtual_lab OK | sig=%.1f MPa neck=%.2f E=%.1f J HV=%.0f (%s)\n",
+                s.stress_mpa, s.necking_ratio, s.absorbed_energy_j, s.vickers_hv, s.status.c_str());
+  } else if (opt.solver == "crt5") {
+    ms::CrtV5Config c{};
+    if (!opt.preset.empty()) c.pattern = ms::parseCrtTestPattern(opt.preset);
+    ms::InteractiveCrtV5Solver sol(c);
+    sol.setMagnet(0.05, 0.02, 220.0);
+    const auto s = sol.step(0.02);
+    std::printf("[ms_cli] crt5 OK | beta=%.3f rL=%.1f mm purity_err=%.1f%% (%s)\n",
+                s.beta_vc, s.larmor_radius_mm, s.color_purity_error_pct, s.status.c_str());
   } else {
     std::fprintf(stderr, "[ms_cli] Unknown solver '%s'\n", opt.solver.c_str());
     return 1;
@@ -882,13 +925,13 @@ int main(int argc, char** argv) {
     const auto suite = ms::runExperimentalVvSuite();
     std::ostringstream h;
     h << "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\">"
-      << "<title>Material Simulator 5.0 — Engineering &amp; V&amp;V 3.0 Report</title>"
+      << "<title>Material Simulator 6.0 — Engineering &amp; V&amp;V 4.0 Report</title>"
       << "<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:960px;margin:24px auto;color:#111;line-height:1.5}"
       << "h1{border-bottom:2px solid #0969da;padding-bottom:6px}table{width:100%;border-collapse:collapse;margin:16px 0}"
       << "th,td{border:1px solid #d0d7de;padding:6px 10px;text-align:left;font-size:13px}th{background:#f6f8fa}"
       << ".ok{color:#1a7f37;font-weight:700}.box{background:#f6f8fa;border:1px solid #d0d7de;padding:12px;border-radius:6px}"
       << "@media print{body{margin:0}}</style></head><body>"
-      << "<h1>Material Simulator 5.0 — Engineering Simulation &amp; V&amp;V 3.0 Report</h1>"
+      << "<h1>Material Simulator 6.0 — Engineering Simulation &amp; V&amp;V 4.0 Report</h1>"
       << "<div class=\"box\"><b>Solver:</b> " << opt.solver
       << " | <b>Precision:</b> " << opt.precision
       << " | <b>Threads:</b> " << threads << "<br>"
