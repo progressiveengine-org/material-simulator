@@ -2770,7 +2770,7 @@ struct Pe3DViewportApp {
                     gs.strike_count, u, v, gs.fracture_pattern.c_str(),
                     gs.driver_view_obscuration_pct, gs.total_crack_length_m,
                     gs.detached_shards, gs.total_shards);
-      last_inspector = buf;
+      last_inspect_info = buf;
       return 1;
     }
     if (probe_mode > 0) {
