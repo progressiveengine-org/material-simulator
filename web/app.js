@@ -89,6 +89,7 @@
     codecheck_vehicle_8: 80,
     megastruct_aero_8: 82,
     quantum_tdse_fit_8: 84,
+    tube_roadside_9: 86,
   };
 
   let pe3dDebounceTimer = 0;
@@ -244,6 +245,9 @@
     }
     if (activeTab === "quantum_tdse_fit_8") {
       sc = (document.getElementById("inp-m42-mode").value === "labfit8") ? 85 : 84;
+    }
+    if (activeTab === "tube_roadside_9") {
+      sc = (document.getElementById("inp-m43-mode").value === "roadside9") ? 87 : 86;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -921,10 +925,33 @@
           pe3dMod.ccall("pe3d_set_qtb8_params", null, ["string", "number", "number", "number"], [qm, p1, 0.8, sh]);
         }
       }
+      if (scope === "all" || scope === "tube_roadside_9") {
+        const m43 = document.getElementById("inp-m43-mode").value;
+        const pre = document.getElementById("inp-m43-preset").value;
+        const mat = document.getElementById("inp-m43-mat").value;
+        const sec = document.getElementById("inp-m43-sec").value;
+        const p1 = parseFloat(document.getElementById("inp-m43-p1").value) || 65.0;
+        const p2 = parseFloat(document.getElementById("inp-m43-p2").value) || 2.2;
+        const p3 = parseFloat(document.getElementById("inp-m43-p3").value) || 1.05;
+        const p4 = parseFloat(document.getElementById("inp-m43-p4").value) || 0.0;
+        if (m43 === "roadside9") {
+          const rProp = ["sign_205_yield", "sign_206_stop", "traffic_light_cantilever", "ped_light", "street_lamp", "bus_shelter", "level_crossing_boom", "armco_guardrail"].includes(pre) ? pre : "sign_205_yield";
+          const rFound = ["concrete_socket", "en12767_breakaway", "flange_4m20", "corroded_base"].includes(mat) ? mat : "concrete_socket";
+          const rVeh = ["passat_3bg", "vw_t4_suv", "actros_truck"].includes(sec) ? sec : "passat_3bg";
+          const offM = Math.max(0.0, Math.min(0.45, p4 * 0.01));
+          const bhM = Math.max(0.42, Math.min(0.92, 0.44 + (p2 - 1.0) * 0.055));
+          pe3dMod.ccall("pe3d_set_roadside9_params", null, ["string", "string", "string", "number", "number", "number"], [rProp, rFound, rVeh, p1, offM, bhM]);
+        } else {
+          const tMode = ["bending_kink", "torsion_twist", "combined_bend_twist", "axial_crush", "lateral_dent", "hydro_pressure_bend", "ductile_tear_snap"].includes(pre) ? pre : "bending_kink";
+          const tAlloy = ["s235_galv", "s355", "4130_chromoly", "al_6061_t6", "copper", "ti_grade9", "ss_304l", "brass"].includes(mat) ? mat : "s235_galv";
+          const tSec = ["circular", "square_shs", "octagonal_tapered"].includes(sec) ? sec : "circular";
+          pe3dMod.ccall("pe3d_set_tube9_params", null, ["string", "string", "string", "number", "number", "number", "number", "number"], [tMode, tSec, tAlloy, p1, p2, p3, Math.min(1.5, p3 * 0.75), p4]);
+        }
+      }
     };
 
     applyFast();
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavy();
@@ -4127,6 +4154,7 @@
       document.getElementById("panel-m40").classList.toggle("hidden", activeTab !== "codecheck_vehicle_8");
       document.getElementById("panel-m41").classList.toggle("hidden", activeTab !== "megastruct_aero_8");
       document.getElementById("panel-m42").classList.toggle("hidden", activeTab !== "quantum_tdse_fit_8");
+      document.getElementById("panel-m43").classList.toggle("hidden", activeTab !== "tube_roadside_9");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -7109,6 +7137,26 @@
         document.getElementById("inp-m42-mode").value = "quantum_tdse8";
         document.getElementById("inp-m42-preset").value = "li_ion";
         clickTab("quantum_tdse_fit_8");
+      } else if (q === "tube_bend_twist9") {
+        document.getElementById("inp-m43-mode").value = "tube9";
+        document.getElementById("inp-m43-preset").value = "combined_bend_twist";
+        document.getElementById("inp-m43-mat").value = "s235_galv";
+        document.getElementById("inp-m43-sec").value = "circular";
+        document.getElementById("inp-m43-p1").value = "65";
+        document.getElementById("val-m43-p1").textContent = "65";
+        document.getElementById("inp-m43-p3").value = "1.25";
+        document.getElementById("val-m43-p3").textContent = "1.25";
+        clickTab("tube_roadside_9");
+      } else if (q === "drivesim_sign_hit9") {
+        document.getElementById("inp-m43-mode").value = "roadside9";
+        document.getElementById("inp-m43-preset").value = "sign_205_yield";
+        document.getElementById("inp-m43-mat").value = "concrete_socket";
+        document.getElementById("inp-m43-sec").value = "passat_3bg";
+        document.getElementById("inp-m43-p1").value = "65";
+        document.getElementById("val-m43-p1").textContent = "65";
+        document.getElementById("inp-m43-p4").value = "16";
+        document.getElementById("val-m43-p4").textContent = "16";
+        clickTab("tube_roadside_9");
       }
     });
   });
@@ -7229,6 +7277,24 @@
     if (card) triggerDownload("material_simulator_8_0_calibrated.inp", "text/plain", card);
   });
 
+  // Tab #43: Thin-Walled Metal Tube Shell Mechanics & DriveSim Roadside Impact Controls
+  ["inp-m43-mode", "inp-m43-preset", "inp-m43-mat", "inp-m43-sec"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      const pre = document.getElementById("inp-m43-preset").value;
+      const isRoad = ["sign_205_yield", "sign_206_stop", "traffic_light_cantilever", "ped_light", "street_lamp", "bus_shelter", "level_crossing_boom", "armco_guardrail"].includes(pre);
+      if (id === "inp-m43-preset") {
+        document.getElementById("inp-m43-mode").value = isRoad ? "roadside9" : "tube9";
+      }
+      syncPe3DScene(); pushSlidersToPe3D("tube_roadside_9", true); forceTelemetryRefresh = true;
+    });
+  });
+  ["inp-m43-p1", "inp-m43-p2", "inp-m43-p3", "inp-m43-p4"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("tube_roadside_9", false); forceTelemetryRefresh = true;
+    });
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -7319,6 +7385,137 @@
       ["Li-Ion 18650 Pack Cascade", `Peak ${Number(s.bat_peak_c || 25).toFixed(0)} C | ${s.bat_cells || 0}/16 runaway cells`],
     ];
     updateTelemetry(items, (s.bat_cells || 0) > 1 ? "danger" : "safe", s.status || "CONVERGED");
+  }
+
+  function renderTab43TubeRoadside9() {
+    const mode = document.getElementById("inp-m43-mode").value;
+    const pre = document.getElementById("inp-m43-preset").value;
+    const mat = document.getElementById("inp-m43-mat").value;
+    const sec = document.getElementById("inp-m43-sec").value;
+    const p1 = parseFloat(document.getElementById("inp-m43-p1").value) || 65.0;
+    const p2 = parseFloat(document.getElementById("inp-m43-p2").value) || 2.2;
+    const p3 = parseFloat(document.getElementById("inp-m43-p3").value) || 1.05;
+    const p4 = parseFloat(document.getElementById("inp-m43-p4").value) || 16.0;
+    let s = {};
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall(mode === "roadside9" ? "pe3d_roadside9_status_json" : "pe3d_tube9_status_json", "string", [], []) || "{}");
+      } else if (wasmMod) {
+        if (mode === "roadside9") {
+          const rProp = ["sign_205_yield", "sign_206_stop", "traffic_light_cantilever", "ped_light", "street_lamp", "bus_shelter", "level_crossing_boom", "armco_guardrail"].includes(pre) ? pre : "sign_205_yield";
+          const rFound = ["concrete_socket", "en12767_breakaway", "flange_4m20", "corroded_base"].includes(mat) ? mat : "concrete_socket";
+          const rVeh = ["passat_3bg", "vw_t4_suv", "actros_truck"].includes(sec) ? sec : "passat_3bg";
+          wasmMod.ccall("ms_roadside9_eval", "number", ["string", "string", "string", "number", "number", "number"], [rProp, rFound, rVeh, p1, Math.max(0, Math.min(0.45, p4 * 0.01)), Math.max(0.42, Math.min(0.92, 0.44 + (p2 - 1.0) * 0.055))]);
+          s = JSON.parse(wasmMod.ccall("ms_roadside9_json", "string", [], []) || "{}");
+        } else {
+          const tMode = ["bending_kink", "torsion_twist", "combined_bend_twist", "axial_crush", "lateral_dent", "hydro_pressure_bend", "ductile_tear_snap"].includes(pre) ? pre : "bending_kink";
+          const tAlloy = ["s235_galv", "s355", "4130_chromoly", "al_6061_t6", "copper", "ti_grade9", "ss_304l", "brass"].includes(mat) ? mat : "s235_galv";
+          const tSec = ["circular", "square_shs", "octagonal_tapered"].includes(sec) ? sec : "circular";
+          wasmMod.ccall("ms_tube9_eval", "number", ["string", "string", "string", "number", "number", "number", "number", "number"], [tMode, tSec, tAlloy, p1, p2, p3, Math.min(1.5, p3 * 0.75), p4]);
+          s = JSON.parse(wasmMod.ccall("ms_tube9_json", "string", [], []) || "{}");
+        }
+      }
+    } catch (_e) {}
+
+    ctx.fillStyle = "#080d16";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "600 16px system-ui, sans-serif";
+
+    if (mode === "roadside9") {
+      ctx.fillText(`DriveSim Roadside Impact: ${s.prop || "StVO 205 Yield Sign"} (${s.en12767 || "HE_RIGID"})`, 22, 32);
+      // 2D impact cross-section diagram: road + vehicle + bent/sheared pole + ASI bar
+      const groundY = H * 0.76;
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(24, groundY, W - 48, 22);
+      ctx.strokeStyle = "#475569";
+      ctx.beginPath(); ctx.moveTo(24, groundY); ctx.lineTo(W - 24, groundY); ctx.stroke();
+      // Vehicle silhouette
+      const vx = Math.min(W * 0.48, Math.max(50, W * 0.42 + (Number(s.veh_x || -1.5) * 45)));
+      ctx.fillStyle = "#2563eb";
+      ctx.fillRect(vx - 110, groundY - 58, 120, 44);
+      ctx.fillStyle = "#93c5fd";
+      ctx.fillRect(vx - 82, groundY - 86, 62, 28);
+      // Deformed pole centerline with Brazier hinge kink
+      const poleX = W * 0.50 + (s.base_sheared ? 55 : 0);
+      const kinkRad = Math.min(1.42, (Number(s.base_kink_deg || 0) * Math.PI) / 180.0);
+      const pLen = Math.min(H * 0.50, 220);
+      ctx.strokeStyle = s.snapped ? "#ef4444" : "#f59e0b";
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(poleX, groundY);
+      const midX = poleX + Math.sin(kinkRad * 0.55) * (pLen * 0.35);
+      const midY = groundY - Math.cos(kinkRad * 0.55) * (pLen * 0.35);
+      const topX = midX + Math.sin(kinkRad) * (pLen * 0.65);
+      const topY = midY - Math.cos(kinkRad) * (pLen * 0.65);
+      ctx.lineTo(midX, midY);
+      ctx.lineTo(topX, topY);
+      ctx.stroke();
+      ctx.lineWidth = 1;
+      // EN 1317 ASI Gauge Bar
+      const asi = Number(s.asi || 0);
+      ctx.fillStyle = "#cbd5e1"; ctx.font = "13px system-ui, sans-serif";
+      ctx.fillText(`EN 1317 ASI = ${asi.toFixed(2)}  |  Delta-v = ${Number(s.delta_v_kmh || 0).toFixed(1)} km/h  |  Peak ${Number(s.peak_g || 0).toFixed(1)} g`, 24, H - 24);
+      const barW = Math.min(280, W * 0.35);
+      ctx.fillStyle = "#1e293b"; ctx.fillRect(W - barW - 28, H - 36, barW, 14);
+      ctx.fillStyle = asi <= 1.0 ? "#22c55e" : (asi <= 1.4 ? "#f59e0b" : "#ef4444");
+      ctx.fillRect(W - barW - 28, H - 36, Math.min(barW, barW * (asi / 2.0)), 14);
+
+      const items = [
+        ["DriveSim Prop / Pole", `${s.prop || "StVO 205"} (D=${Number(s.d_mm || 60).toFixed(0)}mm, t=${Number(s.t_mm || 2.2).toFixed(1)}mm)`],
+        ["Bumper Dent / Kink / Twist", `Dent ${Number(s.dent_mm || 0).toFixed(1)} mm | Kink ${Number(s.base_kink_deg || 0).toFixed(0)} deg | Twist ${Number(s.twist_deg || 0).toFixed(0)} deg`],
+        ["Vehicle Impact (EN 1317)", `ASI ${asi.toFixed(2)} | Peak ${Number(s.peak_g || 0).toFixed(1)} g | dV ${Number(s.delta_v_kmh || 0).toFixed(1)} km/h`],
+        ["Debris / Glass / Energy", `${s.detached || 0} detached (${s.glass_shards || 0} glass) | ${Number(s.energy_kj || 0).toFixed(1)} kJ`],
+      ];
+      updateTelemetry(items, (s.snapped || s.base_sheared || (s.glass_shards || 0) > 0) ? "danger" : "warn", s.status || "APPROACHING");
+    } else {
+      ctx.fillText(`Thin-Walled Metal Tube Shell: ${s.buckle_mode || "BRAZIER_LOCAL_KINK"} (D/t = ${Number(s.d_over_t || 27).toFixed(1)})`, 22, 32);
+      // Left plot: Moment-Curvature M(theta) showing Brazier softening
+      const px = 42, py = 62, pw = W * 0.48, ph = H * 0.68;
+      ctx.strokeStyle = "#334155"; ctx.strokeRect(px, py, pw, ph);
+      const mk = Array.isArray(s.mk) ? s.mk : [];
+      if (mk.length > 1) {
+        const maxM = Math.max(0.5, ...mk.map((q) => q[1])) * 1.15;
+        ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.5; ctx.beginPath();
+        mk.forEach((pt, idx) => {
+          const x = px + (pt[0] / 90.0) * pw;
+          const y = py + ph - (pt[1] / maxM) * ph;
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke(); ctx.lineWidth = 1;
+      }
+      ctx.fillStyle = "#94a3b8"; ctx.font = "12px system-ui, sans-serif";
+      ctx.fillText("Moment M(kNm) vs Bend Angle (Brazier Softening)", px + 8, py + 18);
+      // Right plot: Live Cross-Section Brazier Ovalization & Bumper Dent Ring
+      const rcx = W * 0.78, rcy = H * 0.46, r0 = Math.min(W, H) * 0.17;
+      ctx.setLineDash([5, 4]); ctx.strokeStyle = "#475569";
+      ctx.beginPath(); ctx.arc(rcx, rcy, r0, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      const ov = Math.min(0.68, Number(s.oval_pct || 0) * 0.01);
+      const dentF = Math.min(0.60, Number(s.dent_mm || 0) / Math.max(25.0, p1));
+      ctx.strokeStyle = s.torn ? "#ef4444" : "#f59e0b"; ctx.lineWidth = 4;
+      ctx.beginPath();
+      for (let j = 0; j <= 48; ++j) {
+        const th = (j / 48) * Math.PI * 2;
+        const c = Math.cos(th), sn = Math.sin(th);
+        let rx = r0 * (1.0 - ov) * c;
+        let ry = r0 * (1.0 + 0.82 * ov) * sn;
+        if (c < 0 && dentF > 0.01) { rx *= (1.0 - dentF * c * c); }
+        if (j === 0) ctx.moveTo(rcx + rx, rcy + ry); else ctx.lineTo(rcx + rx, rcy + ry);
+      }
+      ctx.stroke(); ctx.lineWidth = 1;
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillText(`Ovalization: ${Number(s.oval_pct || 0).toFixed(1)}% | Dent: ${Number(s.dent_mm || 0).toFixed(1)} mm`, rcx - 95, rcy + r0 + 30);
+
+      const items = [
+        ["D/t & Brazier / Plastic M", `D/t=${Number(s.d_over_t || 0).toFixed(1)} | M_B=${Number(s.m_brazier_knm || 0).toFixed(2)} / M_p=${Number(s.m_plastic_knm || 0).toFixed(2)} kNm`],
+        ["Kink / Twist / Ovalization", `Kink ${Number(s.kink_deg || 0).toFixed(1)} deg | Twist ${Number(s.twist_deg || 0).toFixed(1)} deg | Oval ${Number(s.oval_pct || 0).toFixed(1)}%`],
+        ["Donnell tau / Alexander P_m", `tau_cr=${Number(s.tau_donnell_mpa || 0).toFixed(0)} MPa | P_m=${Number(s.alex_kn || 0).toFixed(1)} kN | Dent ${Number(s.dent_mm || 0).toFixed(1)} mm`],
+        ["Von Mises / Damage / Energy", `${Number(s.vm_mpa || 0).toFixed(0)} MPa | D=${(Number(s.damage || 0) * 100).toFixed(0)}% | ${Number(s.energy_kj || 0).toFixed(2)} kJ`],
+      ];
+      updateTelemetry(items, s.torn ? "danger" : (s.kinked ? "warn" : "safe"), s.status || "ELASTIC_SAFE");
+    }
   }
 
   function renderTab34CadPress7() {
@@ -7514,6 +7711,7 @@
     else if (activeTab === "codecheck_vehicle_8") renderTab40CodeCheckVehicle8();
     else if (activeTab === "megastruct_aero_8") renderTab41MegaAero8();
     else if (activeTab === "quantum_tdse_fit_8") renderTab42QuantumFit8();
+    else if (activeTab === "tube_roadside_9") renderTab43TubeRoadside9();
     else renderMillingEmMultiscale();
   }
 

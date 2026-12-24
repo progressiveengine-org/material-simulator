@@ -59,6 +59,7 @@
 #include "physics/crt_v2_devices_solver.h"
 #include "physics/devices_xray_crt3_solver.h"
 #include "physics/drivesim_map_editor_bridge.h"
+#include "physics/drivesim_roadside_impact_3d_solver.h"
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/electromagnetics_fdtd_solver.h"
 #include "physics/em_devices_battery_bga_solver.h"
@@ -78,6 +79,7 @@
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
 #include "physics/maxwell_3d_pic_induction_solver.h"
+#include "physics/metal_tube_shell_3d_solver.h"
 #include "physics/mpm_3d_continuum_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
 #include "physics/mpm_ballistics_impact_solver.h"
@@ -1930,5 +1932,36 @@ MS_WASM_EXPORT const char* ms_labfit8_export_abaqus(const char* model) {
   return g_last_v5_buf.c_str();
 }
 MS_WASM_EXPORT const char* ms_last_v8_json() { return g_last_v5_buf.c_str(); }
+
+// --- Metal Tube Shell Mechanics & DriveSim Roadside Impact WASM Bridges (+4 -> 144 total!) ---
+MS_WASM_EXPORT double ms_tube9_eval(const char* mode, const char* section, const char* alloy,
+                                    double d_mm, double t_mm, double load_01, double twist_ratio, double press_mpa) {
+  ms::MetalTubeConfig c{};
+  c.mode = mode ? ms::parseTubeLoadingMode(mode) : ms::TubeLoadingMode::PureBendingBrazierKink;
+  c.section = section ? ms::parseTubeCrossSection(section) : ms::TubeCrossSection::CircularTube;
+  c.alloy = alloy ? ms::parseTubeAlloyPreset(alloy) : ms::TubeAlloyPreset::SteelS235Galv;
+  c.outer_diameter_mm = d_mm; c.wall_thickness_mm = t_mm;
+  c.load_intensity_01 = load_01; c.twist_ratio = twist_ratio; c.internal_pressure_mpa = press_mpa;
+  ms::MetalTubeShell3DSolver sol(c);
+  const auto s = sol.step(1.40);
+  g_last_v5_buf = sol.statusJson();
+  return s.max_ovalization_pct + s.max_kink_angle_deg + s.max_twist_angle_deg + s.axial_shortening_mm;
+}
+MS_WASM_EXPORT const char* ms_tube9_json() { return g_last_v5_buf.c_str(); }
+
+MS_WASM_EXPORT double ms_roadside9_eval(const char* prop, const char* foundation, const char* vehicle,
+                                        double speed_kmh, double offset_m, double bumper_h_m) {
+  ms::DriveSimRoadsideConfig c{};
+  c.prop = prop ? ms::parseDriveSimPropKind(prop) : ms::DriveSimPropKind::SignStvo205Yield;
+  c.foundation = foundation ? ms::parsePoleFoundationKind(foundation) : ms::PoleFoundationKind::RigidConcreteSocket;
+  c.vehicle = vehicle ? ms::parseDriveSimVehiclePreset(vehicle) : ms::DriveSimVehiclePreset::Passat3bgSedan;
+  c.impact_speed_kmh = speed_kmh; c.impact_offset_m = offset_m; c.bumper_height_m = bumper_h_m;
+  ms::DriveSimRoadsideImpact3DSolver sol(c);
+  ms::DriveSimRoadsideSummary s{};
+  for (int k = 0; k < 45; ++k) s = sol.step(0.025);
+  g_last_v5_buf = sol.statusJson();
+  return s.base_kink_deg + s.torsional_twist_deg + s.bumper_dent_mm;
+}
+MS_WASM_EXPORT const char* ms_roadside9_json() { return g_last_v5_buf.c_str(); }
 
 }  // extern "C"

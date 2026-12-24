@@ -7793,6 +7793,338 @@ void syncLabCurveFittingPEScene(GenericNodeBlockPeScene& pe_scene, const LabCurv
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+namespace {
+void uploadTubeShellGeometry(fs::BufferGeometry& geo, const TubeShellMeshData& data) {
+  if (data.positions.empty() || data.indices.empty()) return;
+  std::vector<float> pos = data.positions;
+  std::vector<float> col = data.colors;
+  geo.setAttribute("position", fs::attr(std::move(pos), 3));
+  geo.setAttribute("color", fs::attr(std::move(col), 3));
+  geo.setIndex(data.indices);
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+}
+}  // namespace
+
+// Scene 86: Thin-Walled Metal Tube Shell Mechanics (Real Deformable 32x24 Tubular Shell Mesh!)
+MetalTubePeScene buildMetalTubeShell3DPEScene(const MetalTubeShell3DSolver& sim) {
+  auto base = makeStudioBaseScene("ms_metal_tube_shell_86", 1.85, 1.35, 2.45, 0.25, 0.85, 0.0);
+  MetalTubePeScene out{};
+  out.scene = base.scene;
+  out.camera = base.camera;
+
+  // Heavy industrial base clamp jaws holding bottom of tube at y = 0
+  fs::MaterialParams cmp{};
+  cmp.color = fs::Color(0x334155u);
+  cmp.shininess = 48.0;
+  cmp.specular = fs::Color(0x94a3b8u);
+  out.base_clamp_mesh = fs::make<fs::Mesh>(fs::boxGeometry(0.46, 0.14, 0.46), fs::phong(cmp));
+  out.base_clamp_mesh->position.set(0.0, 0.07, 0.0);
+  out.base_clamp_mesh->castShadow = true;
+  out.base_clamp_mesh->receiveShadow = true;
+  out.scene->add(out.base_clamp_mesh);
+
+  // Deformable double-sided thin-walled metallic shell mesh (shows hollow inside when torn open!)
+  auto shell_geo = fs::make<fs::BufferGeometry>();
+  fs::MaterialParams smp{};
+  smp.vertexColors = true;
+  smp.side = fs::Side::Double;
+  smp.specular = fs::Color(0xe2e8f0u);
+  smp.shininess = 104.0;
+  smp.name = "deformable_metal_tube_shell";
+  out.tube_shell_mesh = fs::make<fs::Mesh>(shell_geo, fs::phong(smp));
+  out.tube_shell_mesh->castShadow = true;
+  out.tube_shell_mesh->receiveShadow = true;
+  out.scene->add(out.tube_shell_mesh);
+
+  // Active hydraulic loading actuator / lateral wedge indenter / axial platen
+  fs::MaterialParams amp{};
+  amp.color = fs::Color(0xf59e0bu);
+  amp.emissive = fs::Color(0x92400eu);
+  amp.emissiveIntensity = 0.35;
+  amp.shininess = 72.0;
+  out.actuator_mesh = fs::make<fs::Mesh>(fs::boxGeometry(0.32, 0.10, 0.32), fs::phong(amp));
+  out.actuator_mesh->castShadow = true;
+  out.scene->add(out.actuator_mesh);
+
+  // Glowing tear-crest ductile fracture sparks
+  auto spark_geo = fs::make<fs::BufferGeometry>();
+  std::vector<float> sp(24 * 3, 0.0f);
+  std::vector<float> sc(24 * 3, 1.0f);
+  spark_geo->setAttribute("position", fs::attr(std::move(sp), 3));
+  spark_geo->setAttribute("color", fs::attr(std::move(sc), 3));
+  fs::MaterialParams pmp{};
+  pmp.vertexColors = true;
+  auto pmat = fs::pointsMaterial(pmp);
+  pmat->size = 7.5;
+  pmat->sizeAttenuation = false;
+  out.spark_cloud = fs::make<fs::Points>(spark_geo, pmat);
+  out.spark_cloud->visible = false;
+  out.scene->add(out.spark_cloud);
+
+  syncMetalTubeShell3DPEScene(out, sim);
+  return out;
+}
+
+void syncMetalTubeShell3DPEScene(MetalTubePeScene& pe_scene, const MetalTubeShell3DSolver& sim) {
+  if (!pe_scene.tube_shell_mesh || !pe_scene.tube_shell_mesh->geometry) return;
+  const auto data = sim.buildDeformedShellMesh(32, 24);
+  uploadTubeShellGeometry(*pe_scene.tube_shell_mesh->geometry, data);
+
+  const auto& rings = sim.rings();
+  const auto& cfg = sim.config();
+  const auto& sum = sim.summary();
+  if (pe_scene.actuator_mesh && !rings.empty()) {
+    if (cfg.mode == TubeLoadingMode::TransverseDentImpact) {
+      const std::size_t mid = static_cast<std::size_t>(std::clamp(cfg.dent_height_frac, 0.15, 0.85) * static_cast<double>(rings.size() - 1));
+      const auto& mr = rings[mid];
+      pe_scene.actuator_mesh->scale.set(1.2, 0.7, 0.9);
+      pe_scene.actuator_mesh->position.set(mr.cx - mr.radius_m - 0.14 + mr.dent_depth_m * 0.65, mr.cy, mr.cz);
+      pe_scene.actuator_mesh->rotation.set(0.0, 0.0, 0.0);
+    } else if (cfg.mode == TubeLoadingMode::AxialCrushConcertinaDiamond) {
+      const auto& top = rings.back();
+      pe_scene.actuator_mesh->scale.set(1.6, 1.0, 1.6);
+      pe_scene.actuator_mesh->position.set(top.cx, top.cy + 0.06, top.cz);
+      pe_scene.actuator_mesh->rotation.set(0.0, 0.0, 0.0);
+    } else {
+      const auto& top = rings.back();
+      pe_scene.actuator_mesh->scale.set(0.85, 0.75, 0.85);
+      pe_scene.actuator_mesh->position.set(top.cx, top.cy + 0.04, top.cz);
+      pe_scene.actuator_mesh->rotation.set(0.0, top.twist_rad, -sum.max_kink_angle_deg * 3.14159265 / 180.0);
+    }
+  }
+
+  if (pe_scene.spark_cloud && pe_scene.spark_cloud->geometry && !rings.empty()) {
+    pe_scene.spark_cloud->visible = sum.fractured_split;
+    if (sum.fractured_split) {
+      const std::size_t mid = static_cast<std::size_t>(std::clamp(cfg.dent_height_frac, 0.15, 0.85) * static_cast<double>(rings.size() - 1));
+      const auto& mr = rings[mid];
+      std::vector<float> sp;
+      std::vector<float> sc;
+      sp.reserve(24 * 3);
+      sc.reserve(24 * 3);
+      for (int k = 0; k < 24; ++k) {
+        const double ang = 6.2831853 * static_cast<double>(k) / 24.0 + sum.sim_time_s * 3.0;
+        const double rad = 0.06 + 0.24 * std::fmod(sum.sim_time_s * 1.9 + 0.13 * static_cast<double>(k), 1.0);
+        sp.push_back(static_cast<float>(mr.cx + rad * std::cos(ang)));
+        sp.push_back(static_cast<float>(mr.cy + 0.12 * std::sin(ang * 2.0) + 0.08 * rad));
+        sp.push_back(static_cast<float>(mr.cz + rad * std::sin(ang)));
+        sc.push_back(1.0f);
+        sc.push_back(static_cast<float>(0.55 + 0.40 * (k % 2)));
+        sc.push_back(0.18f);
+      }
+      pe_scene.spark_cloud->geometry->setAttribute("position", fs::attr(std::move(sp), 3));
+      pe_scene.spark_cloud->geometry->setAttribute("color", fs::attr(std::move(sc), 3));
+    }
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// Scene 87: DriveSim Roadside Infrastructure Impact & Tube Destruction Range
+DriveSimRoadsidePeScene buildDriveSimRoadsideImpactPEScene(const DriveSimRoadsideImpact3DSolver& sim) {
+  auto base = makeStudioBaseScene("ms_drivesim_roadside_87", 3.6, 2.3, 5.2, 0.35, 1.35, 0.0);
+  DriveSimRoadsidePeScene out{};
+  out.scene = base.scene;
+  out.camera = base.camera;
+
+  // DriveSim asphalt road deck + white shoulder line + granite curb
+  {
+    fs::MaterialParams rp{};
+    rp.color = fs::Color(0x272d36u);
+    rp.shininess = 18.0;
+    auto road = fs::make<fs::Mesh>(fs::boxGeometry(12.0, 0.06, 4.6), fs::phong(rp));
+    road->position.set(1.2, -0.02, 0.0);
+    road->receiveShadow = true;
+    out.scene->add(road);
+
+    fs::MaterialParams lp{};
+    lp.color = fs::Color(0xe2e8f0u);
+    auto stripe = fs::make<fs::Mesh>(fs::boxGeometry(11.5, 0.07, 0.14), fs::phong(lp));
+    stripe->position.set(1.2, -0.01, -0.85);
+    out.scene->add(stripe);
+
+    fs::MaterialParams kp{};
+    kp.color = fs::Color(0x64748bu);
+    auto curb = fs::make<fs::Mesh>(fs::boxGeometry(12.0, 0.14, 0.32), fs::phong(kp));
+    curb->position.set(1.2, 0.04, 1.55);
+    out.scene->add(curb);
+  }
+
+  // Foundation base collar at (0, 0, 0)
+  fs::MaterialParams fmp{};
+  fmp.color = fs::Color(0x94a3b8u);
+  out.foundation_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.18, 0.22, 0.16, 12), fs::phong(fmp));
+  out.foundation_mesh->position.set(0.0, 0.08, 0.0);
+  out.foundation_mesh->castShadow = true;
+  out.scene->add(out.foundation_mesh);
+
+  // Deformable double-sided tubular pole mesh from DriveSimRoadsideImpact3DSolver
+  auto pole_geo = fs::make<fs::BufferGeometry>();
+  fs::MaterialParams pmp{};
+  pmp.vertexColors = true;
+  pmp.side = fs::Side::Double;
+  pmp.specular = fs::Color(0xf1f5f9u);
+  pmp.shininess = 96.0;
+  out.pole_shell_mesh = fs::make<fs::Mesh>(pole_geo, fs::phong(pmp));
+  out.pole_shell_mesh->castShadow = true;
+  out.pole_shell_mesh->receiveShadow = true;
+  out.scene->add(out.pole_shell_mesh);
+
+  // Detailed 3D DriveSim Vehicle Assembly (chassis + cabin + steel bumper + glowing headlights + wheels)
+  out.vehicle_group = fs::make<fs::Group>();
+  {
+    fs::MaterialParams body_m{};
+    body_m.color = fs::Color(0x1d4ed8u);
+    body_m.shininess = 85.0;
+    body_m.specular = fs::Color(0xbfdbfeu);
+    auto chassis = fs::make<fs::Mesh>(fs::boxGeometry(2.30, 0.68, 1.62), fs::phong(body_m));
+    chassis->position.set(0.0, 0.56, 0.0);
+    chassis->castShadow = true;
+    out.vehicle_group->add(chassis);
+
+    fs::MaterialParams cab_m{};
+    cab_m.color = fs::Color(0x93c5fdu);
+    cab_m.transparent = true;
+    cab_m.opacity = 0.65;
+    cab_m.shininess = 110.0;
+    auto cabin = fs::make<fs::Mesh>(fs::boxGeometry(1.15, 0.52, 1.44), fs::phong(cab_m));
+    cabin->position.set(-0.22, 1.12, 0.0);
+    out.vehicle_group->add(cabin);
+
+    fs::MaterialParams bmp_m{};
+    bmp_m.color = fs::Color(0x1e293bu);
+    auto bumper = fs::make<fs::Mesh>(fs::boxGeometry(0.18, 0.28, 1.68), fs::phong(bmp_m));
+    bumper->position.set(1.16, 0.44, 0.0);
+    out.vehicle_group->add(bumper);
+
+    fs::MaterialParams hl_m{};
+    hl_m.color = fs::Color(0xfef08au);
+    hl_m.emissive = fs::Color(0xfde047u);
+    hl_m.emissiveIntensity = 1.1;
+    for (double zs : {-0.58, 0.58}) {
+      auto hl = fs::make<fs::Mesh>(fs::boxGeometry(0.08, 0.14, 0.24), fs::phong(hl_m));
+      hl->position.set(1.18, 0.68, zs);
+      out.vehicle_group->add(hl);
+    }
+
+    fs::MaterialParams wh_m{};
+    wh_m.color = fs::Color(0x0f172au);
+    for (double xs : {-0.72, 0.72}) {
+      for (double zs : {-0.80, 0.80}) {
+        auto wh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.32, 0.32, 0.22, 14), fs::phong(wh_m));
+        wh->rotation.x = 1.5707963;
+        wh->position.set(xs, 0.32, zs);
+        out.vehicle_group->add(wh);
+      }
+    }
+  }
+  out.scene->add(out.vehicle_group);
+
+  // Pool of 24 dynamic 3D roadside attachment / sign-plate / Voronoi tempered-glass debris meshes
+  for (int i = 0; i < 24; ++i) {
+    fs::MaterialParams am{};
+    am.color = fs::Color(0xdc2626u);
+    am.shininess = 75.0;
+    auto m = fs::make<fs::Mesh>(fs::boxGeometry(1.0, 1.0, 1.0), fs::phong(am));
+    m->castShadow = true;
+    m->visible = false;
+    out.scene->add(m);
+    out.attachment_meshes.push_back(std::move(m));
+  }
+
+  // Electrical short-circuit arc sparks for snapped traffic lights & street lamps
+  auto sp_geo = fs::make<fs::BufferGeometry>();
+  std::vector<float> sp(24 * 3, 0.0f);
+  std::vector<float> sc(24 * 3, 1.0f);
+  sp_geo->setAttribute("position", fs::attr(std::move(sp), 3));
+  sp_geo->setAttribute("color", fs::attr(std::move(sc), 3));
+  fs::MaterialParams spm{};
+  spm.vertexColors = true;
+  auto smat = fs::pointsMaterial(spm);
+  smat->size = 8.5;
+  smat->sizeAttenuation = false;
+  out.spark_cloud = fs::make<fs::Points>(sp_geo, smat);
+  out.spark_cloud->visible = false;
+  out.scene->add(out.spark_cloud);
+
+  syncDriveSimRoadsideImpactPEScene(out, sim);
+  return out;
+}
+
+void syncDriveSimRoadsideImpactPEScene(DriveSimRoadsidePeScene& pe_scene, const DriveSimRoadsideImpact3DSolver& sim) {
+  if (!pe_scene.pole_shell_mesh || !pe_scene.pole_shell_mesh->geometry) return;
+  const auto data = sim.buildDeformedPoleMesh(30, 20);
+  uploadTubeShellGeometry(*pe_scene.pole_shell_mesh->geometry, data);
+
+  const auto& cfg = sim.config();
+  const auto& sum = sim.summary();
+
+  if (pe_scene.foundation_mesh && pe_scene.foundation_mesh->material) {
+    if (cfg.foundation == PoleFoundationKind::En12767BreakawaySleeve) {
+      pe_scene.foundation_mesh->material->color = fs::Color(0xeab308u);
+    } else if (cfg.foundation == PoleFoundationKind::CorrodedRustedBase) {
+      pe_scene.foundation_mesh->material->color = fs::Color(0x9a3412u);
+    } else if (cfg.foundation == PoleFoundationKind::FlangeAnchorBolts4M20) {
+      pe_scene.foundation_mesh->material->color = fs::Color(0x475569u);
+    } else {
+      pe_scene.foundation_mesh->material->color = fs::Color(0x94a3b8u);
+    }
+  }
+
+  if (pe_scene.vehicle_group) {
+    const double vscale = (cfg.vehicle == DriveSimVehiclePreset::ActrosHeavyTruck) ? 1.48
+                        : (cfg.vehicle == DriveSimVehiclePreset::VwT4SuvVan ? 1.18 : 1.0);
+    pe_scene.vehicle_group->scale.set(vscale, vscale, vscale);
+    pe_scene.vehicle_group->position.set(sum.vehicle_x_m, 0.0, cfg.impact_offset_m);
+  }
+
+  const auto& pieces = sim.attachments();
+  for (std::size_t i = 0; i < pe_scene.attachment_meshes.size(); ++i) {
+    auto& m = pe_scene.attachment_meshes[i];
+    if (i < pieces.size()) {
+      const auto& p = pieces[i];
+      m->visible = true;
+      m->position.set(p.x, p.y, p.z);
+      m->rotation.set(p.rx, p.ry, p.rz);
+      m->scale.set(p.sx, p.sy, p.sz);
+      if (m->material) {
+        m->material->color = fs::Color(p.color_hex);
+        m->material->transparent = p.is_glass_shard;
+        m->material->opacity = p.is_glass_shard ? 0.72 : 1.0;
+        const bool is_led = (p.color_hex == 0xef4444u || p.color_hex == 0xf59e0bu ||
+                             p.color_hex == 0x22c55eu || p.color_hex == 0xfef08au);
+        m->material->emissive = fs::Color(is_led ? p.color_hex : 0x000000u);
+        m->material->emissiveIntensity = is_led ? (p.detached ? 0.35 : 0.95) : 0.0;
+      }
+    } else {
+      m->visible = false;
+    }
+  }
+
+  if (pe_scene.spark_cloud && pe_scene.spark_cloud->geometry) {
+    pe_scene.spark_cloud->visible = (sum.active_sparks > 0);
+    if (sum.active_sparks > 0) {
+      std::vector<float> sp;
+      std::vector<float> sc;
+      sp.reserve(24 * 3);
+      sc.reserve(24 * 3);
+      for (int k = 0; k < 24; ++k) {
+        const double ang = 6.2831853 * static_cast<double>(k) / 24.0 + sum.sim_time_s * 5.0;
+        const double r = 0.08 + 0.55 * std::fmod(sum.sim_time_s * 2.4 + 0.11 * static_cast<double>(k), 1.0);
+        sp.push_back(static_cast<float>(0.15 + r * std::cos(ang)));
+        sp.push_back(static_cast<float>(0.18 + 0.45 * std::abs(std::sin(ang * 1.7))));
+        sp.push_back(static_cast<float>(r * std::sin(ang)));
+        sc.push_back((k % 3 == 0) ? 0.55f : 1.0f);
+        sc.push_back((k % 3 == 0) ? 0.85f : 0.78f);
+        sc.push_back((k % 3 == 0) ? 1.0f : 0.22f);
+      }
+      pe_scene.spark_cloud->geometry->setAttribute("position", fs::attr(std::move(sp), 3));
+      pe_scene.spark_cloud->geometry->setAttribute("color", fs::attr(std::move(sc), 3));
+    }
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

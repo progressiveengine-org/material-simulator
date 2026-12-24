@@ -668,6 +668,15 @@ struct Pe3DViewportApp {
   std::string fit8_model = "johnson_cook"; double fit8_noise = 1.5;
   std::unique_ptr<ms::LabCurveFittingStudioSolver> fit8_sim; ms::GenericNodeBlockPeScene fit8_pe{}; std::string last_fit8_json = "{}";
 
+  // --- Tube Shell Mechanics & DriveSim Roadside Impact (Scenes 86..87 -> 88 Total PE 3D Scenes!) ---
+  std::string tube9_mode = "bending_kink", tube9_sec = "circular", tube9_alloy = "s235_galv";
+  double tube9_d_mm = 60.0, tube9_t_mm = 2.2, tube9_load = 0.95, tube9_twist = 0.45, tube9_press = 0.0;
+  std::unique_ptr<ms::MetalTubeShell3DSolver> tube9_sim; ms::MetalTubePeScene tube9_pe{}; std::string last_tube9_json = "{}";
+
+  std::string road9_prop = "sign_205_yield", road9_found = "concrete_socket", road9_veh = "passat_3bg";
+  double road9_speed = 65.0, road9_offset = 0.16, road9_bh = 0.54;
+  std::unique_ptr<ms::DriveSimRoadsideImpact3DSolver> road9_sim; ms::DriveSimRoadsidePeScene road9_pe{}; std::string last_road9_json = "{}";
+
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
       return {{"RHA 400mm", 0.40, 7850.0, 950.0e6, false, false, false, 0.0}};
@@ -1248,6 +1257,8 @@ struct Pe3DViewportApp {
     pareto_ready = false;
     sbx_sim.reset();
     br3_sim.reset();
+    tube9_sim.reset();
+    road9_sim.reset();
   }
 
   void rebuildTank3() {
@@ -1565,6 +1576,30 @@ struct Pe3DViewportApp {
     c.model = ms::parseFittingModel(fit8_model); c.noise_pct = fit8_noise;
     fit8_sim = std::make_unique<ms::LabCurveFittingStudioSolver>(c);
     fit8_pe = ms::buildLabCurveFittingPEScene(*fit8_sim);
+  }
+  void rebuildTube9() {
+    ms::MetalTubeConfig c{};
+    c.mode = ms::parseTubeLoadingMode(tube9_mode);
+    c.section = ms::parseTubeCrossSection(tube9_sec);
+    c.alloy = ms::parseTubeAlloyPreset(tube9_alloy);
+    c.outer_diameter_mm = std::clamp(tube9_d_mm, 25.0, 220.0);
+    c.wall_thickness_mm = std::clamp(tube9_t_mm, 0.8, 12.0);
+    c.load_intensity_01 = std::clamp(tube9_load, 0.05, 1.60);
+    c.twist_ratio = std::clamp(tube9_twist, 0.0, 1.50);
+    c.internal_pressure_mpa = std::clamp(tube9_press, -10.0, 40.0);
+    tube9_sim = std::make_unique<ms::MetalTubeShell3DSolver>(c);
+    tube9_pe = ms::buildMetalTubeShell3DPEScene(*tube9_sim);
+  }
+  void rebuildRoad9() {
+    ms::DriveSimRoadsideConfig c{};
+    c.prop = ms::parseDriveSimPropKind(road9_prop);
+    c.foundation = ms::parsePoleFoundationKind(road9_found);
+    c.vehicle = ms::parseDriveSimVehiclePreset(road9_veh);
+    c.impact_speed_kmh = std::clamp(road9_speed, 15.0, 160.0);
+    c.impact_offset_m = std::clamp(road9_offset, 0.0, 0.45);
+    c.bumper_height_m = std::clamp(road9_bh, 0.40, 0.95);
+    road9_sim = std::make_unique<ms::DriveSimRoadsideImpact3DSolver>(c);
+    road9_pe = ms::buildDriveSimRoadsideImpactPEScene(*road9_sim);
   }
 
   void rebuildMpmTaylor() {
@@ -2563,11 +2598,35 @@ struct Pe3DViewportApp {
         }
         break;
       case 85:  // 8.0 Track 11: Lab Curve Fitting Studio (Levenberg-Marquardt Exp vs Model)
-      default:
         if (!fit8_sim) rebuildFit8();
         if (fit8_sim && fit8_pe.scene) {
           sc = fit8_pe.scene.get(); cam = fit8_pe.camera.get();
           tx = 0.0; ty = 0.55; tz = 0.0; dist = 3.5;
+        }
+        break;
+      case 86:  // Thin-Walled Metal Tube Shell Mechanics (Brazier Kink, Donnell Twist, Alexander Crush, Tear)
+        if (!tube9_sim) rebuildTube9();
+        if (tube9_sim && tube9_pe.scene) {
+          if (!paused) {
+            if (tube9_sim->summary().sim_time_s > 2.6) tube9_sim->reset();
+            (void)tube9_sim->step(dt);
+            ms::syncMetalTubeShell3DPEScene(tube9_pe, *tube9_sim);
+          }
+          sc = tube9_pe.scene.get(); cam = tube9_pe.camera.get();
+          tx = 0.25; ty = 0.85; tz = 0.0; dist = 2.65;
+        }
+        break;
+      case 87:  // DriveSim Roadside Infrastructure Impact & Tube Destruction Range
+      default:
+        if (!road9_sim) rebuildRoad9();
+        if (road9_sim && road9_pe.scene) {
+          if (!paused) {
+            if (road9_sim->summary().sim_time_s > 2.8) road9_sim->reset();
+            (void)road9_sim->step(dt);
+            ms::syncDriveSimRoadsideImpactPEScene(road9_pe, *road9_sim);
+          }
+          sc = road9_pe.scene.get(); cam = road9_pe.camera.get();
+          tx = 0.45; ty = 1.45; tz = 0.0; dist = 5.8;
         }
         break;
     }
@@ -3227,7 +3286,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  g_app.active_scene = std::clamp(scene_index, 0, 85);
+  g_app.active_scene = std::clamp(scene_index, 0, 87);
 }
 
 PE3D_EXPORT void pe3d_set_quad_view(int enabled) {
@@ -5167,6 +5226,35 @@ PE3D_EXPORT const char* pe3d_fit8_export_abaqus() {
   if (!g_app.fit8_sim) g_app.rebuildFit8();
   g_app.last_export_buf = g_app.fit8_sim ? g_app.fit8_sim->exportAbaqusCard() : "";
   return g_app.last_export_buf.c_str();
+}
+
+// --- Metal Tube Shell Mechanics & DriveSim Roadside Impact C-APIs (Scenes 86..87 -> 88 Live PE 3D Scenes!) ---
+PE3D_EXPORT void pe3d_set_tube9_params(const char* mode, const char* section, const char* alloy,
+                                       double d_mm, double t_mm, double load_01, double twist_ratio, double press_mpa) {
+  if (mode && mode[0]) g_app.tube9_mode = mode;
+  if (section && section[0]) g_app.tube9_sec = section;
+  if (alloy && alloy[0]) g_app.tube9_alloy = alloy;
+  g_app.tube9_d_mm = d_mm; g_app.tube9_t_mm = t_mm;
+  g_app.tube9_load = load_01; g_app.tube9_twist = twist_ratio; g_app.tube9_press = press_mpa;
+  if (g_app.ready) g_app.rebuildTube9();
+}
+PE3D_EXPORT const char* pe3d_tube9_status_json() {
+  if (!g_app.tube9_sim) g_app.rebuildTube9();
+  g_app.last_tube9_json = g_app.tube9_sim ? g_app.tube9_sim->statusJson() : "{}";
+  return g_app.last_tube9_json.c_str();
+}
+PE3D_EXPORT void pe3d_set_roadside9_params(const char* prop, const char* foundation, const char* vehicle,
+                                           double speed_kmh, double offset_m, double bumper_h_m) {
+  if (prop && prop[0]) g_app.road9_prop = prop;
+  if (foundation && foundation[0]) g_app.road9_found = foundation;
+  if (vehicle && vehicle[0]) g_app.road9_veh = vehicle;
+  g_app.road9_speed = speed_kmh; g_app.road9_offset = offset_m; g_app.road9_bh = bumper_h_m;
+  if (g_app.ready) g_app.rebuildRoad9();
+}
+PE3D_EXPORT const char* pe3d_roadside9_status_json() {
+  if (!g_app.road9_sim) g_app.rebuildRoad9();
+  g_app.last_road9_json = g_app.road9_sim ? g_app.road9_sim->statusJson() : "{}";
+  return g_app.last_road9_json.c_str();
 }
 
 }  // extern "C"

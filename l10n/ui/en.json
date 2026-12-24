@@ -187,8 +187,8 @@
   "ui.m17_zoom": "Seamless Multiscale Zoom (Macro -> Grains -> Atoms)",
   "ui.m17_vv_run": "Run 25-Benchmark V&V 2.0 Suite",
   "ui.m17_vv_md": "Download V&V Report (.md)",
-  "ui.vv_card_title": "Built-In Experimental Verification & Validation (V&V 5.0) Suite",
-  "cat.all": "All 42 Labs",
+  "ui.vv_card_title": "Built-In Experimental Verification & Validation (V&V 6.5) Suite",
+  "cat.all": "All 43 Labs",
   "cat.structures": "Structures & Civil",
   "cat.ballistics": "Ballistics & Fracture",
   "cat.automotive": "Auto, CNC & CAD",
@@ -412,5 +412,16 @@
   "ui.m42_csv": "Upload Lab Test .csv (strain, stress_mpa)",
   "ui.m42_lsdyna": "Export LS-DYNA .k",
   "ui.m42_abaqus": "Export Abaqus .inp",
-  "ui.m39_glb": "Drop Binary .stl or glTF .glb (e.g. renault-ft.glb)"
+  "ui.m39_glb": "Drop Binary .stl or glTF .glb (e.g. renault-ft.glb)",
+  "ui.quick_tube9": "Bend / Twist / Snap Metal Tube",
+  "ui.quick_roadside9": "Hit DriveSim Yield Sign / Ampel",
+  "showcase.tube_roadside_9": "Metal Tube Shell (Brazier/Twist/Tear) & DriveSim Roadside Impact",
+  "ui.m43_mode": "Tubular & Roadside Studio",
+  "ui.m43_preset": "Tube Damage Mode / DriveSim Map Object",
+  "ui.m43_mat": "Tube Alloy / Pole Ground Foundation",
+  "ui.m43_sec": "Cross-Section / DriveSim Vehicle",
+  "ui.m43_p1": "Outer D (mm) / Impact Speed (km/h)",
+  "ui.m43_p2": "Wall Thickness t (mm) / Bumper Height (dm)",
+  "ui.m43_p3": "Load Intensity / Twist Mix",
+  "ui.m43_p4": "Internal Pressure (MPa) / Impact Offset (cm)"
 }

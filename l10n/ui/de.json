@@ -187,8 +187,8 @@
   "ui.m17_zoom": "Nahtloser Multiskalen-Zoom (Makro -> Körner -> Atome)",
   "ui.m17_vv_run": "25 V&V 2.0-Benchmarks ausführen",
   "ui.m17_vv_md": "V&V-Bericht (.md) laden",
-  "ui.vv_card_title": "Integrierte Experimentelle Validierung (V&V 5.0)",
-  "cat.all": "Alle 42 Labore",
+  "ui.vv_card_title": "Integrierte experimentelle Verifikation (V&V 6.5)",
+  "cat.all": "Alle 43 Labore",
   "cat.structures": "Bauwesen & FEM",
   "cat.ballistics": "Ballistik & Bruch",
   "cat.automotive": "Auto, CNC & CAD",
@@ -412,5 +412,16 @@
   "ui.m42_csv": "Labortest .csv hochladen (strain, stress_mpa)",
   "ui.m42_lsdyna": "LS-DYNA .k exportieren",
   "ui.m42_abaqus": "Abaqus .inp exportieren",
-  "ui.m39_glb": "Binary .stl oder glTF .glb laden (z.B. renault-ft.glb)"
+  "ui.m39_glb": "Binary .stl oder glTF .glb laden (z.B. renault-ft.glb)",
+  "ui.quick_tube9": "Metallrohr biegen / verdrehen / brechen",
+  "ui.quick_roadside9": "DriveSim Vorfahrt-Schild / Ampel Crash",
+  "showcase.tube_roadside_9": "Metallrohr-Schalenmechanik & DriveSim Straßenobjekte",
+  "ui.m43_mode": "Rohr- & Straßenmöbel-Studio",
+  "ui.m43_preset": "Rohr-Schadensmodus / DriveSim-Kartenobjekt",
+  "ui.m43_mat": "Rohrlegierung / Mast-Fundament",
+  "ui.m43_sec": "Querschnitt / DriveSim-Fahrzeug",
+  "ui.m43_p1": "Außendurchmesser D (mm) / Tempo (km/h)",
+  "ui.m43_p2": "Wandstärke t (mm) / Stoßstangenhöhe (dm)",
+  "ui.m43_p3": "Lastintensität / Torsionsanteil",
+  "ui.m43_p4": "Innendruck (MPa) / Aufprallversatz (cm)"
 }

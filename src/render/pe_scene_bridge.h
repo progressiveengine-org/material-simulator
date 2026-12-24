@@ -40,6 +40,7 @@
 #include "physics/crt_v2_devices_solver.h"
 #include "physics/devices_xray_crt3_solver.h"
 #include "physics/drivesim_map_editor_bridge.h"
+#include "physics/drivesim_roadside_impact_3d_solver.h"
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/em_devices_battery_bga_solver.h"
 #include "physics/em_laser_quantum_3d_solver.h"
@@ -59,6 +60,7 @@
 #include "physics/manufacturing_slm_forming_solver.h"
 #include "physics/maxwell_3d_pic_induction_solver.h"
 #include "physics/megastructures_geomech_3d_solver.h"
+#include "physics/metal_tube_shell_3d_solver.h"
 #include "physics/mpm_3d_continuum_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
 #include "physics/mpm_ballistics_impact_solver.h"
@@ -910,6 +912,32 @@ void syncQuantumTdseFdtdBatteryPEScene(GenericNodeBlockPeScene& pe_scene, const 
 
 [[nodiscard]] GenericNodeBlockPeScene buildLabCurveFittingPEScene(const LabCurveFittingStudioSolver& sim);
 void syncLabCurveFittingPEScene(GenericNodeBlockPeScene& pe_scene, const LabCurveFittingStudioSolver& sim);
+
+// --- Material Simulator 8.5 / Tube & DriveSim Roadside Destruction 3D Scenes (Scenes 86..87 -> 88 Live PE 3D Scenes!) ---
+struct MetalTubePeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Mesh> tube_shell_mesh;
+  std::shared_ptr<fs::Mesh> base_clamp_mesh;
+  std::shared_ptr<fs::Mesh> actuator_mesh;
+  std::shared_ptr<fs::Points> spark_cloud;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] MetalTubePeScene buildMetalTubeShell3DPEScene(const MetalTubeShell3DSolver& sim);
+void syncMetalTubeShell3DPEScene(MetalTubePeScene& pe_scene, const MetalTubeShell3DSolver& sim);
+
+struct DriveSimRoadsidePeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Mesh> pole_shell_mesh;
+  std::shared_ptr<fs::Mesh> foundation_mesh;
+  std::shared_ptr<fs::Group> vehicle_group;
+  std::vector<std::shared_ptr<fs::Mesh>> attachment_meshes;
+  std::shared_ptr<fs::Points> spark_cloud;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] DriveSimRoadsidePeScene buildDriveSimRoadsideImpactPEScene(const DriveSimRoadsideImpact3DSolver& sim);
+void syncDriveSimRoadsideImpactPEScene(DriveSimRoadsidePeScene& pe_scene, const DriveSimRoadsideImpact3DSolver& sim);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

@@ -48,6 +48,8 @@
 #include "physics/megastructures_geomech_3d_solver.h"
 #include "physics/naval_aerospace_extreme_3d_solver.h"
 #include "physics/phase_field_3d_xfem_solver.h"
+#include "physics/metal_tube_shell_3d_solver.h"
+#include "physics/drivesim_roadside_impact_3d_solver.h"
 #include "physics/plasma_chemistry_solver.h"
 #include "physics/powertrain_cutaway_3d_solver.h"
 #include "physics/press_multilayer_v3_solver.h"
@@ -2043,6 +2045,168 @@ VvSuiteSummary runExperimentalVvSuite() {
     pushVv("VV-150", "Offline Cluster .msjob Round-Trip Exact Precision Parity", "ASME V&V 10 / Cluster .msjob",
            "Target met", (r2.target_met && std::abs(r1.exact_peak_stress_mpa - r2.exact_peak_stress_mpa) < 1e-6) ? 1.0 : 0.0,
            1.0, "flag", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-151 .. VV-165: Thin-Walled Metal Tube Shell Mechanics & DriveSim Roadside Impact (V&V 6.5 -> 165 Total!)
+  // VV-151: Brazier (1927) Critical Ovalization Bending Moment (S235 D=60mm, t=2.2mm)
+  {
+    const auto t0 = Clock::now();
+    const double sim_m = MetalTubeShell3DSolver::analyticalBrazierCriticalMomentKnm(210.0, 0.30, 60.0, 2.2);
+    const double R = 0.5 * (60.0 - 2.2) * 1e-3, t = 2.2e-3;
+    const double ref_m = (2.0 * std::sqrt(2.0) / 9.0) * (3.14159265358979323846 * 210.0e9 * R * t * t) / std::sqrt(0.91) * 1e-3;
+    pushVv("VV-151", "Brazier (1927) Critical Bending Ovalization Moment (D=60mm, t=2.2mm)", "Brazier Proc. R. Soc. A (1927)",
+           "Moment M_B", sim_m, ref_m, "kN*m", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-152: Full Plastic Bending Section Moment M_p = sy * (Do^3 - Di^3) / 6
+  {
+    const auto t0 = Clock::now();
+    const double sim_mp = MetalTubeShell3DSolver::analyticalPlasticMomentKnm(235.0, 60.0, 2.2);
+    const double Do = 0.060, Di = 0.0556;
+    const double ref_mp = 235.0e6 * ((Do * Do * Do - Di * Di * Di) / 6.0) * 1e-3;
+    pushVv("VV-152", "Thin-Walled Steel Tube Full Plastic Moment M_p (S235 D=60mm)", "EN 1993-1-1 / Calladine Shell Theory",
+           "Moment M_p", sim_mp, ref_mp, "kN*m", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-153: Donnell (1933) Torsional Cylindrical Shell Buckling Stress tau_cr
+  {
+    const auto t0 = Clock::now();
+    const double sim_tau = MetalTubeShell3DSolver::analyticalDonnellTorsionTauMpa(210.0, 0.30, 100.0, 1.5, 1.8);
+    const double R = 0.5 * (100.0 - 1.5) * 1e-3, t = 1.5e-3;
+    const double ref_tau = (0.747 * 210.0e3 / std::pow(0.91, 0.625)) * std::pow(t / R, 1.25) * std::sqrt(R / 1.8);
+    pushVv("VV-153", "Donnell (1933) Torsional Shell Helical Buckling Shear Stress", "Donnell NACA TR-479 (1933)",
+           "Shear tau_cr", sim_tau, ref_tau, "MPa", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-154: St. Venant Thin-Walled Closed Tube Plastic Torque T_p = 2*pi*R^2*t*sy/sqrt(3)
+  {
+    const auto t0 = Clock::now();
+    const double sim_tp = MetalTubeShell3DSolver::analyticalPlasticTorqueKnm(235.0, 60.0, 2.2);
+    const double R = 0.5 * (60.0 - 2.2) * 1e-3, t = 2.2e-3;
+    const double ref_tp = 2.0 * 3.14159265358979323846 * R * R * t * (235.0e6 / std::sqrt(3.0)) * 1e-3;
+    pushVv("VV-154", "St. Venant Closed Metal Tube Full Plastic Torque T_p", "Timoshenko Strength of Materials",
+           "Torque T_p", sim_tp, ref_tp, "kN*m", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-155: Alexander (1960) Axisymmetric Concertina Axial Mean Crush Force
+  {
+    const auto t0 = Clock::now();
+    const double sim_p = MetalTubeShell3DSolver::analyticalAlexanderCrushForceKn(235.0, 60.0, 2.2);
+    const double ref_p = 6.0 * 235.0e6 * 2.2e-3 * std::sqrt(0.060 * 2.2e-3) * 1e-3;
+    pushVv("VV-155", "Alexander (1960) Concertina Tube Axial Mean Crushing Load", "Alexander Q. J. Mech. Appl. Math. (1960)",
+           "Crush P_m", sim_p, ref_p, "kN", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-156: Alexander (1960) Plastic Folding Half-Wavelength H = 1.905 * sqrt(R * t)
+  {
+    const auto t0 = Clock::now();
+    const double sim_h = MetalTubeShell3DSolver::analyticalAlexanderHalfWaveMm(60.0, 2.2);
+    const double ref_h = 1.905 * std::sqrt(28.9 * 2.2);
+    pushVv("VV-156", "Alexander (1960) Axisymmetric Tube Folding Half-Wavelength", "Alexander (1960) Eq. (7)",
+           "Half-wave H", sim_h, ref_h, "mm", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-157: Wierzbicki-Suh (1988) Lateral Wedge Indentation Force
+  {
+    const auto t0 = Clock::now();
+    const double sim_d = MetalTubeShell3DSolver::analyticalWierzbickiDentForceKn(235.0, 60.0, 2.2, 15.0);
+    const double D = 0.060, t = 2.2e-3, R = 0.5 * (D - t), delta = 0.015;
+    const double m0 = 0.25 * 235.0e6 * t * t;
+    const double ref_d = 16.0 * m0 * std::sqrt((3.14159265358979323846 / 3.0) * (delta / R)) * (1.0 + 0.45 * delta / D) * 1e-3;
+    pushVv("VV-157", "Wierzbicki-Suh (1988) Lateral Tube Dent Indentation Resistance", "Wierzbicki & Suh Int. J. Mech. Sci. (1988)",
+           "Dent Force", sim_d, ref_d, "kN", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-158: Timoshenko External Vacuum Ring Collapse Pressure P_cr
+  {
+    const auto t0 = Clock::now();
+    const double sim_vc = MetalTubeShell3DSolver::analyticalVacuumCollapseMpa(210.0, 0.30, 80.0, 2.0);
+    const double R = 0.5 * (80.0 - 2.0) * 1e-3, t = 2.0e-3;
+    const double ref_vc = (210.0e3 / (4.0 * 0.91)) * std::pow(t / R, 3.0);
+    pushVv("VV-158", "Timoshenko Thin-Walled Tube External Vacuum Collapse Pressure", "Timoshenko & Gere Elastic Stability",
+           "Collapse P_cr", sim_vc, ref_vc, "MPa", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-159: Axial Crushing Mode Transition (D/t=22 Concertina vs D/t=50 Diamond Lobes)
+  {
+    const auto t0 = Clock::now();
+    MetalTubeConfig c1{}; c1.mode = TubeLoadingMode::AxialCrushConcertinaDiamond; c1.outer_diameter_mm = 60.0; c1.wall_thickness_mm = 2.8; c1.load_intensity_01 = 1.0;
+    MetalTubeConfig c2{}; c2.mode = TubeLoadingMode::AxialCrushConcertinaDiamond; c2.outer_diameter_mm = 100.0; c2.wall_thickness_mm = 2.0; c2.load_intensity_01 = 1.0;
+    MetalTubeShell3DSolver s1(c1), s2(c2);
+    const auto r1 = s1.step(1.40), r2 = s2.step(1.40);
+    const bool ok = (r1.buckle_mode == "ALEXANDER_CONCERTINA_RINGS" && r2.buckle_mode == "DIAMOND_POLYGONAL_LOBES" && r2.buckle_lobe_count >= 3);
+    pushVv("VV-159", "Tube Axial Crush Mode Switch (Concertina Rings vs Diamond Lobes)", "Guillows-Lu-Grzebieta (2001) Thin-Walled Struct.",
+           "Mode Switch", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-160: Hydroforming Internal Pressure (+20 MPa) Stabilizes Brazier Ovalization
+  {
+    const auto t0 = Clock::now();
+    MetalTubeConfig c0{}; c0.mode = TubeLoadingMode::PressurizedHydroBend; c0.outer_diameter_mm = 80.0; c0.wall_thickness_mm = 2.0; c0.internal_pressure_mpa = 0.0; c0.load_intensity_01 = 1.0;
+    MetalTubeConfig c1 = c0; c1.internal_pressure_mpa = 20.0;
+    MetalTubeShell3DSolver s0(c0), s1(c1);
+    const auto r0 = s0.step(1.40), r1 = s1.step(1.40);
+    pushVv("VV-160", "Tube Hydroforming Internal Pressure (+20 MPa) Ovalization Reduction", "Kyriakides & Corona Mechanics of Offshore Pipelines",
+           "Stabilized", (r1.max_ovalization_pct < r0.max_ovalization_pct * 0.65) ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-161: Ductile Overload Tearing Splits 32x24 Tubular 3D Mesh into Two Hollow Halves
+  {
+    const auto t0 = Clock::now();
+    MetalTubeConfig c{}; c.mode = TubeLoadingMode::CompleteDuctileTearSnap; c.load_intensity_01 = 1.35;
+    MetalTubeShell3DSolver sol(c);
+    const auto r = sol.step(1.40);
+    const auto mesh = sol.buildDeformedShellMesh(32, 24);
+    const bool ok = (r.fractured_split && mesh.split_s_frac > 0.1 && mesh.positions.size() == 32u * 24u * 3u);
+    pushVv("VV-161", "Johnson-Cook Ductile Tube Overload Tear Mesh Separation", "Johnson-Cook (1985) / Cockcroft-Latham",
+           "Split Halves", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-162: EN 1317-1 Acceleration Severity Index (ASI) Formula Parity
+  {
+    const auto t0 = Clock::now();
+    const double sim_asi = DriveSimRoadsideImpact3DSolver::analyticalEn1317Asi(8.0, 4.5, 0.0);
+    const double ref_asi = std::sqrt((8.0 / 12.0) * (8.0 / 12.0) + (4.5 / 9.0) * (4.5 / 9.0));
+    pushVv("VV-162", "EN 1317-1 Roadside Impact Acceleration Severity Index (ASI)", "EN 1317-1:2010 Crash Severity",
+           "ASI Index", sim_asi, ref_asi, "-", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-163: DriveSim StVO 205 Yield Sign (D=60mm) vs Passat 3BG (65 km/h) Kink & Plate Release
+  {
+    const auto t0 = Clock::now();
+    DriveSimRoadsideConfig c{}; c.prop = DriveSimPropKind::SignStvo205Yield; c.impact_speed_kmh = 65.0; c.impact_offset_m = 0.15;
+    DriveSimRoadsideImpact3DSolver sol(c);
+    DriveSimRoadsideSummary s{};
+    for (int k = 0; k < 45; ++k) s = sol.step(0.025);
+    const bool ok = (s.hit_occurred && s.bumper_dent_mm > 5.0 && s.base_kink_deg > 20.0 && s.detached_attachments >= 2);
+    pushVv("VV-163", "DriveSim StVO 205 Yield Sign Post Kink & Clamp Plate Release", "DriveSim signs.cpp / EN 12767",
+           "Kink+Release", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-164: EN 12767 Breakaway Sleeve Cuts Occupant ASI vs Rigid Concrete Footing
+  {
+    const auto t0 = Clock::now();
+    DriveSimRoadsideConfig c_rig{}; c_rig.prop = DriveSimPropKind::StreetLamp7m; c_rig.foundation = PoleFoundationKind::RigidConcreteSocket; c_rig.impact_speed_kmh = 80.0;
+    DriveSimRoadsideConfig c_brk = c_rig; c_brk.foundation = PoleFoundationKind::En12767BreakawaySleeve;
+    DriveSimRoadsideImpact3DSolver s_rig(c_rig), s_brk(c_brk);
+    DriveSimRoadsideSummary r_rig{}, r_brk{};
+    for (int k = 0; k < 45; ++k) { r_rig = s_rig.step(0.025); r_brk = s_brk.step(0.025); }
+    const bool ok = (r_brk.base_sheared_off && r_brk.en1317_asi < r_rig.en1317_asi * 0.55);
+    pushVv("VV-164", "EN 12767 Breakaway Slip-Base ASI Reduction on 7.2m Street Lamp", "EN 12767 Passive Safety of Support Structures",
+           "ASI Reduced", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-165: DriveSim Bus Shelter Tempered Glass Shower & Cantilever Traffic Light Twist
+  {
+    const auto t0 = Clock::now();
+    DriveSimRoadsideConfig c_sh{}; c_sh.prop = DriveSimPropKind::BusTramShelterGlass; c_sh.impact_speed_kmh = 60.0;
+    DriveSimRoadsideConfig c_tl{}; c_tl.prop = DriveSimPropKind::TrafficLightCantilever; c_tl.impact_speed_kmh = 75.0; c_tl.impact_offset_m = 0.25;
+    DriveSimRoadsideImpact3DSolver s_sh(c_sh), s_tl(c_tl);
+    DriveSimRoadsideSummary r_sh{}, r_tl{};
+    for (int k = 0; k < 45; ++k) { r_sh = s_sh.step(0.025); r_tl = s_tl.step(0.025); }
+    const bool ok = (r_sh.shattered_glass_shards >= 12 && r_tl.torsional_twist_deg > 10.0);
+    pushVv("VV-165", "DriveSim Bus Shelter Voronoi Glass Shower & Ampel Cantilever Twist", "DriveSim stopmodels.cpp + pedlights.cpp",
+           "Glass+Twist", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
            std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
   }
 

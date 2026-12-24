@@ -4,10 +4,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Material Simulator 8.0 — Progressive Engine Multiphysics Lab</title>
+  <title>Material Simulator 8.5 — Progressive Engine Multiphysics Lab</title>
   <meta name="theme-color" content="#1f6feb" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=25" />
+  <link rel="stylesheet" href="styles.css?v=26" />
 </head>
 <body>
   <header class="topbar">
@@ -33,13 +33,13 @@
 
   <div class="lab-nav-bar">
     <div id="cat-pills" class="pill-group" role="group" aria-label="Lab category filter">
-      <button type="button" class="pill active" data-cat-filter="all" data-i18n="cat.all">All 42 Labs</button>
+      <button type="button" class="pill active" data-cat-filter="all" data-i18n="cat.all">All 43 Labs</button>
       <button type="button" class="pill" data-cat-filter="structures" data-i18n="cat.structures">Structures &amp; Civil</button>
       <button type="button" class="pill" data-cat-filter="ballistics" data-i18n="cat.ballistics">Ballistics &amp; Fracture</button>
       <button type="button" class="pill" data-cat-filter="automotive" data-i18n="cat.automotive">Auto, CNC &amp; CAD</button>
       <button type="button" class="pill" data-cat-filter="quantum" data-i18n="cat.quantum">EM, Plasma &amp; Quantum</button>
     </div>
-    <input id="inp-lab-search" type="search" placeholder="Search 42 physics labs (Sparse 3D FEM/GLB, 2-Way Destruction, Eurocode CAD, Euro-NCAP, Skyscraper TMD, Sub Implosion, Quantum TDSE, Lab CSV Fit, 150 V&amp;V...)" aria-label="Search physics labs" />
+    <input id="inp-lab-search" type="search" placeholder="Search 43 physics labs (Metal Tube Brazier/Twist/Tear, DriveSim Yield Sign/Ampel/Lamp, Sparse 3D FEM/GLB, 2-Way Destruction, 165 V&amp;V...)" aria-label="Search physics labs" />
   </div>
   <div id="showcase-quickbar" class="showcase-quickbar" aria-label="One-click interactive demo presets">
     <button type="button" class="quick-pill" data-quick="bridge_pier" data-i18n="ui.quick_bridge_pier">Demolish Bridge Pier</button>
@@ -52,6 +52,8 @@
     <button type="button" class="quick-pill" data-quick="destruct_arena8" data-i18n="ui.quick_destruct8">Everything Breaks Everything</button>
     <button type="button" class="quick-pill" data-quick="sub_implode8" data-i18n="ui.quick_sub8">4000m Sub Implosion</button>
     <button type="button" class="quick-pill" data-quick="tdse_quantum8" data-i18n="ui.quick_tdse8">Quantum TDSE + Li-Ion</button>
+    <button type="button" class="quick-pill" data-quick="tube_bend_twist9" data-i18n="ui.quick_tube9">Bend / Twist / Snap Metal Tube</button>
+    <button type="button" class="quick-pill" data-quick="drivesim_sign_hit9" data-i18n="ui.quick_roadside9">Hit DriveSim Yield Sign / Ampel</button>
   </div>
 
   <nav class="tabs" role="tablist">
@@ -97,6 +99,7 @@
     <button class="tab" data-tab="codecheck_vehicle_8" data-cat="automotive" data-i18n="showcase.codecheck_vehicle_8">Eurocode/SP CAD Dossier &amp; Full-Vehicle NCAP/Fatigue</button>
     <button class="tab" data-tab="megastruct_aero_8" data-cat="structures" data-i18n="showcase.megastruct_aero_8">Megastructures (TMD/Dam/TBM) &amp; Sub/UNDEX/Rocket/Bird</button>
     <button class="tab" data-tab="quantum_tdse_fit_8" data-cat="quantum" data-i18n="showcase.quantum_tdse_fit_8">Quantum TDSE FFT, Stealth RCS / Li-Ion &amp; Lab CSV Fit</button>
+    <button class="tab" data-tab="tube_roadside_9" data-cat="automotive" data-i18n="showcase.tube_roadside_9">Metal Tube Shell (Brazier/Twist/Tear) &amp; DriveSim Roadside Impact</button>
   </nav>
 
   <main class="workspace">
@@ -1941,6 +1944,81 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <!-- Tab #43: Thin-Walled Metal Tube Shell Mechanics & DriveSim Roadside Infrastructure Impact -->
+      <div id="panel-m43" class="control-group hidden">
+        <label class="field">
+          <span data-i18n="ui.m43_mode">Tubular &amp; Roadside Studio</span>
+          <select id="inp-m43-mode">
+            <option value="tube9">Metal Tube Shell Mechanics (Brazier Kink, Donnell Twist, Tear)</option>
+            <option value="roadside9">DriveSim Roadside Infrastructure Impact (Yield Sign / Ampel / Lamp)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m43_preset">Tube Damage Mode / DriveSim Map Object</span>
+          <select id="inp-m43-preset">
+            <option value="bending_kink">Tube: Pure Bending -&gt; Brazier Ovalization &amp; Kink</option>
+            <option value="torsion_twist">Tube: Pure Torsion -&gt; Donnell 45-deg Helical Twist</option>
+            <option value="combined_bend_twist">Tube: Combined Bend + Twist + Axial (M-T-N)</option>
+            <option value="axial_crush">Tube: Axial Crush (Concertina Rings vs Diamond Lobes)</option>
+            <option value="lateral_dent">Tube: Lateral Bumper/Wedge Dent (Wierzbicki-Suh)</option>
+            <option value="hydro_pressure_bend">Tube: Hydroforming Pressure vs Vacuum Collapse</option>
+            <option value="ductile_tear_snap">Tube: Complete Ductile Tear &amp; Snap-Off (2 Halves)</option>
+            <option value="sign_205_yield">DriveSim: StVO 205 Yield Sign (D=60mm, signs.cpp)</option>
+            <option value="sign_206_stop">DriveSim: StVO 206 STOP + Sub-Plate (signs.cpp)</option>
+            <option value="traffic_light_cantilever">DriveSim: Cantilever Traffic Light Ampel (D=168mm)</option>
+            <option value="ped_light">DriveSim: Pedestrian Signal Pole (pedlights.cpp)</option>
+            <option value="street_lamp">DriveSim: 7.2m Street Lamp Pole (props.cpp)</option>
+            <option value="bus_shelter">DriveSim: Bus/Tram Shelter + Tempered Glass (stopmodels.cpp)</option>
+            <option value="level_crossing_boom">DriveSim: Level Crossing Boom Barrier (levelcrossings.cpp)</option>
+            <option value="armco_guardrail">DriveSim: Armco W-Beam Guardrail + Bollard (racetrack.cpp)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m43_mat">Tube Alloy / Pole Ground Foundation</span>
+          <select id="inp-m43-mat">
+            <option value="s235_galv">Alloy: S235 Galvanized Steel (Road Signs)</option>
+            <option value="s355">Alloy: S355JR Structural Steel (Masts)</option>
+            <option value="4130_chromoly">Alloy: 4130 Chromoly (Roll-Cage)</option>
+            <option value="al_6061_t6">Alloy: Al 6061-T6 (Boom / Aerospace)</option>
+            <option value="copper">Alloy: Copper Cu-DHP (Soft Ductile)</option>
+            <option value="ti_grade9">Alloy: Titanium Grade 9 (Ti-3Al-2.5V)</option>
+            <option value="ss_304l">Alloy: Stainless 304L (Exhaust)</option>
+            <option value="brass">Alloy: Brass C260</option>
+            <option value="concrete_socket">Mount: Rigid Concrete Socket (HE)</option>
+            <option value="en12767_breakaway">Mount: EN 12767 Breakaway Slip-Base (NE Safe)</option>
+            <option value="flange_4m20">Mount: 4xM20 Anchor Bolt Flange (LE)</option>
+            <option value="corroded_base">Mount: Salt-Corroded Base (-55% Wall)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m43_sec">Cross-Section / DriveSim Vehicle</span>
+          <select id="inp-m43-sec">
+            <option value="circular">Section: Circular Tube</option>
+            <option value="square_shs">Section: Square Hollow (SHS)</option>
+            <option value="octagonal_tapered">Section: Octagonal Tapered Mast</option>
+            <option value="passat_3bg">Vehicle: VW Passat 3BG Sedan (1450 kg)</option>
+            <option value="vw_t4_suv">Vehicle: VW T4 / SUV Van (2400 kg)</option>
+            <option value="actros_truck">Vehicle: MB Actros Heavy Truck (18 t)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m43_p1">Outer D (mm) / Impact Speed (km/h)</span>: <strong id="val-m43-p1">65</strong></span>
+          <input id="inp-m43-p1" type="range" min="25" max="160" step="5" value="65" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m43_p2">Wall Thickness t (mm) / Bumper Height (dm)</span>: <strong id="val-m43-p2">2.2</strong></span>
+          <input id="inp-m43-p2" type="range" min="1.0" max="10.0" step="0.2" value="2.2" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m43_p3">Load Intensity / Twist Mix</span>: <strong id="val-m43-p3">1.05</strong></span>
+          <input id="inp-m43-p3" type="range" min="0.20" max="1.55" step="0.05" value="1.05" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m43_p4">Internal Pressure (MPa) / Impact Offset (cm)</span>: <strong id="val-m43-p4">16</strong></span>
+          <input id="inp-m43-p4" type="range" min="-10" max="40" step="2" value="16" />
+        </label>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -2025,7 +2103,7 @@ G01 X-110 Y20 Z-24</textarea>
 
     <div class="tool-card">
       <div class="tool-header">
-        <h2><span data-i18n="ui.vv_card_title">Built-In Experimental Verification &amp; Validation (V&amp;V 6.0) Suite</span> <span id="vv-summary-badge" class="engine-badge">150 Published Benchmarks</span></h2>
+        <h2><span data-i18n="ui.vv_card_title">Built-In Experimental Verification &amp; Validation (V&amp;V 6.5) Suite</span> <span id="vv-summary-badge" class="engine-badge">165 Published Benchmarks</span></h2>
       </div>
       <div class="table-scroll">
         <table class="data-table">
@@ -2045,8 +2123,8 @@ G01 X-110 Y20 Z-24</textarea>
     </div>
   </section>
 
-  <script src="webgpu_mpm_compute.js?v=25"></script>
-  <script src="physics_audio.js?v=25"></script>
-  <script src="app.js?v=25"></script>
+  <script src="webgpu_mpm_compute.js?v=26"></script>
+  <script src="physics_audio.js?v=26"></script>
+  <script src="app.js?v=26"></script>
 </body>
 </html>

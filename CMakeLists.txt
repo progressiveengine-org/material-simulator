@@ -70,6 +70,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/crt_v2_devices_solver.cpp
   src/physics/devices_xray_crt3_solver.cpp
   src/physics/drivesim_map_editor_bridge.cpp
+  src/physics/drivesim_roadside_impact_3d_solver.cpp
   src/physics/electromagnetics_fdtd_solver.cpp
   src/physics/em_devices_battery_bga_solver.cpp
   src/physics/em_laser_quantum_3d_solver.cpp
@@ -90,6 +91,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/manufacturing_slm_forming_solver.cpp
   src/physics/maxwell_3d_pic_induction_solver.cpp
   src/physics/megastructures_geomech_3d_solver.cpp
+  src/physics/metal_tube_shell_3d_solver.cpp
   src/physics/continuum_fem_fracture_solver.cpp
   src/physics/multiphysics_continuum_extensions.cpp
   src/physics/multiscale_cpfem_md_dft_solver.cpp
@@ -251,7 +253,8 @@ if(MS_TESTS)
       mega_release_6_0_test
       ecosystem_downstream_integration_test
       mega_release_7_0_test
-      mega_release_8_0_test)
+      mega_release_8_0_test
+      tube_and_roadside_destruction_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

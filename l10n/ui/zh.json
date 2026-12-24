@@ -187,8 +187,8 @@
   "ui.m17_zoom": "无缝多尺度缩放 (宏观 -> 晶粒 -> 量子原子)",
   "ui.m17_vv_run": "运行 25 项实验 V&V 2.0 基准",
   "ui.m17_vv_md": "下载 V&V 报告 (.md)",
-  "ui.vv_card_title": "内置实验验证与确认 (V&V 5.0) 基准套件",
-  "cat.all": "全部42个实验室",
+  "ui.vv_card_title": "内置实验验证与确认套件 (V&V 6.5)",
+  "cat.all": "全部 43 个实验室",
   "cat.structures": "建筑与有限元",
   "cat.ballistics": "弹道与断裂",
   "cat.automotive": "汽车、CNC 与 CAD",
@@ -412,5 +412,16 @@
   "ui.m42_csv": "上传实验CSV曲线(应变, 应力MPa)",
   "ui.m42_lsdyna": "导出LS-DYNA .k",
   "ui.m42_abaqus": "导出Abaqus .inp",
-  "ui.m39_glb": "拖入二进制 .stl 或 glTF .glb (如 renault-ft.glb)"
+  "ui.m39_glb": "拖入二进制 .stl 或 glTF .glb (如 renault-ft.glb)",
+  "ui.quick_tube9": "金属管弯曲/扭转/撕裂",
+  "ui.quick_roadside9": "撞击 DriveSim 让行标志/红绿灯",
+  "showcase.tube_roadside_9": "金属管壳体力学与 DriveSim 道路设施撞击",
+  "ui.m43_mode": "管壳力学与道路设施工作室",
+  "ui.m43_preset": "管材损伤模式 / DriveSim 地图设施",
+  "ui.m43_mat": "管材合金 / 杆柱地基类型",
+  "ui.m43_sec": "截面形状 / DriveSim 车辆",
+  "ui.m43_p1": "外径 D (mm) / 撞击速度 (km/h)",
+  "ui.m43_p2": "壁厚 t (mm) / 保险杠高度 (dm)",
+  "ui.m43_p3": "载荷强度 / 扭转比例",
+  "ui.m43_p4": "内压 (MPa) / 偏心撞击 (cm)"
 }

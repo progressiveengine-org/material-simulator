@@ -67,6 +67,8 @@
 #include "physics/manufacturing_slm_forming_solver.h"
 #include "physics/maxwell_3d_pic_induction_solver.h"
 #include "physics/megastructures_geomech_3d_solver.h"
+#include "physics/metal_tube_shell_3d_solver.h"
+#include "physics/drivesim_roadside_impact_3d_solver.h"
 #include "physics/mpm_3d_continuum_solver.h"
 #include "physics/naval_aerospace_extreme_3d_solver.h"
 #include "physics/phase_field_3d_xfem_solver.h"
@@ -1047,6 +1049,24 @@ int main(int argc, char** argv) {
     const auto& r = sol.result();
     std::printf("[ms_cli] labfit8 OK | model=%s R2=%.5f RMSE=%.3f iters=%d (%s)\n",
                 r.model_name.c_str(), r.r_squared, r.rmse, r.lm_iterations, r.status.c_str());
+  } else if (opt.solver == "tube9") {
+    ms::MetalTubeConfig c{};
+    if (!opt.preset.empty()) c.mode = ms::parseTubeLoadingMode(opt.preset);
+    c.load_intensity_01 = 1.1;
+    ms::MetalTubeShell3DSolver sol(c);
+    const auto s = sol.step(1.40);
+    std::printf("[ms_cli] tube9 OK | D/t=%.1f Mb=%.2f kNm oval=%.1f%% kink=%.1f deg twist=%.1f deg (%s)\n",
+                s.d_over_t, s.brazier_critical_moment_knm, s.max_ovalization_pct,
+                s.max_kink_angle_deg, s.max_twist_angle_deg, s.status.c_str());
+  } else if (opt.solver == "roadside9") {
+    ms::DriveSimRoadsideConfig c{};
+    if (!opt.preset.empty()) c.prop = ms::parseDriveSimPropKind(opt.preset);
+    ms::DriveSimRoadsideImpact3DSolver sol(c);
+    ms::DriveSimRoadsideSummary s{};
+    for (int k = 0; k < 45; ++k) s = sol.step(0.025);
+    std::printf("[ms_cli] roadside9 OK | prop=%s dent=%.1f mm kink=%.1f deg twist=%.1f deg ASI=%.2f (%s)\n",
+                s.prop_name.c_str(), s.bumper_dent_mm, s.base_kink_deg, s.torsional_twist_deg,
+                s.en1317_asi, s.status.c_str());
   } else {
     std::fprintf(stderr, "[ms_cli] Unknown solver '%s'\n", opt.solver.c_str());
     return 1;

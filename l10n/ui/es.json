@@ -187,8 +187,8 @@
   "ui.m17_zoom": "Zoom Multiescala Continuo (Macro -> Granos -> Átomos)",
   "ui.m17_vv_run": "Ejecutar 25 Pruebas V&V 2.0",
   "ui.m17_vv_md": "Descargar Informe V&V (.md)",
-  "ui.vv_card_title": "Suite de Verificación y Validación Experimental (V&V 5.0)",
-  "cat.all": "Todos los 42 Labs",
+  "ui.vv_card_title": "Suite de Verificación Experimental (V&V 6.5)",
+  "cat.all": "Los 43 laboratorios",
   "cat.structures": "Estructuras y Civil",
   "cat.ballistics": "Balística y Fractura",
   "cat.automotive": "Auto, CNC y CAD",
@@ -412,5 +412,16 @@
   "ui.m42_csv": "Subir Ensayo Lab .csv (strain, stress_mpa)",
   "ui.m42_lsdyna": "Exportar LS-DYNA .k",
   "ui.m42_abaqus": "Exportar Abaqus .inp",
-  "ui.m39_glb": "Cargar .stl binario o glTF .glb (ej. renault-ft.glb)"
+  "ui.m39_glb": "Cargar .stl binario o glTF .glb (ej. renault-ft.glb)",
+  "ui.quick_tube9": "Doblar / Torcer / Romper Tubo Metálico",
+  "ui.quick_roadside9": "Impacto Señal Ceda / Semáforo DriveSim",
+  "showcase.tube_roadside_9": "Mecánica de Tubos Metálicos e Infraestructura DriveSim",
+  "ui.m43_mode": "Estudio de Tubos e Infraestructura DriveSim",
+  "ui.m43_preset": "Modo de Daño de Tubo / Objeto DriveSim",
+  "ui.m43_mat": "Aleación del Tubo / Anclaje del Poste",
+  "ui.m43_sec": "Sección / Vehículo DriveSim",
+  "ui.m43_p1": "Diámetro D (mm) / Velocidad (km/h)",
+  "ui.m43_p2": "Espesor t (mm) / Altura Parachoques (dm)",
+  "ui.m43_p3": "Intensidad de Carga / Torsión",
+  "ui.m43_p4": "Presión Interna (MPa) / Desfase (cm)"
 }
