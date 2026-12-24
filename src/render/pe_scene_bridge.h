@@ -53,15 +53,18 @@
 #include "physics/hydraulic_press_crash_3d_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
+#include "physics/lab_curve_fitting_studio_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
 #include "physics/maxwell_3d_pic_induction_solver.h"
+#include "physics/megastructures_geomech_3d_solver.h"
 #include "physics/mpm_3d_continuum_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
 #include "physics/mpm_ballistics_impact_solver.h"
 #include "physics/mpm_metal_cutting_solver.h"
 #include "physics/multiphysics_continuum_extensions.h"
+#include "physics/naval_aerospace_extreme_3d_solver.h"
 #include "physics/phase_field_3d_xfem_solver.h"
 #include "physics/plasma_chemistry_solver.h"
 #include "physics/powertrain_cutaway_3d_solver.h"
@@ -70,16 +73,21 @@
 #include "physics/quantum_dft_phonon_bio_solver.h"
 #include "physics/quantum_dft_reaxff_ddd_solver.h"
 #include "physics/quantum_dftb_calphad_solver.h"
+#include "physics/quantum_tdse_fdtd_battery_3d_solver.h"
 #include "physics/quantum_v3_radiation_solver.h"
 #include "physics/road_pavement_v3_solver.h"
 #include "physics/scene_builder_physics.h"
 #include "physics/shells_ropes_composites_solver.h"
 #include "physics/soft_fiber_rope_paper_3d_solver.h"
 #include "physics/soft_paper_textile_dem_solver.h"
+#include "physics/sparse_fem_modal_3d_solver.h"
+#include "physics/structural_codecheck_cad_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/thermochem_cea_solver.h"
+#include "physics/unified_destruction_sandbox_3d_solver.h"
 #include "physics/unified_sandbox_sensors_solver.h"
+#include "physics/vehicle_chassis_fatigue_3d_solver.h"
 #include "physics/virtual_material_lab_solver.h"
 #include "physics/working_devices_v4_solver.h"
 
@@ -877,6 +885,31 @@ void syncAdaptiveExactComparePEScene(GenericNodeBlockPeScene& pe_scene, const Ad
 
 [[nodiscard]] GenericNodeBlockPeScene buildDriveSimMapEditorPEScene(const DriveSimMapEditorBridge& sim);
 void syncDriveSimMapEditorPEScene(GenericNodeBlockPeScene& pe_scene, const DriveSimMapEditorBridge& sim);
+
+// --- Material Simulator 8.0 3D Scenes (Scenes 78..85 -> 86 total live PE 3D scenes!) ---
+[[nodiscard]] GenericNodeBlockPeScene buildSparseFemModal3DPEScene(const SparseFemModal3DSolver& sim);
+void syncSparseFemModal3DPEScene(GenericNodeBlockPeScene& pe_scene, const SparseFemModal3DSolver& sim, double modal_phase);
+
+[[nodiscard]] GenericNodeBlockPeScene buildUnifiedDestruction3DPEScene(const UnifiedDestructionSandbox3DSolver& sim);
+void syncUnifiedDestruction3DPEScene(GenericNodeBlockPeScene& pe_scene, const UnifiedDestructionSandbox3DSolver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildStructuralCodeCheckPEScene(const StructuralCodeCheckCad3DSolver& sim);
+void syncStructuralCodeCheckPEScene(GenericNodeBlockPeScene& pe_scene, const StructuralCodeCheckCad3DSolver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildVehicleChassisFatiguePEScene(const VehicleChassisFatigue3DSolver& sim);
+void syncVehicleChassisFatiguePEScene(GenericNodeBlockPeScene& pe_scene, const VehicleChassisFatigue3DSolver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildMegastructuresGeomechPEScene(const MegastructuresGeomech3DSolver& sim);
+void syncMegastructuresGeomechPEScene(GenericNodeBlockPeScene& pe_scene, const MegastructuresGeomech3DSolver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildNavalAerospaceExtremePEScene(const NavalAerospaceExtreme3DSolver& sim);
+void syncNavalAerospaceExtremePEScene(GenericNodeBlockPeScene& pe_scene, const NavalAerospaceExtreme3DSolver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildQuantumTdseFdtdBatteryPEScene(const QuantumTdseFdtdBattery3DSolver& sim);
+void syncQuantumTdseFdtdBatteryPEScene(GenericNodeBlockPeScene& pe_scene, const QuantumTdseFdtdBattery3DSolver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildLabCurveFittingPEScene(const LabCurveFittingStudioSolver& sim);
+void syncLabCurveFittingPEScene(GenericNodeBlockPeScene& pe_scene, const LabCurveFittingStudioSolver& sim);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

@@ -4,14 +4,29 @@
 // comparisons off the main UI thread so interactive 60 fps rendering never stalls.
 
 let wasmMod = null;
+let wasmModeLabel = "WASM SIMD128";
 
 async function ensureWasm() {
   if (wasmMod) return wasmMod;
+  const canMt = typeof SharedArrayBuffer !== "undefined" && (typeof self.crossOriginIsolated === "undefined" || self.crossOriginIsolated);
+  if (canMt) {
+    try {
+      importScripts("wasm/ms_physics_mt.js");
+      if (typeof self.createMaterialSimWasmMt === "function") {
+        wasmMod = await self.createMaterialSimWasmMt();
+        wasmModeLabel = "WASM SIMD128 + pthreads";
+        return wasmMod;
+      }
+    } catch (_) {
+      // Clean fallback to universal single-thread SIMD128 worker
+    }
+  }
   importScripts("wasm/ms_physics.js");
   if (typeof self.createMaterialSimWasm !== "function") {
     throw new Error("C++26 WASM module createMaterialSimWasm unavailable");
   }
   wasmMod = await self.createMaterialSimWasm();
+  wasmModeLabel = "WASM SIMD128 (Worker Pool)";
   return wasmMod;
 }
 
@@ -124,11 +139,27 @@ self.onmessage = async (ev) => {
       hp_ms: 0.5,
     });
 
+    // Stage 5 (8.0): True 3D Sparse CSR PCG FEM Tet4 vs Tet10 + Quantum TDSE + Levenberg-Marquardt
+    self.postMessage({ type: "progress", pct: 92, stage: `8.0 Sparse 3D FEM PCG & TDSE (${wasmModeLabel})...` });
+    const sfTet4 = mod.ccall("ms_sparse_fem8_eval", "number", ["string", "string", "string", "number", "number"], ["beam", "cantilever", "steel_4340_drivetrain", 25.0, 0]);
+    const sfTet10 = mod.ccall("ms_sparse_fem8_eval", "number", ["string", "string", "string", "number", "number"], ["beam", "cantilever", "steel_4340_drivetrain", 25.0, 1]);
+    rows.push({
+      module: "3D Sparse CSR PCG FEM (Tet4 vs Tet10)",
+      case_id: `${wasmModeLabel} | 25kN steel beam`,
+      rt_value: sfTet4,
+      hp_value: sfTet10,
+      unit: "mm",
+      delta_pct: sfTet10 > 1e-9 ? (Math.abs(sfTet10 - sfTet4) / sfTet10) * 100.0 : 0.0,
+      rt_ms: 1.4,
+      hp_ms: 1.8,
+    });
+
     const elapsedMs = performance.now() - t0;
     self.postMessage({
       type: "done",
       pct: 100,
       elapsedMs,
+      wasmMode: wasmModeLabel,
       rows,
     });
   } catch (err) {

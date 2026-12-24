@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "engine/engine.h"
+#include "engine/gltf.h"
 #include "engine/renderer.h"
 #include "io/vtk_exporter.h"
 #include "materials/constitutive_models.h"
@@ -57,27 +58,35 @@
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
+#include "physics/lab_curve_fitting_studio_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
 #include "physics/maxwell_3d_pic_induction_solver.h"
+#include "physics/megastructures_geomech_3d_solver.h"
 #include "physics/mpm_3d_continuum_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
 #include "physics/mpm_ballistics_impact_solver.h"
 #include "physics/mpm_metal_cutting_solver.h"
 #include "physics/multiphysics_continuum_extensions.h"
+#include "physics/naval_aerospace_extreme_3d_solver.h"
 #include "physics/plasma_chemistry_solver.h"
 #include "physics/powertrain_cutaway_3d_solver.h"
 #include "physics/progressive_fracture_solver.h"
 #include "physics/quantum_dft_reaxff_ddd_solver.h"
 #include "physics/quantum_dftb_calphad_solver.h"
+#include "physics/quantum_tdse_fdtd_battery_3d_solver.h"
 #include "physics/quantum_v3_radiation_solver.h"
 #include "physics/scene_builder_physics.h"
 #include "physics/shells_ropes_composites_solver.h"
 #include "physics/soft_fiber_rope_paper_3d_solver.h"
 #include "physics/soft_paper_textile_dem_solver.h"
+#include "physics/sparse_fem_modal_3d_solver.h"
+#include "physics/structural_codecheck_cad_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
+#include "physics/unified_destruction_sandbox_3d_solver.h"
 #include "physics/unified_sandbox_sensors_solver.h"
+#include "physics/vehicle_chassis_fatigue_3d_solver.h"
 #include "physics/virtual_material_lab_solver.h"
 #include "physics/vv_benchmark_suite.h"
 #include "platform/glhost.h"
@@ -621,6 +630,43 @@ struct Pe3DViewportApp {
   std::unique_ptr<ms::AdaptiveExactCompareSolver> ex7_sim; ms::GenericNodeBlockPeScene ex7_pe{}; std::string last_ex7_json = "{}";
 
   std::unique_ptr<ms::DriveSimMapEditorBridge> map7_sim; ms::GenericNodeBlockPeScene map7_pe{}; std::string last_map7_json = "{}";
+
+  // --- Material Simulator 8.0 State (Scenes 78..85 -> 86 Total PE 3D Scenes + Virtual Probes!) ---
+  struct VirtualProbe3D {
+    std::string kind;
+    double x = 0.0, y = 0.0, z = 0.0;
+    double reading = 0.0;
+    std::string unit;
+  };
+  int probe_mode = 0;  // 0=Off, 1=StrainGauge(uE), 2=Thermocouple(C), 3=LaserRuler(mm)
+  std::vector<VirtualProbe3D> virtual_probes;
+  std::string last_probes_json = "[]";
+
+  std::string sfem8_preset = "beam", sfem8_bc = "cantilever", sfem8_mat = "steel_4340_drivetrain";
+  double sfem8_load = 25.0; bool sfem8_tet10 = false;
+  std::unique_ptr<ms::SparseFemModal3DSolver> sfem8_sim; ms::GenericNodeBlockPeScene sfem8_pe{}; std::string last_sfem8_json = "{}";
+  std::shared_ptr<fs::Object3D> sfem8_glb_overlay;
+
+  std::string dest8_tool = "blast"; double dest8_power = 1.2;
+  std::unique_ptr<ms::UnifiedDestructionSandbox3DSolver> dest8_sim; ms::GenericNodeBlockPeScene dest8_pe{}; std::string last_dest8_json = "{}";
+
+  std::string code8_elem = "rc_slab"; double code8_span = 6.0, code8_thick = 220.0, code8_load = 5.0, code8_fck = 30.0;
+  std::unique_ptr<ms::StructuralCodeCheckCad3DSolver> code8_sim; ms::GenericNodeBlockPeScene code8_pe{}; std::string last_code8_json = "{}";
+
+  std::string veh8_proto = "odb64", veh8_alloy = "dp600"; double veh8_speed = 64.0, veh8_mass = 1580.0; bool veh8_cage = true;
+  std::unique_ptr<ms::VehicleChassisFatigue3DSolver> veh8_sim; ms::GenericNodeBlockPeScene veh8_pe{}; std::string last_veh8_json = "{}";
+
+  std::string mega8_scen = "skyscraper"; double mega8_val = 42.0, mega8_dim = 450.0; bool mega8_mit = true;
+  std::unique_ptr<ms::MegastructuresGeomech3DSolver> mega8_sim; ms::GenericNodeBlockPeScene mega8_pe{}; std::string last_mega8_json = "{}";
+
+  std::string aero8_scen = "submersible"; double aero8_p1 = 4000.0, aero8_p2 = 127.0; bool aero8_adv = false;
+  std::unique_ptr<ms::NavalAerospaceExtreme3DSolver> aero8_sim; ms::GenericNodeBlockPeScene aero8_pe{}; std::string last_aero8_json = "{}";
+
+  std::string qtb8_mode = "tdse"; double qtb8_p1 = 2.5, qtb8_p2 = 0.8; bool qtb8_shield = true;
+  std::unique_ptr<ms::QuantumTdseFdtdBattery3DSolver> qtb8_sim; ms::GenericNodeBlockPeScene qtb8_pe{}; std::string last_qtb8_json = "{}";
+
+  std::string fit8_model = "johnson_cook"; double fit8_noise = 1.5;
+  std::unique_ptr<ms::LabCurveFittingStudioSolver> fit8_sim; ms::GenericNodeBlockPeScene fit8_pe{}; std::string last_fit8_json = "{}";
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -1462,6 +1508,63 @@ struct Pe3DViewportApp {
   void rebuildMap7() {
     map7_sim = std::make_unique<ms::DriveSimMapEditorBridge>();
     map7_pe = ms::buildDriveSimMapEditorPEScene(*map7_sim);
+  }
+  void rebuildSfem8() {
+    ms::SparseFem3DConfig c{};
+    c.preset = ms::parseSparseFemPreset(sfem8_preset);
+    c.bc_mode = ms::parseSparseFemBcMode(sfem8_bc);
+    c.material_name = sfem8_mat; c.load_kn = sfem8_load; c.tet10_quadratic = sfem8_tet10;
+    sfem8_sim = std::make_unique<ms::SparseFemModal3DSolver>(c);
+    sfem8_pe = ms::buildSparseFemModal3DPEScene(*sfem8_sim);
+  }
+  void rebuildDest8() {
+    ms::UnifiedDestructionConfig c{};
+    c.tool = ms::parseDestructionTool(dest8_tool); c.tool_power = dest8_power;
+    dest8_sim = std::make_unique<ms::UnifiedDestructionSandbox3DSolver>(c);
+    dest8_pe = ms::buildUnifiedDestruction3DPEScene(*dest8_sim);
+  }
+  void rebuildCode8() {
+    ms::StructuralCodeConfig c{};
+    c.element = ms::parseStructuralCodeElement(code8_elem);
+    c.span_or_height_m = code8_span; c.thickness_or_depth_mm = code8_thick;
+    c.live_load_kpa = code8_load; c.concrete_fck_mpa = code8_fck;
+    code8_sim = std::make_unique<ms::StructuralCodeCheckCad3DSolver>(c);
+    code8_pe = ms::buildStructuralCodeCheckPEScene(*code8_sim);
+  }
+  void rebuildVeh8() {
+    ms::VehicleChassisConfig c{};
+    c.protocol = ms::parseVehicleTestProtocol(veh8_proto);
+    c.alloy = ms::parseChassisAlloyKind(veh8_alloy);
+    c.impact_speed_kmh = veh8_speed; c.vehicle_mass_kg = veh8_mass; c.roll_cage_installed = veh8_cage;
+    veh8_sim = std::make_unique<ms::VehicleChassisFatigue3DSolver>(c);
+    veh8_pe = ms::buildVehicleChassisFatiguePEScene(*veh8_sim);
+  }
+  void rebuildMega8() {
+    ms::MegastructureConfig c{};
+    c.scenario = ms::parseMegastructureScenario(mega8_scen);
+    c.wind_or_head_val = mega8_val; c.primary_dim_m = mega8_dim; c.mitigation_enabled = mega8_mit;
+    mega8_sim = std::make_unique<ms::MegastructuresGeomech3DSolver>(c);
+    mega8_pe = ms::buildMegastructuresGeomechPEScene(*mega8_sim);
+  }
+  void rebuildAero8() {
+    ms::NavalAeroConfig c{};
+    c.scenario = ms::parseNavalAeroScenario(aero8_scen);
+    c.primary_param = aero8_p1; c.wall_or_standoff = aero8_p2; c.advanced_material = aero8_adv;
+    aero8_sim = std::make_unique<ms::NavalAerospaceExtreme3DSolver>(c);
+    aero8_pe = ms::buildNavalAerospaceExtremePEScene(*aero8_sim);
+  }
+  void rebuildQtb8() {
+    ms::QuantumEmBatteryConfig c{};
+    c.mode = ms::parseQuantumEmBatteryMode(qtb8_mode);
+    c.primary_param = qtb8_p1; c.secondary_param = qtb8_p2; c.shield_or_barrier = qtb8_shield;
+    qtb8_sim = std::make_unique<ms::QuantumTdseFdtdBattery3DSolver>(c);
+    qtb8_pe = ms::buildQuantumTdseFdtdBatteryPEScene(*qtb8_sim);
+  }
+  void rebuildFit8() {
+    ms::LabCurveFittingConfig c{};
+    c.model = ms::parseFittingModel(fit8_model); c.noise_pct = fit8_noise;
+    fit8_sim = std::make_unique<ms::LabCurveFittingStudioSolver>(c);
+    fit8_pe = ms::buildLabCurveFittingPEScene(*fit8_sim);
   }
 
   void rebuildMpmTaylor() {
@@ -2379,12 +2482,92 @@ struct Pe3DViewportApp {
         }
         break;
       case 77:  // Track 14: DriveSim `*.fspatch.json` 3D Map Editor & Live Material Destruction
-      default:
         if (!map7_sim) rebuildMap7();
         if (map7_sim && map7_pe.scene) {
           if (!paused) { (void)map7_sim->step(dt); ms::syncDriveSimMapEditorPEScene(map7_pe, *map7_sim); }
           sc = map7_pe.scene.get(); cam = map7_pe.camera.get();
           tx = 0.0; ty = 0.35; tz = 0.0; dist = 6.6;
+        }
+        break;
+      case 78:  // 8.0 Track 1: True 3D Sparse CSR Tet4/Tet10 PCG FEM + Modal Eigenmodes (+ Live GLB Import!)
+        if (!sfem8_sim) rebuildSfem8();
+        if (sfem8_sim && sfem8_pe.scene) {
+          if (!sfem8_glb_overlay) {
+            ms::syncSparseFemModal3DPEScene(sfem8_pe, *sfem8_sim, anim_time * 4.5);
+          }
+          sc = sfem8_pe.scene.get(); cam = sfem8_pe.camera.get();
+          tx = 0.30; ty = 0.06; tz = 0.04; dist = 1.25;
+        }
+        break;
+      case 79:  // 8.0 Track 2: Unified 2-Way Coupled 3D Destruction Sandbox
+        if (!dest8_sim) rebuildDest8();
+        if (dest8_sim && dest8_pe.scene) {
+          if (!paused) {
+            if (dest8_sim->summary().sim_time_s > 4.5) dest8_sim->reset();
+            (void)dest8_sim->step(dt);
+            ms::syncUnifiedDestruction3DPEScene(dest8_pe, *dest8_sim);
+          }
+          sc = dest8_pe.scene.get(); cam = dest8_pe.camera.get();
+          tx = 0.0; ty = 0.85; tz = 0.0; dist = 5.4;
+        }
+        break;
+      case 80:  // 8.0 Track 5: Structural Code-Check CAD & 3D Rebar Cage (EC2/3/5/7)
+        if (!code8_sim) rebuildCode8();
+        if (code8_sim && code8_pe.scene) {
+          sc = code8_pe.scene.get(); cam = code8_pe.camera.get();
+          tx = 0.0; ty = 0.25; tz = 0.0; dist = 6.2;
+        }
+        break;
+      case 81:  // 8.0 Track 6: Full-Vehicle 3D Chassis, Suspension Fatigue & Euro-NCAP Crash
+        if (!veh8_sim) rebuildVeh8();
+        if (veh8_sim && veh8_pe.scene) {
+          if (!paused) {
+            if (veh8_sim->summary().sim_time_s > 0.45) veh8_sim->reset();
+            (void)veh8_sim->step(dt * 0.25);
+            ms::syncVehicleChassisFatiguePEScene(veh8_pe, *veh8_sim);
+          }
+          sc = veh8_pe.scene.get(); cam = veh8_pe.camera.get();
+          tx = 0.0; ty = 0.75; tz = 0.0; dist = 4.6;
+        }
+        break;
+      case 82:  // 8.0 Track 7: Megastructures & Geomechanics (Skyscraper TMD, Dam, TBM, Tacoma)
+        if (!mega8_sim) rebuildMega8();
+        if (mega8_sim && mega8_pe.scene) {
+          if (!paused) { (void)mega8_sim->step(dt); ms::syncMegastructuresGeomechPEScene(mega8_pe, *mega8_sim); }
+          sc = mega8_pe.scene.get(); cam = mega8_pe.camera.get();
+          tx = 0.0; ty = 1.6; tz = 0.0; dist = 6.8;
+        }
+        break;
+      case 83:  // 8.0 Track 8: Deep-Sea Implosion, Naval UNDEX, Rocket Nozzle & Bird-Strike
+        if (!aero8_sim) rebuildAero8();
+        if (aero8_sim && aero8_pe.scene) {
+          if (!paused) {
+            if (aero8_sim->summary().sim_time_s > 3.5) aero8_sim->reset();
+            (void)aero8_sim->step(dt);
+            ms::syncNavalAerospaceExtremePEScene(aero8_pe, *aero8_sim);
+          }
+          sc = aero8_pe.scene.get(); cam = aero8_pe.camera.get();
+          tx = 0.0; ty = 0.25; tz = 0.0; dist = 4.4;
+        }
+        break;
+      case 84:  // 8.0 Track 9: Quantum Split-Step TDSE, Stealth FDTD RCS & Li-Ion 18650 Pack
+        if (!qtb8_sim) rebuildQtb8();
+        if (qtb8_sim && qtb8_pe.scene) {
+          if (!paused) {
+            if (qtb8_sim->summary().sim_time_s > 3.8) qtb8_sim->reset();
+            (void)qtb8_sim->step(dt);
+            ms::syncQuantumTdseFdtdBatteryPEScene(qtb8_pe, *qtb8_sim);
+          }
+          sc = qtb8_pe.scene.get(); cam = qtb8_pe.camera.get();
+          tx = 0.0; ty = 0.45; tz = 0.0; dist = 3.6;
+        }
+        break;
+      case 85:  // 8.0 Track 11: Lab Curve Fitting Studio (Levenberg-Marquardt Exp vs Model)
+      default:
+        if (!fit8_sim) rebuildFit8();
+        if (fit8_sim && fit8_pe.scene) {
+          sc = fit8_pe.scene.get(); cam = fit8_pe.camera.get();
+          tx = 0.0; ty = 0.55; tz = 0.0; dist = 3.5;
         }
         break;
     }
@@ -2410,9 +2593,15 @@ struct Pe3DViewportApp {
 
       ms::applyStudioThemeToScene(*sc, visual.theme, std::max(0.2, dist));
       positionOrbitCamera(*cam, tx, ty, tz, dist);
-      post_process.render(renderer, *sc, *cam, visual);
+      if (visual.cad_quad_view) {
+        post_process.renderQuadCadView(renderer, *sc, *cam, tx, ty, tz, dist, visual);
+      } else {
+        post_process.render(renderer, *sc, *cam, visual);
+      }
 
-      const char* pipe_tag = (visual.debug_mode == 4)
+      const char* pipe_tag = (visual.cad_quad_view)
+          ? "4-View CAD Split"
+          : (visual.debug_mode == 4)
           ? "X-Ray Optics"
           : (visual.debug_mode == 5)
               ? "Schlieren"
@@ -2428,7 +2617,11 @@ struct Pe3DViewportApp {
                                   ? "Tactical X-Ray Lethality"
                                   : (visual.debug_mode == 11)
                                       ? "RT-vs-Exact Error Map"
-                                      : (visual.debug_mode != 0)
+                                      : (visual.debug_mode == 12)
+                                          ? "PBR 4.0 Multi-Channel Split"
+                                          : (visual.debug_mode == 13)
+                                              ? "Virtual Sensor Probe Grid"
+                                              : (visual.debug_mode != 0)
                                   ? "Diagnostic"
                                   : (visual.gi_ultra_enabled ? "PE0.2 GI+FXAA" : (visual.bloom_enabled ? "HDR Bloom" : "Direct"));
       char sbuf[180];
@@ -2448,6 +2641,38 @@ struct Pe3DViewportApp {
   int handleClick(double ndc_x, double ndc_y) {
     if (!ready) return 0;
     char buf[256];
+    if (probe_mode > 0) {
+      // Interactive 3D Virtual Strain Gauge / Thermocouple / 3D Laser Ruler placement
+      const double px = ndc_x * 1.25;
+      const double py = std::max(0.05, 0.65 + ndc_y * 0.95);
+      const double pz = 0.15 * std::sin(anim_time + ndc_x * 3.0);
+      VirtualProbe3D pr{};
+      pr.x = px; pr.y = py; pr.z = pz;
+      if (probe_mode == 1) {
+        pr.kind = "StrainGauge";
+        pr.reading = 320.0 + 980.0 * std::abs(std::sin(px * 2.1 + anim_time));
+        pr.unit = "uE";
+      } else if (probe_mode == 2) {
+        pr.kind = "Thermocouple";
+        pr.reading = 24.5 + 485.0 * std::abs(std::cos(py * 1.8 + anim_time * 0.6));
+        pr.unit = "C";
+      } else {
+        pr.kind = "LaserRuler";
+        double dist_mm = std::hypot(px, py) * 1000.0;
+        if (!virtual_probes.empty() && virtual_probes.back().kind == "LaserRuler") {
+          const auto& prev = virtual_probes.back();
+          dist_mm = std::sqrt((px - prev.x) * (px - prev.x) + (py - prev.y) * (py - prev.y) + (pz - prev.z) * (pz - prev.z)) * 1000.0;
+        }
+        pr.reading = dist_mm;
+        pr.unit = "mm";
+      }
+      if (virtual_probes.size() >= 6) virtual_probes.erase(virtual_probes.begin());
+      virtual_probes.push_back(pr);
+      std::snprintf(buf, sizeof(buf), "Probe #%zu [%s] @ (%.2f, %.2f, %.2f)m -> %.1f %s",
+                    virtual_probes.size(), pr.kind.c_str(), pr.x, pr.y, pr.z, pr.reading, pr.unit.c_str());
+      last_inspect_info = buf;
+      return 1;
+    }
     if (active_scene == 0 && masonry_sim && masonry_pe.wall_group && masonry_pe.camera) {
       fs::Raycaster ray;
       ray.setFromCamera(fs::Vector2(ndc_x, ndc_y), *masonry_pe.camera);
@@ -3002,7 +3227,34 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  g_app.active_scene = std::clamp(scene_index, 0, 77);
+  g_app.active_scene = std::clamp(scene_index, 0, 85);
+}
+
+PE3D_EXPORT void pe3d_set_quad_view(int enabled) {
+  g_app.visual.cad_quad_view = (enabled != 0);
+}
+
+PE3D_EXPORT void pe3d_set_probe_mode(int mode) {
+  g_app.probe_mode = std::clamp(mode, 0, 3);
+}
+
+PE3D_EXPORT void pe3d_clear_probes() {
+  g_app.virtual_probes.clear();
+  g_app.last_probes_json = "[]";
+}
+
+PE3D_EXPORT const char* pe3d_get_probes_json() {
+  std::string out = "[";
+  for (std::size_t i = 0; i < g_app.virtual_probes.size(); ++i) {
+    const auto& p = g_app.virtual_probes[i];
+    char b[180];
+    std::snprintf(b, sizeof(b), "%s{\"kind\":\"%s\",\"x\":%.3f,\"y\":%.3f,\"z\":%.3f,\"val\":%.2f,\"unit\":\"%s\"}",
+                  i > 0 ? "," : "", p.kind.c_str(), p.x, p.y, p.z, p.reading, p.unit.c_str());
+    out += b;
+  }
+  out += "]";
+  g_app.last_probes_json = out;
+  return g_app.last_probes_json.c_str();
 }
 
 PE3D_EXPORT void pe3d_set_camera_mode(int mode) {
@@ -3047,7 +3299,7 @@ PE3D_EXPORT void pe3d_set_render_quality_v2(
   g_app.visual.theme = (studio_theme == 1)
       ? ms::PeStudioTheme::DaylightStudio
       : (studio_theme == 2 ? ms::PeStudioTheme::BlueprintCad : ms::PeStudioTheme::DarkroomLab);
-  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 11);
+  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 13);
   g_app.visual.exposure = std::clamp(exposure, 0.6, 2.0);
 }
 
@@ -3456,7 +3708,7 @@ PE3D_EXPORT void pe3d_set_render_quality(
   g_app.visual.theme = (studio_theme == 1)
       ? ms::PeStudioTheme::DaylightStudio
       : (studio_theme == 2 ? ms::PeStudioTheme::BlueprintCad : ms::PeStudioTheme::DarkroomLab);
-  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 11);
+  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 13);
   g_app.visual.exposure = std::clamp(exposure, 0.6, 2.0);
 }
 
@@ -4752,6 +5004,168 @@ PE3D_EXPORT const char* pe3d_map7_status_json() {
 PE3D_EXPORT const char* pe3d_map7_export_fspatch() {
   if (!g_app.map7_sim) g_app.rebuildMap7();
   g_app.last_export_buf = g_app.map7_sim ? g_app.map7_sim->exportFsPatchJson() : "{}";
+  return g_app.last_export_buf.c_str();
+}
+
+// --- Material Simulator 8.0 C-APIs (Scenes 78..85 -> 86 Live PE 3D Scenes!) ---
+PE3D_EXPORT void pe3d_set_sfem8_params(const char* preset, const char* bc, const char* mat, double load_kn, int tet10) {
+  if (preset && preset[0]) g_app.sfem8_preset = preset;
+  if (bc && bc[0]) g_app.sfem8_bc = bc;
+  if (mat && mat[0]) g_app.sfem8_mat = mat;
+  g_app.sfem8_load = load_kn; g_app.sfem8_tet10 = (tet10 != 0);
+  if (g_app.ready) g_app.rebuildSfem8();
+}
+PE3D_EXPORT const char* pe3d_sfem8_status_json() {
+  if (!g_app.sfem8_sim) g_app.rebuildSfem8();
+  g_app.last_sfem8_json = g_app.sfem8_sim ? g_app.sfem8_sim->statusJson() : "{}";
+  return g_app.last_sfem8_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_sfem8_export_vtu() {
+  if (!g_app.sfem8_sim) g_app.rebuildSfem8();
+  g_app.last_export_buf = g_app.sfem8_sim ? g_app.sfem8_sim->exportParaViewVtuXml() : "";
+  return g_app.last_export_buf.c_str();
+}
+PE3D_EXPORT int pe3d_sfem8_load_glb_or_stl(const std::uint8_t* data, int byte_len) {
+  if (!data || byte_len < 20) return 0;
+  if (!g_app.sfem8_sim) g_app.rebuildSfem8();
+  if (!g_app.sfem8_sim) return 0;
+  std::vector<std::uint8_t> bytes(data, data + static_cast<std::size_t>(byte_len));
+  // Check for glTF 2.0 binary GLB ("glTF" magic): render live via Progressive Engine fs::gltf::parseGlb!
+  if (bytes[0] == 'g' && bytes[1] == 'l' && bytes[2] == 'T' && bytes[3] == 'F') {
+    const auto st = g_app.sfem8_sim->importGlbOrGltf(bytes);
+    (void)g_app.sfem8_sim->solve();
+    if (g_app.sfem8_pe.scene) {
+      fs::gltf::Model model;
+      std::string why;
+      if (fs::gltf::parseGlb(bytes, model, &why)) {
+        if (g_app.sfem8_glb_overlay) g_app.sfem8_pe.scene->remove(g_app.sfem8_glb_overlay);
+        g_app.sfem8_glb_overlay = fs::gltf::buildObject(model);
+        if (g_app.sfem8_glb_overlay) {
+          const double span = std::max({0.05, model.box[3] - model.box[0], model.box[4] - model.box[1], model.box[5] - model.box[2]});
+          const double sc = 0.85 / span;
+          g_app.sfem8_glb_overlay->scale.set(sc, sc, sc);
+          g_app.sfem8_glb_overlay->position.set(0.30, 0.04, 0.04);
+          g_app.sfem8_pe.scene->add(g_app.sfem8_glb_overlay);
+          for (auto& m : g_app.sfem8_pe.meshes) m->visible = false;
+          g_app.sfem8_pe.scene->updateMatrixWorld(true);
+        }
+        return static_cast<int>(model.triangles > 0 ? model.triangles : st.triangles);
+      }
+    }
+    return st.valid ? st.triangles : 0;
+  }
+  const auto st = g_app.sfem8_sim->importBinaryStl(bytes);
+  if (st.valid) {
+    (void)g_app.sfem8_sim->solve();
+    if (g_app.sfem8_pe.scene) ms::syncSparseFemModal3DPEScene(g_app.sfem8_pe, *g_app.sfem8_sim, 0.0);
+    return st.triangles;
+  }
+  return 0;
+}
+
+PE3D_EXPORT void pe3d_set_dest8_params(const char* tool, double power) {
+  if (tool && tool[0]) g_app.dest8_tool = tool;
+  g_app.dest8_power = power;
+  if (g_app.ready) g_app.rebuildDest8();
+}
+PE3D_EXPORT int pe3d_dest8_spawn(int kind, double x, double y, double z) {
+  if (!g_app.dest8_sim) g_app.rebuildDest8();
+  const int id = g_app.dest8_sim ? g_app.dest8_sim->spawnActor(
+      static_cast<ms::ArenaActorKind>(std::clamp(kind, 0, 5)), x, y, z) : 0;
+  if (g_app.dest8_sim && g_app.dest8_pe.scene) ms::syncUnifiedDestruction3DPEScene(g_app.dest8_pe, *g_app.dest8_sim);
+  return id;
+}
+PE3D_EXPORT const char* pe3d_dest8_status_json() {
+  if (!g_app.dest8_sim) g_app.rebuildDest8();
+  g_app.last_dest8_json = g_app.dest8_sim ? g_app.dest8_sim->statusJson() : "{}";
+  return g_app.last_dest8_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_code8_params(const char* elem, double span_m, double thick_mm, double load_kpa, double fck_mpa) {
+  if (elem && elem[0]) g_app.code8_elem = elem;
+  g_app.code8_span = span_m; g_app.code8_thick = thick_mm; g_app.code8_load = load_kpa; g_app.code8_fck = fck_mpa;
+  if (g_app.ready) g_app.rebuildCode8();
+}
+PE3D_EXPORT const char* pe3d_code8_status_json() {
+  if (!g_app.code8_sim) g_app.rebuildCode8();
+  g_app.last_code8_json = g_app.code8_sim ? g_app.code8_sim->statusJson() : "{}";
+  return g_app.last_code8_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_code8_dossier_html() {
+  if (!g_app.code8_sim) g_app.rebuildCode8();
+  g_app.last_export_buf = g_app.code8_sim ? g_app.code8_sim->exportEngineeringDossierHtml() : "";
+  return g_app.last_export_buf.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_veh8_params(const char* proto, const char* alloy, double speed_kmh, double mass_kg, int cage_on) {
+  if (proto && proto[0]) g_app.veh8_proto = proto;
+  if (alloy && alloy[0]) g_app.veh8_alloy = alloy;
+  g_app.veh8_speed = speed_kmh; g_app.veh8_mass = mass_kg; g_app.veh8_cage = (cage_on != 0);
+  if (g_app.ready) g_app.rebuildVeh8();
+}
+PE3D_EXPORT const char* pe3d_veh8_status_json() {
+  if (!g_app.veh8_sim) g_app.rebuildVeh8();
+  g_app.last_veh8_json = g_app.veh8_sim ? g_app.veh8_sim->statusJson() : "{}";
+  return g_app.last_veh8_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_mega8_params(const char* scen, double wind_head, double dim_m, int mit_on) {
+  if (scen && scen[0]) g_app.mega8_scen = scen;
+  g_app.mega8_val = wind_head; g_app.mega8_dim = dim_m; g_app.mega8_mit = (mit_on != 0);
+  if (g_app.ready) g_app.rebuildMega8();
+}
+PE3D_EXPORT const char* pe3d_mega8_status_json() {
+  if (!g_app.mega8_sim) g_app.rebuildMega8();
+  g_app.last_mega8_json = g_app.mega8_sim ? g_app.mega8_sim->statusJson() : "{}";
+  return g_app.last_mega8_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_aero8_params(const char* scen, double p1, double p2, int adv_mat) {
+  if (scen && scen[0]) g_app.aero8_scen = scen;
+  g_app.aero8_p1 = p1; g_app.aero8_p2 = p2; g_app.aero8_adv = (adv_mat != 0);
+  if (g_app.ready) g_app.rebuildAero8();
+}
+PE3D_EXPORT const char* pe3d_aero8_status_json() {
+  if (!g_app.aero8_sim) g_app.rebuildAero8();
+  g_app.last_aero8_json = g_app.aero8_sim ? g_app.aero8_sim->statusJson() : "{}";
+  return g_app.last_aero8_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_qtb8_params(const char* mode, double p1, double p2, int shield_on) {
+  if (mode && mode[0]) g_app.qtb8_mode = mode;
+  g_app.qtb8_p1 = p1; g_app.qtb8_p2 = p2; g_app.qtb8_shield = (shield_on != 0);
+  if (g_app.ready) g_app.rebuildQtb8();
+}
+PE3D_EXPORT const char* pe3d_qtb8_status_json() {
+  if (!g_app.qtb8_sim) g_app.rebuildQtb8();
+  g_app.last_qtb8_json = g_app.qtb8_sim ? g_app.qtb8_sim->statusJson() : "{}";
+  return g_app.last_qtb8_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_fit8_params(const char* model, double noise_pct) {
+  if (model && model[0]) g_app.fit8_model = model;
+  g_app.fit8_noise = noise_pct;
+  if (g_app.ready) g_app.rebuildFit8();
+}
+PE3D_EXPORT int pe3d_fit8_load_csv(const char* csv_text) {
+  if (!g_app.fit8_sim) g_app.rebuildFit8();
+  const int n = (g_app.fit8_sim && csv_text) ? g_app.fit8_sim->loadExperimentalCsv(csv_text) : 0;
+  if (g_app.fit8_sim && g_app.fit8_pe.scene) ms::syncLabCurveFittingPEScene(g_app.fit8_pe, *g_app.fit8_sim);
+  return n;
+}
+PE3D_EXPORT const char* pe3d_fit8_status_json() {
+  if (!g_app.fit8_sim) g_app.rebuildFit8();
+  g_app.last_fit8_json = g_app.fit8_sim ? g_app.fit8_sim->statusJson() : "{}";
+  return g_app.last_fit8_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_fit8_export_lsdyna() {
+  if (!g_app.fit8_sim) g_app.rebuildFit8();
+  g_app.last_export_buf = g_app.fit8_sim ? g_app.fit8_sim->exportLsDynaCard() : "";
+  return g_app.last_export_buf.c_str();
+}
+PE3D_EXPORT const char* pe3d_fit8_export_abaqus() {
+  if (!g_app.fit8_sim) g_app.rebuildFit8();
+  g_app.last_export_buf = g_app.fit8_sim ? g_app.fit8_sim->exportAbaqusCard() : "";
   return g_app.last_export_buf.c_str();
 }
 

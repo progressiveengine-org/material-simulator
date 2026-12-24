@@ -1,0 +1,164 @@
+{
+  "schema_version": "1.0.0",
+  "wave": "wave31_40_mega_8_0_continuum",
+  "description": "Waves 31-40 literature harvest for Material Simulator 8.0 covering 3D Sparse CSR PCG Tet4/Tet10 FEM & Modal Eigenvalues, 2-Way Coupled Voronoi Fracture + SPH FSI, WebGPU 3D MLS-MPM SVD Plasticity & Marching Cubes Isosurfaces, Eurocode 2/3/5/7 Structural Design, Full-Vehicle Euro-NCAP Crash & Suspension S-N Fatigue, Skyscraper Karman TMD / Arch Dam Piping / TBM Rockburst / Tacoma Flutter, Deep-Sea Hydrostatic Buckling / UNDEX / Rocket Regenerative Cooling / Bird-Strike, Split-Step FFT TDSE Quantum / Stealth FDTD RCS / Li-Ion 18650 Thermal Runaway, and Levenberg-Marquardt Constitutive Calibration.",
+  "domains": [
+    {
+      "id": "M01",
+      "key": "vehicle_crash_rail_fatigue_lm_calibration",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"Johnson-Cook\" AND (all:\"Levenberg-Marquardt\" OR all:\"inverse identification\")",
+          "all:\"axial crushing\" AND (all:\"thin-walled\" OR all:\"crashworthiness\")"
+        ],
+        "openalex": [
+          "Abramowicz Jones progressive axial crushing thin-walled square tube Euro-NCAP crash rail",
+          "Levenberg-Marquardt inverse parameter identification Johnson-Cook Ogden constitutive model"
+        ],
+        "europepmc": [
+          "\"Johnson-Cook\" AND \"parameter identification\" AND \"constitutive\""
+        ],
+        "osti": [
+          "thin-walled metallic tube axial crushing crashworthiness energy absorption",
+          "automotive suspension fatigue life Palmgren-Miner rainflow counting"
+        ],
+        "ntrs": [
+          "constitutive parameter calibration nonlinear regression LS-DYNA Abaqus"
+        ]
+      }
+    },
+    {
+      "id": "M03",
+      "key": "eurocode_structural_design_megastructures_dam",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"tuned mass damper\" AND (all:\"tall building\" OR all:\"vortex shedding\")",
+          "all:\"arch dam\" AND (all:\"seepage\" OR all:\"piping\" OR all:\"hydraulic gradient\")"
+        ],
+        "openalex": [
+          "Eurocode 2 reinforced concrete punching shear slab stirrup design crack width",
+          "supertall skyscraper Karman vortex shedding tuned mass damper wind-induced vibration",
+          "Terzaghi hydraulic piping seepage arch dam foundation failure"
+        ],
+        "europepmc": [
+          "\"tuned mass damper\" AND \"wind\" AND \"tall building\""
+        ],
+        "osti": [
+          "concrete arch dam seepage uplift hydraulic piping failure analysis",
+          "suspension bridge aeroelastic flutter Theodorsen Tacoma Narrows"
+        ],
+        "ntrs": [
+          "aeroelastic flutter suppression bridge deck structural dynamics"
+        ]
+      }
+    },
+    {
+      "id": "M07",
+      "key": "tunnel_tbm_rockburst_geomechanics",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"rockburst\" AND (all:\"tunnel\" OR all:\"strain energy\")",
+          "all:\"tunnel\" AND all:\"settlement\" AND all:\"Gaussian\""
+        ],
+        "openalex": [
+          "tunnel boring machine TBM Peck Gaussian surface settlement trough volume loss",
+          "deep tunnel Hoek-Brown rockburst strain energy release brittle spalling"
+        ],
+        "europepmc": [
+          "\"rockburst\" AND \"tunnel\" AND \"strain energy\""
+        ],
+        "osti": [
+          "deep underground excavation rockburst strain energy Hoek-Brown criterion"
+        ],
+        "ntrs": [
+          "subsurface tunnel excavation ground subsidence finite element"
+        ]
+      }
+    },
+    {
+      "id": "M09",
+      "key": "deep_sea_implosion_undex_rocket_birdstrike",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"underwater explosion\" AND (all:\"bubble\" OR all:\"whipping\" OR all:\"hull\")",
+          "all:\"shell buckling\" AND (all:\"hydrostatic\" OR all:\"implosion\")"
+        ],
+        "openalex": [
+          "deep-sea submersible spherical shell hydrostatic buckling implosion knockdown factor Zoelly",
+          "underwater explosion UNDEX Cole shockwave Rayleigh-Plesset bubble whipping ship hull",
+          "rocket nozzle regenerative cooling Bartz heat transfer supersonic Mach diamond plume",
+          "turbofan composite fan blade bird strike Wilbeck gelatin Hugoniot impact"
+        ],
+        "europepmc": [
+          "\"bird strike\" AND \"composite\" AND \"fan blade\""
+        ],
+        "osti": [
+          "underwater explosion bubble dynamics hull whipping fluid-structure interaction",
+          "spherical shell buckling external hydrostatic pressure implosion"
+        ],
+        "ntrs": [
+          "rocket nozzle regenerative cooling heat transfer Bartz supersonic plume",
+          "turbofan composite fan blade bird strike containment impact"
+        ]
+      }
+    },
+    {
+      "id": "M13",
+      "key": "quantum_tdse_stealth_fdtd_li_ion_runaway",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"split-step Fourier\" AND all:\"Schrodinger\" AND all:\"tunneling\"",
+          "all:\"radar cross section\" AND all:\"FDTD\" AND all:\"stealth\"",
+          "all:\"thermal runaway\" AND all:\"18650\" AND (all:\"propagation\" OR all:\"aerogel\")"
+        ],
+        "openalex": [
+          "split-step Fourier time-dependent Schrodinger equation quantum barrier tunneling wavepacket",
+          "FDTD radar cross section stealth aircraft shaping radar absorbing material phased array",
+          "lithium-ion 18650 battery nail penetration Arrhenius thermal runaway module propagation aerogel"
+        ],
+        "europepmc": [
+          "\"thermal runaway\" AND \"18650\" AND \"propagation\" AND \"lithium-ion\""
+        ],
+        "osti": [
+          "lithium-ion battery thermal runaway propagation thermal barrier aerogel 18650",
+          "FDTD electromagnetic scattering radar cross section absorber"
+        ],
+        "ntrs": [
+          "lithium-ion battery cell thermal runaway propagation barrier safety"
+        ]
+      }
+    },
+    {
+      "id": "M16",
+      "key": "sparse_fem_modal_webgpu_mpm_marching_cubes",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"conjugate gradient\" AND all:\"tetrahedral\" AND (all:\"modal\" OR all:\"stiffness\")",
+          "all:\"MLS-MPM\" AND (all:\"Drucker-Prager\" OR all:\"plasticity\" OR all:\"GPU\")",
+          "all:\"Voronoi\" AND all:\"fracture\" AND (all:\"SPH\" OR all:\"fluid-structure\")"
+        ],
+        "openalex": [
+          "sparse CSR preconditioned conjugate gradient 3D tetrahedral finite element modal eigenvalues",
+          "WebGPU MLS-MPM continuum Drucker-Prager plasticity marching cubes isosurface reconstruction",
+          "two-way coupled SPH fluid brittle Voronoi fracture destruction simulation"
+        ],
+        "europepmc": [
+          "\"preconditioned conjugate gradient\" AND \"finite element\" AND \"tetrahedral\""
+        ],
+        "osti": [
+          "material point method SVD plasticity Drucker-Prager granular GPU acceleration",
+          "sparse linear solver conjugate gradient 3D finite element structural modal analysis"
+        ],
+        "ntrs": [
+          "sparse matrix finite element modal eigenvalue verification NAFEMS"
+        ]
+      }
+    }
+  ]
+}

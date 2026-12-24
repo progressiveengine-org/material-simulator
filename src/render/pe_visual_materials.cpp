@@ -220,6 +220,173 @@ fs::TexturePtr proceduralMilledMetalTexture() {
   return cached;
 }
 
+fs::TexturePtr proceduralGlassMicrocrackTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 128;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    for (int y = 0; y < kS; ++y) {
+      for (int x = 0; x < kS; ++x) {
+        const double dx = static_cast<double>(x - 64);
+        const double dy = static_cast<double>(y - 64);
+        const double r = std::max(1.0, std::hypot(dx, dy));
+        const double ang = std::atan2(dy, dx);
+        const double radial = std::abs(std::sin(ang * 9.0 + 0.04 * r));
+        const double ring = std::abs(std::sin(r * 0.42 + hash01(x / 4, y / 4, 0x91e3u)));
+        const bool crack = (radial < 0.06 && r > 6.0) || (ring < 0.05 && r > 14.0);
+        const double base = crack ? 0.98 : (0.76 + 0.08 * hash01(x, y, 0x17b9u));
+        const std::size_t o = static_cast<std::size_t>((y * kS + x) * 4);
+        px[o + 0] = toU8(crack ? 0.95 : base * 0.78);
+        px[o + 1] = toU8(crack ? 0.98 : base * 0.92);
+        px[o + 2] = toU8(crack ? 1.00 : base);
+        px[o + 3] = 255;
+      }
+    }
+    return makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_glass_microcrack");
+  }();
+  return cached;
+}
+
+fs::TexturePtr proceduralScorchSootDecalTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 128;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    for (int y = 0; y < kS; ++y) {
+      for (int x = 0; x < kS; ++x) {
+        const double r = std::hypot(static_cast<double>(x - 64), static_cast<double>(y - 64)) / 64.0;
+        const double n = hash01(x / 2, y / 2, 0x7711u);
+        const double soot = std::clamp(0.18 + 0.65 * r + 0.16 * n, 0.08, 0.95);
+        const std::size_t o = static_cast<std::size_t>((y * kS + x) * 4);
+        px[o + 0] = toU8(soot * 1.04);
+        px[o + 1] = toU8(soot * 0.92);
+        px[o + 2] = toU8(soot * 0.84);
+        px[o + 3] = 255;
+      }
+    }
+    return makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_scorch_soot_decal");
+  }();
+  return cached;
+}
+
+fs::TexturePtr proceduralWetIceReflectionTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 128;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    for (int y = 0; y < kS; ++y) {
+      for (int x = 0; x < kS; ++x) {
+        const double rip = 0.84 + 0.12 * std::sin(x * 0.22 + std::cos(y * 0.18) * 2.0);
+        const std::size_t o = static_cast<std::size_t>((y * kS + x) * 4);
+        px[o + 0] = toU8(rip * 0.80);
+        px[o + 1] = toU8(rip * 0.93);
+        px[o + 2] = toU8(rip);
+        px[o + 3] = 255;
+      }
+    }
+    return makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_wet_ice_reflection");
+  }();
+  return cached;
+}
+
+fs::TexturePtr proceduralRebarConcreteTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 128;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    for (int y = 0; y < kS; ++y) {
+      for (int x = 0; x < kS; ++x) {
+        const bool rib = ((x % 16) < 2) || ((y % 16) < 2);
+        const double g = rib ? 0.62 : (0.78 + 0.14 * hash01(x / 2, y / 2, 0x55bdu));
+        const std::size_t o = static_cast<std::size_t>((y * kS + x) * 4);
+        px[o + 0] = toU8(g * 0.96);
+        px[o + 1] = toU8(g * 0.96);
+        px[o + 2] = toU8(g * 0.98);
+        px[o + 3] = 255;
+      }
+    }
+    return makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_rebar_concrete");
+  }();
+  return cached;
+}
+
+fs::ShaderPatchPtr createPbr4DamageDecalPatch(
+    double crack_damage,
+    double scorch_heat,
+    double wetness_01) {
+  auto patch = std::make_shared<fs::ShaderPatch>();
+  patch->key = "ms_pbr4_damage_scorch_wet_v1";
+  patch->uniform("uMsClipPlane", sharedClipPlaneUniform());
+  patch->uniform(
+      "uMsPbr4Decal",
+      fs::uniform(fs::Vector3(
+          std::clamp(crack_damage, 0.0, 1.0),
+          std::clamp(scorch_heat, 0.0, 1.0),
+          std::clamp(wetness_01, 0.0, 1.0))));
+  patch->after(fs::ShaderPatch::Vertex, "common", "varying vec3 vMsWorldPos;\n");
+  patch->after(
+      fs::ShaderPatch::Vertex,
+      "project_vertex",
+      "vMsWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\n");
+  patch->after(
+      fs::ShaderPatch::Fragment,
+      "common",
+      "uniform vec4 uMsClipPlane;\nuniform vec3 uMsPbr4Decal;\nvarying vec3 vMsWorldPos;\n");
+  patch->after(
+      fs::ShaderPatch::Fragment,
+      "clipping_planes_fragment",
+      "if (dot(vMsWorldPos, uMsClipPlane.xyz) + uMsClipPlane.w > 0.0) discard;\n");
+  patch->after(
+      fs::ShaderPatch::Fragment,
+      "dithering_fragment",
+      "float p4Crack = abs(sin(vMsWorldPos.x * 26.0 + sin(vMsWorldPos.y * 19.0) * 2.2) * cos(vMsWorldPos.z * 23.0));\n"
+      "float crackLine = smoothstep(0.08, 0.015, p4Crack) * uMsPbr4Decal.x;\n"
+      "gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.05, 0.04, 0.04), crackLine * 0.85);\n"
+      "gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.09, 0.07, 0.06), uMsPbr4Decal.y * 0.55);\n"
+      "float wetGlint = pow(clamp(1.0 - abs(vMsWorldPos.y * 0.2), 0.0, 1.0), 2.0) * uMsPbr4Decal.z;\n"
+      "gl_FragColor.rgb += vec3(0.16, 0.24, 0.32) * wetGlint;\n");
+  return patch;
+}
+
+fs::MaterialPtr createVolumetricPlumeMaterial(
+    double point_size_px,
+    bool fiery,
+    const char* name) {
+  static const char* kPlumeVs = R"GLSL(
+uniform float uPointSize;
+varying vec3 vColor;
+void main() {
+  vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mvPos;
+#ifdef USE_COLOR
+  vColor = color;
+#else
+  vColor = vec3(0.72, 0.75, 0.80);
+#endif
+  gl_PointSize = clamp(uPointSize, 6.0, 48.0);
+}
+)GLSL";
+  static const char* kPlumeFs = R"GLSL(
+uniform float uFiery;
+varying vec3 vColor;
+void main() {
+  vec2 p = gl_PointCoord * 2.0 - 1.0;
+  float r2 = dot(p, p);
+  if (r2 > 1.0) discard;
+  float soft = pow(1.0 - r2, 1.85);
+  vec3 col = mix(vColor * (0.45 + 0.55 * soft), vec3(1.4, 0.62, 0.16) * (0.5 + 1.2 * soft), uFiery * 0.7);
+  gl_FragColor = vec4(col, soft * 0.52);
+}
+)GLSL";
+  std::map<std::string, fs::UniformPtr> uniforms;
+  uniforms["uPointSize"] = fs::uniform(point_size_px);
+  uniforms["uFiery"] = fs::uniform(fiery ? 1.0 : 0.0);
+  fs::MaterialParams mp{};
+  mp.vertexColors = true;
+  mp.transparent = true;
+  mp.depthWrite = false;
+  mp.blending = fiery ? fs::Blending::Additive : fs::Blending::Normal;
+  mp.toneMapped = true;
+  mp.name = name;
+  return fs::shaderMaterial(kPlumeVs, kPlumeFs, std::move(uniforms), mp);
+}
+
 fs::TexturePtr proceduralLabFloorTexture() {
   static fs::TexturePtr cached = []() {
     constexpr int kS = 128;
@@ -1039,6 +1206,49 @@ vec3 ironbowPalette(float t) {
 }
 
 void main() {
+  if (uOpticsMode > 9.5) {
+    // Mode 13: PBR 4.0 Virtual Sensor Strain/Thermal Probe Telemetry Grid Overlay
+    vec3 c0 = texture(tScene, vUv).rgb;
+    vec3 bl = texture(tBloomB, vUv).rgb;
+    vec2 grid = abs(fract(vUv * 12.0 - 0.5) - 0.5) / vec2(0.012);
+    float gline = 1.0 - min(min(grid.x, grid.y), 1.0);
+    float strainSig = clamp((c0.r - c0.b * 0.5) * 1.4 + dot(bl, vec3(0.5)), 0.0, 1.0);
+    vec3 probeCol = mix(c0 * 0.85, vec3(0.15, 0.92, 0.75), gline * 0.25);
+    float iso = smoothstep(0.90, 0.98, abs(sin(strainSig * 25.1327)));
+    probeCol = mix(probeCol, vec3(1.0, 0.78, 0.18), iso * 0.45 * step(0.12, strainSig));
+    gl_FragColor = vec4(clamp(probeCol, 0.0, 1.0), 1.0);
+    return;
+  }
+  if (uOpticsMode > 8.5) {
+    // Mode 12: PBR 4.0 Multi-Channel Albedo / Normal / Roughness / AO 2x2 Diagnostic Split
+    vec2 qUv = fract(vUv * 2.0);
+    vec3 c0 = texture(tScene, qUv).rgb;
+    vec2 dx = vec2(uTexelSize.x * 1.2, 0.0);
+    vec2 dy = vec2(0.0, uTexelSize.y * 1.2);
+    float lL = dot(texture(tScene, qUv - dx).rgb, vec3(0.299, 0.587, 0.114));
+    float lR = dot(texture(tScene, qUv + dx).rgb, vec3(0.299, 0.587, 0.114));
+    float lD = dot(texture(tScene, qUv - dy).rgb, vec3(0.299, 0.587, 0.114));
+    float lU = dot(texture(tScene, qUv + dy).rgb, vec3(0.299, 0.587, 0.114));
+    vec3 col = c0;
+    if (vUv.x >= 0.5 && vUv.y >= 0.5) {
+      // Top-Right: Reconstructed Screen-Space Normal Map
+      vec3 n = normalize(vec3((lL - lR) * 8.0, (lD - lU) * 8.0, 1.0));
+      col = n * 0.5 + 0.5;
+    } else if (vUv.x < 0.5 && vUv.y < 0.5) {
+      // Bottom-Left: Micro-Roughness / Specular Energy Map
+      float rough = clamp(1.0 - max(c0.r, max(c0.g, c0.b)) * 0.85, 0.08, 0.95);
+      col = vec3(rough, rough * 0.92, 0.25 + 0.65 * (1.0 - rough));
+    } else if (vUv.x >= 0.5 && vUv.y < 0.5) {
+      // Bottom-Right: Cavity Ambient Occlusion (AO)
+      float edge = abs(lR - lL) + abs(lU - lD);
+      float ao = clamp(1.0 - edge * 3.8, 0.12, 1.0);
+      col = vec3(ao);
+    }
+    float sep = step(abs(vUv.x - 0.5), 0.0025) + step(abs(vUv.y - 0.5), 0.003);
+    col = mix(col, vec3(0.22, 0.74, 0.97), clamp(sep, 0.0, 1.0));
+    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    return;
+  }
   if (uOpticsMode > 7.5) {
     // Mode 11: Realtime-vs-Exact Convergence Error Heatmap (Deep Indigo -> Teal -> Yellow -> Crimson Error Contours)
     vec3 c0 = texture(tScene, vUv).rgb;
@@ -1351,12 +1561,71 @@ void PePostProcessPipeline::render(
   else if (settings.debug_mode == 9) optics = 6.0;
   else if (settings.debug_mode == 10) optics = 7.0;
   else if (settings.debug_mode == 11) optics = 8.0;
+  else if (settings.debug_mode == 12) optics = 9.0;
+  else if (settings.debug_mode == 13) optics = 10.0;
   u_optics_mode_->value = optics;
 
   renderer.renderFullscreen(bright_h_mat_, bloom_a_);
   renderer.renderFullscreen(blur_v_mat_, bloom_b_);
   renderer.renderFullscreen(composite_mat_, nullptr);
   renderer.setRenderTarget(nullptr);
+}
+
+void PePostProcessPipeline::renderQuadCadView(
+    fs::Renderer& renderer,
+    fs::Scene& scene,
+    fs::Camera& persp_camera,
+    double cx,
+    double cy,
+    double cz,
+    double scene_radius,
+    const PeVisualSettings& settings) {
+  const int W = std::max(64, renderer.bufferWidth());
+  const int H = std::max(64, renderer.bufferHeight());
+  const int hw = W / 2;
+  const int hh = H / 2;
+  const double asp = static_cast<double>(std::max(1, hw)) / static_cast<double>(std::max(1, hh));
+  const double r = std::max(0.2, scene_radius * 0.82);
+
+  renderer.shadowMap.enabled = settings.shadows_enabled;
+  renderer.lighting.tier = fs::LightingTier::Classic;
+  renderer.toneMapping = true;
+  renderer.toneMappingExposure = std::clamp(settings.exposure, 0.5, 2.2);
+  renderer.setRenderTarget(nullptr);
+  renderer.setScissorTest(true);
+
+  auto drawPane = [&](int vx, int vy, int vw, int vh, fs::Camera& cam) {
+    renderer.setViewport(vx, vy, vw, vh);
+    renderer.setScissor(vx + 1, vy + 1, std::max(1, vw - 2), std::max(1, vh - 2));
+    renderer.render(scene, cam);
+  };
+
+  // Top-Left: Active 3D Perspective Camera
+  persp_camera.aspect = asp;
+  persp_camera.updateProjectionMatrix();
+  drawPane(0, hh, hw, H - hh, persp_camera);
+
+  // Top-Right: Orthographic Top View (+Y looking down)
+  auto cam_top = fs::orthographicCamera(-r * asp, r * asp, r, -r, 0.01, r * 12.0);
+  cam_top->position.set(cx, cy + r * 3.2, cz + 0.001);
+  cam_top->up.set(0.0, 0.0, -1.0);
+  cam_top->lookAt(cx, cy, cz);
+  drawPane(hw, hh, W - hw, H - hh, *cam_top);
+
+  // Bottom-Left: Orthographic Front View (+Z looking at XY)
+  auto cam_front = fs::orthographicCamera(-r * asp, r * asp, r, -r, 0.01, r * 12.0);
+  cam_front->position.set(cx, cy, cz + r * 3.2);
+  cam_front->lookAt(cx, cy, cz);
+  drawPane(0, 0, hw, hh, *cam_front);
+
+  // Bottom-Right: Orthographic Side View (+X looking at ZY)
+  auto cam_side = fs::orthographicCamera(-r * asp, r * asp, r, -r, 0.01, r * 12.0);
+  cam_side->position.set(cx + r * 3.2, cy, cz);
+  cam_side->lookAt(cx, cy, cz);
+  drawPane(hw, 0, W - hw, hh, *cam_side);
+
+  renderer.setScissorTest(false);
+  renderer.resetViewport();
 }
 
 }  // namespace ms

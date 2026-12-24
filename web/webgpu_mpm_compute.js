@@ -905,16 +905,11 @@
       if (this.mode === "gpu_pbf_sph_3d_100k") return 17;
       if (this.mode === "gpu_glass_shatter_3d_50k") return 18;
       if (this.mode === "gpu_laser_melt_3d") return 19;
+      if (this.mode === "gpu_mls_mpm_svd_3d") return 20;
+      if (this.mode === "gpu_marching_cubes_iso_3d") return 21;
+      if (this.mode === "gpu_sand_snow_lava_3d") return 22;
+      if (this.mode === "gpu_destruction_coupled_3d") return 23;
       return 0;
-    }
-
-    setParticleCount(n) {
-      const clamped = Math.max(16384, Math.min(262144, Math.floor(Number(n) || 65536)));
-      if (clamped === this.numParticles) return;
-      this.numParticles = clamped;
-      if (this.available && this.device && this.buffers) {
-        this.resetParticles();
-      }
     }
 
     buildInitialParticles() {
@@ -1279,6 +1274,55 @@
           pInit[base + 3] = 0.5 + 0.5 * u;
           pInit[base + 19] = dx * dx * dx * 0.2;
         }
+      } else if (modeIdx >= 20 && modeIdx <= 23) {
+        // WebGPU 8.0 Continuum Kernels:
+        // 20: True 3D MLS-MPM Deformation-Gradient F + Drucker-Prager/SVD Plasticity
+        // 21: GPU Marching-Cubes / Bilateral Smooth Isosurface Liquid/Lava
+        // 22: Sand / Snow / Cooling Lava Granular Continuum
+        // 23: 2-Way Coupled Glass Shatter + SPH Water + Blast Arena (250k)
+        const nThird = Math.floor(this.numParticles / 3);
+        for (let i = 0; i < this.numParticles; i++) {
+          const base = i * pStrideFloats;
+          const u = ((i * 2654435761) >>> 0) / 4294967296.0;
+          const v = (((i + 53) * 2246822519) >>> 0) / 4294967296.0;
+          const w = (((i + 127) * 3266489917) >>> 0) / 4294967296.0;
+          if (modeIdx === 20) {
+            // Neo-Hookean elastic-plastic cube colliding with rigid floor + ram
+            pInit[base + 0] = 0.28 + 0.44 * u;
+            pInit[base + 1] = 0.28 + 0.44 * v;
+            pInit[base + 2] = 0.28 + 0.44 * w;
+            pInit[base + 5] = -3.4;
+            pInit[base + 15] = (v > 0.72) ? 1.0 : 0.0;
+          } else if (modeIdx === 21) {
+            // Smooth GPU Marching/Bilateral Isosurface Water-Lava Column
+            pInit[base + 0] = 0.14 + 0.36 * u;
+            pInit[base + 1] = 0.10 + 0.66 * v;
+            pInit[base + 2] = 0.18 + 0.64 * w;
+            pInit[base + 4] = 2.1;
+          } else if (modeIdx === 22) {
+            // Drucker-Prager collapsing sand/snow/lava pyramid
+            const h = v;
+            const span = 0.34 * (1.0 - 0.75 * h);
+            pInit[base + 0] = 0.50 + (u - 0.5) * 2.0 * span;
+            pInit[base + 1] = 0.10 + 0.64 * h;
+            pInit[base + 2] = 0.50 + (w - 0.5) * 2.0 * span;
+            pInit[base + 7] = h;
+          } else {
+            // 2-Way Coupled Glass + Water + Blast Wall
+            if (i < nThird) {
+              pInit[base + 0] = 0.12 + 0.22 * u; pInit[base + 1] = 0.10 + 0.52 * v; pInit[base + 2] = 0.18 + 0.64 * w;
+              pInit[base + 4] = 2.4; pInit[base + 15] = 0.0;
+            } else if (i < 2 * nThird) {
+              pInit[base + 0] = 0.46 + 0.05 * u; pInit[base + 1] = 0.10 + 0.60 * v; pInit[base + 2] = 0.20 + 0.60 * w;
+              pInit[base + 15] = 1.0;
+            } else {
+              pInit[base + 0] = 0.64 + 0.16 * u; pInit[base + 1] = 0.10 + 0.56 * v; pInit[base + 2] = 0.22 + 0.56 * w;
+              pInit[base + 15] = 2.0;
+            }
+          }
+          pInit[base + 3] = 0.6 + 0.5 * u;
+          pInit[base + 19] = dx * dx * dx * 0.22;
+        }
       } else {
         // Default Mode 0: Stabilized 3D MLS-MPM armor/block impactor
         const half = Math.floor(this.numParticles * 0.78);
@@ -1356,6 +1400,8 @@
         "gpu_mpm_p2g_1m", "gpu_glass_shatter", "gpu_raymarch_vol",
         "gpu_lbm_d3q19_aero", "gpu_fdtd_maxwell_3d", "gpu_phase_field_3d", "gpu_tokamak_mhd_4m",
         "gpu_sph_river_bridge_flood", "gpu_mpm_armor_cutaway_pbr",
+        "gpu_mls_mpm_3d_250k", "gpu_pbf_sph_3d_100k", "gpu_glass_shatter_3d_50k", "gpu_laser_melt_3d",
+        "gpu_mls_mpm_svd_3d", "gpu_marching_cubes_iso_3d", "gpu_sand_snow_lava_3d", "gpu_destruction_coupled_3d",
       ];
       if (!valid.includes(mode)) return;
       this.mode = mode;
@@ -1377,11 +1423,11 @@
         particles: this.numParticles,
         frameMs: this.lastStepMs,
         throughputMps: this.throughputMps,
-        renderMode: this.mode === "water_iso"
-          ? "2-Pass GPU Screen-Space Fluid Surface"
+        renderMode: (this.mode === "water_iso" || this.mode === "gpu_marching_cubes_iso_3d")
+          ? "2-Pass GPU Isosurface Reconstruction (Marching/Bilateral Fluid)"
           : (this.numParticles >= 524288
-              ? "WebGPU 6.0 Lit PBR Sphere-Impostors (1M-4M)"
-              : "WebGPU 6.0 Lit 3D PBR Sphere-Impostors (16 Kernels)"),
+              ? "WebGPU 8.0 Lit PBR Sphere-Impostors (24 WGSL Kernels, 1M-4M)"
+              : "WebGPU 8.0 MLS-MPM SVD + Isosurface (24 WGSL Kernels)"),
       };
     }
 
@@ -1628,7 +1674,7 @@
         }
       }
 
-      if (this.mode === "water_iso" && this.fluidDepthPipeline && this.fluidCompPipeline && this.fluidCompBindGroup) {
+      if ((this.mode === "water_iso" || this.mode === "gpu_marching_cubes_iso_3d") && this.fluidDepthPipeline && this.fluidCompPipeline && this.fluidCompBindGroup) {
         // Pass 1: Splat GPU particle depth & foam directly into GPU offscreen rgba16float texture
         const dpass = enc.beginRenderPass({
           colorAttachments: [{

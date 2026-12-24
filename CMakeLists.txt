@@ -6,7 +6,9 @@
 cmake_minimum_required(VERSION 3.20)
 project(material-simulator VERSION 0.1.0 LANGUAGES CXX C)
 
-set(CMAKE_CXX_STANDARD 26)
+if(NOT DEFINED CMAKE_CXX_STANDARD)
+  set(CMAKE_CXX_STANDARD 26)
+endif()
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -14,6 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(MS_TESTS "Build Material Simulator unit tests" ON)
 option(MS_WITH_ENGINE "Link Progressive Engine submodule when initialized" ON)
 option(MS_WASM_PE_3D "Build Progressive Engine WebGL2 3D Viewport WASM app (Emscripten)" ${EMSCRIPTEN})
+option(MS_WASM_PTHREADS "Enable Emscripten pthreads + SharedArrayBuffer (matches PE fs::ThreadPool)" OFF)
 
 set(MS_WARN -Wall -Wextra -Wpedantic -Wno-unused-parameter)
 
@@ -81,10 +84,12 @@ set(MS_PHYSICS_SOURCES
   src/physics/implicit_fem_phase_field_3d.cpp
   src/physics/interactive_crt_v5_solver.cpp
   src/physics/inverse_calibration_solver.cpp
+  src/physics/lab_curve_fitting_studio_solver.cpp
   src/physics/machining_joining_v3_solver.cpp
   src/physics/manufacturing_fibers_solver.cpp
   src/physics/manufacturing_slm_forming_solver.cpp
   src/physics/maxwell_3d_pic_induction_solver.cpp
+  src/physics/megastructures_geomech_3d_solver.cpp
   src/physics/continuum_fem_fracture_solver.cpp
   src/physics/multiphysics_continuum_extensions.cpp
   src/physics/multiscale_cpfem_md_dft_solver.cpp
@@ -92,6 +97,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/mpm_and_3d_plasticity_solver.cpp
   src/physics/mpm_ballistics_impact_solver.cpp
   src/physics/mpm_metal_cutting_solver.cpp
+  src/physics/naval_aerospace_extreme_3d_solver.cpp
   src/physics/phase_field_3d_xfem_solver.cpp
   src/physics/plasma_chemistry_solver.cpp
   src/physics/powertrain_cutaway_3d_solver.cpp
@@ -99,17 +105,22 @@ set(MS_PHYSICS_SOURCES
   src/physics/quantum_dft_phonon_bio_solver.cpp
   src/physics/quantum_dft_reaxff_ddd_solver.cpp
   src/physics/quantum_dftb_calphad_solver.cpp
+  src/physics/quantum_tdse_fdtd_battery_3d_solver.cpp
   src/physics/quantum_v3_radiation_solver.cpp
   src/physics/road_pavement_v3_solver.cpp
   src/physics/scene_builder_physics.cpp
   src/physics/shells_ropes_composites_solver.cpp
   src/physics/soft_fiber_rope_paper_3d_solver.cpp
   src/physics/soft_paper_textile_dem_solver.cpp
+  src/physics/sparse_fem_modal_3d_solver.cpp
+  src/physics/structural_codecheck_cad_3d_solver.cpp
   src/physics/tank_xray_ballistics_3d_solver.cpp
   src/physics/tet10_contact_fem_solver.cpp
   src/physics/thermochem_cea_solver.cpp
+  src/physics/unified_destruction_sandbox_3d_solver.cpp
   src/physics/unified_multiphysics_kernel.cpp
   src/physics/unified_sandbox_sensors_solver.cpp
+  src/physics/vehicle_chassis_fatigue_3d_solver.cpp
   src/physics/virtual_material_lab_solver.cpp
   src/physics/vv_benchmark_suite.cpp
   src/physics/working_devices_v4_solver.cpp
@@ -150,6 +161,15 @@ if(MS_WASM_PE_3D)
     "SHELL:-s EXPORT_EXCEPTION_HANDLING_HELPERS=1"
     "SHELL:-s ASSERTIONS=0"
   )
+  if(MS_WASM_PTHREADS)
+    target_compile_options(pe_3d_viewport PRIVATE -pthread)
+    target_link_options(pe_3d_viewport PRIVATE
+      -pthread
+      "SHELL:-s PTHREAD_POOL_SIZE=4"
+      "SHELL:-s PTHREAD_POOL_SIZE_STRICT=0"
+      "SHELL:-s ENVIRONMENT=web,worker"
+    )
+  endif()
   foreach(lib IN LISTS PE_WASM_JS_LIBS)
     target_link_options(pe_3d_viewport PRIVATE "SHELL:--js-library ${lib}")
   endforeach()
@@ -230,7 +250,8 @@ if(MS_TESTS)
       bridge_mechanics_3d_test
       mega_release_6_0_test
       ecosystem_downstream_integration_test
-      mega_release_7_0_test)
+      mega_release_7_0_test
+      mega_release_8_0_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

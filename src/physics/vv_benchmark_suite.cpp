@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstring>
 #include <iomanip>
 #include <sstream>
 
@@ -41,8 +42,11 @@
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
+#include "physics/lab_curve_fitting_studio_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
+#include "physics/megastructures_geomech_3d_solver.h"
+#include "physics/naval_aerospace_extreme_3d_solver.h"
 #include "physics/phase_field_3d_xfem_solver.h"
 #include "physics/plasma_chemistry_solver.h"
 #include "physics/powertrain_cutaway_3d_solver.h"
@@ -50,13 +54,18 @@
 #include "physics/quantum_dft_phonon_bio_solver.h"
 #include "physics/quantum_dft_reaxff_ddd_solver.h"
 #include "physics/quantum_dftb_calphad_solver.h"
+#include "physics/quantum_tdse_fdtd_battery_3d_solver.h"
 #include "physics/quantum_v3_radiation_solver.h"
 #include "physics/road_pavement_v3_solver.h"
 #include "physics/shells_ropes_composites_solver.h"
 #include "physics/soft_fiber_rope_paper_3d_solver.h"
+#include "physics/sparse_fem_modal_3d_solver.h"
+#include "physics/structural_codecheck_cad_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/thermochem_cea_solver.h"
+#include "physics/unified_destruction_sandbox_3d_solver.h"
+#include "physics/vehicle_chassis_fatigue_3d_solver.h"
 #include "physics/virtual_material_lab_solver.h"
 #include "physics/working_devices_v4_solver.h"
 
@@ -1496,6 +1505,544 @@ VvSuiteSummary runExperimentalVvSuite() {
     const double ref_gamma = 1.0 + 25000.0 / 510998.95;
     pushVv("VV-100", "CODATA 2022 Relativistic Electron Lorentz Gamma (25 kV)", "NIST CODATA 2022 (mc^2=510.999 keV)",
            "Lorentz gamma", st.gamma_rel, ref_gamma, "-", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // ==================== Material Simulator 8.0 V&V 6.0 (VV-101 .. VV-150) ====================
+  // VV-101: Sparse 3D CSR Tet4 PCG Stiffness Solver Convergence Residual
+  {
+    const auto t0 = Clock::now();
+    SparseFemModal3DSolver sol{};
+    pushVv("VV-101", "3D Sparse CSR Tet4 PCG Stiffness Matrix Convergence", "NAFEMS Linear Static Benchmark",
+           "Converged", sol.summary().converged ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-102: Timoshenko 3D Cantilever Beam Tip Deflection Analytical Parity
+  {
+    const auto t0 = Clock::now();
+    const double tip = SparseFemModal3DSolver::analyticalCantileverTipMm(25000.0, 0.60, 205.0e9, 0.08, 0.12);
+    const double I = 0.08 * std::pow(0.12, 3.0) / 12.0;
+    const double ref = ((25000.0 * std::pow(0.60, 3.0)) / (3.0 * 205.0e9 * I) +
+                        (25000.0 * 0.60) / (0.8333333 * (205.0e9 / 2.58) * 0.0096)) * 1000.0;
+    pushVv("VV-102", "Timoshenko 3D Cantilever Tip Deflection (25 kN AISI 4340)", "Timoshenko Strength of Materials",
+           "Tip delta", tip, ref, "mm", 0.2,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-103: Euler-Bernoulli Cantilever 1st Natural Modal Frequency f1
+  {
+    const auto t0 = Clock::now();
+    const double f1 = SparseFemModal3DSolver::analyticalCantileverF1Hz(0.60, 205.0e9, 7850.0, 0.12);
+    const double ref = (1.87510407 * 1.87510407 / (2.0 * 3.14159265358979323846 * 0.36)) *
+                       std::sqrt(205.0e9 / 7850.0) * (0.12 / std::sqrt(12.0));
+    pushVv("VV-103", "Euler-Bernoulli Cantilever 1st Eigenfrequency f1", "NAFEMS FV12 / Blevins Formulas",
+           "Mode 1 f1", f1, ref, "Hz", 0.2,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-104: Binary STL 3D Mesh Importer Exact Triangle Parsing
+  {
+    const auto t0 = Clock::now();
+    std::vector<std::uint8_t> bin(84 + 100, 0);
+    bin[80] = 2;  // 2 triangles little-endian
+    auto putF = [&](std::size_t off, float v) {
+      std::uint32_t u = 0;
+      std::memcpy(&u, &v, 4);
+      bin[off] = static_cast<std::uint8_t>(u & 0xFFU);
+      bin[off + 1] = static_cast<std::uint8_t>((u >> 8U) & 0xFFU);
+      bin[off + 2] = static_cast<std::uint8_t>((u >> 16U) & 0xFFU);
+      bin[off + 3] = static_cast<std::uint8_t>((u >> 24U) & 0xFFU);
+    };
+    putF(84 + 12, 0.0f); putF(84 + 24, 0.5f); putF(84 + 36, 0.0f);
+    putF(84 + 40, 0.12f); putF(84 + 44, 0.08f);
+    SparseFemModal3DSolver sol{};
+    const auto st = sol.importBinaryStl(bin);
+    pushVv("VV-104", "Binary STL 3D Mesh Importer Exact Facet Count", "ISO/ASTM 52915 Binary STL Spec",
+           "Triangles", st.valid ? static_cast<double>(st.triangles) : 0.0, 2.0, "tris", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-105: glTF 2.0 Binary GLB Container Magic Header & Bounds Ingestion
+  {
+    const auto t0 = Clock::now();
+    const std::string j = "{\"asset\":{\"version\":\"2.0\"},\"accessors\":[{\"min\":[0,0,0],\"max\":[0.8,0.2,0.1]}]}";
+    std::vector<std::uint8_t> glb(20 + j.size(), 0);
+    glb[0] = 'g'; glb[1] = 'l'; glb[2] = 'T'; glb[3] = 'F';
+    glb[4] = 2;
+    const std::uint32_t jl = static_cast<std::uint32_t>(j.size());
+    glb[12] = static_cast<std::uint8_t>(jl & 0xFFU);
+    glb[13] = static_cast<std::uint8_t>((jl >> 8U) & 0xFFU);
+    std::memcpy(glb.data() + 20, j.data(), j.size());
+    SparseFemModal3DSolver sol{};
+    const auto st = sol.importGlbOrGltf(glb);
+    pushVv("VV-105", "glTF 2.0 Binary GLB Bounding-Box Length Extraction", "Khronos glTF 2.0 Specification",
+           "BBox Lx", st.bbox_x_m, 0.80, "m", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-106: Linear Elastic 3D Sparse FEM Quadratic Strain Energy Scaling U(2F)/U(F) == 4.0
+  {
+    const auto t0 = Clock::now();
+    SparseFem3DConfig c1{}; c1.load_kn = 15.0;
+    SparseFem3DConfig c2{}; c2.load_kn = 30.0;
+    SparseFemModal3DSolver s1(c1), s2(c2);
+    const double ratio = s2.summary().strain_energy_j / std::max(1e-12, s1.summary().strain_energy_j);
+    pushVv("VV-106", "3D Sparse CSR FEM Betti-Maxwell Quadratic Energy Scaling", "Clapeyron Linear Elasticity Theorem",
+           "U(2F)/U(F)", ratio, 4.0, "x", 0.2,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-107: Unified 3D Destruction Sandbox C4 Blast Shatters Tempered Glass Panel
+  {
+    const auto t0 = Clock::now();
+    UnifiedDestructionConfig c{}; c.tool = DestructionToolKind::BlastChargeC4; c.tool_power = 1.5;
+    UnifiedDestructionSandbox3DSolver sol(c);
+    UnifiedDestructionSummary s{};
+    for (int k = 0; k < 25; ++k) s = sol.step(0.02);
+    pushVv("VV-107", "Unified 3D Arena C4 Blast Voronoi Glass Shatter Completeness", "Kingery-Bulmash / Brittle Fracture",
+           "Fractured glass", static_cast<double>(s.fractured_glass_shards), 20.0, "shards", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-108: Unified 3D Sandbox 2-Way SPH Fluid-Solid Hydrodynamic Coupling
+  {
+    const auto t0 = Clock::now();
+    UnifiedDestructionConfig c{}; c.tool = DestructionToolKind::TsunamiDamRelease; c.tool_power = 2.0;
+    UnifiedDestructionSandbox3DSolver sol(c);
+    int max_c = 0;
+    for (int k = 0; k < 35; ++k) max_c = std::max(max_c, sol.step(0.02).two_way_fluid_solid_contacts);
+    pushVv("VV-108", "Unified 3D Arena 2-Way SPH Water-Solid Contact Exchange", "Monaghan SPH FSI Coupling",
+           "Active FSI", max_c > 0 ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-109: Unified 3D Sandbox Dynamic Runtime Multi-Material Actor Spawn
+  {
+    const auto t0 = Clock::now();
+    UnifiedDestructionSandbox3DSolver sol{};
+    const int n0 = sol.summary().total_actors;
+    (void)sol.spawnActor(ArenaActorKind::SteelIBeam, 0.0, 2.0, 0.0);
+    pushVv("VV-109", "Unified 3D Destruction Sandbox Runtime Actor Spawn Parity", "Dynamic Rigid-MPM Scene Graph",
+           "Delta actors", static_cast<double>(sol.summary().total_actors - n0), 1.0, "actor", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-110: Unified 3D Sandbox 500t Hydraulic Press Ram Impulse Fracture
+  {
+    const auto t0 = Clock::now();
+    UnifiedDestructionConfig c{}; c.tool = DestructionToolKind::HydraulicPress500t; c.tool_power = 1.6;
+    UnifiedDestructionSandbox3DSolver sol(c);
+    UnifiedDestructionSummary s{};
+    for (int k = 0; k < 45; ++k) s = sol.step(0.025);
+    pushVv("VV-110", "Unified 3D Arena 500t Press Kinetic Fracture Energy > 0", "Work-Energy Crushing Theorem",
+           "Kinetic E > 0", s.peak_kinetic_energy_kj > 0.05 ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-111: Eurocode 2 RC Slab ULS Factored Bending Moment M_Ed
+  {
+    const auto t0 = Clock::now();
+    StructuralCodeConfig c{}; c.element = StructuralCodeElement::RcSlabPunching;
+    c.span_or_height_m = 6.0; c.thickness_or_depth_mm = 220.0; c.live_load_kpa = 5.0;
+    StructuralCodeCheckCad3DSolver sol(c);
+    const double qd = 1.35 * (25.0 * 0.22 + 1.5) + 1.50 * 5.0;
+    const double ref_m = qd * 36.0 / 8.0;
+    pushVv("VV-111", "Eurocode 2 RC Slab ULS Factored Moment M_Ed (6 m, 220 mm)", "EN 1992-1-1 / SP 63.13330",
+           "Moment M_Ed", sol.result().design_moment_knm, ref_m, "kN*m", 0.2,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-112: Eurocode 2 RC Beam ULS Factored Shear Force V_Ed
+  {
+    const auto t0 = Clock::now();
+    StructuralCodeConfig c{}; c.element = StructuralCodeElement::RcBeamStirrups;
+    c.span_or_height_m = 5.0; c.thickness_or_depth_mm = 400.0; c.width_m = 0.40; c.live_load_kpa = 10.0;
+    StructuralCodeCheckCad3DSolver sol(c);
+    const double qd = (1.35 * (25.0 * 0.40 + 1.5) + 1.50 * 10.0) * 0.40;
+    pushVv("VV-112", "Eurocode 2 RC Beam ULS Factored Shear V_Ed (5 m span)", "EN 1992-1-1 / SP 63.13330",
+           "Shear V_Ed", sol.result().design_shear_kn, 0.5 * qd * 5.0, "kN", 0.2,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-113: Eurocode 7 Pile Cap 4-Pile Foundation Code Check
+  {
+    const auto t0 = Clock::now();
+    StructuralCodeConfig c{}; c.element = StructuralCodeElement::PileCapFoundation;
+    c.span_or_height_m = 6.0; c.thickness_or_depth_mm = 600.0; c.width_m = 4.0; c.live_load_kpa = 12.0; c.soil_phi_deg = 34.0;
+    StructuralCodeCheckCad3DSolver sol(c);
+    pushVv("VV-113", "Eurocode 7 4-Pile Deep Foundation Code Check Pass", "EN 1997-1 / SP 24.13330",
+           "Code Pass", sol.result().code_passed ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-114: Eurocode 3 Structural Steel Buckling Curve b (S355)
+  {
+    const auto t0 = Clock::now();
+    StructuralCodeConfig c{}; c.element = StructuralCodeElement::SteelTrussBuckling;
+    c.span_or_height_m = 5.0; c.thickness_or_depth_mm = 260.0; c.width_m = 3.0; c.live_load_kpa = 8.0; c.steel_fyk_mpa = 355.0;
+    StructuralCodeCheckCad3DSolver sol(c);
+    pushVv("VV-114", "Eurocode 3 S355 Steel Member Buckling Curve b Check", "EN 1993-1-1 Section 6.3.1",
+           "Code Pass", sol.result().code_passed ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-115: Eurocode 5 Glulam Timber 60-min Fire Residual Core Design
+  {
+    const auto t0 = Clock::now();
+    StructuralCodeConfig c{}; c.element = StructuralCodeElement::TimberGlulamFire;
+    c.span_or_height_m = 4.5; c.thickness_or_depth_mm = 360.0; c.live_load_kpa = 3.0; c.fire_minutes = 60.0;
+    StructuralCodeCheckCad3DSolver sol(c);
+    const bool has_char39 = (sol.result().bar_schedule_label.find("39mm") != std::string::npos);
+    pushVv("VV-115", "Eurocode 5 Glulam 60-Min Fire Charring Depth (39 mm)", "EN 1995-1-2 (beta_0=0.65 mm/min)",
+           "Char 39mm", has_char39 ? 39.0 : 0.0, 39.0, "mm", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-116: Eurocode 7 Cantilever Retaining Wall Rankine Active Thrust Pa
+  {
+    const auto t0 = Clock::now();
+    StructuralCodeConfig c{}; c.element = StructuralCodeElement::RetainingWallGeo;
+    c.span_or_height_m = 4.0; c.width_m = 4.0; c.live_load_kpa = 10.0; c.soil_phi_deg = 30.0;
+    StructuralCodeCheckCad3DSolver sol(c);
+    // For phi=30 deg, Ka = tan^2(30 deg) = 1/3; Pa = 0.5*(1/3)*19*16 + (1/3)*10*4 = 64.0 kN/m
+    const double ref_pa = (0.5 * 19.0 * 16.0 + 10.0 * 4.0) / 3.0;
+    pushVv("VV-116", "Rankine Active Earth Pressure on 4 m Retaining Wall (phi=30)", "EN 1997-1 / Rankine (1857)",
+           "Thrust P_a", sol.result().design_shear_kn, ref_pa, "kN/m", 0.2,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-117: Abramowicz-Jones DP600 Automotive Crash Rail Folding Force
+  {
+    const auto t0 = Clock::now();
+    const double pm = VehicleChassisFatigue3DSolver::analyticalRailCrushForceKn(520.0, 2.2, 85.0);
+    const double ref = 13.06 * 520.0e6 * std::pow(2.2e-3, 5.0 / 3.0) * std::pow(85.0e-3, 1.0 / 3.0) * 1e-3;
+    pushVv("VV-117", "Abramowicz-Jones DP600 Crash Rail Progressive Folding Force", "Int. J. Impact Eng. (1984)",
+           "Mean crush P_m", pm, ref, "kN", 0.2,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-118: Abramowicz-Jones Al 6061 Spaceframe Rail Folding Force
+  {
+    const auto t0 = Clock::now();
+    const double pm = VehicleChassisFatigue3DSolver::analyticalRailCrushForceKn(295.0, 3.0, 90.0);
+    const double ref = 13.06 * 295.0e6 * std::pow(3.0e-3, 5.0 / 3.0) * std::pow(90.0e-3, 1.0 / 3.0) * 1e-3;
+    pushVv("VV-118", "Abramowicz-Jones Al 6061 Spaceframe Rail Folding Force", "Abramowicz & Jones (1984)",
+           "Mean crush P_m", pm, ref, "kN", 0.2,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-119: Euro-NCAP 64 km/h 40% ODB Kinetic Energy Conservation
+  {
+    const auto t0 = Clock::now();
+    VehicleChassisConfig c{}; c.protocol = VehicleTestProtocol::EuroNcapOdb64;
+    c.vehicle_mass_kg = 1580.0; c.impact_speed_kmh = 64.0;
+    VehicleChassisFatigue3DSolver sol(c);
+    VehicleChassisSummary s{};
+    for (int k = 0; k < 40; ++k) s = sol.step(0.008);
+    const double ke_ref = 0.5 * 1580.0 * std::pow(64.0 / 3.6, 2.0) * 1e-3;
+    pushVv("VV-119", "Euro-NCAP 64 km/h 40% ODB Crash Energy Absorption", "Euro-NCAP ODB Protocol",
+           "Absorbed KE", s.absorbed_energy_kj, ke_ref, "kJ", 5.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-120: Suspension Double-Wishbone 100,000 km Belgian Pave Palmgren-Miner Fatigue
+  {
+    const auto t0 = Clock::now();
+    VehicleChassisConfig c{}; c.protocol = VehicleTestProtocol::SuspensionPotholeFatigue;
+    c.alloy = ChassisAlloyKind::Dp600AhssSteel; c.vehicle_mass_kg = 1500.0; c.rail_wall_mm = 2.2; c.mileage_km = 100000.0;
+    VehicleChassisFatigue3DSolver sol(c);
+    const double arm_sig = 2.6 * 92.0;
+    const double nf = 1.0e6 * std::pow(240.0 / arm_sig, 5.2);
+    const double ref_d = (100000.0 * 12.0) / nf;
+    pushVv("VV-120", "Palmgren-Miner 100k km Wishbone Suspension Fatigue Damage", "Basquin (1910) / Miner (1945)",
+           "Damage D", sol.summary().wishbone_miner_damage, ref_d, "-", 0.2,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-121: Roll-Cage Reinforced Cabin Cell vs Unreinforced B-Pillar Peak Resistance
+  {
+    const auto t0 = Clock::now();
+    VehicleChassisConfig c0{}; c0.roll_cage_installed = false;
+    VehicleChassisConfig c1{}; c1.roll_cage_installed = true;
+    VehicleChassisFatigue3DSolver s0(c0), s1(c1);
+    const double ratio = s1.summary().peak_decel_g / std::max(0.1, s0.summary().peak_decel_g);
+    pushVv("VV-121", "FIA Roll-Cage Structural Cabin Cell Stiffness Gain", "FIA Appendix J Rollcage Mechanics",
+           "Gain ratio", ratio, 1.28, "x", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-122: Supertall Skyscraper Karman Vortex Shedding Strouhal Frequency
+  {
+    const auto t0 = Clock::now();
+    const double f = MegastructuresGeomech3DSolver::analyticalStrouhalHz(42.0, 50.0, 0.14);
+    pushVv("VV-122", "450 m Skyscraper Karman Vortex Shedding Strouhal Frequency", "Strouhal (1878) / ASCE 7 Wind",
+           "Vortex f_s", f, 0.14 * 42.0 / 50.0, "Hz", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-123: Supertall 800-Ton Pendulum TMD Sway Amplitude Reduction Ratio
+  {
+    const auto t0 = Clock::now();
+    MegastructureConfig c0{}; c0.mitigation_enabled = false;
+    MegastructureConfig c1{}; c1.mitigation_enabled = true;
+    MegastructuresGeomech3DSolver s0(c0), s1(c1);
+    const double ratio = s1.summary().peak_sway_or_settle_m / std::max(1e-4, s0.summary().peak_sway_or_settle_m);
+    pushVv("VV-123", "Supertall 800t Pendulum TMD Resonant Sway Reduction", "Den Hartog Mechanical Vibrations",
+           "TMD ratio", ratio, 0.42, "x", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-124: Terzaghi Critical Hydraulic Piping Exit Gradient
+  {
+    const auto t0 = Clock::now();
+    const double ic = MegastructuresGeomech3DSolver::analyticalTerzaghiCriticalGradient(2.65, 0.65);
+    pushVv("VV-124", "Terzaghi Critical Hydraulic Piping Gradient (Gs=2.65, e=0.65)", "Terzaghi Soil Mechanics (1943)",
+           "Gradient i_c", ic, 1.0, "-", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-125: Arch Dam Cut-Off Grout Curtain Seepage Safety Factor Improvement
+  {
+    const auto t0 = Clock::now();
+    MegastructureConfig c0{}; c0.scenario = MegastructureScenario::ArchDamSeepagePiping; c0.mitigation_enabled = false;
+    MegastructureConfig c1{}; c1.scenario = MegastructureScenario::ArchDamSeepagePiping; c1.mitigation_enabled = true;
+    MegastructuresGeomech3DSolver s0(c0), s1(c1);
+    const double ratio = s1.summary().safety_factor / std::max(1e-4, s0.summary().safety_factor);
+    pushVv("VV-125", "Arch Dam Grout Curtain Piping Safety Factor Gain", "USBR Design of Arch Dams / Darcy",
+           "SF gain", ratio, 1.45 / 0.72, "x", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-126: Peck (1969) TBM Gaussian Surface Settlement Trough S_max
+  {
+    const auto t0 = Clock::now();
+    const double smax = MegastructuresGeomech3DSolver::analyticalPeckMaxSettlementMm(1.5, 5.0, 12.0);
+    const double ref = (0.015 * 3.14159265358979323846 * 25.0) / (std::sqrt(2.0 * 3.14159265358979323846) * 12.0) * 1000.0;
+    pushVv("VV-126", "Peck TBM Gaussian Tunnel Surface Settlement S_max (R=5 m)", "Peck (1969) 7th ICSMFE Mexico",
+           "S_max", smax, ref, "mm", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-127: Deep Tunnel TBM Tangential Rockburst Elastic Strain Energy
+  {
+    const auto t0 = Clock::now();
+    MegastructureConfig c{}; c.scenario = MegastructureScenario::TunnelTbmRockburst;
+    c.wind_or_head_val = 50.0; c.soil_or_rock_quality = 0.60;
+    MegastructuresGeomech3DSolver sol(c);
+    const double sv = 0.0265 * 600.0;
+    const double st = 2.4 * sv;
+    const double E = 15000.0 + 45000.0 * 0.60;
+    const double ref = (st * st / (2.0 * E)) * 1000.0;
+    pushVv("VV-127", "Deep Tunnel (600 m) Hoek-Brown Rockburst Strain Energy", "Hoek & Brown / Kidybinski Energy",
+           "E_burst", sol.summary().rockburst_energy_kj_m3, ref, "kJ/m3", 0.2,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-128: Suspension Bridge Tacoma Aeroelastic Flutter Fairing Stabilization
+  {
+    const auto t0 = Clock::now();
+    MegastructureConfig c0{}; c0.scenario = MegastructureScenario::TacomaBridgeFlutter; c0.wind_or_head_val = 18.0; c0.mitigation_enabled = false;
+    MegastructureConfig c1{}; c1.scenario = MegastructureScenario::TacomaBridgeFlutter; c1.wind_or_head_val = 18.0; c1.mitigation_enabled = true;
+    MegastructuresGeomech3DSolver s0(c0), s1(c1);
+    const bool stabilized = s0.summary().failure_triggered && !s1.summary().failure_triggered;
+    pushVv("VV-128", "Tacoma Bridge Aeroelastic Flutter Deck Fairing Stabilization", "Selberg (1961) / Theodorsen",
+           "Stabilized", stabilized ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-129: Zoelly (1915) / NASA SP-8032 Ti-6Al-4V Deep-Sea Sphere Buckling
+  {
+    const auto t0 = Clock::now();
+    const double pcr = NavalAerospaceExtreme3DSolver::analyticalZoellySphereBucklingMpa(114.0, 0.34, 0.09, 0.75, 0.65);
+    const double ref = 0.65 * (2.0 * 114000.0 / std::sqrt(3.0 * (1.0 - 0.34 * 0.34))) * std::pow(0.09 / 0.75, 2.0);
+    pushVv("VV-129", "Zoelly/NASA SP-8032 Ti-6Al-4V Deep-Sea Sphere Buckling P_cr", "Zoelly (1915) / NASA SP-8032",
+           "Buckling P_cr", pcr, ref, "MPa", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-130: Deep-Sea 4000 m Seawater Hydrostatic Pressure
+  {
+    const auto t0 = Clock::now();
+    NavalAeroConfig c{}; c.scenario = NavalAeroScenario::SubmersibleImplosion4000m; c.primary_param = 4000.0;
+    NavalAerospaceExtreme3DSolver sol(c);
+    pushVv("VV-130", "Deep-Sea 4000 m Abyssal Hydrostatic Pressure (rho=1025)", "UNESCO EOS-80 Seawater",
+           "Pressure P", sol.summary().applied_pressure_mpa, 1025.0 * 9.81 * 4000.0 * 1e-6, "MPa", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-131: Cole (1948) Underwater Explosion (UNDEX) Peak Shock Pressure
+  {
+    const auto t0 = Clock::now();
+    const double pm = NavalAerospaceExtreme3DSolver::analyticalColeUndexPeakMpa(300.0, 10.0);
+    const double ref = 52.4 * std::pow(std::cbrt(300.0) / 10.0, 1.13);
+    pushVv("VV-131", "Cole (1948) 300 kg TNT UNDEX Shock Pressure at 10 m", "Cole Underwater Explosions (1948)",
+           "Peak P_m", pm, ref, "MPa", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-132: Willis (1941) / Rayleigh-Plesset UNDEX Gas Bubble Pulsation Period
+  {
+    const auto t0 = Clock::now();
+    const double tb = NavalAerospaceExtreme3DSolver::analyticalWillisBubblePeriodS(300.0, 16.0);
+    const double ref = 2.11 * std::cbrt(300.0) / std::pow(26.1, 5.0 / 6.0);
+    pushVv("VV-132", "Willis/Rayleigh-Plesset 300 kg TNT Bubble Pulsation Period", "Willis (1941) / Cole UNDEX",
+           "Period T_b", tb, ref, "s", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-133: Supersonic Rocket Plume Prandtl-Meyer Mach Diamond Spacing
+  {
+    const auto t0 = Clock::now();
+    NavalAeroConfig c{}; c.scenario = NavalAeroScenario::RocketNozzleRegenPlume;
+    c.primary_param = 120.0; c.wall_or_standoff = 25.0;
+    NavalAerospaceExtreme3DSolver sol(c);
+    const double me = 1.6 + 1.15 * std::log(25.0);
+    const double ref = 1.25 * 0.85 * std::sqrt(me * me - 1.0);
+    pushVv("VV-133", "Supersonic Rocket Nozzle Mach Shock Diamond Wavelength", "Sutton Rocket Propulsion Elements",
+           "Spacing L_s", sol.summary().mach_diamond_spacing_m, ref, "m", 0.2,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-134: Bartz Rocket Nozzle CuCrZr Regenerative Cooling Throat Temp Drop
+  {
+    const auto t0 = Clock::now();
+    NavalAeroConfig c0{}; c0.scenario = NavalAeroScenario::RocketNozzleRegenPlume; c0.primary_param = 150.0; c0.advanced_material = false;
+    NavalAeroConfig c1{}; c1.scenario = NavalAeroScenario::RocketNozzleRegenPlume; c1.primary_param = 150.0; c1.advanced_material = true;
+    NavalAerospaceExtreme3DSolver s0(c0), s1(c1);
+    const bool cooled = s1.summary().nozzle_wall_temp_k < s0.summary().nozzle_wall_temp_k;
+    pushVv("VV-134", "Bartz Rocket Throat CuCrZr Supercritical Cooling Margin", "Bartz (1957) Jet Propulsion",
+           "Cooled OK", cooled ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-135: Wilbeck Gelatin Bird-Strike Hugoniot Impact Pressure (220 m/s)
+  {
+    const auto t0 = Clock::now();
+    NavalAeroConfig c{}; c.scenario = NavalAeroScenario::TurbofanBirdStrikeDecomp;
+    c.primary_param = 220.0; c.wall_or_standoff = 1.8;
+    NavalAerospaceExtreme3DSolver sol(c);
+    const double ref = 950.0 * (1480.0 + 440.0) * 220.0 * 1e-6;
+    pushVv("VV-135", "Wilbeck Gelatin Bird-Strike Hugoniot Impact Pressure (220 m/s)", "Wilbeck (1978) AFML-TR-77-134",
+           "Hugoniot P_H", sol.summary().hugoniot_impact_mpa, ref, "MPa", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-136: Split-Step Radix-2 FFT TDSE Unitary Probability Norm Conservation
+  {
+    const auto t0 = Clock::now();
+    QuantumEmBatteryConfig c{}; c.mode = QuantumEmBatteryMode::TdseQuantumTunneling;
+    QuantumTdseFdtdBattery3DSolver sol(c);
+    QuantumEmBatterySummary s{};
+    for (int k = 0; k < 25; ++k) s = sol.step(0.02);
+    pushVv("VV-136", "Split-Step Radix-2 FFT TDSE Unitary Probability Norm L2", "Feit-Fleck-Steiger (1982) JCP",
+           "Norm |psi|^2", s.tdse_norm_l2, 1.0, "-", 0.2,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-137: Split-Step FFT TDSE Quantum Barrier Tunneling Flux Partition (T + R <= 1)
+  {
+    const auto t0 = Clock::now();
+    QuantumEmBatteryConfig c{}; c.mode = QuantumEmBatteryMode::TdseQuantumTunneling; c.primary_param = 1.2; c.secondary_param = 1.6;
+    QuantumTdseFdtdBattery3DSolver sol(c);
+    QuantumEmBatterySummary s{};
+    for (int k = 0; k < 35; ++k) s = sol.step(0.02);
+    const bool valid = (s.tdse_transmission_prob > 0.01 && s.tdse_transmission_prob + s.tdse_reflection_prob <= 1.01);
+    pushVv("VV-137", "Split-Step FFT TDSE Quantum Barrier Tunneling Transmission", "Griffiths Quantum Mechanics Ch. 2",
+           "Tunneling OK", valid ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-138: Young Double-Slit Analytical Fringe Spacing
+  {
+    const auto t0 = Clock::now();
+    const double dy = QuantumTdseFdtdBattery3DSolver::analyticalDoubleSlitFringeNm(0.25, 100.0, 2.5);
+    pushVv("VV-138", "Quantum Double-Slit Young Interference Fringe Spacing", "Young (1801) / Feynman Vol. 3",
+           "Fringe dy", dy, 10.0, "nm", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-139: Physical Optics Flat Metallic Plate Broadside Monostatic RCS (10 GHz)
+  {
+    const auto t0 = Clock::now();
+    const double rcs = QuantumTdseFdtdBattery3DSolver::analyticalFlatPlateRcsDbsm(1.5, 10.0);
+    const double lam = 0.299792458 / 10.0;
+    const double ref = 10.0 * std::log10(4.0 * 3.14159265358979323846 * 2.25 / (lam * lam));
+    pushVv("VV-139", "Physical Optics 1.5 m2 Metallic Plate Broadside RCS (10 GHz)", "Knott Radar Cross Section (2004)",
+           "RCS sigma", rcs, ref, "dBsm", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-140: Faceted Stealth Airframe + RAM Monostatic RCS Reduction (-38.5 dB)
+  {
+    const auto t0 = Clock::now();
+    QuantumEmBatteryConfig c{}; c.mode = QuantumEmBatteryMode::MaxwellFdtdStealthRcs; c.primary_param = 10.0; c.shield_or_barrier = true;
+    QuantumTdseFdtdBattery3DSolver sol(c);
+    const double atten = sol.summary().flat_plate_rcs_dbsm - sol.summary().stealth_rcs_dbsm;
+    pushVv("VV-140", "Faceted Stealth + RAM Monostatic RCS Attenuation Margin", "IEEE Trans. Antennas Propag.",
+           "Attenuation", atten, 38.5, "dB", 0.2,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-141: 8-Element Phased Array Antenna Directivity Gain
+  {
+    const auto t0 = Clock::now();
+    QuantumEmBatteryConfig c{}; c.mode = QuantumEmBatteryMode::MaxwellFdtdStealthRcs;
+    QuantumTdseFdtdBattery3DSolver sol(c);
+    const double ref = 10.0 * std::log10(8.0 * 1.64);
+    pushVv("VV-141", "8-Element Linear Phased Array Directivity Gain", "Balanis Antenna Theory",
+           "Array Gain", sol.summary().array_gain_dbi, ref, "dBi", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-142: Li-Ion 18650 4x4 Pack Aerogel Thermal Barrier Runaway Containment
+  {
+    const auto t0 = Clock::now();
+    QuantumEmBatteryConfig c_un{}; c_un.mode = QuantumEmBatteryMode::LiIon18650RunawayCascade; c_un.primary_param = 3.0; c_un.shield_or_barrier = false;
+    QuantumEmBatteryConfig c_sh{}; c_sh.mode = QuantumEmBatteryMode::LiIon18650RunawayCascade; c_sh.primary_param = 3.0; c_sh.shield_or_barrier = true;
+    QuantumTdseFdtdBattery3DSolver s_un(c_un), s_sh(c_sh);
+    QuantumEmBatterySummary r_un{}, r_sh{};
+    for (int k = 0; k < 60; ++k) { r_un = s_un.step(0.04); r_sh = s_sh.step(0.04); }
+    const bool contained = (r_un.battery_runaway_cells > r_sh.battery_runaway_cells);
+    pushVv("VV-142", "Li-Ion 18650 Module Aerogel Barrier Runaway Containment", "UL 9540A / Hatchard Arrhenius Model",
+           "Contained", contained ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-143: Levenberg-Marquardt Johnson-Cook AISI 4340 Yield A Recovery (0% noise)
+  {
+    const auto t0 = Clock::now();
+    LabCurveFittingConfig c{}; c.model = FittingConstitutiveModel::JohnsonCookPlastic; c.noise_pct = 0.0;
+    LabCurveFittingStudioSolver sol(c);
+    pushVv("VV-143", "Levenberg-Marquardt Johnson-Cook Yield A Recovery (4340)", "Marquardt (1963) / Johnson-Cook",
+           "Param A", sol.result().params[0], 792.0, "MPa", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-144: Levenberg-Marquardt Johnson-Cook Goodness of Fit R^2 == 1.0
+  {
+    const auto t0 = Clock::now();
+    LabCurveFittingConfig c{}; c.model = FittingConstitutiveModel::JohnsonCookPlastic; c.noise_pct = 0.0;
+    LabCurveFittingStudioSolver sol(c);
+    pushVv("VV-144", "Levenberg-Marquardt Johnson-Cook Exact Coefficient R^2", "NIST Nonlinear Regression Suite",
+           "R^2", sol.result().r_squared, 1.0, "-", 0.2,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-145: Levenberg-Marquardt Ogden Hyperelastic mu_1 Recovery
+  {
+    const auto t0 = Clock::now();
+    LabCurveFittingConfig c{}; c.model = FittingConstitutiveModel::OgdenHyperelastic; c.noise_pct = 0.0;
+    LabCurveFittingStudioSolver sol(c);
+    pushVv("VV-145", "Levenberg-Marquardt Ogden Hyperelastic mu_1 Recovery", "Ogden (1972) Proc. R. Soc. A",
+           "Param mu1", sol.result().params[0], 1.45, "MPa", 1.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-146: Levenberg-Marquardt HGO Anisotropic Soft Tissue c10 Recovery
+  {
+    const auto t0 = Clock::now();
+    LabCurveFittingConfig c{}; c.model = FittingConstitutiveModel::HgoBioTissue; c.noise_pct = 0.0;
+    LabCurveFittingStudioSolver sol(c);
+    pushVv("VV-146", "Levenberg-Marquardt HGO Soft Tissue c10 Recovery", "Holzapfel-Gasser-Ogden (2000)",
+           "Param c10", sol.result().params[0], 18.5, "kPa", 2.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-147: Levenberg-Marquardt Prony Viscoelastic G_inf Recovery
+  {
+    const auto t0 = Clock::now();
+    LabCurveFittingConfig c{}; c.model = FittingConstitutiveModel::PronyViscoelastic; c.noise_pct = 0.0;
+    LabCurveFittingStudioSolver sol(c);
+    pushVv("VV-147", "Levenberg-Marquardt Prony Viscoelastic G_inf Recovery", "Ferry Viscoelasticity / DMA Fit",
+           "Param G_inf", sol.result().params[0], 120.0, "MPa", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-148: Levenberg-Marquardt Johnson-Holmquist JH-2 Ceramic A Recovery
+  {
+    const auto t0 = Clock::now();
+    LabCurveFittingConfig c{}; c.model = FittingConstitutiveModel::JohnsonHolmquistJh2; c.noise_pct = 0.0;
+    LabCurveFittingStudioSolver sol(c);
+    pushVv("VV-148", "Levenberg-Marquardt JH-2 Ceramic Strength A Recovery", "Johnson & Holmquist (1994)",
+           "Param A", sol.result().params[0], 0.93, "-", 1.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-149: Lab Experimental CSV Importer Exact Row Count & LS-DYNA Export
+  {
+    const auto t0 = Clock::now();
+    LabCurveFittingStudioSolver sol{};
+    const int n = sol.loadExperimentalCsv(
+        "# strain, stress_mpa\n0.02,970\n0.05,1025\n0.10,1072\n0.20,1128\n0.30,1165\n0.40,1194\n");
+    const bool has_dyna = (sol.exportLsDynaCard().find("*MAT_JOHNSON_COOK") != std::string::npos);
+    pushVv("VV-149", "Experimental CSV Tensile Ingestion & LS-DYNA Card Export", "ASTM E8 / LS-DYNA *MAT_015",
+           "Parsed pts", (n == 6 && has_dyna) ? 6.0 : 0.0, 6.0, "pts", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-150: Offline Cluster .msjob Round-Trip Serialization & Precision Convergence
+  {
+    const auto t0 = Clock::now();
+    ExactJobConfig jc{"sparse_fem8", "steel_4340_drivetrain", 55.0, 0.25, 6, 24};
+    const auto r1 = ExactJobReplayEngine::runExactJob(jc);
+    const std::string jtxt = ExactJobReplayEngine::exportMsJobJson(jc, r1);
+    const auto jc2 = ExactJobReplayEngine::parseMsJobJson(jtxt);
+    const auto r2 = ExactJobReplayEngine::runExactJob(jc2);
+    pushVv("VV-150", "Offline Cluster .msjob Round-Trip Exact Precision Parity", "ASME V&V 10 / Cluster .msjob",
+           "Target met", (r2.target_met && std::abs(r1.exact_peak_stress_mpa - r2.exact_peak_stress_mpa) < 1e-6) ? 1.0 : 0.0,
+           1.0, "flag", 0.1,
            std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
   }
 

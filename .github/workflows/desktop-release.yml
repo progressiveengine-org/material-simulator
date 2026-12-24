@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+name: Native Desktop & Cluster Release (Linux / Windows / macOS)
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-native:
+    name: Native Desktop & CLI (${{ matrix.os_label }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os_label: linux-x86_64
+            runner: ubuntu-24.04
+            archive: tar.gz
+          - os_label: macos-arm64
+            runner: macos-14
+            archive: tar.gz
+          - os_label: windows-x86_64
+            runner: windows-2022
+            archive: zip
+
+    steps:
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build & Package on Linux (x86_64 GCC 14 + OpenMP)
+        if: matrix.os_label == 'linux-x86_64'
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update -q
+          sudo apt-get -o Acquire::Retries=3 install -y -q --fix-missing \
+            ninja-build pkg-config zlib1g-dev libpng-dev libegl-dev libgles-dev libharfbuzz-dev g++-14
+          CC=gcc-14 CXX=g++-14 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMS_TESTS=OFF
+          cmake --build build --target ms_cli -j4
+          ./build/ms_cli --solver sparse_fem8 --vtk-out /tmp/linux_sfem8.vtu
+          ./build/ms_cli --vv-report /tmp/linux_vv6.md
+          grep -q "VV-150" /tmp/linux_vv6.md
+          PKG="material-simulator-8.0-linux-x86_64"
+          mkdir -p "dist/$PKG"
+          cp build/ms_cli "dist/$PKG/ms_cli"
+          strip "dist/$PKG/ms_cli"
+          cp -r web l10n LICENSE README.md "dist/$PKG/"
+          tar -C dist -czf "dist/$PKG.tar.gz" "$PKG"
+          ls -lh dist/
+
+      - name: Build & Package on macOS (arm64 Clang)
+        if: matrix.os_label == 'macos-arm64'
+        run: |
+          brew install ninja
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=23 -DMS_WITH_ENGINE=OFF -DMS_TESTS=OFF
+          cmake --build build --target ms_cli -j4
+          ./build/ms_cli --solver sparse_fem8 --vtk-out /tmp/macos_sfem8.vtu
+          ./build/ms_cli --vv-report /tmp/macos_vv6.md
+          grep -q "VV-150" /tmp/macos_vv6.md
+          PKG="material-simulator-8.0-macos-arm64"
+          mkdir -p "dist/$PKG"
+          cp build/ms_cli "dist/$PKG/ms_cli"
+          cp -r web l10n LICENSE README.md "dist/$PKG/"
+          tar -C dist -czf "dist/$PKG.tar.gz" "$PKG"
+          ls -lh dist/
+
+      - name: Setup MSYS2 on Windows
+        if: matrix.os_label == 'windows-x86_64'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          update: true
+          install: >-
+            mingw-w64-clang-x86_64-clang
+            mingw-w64-clang-x86_64-cmake
+            mingw-w64-clang-x86_64-ninja
+            mingw-w64-clang-x86_64-openmp
+
+      - name: Build & Package on Windows (x86_64 CLANG64 + OpenMP)
+        if: matrix.os_label == 'windows-x86_64'
+        shell: msys2 {0}
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=23 -DMS_WITH_ENGINE=OFF -DMS_TESTS=OFF
+          cmake --build build --target ms_cli -j4
+          ./build/ms_cli.exe --solver sparse_fem8 --vtk-out /tmp/win_sfem8.vtu
+          ./build/ms_cli.exe --vv-report /tmp/win_vv6.md
+          grep -q "VV-150" /tmp/win_vv6.md
+          PKG="material-simulator-8.0-windows-x86_64"
+          mkdir -p "dist/$PKG"
+          cp build/ms_cli.exe "dist/$PKG/ms_cli.exe"
+          cp /clang64/bin/libomp.dll "dist/$PKG/" 2>/dev/null || true
+          cp -r web l10n LICENSE README.md "dist/$PKG/"
+          powershell -Command "Compress-Archive -Path 'dist/$PKG' -DestinationPath 'dist/$PKG.zip' -Force"
+          ls -lh dist/
+
+      - name: Upload Native Release Package Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: material-simulator-8.0-${{ matrix.os_label }}
+          path: dist/material-simulator-8.0-${{ matrix.os_label }}.${{ matrix.archive }}
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build-native
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download all native packages
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true

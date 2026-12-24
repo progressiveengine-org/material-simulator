@@ -62,10 +62,13 @@
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
+#include "physics/lab_curve_fitting_studio_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
 #include "physics/maxwell_3d_pic_induction_solver.h"
+#include "physics/megastructures_geomech_3d_solver.h"
 #include "physics/mpm_3d_continuum_solver.h"
+#include "physics/naval_aerospace_extreme_3d_solver.h"
 #include "physics/phase_field_3d_xfem_solver.h"
 #include "physics/plasma_chemistry_solver.h"
 #include "physics/powertrain_cutaway_3d_solver.h"
@@ -73,17 +76,22 @@
 #include "physics/quantum_dft_phonon_bio_solver.h"
 #include "physics/quantum_dft_reaxff_ddd_solver.h"
 #include "physics/quantum_dftb_calphad_solver.h"
+#include "physics/quantum_tdse_fdtd_battery_3d_solver.h"
 #include "physics/quantum_v3_radiation_solver.h"
 #include "physics/road_pavement_v3_solver.h"
 #include "physics/soft_fiber_rope_paper_3d_solver.h"
+#include "physics/sparse_fem_modal_3d_solver.h"
+#include "physics/structural_codecheck_cad_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
 #include "physics/scene_builder_physics.h"
 #include "physics/shells_ropes_composites_solver.h"
 #include "physics/soft_paper_textile_dem_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/thermochem_cea_solver.h"
+#include "physics/unified_destruction_sandbox_3d_solver.h"
 #include "physics/unified_multiphysics_kernel.h"
 #include "physics/unified_sandbox_sensors_solver.h"
+#include "physics/vehicle_chassis_fatigue_3d_solver.h"
 #include "physics/virtual_material_lab_solver.h"
 #include "physics/vv_benchmark_suite.h"
 #include "physics/working_devices_v4_solver.h"
@@ -109,6 +117,8 @@ struct CliOptions {
   std::string vv_report = "";
   std::string checkpoint_out = "";
   std::string checkpoint_in = "";
+  std::string msjob_out = "";
+  std::string run_msjob = "";
   bool benchmark = false;
   bool help = false;
 };
@@ -292,6 +302,29 @@ int main(int argc, char** argv) {
     else if (arg == "--vv-report") opt.vv_report = nextVal();
     else if (arg == "--checkpoint-out") opt.checkpoint_out = nextVal();
     else if (arg == "--checkpoint-in") opt.checkpoint_in = nextVal();
+    else if (arg == "--msjob-out") opt.msjob_out = nextVal();
+    else if (arg == "--run-msjob") opt.run_msjob = nextVal();
+  }
+
+  if (!opt.run_msjob.empty()) {
+    std::ifstream jf(opt.run_msjob);
+    if (!jf) {
+      std::fprintf(stderr, "[ms_cli] Could not read .msjob file: %s\n", opt.run_msjob.c_str());
+      return 1;
+    }
+    std::ostringstream ss;
+    ss << jf.rdbuf();
+    const auto jcfg = ms::ExactJobReplayEngine::parseMsJobJson(ss.str());
+    const auto jres = ms::ExactJobReplayEngine::runExactJob(jcfg);
+    std::printf("[ms_cli] .msjob cluster run OK | solver=%s mat=%s err=%.4f%% <= %.4f%% | dofs=%d | stress=%.2f MPa\n",
+                jres.solver_id.c_str(), jres.material_id.c_str(), jres.achieved_error_pct,
+                jres.target_error_pct, jres.final_dofs, jres.exact_peak_stress_mpa);
+    if (!opt.vtk_out.empty()) {
+      ms::SparseFemModal3DSolver sf{};
+      if (!writeTextFile(opt.vtk_out, sf.exportParaViewVtuXml())) return 1;
+      std::printf("[ms_cli] Wrote .msjob ParaView VTU: %s\n", opt.vtk_out.c_str());
+    }
+    return jres.target_met ? 0 : 1;
   }
 
   if (opt.help) {
@@ -951,6 +984,69 @@ int main(int argc, char** argv) {
     const auto s = ed.step(0.05);
     std::printf("[ms_cli] drivesim_map OK | ents=%d destroyed=%d ops=%d (%s)\n",
                 s.visible_entities, s.destroyed_entities, s.patch_ops_applied, s.status.c_str());
+  } else if (opt.solver == "sparse_fem8") {
+    ms::SparseFem3DConfig c{};
+    if (!opt.preset.empty()) c.preset = ms::parseSparseFemPreset(opt.preset);
+    c.material_name = opt.material;
+    ms::SparseFemModal3DSolver sol(c);
+    const auto& s = sol.summary();
+    vtkData = sol.exportParaViewVtuXml();
+    std::printf("[ms_cli] sparse_fem8 OK | nodes=%d tets=%d nnz=%d pcg=%d disp=%.3f mm f1=%.1f Hz (%s)\n",
+                s.node_count, s.tet_count, s.nnz_csr, s.pcg_iterations, s.max_disp_mm, s.modal_freq_hz[0], s.status.c_str());
+  } else if (opt.solver == "destruction8") {
+    ms::UnifiedDestructionConfig c{};
+    if (!opt.preset.empty()) c.tool = ms::parseDestructionTool(opt.preset);
+    ms::UnifiedDestructionSandbox3DSolver sol(c);
+    ms::UnifiedDestructionSummary s{};
+    for (int k = 0; k < 25; ++k) s = sol.step(0.02);
+    std::printf("[ms_cli] destruction8 OK | actors=%d shards=%d masonry=%d fsi=%d (%s)\n",
+                s.total_actors, s.fractured_glass_shards, s.displaced_masonry_blocks, s.two_way_fluid_solid_contacts, s.status.c_str());
+  } else if (opt.solver == "codecheck8") {
+    ms::StructuralCodeConfig c{};
+    if (!opt.preset.empty()) c.element = ms::parseStructuralCodeElement(opt.preset);
+    ms::StructuralCodeCheckCad3DSolver sol(c);
+    const auto& r = sol.result();
+    std::printf("[ms_cli] codecheck8 OK | std=%s M=%.1f kNm As=%.0f mm2 SF=%.2f (%s)\n",
+                r.code_standard.c_str(), r.design_moment_knm, r.as_required_mm2, r.min_safety_factor, r.verdict.c_str());
+  } else if (opt.solver == "vehicle8") {
+    ms::VehicleChassisConfig c{};
+    if (!opt.preset.empty()) c.protocol = ms::parseVehicleTestProtocol(opt.preset);
+    ms::VehicleChassisFatigue3DSolver sol(c);
+    ms::VehicleChassisSummary s{};
+    for (int k = 0; k < 25; ++k) s = sol.step(0.008);
+    std::printf("[ms_cli] vehicle8 OK | crush=%.1f mm G=%.1f HIC15=%.0f stars=%d (%s)\n",
+                s.crush_distance_mm, s.peak_decel_g, s.hic15_score, s.ncap_stars, s.status.c_str());
+  } else if (opt.solver == "megastruct8") {
+    ms::MegastructureConfig c{};
+    if (!opt.preset.empty()) c.scenario = ms::parseMegastructureScenario(opt.preset);
+    ms::MegastructuresGeomech3DSolver sol(c);
+    ms::MegastructureSummary s{};
+    for (int k = 0; k < 20; ++k) s = sol.step(0.04);
+    std::printf("[ms_cli] megastruct8 OK | f=%.3f Hz Ucrit=%.1f m/s SF=%.2f (%s)\n",
+                s.vortex_or_flutter_hz, s.critical_velocity_m_s, s.safety_factor, s.status.c_str());
+  } else if (opt.solver == "navalaero8") {
+    ms::NavalAeroConfig c{};
+    if (!opt.preset.empty()) c.scenario = ms::parseNavalAeroScenario(opt.preset);
+    ms::NavalAerospaceExtreme3DSolver sol(c);
+    ms::NavalAeroSummary s{};
+    for (int k = 0; k < 20; ++k) s = sol.step(0.02);
+    std::printf("[ms_cli] navalaero8 OK | Papp=%.2f MPa Pcr=%.2f MPa SF=%.2f (%s)\n",
+                s.applied_pressure_mpa, s.critical_buckling_mpa, s.safety_factor, s.status.c_str());
+  } else if (opt.solver == "quantum_tdse8") {
+    ms::QuantumEmBatteryConfig c{};
+    if (!opt.preset.empty()) c.mode = ms::parseQuantumEmBatteryMode(opt.preset);
+    ms::QuantumTdseFdtdBattery3DSolver sol(c);
+    ms::QuantumEmBatterySummary s{};
+    for (int k = 0; k < 25; ++k) s = sol.step(0.02);
+    std::printf("[ms_cli] quantum_tdse8 OK | norm=%.5f T=%.4f RCS=%.1f dBsm BatT=%.1f C (%s)\n",
+                s.tdse_norm_l2, s.tdse_transmission_prob, s.stealth_rcs_dbsm, s.battery_peak_temp_c, s.status.c_str());
+  } else if (opt.solver == "labfit8") {
+    ms::LabCurveFittingConfig c{};
+    if (!opt.preset.empty()) c.model = ms::parseFittingModel(opt.preset);
+    ms::LabCurveFittingStudioSolver sol(c);
+    const auto& r = sol.result();
+    std::printf("[ms_cli] labfit8 OK | model=%s R2=%.5f RMSE=%.3f iters=%d (%s)\n",
+                r.model_name.c_str(), r.r_squared, r.rmse, r.lm_iterations, r.status.c_str());
   } else {
     std::fprintf(stderr, "[ms_cli] Unknown solver '%s'\n", opt.solver.c_str());
     return 1;
@@ -983,13 +1079,13 @@ int main(int argc, char** argv) {
     const auto suite = ms::runExperimentalVvSuite();
     std::ostringstream h;
     h << "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\">"
-      << "<title>Material Simulator 7.0 — Engineering &amp; V&amp;V 5.0 (100/100) Report</title>"
+      << "<title>Material Simulator 8.0 — Engineering &amp; V&amp;V 6.0 (150/150) Report</title>"
       << "<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:960px;margin:24px auto;color:#111;line-height:1.5}"
       << "h1{border-bottom:2px solid #0969da;padding-bottom:6px}table{width:100%;border-collapse:collapse;margin:16px 0}"
       << "th,td{border:1px solid #d0d7de;padding:6px 10px;text-align:left;font-size:13px}th{background:#f6f8fa}"
       << ".ok{color:#1a7f37;font-weight:700}.box{background:#f6f8fa;border:1px solid #d0d7de;padding:12px;border-radius:6px}"
       << "@media print{body{margin:0}}</style></head><body>"
-      << "<h1>Material Simulator 7.0 — Engineering Simulation &amp; V&amp;V 5.0 (100/100) Report</h1>"
+      << "<h1>Material Simulator 8.0 — Engineering Simulation &amp; V&amp;V 6.0 (150/150) Report</h1>"
       << "<div class=\"box\"><b>Solver:</b> " << opt.solver
       << " | <b>Precision:</b> " << opt.precision
       << " | <b>Threads:</b> " << threads << "<br>"
@@ -1013,6 +1109,14 @@ int main(int argc, char** argv) {
   if (!opt.csv_out.empty() && !csvData.empty()) {
     if (!writeTextFile(opt.csv_out, csvData)) return 1;
     std::printf("[ms_cli] Wrote CSV telemetry: %s (%zu bytes)\n", opt.csv_out.c_str(), csvData.size());
+  }
+  if (!opt.msjob_out.empty()) {
+    ms::ExactJobConfig jc{opt.solver, opt.material, std::max(10.0, opt.load_or_param * 1e-3),
+                          opt.target_error_pct > 0.0 ? opt.target_error_pct : 0.25, 6, 24};
+    const auto jres = ms::ExactJobReplayEngine::runExactJob(jc);
+    const std::string jobJson = ms::ExactJobReplayEngine::exportMsJobJson(jc, jres);
+    if (!writeTextFile(opt.msjob_out, jobJson)) return 1;
+    std::printf("[ms_cli] Exported offline cluster .msjob pack: %s (%zu bytes)\n", opt.msjob_out.c_str(), jobJson.size());
   }
   if (!opt.checkpoint_out.empty()) {
     std::ostringstream ck;

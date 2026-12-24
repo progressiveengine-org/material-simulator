@@ -29,7 +29,8 @@ struct PeVisualSettings {
   bool turntable_enabled = false;
   bool smooth_isosurface = false; // Toggle 3D Marching Isosurface surface mesh on fluid/MPM clouds
   PeStudioTheme theme = PeStudioTheme::DarkroomLab;
-  int debug_mode = 0;             // 0=PBR, 1..3=Diag, 4..9=Optics/Planck, 10=X-Ray Lethality, 11=RT-vs-Exact Error
+  int debug_mode = 0;             // 0=PBR, 1..3=Diag, 4..9=Optics/Planck, 10=X-Ray, 11=RT-vs-Exact, 12=PBR4 Split, 13=Sensor Probes
+  bool cad_quad_view = false;     // 4-View Orthographic CAD Split (Perspective + Top + Front + Side)
   double exposure = 1.12;
   double bloom_strength = 0.42;
   double bloom_threshold = 0.78;
@@ -53,6 +54,22 @@ struct PeVisualSettings {
 [[nodiscard]] fs::TexturePtr proceduralAsphaltAggregateTexture();
 [[nodiscard]] fs::TexturePtr proceduralCarbonFiberTexture();
 [[nodiscard]] fs::TexturePtr proceduralMilledMetalTexture();
+[[nodiscard]] fs::TexturePtr proceduralGlassMicrocrackTexture();
+[[nodiscard]] fs::TexturePtr proceduralScorchSootDecalTexture();
+[[nodiscard]] fs::TexturePtr proceduralWetIceReflectionTexture();
+[[nodiscard]] fs::TexturePtr proceduralRebarConcreteTexture();
+
+/// PBR 4.0 Multi-Channel Surface Damage, Scorch/Burn & Wet/Ice Fresnel Decal ShaderPatch.
+[[nodiscard]] fs::ShaderPatchPtr createPbr4DamageDecalPatch(
+    double crack_damage = 0.0,
+    double scorch_heat = 0.0,
+    double wetness_01 = 0.0);
+
+/// PBR 4.0 Volumetric Smoke / Dust / Fire Plume Particle Material.
+[[nodiscard]] fs::MaterialPtr createVolumetricPlumeMaterial(
+    double point_size_px = 18.0,
+    bool fiery = false,
+    const char* name = "pbr4_volumetric_plume");
 
 /// Global shared 3D CAD clipping-plane uniform (`vec4(nx, ny, nz, d)` where `dot(p, n) + d > 0` discards).
 /// Set to `(0,0,0,0)` when clipping is disabled.
@@ -157,6 +174,18 @@ class PePostProcessPipeline {
       fs::Renderer& renderer,
       fs::Scene& scene,
       fs::Camera& camera,
+      const PeVisualSettings& settings);
+
+  /// Renders a synchronized 4-View Engineering CAD Split (Perspective + Top XY + Front XZ + Side YZ)
+  /// directly onto the Progressive Engine WebGL2 framebuffer via `setViewport` / `setScissor`.
+  void renderQuadCadView(
+      fs::Renderer& renderer,
+      fs::Scene& scene,
+      fs::Camera& persp_camera,
+      double cx,
+      double cy,
+      double cz,
+      double scene_radius,
       const PeVisualSettings& settings);
 
   [[nodiscard]] bool initialized() const noexcept { return initialized_; }

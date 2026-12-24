@@ -8,8 +8,17 @@
 #include <cstdint>
 #include <memory>
 #include <string_view>
+#include <thread>
 
 #include "io/vtk_exporter.h"
+#include "physics/lab_curve_fitting_studio_solver.h"
+#include "physics/megastructures_geomech_3d_solver.h"
+#include "physics/naval_aerospace_extreme_3d_solver.h"
+#include "physics/quantum_tdse_fdtd_battery_3d_solver.h"
+#include "physics/sparse_fem_modal_3d_solver.h"
+#include "physics/structural_codecheck_cad_3d_solver.h"
+#include "physics/unified_destruction_sandbox_3d_solver.h"
+#include "physics/vehicle_chassis_fatigue_3d_solver.h"
 #include "materials/constitutive_models.h"
 #include "materials/material_spec.h"
 #include "pe_physics_mat/bodysim_bridge.h"
@@ -1790,5 +1799,136 @@ MS_WASM_EXPORT const char* ms_drivesim_map_fspatch_json() {
   g_last_v5_buf = ed.exportFsPatchJson();
   return g_last_v5_buf.c_str();
 }
+
+// --- Material Simulator 8.0 C++26 WASM Bridges (+16 bridges -> 140 total!) ---
+MS_WASM_EXPORT int ms_wasm_pthreads_enabled() {
+#if defined(__EMSCRIPTEN_PTHREADS__) || !defined(__EMSCRIPTEN__)
+  return 1;
+#else
+  return 0;
+#endif
+}
+MS_WASM_EXPORT int ms_wasm_hardware_concurrency() {
+  const unsigned int hc = std::thread::hardware_concurrency();
+  return static_cast<int>(hc > 0 ? hc : 1U);
+}
+MS_WASM_EXPORT double ms_sparse_fem8_eval(const char* preset, const char* bc, const char* mat, double load_kn, int tet10) {
+  ms::SparseFem3DConfig c{};
+  c.preset = preset ? ms::parseSparseFemPreset(preset) : ms::SparseFemPartPreset::CantileverBeam;
+  c.bc_mode = bc ? ms::parseSparseFemBcMode(bc) : ms::SparseFemBcMode::CantileverFixedFree;
+  if (mat && mat[0]) c.material_name = mat;
+  c.load_kn = load_kn; c.tet10_quadratic = (tet10 != 0);
+  ms::SparseFemModal3DSolver sol(c);
+  g_last_v5_buf = sol.statusJson();
+  return sol.summary().max_disp_mm;
+}
+MS_WASM_EXPORT const char* ms_sparse_fem8_vtu(const char* preset, double load_kn) {
+  ms::SparseFem3DConfig c{};
+  c.preset = preset ? ms::parseSparseFemPreset(preset) : ms::SparseFemPartPreset::CantileverBeam;
+  c.load_kn = load_kn;
+  ms::SparseFemModal3DSolver sol(c);
+  g_last_v5_buf = sol.exportParaViewVtuXml();
+  return g_last_v5_buf.c_str();
+}
+MS_WASM_EXPORT double ms_destruction8_eval(const char* tool, double power) {
+  ms::UnifiedDestructionConfig c{};
+  c.tool = tool ? ms::parseDestructionTool(tool) : ms::DestructionToolKind::BlastChargeC4;
+  c.tool_power = power;
+  ms::UnifiedDestructionSandbox3DSolver sol(c);
+  ms::UnifiedDestructionSummary s{};
+  for (int k = 0; k < 25; ++k) s = sol.step(0.02);
+  g_last_v5_buf = sol.statusJson();
+  return static_cast<double>(s.fractured_glass_shards + s.displaced_masonry_blocks);
+}
+MS_WASM_EXPORT double ms_codecheck8_eval(const char* elem, double span_m, double thick_mm, double load_kpa, double fck_mpa) {
+  ms::StructuralCodeConfig c{};
+  c.element = elem ? ms::parseStructuralCodeElement(elem) : ms::StructuralCodeElement::RcSlabPunching;
+  c.span_or_height_m = span_m; c.thickness_or_depth_mm = thick_mm; c.live_load_kpa = load_kpa; c.concrete_fck_mpa = fck_mpa;
+  ms::StructuralCodeCheckCad3DSolver sol(c);
+  g_last_v5_buf = sol.statusJson();
+  return sol.result().min_safety_factor;
+}
+MS_WASM_EXPORT const char* ms_codecheck8_dossier_html(const char* elem, double span_m, double thick_mm, double load_kpa) {
+  ms::StructuralCodeConfig c{};
+  c.element = elem ? ms::parseStructuralCodeElement(elem) : ms::StructuralCodeElement::RcSlabPunching;
+  c.span_or_height_m = span_m; c.thickness_or_depth_mm = thick_mm; c.live_load_kpa = load_kpa;
+  ms::StructuralCodeCheckCad3DSolver sol(c);
+  g_last_v5_buf = sol.exportEngineeringDossierHtml();
+  return g_last_v5_buf.c_str();
+}
+MS_WASM_EXPORT double ms_vehicle8_eval(const char* proto, const char* alloy, double speed_kmh, double mass_kg) {
+  ms::VehicleChassisConfig c{};
+  c.protocol = proto ? ms::parseVehicleTestProtocol(proto) : ms::VehicleTestProtocol::EuroNcapOdb64;
+  c.alloy = alloy ? ms::parseChassisAlloyKind(alloy) : ms::ChassisAlloyKind::Dp600AhssSteel;
+  c.impact_speed_kmh = speed_kmh; c.vehicle_mass_kg = mass_kg;
+  ms::VehicleChassisFatigue3DSolver sol(c);
+  ms::VehicleChassisSummary s{};
+  for (int k = 0; k < 25; ++k) s = sol.step(0.008);
+  g_last_v5_buf = sol.statusJson();
+  return s.crush_distance_mm;
+}
+MS_WASM_EXPORT double ms_megastruct8_eval(const char* scen, double wind_head, double dim_m, int mit_on) {
+  ms::MegastructureConfig c{};
+  c.scenario = scen ? ms::parseMegastructureScenario(scen) : ms::MegastructureScenario::SkyscraperKarmanTmd;
+  c.wind_or_head_val = wind_head; c.primary_dim_m = dim_m; c.mitigation_enabled = (mit_on != 0);
+  ms::MegastructuresGeomech3DSolver sol(c);
+  ms::MegastructureSummary s{};
+  for (int k = 0; k < 20; ++k) s = sol.step(0.04);
+  g_last_v5_buf = sol.statusJson();
+  return s.safety_factor;
+}
+MS_WASM_EXPORT double ms_navalaero8_eval(const char* scen, double p1, double p2, int adv_mat) {
+  ms::NavalAeroConfig c{};
+  c.scenario = scen ? ms::parseNavalAeroScenario(scen) : ms::NavalAeroScenario::SubmersibleImplosion4000m;
+  c.primary_param = p1; c.wall_or_standoff = p2; c.advanced_material = (adv_mat != 0);
+  ms::NavalAerospaceExtreme3DSolver sol(c);
+  ms::NavalAeroSummary s{};
+  for (int k = 0; k < 20; ++k) s = sol.step(0.02);
+  g_last_v5_buf = sol.statusJson();
+  return s.safety_factor;
+}
+MS_WASM_EXPORT double ms_quantum_tdse8_eval(const char* mode, double p1, double p2, int shield_on) {
+  ms::QuantumEmBatteryConfig c{};
+  c.mode = mode ? ms::parseQuantumEmBatteryMode(mode) : ms::QuantumEmBatteryMode::TdseQuantumTunneling;
+  c.primary_param = p1; c.secondary_param = p2; c.shield_or_barrier = (shield_on != 0);
+  ms::QuantumTdseFdtdBattery3DSolver sol(c);
+  ms::QuantumEmBatterySummary s{};
+  for (int k = 0; k < 25; ++k) s = sol.step(0.02);
+  g_last_v5_buf = sol.statusJson();
+  if (c.mode == ms::QuantumEmBatteryMode::LiIon18650RunawayCascade) return s.battery_peak_temp_c;
+  if (c.mode == ms::QuantumEmBatteryMode::MaxwellFdtdStealthRcs) return s.stealth_rcs_dbsm;
+  return s.tdse_norm_l2;
+}
+MS_WASM_EXPORT double ms_labfit8_eval(const char* model, double noise_pct) {
+  ms::LabCurveFittingConfig c{};
+  c.model = model ? ms::parseFittingModel(model) : ms::FittingConstitutiveModel::JohnsonCookPlastic;
+  c.noise_pct = noise_pct;
+  ms::LabCurveFittingStudioSolver sol(c);
+  g_last_v5_buf = sol.statusJson();
+  return sol.result().r_squared;
+}
+MS_WASM_EXPORT double ms_labfit8_csv(const char* model, const char* csv_text) {
+  ms::LabCurveFittingConfig c{};
+  c.model = model ? ms::parseFittingModel(model) : ms::FittingConstitutiveModel::JohnsonCookPlastic;
+  ms::LabCurveFittingStudioSolver sol(c);
+  if (csv_text && csv_text[0]) (void)sol.loadExperimentalCsv(csv_text);
+  g_last_v5_buf = sol.statusJson();
+  return sol.result().r_squared;
+}
+MS_WASM_EXPORT const char* ms_labfit8_export_lsdyna(const char* model) {
+  ms::LabCurveFittingConfig c{};
+  c.model = model ? ms::parseFittingModel(model) : ms::FittingConstitutiveModel::JohnsonCookPlastic;
+  ms::LabCurveFittingStudioSolver sol(c);
+  g_last_v5_buf = sol.exportLsDynaCard();
+  return g_last_v5_buf.c_str();
+}
+MS_WASM_EXPORT const char* ms_labfit8_export_abaqus(const char* model) {
+  ms::LabCurveFittingConfig c{};
+  c.model = model ? ms::parseFittingModel(model) : ms::FittingConstitutiveModel::JohnsonCookPlastic;
+  ms::LabCurveFittingStudioSolver sol(c);
+  g_last_v5_buf = sol.exportAbaqusCard();
+  return g_last_v5_buf.c_str();
+}
+MS_WASM_EXPORT const char* ms_last_v8_json() { return g_last_v5_buf.c_str(); }
 
 }  // extern "C"

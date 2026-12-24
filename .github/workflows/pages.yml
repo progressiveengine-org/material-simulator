@@ -131,6 +131,14 @@ jobs:
             src/physics/em_laser_quantum_3d_solver.cpp \
             src/physics/adaptive_exact_compare_solver.cpp \
             src/physics/drivesim_map_editor_bridge.cpp \
+            src/physics/sparse_fem_modal_3d_solver.cpp \
+            src/physics/unified_destruction_sandbox_3d_solver.cpp \
+            src/physics/structural_codecheck_cad_3d_solver.cpp \
+            src/physics/vehicle_chassis_fatigue_3d_solver.cpp \
+            src/physics/megastructures_geomech_3d_solver.cpp \
+            src/physics/naval_aerospace_extreme_3d_solver.cpp \
+            src/physics/quantum_tdse_fdtd_battery_3d_solver.cpp \
+            src/physics/lab_curve_fitting_studio_solver.cpp \
             src/physics/vv_benchmark_suite.cpp \
             src/render/marching_cubes_3d.cpp \
             src/wasm/ms_wasm_api.cpp \
@@ -140,6 +148,26 @@ jobs:
             -sEXPORTED_FUNCTIONS='["_malloc","_free"]' \
             -sEXPORTED_RUNTIME_METHODS='["ccall","cwrap","HEAPU8","HEAPF32"]' \
             -o site/wasm/ms_physics.js
+          em++ -O2 -msimd128 -pthread -std=c++23 -Wall -Wextra -Wno-unused-parameter \
+            -DMS_HAS_PROGRESSIVE_ENGINE=0 \
+            -Isrc -Iinclude \
+            src/io/vtk_exporter.cpp \
+            src/materials/material_catalog.cpp \
+            src/materials/constitutive_models.cpp \
+            src/materials/material_registry.cpp \
+            src/physics/*.cpp \
+            src/render/marching_cubes_3d.cpp \
+            src/wasm/ms_wasm_api.cpp \
+            -sMODULARIZE=1 \
+            -sEXPORT_NAME=createMaterialSimWasmMt \
+            -sALLOW_MEMORY_GROWTH=1 \
+            -sMAXIMUM_MEMORY=2147483648 \
+            -sPTHREAD_POOL_SIZE=4 \
+            -sPTHREAD_POOL_SIZE_STRICT=0 \
+            -sENVIRONMENT=web,worker \
+            -sEXPORTED_FUNCTIONS='["_malloc","_free"]' \
+            -sEXPORTED_RUNTIME_METHODS='["ccall","cwrap","HEAPU8","HEAPF32"]' \
+            -o site/wasm/ms_physics_mt.js
           emcmake cmake -B build-pe-wasm -G Ninja -DMS_WASM_PE_3D=ON -DMS_TESTS=OFF
           cmake --build build-pe-wasm -j4
           cp build-pe-wasm/pe_3d_viewport.js build-pe-wasm/pe_3d_viewport.wasm site/wasm/

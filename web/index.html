@@ -4,10 +4,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Material Simulator 7.0 — Progressive Engine Multiphysics Lab</title>
+  <title>Material Simulator 8.0 — Progressive Engine Multiphysics Lab</title>
   <meta name="theme-color" content="#1f6feb" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=20" />
+  <link rel="stylesheet" href="styles.css?v=25" />
 </head>
 <body>
   <header class="topbar">
@@ -33,13 +33,13 @@
 
   <div class="lab-nav-bar">
     <div id="cat-pills" class="pill-group" role="group" aria-label="Lab category filter">
-      <button type="button" class="pill active" data-cat-filter="all" data-i18n="cat.all">All 38 Labs</button>
+      <button type="button" class="pill active" data-cat-filter="all" data-i18n="cat.all">All 42 Labs</button>
       <button type="button" class="pill" data-cat-filter="structures" data-i18n="cat.structures">Structures &amp; Civil</button>
       <button type="button" class="pill" data-cat-filter="ballistics" data-i18n="cat.ballistics">Ballistics &amp; Fracture</button>
       <button type="button" class="pill" data-cat-filter="automotive" data-i18n="cat.automotive">Auto, CNC &amp; CAD</button>
       <button type="button" class="pill" data-cat-filter="quantum" data-i18n="cat.quantum">EM, Plasma &amp; Quantum</button>
     </div>
-    <input id="inp-lab-search" type="search" placeholder="Search 38 physics labs (CAD STL Drop, 500t Press Glass, Izba &amp; Piles, Tank X-Ray, Frost Asphalt, Kevlar/Rope, Motor/Laser/YBCO, DriveSim Map, 100 V&amp;V...)" aria-label="Search physics labs" />
+    <input id="inp-lab-search" type="search" placeholder="Search 42 physics labs (Sparse 3D FEM/GLB, 2-Way Destruction, Eurocode CAD, Euro-NCAP, Skyscraper TMD, Sub Implosion, Quantum TDSE, Lab CSV Fit, 150 V&amp;V...)" aria-label="Search physics labs" />
   </div>
   <div id="showcase-quickbar" class="showcase-quickbar" aria-label="One-click interactive demo presets">
     <button type="button" class="quick-pill" data-quick="bridge_pier" data-i18n="ui.quick_bridge_pier">Demolish Bridge Pier</button>
@@ -49,6 +49,9 @@
     <button type="button" class="quick-pill" data-quick="ybco_lev" data-i18n="ui.quick_ybco_lev">YBCO Meissner Levitation</button>
     <button type="button" class="quick-pill" data-quick="drivesim_map" data-i18n="ui.quick_drivesim_map">DriveSim Map Destruction</button>
     <button type="button" class="quick-pill" data-quick="cad_drop" data-i18n="ui.quick_cad_drop">Drop Your Own STL/OBJ</button>
+    <button type="button" class="quick-pill" data-quick="destruct_arena8" data-i18n="ui.quick_destruct8">Everything Breaks Everything</button>
+    <button type="button" class="quick-pill" data-quick="sub_implode8" data-i18n="ui.quick_sub8">4000m Sub Implosion</button>
+    <button type="button" class="quick-pill" data-quick="tdse_quantum8" data-i18n="ui.quick_tdse8">Quantum TDSE + Li-Ion</button>
   </div>
 
   <nav class="tabs" role="tablist">
@@ -90,6 +93,10 @@
     <button class="tab" data-tab="tank_xray_asphalt_7" data-cat="ballistics" data-i18n="showcase.tank_xray_asphalt_7">Full 3D Tank X-Ray Ballistics &amp; 240t Frost Asphalt</button>
     <button class="tab" data-tab="soft_em_quantum_7" data-cat="quantum" data-i18n="showcase.soft_em_quantum_7">XPBD Kevlar/Rope/Paper &amp; Motor/Laser/MOSFET/YBCO</button>
     <button class="tab" data-tab="exact_drivesim_map_7" data-cat="structures" data-i18n="showcase.exact_drivesim_map_7">Realtime-vs-Exact h-FEM &amp; DriveSim fspatch Map Editor</button>
+    <button class="tab" data-tab="sparse_fem_destruct_8" data-cat="structures" data-i18n="showcase.sparse_fem_destruct_8">3D Sparse CSR FEM (STL/GLB + Modal) &amp; 2-Way Destruction</button>
+    <button class="tab" data-tab="codecheck_vehicle_8" data-cat="automotive" data-i18n="showcase.codecheck_vehicle_8">Eurocode/SP CAD Dossier &amp; Full-Vehicle NCAP/Fatigue</button>
+    <button class="tab" data-tab="megastruct_aero_8" data-cat="structures" data-i18n="showcase.megastruct_aero_8">Megastructures (TMD/Dam/TBM) &amp; Sub/UNDEX/Rocket/Bird</button>
+    <button class="tab" data-tab="quantum_tdse_fit_8" data-cat="quantum" data-i18n="showcase.quantum_tdse_fit_8">Quantum TDSE FFT, Stealth RCS / Li-Ion &amp; Lab CSV Fit</button>
   </nav>
 
   <main class="workspace">
@@ -147,7 +154,13 @@
           <option value="9">Volumetric Incandescent Fracture (600-2500K)</option>
           <option value="10">Tactical Armor &amp; Structure X-Ray Lethality</option>
           <option value="11">Realtime-vs-Exact Convergence Error Map</option>
+          <option value="12">PBR 4.0 Multi-Channel (Albedo/Normal/Rough/AO)</option>
+          <option value="13">Virtual Sensor Strain &amp; Thermal Probe Grid</option>
         </select>
+        <label class="field-inline">
+          <input id="inp-pe-quad" type="checkbox" />
+          <span data-i18n="ui.cad_quad_view">4-View CAD</span>
+        </label>
         <span id="pe3d-stats" class="engine-badge">PE0.2 GI+PCF</span>
       </div>
       <div id="pe3d-cad-bar" class="render-bar cad-bar hidden">
@@ -165,6 +178,13 @@
           <input id="inp-clip-invert" type="checkbox" />
           <span data-i18n="ui.cad_clip_flip">Flip</span>
         </label>
+        <select id="inp-pe-probe" aria-label="Interactive 3D virtual probe">
+          <option value="0">3D Probe: Off</option>
+          <option value="1">Probe: Strain Gauge (uE)</option>
+          <option value="2">Probe: Thermocouple (C)</option>
+          <option value="3">Probe: 3D Laser Ruler (mm)</option>
+        </select>
+        <button id="btn-pe-probe-clear" type="button" data-i18n="ui.probe_clear">Clear Probes</button>
         <button id="btn-pe-snapshot" type="button" data-i18n="ui.cad_snapshot">PNG Snapshot</button>
         <button id="btn-pe-vtk" type="button" data-i18n="ui.cad_vtk">Export 3D VTK</button>
       </div>
@@ -204,6 +224,10 @@
           <option value="gpu_pbf_sph_3d_100k">GPU 7.0: 100k-Particle 3D PBF-SPH Dam-Break &amp; Pier</option>
           <option value="gpu_glass_shatter_3d_50k">GPU 7.0: 50k-Shard 3D Prince Rupert Glass Shatter</option>
           <option value="gpu_laser_melt_3d">GPU 7.0: 3D Fiber Laser Keyhole Melt Pool &amp; Sparks</option>
+          <option value="gpu_mls_mpm_svd_3d">GPU 8.0: 3D MLS-MPM Continuum (F-Matrix + SVD Plasticity)</option>
+          <option value="gpu_marching_cubes_iso_3d">GPU 8.0: Marching Cubes / Smooth Isosurface Liquid &amp; Lava</option>
+          <option value="gpu_sand_snow_lava_3d">GPU 8.0: Drucker-Prager Granular Sand, Snow &amp; Cooling Lava</option>
+          <option value="gpu_destruction_coupled_3d">GPU 8.0: 250k 2-Way Coupled Glass + SPH Water + Blast Arena</option>
         </select>
         <select id="inp-wg-density" aria-label="WebGPU particle count">
           <option value="50000">50,000 pts</option>
@@ -1747,6 +1771,176 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <!-- Tab #39: 8.0 Tracks 1 & 2 — True 3D Sparse CSR FEM (STL/GLB + Modal) & Unified 2-Way Destruction -->
+      <div id="panel-m39" class="control-group hidden">
+        <label class="field">
+          <span data-i18n="ui.m39_mode">8.0 Core Physics Studio</span>
+          <select id="inp-m39-mode">
+            <option value="sparse_fem8">True 3D Sparse CSR PCG FEM (Tet4/Tet10 + Modal + VTU)</option>
+            <option value="destruction8">Unified 2-Way 3D Destruction Arena (Everything Breaks Everything)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m39_preset">CAD Part / Arena Tool</span>
+          <select id="inp-m39-preset">
+            <option value="beam">Sparse FEM: Cantilever Beam (AISI 4340)</option>
+            <option value="clevis">Sparse FEM: Notched Clevis Lug</option>
+            <option value="shaft">Sparse FEM: Stepped Gear Shaft</option>
+            <option value="bridge_deck">Sparse FEM: Bridge Deck Segment</option>
+            <option value="blast">Arena Tool: C4 Blast Wave (Glass + Brick + Water)</option>
+            <option value="cannon">Arena Tool: 120mm APFSDS Cannon</option>
+            <option value="press">Arena Tool: 500t Hydraulic Press Ram</option>
+            <option value="tsunami">Arena Tool: 3D SPH Tsunami Dam Release</option>
+            <option value="wrecking_ball">Arena Tool: Steel Wrecking Ball</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m39_bc">Boundary Condition</span>
+          <select id="inp-m39-bc">
+            <option value="cantilever">Fixed-Free Cantilever</option>
+            <option value="simply_supported">Simply Supported</option>
+            <option value="clamped">Clamped-Clamped</option>
+            <option value="torque">Torque Twist</option>
+            <option value="pressure">Top Pressure Face</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m39_load">Load (kN) / Arena Power</span>: <strong id="val-m39-load">25</strong></span>
+          <input id="inp-m39-load" type="range" min="1" max="120" step="1" value="25" />
+        </label>
+        <label class="field-inline">
+          <input id="inp-m39-tet10" type="checkbox" />
+          <span data-i18n="ui.m39_tet10">Quadratic Tet10 Enrichment</span>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m39_glb">Drop Binary .stl or glTF .glb (e.g. renault-ft.glb)</span>
+          <input id="inp-m39-glb-file" type="file" accept=".glb,.stl" />
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m39-spawn-glass" type="button" data-i18n="ui.m39_spawn_glass">+ Glass</button>
+          <button id="btn-m39-spawn-steel" type="button" data-i18n="ui.m39_spawn_steel">+ Steel Beam</button>
+          <button id="btn-m39-vtu" type="button" class="primary" data-i18n="ui.m39_vtu">Export ParaView .vtu</button>
+        </div>
+      </div>
+
+      <!-- Tab #40: 8.0 Tracks 5 & 6 — Eurocode/SP Structural CAD Dossier & Full-Vehicle NCAP/Fatigue -->
+      <div id="panel-m40" class="control-group hidden">
+        <label class="field">
+          <span data-i18n="ui.m40_mode">Engineering Suite</span>
+          <select id="inp-m40-mode">
+            <option value="codecheck8">Eurocode 2/3/5/7 &amp; SP Structural CAD Code-Check</option>
+            <option value="vehicle8">Full-Vehicle 3D Chassis, Suspension Fatigue &amp; Euro-NCAP</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m40_preset">Structural Element / Vehicle Protocol</span>
+          <select id="inp-m40-preset">
+            <option value="rc_slab">EC2/SP63: RC Slab &amp; Punching Shear</option>
+            <option value="rc_beam">EC2/SP63: RC Beam &amp; Stirrups</option>
+            <option value="pile_cap">EC7/SP24: 4-Pile Deep Foundation Cap</option>
+            <option value="steel_truss">EC3/SP16: Steel Column Buckling Curve b</option>
+            <option value="timber_glulam">EC5/SP64: Glulam Frame + 60m Fire Char</option>
+            <option value="retaining_wall">EC7: Cantilever Retaining Wall</option>
+            <option value="odb64">Vehicle: Euro-NCAP 64 km/h 40% ODB Crash</option>
+            <option value="side_pole">Vehicle: Euro-NCAP 32 km/h Side Pole</option>
+            <option value="fatigue">Vehicle: 100k km Belgian Pave S-N Fatigue</option>
+            <option value="curb">Vehicle: 45 km/h Curb Wishbone Buckling</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m40_p1">Span (m) / Impact Speed (km/h)</span>: <strong id="val-m40-p1">6</strong></span>
+          <input id="inp-m40-p1" type="range" min="2" max="120" step="1" value="6" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m40_p2">Thickness (mm) / Mass (kg / 10)</span>: <strong id="val-m40-p2">220</strong></span>
+          <input id="inp-m40-p2" type="range" min="100" max="600" step="10" value="220" />
+        </label>
+        <label class="field-inline">
+          <input id="inp-m40-cage" type="checkbox" checked />
+          <span data-i18n="ui.m40_cage">FIA Roll Cage / C30 Concrete</span>
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m40-dossier" type="button" class="primary" data-i18n="ui.m40_dossier">Export Code-Check Dossier (.html/PDF)</button>
+        </div>
+      </div>
+
+      <!-- Tab #41: 8.0 Tracks 7 & 8 — Megastructures & Deep-Sea/Naval/Aerospace Extreme Multiphysics -->
+      <div id="panel-m41" class="control-group hidden">
+        <label class="field">
+          <span data-i18n="ui.m41_mode">Extreme Multiphysics Studio</span>
+          <select id="inp-m41-mode">
+            <option value="megastruct8">Civil Megastructures: Skyscraper TMD, Arch Dam, TBM, Tacoma</option>
+            <option value="navalaero8">Deep-Sea Implosion, Naval UNDEX, Rocket Nozzle &amp; Bird-Strike</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m41_preset">Scenario</span>
+          <select id="inp-m41-preset">
+            <option value="skyscraper">Mega: 450m Skyscraper Karman Vortex + 800t TMD</option>
+            <option value="arch_dam">Mega: 220m Arch Dam Seepage &amp; Terzaghi Piping</option>
+            <option value="tbm">Mega: TBM Peck Subsidence &amp; Deep Rockburst</option>
+            <option value="tacoma">Mega: Suspension Bridge Tacoma Flutter</option>
+            <option value="submersible">Extreme: 4000m Deep-Sea Submersible Implosion</option>
+            <option value="undex">Extreme: Ship Hull UNDEX Mine Bubble-Jet Whipping</option>
+            <option value="rocket">Extreme: Rocket Nozzle Regen Cooling &amp; Mach Diamonds</option>
+            <option value="bird_strike">Extreme: Turbofan CFRP Blade Bird-Strike</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m41_p1">Wind (m/s) / Depth (m) / TNT (kg) / Chamber (bar)</span>: <strong id="val-m41-p1">42</strong></span>
+          <input id="inp-m41-p1" type="range" min="10" max="6000" step="10" value="42" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m41_p2">Height/Span (m) / Hull Wall (mm)</span>: <strong id="val-m41-p2">450</strong></span>
+          <input id="inp-m41-p2" type="range" min="20" max="600" step="5" value="450" />
+        </label>
+        <label class="field-inline">
+          <input id="inp-m41-mit" type="checkbox" checked />
+          <span data-i18n="ui.m41_mit">TMD / Grout Wall / Deck Fairing / Ti-6Al-4V Grade 5 Hull</span>
+        </label>
+      </div>
+
+      <!-- Tab #42: 8.0 Tracks 9 & 11 — Quantum TDSE FFT, Stealth RCS / Li-Ion Pack & Lab CSV Curve Fitting -->
+      <div id="panel-m42" class="control-group hidden">
+        <label class="field">
+          <span data-i18n="ui.m42_mode">Quantum &amp; Lab Calibration Studio</span>
+          <select id="inp-m42-mode">
+            <option value="quantum_tdse8">Quantum Split-Step TDSE, Stealth FDTD RCS &amp; Li-Ion 18650 Pack</option>
+            <option value="labfit8">Lab CSV Experimental Importer &amp; Levenberg-Marquardt Fitting</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m42_preset">Mode / Constitutive Model</span>
+          <select id="inp-m42-preset">
+            <option value="tdse">Quantum: Split-Step FFT TDSE Barrier Tunneling</option>
+            <option value="double_slit">Quantum: Double-Slit Young Interference Fringes</option>
+            <option value="fdtd_rcs">EM FDTD: Stealth Faceted Hull RCS &amp; 8-El Array</option>
+            <option value="li_ion">Battery: 4x4 Li-Ion 18650 Nail Thermal Runaway</option>
+            <option value="johnson_cook">LM Fit: Johnson-Cook Plasticity (A, B, n)</option>
+            <option value="ogden">LM Fit: Ogden Hyperelastic Elastomer</option>
+            <option value="hgo">LM Fit: Holzapfel-Gasser-Ogden Bio Tissue</option>
+            <option value="prony">LM Fit: Prony Viscoelastic DMA Series</option>
+            <option value="jh2">LM Fit: Johnson-Holmquist JH-2 Ceramic</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m42_p1">Barrier V0 (eV) / Freq (GHz) / Lab Noise (%)</span>: <strong id="val-m42-p1">2.5</strong></span>
+          <input id="inp-m42-p1" type="range" min="0" max="15" step="0.5" value="2.5" />
+        </label>
+        <label class="field-inline">
+          <input id="inp-m42-shield" type="checkbox" checked />
+          <span data-i18n="ui.m42_shield">Stealth RAM / Silica Aerogel 18650 Barrier</span>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m42_csv">Upload Lab Test .csv (strain, stress_mpa)</span>
+          <input id="inp-m42-csv-file" type="file" accept=".csv,.txt" />
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m42-lsdyna" type="button" data-i18n="ui.m42_lsdyna">Export LS-DYNA .k</button>
+          <button id="btn-m42-abaqus" type="button" data-i18n="ui.m42_abaqus">Export Abaqus .inp</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -1788,7 +1982,7 @@ G01 X-110 Y20 Z-24</textarea>
 
     <div class="tool-card">
       <div class="tool-header">
-        <h2><span data-i18n="ui.mat_db_title">Verified Literature Materials Database</span> <span id="mat-count-badge" class="engine-badge">250,000+ records</span></h2>
+        <h2><span data-i18n="ui.mat_db_title">Verified Literature Materials Database</span> <span id="mat-count-badge" class="engine-badge">500,000+ records</span></h2>
         <button id="btn-export-mat-csv" data-i18n="ui.export_filtered_csv">Export Filtered CSV</button>
       </div>
       <div class="mat-filters">
@@ -1831,7 +2025,7 @@ G01 X-110 Y20 Z-24</textarea>
 
     <div class="tool-card">
       <div class="tool-header">
-        <h2><span data-i18n="ui.vv_card_title">Built-In Experimental Verification &amp; Validation (V&amp;V 5.0) Suite</span> <span id="vv-summary-badge" class="engine-badge">100 Published Benchmarks</span></h2>
+        <h2><span data-i18n="ui.vv_card_title">Built-In Experimental Verification &amp; Validation (V&amp;V 6.0) Suite</span> <span id="vv-summary-badge" class="engine-badge">150 Published Benchmarks</span></h2>
       </div>
       <div class="table-scroll">
         <table class="data-table">
@@ -1851,8 +2045,8 @@ G01 X-110 Y20 Z-24</textarea>
     </div>
   </section>
 
-  <script src="webgpu_mpm_compute.js?v=23"></script>
-  <script src="physics_audio.js?v=23"></script>
-  <script src="app.js?v=23"></script>
+  <script src="webgpu_mpm_compute.js?v=25"></script>
+  <script src="physics_audio.js?v=25"></script>
+  <script src="app.js?v=25"></script>
 </body>
 </html>
