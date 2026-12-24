@@ -464,18 +464,19 @@
 
     const tx = -(rx * ex + ry * ey + rz * ez);
     const ty = -(ux * ex + uy * ey + uz * ez);
-    const tz = fx * ex + fy * ey + fz * ez;
+    const tf = -(fx * ex + fy * ey + fz * ez);
 
     const p00 = f / Math.max(0.2, aspect);
     const p11 = f;
-    const p22 = far * nf;
-    const p32 = (far * near) * nf;
+    const a = far / (far - near);
+    const b = -(far * near) / (far - near);
 
+    // Column-major viewProj = P * V (WebGPU right-handed clip space: z_ndc in [0, 1], w_clip = +dot(f, p - e) > 0)
     const vp = new Float32Array([
-      p00 * rx, p11 * ux, p22 * (-fx), -fx,
-      p00 * ry, p11 * uy, p22 * (-fy), -fy,
-      p00 * rz, p11 * uz, p22 * (-fz), -fz,
-      p00 * tx, p11 * ty, p22 * tz + p32, tz,
+      p00 * rx, p11 * ux, a * fx, fx,
+      p00 * ry, p11 * uy, a * fy, fy,
+      p00 * rz, p11 * uz, a * fz, fz,
+      p00 * tx, p11 * ty, a * tf + b, tf,
     ]);
     return { vp, right: [rx, ry, rz, 0], up: [ux, uy, uz, 0] };
   }
@@ -698,16 +699,31 @@
         if (!adapter) return false;
         if (!this.device) {
           this.device = await adapter.requestDevice();
+          this.device.addEventListener("uncapturederror", (ev) => {
+            if (typeof console !== "undefined" && console.error) {
+              console.error("WebGPU uncaptured error:", ev.error && ev.error.message ? ev.error.message : ev.error);
+            }
+          });
         }
         this.adapterName = (adapter.info && (adapter.info.description || adapter.info.architecture))
           ? `WebGPU (${adapter.info.description || adapter.info.architecture})`
           : "WebGPU WGSL Compute";
 
+        // Explicit shared BindGroupLayout so clear_grid, p2g_scatter, and g2p_advect share one BindGroup cleanly!
+        const computeBgl = this.device.createBindGroupLayout({
+          entries: [
+            { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: "uniform" } },
+            { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: "storage" } },
+            { binding: 2, visibility: GPUShaderStage.COMPUTE, buffer: { type: "storage" } },
+          ],
+        });
+        const computeLayout = this.device.createPipelineLayout({ bindGroupLayouts: [computeBgl] });
+
         const module = this.device.createShaderModule({ code: WGSL_MULTIPHYSICS_COMPUTE });
         this.pipelines = {
-          clear: this.device.createComputePipeline({ layout: "auto", compute: { module, entryPoint: "clear_grid" } }),
-          p2g: this.device.createComputePipeline({ layout: "auto", compute: { module, entryPoint: "p2g_scatter" } }),
-          g2p: this.device.createComputePipeline({ layout: "auto", compute: { module, entryPoint: "g2p_advect" } }),
+          clear: this.device.createComputePipeline({ layout: computeLayout, compute: { module, entryPoint: "clear_grid" } }),
+          p2g: this.device.createComputePipeline({ layout: computeLayout, compute: { module, entryPoint: "p2g_scatter" } }),
+          g2p: this.device.createComputePipeline({ layout: computeLayout, compute: { module, entryPoint: "g2p_advect" } }),
         };
 
         if (this.buffers) {
@@ -736,7 +752,7 @@
         this.buffers = { paramBuf, particleBuf, gridBuf };
         this.writeSimUniforms();
         this.bindGroup = this.device.createBindGroup({
-          layout: this.pipelines.p2g.getBindGroupLayout(0),
+          layout: computeBgl,
           entries: [
             { binding: 0, resource: { buffer: paramBuf } },
             { binding: 1, resource: { buffer: particleBuf } },
