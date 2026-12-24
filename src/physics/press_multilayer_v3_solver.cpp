@@ -104,7 +104,7 @@ PressV3Summary PressMultilayerV3Solver::step(double dt_s) {
   double force_t = 0.0;
   bool layer_broken[4] = {false, false, false, false};
 
-  const double stack_stress = clampV((22.0 + 420.0 * eps_global * eps_global * 2.4) * punch_conc, 5.0, 1250.0);
+  const double stack_stress = clampV((28.0 + 2800.0 * eps_global * eps_global * 2.4) * punch_conc, 5.0, 1250.0);
   force_t = (stack_stress * 1.0e6 * 0.012) / 9806.65;
   const bool stalled = (force_t >= max_t);
   const double clamped_t = std::min(force_t, max_t);

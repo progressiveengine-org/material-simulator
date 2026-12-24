@@ -5889,8 +5889,10 @@ GenericNodeBlockPeScene buildCnc5AxisGCodePEScene(const Cnc5AxisGCodeSolver& sim
   auto pgeo = fs::make<fs::BufferGeometry>();
   fs::MaterialParams pmp{};
   pmp.vertexColors = true;
-  pmp.size = 6.5;
-  out.cloud = fs::make<fs::Points>(pgeo, fs::pointsMaterial(pmp));
+  auto pmat = fs::pointsMaterial(pmp);
+  pmat->size = 6.5;
+  pmat->sizeAttenuation = false;
+  out.cloud = fs::make<fs::Points>(pgeo, pmat);
   out.scene->add(out.cloud);
 
   syncCnc5AxisGCodePEScene(out, sim);
@@ -6114,8 +6116,10 @@ GenericNodeBlockPeScene buildBallisticsV4PEScene(const BallisticsCompositeV4Solv
   auto pgeo = fs::make<fs::BufferGeometry>();
   fs::MaterialParams fmp{};
   fmp.vertexColors = true;
-  fmp.size = 7.0;
-  out.cloud = fs::make<fs::Points>(pgeo, fs::pointsMaterial(fmp));
+  auto fmat = fs::pointsMaterial(fmp);
+  fmat->size = 7.0;
+  fmat->sizeAttenuation = false;
+  out.cloud = fs::make<fs::Points>(pgeo, fmat);
   out.scene->add(out.cloud);
 
   syncBallisticsV4PEScene(out, sim);
