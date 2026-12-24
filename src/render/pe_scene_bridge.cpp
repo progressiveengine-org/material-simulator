@@ -9156,8 +9156,8 @@ void syncDriveSimTransitStopPEScene(DriveSimTransitStopPeScene& pe_scene, const 
                           : (cfg.vehicle == StopVehiclePreset::ActrosTruck18000kg ? 3.30
                           : (cfg.vehicle == StopVehiclePreset::VwT4Van2400kg ? 2.39 : 2.28));
       if (sum.bumper_detached) {
-        pe_scene.vehicle_bumper_mesh->position.set(sum.hood_impact_lat_m * 0.45, 0.22, car_hl - 0.18 + sum.hood_crush_01 * 0.35);
-        pe_scene.vehicle_bumper_mesh->rotation.set(0.28, -0.35 * sum.hood_crush_01, 0.18);
+        pe_scene.vehicle_bumper_mesh->position.set(sum.hood_impact_lat_m * 0.25, 0.20, car_hl + 0.07);
+        pe_scene.vehicle_bumper_mesh->rotation.set(0.22, -0.22 * sum.hood_crush_01, 0.14);
       } else {
         pe_scene.vehicle_bumper_mesh->position.set(0.0, 0.36, car_hl - 0.02);
         pe_scene.vehicle_bumper_mesh->rotation.set(0.0, 0.0, 0.0);

@@ -2672,7 +2672,7 @@ struct Pe3DViewportApp {
             ms::syncDriveSimTransitStopPEScene(stop9_pe, *stop9_sim);
           }
           sc = stop9_pe.scene.get(); cam = stop9_pe.camera.get();
-          tx = 0.10; ty = 1.12; tz = 0.0; dist = 5.75;
+          tx = 0.10; ty = 1.22; tz = 0.0; dist = 6.35;
         }
         break;
       case 89:  // Realistic Multi-Type Polygonal Glass Fracture & Interactive Click-to-Shatter

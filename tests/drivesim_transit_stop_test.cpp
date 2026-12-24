@@ -70,6 +70,52 @@ int main() {
     assert(s95.sheared_columns >= 2);
   }
 
+  // 2b. Zero-Penetration Solid-Body Car Hull Audit (columns, bent roof, lower rails, warped roof glass, 384 ESG shards, 6-DOF debris!)
+  {
+    ms::DriveSimTransitStopConfig c{};
+    c.variant = ms::TransitStopVariant::StandardBusShelter38m;
+    c.angle_mode = ms::StopImpactAngleMode::ObliqueCorner35Deg;
+    c.vehicle = ms::StopVehiclePreset::Passat3bg1500kg;
+    c.impact_speed_kmh = 58.0;
+    ms::DriveSimTransitStop3DSolver sol(c);
+    int total_penetrations = 0;
+    auto checkMesh = [&](const std::vector<float>& pos, const std::vector<std::uint32_t>& idx, double shrink) {
+      for (std::size_t v = 0; v + 2 < pos.size(); v += 3) {
+        if (sol.isPointInsideCarHull(pos[v], pos[v + 1], pos[v + 2], shrink)) ++total_penetrations;
+      }
+      for (std::size_t t = 0; t + 2 < idx.size(); t += 3) {
+        const std::size_t a = idx[t] * 3u, b = idx[t + 1] * 3u, d = idx[t + 2] * 3u;
+        if (a + 2 < pos.size() && b + 2 < pos.size() && d + 2 < pos.size()) {
+          const double cx = (pos[a] + pos[b] + pos[d]) / 3.0;
+          const double cy = (pos[a + 1] + pos[b + 1] + pos[d + 1]) / 3.0;
+          const double cz = (pos[a + 2] + pos[b + 2] + pos[d + 2]) / 3.0;
+          if (sol.isPointInsideCarHull(cx, cy, cz, shrink + 0.02)) ++total_penetrations;
+        }
+      }
+    };
+    for (int k = 1; k <= 64; ++k) {
+      (void)sol.step(0.025);
+      if (k == 16 || k == 32 || k == 48 || k == 64) {
+        for (std::size_t ci = 0; ci < sol.columns().size(); ++ci) {
+          const auto cm = sol.buildDeformedColumnMesh(ci, 18, 12);
+          checkMesh(cm.positions, cm.indices, 0.02);
+        }
+        const auto rfm = sol.buildDeformedRoofFrameMesh();
+        checkMesh(rfm.positions, rfm.indices, 0.02);
+        const auto rgm = sol.buildDeformedRoofGlassMesh();
+        checkMesh(rgm.positions, rgm.indices, 0.02);
+        const auto ogm = sol.buildOpticalStopGlassMesh();
+        checkMesh(ogm.positions, ogm.indices, 0.03);
+        for (const auto& d : sol.debris()) {
+          if (!d.active || d.is_glass_shard) continue;
+          if (sol.isPointInsideCarHull(d.x, d.y, d.z, 0.02)) ++total_penetrations;
+        }
+      }
+    }
+    std::printf("[STOP-2b] Zero-Penetration Solid-Body Car Hull Audit: penetrations=%d (MUST BE 0!)\n", total_penetrations);
+    assert(total_penetrations == 0);
+  }
+
 #if MS_HAS_PROGRESSIVE_ENGINE
   // 3. Progressive Engine Live 3D Scene 88 (89 Total PE 3D Scenes!)
   {

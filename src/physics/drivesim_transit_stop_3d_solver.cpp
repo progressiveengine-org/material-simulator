@@ -333,14 +333,14 @@ void DriveSimTransitStop3DSolver::shatterPaneIntoVoronoiShards(StopGlassPaneStat
     // Staggered collapse: shards near car explode instantly, distant upper shards hang briefly like a real glass curtain!
     sh.arrival_s = time_s_ + std::clamp(dist * 0.045, 0.0, 0.14);
     sh.detached = true;
-    const double spread = 0.35 + 0.65 * stopHash(idx, pane.id, 107);
+    const double spread = 0.28 + 0.42 * stopHash(idx, pane.id, 107);
     const double dx_out = sh.cx - veh_x_;
     const double dz_out = sh.cz - veh_z_;
     const double inv_r = 1.0 / std::max(0.4, std::hypot(dx_out, dz_out));
-    const double blast = 1.6 + 2.8 * std::exp(-dist * 0.6);
-    sh.vx = imp_vx * (0.42 * spread) + dx_out * inv_r * blast + (stopHash(idx, pane.id, 113) - 0.5) * 2.2;
-    sh.vy = 0.4 + 2.6 * stopHash(idx, pane.id, 137) + 0.35 * (sh.cy - 0.8);
-    sh.vz = imp_vz * (0.48 * spread) + dz_out * inv_r * blast + (stopHash(idx, pane.id, 127) - 0.5) * 2.2;
+    const double blast = 1.1 + 1.9 * std::exp(-dist * 0.65);
+    sh.vx = imp_vx * (0.34 * spread) + dx_out * inv_r * blast + (stopHash(idx, pane.id, 113) - 0.5) * 1.8;
+    sh.vy = 0.35 + 2.0 * stopHash(idx, pane.id, 137) + 0.28 * (sh.cy - 0.8);
+    sh.vz = imp_vz * (0.36 * spread) + dz_out * inv_r * blast + (stopHash(idx, pane.id, 127) - 0.5) * 1.8;
     sh.wx = (stopHash(idx, pane.id, 149) - 0.5) * 22.0;
     sh.wy = (stopHash(idx, pane.id, 157) - 0.5) * 22.0;
     sh.wz = (stopHash(idx, pane.id, 163) - 0.5) * 20.0;
@@ -588,22 +588,64 @@ DriveSimTransitStopSummary DriveSimTransitStop3DSolver::step(double dt_s) {
         col.shift_x += dir_x * std::min(4.0, cur_v * 0.35) * dt;
         col.shift_z += dir_z * std::min(4.0, cur_v * 0.35) * dt;
       }
+      // Solid-body car-to-column sweep: if the vehicle body drives over a column's base footprint,
+      // that column CANNOT stay anchored through the engine/cabin — it shears off and is pushed cleanly
+      // outside the car's fender or ahead of the bumper!
+      {
+        double clx = 0.0, cly = 0.0, clz = 0.0;
+        worldToCarLocal(col.base_x + col.shift_x, summary_.kerb_height_m + 0.45, col.base_z + col.shift_z, clx, cly, clz);
+        const double hw_c = veh_half_w_m_ + 0.16;
+        const double hl_c = veh_half_l_m_ + 0.14;
+        if (std::abs(clx) < hw_c && std::abs(clz) < hl_c) {
+          col.sheared_base = true;
+          col.buckled = true;
+          col.kink_deg = std::max(col.kink_deg, 58.0);
+          const double side = (clx >= 0.0) ? 1.0 : -1.0;
+          if (clz > hl_c - 0.55) {
+            clz = hl_c + 0.08;
+          } else {
+            clx = side * (hw_c + 0.08);
+          }
+          double nwx = 0.0, nwy = 0.0, nwz = 0.0;
+          carLocalToWorld(clx, cly, clz, nwx, nwy, nwz);
+          col.shift_x = nwx - col.base_x;
+          col.shift_z = nwz - col.base_z;
+        }
+      }
 
       if (col.label == "zeichen_224_pole" && col.buckled) summary_.sign_224_knocked = true;
       if (col.label == "dfi_board_pole" && col.buckled) summary_.dfi_board_knocked = true;
     } else if (!col.is_round_pole && roof_.collapsed_pancake) {
       // Coupled welded/bolted portal sway drag: the collapsing steel roof pulls ALL remaining shelter columns
       // over into pronounced plastic hinges (no untouched ramrod-straight posts sticking out of a collapsed shelter!)
+      // Ensure columns beside the car lean OUTWARD away from the vehicle rather than slicing into its side doors!
       const double dist_to_veh = std::hypot(col.base_x - veh_x_, col.base_z - veh_z_);
       const double sway_target_deg = std::clamp(72.0 - dist_to_veh * 6.5, 40.0, 72.0);
       if (col.kink_deg < sway_target_deg) {
-        col.lean_dir_x = dir_x;
-        col.lean_dir_z = dir_z;
+        double away_x = col.base_x - veh_x_;
+        double away_z = col.base_z - veh_z_;
+        const double al = std::max(0.25, std::hypot(away_x, away_z));
+        col.lean_dir_x = dir_x * 0.55 + (away_x / al) * 0.65;
+        col.lean_dir_z = dir_z * 0.55 + (away_z / al) * 0.65;
         col.kink_deg = std::min(sway_target_deg, col.kink_deg + 190.0 * dt);
         col.twist_deg = std::min(56.0, col.twist_deg + 90.0 * dt);
         col.dent_mm = std::min(col.width_mm * 0.44, col.dent_mm + 55.0 * dt);
         col.damage_01 = std::min(1.0, col.kink_deg / 60.0);
         col.buckled = (col.kink_deg > 16.0);
+      }
+      // If the car later overlaps this column's base footprint, shear & sweep it cleanly outside the car!
+      double clx = 0.0, cly = 0.0, clz = 0.0;
+      worldToCarLocal(col.base_x + col.shift_x, summary_.kerb_height_m + 0.45, col.base_z + col.shift_z, clx, cly, clz);
+      const double hw_c = veh_half_w_m_ + 0.16;
+      const double hl_c = veh_half_l_m_ + 0.14;
+      if (std::abs(clx) < hw_c && std::abs(clz) < hl_c) {
+        col.sheared_base = true;
+        const double side = (clx >= 0.0) ? 1.0 : -1.0;
+        clx = side * (hw_c + 0.08);
+        double nwx = 0.0, nwy = 0.0, nwz = 0.0;
+        carLocalToWorld(clx, cly, clz, nwx, nwy, nwz);
+        col.shift_x = nwx - col.base_x;
+        col.shift_z = nwz - col.base_z;
       }
     }
 
@@ -710,15 +752,29 @@ DriveSimTransitStopSummary DriveSimTransitStop3DSolver::step(double dt_s) {
         d.vx *= 0.74; d.vz *= 0.74;
         d.wx *= 0.6; d.wy *= 0.6; d.wz *= 0.6;
       }
+      // Real solid-body collision rejection against the 3D vehicle hull (using full furniture extents so long bench slats & Citylight box never poke inside!)
+      const double deb_rad = (d.label == "citylight_poster_box") ? 0.62
+                           : (d.label == "bench_wood_slat" ? 0.42
+                           : (d.label == "steel_litter_bin" ? 0.30
+                           : std::clamp(0.5 * std::min(d.sx, std::min(d.sy, d.sz)) + 0.10, 0.10, 0.38)));
+      resolvePointCarBounce(d.x, d.y, d.z, d.vx, d.vy, d.vz, deb_rad, 0.34);
       if (d.is_glass_shard) ++shards_flying;
       if (d.label == "bench_wood_slat") ++broken_slats;
     }
   }
 
-  // 4b. Step 216+ true 3D Voronoi glass prisms & shimmering glass-powder spall cloud!
+  // 4b. Step 384 true 3D Voronoi glass prisms & shimmering glass-powder spall cloud with solid-body car bounce!
   int voronoi_flying = 0;
   for (auto& sh : voronoi_shards_) {
-    if (!sh.detached || time_s_ < sh.arrival_s) continue;
+    if (!sh.detached || time_s_ < sh.arrival_s) {
+      // Even before curtain wave arrives, if the car nose physically contacts an intact shard, bounce it outside!
+      if (isPointInsideCarHull(sh.px, sh.py, sh.pz, -0.14)) {
+        sh.detached = true;
+        sh.arrival_s = time_s_;
+        resolvePointCarBounce(sh.px, sh.py, sh.pz, sh.vx, sh.vy, sh.vz, 0.16, 0.30);
+      }
+      if (!sh.detached || time_s_ < sh.arrival_s) continue;
+    }
     sh.vy -= 9.81 * dt;
     sh.px += sh.vx * dt;
     sh.py += sh.vy * dt;
@@ -734,6 +790,7 @@ DriveSimTransitStopSummary DriveSimTransitStop3DSolver::step(double dt_s) {
       sh.vz *= 0.72;
       sh.wx *= 0.50; sh.wy *= 0.50; sh.wz *= 0.50;
     }
+    resolvePointCarBounce(sh.px, sh.py, sh.pz, sh.vx, sh.vy, sh.vz, 0.16, 0.28);
     ++voronoi_flying;
   }
   int active_spall = 0;
@@ -750,6 +807,7 @@ DriveSimTransitStopSummary DriveSimTransitStop3DSolver::step(double dt_s) {
       pt.vy = -pt.vy * 0.24;
       pt.vx *= 0.66; pt.vz *= 0.66;
     }
+    resolvePointCarBounce(pt.x, pt.y, pt.z, pt.vx, pt.vy, pt.vz, 0.08, 0.25);
     if (pt.age_s < 4.0) ++active_spall;
     else pt.active = false;
   }
@@ -815,6 +873,203 @@ DriveSimTransitStopSummary DriveSimTransitStop3DSolver::step(double dt_s) {
   return summary_;
 }
 
+// =================================================================================================
+// Unified Exact 3D Vehicle Solid-Body Collision Envelope (matches carBody.cpp station-by-station!)
+// Prevents ANY column, bent roof beam, lower sill rail, bench bracket, glass shard, or debris box
+// from EVER clipping or passing through the vehicle's solid chassis, hood, windshield, or cabin!
+// =================================================================================================
+void DriveSimTransitStop3DSolver::worldToCarLocal(double wx, double wy, double wz,
+                                                   double& lx, double& ly, double& lz) const noexcept {
+  // Inverse of PE XYZ Euler rotation R = Rx(pitch) * Ry(yaw) * Rz(roll): R^T = Rz(-roll) * Ry(-yaw) * Rx(-pitch)
+  const double dx = wx - veh_x_;
+  const double dy = wy - veh_y_;
+  const double dz = wz - veh_z_;
+  const double cp = std::cos(-veh_pitch_), sp = std::sin(-veh_pitch_);
+  const double cy = std::cos(-veh_yaw_),   sy = std::sin(-veh_yaw_);
+  const double cr = std::cos(-veh_roll_),  sr = std::sin(-veh_roll_);
+  // 1. Rx(-pitch)
+  const double x1 = dx;
+  const double y1 = dy * cp - dz * sp;
+  const double z1 = dy * sp + dz * cp;
+  // 2. Ry(-yaw)
+  const double x2 = x1 * cy + z1 * sy;
+  const double y2 = y1;
+  const double z2 = -x1 * sy + z1 * cy;
+  // 3. Rz(-roll)
+  lx = x2 * cr - y2 * sr;
+  ly = x2 * sr + y2 * cr;
+  lz = z2;
+}
+
+void DriveSimTransitStop3DSolver::carLocalToWorld(double lx, double ly, double lz,
+                                                   double& wx, double& wy, double& wz) const noexcept {
+  // Forward PE XYZ Euler rotation R = Rx(pitch) * Ry(yaw) * Rz(roll)
+  const double cp = std::cos(veh_pitch_), sp = std::sin(veh_pitch_);
+  const double cy = std::cos(veh_yaw_),   sy = std::sin(veh_yaw_);
+  const double cr = std::cos(veh_roll_),  sr = std::sin(veh_roll_);
+  // 1. Rz(roll)
+  const double x1 = lx * cr - ly * sr;
+  const double y1 = lx * sr + ly * cr;
+  const double z1 = lz;
+  // 2. Ry(yaw)
+  const double x2 = x1 * cy + z1 * sy;
+  const double y2 = y1;
+  const double z2 = -x1 * sy + z1 * cy;
+  // 3. Rx(pitch) + translate
+  wx = veh_x_ + x2;
+  wy = veh_y_ + (y2 * cp - z2 * sp);
+  wz = veh_z_ + (y2 * sp + z2 * cp);
+}
+
+double DriveSimTransitStop3DSolver::carProfileHeightAt(double lz) const noexcept {
+  switch (cfg_.vehicle) {
+    case StopVehiclePreset::CitaroBus14000kg:
+      return 2.98;
+    case StopVehiclePreset::ActrosTruck18000kg:
+      return 3.12;
+    case StopVehiclePreset::VwT4Van2400kg:
+      if (lz <= 0.85) return 1.96;
+      if (lz <= 1.50) {
+        const double t = (lz - 0.85) / 0.65;
+        return 1.96 + (1.12 - 1.96) * t;
+      }
+      return 1.12;
+    case StopVehiclePreset::Passat3bg1500kg:
+    default: {
+      // Exact carshapes.cpp / pe_scene_bridge.cpp Passat 3BG silhouette (+0.14m crumpled hood ridge!)
+      if (lz <= -1.24) return 1.00;
+      if (lz <= -0.76) {
+        const double t = (lz + 1.24) / 0.48;
+        return 1.00 + (1.49 - 1.00) * t;
+      }
+      if (lz <= 0.36) return 1.49;
+      if (lz <= 1.06) {
+        const double t = (lz - 0.36) / 0.70;
+        return 1.49 + (1.06 - 1.49) * t;
+      }
+      return 1.06;
+    }
+  }
+}
+
+bool DriveSimTransitStop3DSolver::isPointInsideCarHull(double wx, double wy, double wz, double shrink_m) const noexcept {
+  double lx = 0.0, ly = 0.0, lz = 0.0;
+  worldToCarLocal(wx, wy, wz, lx, ly, lz);
+  const double hw = std::max(0.1, veh_half_w_m_ + 0.02 - shrink_m);
+  const double hl = std::max(0.1, veh_half_l_m_ + 0.03 - shrink_m);
+  if (std::abs(lx) >= hw || std::abs(lz) >= hl) return false;
+  const double h_top = std::max(0.1, carProfileHeightAt(lz) - shrink_m);
+  return (ly > std::max(0.0, shrink_m) && ly < h_top);
+}
+
+void DriveSimTransitStop3DSolver::resolvePointCarBounce(double& px, double& py, double& pz,
+                                                        double& vx, double& vy, double& vz,
+                                                        double radius_m, double restitution) const noexcept {
+  double lx = 0.0, ly = 0.0, lz = 0.0;
+  worldToCarLocal(px, py, pz, lx, ly, lz);
+  const double hw = veh_half_w_m_ + 0.03 + radius_m;
+  const double hl = veh_half_l_m_ + 0.04 + radius_m;
+  if (std::abs(lx) >= hw || std::abs(lz) >= hl) return;
+  const double h_top = carProfileHeightAt(lz) + radius_m;
+  if (ly <= -0.02 || ly >= h_top) return;
+
+  // Choose shallowest exterior face normal (top hood/roof +Y, side ±X, front/rear ±Z)
+  const double pen_top = h_top - ly;
+  const double pen_x = hw - std::abs(lx);
+  const double pen_z = hl - std::abs(lz);
+  double nlx = 0.0, nly = 0.0, nlz = 0.0;
+  if (pen_top <= pen_x && pen_top <= pen_z && ly > 0.35) {
+    ly = h_top + 0.015;
+    nly = 1.0;
+  } else if (pen_x <= pen_z) {
+    const double sgn = (lx >= 0.0) ? 1.0 : -1.0;
+    lx = sgn * (hw + 0.015);
+    nlx = sgn;
+  } else {
+    const double sgn = (lz >= 0.0) ? 1.0 : -1.0;
+    lz = sgn * (hl + 0.015);
+    nlz = sgn;
+  }
+  carLocalToWorld(lx, ly, lz, px, py, pz);
+
+  // Transform outward normal to world & reflect relative velocity cleanly off the solid car shell!
+  double wx0 = 0.0, wy0 = 0.0, wz0 = 0.0;
+  double wx1 = 0.0, wy1 = 0.0, wz1 = 0.0;
+  carLocalToWorld(0.0, 0.0, 0.0, wx0, wy0, wz0);
+  carLocalToWorld(nlx, nly, nlz, wx1, wy1, wz1);
+  const double nwx = wx1 - wx0, nwy = wy1 - wy0, nwz = wz1 - wz0;
+  const double rvx = vx - veh_vx_, rvy = vy - veh_vy_, rvz = vz - veh_vz_;
+  const double vn = rvx * nwx + rvy * nwy + rvz * nwz;
+  if (vn < 0.0) {
+    const double imp = -(1.0 + restitution) * vn;
+    vx += imp * nwx;
+    vy += imp * nwy;
+    vz += imp * nwz;
+  }
+}
+
+std::array<double, 3> DriveSimTransitStop3DSolver::deformRoofWorldPt(double lx, double ly, double lz,
+                                                                     float& strain_out) const noexcept {
+  const double W = summary_.shelter_width_m;
+  const double kh = summary_.kerb_height_m;
+  const double hrw = 0.5 * (W + 0.20);
+  const double hrd = 0.5 * (kShelterDepthM + 0.30);
+  const double coll = std::clamp(roof_.drop_m / 1.15, 0.0, 1.15);
+  const double base_y = (roof_.drop_m > 0.001) ? roof_.cy : (kh + kRoofYM + 0.06);
+  const double cp = std::cos(roof_.pitch_rad), sp = std::sin(roof_.pitch_rad);
+  const double cr = std::cos(roof_.roll_rad),  sr = std::sin(roof_.roll_rad);
+
+  // 1. Warping torsion ("propeller twist") & V-shaped plastic hinge fold across the impact zone
+  const double dx_hit = lx - (veh_x_ - roof_.cx);
+  const double dz_hit = lz - (veh_z_ - roof_.cz);
+  const double d_hit = std::hypot(dx_hit, dz_hit);
+  const double kink_env = std::exp(-(dx_hit * dx_hit) / 1.15);
+  const double warp_y = -0.34 * coll * std::sin((lx / std::max(0.5, hrw)) * 1.4) * (lz / std::max(0.4, hrd))
+                        - 0.28 * coll * (1.0 - kink_env)
+                        + 0.22 * coll * kink_env * std::exp(-(dz_hit * dz_hit) / 1.4);
+  const double bend_z = 0.44 * coll * kink_env * std::exp(-std::pow((lz + hrd) / 0.85, 2.0));
+  const double bend_x = -0.14 * coll * std::sin((lz / std::max(0.4, hrd)) * 1.6) * (lx < 0.0 ? -1.0 : 1.0);
+
+  const double px = lx + bend_x;
+  const double py = ly + warp_y;
+  const double pz = lz + bend_z;
+
+  // 2. Apply global roof pitch & roll collapse rotation
+  const double y1 = py * cp - pz * sp;
+  const double z1 = py * sp + pz * cp;
+  const double x2 = px * cr - y1 * sr;
+  const double y2 = px * sr + y1 * cr;
+
+  double wx = roof_.cx + x2;
+  double wy = base_y + y2;
+  double wz = roof_.cz + z1;
+
+  // 3. Smooth C1 solid-body draping OVER the exact 3D car hull (zero clipping into windshield, A-pillars, or doors!)
+  double clx = 0.0, cly = 0.0, clz = 0.0;
+  worldToCarLocal(wx, wy, wz, clx, cly, clz);
+  const double hw_pad = veh_half_w_m_ + 0.14;
+  const double hl_pad = veh_half_l_m_ + 0.14;
+  const double dx_edge = std::max(0.0, std::abs(clx) - hw_pad);
+  const double dz_edge = std::max(0.0, std::abs(clz) - hl_pad);
+  const double d_edge = std::hypot(dx_edge, dz_edge);
+  double car_contact = 0.0;
+  if (d_edge < 0.34) {
+    const double u = std::clamp(1.0 - d_edge / 0.34, 0.0, 1.0);
+    const double w_car = u * u * (3.0 - 2.0 * u);  // C1 smoothstep shoulder around roof edges
+    const double safe_cly = carProfileHeightAt(std::clamp(clz, -veh_half_l_m_, veh_half_l_m_)) + 0.10;
+    if (cly < safe_cly) {
+      const double lift = (safe_cly - cly) * w_car;
+      car_contact = std::clamp(lift * 2.4, 0.0, 1.0);
+      cly += lift;
+      carLocalToWorld(clx, cly, clz, wx, wy, wz);
+    }
+  }
+  if (wy < kh + 0.06) wy = kh + 0.06;
+
+  strain_out = static_cast<float>(std::clamp(coll * (0.45 * kink_env + 0.35 * std::exp(-d_hit * 0.7)) + 0.65 * car_contact, 0.0, 1.0));
+  return {wx, wy, wz};
+}
+
 TubeShellMeshData DriveSimTransitStop3DSolver::buildDeformedColumnMesh(std::size_t col_idx, int n_axial, int n_circ) const {
   if (col_idx >= columns_.size()) return {};
   const auto& col = columns_[col_idx];
@@ -851,13 +1106,41 @@ TubeShellMeshData DriveSimTransitStop3DSolver::buildDeformedColumnMesh(std::size
   const double kink_y = std::clamp(veh_bumper_h_m_, 0.25, 1.0);
   const double kink_fac = std::clamp(col.kink_deg / 50.0, 0.0, 1.0);
 
+  // Determine a single consistent exterior deflection side for this column so it wraps smoothly OUTSIDE the car!
+  double base_clx = 0.0, base_cly = 0.0, base_clz = 0.0;
+  worldToCarLocal(ox, oy + 0.4, oz, base_clx, base_cly, base_clz);
+  const double side_sign = (base_clx >= 0.0) ? 1.0 : -1.0;
+  const double hw_col = veh_half_w_m_ + 0.10;
+  const double hl_col = veh_half_l_m_ + 0.10;
+
   for (std::size_t i = 0; i + 2 < mesh.positions.size(); i += 3) {
     const double px = mesh.positions[i];
     const double py = mesh.positions[i + 1];
     const double pz = mesh.positions[i + 2];
-    mesh.positions[i] = static_cast<float>(ox + px * ca - pz * sa);
-    mesh.positions[i + 1] = static_cast<float>(oy + py);
-    mesh.positions[i + 2] = static_cast<float>(oz + px * sa + pz * ca);
+    double wx = ox + px * ca - pz * sa;
+    double wy = oy + py;
+    double wz = oz + px * sa + pz * ca;
+
+    // Ironclad vertex-level solid-body contact constraint with rounded shoulder: NEVER allow any column vertex or chord inside the car!
+    double clx = 0.0, cly = 0.0, clz = 0.0;
+    worldToCarLocal(wx, wy, wz, clx, cly, clz);
+    if (std::abs(clx) < hw_col + 0.06 && std::abs(clz) < hl_col + 0.06) {
+      const double h_top = carProfileHeightAt(std::clamp(clz, -veh_half_l_m_, veh_half_l_m_)) + 0.12;
+      if (cly > -0.02 && cly < h_top) {
+        if (cly > h_top - 0.24) {
+          cly = h_top + 0.03;  // Upper column tip bends cleanly OVER the roof/hood with full margin
+        } else if (base_clz > hl_col - 0.50 && clz > 0.0) {
+          clz = hl_col + 0.06;  // Struck front column bends cleanly AHEAD of the crumpled nose
+        } else {
+          clx = side_sign * (hw_col + 0.06);  // Side column wraps smoothly OUTSIDE the fender/door
+        }
+        carLocalToWorld(clx, cly, clz, wx, wy, wz);
+      }
+    }
+
+    mesh.positions[i] = static_cast<float>(wx);
+    mesh.positions[i + 1] = static_cast<float>(wy);
+    mesh.positions[i + 2] = static_cast<float>(wz);
     // Bright scraped bare steel & crease shading right around the plastic hinge buckle zone!
     const double dy = py - kink_y;
     const double scrape = kink_fac * std::exp(-(dy * dy) / 0.045);
@@ -885,73 +1168,17 @@ TubeShellMeshData DriveSimTransitStop3DSolver::buildDeformedRoofFrameMesh() cons
   const double rd = kShelterDepthM + 0.30;
   const double hrw = 0.5 * rw;
   const double hrd = 0.5 * rd;
-
-  // Collapse severity & car collision interaction center (for plastic V-kinking & warping torsion!)
   const double coll = std::clamp(roof_.drop_m / 1.15, 0.0, 1.15);
-  const double base_y = (roof_.drop_m > 0.001) ? roof_.cy : (kh + kRoofYM + 0.06);
-  const double cp = std::cos(roof_.pitch_rad), sp = std::sin(roof_.pitch_rad);
-  const double cr = std::cos(roof_.roll_rad),  sr = std::sin(roof_.roll_rad);
-  const double car_roof_h = (cfg_.vehicle == StopVehiclePreset::CitaroBus14000kg || cfg_.vehicle == StopVehiclePreset::ActrosTruck18000kg)
-                                ? 2.85 : (cfg_.vehicle == StopVehiclePreset::VwT4Van2400kg ? 1.94 : 1.48);
+  const double hw_rail = veh_half_w_m_ + 0.14;
+  const double hl_rail = veh_half_l_m_ + 0.14;
 
-  // Maps any point (lx, ly, lz) in the undeformed roof frame into the plastically warped, twisted, V-kinked 3D world!
-  auto deformRoofPt = [&](double lx, double ly, double lz, float& strain_out) -> std::array<double, 3> {
-    // 1. Warping torsion ("propeller twist") & V-shaped plastic hinge fold across the impact zone!
-    const double dx_hit = lx - (veh_x_ - roof_.cx);
-    const double dz_hit = lz - (veh_z_ - roof_.cz);
-    const double d_hit = std::hypot(dx_hit, dz_hit);
-    const double kink_env = std::exp(-(dx_hit * dx_hit) / 1.15);
-    // Asymmetric twist & fold along length X (left/struck bay twists & folds sharply downward)
-    const double warp_y = -0.34 * coll * std::sin((lx / std::max(0.5, hrw)) * 1.4) * (lz / std::max(0.4, hrd))
-                          - 0.28 * coll * (1.0 - kink_env)
-                          + 0.22 * coll * kink_env * std::exp(-(dz_hit * dz_hit) / 1.4);
-    // Horizontal crumple-inward bend of front fascia beam where the vehicle struck it!
-    const double bend_z = 0.44 * coll * kink_env * std::exp(-std::pow((lz + hrd) / 0.85, 2.0));
-    const double bend_x = -0.14 * coll * std::sin((lz / std::max(0.4, hrd)) * 1.6) * (lx < 0.0 ? -1.0 : 1.0);
-
-    double px = lx + bend_x;
-    double py = ly + warp_y;
-    double pz = lz + bend_z;
-
-    // 2. Apply global roof pitch & roll collapse rotation
-    const double y1 = py * cp - pz * sp;
-    const double z1 = py * sp + pz * cp;
-    const double x2 = px * cr - y1 * sr;
-    const double y2 = px * sr + y1 * cr;
-
-    double wx = roof_.cx + x2;
-    double wy = base_y + y2;
-    double wz = roof_.cz + z1;
-
-    // 3. Real physical drape/bend over the vehicle's roof & hood so roof beams wrap around the car instead of clipping through!
-    const double dvx = wx - veh_x_;
-    const double dvz = wz - veh_z_;
-    const double dir_x = std::sin(veh_yaw_), dir_z = std::cos(veh_yaw_);
-    const double v_long = dvx * dir_x + dvz * dir_z;
-    const double v_lat  = -dvx * dir_z + dvz * dir_x;
-    double car_contact = 0.0;
-    if (std::abs(v_long) < veh_half_l_m_ + 0.18 && std::abs(v_lat) < veh_half_w_m_ + 0.22) {
-      const double min_y = veh_y_ + (v_long > 0.75 ? (car_roof_h * 0.68) : car_roof_h) + 0.04;
-      if (wy < min_y) {
-        car_contact = std::clamp((min_y - wy) * 2.5, 0.0, 1.0);
-        wy = min_y;
-      }
-    }
-    // Never sink below platform slab
-    if (wy < kh + 0.06) wy = kh + 0.06;
-
-    strain_out = static_cast<float>(std::clamp(coll * (0.45 * kink_env + 0.35 * std::exp(-d_hit * 0.7)) + 0.65 * car_contact, 0.0, 1.0));
-    return {wx, wy, wz};
-  };
-
-  // Helper to emit a 16-segment plastically deformable rectangular steel beam from (x0,y0,z0) to (x1,y1,z1)
+  // Helper to emit a high-resolution plastically deformable rectangular steel beam from (x0,y0,z0) to (x1,y1,z1)
   auto emitBeam = [&](double x0, double y0, double z0, double x1, double y1, double z1,
                       double bw, double bh, int segs, bool use_roof_deform,
                       float base_r, float base_g, float base_b) {
     const double dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
     const double len = std::max(1e-5, std::hypot(dx, std::hypot(dy, dz)));
     const double tx = dx / len, ty = dy / len, tz = dz / len;
-    // Construct local cross-section axes (side U, up V)
     double ux = -tz, uy = 0.0, uz = tx;
     const double ul = std::hypot(ux, uz);
     if (ul < 1e-4) { ux = 1.0; uy = 0.0; uz = 0.0; }
@@ -962,7 +1189,6 @@ TubeShellMeshData DriveSimTransitStop3DSolver::buildDeformedRoofFrameMesh() cons
 
     const std::array<std::array<double, 2>, 4> prof = {{{-0.5 * bw, -0.5 * bh}, {0.5 * bw, -0.5 * bh},
                                                         {0.5 * bw,  0.5 * bh}, {-0.5 * bw,  0.5 * bh}}};
-    // Pre-compute deformed ring stations so every beam face gets razor-sharp unshared architectural edges & caps!
     struct VPt { std::array<double, 3> p; float r, g, b; };
     std::vector<std::array<VPt, 4>> rings(static_cast<std::size_t>(segs + 1));
     for (int s = 0; s <= segs; ++s) {
@@ -975,15 +1201,30 @@ TubeShellMeshData DriveSimTransitStop3DSolver::buildDeformedRoofFrameMesh() cons
         float strain = 0.0f;
         std::array<double, 3> wp = {px, py, pz};
         if (use_roof_deform) {
-          wp = deformRoofPt(px, py, pz, strain);
+          wp = deformRoofWorldPt(px, py, pz, strain);
         } else {
-          // Lower platform glazing sill rails deform plastically away from impacting car & buckled columns!
+          // Lower platform glazing sill rails & bench brackets push strictly OUTSIDE the car's 3D hull (zero wheel/floor clipping!)
           const double d_car = std::hypot(px - veh_x_, pz - veh_z_);
-          const double push = coll * 0.65 * std::exp(-(d_car * d_car) / 2.6);
+          const double push = coll * 0.55 * std::exp(-(d_car * d_car) / 2.6);
           wp[0] += std::sin(veh_yaw_) * push;
-          wp[1] += 0.20 * push * std::sin(f * 3.14159);
+          wp[1] += 0.10 * push * std::sin(f * 3.14159);
           wp[2] += std::cos(veh_yaw_) * push;
-          strain = static_cast<float>(std::clamp(push * 1.4, 0.0, 0.9));
+          double clx = 0.0, cly = 0.0, clz = 0.0;
+          worldToCarLocal(wp[0], wp[1], wp[2], clx, cly, clz);
+          if (std::abs(clx) < hw_rail && std::abs(clz) < hl_rail && cly > -0.05 && cly < 1.55) {
+            const double px_out = hw_rail - std::abs(clx);
+            const double pz_out = hl_rail - std::abs(clz);
+            if (px_out <= pz_out) {
+              clx = (clx >= 0.0 ? 1.0 : -1.0) * (hw_rail + 0.02);
+            } else {
+              clz = (clz >= 0.0 ? 1.0 : -1.0) * (hl_rail + 0.02);
+            }
+            carLocalToWorld(clx, cly, clz, wp[0], wp[1], wp[2]);
+            wp[1] = std::max(wp[1], kh + 0.04);
+            strain = 0.90f;
+          } else {
+            strain = static_cast<float>(std::clamp(push * 1.4, 0.0, 0.9));
+          }
         }
         const float sc = strain * 0.72f;
         rings[static_cast<std::size_t>(s)][static_cast<std::size_t>(c)] = {
@@ -1004,41 +1245,53 @@ TubeShellMeshData DriveSimTransitStop3DSolver::buildDeformedRoofFrameMesh() cons
     for (int s = 0; s < segs; ++s) {
       const auto& r0 = rings[static_cast<std::size_t>(s)];
       const auto& r1 = rings[static_cast<std::size_t>(s + 1)];
+      // If a ground-level lower sill rail was plowed right through by the car, snap it cleanly into two bent halves
+      // with torn end-caps on each side of the car instead of bridging a quad across the vehicle body!
+      if (!use_roof_deform) {
+        const double mx = 0.5 * (r0[0].p[0] + r1[0].p[0]);
+        const double my = 0.5 * (r0[0].p[1] + r1[0].p[1]);
+        const double mz = 0.5 * (r0[0].p[2] + r1[0].p[2]);
+        const double seg_len = std::hypot(r1[0].p[0] - r0[0].p[0], std::hypot(r1[0].p[1] - r0[0].p[1], r1[0].p[2] - r0[0].p[2]));
+        if (isPointInsideCarHull(mx, my, mz, -0.04) || seg_len > 0.65) {
+          emitFlatQuad(r0[0], r0[1], r0[2], r0[3]);
+          emitFlatQuad(r1[0], r1[3], r1[2], r1[1]);
+          continue;
+        }
+      }
       for (int c = 0; c < 4; ++c) {
         const std::size_t cn = static_cast<std::size_t>((c + 1) % 4);
         emitFlatQuad(r0[static_cast<std::size_t>(c)], r1[static_cast<std::size_t>(c)], r1[cn], r0[cn]);
       }
     }
-    // Crisp closed end-caps at both beam tips
     emitFlatQuad(rings.front()[0], rings.front()[3], rings.front()[2], rings.front()[1]);
     emitFlatQuad(rings.back()[0], rings.back()[1], rings.back()[2], rings.back()[3]);
   };
 
-  // Exact stopmodels.cpp roof fascia perimeter beams (height=0.12m, thickness=0.07m) — all 18-segment plastically deformable!
+  // Exact stopmodels.cpp roof fascia perimeter beams (height=0.12m, thickness=0.07m) — 30-segment plastically deformable!
   const float ar = 0.14f, ag = 0.16f, ab = 0.18f;  // Deep painted ANTHRACITE steel (contrasts sharply with bright bare-metal hinge scrapes!)
-  emitBeam(-hrw, 0.0, -hrd + 0.035,  hrw, 0.0, -hrd + 0.035, 0.07, 0.12, 18, true, ar, ag, ab);  // Front fascia
-  emitBeam(-hrw, 0.0,  hrd - 0.035,  hrw, 0.0,  hrd - 0.035, 0.07, 0.12, 18, true, ar, ag, ab);  // Rear fascia
-  emitBeam(-hrw + 0.035, 0.0, -hrd, -hrw + 0.035, 0.0,  hrd, 0.07, 0.12, 12, true, ar, ag, ab);  // Left end beam
-  emitBeam( hrw - 0.035, 0.0, -hrd,  hrw - 0.035, 0.0,  hrd, 0.07, 0.12, 12, true, ar, ag, ab);  // Right end beam
+  emitBeam(-hrw, 0.0, -hrd + 0.035,  hrw, 0.0, -hrd + 0.035, 0.07, 0.12, 30, true, ar, ag, ab);  // Front fascia
+  emitBeam(-hrw, 0.0,  hrd - 0.035,  hrw, 0.0,  hrd - 0.035, 0.07, 0.12, 30, true, ar, ag, ab);  // Rear fascia
+  emitBeam(-hrw + 0.035, 0.0, -hrd, -hrw + 0.035, 0.0,  hrd, 0.07, 0.12, 20, true, ar, ag, ab);  // Left end beam
+  emitBeam( hrw - 0.035, 0.0, -hrd,  hrw - 0.035, 0.0,  hrd, 0.07, 0.12, 20, true, ar, ag, ab);  // Right end beam
   // 3 internal roof purlins at x = {-hw/2, 0, +hw/2} (stopmodels.cpp line 957)
   for (double px : {-0.5 * hw, 0.0, 0.5 * hw}) {
-    emitBeam(px, 0.01, -hrd + 0.07, px, 0.01, hrd - 0.07, 0.05, 0.06, 12, true, ar, ag, ab);
+    emitBeam(px, 0.01, -hrd + 0.07, px, 0.01, hrd - 0.07, 0.05, 0.06, 20, true, ar, ag, ab);
   }
   // Upper rear & right glazing tie rails beneath roof frame
-  emitBeam(-hw + 0.035, -0.10, hd - 0.035 + 0.07, hw - 0.035, -0.10, hd - 0.035 + 0.07, 0.04, 0.055, 16, true, ar, ag, ab);
-  emitBeam( hw - 0.035, -0.10, -hd + 0.07,        hw - 0.035, -0.10, hd + 0.04,         0.04, 0.055, 10, true, ar, ag, ab);
+  emitBeam(-hw + 0.035, -0.10, hd - 0.035 + 0.07, hw - 0.035, -0.10, hd - 0.035 + 0.07, 0.04, 0.055, 26, true, ar, ag, ab);
+  emitBeam( hw - 0.035, -0.10, -hd + 0.07,        hw - 0.035, -0.10, hd + 0.04,         0.04, 0.055, 16, true, ar, ag, ab);
   // Bright linear white ceiling lamp bar under front roof overhang (bends with front beam!)
-  emitBeam(-(hw - 0.15), -0.075, -hrd + 0.255, (hw - 0.15), -0.075, -hrd + 0.255, 0.04, 0.026, 14, true, 0.96f, 0.98f, 1.00f);
+  emitBeam(-(hw - 0.15), -0.075, -hrd + 0.255, (hw - 0.15), -0.075, -hrd + 0.255, 0.04, 0.026, 22, true, 0.96f, 0.98f, 1.00f);
 
-  // Lower platform glazing sill rails (bend & rip out plastically instead of staying rigidly glued to floor!)
-  emitBeam(-hw + 0.035, kh + 0.09, hd - 0.035, hw - 0.035, kh + 0.09, hd - 0.035, 0.04, 0.055, 16, false, ar, ag, ab);
-  emitBeam( hw - 0.035, kh + 0.09, -hd + 0.035, hw - 0.035, kh + 0.09, hd - 0.035, 0.04, 0.055, 10, false, ar, ag, ab);
+  // Lower platform glazing sill rails (bend & rip cleanly OUTSIDE the car hull instead of cutting through wheels!)
+  emitBeam(-hw + 0.035, kh + 0.09, hd - 0.035, hw - 0.035, kh + 0.09, hd - 0.035, 0.04, 0.055, 28, false, ar, ag, ab);
+  emitBeam( hw - 0.035, kh + 0.09, -hd + 0.035, hw - 0.035, kh + 0.09, hd - 0.035, 0.04, 0.055, 18, false, ar, ag, ab);
 
-  // Bent steel bench brackets (fold over when shelter collapses!)
+  // Bent steel bench brackets (fold over cleanly outside the car!)
   for (double bx : {-hw + 0.67, hw - 0.47}) {
     const double b_push = coll * 0.48 * std::exp(-std::pow((bx - veh_x_) / 2.2, 2.0));
     emitBeam(bx, kh, hd - 0.275, bx + std::sin(veh_yaw_) * b_push, kh + 0.41 * (1.0 - 0.45 * coll),
-             hd - 0.275 + std::cos(veh_yaw_) * b_push, 0.05, 0.05, 4, false, ar, ag, ab);
+             hd - 0.275 + std::cos(veh_yaw_) * b_push, 0.05, 0.05, 6, false, ar, ag, ab);
   }
   return out;
 }
@@ -1051,47 +1304,17 @@ FracturedGlassMeshData DriveSimTransitStop3DSolver::buildDeformedRoofGlassMesh()
   const double W = summary_.shelter_width_m;
   const double hw = 0.5 * (W + 0.04);
   const double hd = 0.5 * (kShelterDepthM + 0.14);
-  const double kh = summary_.kerb_height_m;
-  const double hrw = 0.5 * (W + 0.20);
-  const double hrd = 0.5 * (kShelterDepthM + 0.30);
-  const double coll = std::clamp(roof_.drop_m / 1.15, 0.0, 1.15);
-  const double base_y = (roof_.drop_m > 0.001) ? roof_.cy : (kh + kRoofYM + 0.06);
-  const double cp = std::cos(roof_.pitch_rad), sp = std::sin(roof_.pitch_rad);
-  const double cr = std::cos(roof_.roll_rad),  sr = std::sin(roof_.roll_rad);
-  const double car_roof_h = (cfg_.vehicle == StopVehiclePreset::CitaroBus14000kg || cfg_.vehicle == StopVehiclePreset::ActrosTruck18000kg)
-                                ? 2.85 : (cfg_.vehicle == StopVehiclePreset::VwT4Van2400kg ? 1.94 : 1.48);
 
-  auto evalPt = [&](double lx, double lz) -> std::array<float, 3> {
-    const double dx_hit = lx - (veh_x_ - roof_.cx);
-    const double dz_hit = lz - (veh_z_ - roof_.cz);
-    const double kink_env = std::exp(-(dx_hit * dx_hit) / 1.15);
-    const double warp_y = -0.34 * coll * std::sin((lx / std::max(0.5, hrw)) * 1.4) * (lz / std::max(0.4, hrd))
-                          - 0.28 * coll * (1.0 - kink_env)
-                          + 0.22 * coll * kink_env * std::exp(-(dz_hit * dz_hit) / 1.4);
-    const double bend_z = 0.44 * coll * kink_env * std::exp(-std::pow((lz + hrd) / 0.85, 2.0));
-    const double bend_x = -0.14 * coll * std::sin((lz / std::max(0.4, hrd)) * 1.6) * (lx < 0.0 ? -1.0 : 1.0);
-    const double px = lx + bend_x, py = 0.015 + warp_y, pz = lz + bend_z;
-    const double y1 = py * cp - pz * sp, z1 = py * sp + pz * cp;
-    const double x2 = px * cr - y1 * sr, y2 = px * sr + y1 * cr;
-    double wx = roof_.cx + x2, wy = base_y + y2, wz = roof_.cz + z1;
-    const double dvx = wx - veh_x_, dvz = wz - veh_z_;
-    const double dir_x = std::sin(veh_yaw_), dir_z = std::cos(veh_yaw_);
-    const double v_long = dvx * dir_x + dvz * dir_z, v_lat = -dvx * dir_z + dvz * dir_x;
-    if (std::abs(v_long) < veh_half_l_m_ + 0.18 && std::abs(v_lat) < veh_half_w_m_ + 0.22) {
-      const double min_y = veh_y_ + (v_long > 0.75 ? (car_roof_h * 0.68) : car_roof_h) + 0.05;
-      if (wy < min_y) wy = min_y;
-    }
-    if (wy < kh + 0.07) wy = kh + 0.07;
-    return {static_cast<float>(wx), static_cast<float>(wy), static_cast<float>(wz)};
-  };
-
-  constexpr int kNx = 16, kNz = 8;
+  constexpr int kNx = 24, kNz = 12;
   std::vector<std::array<float, 3>> grid(static_cast<std::size_t>((kNx + 1) * (kNz + 1)));
   for (int iz = 0; iz <= kNz; ++iz) {
     const double lz = -hd + (static_cast<double>(iz) / static_cast<double>(kNz)) * (2.0 * hd);
     for (int ix = 0; ix <= kNx; ++ix) {
       const double lx = -hw + (static_cast<double>(ix) / static_cast<double>(kNx)) * (2.0 * hw);
-      grid[static_cast<std::size_t>(iz * (kNx + 1) + ix)] = evalPt(lx, lz);
+      float dummy = 0.0f;
+      const auto wp = deformRoofWorldPt(lx, 0.035, lz, dummy);
+      grid[static_cast<std::size_t>(iz * (kNx + 1) + ix)] = {
+          static_cast<float>(wp[0]), static_cast<float>(wp[1] + 0.015), static_cast<float>(wp[2])};
     }
   }
   const float frost_roof = roof_.glass_cracked ? 0.24f : 0.12f;
