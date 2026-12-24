@@ -38,7 +38,7 @@ void ThermoChemCeaSolver::reset() {
       for (int ix = -1; ix <= 1; ++ix) {
         const bool hot = (ix == 0 && iz == 0);
         cells_.push_back({static_cast<double>(ix) * 0.09, 0.0, static_cast<double>(iz) * 0.09,
-                          0.068, 0.20, 0.068, hot ? 640.0 : 303.15, hot ? 0.45 : 0.0, hot ? 1 : 0});
+                          0.068, 0.20, 0.068, hot ? 640.0 : 303.15, hot ? 0.20 : 0.0, hot ? 1 : 0});
       }
     }
   }
@@ -136,15 +136,15 @@ ThermoChemCeaSummary ThermoChemCeaSolver::step(double dt_s) {
       for (std::size_t j = 0; j < cells_.size(); ++j) {
         if (i == j) continue;
         const double dist = std::hypot(c.x - cells_[j].x, c.z - cells_[j].z);
-        if (dist < 0.13) {
-          dT[i] += 1.65 * (cells_[j].temp_k - c.temp_k) * dt;
+        if (dist < 0.105) {
+          dT[i] += 0.85 * (cells_[j].temp_k - c.temp_k) * dt;
         }
       }
       // Exothermic Arrhenius SEI + cathode runaway onset above 410 K (137 C)!
       if (c.temp_k > 410.0 && c.progress_01 < 1.0) {
-        const double q_exo = 950.0 * abuse * (1.0 - c.progress_01) * std::exp(-1800.0 / c.temp_k);
-        dT[i] += q_exo * dt * 26.0;
-        c.progress_01 = clampV(c.progress_01 + 0.55 * abuse * dt, 0.0, 1.0);
+        const double q_exo = 650.0 * abuse * (1.0 - c.progress_01) * std::exp(-1200.0 / c.temp_k);
+        dT[i] += q_exo * dt * 18.0;
+        c.progress_01 = clampV(c.progress_01 + 0.35 * abuse * dt, 0.0, 1.0);
       }
     }
     int n_run = 0;
