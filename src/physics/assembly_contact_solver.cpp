@@ -48,7 +48,7 @@ double materialYoungsPa(const std::string& mat_id) {
 
 double materialYieldPa(const std::string& mat_id) {
   if (const auto* m = findSeedMaterial(mat_id)) {
-    return std::max(5.0e6, m->yield_strength_pa > 0.0 ? m->yield_strength_pa : m->tensile_strength_pa);
+    return std::max(5.0e6, m->yield_strength_pa > 0.0 ? m->yield_strength_pa : m->ultimate_tensile_pa);
   }
   if (mat_id.find("al_") != std::string::npos) return 276.0e6;
   if (mat_id.find("glass") != std::string::npos) return 65.0e6;
