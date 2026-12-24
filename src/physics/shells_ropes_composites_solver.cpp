@@ -244,14 +244,17 @@ ShellRopeCompositeSummary ShellsRopesCompositesSolver::step(double dt_s) {
 
           // Paper cellulose pyrolysis / scorching above auto-ignition onset T > 495 K
           if (heat_k > 495.0 && cfg_.material_variant == 0) {
-            const double r2 = n.x * n.x + n.z * n.z;
-            const double rate = 1.35 * std::exp(-r2 / 0.045) * ((heat_k - 495.0) / 260.0);
+            const double x0 = -0.5 * lx + lx * (static_cast<double>(ix) / static_cast<double>(shell_nx_ - 1));
+            const double z0 = -0.5 * lz + lz * (static_cast<double>(iy) / static_cast<double>(shell_ny_ - 1));
+            const double r0_sq = x0 * x0 + z0 * z0;
+            const double spatial = 0.35 + 0.65 * std::exp(-r0_sq / 0.040);
+            const double rate = 1.25 * spatial * ((heat_k - 495.0) / 260.0);
             n.char_fraction = std::min(1.0, n.char_fraction + rate * sdt);
           }
 
-          n.vx = (n.vx + fx * 14.0 * sdt) * 0.96;
-          n.vy = (n.vy + fy * 14.0 * sdt) * 0.96;
-          n.vz = (n.vz + fz * 14.0 * sdt) * 0.96;
+          n.vx = std::clamp((n.vx + fx * 14.0 * sdt) * 0.94, -3.5, 3.5);
+          n.vy = std::clamp((n.vy + fy * 14.0 * sdt) * 0.94, -3.5, 3.5);
+          n.vz = std::clamp((n.vz + fz * 14.0 * sdt) * 0.94, -3.5, 3.5);
           n.x += n.vx * sdt;
           n.y = std::max(0.01, n.y + n.vy * sdt);
           n.z += n.vz * sdt;
