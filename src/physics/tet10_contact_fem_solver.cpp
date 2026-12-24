@@ -348,7 +348,9 @@ void Tet10ContactFemSolver::buildContactPairs() {
       cp.node_b = best_b;
       if (cfg_.preset == Tet10ContactPreset::GearMeshContact) {
         cp.normal = {-0.92, 0.39, 0.0};
-        cp.initial_gap_m = std::max(0.0, (nb.x0 - na.x0) * 0.15);
+        // Involute pinion and driven teeth start in pitch-line contact (zero gap at mating face)
+        const double sep = nb.x0 - na.x0;
+        cp.initial_gap_m = (sep <= 0.0025) ? 0.0 : std::max(0.0, (sep - 0.0025) * 0.002);
       } else {
         cp.normal = {0.0, 1.0, 0.0};
         cp.initial_gap_m = (cfg_.preset == Tet10ContactPreset::ShrinkFitShaftHub)

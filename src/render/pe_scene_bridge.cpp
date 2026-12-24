@@ -3477,8 +3477,8 @@ void syncBallisticsV2PEScene(BallisticsV2PeScene& pe_scene, const BallisticsV2He
         }
       }
       auto g = fs::make<fs::BufferGeometry>();
-      g->setAttribute("position", fs::BufferAttribute(pos, 3));
-      g->setAttribute("color", fs::BufferAttribute(col, 3));
+      g->setAttribute("position", fs::attr(std::move(pos), 3));
+      g->setAttribute("color", fs::attr(std::move(col), 3));
       pe_scene.frag_points->geometry = g;
     }
   }
@@ -3836,8 +3836,8 @@ void syncEmDevicesBatteryPEScene(EmDevicesBatteryPeScene& pe_scene, const EmDevi
         col.push_back(1.0f - 0.35f * u);
       }
       auto g = fs::make<fs::BufferGeometry>();
-      g->setAttribute("position", fs::BufferAttribute(pos, 3));
-      g->setAttribute("color", fs::BufferAttribute(col, 3));
+      g->setAttribute("position", fs::attr(std::move(pos), 3));
+      g->setAttribute("color", fs::attr(std::move(col), 3));
       pe_scene.beam_points->geometry = g;
     }
   } else if (sim.config().mode == EmDeviceMode::LiIonThermalRunaway) {

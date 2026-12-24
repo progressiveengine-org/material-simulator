@@ -282,11 +282,11 @@ fs::ShaderPatchPtr createPbrClearcoatSssPatch(
   patch->uniform("uMsClipPlane", sharedClipPlaneUniform());
   patch->uniform(
       "uMsPbrAdv",
-      fs::Uniform::vec4(
+      fs::uniform(fs::Vector4(
           std::clamp(clearcoat, 0.0, 1.0),
           std::clamp(anisotropy, 0.0, 1.0),
           std::clamp(sss_strength, 0.0, 1.0),
-          std::clamp(roughness, 0.05, 0.95)));
+          std::clamp(roughness, 0.05, 0.95))));
 
   patch->after(fs::ShaderPatch::Vertex, "common", "varying vec3 vMsWorldPos;\n");
   patch->after(
