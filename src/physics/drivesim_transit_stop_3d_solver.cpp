@@ -253,12 +253,12 @@ void DriveSimTransitStop3DSolver::buildProceduralStopAssembly() {
   summary_.total_columns = static_cast<int>(columns_.size());
   summary_.total_glass_panes = static_cast<int>(panes_.size());
 
-  // Pre-tessellate every vertical shelter ESG glass wall into real Sutherland-Hodgman Voronoi 3D prisms
-  // (~54 polygonal shards per pane -> ~216 genuine 3D prisms across the DriveSim shelter!)
+  // Pre-tessellate every vertical shelter ESG glass wall into dense fine Sutherland-Hodgman Voronoi 3D prisms
+  // (8x12 = 96 fine translucent shards per pane -> ~384 realistic crisp glass dice across the DriveSim shelter!)
   for (const auto& pane : panes_) {
     if (pane.is_laminated_roof) continue;
-    const int cols = 6;
-    const int rows = 9;
+    const int cols = 8;
+    const int rows = 12;
     const double hw_p = 0.5 * pane.w;
     const double hh_p = 0.5 * pane.h;
     const double dx = pane.w / static_cast<double>(cols);
@@ -268,14 +268,14 @@ void DriveSimTransitStop3DSolver::buildProceduralStopAssembly() {
     seeds.reserve(static_cast<std::size_t>(cols * rows));
     for (int r = 0; r < rows; ++r) {
       for (int c = 0; c < cols; ++c) {
-        const double ju = (stopHash(c + pane.id * 17, r, 31) - 0.5) * 0.72 * dx;
-        const double jv = (stopHash(c + pane.id * 17, r, 73) - 0.5) * 0.72 * dy;
+        const double ju = (stopHash(c + pane.id * 17, r, 31) - 0.5) * 0.76 * dx;
+        const double jv = (stopHash(c + pane.id * 17, r, 73) - 0.5) * 0.76 * dy;
         seeds.push_back({-hw_p + (static_cast<double>(c) + 0.5) * dx + ju,
                          -hh_p + (static_cast<double>(r) + 0.5) * dy + jv});
       }
     }
     const std::vector<GlassPoly2D> rect = {{-hw_p, -hh_p}, {hw_p, -hh_p}, {hw_p, hh_p}, {-hw_p, hh_p}};
-    const double nr2 = 4.6 * (dx * dx + dy * dy);
+    const double nr2 = 4.5 * (dx * dx + dy * dy);
     const double cyaw = std::cos(pane.yaw), syaw = std::sin(pane.yaw);
     for (std::size_t i = 0; i < seeds.size(); ++i) {
       auto cell = rect;
@@ -304,8 +304,8 @@ void DriveSimTransitStop3DSolver::buildProceduralStopAssembly() {
       sh.pz = sh.cz;
       sh.base_yaw = pane.yaw;
       sh.ry = pane.yaw;
-      // stopmodels.cpp line 1017: frosted eye-level safety band at y = 1.50 m, height = 0.09 m!
-      sh.frosted_band_01 = (pane.label != "esg_citylight_vitrine" && std::abs(sh.cy - 1.50) < 0.075) ? 0.65 : 0.0;
+      // Subtle translucent frosted eye-level safety stripe at y = 1.50 m (stopmodels.cpp line 1017!)
+      sh.frosted_band_01 = (pane.label != "esg_citylight_vitrine" && std::abs(sh.cy - 1.50) < 0.055) ? 0.34 : 0.0;
       sh.local_poly.reserve(cell.size());
       for (const auto& pt : cell) sh.local_poly.push_back({pt.x - cu, pt.y - cv});
       voronoi_shards_.push_back(std::move(sh));
@@ -323,23 +323,27 @@ void DriveSimTransitStop3DSolver::shatterPaneIntoVoronoiShards(StopGlassPaneStat
     return;  // VSG laminated roof cracks in spiderweb but stays bonded to PVB interlayer!
   }
   const double kh = summary_.kerb_height_m;
-  // Launch all ~54 true Sutherland-Hodgman Voronoi 3D glass prisms belonging to this wall pane!
+  // Launch all ~96 fine Sutherland-Hodgman Voronoi 3D glass dice belonging to this wall pane
+  // with realistic radial curtain delay & directional impulse away from the impacting car!
   int idx = 0;
   for (auto& sh : voronoi_shards_) {
     if (sh.pane_id != pane.id) continue;
     ++idx;
     const double dist = std::hypot(sh.cx - veh_x_, sh.cz - veh_z_);
-    sh.arrival_s = time_s_ + std::clamp(dist * 0.025, 0.0, 0.06);
+    // Staggered collapse: shards near car explode instantly, distant upper shards hang briefly like a real glass curtain!
+    sh.arrival_s = time_s_ + std::clamp(dist * 0.045, 0.0, 0.14);
     sh.detached = true;
-    const double spread = 0.42 + 0.58 * stopHash(idx, pane.id, 107);
-    const double jitter_x = (stopHash(idx, pane.id, 113) - 0.5) * 4.4;
-    const double jitter_z = (stopHash(idx, pane.id, 127) - 0.5) * 3.8;
-    sh.vx = imp_vx * (0.48 * spread) + jitter_x;
-    sh.vy = 1.0 + 3.2 * stopHash(idx, pane.id, 137) + 0.5 * sh.cy;
-    sh.vz = imp_vz * (0.52 * spread) + 1.8 + jitter_z;
-    sh.wx = (stopHash(idx, pane.id, 149) - 0.5) * 18.0;
-    sh.wy = (stopHash(idx, pane.id, 157) - 0.5) * 18.0;
-    sh.wz = (stopHash(idx, pane.id, 163) - 0.5) * 16.0;
+    const double spread = 0.35 + 0.65 * stopHash(idx, pane.id, 107);
+    const double dx_out = sh.cx - veh_x_;
+    const double dz_out = sh.cz - veh_z_;
+    const double inv_r = 1.0 / std::max(0.4, std::hypot(dx_out, dz_out));
+    const double blast = 1.6 + 2.8 * std::exp(-dist * 0.6);
+    sh.vx = imp_vx * (0.42 * spread) + dx_out * inv_r * blast + (stopHash(idx, pane.id, 113) - 0.5) * 2.2;
+    sh.vy = 0.4 + 2.6 * stopHash(idx, pane.id, 137) + 0.35 * (sh.cy - 0.8);
+    sh.vz = imp_vz * (0.48 * spread) + dz_out * inv_r * blast + (stopHash(idx, pane.id, 127) - 0.5) * 2.2;
+    sh.wx = (stopHash(idx, pane.id, 149) - 0.5) * 22.0;
+    sh.wy = (stopHash(idx, pane.id, 157) - 0.5) * 22.0;
+    sh.wz = (stopHash(idx, pane.id, 163) - 0.5) * 20.0;
   }
   // Emit 75 shimmering high-speed glass powder & micro-splinter spall particles per shattered pane!
   for (int k = 0; k < 75; ++k) {
@@ -432,6 +436,9 @@ void DriveSimTransitStop3DSolver::reset() {
       break;
   }
   veh_y_ = 0.0;
+  veh_pitch_ = 0.0; veh_vpitch_ = 0.0;
+  veh_roll_ = 0.0; veh_vroll_ = 0.0;
+  veh_vyaw_ = 0.0;
   veh_vx_ = v0_ms_ * std::sin(veh_yaw_);
   veh_vy_ = 0.0;
   veh_vz_ = v0_ms_ * std::cos(veh_yaw_);
@@ -440,6 +447,8 @@ void DriveSimTransitStop3DSolver::reset() {
   summary_.vehicle_y_m = veh_y_;
   summary_.vehicle_z_m = veh_z_;
   summary_.vehicle_yaw_rad = veh_yaw_;
+  summary_.vehicle_pitch_rad = 0.0;
+  summary_.vehicle_roll_rad = 0.0;
   summary_.vehicle_speed_kmh = v0_ms_ * 3.6;
   summary_.outcome_regime = "APPROACHING";
   summary_.status = "APPROACHING";
@@ -474,6 +483,9 @@ DriveSimTransitStopSummary DriveSimTransitStop3DSolver::step(double dt_s) {
       veh_vx_ = dir_x * v_new;
       veh_vz_ = dir_z * v_new;
       veh_vy_ = std::min(1.6, 0.45 * summary_.kerb_height_m * v_mag);
+      // Real suspension pitch-up kick & oblique body roll when mounting the 16-24 cm granite kerb!
+      veh_vpitch_ -= std::clamp(0.42 * v_mag * summary_.kerb_height_m, 0.35, 1.45);
+      veh_vroll_ += (veh_yaw_ > 0.1 ? 1.0 : -0.4) * std::clamp(0.28 * v_mag * summary_.kerb_height_m, 0.15, 0.95);
     } else {
       // Very slow car (<~10-12 km/h on 24 cm tram kerb) gets deflected/stopped by kerb!
       veh_vx_ *= 0.15;
@@ -513,6 +525,10 @@ DriveSimTransitStopSummary DriveSimTransitStop3DSolver::step(double dt_s) {
       col.hit_time_s = time_s_;
       col.lean_dir_x = dir_x;
       col.lean_dir_z = dir_z;
+      // Record lateral column offset on vehicle nose for V-shaped hood indentation + asymmetric yaw kick & nose-dive!
+      summary_.hood_impact_lat_m = std::clamp(w_proj, -0.70, 0.70);
+      veh_vpitch_ += std::clamp(0.08 * cur_v, 0.35, 1.35);  // Braking / front-impact nose dive!
+      veh_vyaw_ += std::clamp(-w_proj * cur_v * 0.045, -0.85, 0.85);  // Eccentric impact yaw rotation!
     }
 
     if (col.hit_time_s >= 0.0) {
@@ -586,13 +602,16 @@ DriveSimTransitStopSummary DriveSimTransitStop3DSolver::step(double dt_s) {
     const double pdx = pane.cx - veh_x_;
     const double pdz = pane.cz - veh_z_;
     const double dist = std::hypot(pdx, pdz);
-    const bool direct_hit = (dist < veh_half_l_m_ + 0.35 && summary_.kerb_climbed);
-    const bool rack_fail = (!pane.is_laminated_roof && cfg_.tempered_esg_walls && summary_.frame_racking_mm >= rack_thresh_mm);
+    const bool direct_hit = (dist < veh_half_l_m_ + 0.25 && summary_.kerb_climbed);
+    // Staggered realistic racking threshold per pane distance: nearer panes burst first, distant right pane cracks then follows!
+    const double dist_racking_scale = 1.0 + std::clamp((dist - 1.6) * 0.22, 0.0, 0.65);
+    const bool rack_fail = (!pane.is_laminated_roof && cfg_.tempered_esg_walls &&
+                            summary_.frame_racking_mm >= rack_thresh_mm * dist_racking_scale);
     const bool roof_fail = (pane.is_laminated_roof && roof_.collapsed_pancake);
     if (direct_hit || rack_fail || roof_fail) {
       shatterPaneIntoVoronoiShards(pane, veh_vx_, veh_vz_);
-    } else if (summary_.frame_racking_mm > 0.4 * rack_thresh_mm) {
-      pane.crack_01 = std::min(0.95, summary_.frame_racking_mm / rack_thresh_mm);
+    } else if (summary_.frame_racking_mm > 0.35 * rack_thresh_mm) {
+      pane.crack_01 = std::min(0.95, summary_.frame_racking_mm / (rack_thresh_mm * dist_racking_scale));
     }
   }
 
@@ -632,13 +651,14 @@ DriveSimTransitStopSummary DriveSimTransitStop3DSolver::step(double dt_s) {
       const bool roof_crush = (d.label == "citylight_poster_box" || d.label == "bench_wood_slat") && roof_.collapsed_pancake;
       if (hit_deb || pole_down || dfi_down || roof_crush) {
         d.detached = true;
-        const double sc = 0.55 + 0.18 * static_cast<double>(i % 4);
-        d.vx = veh_vx_ * sc + (static_cast<double>(static_cast<int>(i % 5) - 2) * 1.1);
-        d.vy = (d.label == "steel_litter_bin" ? 3.8 : 2.3) + 0.5 * static_cast<double>(i % 3);
-        d.vz = veh_vz_ * sc + 1.5;
-        d.wx = 3.5 + static_cast<double>(i % 3) * 2.2;
-        d.wy = 4.2;
-        d.wz = -3.0;
+        const double sc = 0.42 + 0.16 * static_cast<double>(i % 4);
+        d.vx = veh_vx_ * sc + (static_cast<double>(static_cast<int>(i % 5) - 2) * 0.75);
+        // Realistic heavy gravity launch (DFI & Citylight topple/tumble forward rather than rocketing skyward!)
+        d.vy = (d.label == "steel_litter_bin" ? 2.6 : (d.label == "dfi_amber_led_housing" ? 0.85 : 1.35));
+        d.vz = veh_vz_ * sc + 1.1;
+        d.wx = 2.6 + static_cast<double>(i % 3) * 1.6;
+        d.wy = 3.0;
+        d.wz = -2.4;
       }
     }
     if (d.detached) {
@@ -700,9 +720,18 @@ DriveSimTransitStopSummary DriveSimTransitStop3DSolver::step(double dt_s) {
     else pt.active = false;
   }
 
-  // Update vehicle front hood crumple & windshield fracture from column / roof impact!
-  summary_.hood_crush_01 = std::clamp(summary_.energy_absorbed_kj / 95.0, 0.0, 0.78);
-  summary_.windshield_cracked = (buckled_cnt >= 1 && v0_ms_ * 3.6 >= 28.0) || roof_.collapsed_pancake;
+  // Step damped vehicle suspension pitch / roll / eccentric yaw kick
+  veh_vpitch_ += (-38.0 * veh_pitch_ - 7.5 * veh_vpitch_) * dt;
+  veh_pitch_ = std::clamp(veh_pitch_ + veh_vpitch_ * dt, -0.14, 0.16);
+  veh_vroll_ += (-32.0 * veh_roll_ - 6.8 * veh_vroll_) * dt;
+  veh_roll_ = std::clamp(veh_roll_ + veh_vroll_ * dt, -0.16, 0.16);
+  veh_vyaw_ *= std::exp(-3.2 * dt);
+  veh_yaw_ += veh_vyaw_ * dt;
+
+  // Update vehicle front hood crumple, bumper detachment & windshield fracture from column / roof impact!
+  summary_.hood_crush_01 = std::clamp(summary_.energy_absorbed_kj / 80.0, 0.0, 0.85);
+  summary_.bumper_detached = (summary_.hood_crush_01 > 0.14);
+  summary_.windshield_cracked = (buckled_cnt >= 1 && v0_ms_ * 3.6 >= 26.0) || roof_.collapsed_pancake;
   summary_.active_glass_spall = active_spall;
 
   // Update occupant severity & outcome classification
@@ -723,6 +752,8 @@ DriveSimTransitStopSummary DriveSimTransitStop3DSolver::step(double dt_s) {
   summary_.vehicle_y_m = veh_y_;
   summary_.vehicle_z_m = veh_z_;
   summary_.vehicle_yaw_rad = veh_yaw_;
+  summary_.vehicle_pitch_rad = veh_pitch_;
+  summary_.vehicle_roll_rad = veh_roll_;
   summary_.vehicle_speed_kmh = v_now_kmh;
   summary_.roof_drop_m = roof_.drop_m;
   summary_.roof_tilt_deg = std::hypot(roof_.pitch_rad, roof_.roll_rad) * 180.0 / kPiS;
@@ -819,11 +850,12 @@ FracturedGlassMeshData DriveSimTransitStop3DSolver::buildOpticalStopGlassMesh() 
     const bool wave_passed = sh.detached && (time_s_ >= sh.arrival_s);
     const double poly_scale = wave_passed ? 0.96 : 1.0;
 
-    // G channel: stopmodels.cpp frosted eye-level band (y=1.50m) + milky stress whitening on shatter!
+    // G channel: keep flying tempered ESG shards CRYSTAL CLEAR & REFRACTIVE (low frost 0.06..0.18!)
+    // so they look like real sparkling broken glass rather than opaque white paper confetti!
     float frost = static_cast<float>(sh.frosted_band_01);
     if (wave_passed) {
       const double since = std::max(0.0, time_s_ - sh.arrival_s);
-      frost = std::max(frost, static_cast<float>(0.24 + 0.45 * std::exp(-since * 2.8)));
+      frost = std::max(frost * 0.45f, static_cast<float>(0.05 + 0.14 * std::exp(-since * 5.0)));
     }
 
     std::vector<std::array<float, 3>> fv(nv), bv(nv);

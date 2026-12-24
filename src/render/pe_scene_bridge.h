@@ -941,13 +941,13 @@ struct DriveSimRoadsidePeScene {
 [[nodiscard]] DriveSimRoadsidePeScene buildDriveSimRoadsideImpactPEScene(const DriveSimRoadsideImpact3DSolver& sim);
 void syncDriveSimRoadsideImpactPEScene(DriveSimRoadsidePeScene& pe_scene, const DriveSimRoadsideImpact3DSolver& sim);
 
-// Scene 88: Full Procedural DriveSim Bus/Tram Transit Stop Destruction (1-to-1 stopmodels.cpp + Optical Glass 2.0!)
+// Scene 88: Full Procedural DriveSim Bus/Tram Transit Stop Destruction (1-to-1 stopmodels.cpp + carBody.cpp + Optical Glass 2.0!)
 struct DriveSimTransitStopPeScene {
   std::shared_ptr<fs::Scene> scene;
   std::shared_ptr<fs::Group> world_root;
   std::shared_ptr<fs::Mesh> platform_mesh;
   std::shared_ptr<fs::Group> tactile_group;
-  std::shared_ptr<fs::Mesh> street_backdrop;
+  std::shared_ptr<fs::Group> street_3d_group;
   std::shared_ptr<fs::Group> stop_lamp_group;
   std::vector<std::shared_ptr<fs::Mesh>> column_shell_meshes;
   std::shared_ptr<fs::Group> roof_group;
@@ -961,10 +961,13 @@ struct DriveSimTransitStopPeScene {
   std::shared_ptr<fs::Group> dfi_board_group;
   std::shared_ptr<fs::Group> litter_bin_group;
   std::vector<std::shared_ptr<fs::Mesh>> bench_slat_meshes;
+  // Authentic DriveSim lofted 3D car shell (`carBody.cpp`) with live front V-crumple deformation!
   std::shared_ptr<fs::Group> vehicle_group;
-  std::shared_ptr<fs::Mesh> vehicle_hood_mesh;
-  std::shared_ptr<fs::Mesh> vehicle_windshield_mesh;
+  std::shared_ptr<fs::Mesh> vehicle_body_mesh;
+  std::shared_ptr<fs::Mesh> vehicle_glass_mesh;
+  std::shared_ptr<fs::Mesh> vehicle_bumper_mesh;
   std::shared_ptr<fs::Points> spark_cloud;
+  std::shared_ptr<fs::Points> steam_cloud;
   std::shared_ptr<fs::Camera> camera;
 };
 

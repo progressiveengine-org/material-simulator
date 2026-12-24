@@ -8125,12 +8125,234 @@ void syncDriveSimRoadsideImpactPEScene(DriveSimRoadsidePeScene& pe_scene, const 
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
-// Scene 88: Full Procedural DriveSim Bus/Tram Transit Stop Destruction (1-to-1 stopmodels.cpp + Optical Glass 2.0!)
+namespace {
+// 1-to-1 port of DriveSim `src/render/carBody.cpp` lofted cross-section car body shell
+// with live front-end V-shaped crumple indentation & hood buckling ridge on column impact!
+void buildDriveSimLoftedCarMeshes(fs::BufferGeometry& paint_geo,
+                                  fs::BufferGeometry& glass_geo,
+                                  StopVehiclePreset preset,
+                                  double crush_01,
+                                  double impact_lat_m) {
+  const bool is_van = (preset == StopVehiclePreset::VwT4Van2400kg);
+  const bool is_bus = (preset == StopVehiclePreset::CitaroBus14000kg);
+  const bool is_truck = (preset == StopVehiclePreset::ActrosTruck18000kg);
+
+  // Dimensions in DriveSim local space: +Z is FORWARD nose (matching DriveSimTransitStop3DSolver heading!)
+  const double hw = is_bus || is_truck ? 1.24 : (is_van ? 0.94 : 0.88);
+  const double L = is_bus ? 8.20 : (is_truck ? 6.60 : (is_van ? 4.78 : 4.56));
+  const double H = is_bus ? 2.95 : (is_truck ? 2.85 : (is_van ? 1.92 : 1.44));
+  const double wb = is_bus ? 4.80 : (is_truck ? 3.90 : (is_van ? 2.92 : 2.68));
+  const double wrad = is_bus || is_truck ? 0.48 : (is_van ? 0.35 : 0.33);
+  const double Ra = wrad + 0.07;
+
+  const double zF = 0.5 * L;   // Front bumper (+Z forward!)
+  const double zR = -0.5 * L;  // Rear bumper (-Z)
+  const double zAF = 0.5 * wb;
+  const double zAR = -0.5 * wb;
+
+  struct CarSec { double z, w, yb, ym, ybelt, wr, yr, yc; };
+  auto noCab = [](double z, double w, double yb, double top, double crown = 0.03) -> CarSec {
+    return {z, w, yb, yb + (top - yb) * 0.56, top - 0.015, w * 0.86, top, top + crown};
+  };
+  auto cab = [&](double z, double wr, double yr, double yc, double ybelt) -> CarSec {
+    return {z, hw, 0.20, is_van ? 0.72 : 0.62, ybelt, wr, yr, yc};
+  };
+
+  std::vector<CarSec> keys;
+  const double belt = H * (is_bus || is_truck ? 0.48 : (is_van ? 0.55 : 0.64));
+  double zCowl = zAF - 0.34, zRoofF = zCowl - 0.82, zRoofR = zAR + 0.08, zTailTop = zR + 0.52;
+  if (is_van) {
+    zCowl = zAF - 0.08; zRoofF = zCowl - 0.62; zRoofR = zR + 0.24; zTailTop = zR + 0.12;
+    keys = {
+        noCab(zR, hw * 0.94, 0.28, belt + 0.04, 0.01),
+        cab(zRoofR, hw * 0.84, H - 0.06, H - 0.01, belt),
+        cab(zRoofF, hw * 0.85, H - 0.05, H, belt),
+        noCab(zCowl, hw, 0.22, belt - 0.02, 0.03),
+        noCab(zAF, hw, 0.22, 0.98, 0.03),
+        noCab(zF - 0.20, hw * 0.96, 0.22, 0.92, 0.02),
+        noCab(zF, hw * 0.90, 0.32, 0.82, 0.01),
+    };
+  } else if (is_bus || is_truck) {
+    zCowl = zF - 0.22; zRoofF = zF - 0.36; zRoofR = zR + 0.18; zTailTop = zR + 0.08;
+    keys = {
+        noCab(zR, hw * 0.96, 0.36, belt, 0.01),
+        cab(zRoofR, hw * 0.94, H - 0.08, H, belt),
+        cab(zRoofF, hw * 0.94, H - 0.08, H, belt),
+        noCab(zF, hw * 0.94, 0.36, belt - 0.04, 0.01),
+    };
+  } else {
+    // Classic German VW Passat 3BG / Audi A4 saloon silhouette (exact carshapes.cpp ratios!)
+    keys = {
+        noCab(zR, hw * 0.87, 0.31, belt - 0.02, 0.01),
+        noCab(zR + 0.12, hw * 0.94, 0.24, belt + 0.04, 0.02),
+        noCab(zTailTop, hw * 0.985, 0.21, belt + 0.05, 0.02),
+        cab(zRoofR, hw * 0.72, H - 0.065, H - 0.018, belt + 0.02),
+        cab(0.5 * (zRoofF + zRoofR), hw * 0.74, H - 0.042, H, belt),
+        cab(zRoofF, hw * 0.74, H - 0.052, H - 0.006, belt),
+        noCab(zCowl, hw, 0.20, belt - 0.035, 0.03),
+        noCab(zAF, hw, 0.20, 0.85, 0.035),
+        noCab(zF - 0.38, hw * 0.985, 0.19, 0.79, 0.025),
+        noCab(zF - 0.10, hw * 0.93, 0.21, 0.73, 0.018),
+        noCab(zF, hw * 0.88, 0.29, 0.67, 0.01),
+    };
+  }
+  const double zB = 0.5 * (zRoofF + zRoofR);
+
+  auto lerpSec = [](const CarSec& a, const CarSec& b, double t) -> CarSec {
+    const double s = t * t * (3.0 - 2.0 * t);
+    auto m = [](double p, double q, double u) { return p + (q - p) * u; };
+    return {m(a.z, b.z, t), m(a.w, b.w, s), m(a.yb, b.yb, s), m(a.ym, b.ym, s),
+            m(a.ybelt, b.ybelt, t), m(a.wr, b.wr, t), m(a.yr, b.yr, t), m(a.yc, b.yc, t)};
+  };
+  auto sectionAt = [&](double z) -> CarSec {
+    std::size_t i = 1;
+    while (i + 1 < keys.size() && keys[i].z < z) ++i;
+    const auto& a = keys[i - 1];
+    const auto& b = keys[i];
+    const double t = std::clamp((z - a.z) / std::max(1e-6, b.z - a.z), 0.0, 1.0);
+    CarSec r = lerpSec(a, b, t);
+    r.z = z;
+    return r;
+  };
+  auto profileOf = [&](const CarSec& s) -> std::array<std::array<double, 3>, 7> {
+    double arch = 0.0;
+    for (const double za : {zAF, zAR}) {
+      const double dz = s.z - za;
+      if (std::abs(dz) < Ra) arch = std::max(arch, wrad * 0.93 + std::sqrt(Ra * Ra - dz * dz) - 0.02);
+    }
+    const double low = std::max(s.yb, arch);
+    const double rocker = std::max(s.yb + 0.13, arch);
+    const double ym = std::max(s.ym, rocker + 0.02);
+    return {{{0.0, s.yb, s.z},
+             {s.w * 0.80, low, s.z},
+             {s.w * 0.985, rocker, s.z},
+             {s.w, ym, s.z},
+             {s.w * 0.975, std::max(s.ybelt, ym + 0.02), s.z},
+             {s.wr, s.yr, s.z},
+             {0.0, s.yc, s.z}}};
+  };
+
+  // Sample dense Z stations (including wheel arch rims & pillar stations)
+  std::vector<double> zs;
+  for (const auto& k : keys) zs.push_back(k.z);
+  for (const double za : {zAF, zAR}) {
+    for (const double f : {-1.0, -0.78, -0.45, 0.0, 0.45, 0.78, 1.0}) zs.push_back(za + f * Ra);
+  }
+  zs.push_back(zB - 0.045); zs.push_back(zB + 0.045);
+  std::sort(zs.begin(), zs.end());
+  std::vector<CarSec> stations;
+  for (double z : zs) {
+    if (z < zR - 1e-5 || z > zF + 1e-5) continue;
+    if (!stations.empty() && z - stations.back().z < 0.025) continue;
+    stations.push_back(sectionAt(z));
+  }
+
+  // Apply realistic V-shaped front hood crumple & hood tenting buckling ridge at impact_lat_m!
+  auto deformVert = [&](std::array<double, 3> p) -> std::array<double, 3> {
+    if (crush_01 <= 0.01) return p;
+    const double z_start = zCowl + 0.05;
+    if (p[2] > z_start) {
+      const double u = std::clamp((p[2] - z_start) / std::max(0.2, zF - z_start), 0.0, 1.0);
+      const double lat_w = std::exp(-std::pow((p[0] - impact_lat_m) / 0.58, 2.0));
+      // Push nose backward along -Z into a V-notch around the 70x70 SHS column!
+      const double push_z = crush_01 * (0.42 * u * u) * (0.45 + 0.75 * lat_w);
+      p[2] -= push_z;
+      // Hood buckles upward into a realistic crumpled V-ridge midway along the bonnet!
+      if (p[1] > 0.55) {
+        const double ridge = std::sin(u * 3.14159265) * crush_01 * 0.14 * (0.5 + 0.6 * lat_w);
+        p[1] += ridge;
+      }
+      // Subtle fender flare outward as metal compresses longitudinally
+      p[0] += (p[0] >= 0.0 ? 1.0 : -1.0) * crush_01 * 0.045 * u * u;
+    }
+    return p;
+  };
+
+  std::vector<float> p_pos, g_pos;
+  auto pushQuad = [](std::vector<float>& dst, const std::array<double, 3>& a, const std::array<double, 3>& b,
+                     const std::array<double, 3>& c, const std::array<double, 3>& d, bool flip) {
+    auto addV = [&](const std::array<double, 3>& q) {
+      dst.push_back(static_cast<float>(q[0]));
+      dst.push_back(static_cast<float>(q[1]));
+      dst.push_back(static_cast<float>(q[2]));
+    };
+    if (flip) {
+      addV(a); addV(c); addV(b);
+      addV(a); addV(d); addV(c);
+    } else {
+      addV(a); addV(b); addV(c);
+      addV(a); addV(c); addV(d);
+    }
+  };
+
+  for (std::size_t i = 0; i + 1 < stations.size(); ++i) {
+    const auto A = profileOf(stations[i]);
+    const auto B = profileOf(stations[i + 1]);
+    const double zm = 0.5 * (stations[i].z + stations[i + 1].z);
+    const bool inCab = (zm > zTailTop + 0.01 && zm < zCowl - 0.01);
+    const bool underRoof = (zm > zRoofR - 0.01 && zm < zRoofF + 0.01);
+    for (int k = 0; k < 6; ++k) {
+      bool glazed = false;
+      if (k == 4 && inCab) {
+        const bool pB = std::abs(zm - zB) < 0.055;
+        const bool pC = zm < zRoofR + 0.18;
+        const bool pA = zm > zRoofF - 0.02;
+        if (!pA && !pB && !pC) glazed = true;
+      } else if (k == 5 && inCab && !underRoof) {
+        glazed = true;  // Raked front windshield & rear window!
+      }
+      auto& dst = glazed ? g_pos : p_pos;
+      for (const int side : {1, -1}) {
+        auto mir = [side](std::array<double, 3> q) { q[0] *= static_cast<double>(side); return q; };
+        const auto a0 = deformVert(mir(A[static_cast<std::size_t>(k)]));
+        const auto a1 = deformVert(mir(A[static_cast<std::size_t>(k + 1)]));
+        const auto b0 = deformVert(mir(B[static_cast<std::size_t>(k)]));
+        const auto b1 = deformVert(mir(B[static_cast<std::size_t>(k + 1)]));
+        pushQuad(dst, a0, a1, b1, b0, side < 0);
+      }
+    }
+  }
+  // Cap nose (+Z) and tail (-Z) cleanly
+  for (const bool is_front : {true, false}) {
+    const auto& s = is_front ? stations.back() : stations.front();
+    const auto P = profileOf(s);
+    const std::array<double, 3> cen = deformVert({0.0, 0.5 * (s.yb + s.yc), s.z});
+    for (int k = 0; k < 6; ++k) {
+      for (const int side : {1, -1}) {
+        auto mir = [side](std::array<double, 3> q) { q[0] *= static_cast<double>(side); return q; };
+        const auto p0 = deformVert(mir(P[static_cast<std::size_t>(k)]));
+        const auto p1 = deformVert(mir(P[static_cast<std::size_t>(k + 1)]));
+        const bool flip = is_front ? (side < 0) : (side > 0);
+        auto addV = [&](const std::array<double, 3>& q) {
+          p_pos.push_back(static_cast<float>(q[0]));
+          p_pos.push_back(static_cast<float>(q[1]));
+          p_pos.push_back(static_cast<float>(q[2]));
+        };
+        if (flip) { addV(cen); addV(p1); addV(p0); }
+        else      { addV(cen); addV(p0); addV(p1); }
+      }
+    }
+  }
+
+  paint_geo.setAttribute("position", fs::attr(std::move(p_pos), 3));
+  paint_geo.computeVertexNormals();
+  paint_geo.computeBoundingSphere();
+
+  glass_geo.setAttribute("position", fs::attr(std::move(g_pos), 3));
+  glass_geo.computeVertexNormals();
+  glass_geo.computeBoundingSphere();
+}
+}  // namespace
+
+// Scene 88: Full Procedural DriveSim Bus/Tram Transit Stop Destruction (1-to-1 stopmodels.cpp + carBody.cpp + Optical Glass 2.0!)
 DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransitStop3DSolver& sim) {
-  auto base = makeStudioBaseScene("ms_drivesim_transit_stop_88", 3.4, 2.35, 5.4, 0.0, 1.20, 0.0);
+  auto base = makeStudioBaseScene("ms_drivesim_transit_stop_88", 3.6, 2.15, 4.9, 0.0, 1.15, 0.0);
   DriveSimTransitStopPeScene out{};
   out.scene = base.scene;
   out.camera = base.camera;
+  // Bright natural daylight European street sky so glass, automotive clearcoat & concrete look genuinely real!
+  out.scene->background = fs::Color(0x98bddfu);
+  out.scene->fog = fs::make<fs::Fog>(fs::Color(0xb8d2e8u), 16.0, 48.0);
 
   const auto& sum = sim.summary();
   const auto& cfg = sim.config();
@@ -8140,64 +8362,156 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
   const double kh = sum.kerb_height_m;
   const bool has_shelter = (cfg.variant != TransitStopVariant::SimplePoleBenchStop);
 
-  // Rotate entire DriveSim stop frame by 180 deg around Y so the open front (-Z in stopmodels.cpp)
-  // faces directly toward the default +Z orbit camera!
+  // Rotate DriveSim world so the default +Z camera gets a DRAMATIC FRONT-3/4 CRASH-TEST ANGLE:
+  // viewing the car's sculpted front nose, headlamps, V-crumpled hood, bent steel column,
+  // shattering refractive ESG glass & full Kassel stop face-on (never looking into the car's rear trunk!).
   out.world_root = fs::make<fs::Group>();
-  out.world_root->rotation.y = 3.14159265358979323846;
+  out.world_root->rotation.y = 2.38;
   out.scene->add(out.world_root);
 
   auto metal_anthracite = []() {
     fs::MaterialParams mp{};
     mp.color = fs::Color(0x3a3f44u);  // Exact stopmodels.cpp ANTHRACITE
-    mp.specular = fs::Color(0xb8c4d0u);
-    mp.shininess = 86.0;
+    mp.specular = fs::Color(0xcbd5e1u);
+    mp.shininess = 90.0;
     auto m = fs::phong(mp);
-    m->patch = createMetallicIblBumpPatch(0.75, 0.28, 0.18);
+    m->patch = createMetallicIblBumpPatch(0.75, 0.28, 0.16);
     return m;
   }();
 
-  // 1. German Urban Street Backdrop behind the stop (+Z in stopmodels frame -> behind glass for true SSR refraction!)
+  // 1. REAL 3D GERMAN URBAN STREET ARCHITECTURE (Kassel apartment facades, recessed windows, pitched roofs, 3D trees!)
+  // Zero flat pixelated backdrop planes — genuine 3D geometry visible & refracted through every clear glass shard!
+  out.street_3d_group = fs::make<fs::Group>();
   {
-    fs::MaterialParams sm{};
-    sm.map = proceduralKasselStreetBackdropTexture();
-    sm.color = fs::Color(0xf1f5f9u);
-    sm.emissive = fs::Color(0x3a4a5eu);
-    sm.emissiveIntensity = 0.45;
-    sm.side = fs::Side::Front;
-    sm.name = "kassel_street_backdrop";
-    out.street_backdrop = fs::make<fs::Mesh>(fs::planeGeometry(16.0, 7.6), fs::phong(sm));
-    out.street_backdrop->position.set(0.0, 3.65, 3.65);
-    out.street_backdrop->rotation.y = 3.14159265358979323846;  // Face toward -Z (which points at the +Z camera!)
-    out.world_root->add(out.street_backdrop);
-  }
+    struct BldgSpec { double x, z, w, h, d; std::uint32_t wall_hex, roof_hex; };
+    const BldgSpec bldgs[] = {
+        {-5.4, 6.2, 5.2, 7.2, 4.2, 0xd8cbb8u, 0x9b4d3au},
+        { 0.2, 6.6, 5.6, 8.4, 4.4, 0xcbd3dcu, 0x4b5563u},
+        { 6.0, 6.0, 5.4, 6.8, 4.2, 0xd2b6a4u, 0x8f4635u},
+    };
+    fs::MaterialParams win_glass{};
+    win_glass.color = fs::Color(0x24364au);
+    win_glass.specular = fs::Color(0xe2e8f0u);
+    win_glass.shininess = 140.0;
+    auto wmat = fs::phong(win_glass);
+    fs::MaterialParams trim_w{};
+    trim_w.color = fs::Color(0xf1f5f9u);
+    auto tmat = fs::phong(trim_w);
+    fs::MaterialParams plinth_p{};
+    plinth_p.color = fs::Color(0x646c74u);
+    auto plmat = fs::phong(plinth_p);
 
-  // 2. Asphalt carriageway, white lane dashes, granite kerb platform & 4-ribbed tactile paving (`stopmodels.cpp`)
+    for (const auto& b : bldgs) {
+      fs::MaterialParams wm{};
+      wm.color = fs::Color(b.wall_hex);
+      wm.shininess = 12.0;
+      auto wall = fs::make<fs::Mesh>(fs::boxGeometry(b.w, b.h, b.d), fs::phong(wm));
+      wall->position.set(b.x, 0.5 * b.h, b.z);
+      wall->receiveShadow = true;
+      out.street_3d_group->add(wall);
+
+      // Stone ground-floor plinth & cornice trim
+      auto plinth = fs::make<fs::Mesh>(fs::boxGeometry(b.w + 0.08, 0.9, b.d + 0.08), plmat);
+      plinth->position.set(b.x, 0.45, b.z);
+      out.street_3d_group->add(plinth);
+
+      fs::MaterialParams rm{};
+      rm.color = fs::Color(b.roof_hex);
+      auto roof = fs::make<fs::Mesh>(fs::boxGeometry(b.w + 0.30, 0.65, b.d + 0.30), fs::phong(rm));
+      roof->position.set(b.x, b.h + 0.30, b.z);
+      out.street_3d_group->add(roof);
+
+      // Real 3D framed windows on front facade (-Z side facing the stop!)
+      const double fz = b.z - 0.5 * b.d - 0.03;
+      for (double wy = 1.8; wy < b.h - 0.8; wy += 1.65) {
+        for (double wx = b.x - 0.36 * b.w; wx <= b.x + 0.36 * b.w + 0.01; wx += 1.25) {
+          auto frame = fs::make<fs::Mesh>(fs::boxGeometry(0.86, 1.12, 0.08), tmat);
+          frame->position.set(wx, wy, fz);
+          out.street_3d_group->add(frame);
+          auto pane = fs::make<fs::Mesh>(fs::boxGeometry(0.74, 1.00, 0.095), wmat);
+          pane->position.set(wx, wy, fz - 0.008);
+          out.street_3d_group->add(pane);
+        }
+      }
+    }
+
+    // 4 volumetric 3D street trees lining the sidewalk behind the stop!
+    fs::MaterialParams trunk_p{};
+    trunk_p.color = fs::Color(0x5c4033u);
+    auto trunk_mat = fs::phong(trunk_p);
+    fs::MaterialParams leaf1{};
+    leaf1.color = fs::Color(0x3f7a38u);
+    auto leaf1_mat = fs::phong(leaf1);
+    fs::MaterialParams leaf2{};
+    leaf2.color = fs::Color(0x569648u);
+    auto leaf2_mat = fs::phong(leaf2);
+    for (const auto& tp : std::array<std::array<double, 2>, 4>{{{-4.2, 2.7}, {-1.6, 3.1}, {3.2, 2.8}, {5.4, 3.0}}}) {
+      auto trunk = fs::make<fs::Mesh>(fs::cylinderGeometry(0.11, 0.16, 2.4, 10), trunk_mat);
+      trunk->position.set(tp[0], kh + 1.2, tp[1]);
+      trunk->castShadow = true;
+      out.street_3d_group->add(trunk);
+      auto c1 = fs::make<fs::Mesh>(fs::sphereGeometry(1.05, 14, 10), leaf1_mat);
+      c1->position.set(tp[0], kh + 2.85, tp[1]);
+      c1->castShadow = true;
+      out.street_3d_group->add(c1);
+      auto c2 = fs::make<fs::Mesh>(fs::sphereGeometry(0.78, 12, 10), leaf2_mat);
+      c2->position.set(tp[0] + 0.45, kh + 3.25, tp[1] - 0.30);
+      out.street_3d_group->add(c2);
+    }
+  }
+  out.world_root->add(out.street_3d_group);
+
+  // 2. Asphalt carriageway, steel tram rails, emergency tire skid marks, granite kerb & 4-ribbed tactile paving!
   {
     fs::MaterialParams ap{};
-    ap.color = fs::Color(0x272d35u);
+    ap.color = fs::Color(0x3b424cu);
     ap.map = proceduralAsphaltAggregateTexture();
-    ap.shininess = 16.0;
-    auto road = fs::make<fs::Mesh>(fs::boxGeometry(18.0, 0.08, 10.0), fs::phong(ap));
-    road->position.set(0.0, -0.04, -5.2);
+    ap.shininess = 18.0;
+    auto road = fs::make<fs::Mesh>(fs::boxGeometry(22.0, 0.08, 14.0), fs::phong(ap));
+    road->position.set(0.0, -0.04, -6.5);
     road->receiveShadow = true;
     out.world_root->add(road);
 
-    fs::MaterialParams lm{};
-    lm.color = fs::Color(0xe2e8f0u);
-    for (double lx = -6.0; lx <= 6.0; lx += 3.0) {
-      auto dash = fs::make<fs::Mesh>(fs::boxGeometry(1.6, 0.09, 0.14), fs::phong(lm));
-      dash->position.set(lx, -0.035, -3.4);
-      out.world_root->add(dash);
+    // Steel grooved tram rails embedded in the street right in front of the Kassel stop!
+    fs::MaterialParams rail_p{};
+    rail_p.color = fs::Color(0x94a3b8u);
+    rail_p.specular = fs::Color(0xffffffu);
+    rail_p.shininess = 140.0;
+    auto rail_mat = fs::phong(rail_p);
+    for (double rz : {-2.55, -3.985}) {  // Standard 1435 mm tram gauge!
+      auto rail = fs::make<fs::Mesh>(fs::boxGeometry(22.0, 0.025, 0.06), rail_mat);
+      rail->position.set(0.0, 0.005, rz);
+      out.world_root->add(rail);
     }
 
-    // Elevated concrete bus (0.16m) / tram (0.24m) platform with lighter granite kerb edge
+    // Dual black rubber emergency skid marks leading directly from carriageway onto the stop kerb!
+    fs::MaterialParams skid_p{};
+    skid_p.color = fs::Color(0x111317u);
+    skid_p.transparent = true;
+    skid_p.opacity = 0.62;
+    auto skid_mat = fs::phong(skid_p);
+    for (double loff : {-0.78, 0.78}) {
+      auto skid = fs::make<fs::Mesh>(fs::boxGeometry(0.24, 0.012, 3.8), skid_mat);
+      skid->rotation.y = (cfg.angle_mode == StopImpactAngleMode::HeadOnFrontBay) ? 0.0 : 0.61;
+      skid->position.set((cfg.angle_mode == StopImpactAngleMode::HeadOnFrontBay ? 0.88 : -2.35) + loff * 0.82, 0.004, -3.55 - loff * 0.45);
+      out.world_root->add(skid);
+    }
+
+    // Elevated concrete bus (0.16m) / tram (0.24m) sidewalk platform + crisp lighter granite kerbstone edge!
     fs::MaterialParams pm{};
-    pm.color = fs::Color(0x9b9a93u);  // Exact stopmodels.cpp CONCRETE
+    pm.color = fs::Color(0xb0afa8u);
     pm.map = proceduralConcreteMasonryTexture();
-    pm.shininess = 18.0;
-    out.platform_mesh = fs::make<fs::Mesh>(fs::boxGeometry(13.5, 1.0, 5.2), fs::phong(pm));
+    pm.shininess = 16.0;
+    out.platform_mesh = fs::make<fs::Mesh>(fs::boxGeometry(20.0, 1.0, 8.2), fs::phong(pm));
     out.platform_mesh->receiveShadow = true;
     out.world_root->add(out.platform_mesh);
+
+    fs::MaterialParams kedge{};
+    kedge.color = fs::Color(0xd2d1ca);
+    auto kerb_lip = fs::make<fs::Mesh>(fs::boxGeometry(20.0, kh + 0.01, 0.16), fs::phong(kedge));
+    kerb_lip->position.set(0.0, 0.5 * kh, -1.325);
+    kerb_lip->receiveShadow = true;
+    out.world_root->add(kerb_lip);
 
     // Exact stopmodels.cpp `tactileShape()`: 4 white longitudinal ribs on 0.30 m deep slab along the kerb!
     out.tactile_group = fs::make<fs::Group>();
@@ -8207,7 +8521,7 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
     slab->position.set(0.0, 0.0075, 0.0);
     out.tactile_group->add(slab);
     fs::MaterialParams trib{};
-    trib.color = fs::Color(0xf3f1eau);
+    trib.color = fs::Color(0xf7f6f0u);
     for (int i = 0; i < 4; ++i) {
       const double rz = -0.105 + static_cast<double>(i) * 0.07;
       auto rib = fs::make<fs::Mesh>(fs::boxGeometry(6.8, 0.015, 0.024), fs::phong(trib));
@@ -8241,7 +8555,7 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
     fs::MaterialParams lglass{};
     lglass.color = fs::Color(0xfffbebu);
     lglass.emissive = fs::Color(0xfef3c7u);
-    lglass.emissiveIntensity = 1.1;
+    lglass.emissiveIntensity = 0.85;
     auto lens = fs::make<fs::Mesh>(fs::boxGeometry(0.26, 0.03, 0.42), fs::phong(lglass));
     lens->position.set(0.0, 4.085, -0.70);
     out.stop_lamp_group->add(lens);
@@ -8249,7 +8563,7 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
   }
   out.world_root->add(out.stop_lamp_group);
 
-  // 4. Pool of 8 live plastically deforming 3D tubular / 70x70 SHS steel column shells!
+  // 4. Pool of 8 live plastically deforming 3D tubular / 70x70 SHS steel column shells + lower/upper shelter glazing rails!
   for (int i = 0; i < 8; ++i) {
     auto geo = fs::make<fs::BufferGeometry>();
     fs::MaterialParams cmp{};
@@ -8263,14 +8577,22 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
     out.world_root->add(m);
     out.column_shell_meshes.push_back(std::move(m));
   }
+  if (has_shelter) {
+    // stopmodels.cpp lines 942-945: lower glazing sill rails along rear & right wall!
+    auto bot_back = fs::make<fs::Mesh>(fs::boxGeometry(W - 0.07, 0.055, 0.04), metal_anthracite);
+    bot_back->position.set(0.0, kh + 0.09, hd - 0.035);
+    out.world_root->add(bot_back);
+    auto bot_right = fs::make<fs::Mesh>(fs::boxGeometry(0.04, 0.055, 1.55 - 0.07), metal_anthracite);
+    bot_right->position.set(hw - 0.035, kh + 0.09, 0.0);
+    out.world_root->add(bot_right);
+  }
 
   // 5. Exact stopmodels.cpp `shelterFrame(width)` Roof Rim + 3 Internal Purlins + Fluorescent Tube + VSG Roof Glass!
   out.roof_group = fs::make<fs::Group>();
   {
     const double rw = W + 0.20;
-    const double rd = 1.55 + 0.30;  // rz0 = -hd-0.22 .. rz1 = hd+0.08
+    const double rd = 1.55 + 0.30;
     const double t = 0.07;
-    // 4 perimeter anthracite fascia beams (height = 0.12 m)
     auto front_b = fs::make<fs::Mesh>(fs::boxGeometry(rw, 0.12, t), metal_anthracite);
     front_b->position.set(0.0, 0.0, -0.5 * rd + 0.5 * t);
     front_b->castShadow = true;
@@ -8287,26 +8609,28 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
       side_b->castShadow = true;
       out.roof_group->add(side_b);
     }
-    // 3 internal roof purlins at x = {-hw/2, 0, +hw/2} (stopmodels.cpp line 957!)
     for (double px : {-0.5 * hw, 0.0, 0.5 * hw}) {
       auto purlin = fs::make<fs::Mesh>(fs::boxGeometry(0.05, 0.06, rd - 2.0 * t), metal_anthracite);
       purlin->position.set(px, 0.01, 0.0);
       out.roof_group->add(purlin);
     }
-    // White linear shelter ceiling lamp under front edge (stopmodels.cpp line 1034!)
+    // Upper rear/side glazing tie rails attached under the roof frame
+    auto top_back = fs::make<fs::Mesh>(fs::boxGeometry(W - 0.07, 0.055, 0.04), metal_anthracite);
+    top_back->position.set(0.0, -0.10, hd - 0.035 + 0.07);
+    out.roof_group->add(top_back);
+
     fs::MaterialParams lmp{};
     lmp.color = fs::Color(0xffffffu);
     lmp.emissive = fs::Color(0xf8fafcu);
-    lmp.emissiveIntensity = 1.25;
+    lmp.emissiveIntensity = 1.15;
     auto lamp = fs::make<fs::Mesh>(fs::boxGeometry(std::max(1.2, W - 0.30), 0.025, 0.045), fs::phong(lmp));
     lamp->position.set(0.0, -0.075, -0.5 * rd + 0.255);
     out.roof_group->add(lamp);
 
-    // Milky translucent laminated VSG roof glazing (0xe4ecef, stopmodels.cpp line 1022)
     fs::MaterialParams rgm{};
     rgm.color = fs::Color(0xe4ecefu);
     rgm.transparent = true;
-    rgm.opacity = 0.48;
+    rgm.opacity = 0.44;
     rgm.specular = fs::Color(0xffffffu);
     rgm.shininess = 120.0;
     out.roof_glass_mesh = fs::make<fs::Mesh>(fs::boxGeometry(W + 0.06, 0.024, 1.55 + 0.16), fs::phong(rgm));
@@ -8329,28 +8653,25 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
       auto c_side = fs::make<fs::Mesh>(fs::boxGeometry(cd, ch, 0.04), metal_anthracite);
       c_side->position.set(0.0, 0.0, sz * (0.5 * cw + 0.02));
       out.citylight_group->add(c_side);
-      // Two short anthracite legs anchoring the vitrine to the platform (stopmodels.cpp line 979!)
       auto leg = fs::make<fs::Mesh>(fs::boxGeometry(0.06, 0.14, 0.06), metal_anthracite);
       leg->position.set(0.0, -0.5 * ch - 0.09, sz * (0.5 * cw - 0.15));
       out.citylight_group->add(leg);
     }
-    // Inner face (+X): backlit KVG Kassel / Baunatal network map poster!
     fs::MaterialParams map_p{};
     map_p.map = proceduralKasselTransitPosterTexture();
     map_p.color = fs::Color(0xf4f4f0u);
-    map_p.emissive = fs::Color(0x64748bu);
-    map_p.emissiveIntensity = 0.42;
+    map_p.emissive = fs::Color(0x526478u);
+    map_p.emissiveIntensity = 0.35;
     auto inner_poster = fs::make<fs::Mesh>(fs::planeGeometry(cw - 2.0 * b, ch - 2.0 * b), fs::phong(map_p));
     inner_poster->rotation.y = 1.5707963267948966;
     inner_poster->position.set(0.5 * cd + 0.002, 0.0, 0.0);
     out.citylight_group->add(inner_poster);
 
-    // Outer face (-X): backlit pastoral landscape poster!
     fs::MaterialParams land_p{};
     land_p.map = proceduralKasselLandscapePosterTexture();
     land_p.color = fs::Color(0xf4f4f0u);
-    land_p.emissive = fs::Color(0x526478u);
-    land_p.emissiveIntensity = 0.36;
+    land_p.emissive = fs::Color(0x475569u);
+    land_p.emissiveIntensity = 0.30;
     auto outer_poster = fs::make<fs::Mesh>(fs::planeGeometry(cw - 2.0 * b, ch - 2.0 * b), fs::phong(land_p));
     outer_poster->rotation.y = -1.5707963267948966;
     outer_poster->position.set(-0.5 * cd - 0.002, 0.0, 0.0);
@@ -8361,30 +8682,16 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
   }
   out.world_root->add(out.citylight_group);
 
-  // 7. Exact stopmodels.cpp `sign224()` German Zeichen 224 "Haltestelle" (Yellow disc + Green ring + 3D Green H + Plates!)
+  // 7. Exact stopmodels.cpp `sign224()` German Zeichen 224 "Haltestelle" (Yellow disc + Green ring + 3D Green H!)
   out.zeichen224_group = fs::make<fs::Group>();
   {
     const double R = 0.225;
-    fs::MaterialParams yel{};
-    yel.color = fs::Color(0xf0c900u);  // Official DIN Zeichen 224 yellow
-    yel.emissive = fs::Color(0x524400u);
-    yel.emissiveIntensity = 0.35;
-    fs::MaterialParams grn{};
-    grn.color = fs::Color(0x008754u);  // Official DIN Zeichen 224 green
-    grn.emissive = fs::Color(0x003320u);
-    grn.emissiveIntensity = 0.25;
-    fs::MaterialParams wht{};
-    wht.color = fs::Color(0xf8fafcu);
-    wht.emissive = fs::Color(0x475569u);
-    wht.emissiveIntensity = 0.25;
-
-    // Outer yellow disc cylinder
+    fs::MaterialParams yel{}; yel.color = fs::Color(0xf0c900u); yel.emissive = fs::Color(0x423600u); yel.emissiveIntensity = 0.28;
+    fs::MaterialParams grn{}; grn.color = fs::Color(0x008754u); grn.emissive = fs::Color(0x00291au); grn.emissiveIntensity = 0.20;
+    fs::MaterialParams wht{}; wht.color = fs::Color(0xf8fafcu);
     auto disc_y = fs::make<fs::Mesh>(fs::cylinderGeometry(R, R, 0.026, 32), fs::phong(yel));
-    disc_y->rotation.x = 1.5707963267948966;
-    disc_y->castShadow = true;
+    disc_y->rotation.x = 1.5707963267948966; disc_y->castShadow = true;
     out.zeichen224_group->add(disc_y);
-
-    // Green ring & inner yellow disc slightly proud on both front (-Z) & back (+Z) faces!
     auto ring_g = fs::make<fs::Mesh>(fs::cylinderGeometry(0.92 * R, 0.92 * R, 0.030, 32), fs::phong(grn));
     ring_g->rotation.x = 1.5707963267948966;
     out.zeichen224_group->add(ring_g);
@@ -8392,7 +8699,6 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
     inner_y->rotation.x = 1.5707963267948966;
     out.zeichen224_group->add(inner_y);
 
-    // Official DIN green 'H' stems & crossbar (exact proportions from stopmodels.cpp lines 346-351!)
     const double stem_w = 0.157 * R, stem_h = 1.035 * R, bar_h = 0.139 * R, stem_x = 0.29 * R;
     for (double sx : {-1.0, 1.0}) {
       auto stem = fs::make<fs::Mesh>(fs::boxGeometry(stem_w, stem_h, 0.038), fs::phong(grn));
@@ -8402,36 +8708,31 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
     auto hbar = fs::make<fs::Mesh>(fs::boxGeometry(2.0 * stem_x, bar_h, 0.038), fs::phong(grn));
     out.zeichen224_group->add(hbar);
 
-    // Bus/Tram pictogram plate & Stop Name plate ("Kassel Rathaus") directly below disc (stopmodels.cpp lines 323-327!)
     auto sym_plate = fs::make<fs::Mesh>(fs::boxGeometry(0.46, 0.19, 0.022), fs::phong(wht));
     sym_plate->position.set(0.0, -0.355, 0.0);
     out.zeichen224_group->add(sym_plate);
     auto name_plate = fs::make<fs::Mesh>(fs::boxGeometry(0.68, 0.19, 0.022), fs::phong(wht));
     name_plate->position.set(0.0, -0.58, 0.0);
     out.zeichen224_group->add(name_plate);
-    // Dark green text bar representing "Kassel Rathaus" on the white stop name plate
-    auto name_bar = fs::make<fs::Mesh>(fs::boxGeometry(0.54, 0.06, 0.026), fs::phong(grn));
+    auto name_bar = fs::make<fs::Mesh>(fs::boxGeometry(0.54, 0.055, 0.026), fs::phong(grn));
     name_bar->position.set(0.0, -0.58, 0.0);
     out.zeichen224_group->add(name_bar);
   }
   out.world_root->add(out.zeichen224_group);
 
-  // 8. Exact stopmodels.cpp Timetable Case (0.44 x 0.60 m anthracite frame + white printed timetable sheet)
+  // 8. Timetable Case
   out.timetable_group = fs::make<fs::Group>();
   {
     auto frame = fs::make<fs::Mesh>(fs::boxGeometry(0.44, 0.60, 0.065), metal_anthracite);
     frame->castShadow = true;
     out.timetable_group->add(frame);
-    fs::MaterialParams sheet_p{};
-    sheet_p.color = fs::Color(0xf8fafcu);
-    sheet_p.emissive = fs::Color(0x334155u);
-    sheet_p.emissiveIntensity = 0.25;
+    fs::MaterialParams sheet_p{}; sheet_p.color = fs::Color(0xf8fafcu);
     auto sheet = fs::make<fs::Mesh>(fs::boxGeometry(0.38, 0.54, 0.070), fs::phong(sheet_p));
     out.timetable_group->add(sheet);
   }
   out.world_root->add(out.timetable_group);
 
-  // 9. Exact stopmodels.cpp `departurePost()` + `departureScreens()` DFI Amber LED Board (1.00 x 0.42 x 0.14 m + roof cap!)
+  // 9. Exact stopmodels.cpp DFI Amber LED Departure Board
   out.dfi_board_group = fs::make<fs::Group>();
   {
     auto body = fs::make<fs::Mesh>(fs::boxGeometry(1.00, 0.42, 0.14), metal_anthracite);
@@ -8445,7 +8746,7 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
     led_p.map = proceduralDfiDepartureLedTexture();
     led_p.color = fs::Color(0xffffffu);
     led_p.emissive = fs::Color(0xf59e0bu);
-    led_p.emissiveIntensity = 0.95;
+    led_p.emissiveIntensity = 0.85;
     auto led_mat = fs::phong(led_p);
     auto scr_f = fs::make<fs::Mesh>(fs::planeGeometry(0.92, 0.34), led_mat);
     scr_f->rotation.y = 3.14159265358979323846;
@@ -8457,29 +8758,23 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
   }
   out.world_root->add(out.dfi_board_group);
 
-  // 10. Exact stopmodels.cpp `binShape()` Cylindrical Green Litter Bin with Rain Cap & Throw Opening!
+  // 10. Exact stopmodels.cpp Cylindrical Green Litter Bin
   out.litter_bin_group = fs::make<fs::Group>();
   {
-    fs::MaterialParams b_dark{};
-    b_dark.color = fs::Color(0x2a2e31u);
-    fs::MaterialParams b_green{};
-    b_green.color = fs::Color(0x46524bu);  // Exact stopmodels.cpp litter bin forest green
-    b_green.shininess = 50.0;
-    fs::MaterialParams b_hole{};
-    b_hole.color = fs::Color(0x0b0c0eu);
+    fs::MaterialParams b_dark{}; b_dark.color = fs::Color(0x2a2e31u);
+    fs::MaterialParams b_green{}; b_green.color = fs::Color(0x46524bu); b_green.shininess = 50.0;
+    fs::MaterialParams b_hole{}; b_hole.color = fs::Color(0x0b0c0eu);
     auto foot = fs::make<fs::Mesh>(fs::cylinderGeometry(0.16, 0.17, 0.05, 14), fs::phong(b_dark));
     foot->position.set(0.0, -0.41, 0.0);
     out.litter_bin_group->add(foot);
     auto drum = fs::make<fs::Mesh>(fs::cylinderGeometry(0.225, 0.205, 0.79, 16), fs::phong(b_green));
-    drum->position.set(0.0, 0.01, 0.0);
-    drum->castShadow = true;
+    drum->position.set(0.0, 0.01, 0.0); drum->castShadow = true;
     out.litter_bin_group->add(drum);
     auto rim = fs::make<fs::Mesh>(fs::cylinderGeometry(0.235, 0.235, 0.035, 16), fs::phong(b_dark));
     rim->position.set(0.0, 0.42, 0.0);
     out.litter_bin_group->add(rim);
     auto dome = fs::make<fs::Mesh>(fs::sphereGeometry(0.235, 16, 8), fs::phong(b_dark));
-    dome->scale.set(1.0, 0.32, 1.0);
-    dome->position.set(0.0, 0.44, 0.0);
+    dome->scale.set(1.0, 0.32, 1.0); dome->position.set(0.0, 0.44, 0.0);
     out.litter_bin_group->add(dome);
     auto slot = fs::make<fs::Mesh>(fs::boxGeometry(0.22, 0.10, 0.05), fs::phong(b_hole));
     slot->position.set(0.0, 0.30, -0.215);
@@ -8487,7 +8782,7 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
   }
   out.world_root->add(out.litter_bin_group);
 
-  // 11. Built-in / Standalone Wooden Bench Slats (`WOOD = 0x8d6239`) + Anthracite Support Brackets!
+  // 11. Built-in / Standalone Wooden Bench Slats + Brackets
   {
     fs::MaterialParams wm{};
     wm.color = fs::Color(0x8d6239u);
@@ -8512,10 +8807,10 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
     }
   }
 
-  // 12. OPTICAL GLASS 2.0: Real Screen-Space Refractive 216-Prism Voronoi ESG Shelter Glazing + Spall Mist!
+  // 12. OPTICAL GLASS 2.0: Crystal-Clear Screen-Space Refractive 384-Prism Voronoi ESG Shelter Glazing + Spall Mist!
   {
     auto glass_geo = fs::make<fs::BufferGeometry>();
-    auto glass_mat = createFracturedGlassOpticalMaterial(1.52, 0.86, 0.97, 0.94, 0.62, "drivesim_stop_optical_esg");
+    auto glass_mat = createFracturedGlassOpticalMaterial(1.52, 0.88, 0.98, 0.95, 0.72, "drivesim_stop_optical_esg");
     out.optical_glass_mesh = fs::make<fs::Mesh>(glass_geo, glass_mat);
     out.world_root->add(out.optical_glass_mesh);
 
@@ -8523,130 +8818,124 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
     fs::MaterialParams cm{};
     cm.vertexColors = true;
     cm.transparent = true;
-    cm.opacity = 0.90;
+    cm.opacity = 0.88;
     cm.depthWrite = false;
     out.glass_crack_lines = fs::make<fs::LineSegments>(crack_geo, fs::lineBasic(cm));
     out.world_root->add(out.glass_crack_lines);
 
     auto spall_geo = fs::make<fs::BufferGeometry>();
-    auto spall_mat = createLitSphereParticlesMaterial(4.2, 1.40, "drivesim_stop_glass_spall");
+    auto spall_mat = createLitSphereParticlesMaterial(3.8, 1.35, "drivesim_stop_glass_spall");
     out.glass_spall_points = fs::make<fs::Points>(spall_geo, spall_mat);
     out.glass_spall_points->visible = false;
     out.world_root->add(out.glass_spall_points);
   }
 
-  // 13. Detailed DriveSim Sculpted 3D Vehicle (VW Passat 3BG / T4 Van / Citaro Bus / Actros Truck)
-  // with separate front crumple hood & cracking windshield!
+  // 13. AUTHENTIC DRIVESIM LOFTED 3D CAR BODY (`carBody.cpp` port with wheel arches, raked glass, mirrors, lamps & live V-crumple!)
   out.vehicle_group = fs::make<fs::Group>();
   {
-    const std::uint32_t body_hex = (cfg.vehicle == StopVehiclePreset::CitaroBus14000kg) ? 0xeab308u
-                                 : (cfg.vehicle == StopVehiclePreset::ActrosTruck18000kg ? 0xdc2626u
-                                 : (cfg.vehicle == StopVehiclePreset::VwT4Van2400kg ? 0xe2e8f0u : 0x1e40afu));
+    const std::uint32_t body_hex = (cfg.vehicle == StopVehiclePreset::CitaroBus14000kg) ? 0xd99b16u
+                                 : (cfg.vehicle == StopVehiclePreset::ActrosTruck18000kg ? 0xb91c1cu
+                                 : (cfg.vehicle == StopVehiclePreset::VwT4Van2400kg ? 0xdce3ebu : 0x1e3a5fu));  // Metallic dark navy Passat!
     fs::MaterialParams bm{};
     bm.color = fs::Color(body_hex);
-    bm.specular = fs::Color(0xe2e8f0u);
-    bm.shininess = 128.0;
+    bm.specular = fs::Color(0xf1f5f9u);
+    bm.shininess = 145.0;
     auto paint_mat = fs::phong(bm);
-    paint_mat->patch = createPbrClearcoatSssPatch(0.85, 0.15, 0.05, 0.16);
+    paint_mat->patch = createPbrClearcoatSssPatch(0.92, 0.12, 0.04, 0.14);
 
-    // Main lower chassis & rear trunk/body
-    auto chassis = fs::make<fs::Mesh>(fs::boxGeometry(1.76, 0.56, 3.10), paint_mat);
-    chassis->position.set(0.0, 0.58, -0.58);
-    chassis->castShadow = true;
-    out.vehicle_group->add(chassis);
+    auto body_geo = fs::make<fs::BufferGeometry>();
+    auto glass_geo = fs::make<fs::BufferGeometry>();
+    buildDriveSimLoftedCarMeshes(*body_geo, *glass_geo, cfg.vehicle, 0.0, 0.0);
 
-    // Front crumple hood/nose (deforms dynamically along Z on impact with SHS columns!)
-    out.vehicle_hood_mesh = fs::make<fs::Mesh>(fs::boxGeometry(1.70, 0.46, 1.32), paint_mat);
-    out.vehicle_hood_mesh->position.set(0.0, 0.54, 1.56);
-    out.vehicle_hood_mesh->castShadow = true;
-    out.vehicle_group->add(out.vehicle_hood_mesh);
+    out.vehicle_body_mesh = fs::make<fs::Mesh>(body_geo, paint_mat);
+    out.vehicle_body_mesh->castShadow = true;
+    out.vehicle_group->add(out.vehicle_body_mesh);
 
-    // Front grille & dark lower bumper apron
     fs::MaterialParams gm{};
-    gm.color = fs::Color(0x111827u);
-    gm.shininess = 40.0;
-    auto bumper = fs::make<fs::Mesh>(fs::boxGeometry(1.78, 0.24, 0.18), fs::phong(gm));
-    bumper->position.set(0.0, 0.36, 2.20);
-    out.vehicle_group->add(bumper);
-    auto grille = fs::make<fs::Mesh>(fs::boxGeometry(0.76, 0.16, 0.08), fs::phong(gm));
-    grille->position.set(0.0, 0.62, 2.21);
+    gm.color = fs::Color(0x1b2838u);
+    gm.specular = fs::Color(0xffffffu);
+    gm.shininess = 180.0;
+    gm.transparent = true;
+    gm.opacity = 0.72;
+    gm.side = fs::Side::Double;
+    out.vehicle_glass_mesh = fs::make<fs::Mesh>(glass_geo, fs::phong(gm));
+    out.vehicle_group->add(out.vehicle_glass_mesh);
+
+    const bool is_bus_or_truck = (cfg.vehicle == StopVehiclePreset::CitaroBus14000kg || cfg.vehicle == StopVehiclePreset::ActrosTruck18000kg);
+    const double car_hw = is_bus_or_truck ? 1.24 : (cfg.vehicle == StopVehiclePreset::VwT4Van2400kg ? 0.94 : 0.88);
+    const double car_hl = (cfg.vehicle == StopVehiclePreset::CitaroBus14000kg) ? 4.10
+                        : (cfg.vehicle == StopVehiclePreset::ActrosTruck18000kg ? 3.30
+                        : (cfg.vehicle == StopVehiclePreset::VwT4Van2400kg ? 2.39 : 2.28));
+    const double wb_h = (cfg.vehicle == StopVehiclePreset::CitaroBus14000kg) ? 2.40
+                      : (cfg.vehicle == StopVehiclePreset::ActrosTruck18000kg ? 1.95
+                      : (cfg.vehicle == StopVehiclePreset::VwT4Van2400kg ? 1.46 : 1.34));
+    const double wrad = is_bus_or_truck ? 0.48 : (cfg.vehicle == StopVehiclePreset::VwT4Van2400kg ? 0.35 : 0.33);
+
+    // Detachable Front Bumper + Radiator Grille + German License Plate (`KS • DS 26`)
+    fs::MaterialParams trim_p{};
+    trim_p.color = fs::Color(0x16191fu);
+    trim_p.shininess = 36.0;
+    out.vehicle_bumper_mesh = fs::make<fs::Mesh>(fs::boxGeometry(car_hw * 1.88, 0.22, 0.16), fs::phong(trim_p));
+    out.vehicle_bumper_mesh->position.set(0.0, 0.36, car_hl - 0.02);
+    out.vehicle_bumper_mesh->castShadow = true;
+    out.vehicle_group->add(out.vehicle_bumper_mesh);
+
+    auto grille = fs::make<fs::Mesh>(fs::boxGeometry(car_hw * 0.72, 0.14, 0.06), fs::phong(trim_p));
+    grille->position.set(0.0, is_bus_or_truck ? 0.85 : 0.58, car_hl - 0.01);
     out.vehicle_group->add(grille);
 
-    // Cabin greenhouse roof & pillars
-    auto roof_cap = fs::make<fs::Mesh>(fs::boxGeometry(1.44, 0.10, 1.72), paint_mat);
-    roof_cap->position.set(0.0, 1.38, -0.32);
-    roof_cap->castShadow = true;
-    out.vehicle_group->add(roof_cap);
+    fs::MaterialParams plate_m{}; plate_m.color = fs::Color(0xf8fafcu);
+    auto plate_f = fs::make<fs::Mesh>(fs::boxGeometry(0.46, 0.10, 0.03), fs::phong(plate_m));
+    plate_f->position.set(0.0, 0.42, car_hl + 0.02);
+    out.vehicle_group->add(plate_f);
 
-    // Side & rear tinted cabin glass
-    fs::MaterialParams wg{};
-    wg.color = fs::Color(0x1e293bu);
-    wg.specular = fs::Color(0xe2e8f0u);
-    wg.shininess = 150.0;
-    wg.transparent = true;
-    wg.opacity = 0.78;
-    auto cabin_glass = fs::make<fs::Mesh>(fs::boxGeometry(1.46, 0.46, 1.66), fs::phong(wg));
-    cabin_glass->position.set(0.0, 1.10, -0.34);
-    out.vehicle_group->add(cabin_glass);
-
-    // Raked front windshield (turns cracked spiderweb-white on severe column/roof impact!)
-    fs::MaterialParams ws{};
-    ws.color = fs::Color(0x64748bu);
-    ws.specular = fs::Color(0xffffffu);
-    ws.shininess = 160.0;
-    ws.transparent = true;
-    ws.opacity = 0.68;
-    out.vehicle_windshield_mesh = fs::make<fs::Mesh>(fs::boxGeometry(1.46, 0.64, 0.035), fs::phong(ws));
-    out.vehicle_windshield_mesh->rotation.x = -0.86;  // Classic automotive raked windshield angle!
-    out.vehicle_windshield_mesh->position.set(0.0, 1.12, 0.72);
-    out.vehicle_group->add(out.vehicle_windshield_mesh);
-
-    // Bright headlamps & red tail lamps
-    fs::MaterialParams hl{};
-    hl.color = fs::Color(0xfef9c3u);
-    hl.emissive = fs::Color(0xfde047u);
-    hl.emissiveIntensity = 1.45;
-    fs::MaterialParams tl{};
-    tl.color = fs::Color(0xef4444u);
-    tl.emissive = fs::Color(0xdc2626u);
-    tl.emissiveIntensity = 1.15;
-    for (double xs : {-0.62, 0.62}) {
-      auto lamp = fs::make<fs::Mesh>(fs::boxGeometry(0.32, 0.14, 0.08), fs::phong(hl));
-      lamp->position.set(xs, 0.62, 2.22);
+    // Crisp Headlamps, Red Tail Lamps & Side Mirrors
+    fs::MaterialParams hl{}; hl.color = fs::Color(0xfefce8u); hl.emissive = fs::Color(0xfde68au); hl.emissiveIntensity = 1.65;
+    fs::MaterialParams tl{}; tl.color = fs::Color(0xdc2626u); tl.emissive = fs::Color(0xb91c1cu); tl.emissiveIntensity = 1.20;
+    for (double xs : {-1.0, 1.0}) {
+      auto lamp = fs::make<fs::Mesh>(fs::boxGeometry(0.32, 0.12, 0.06), fs::phong(hl));
+      lamp->position.set(xs * (car_hw * 0.66), is_bus_or_truck ? 0.88 : 0.60, car_hl - 0.03);
       out.vehicle_group->add(lamp);
-      auto tail = fs::make<fs::Mesh>(fs::boxGeometry(0.34, 0.14, 0.08), fs::phong(tl));
-      tail->position.set(xs, 0.68, -2.14);
+      auto tail = fs::make<fs::Mesh>(fs::boxGeometry(0.34, 0.13, 0.06), fs::phong(tl));
+      tail->position.set(xs * (car_hw * 0.66), is_bus_or_truck ? 0.92 : 0.72, -car_hl + 0.02);
       out.vehicle_group->add(tail);
+      // Wing mirrors
+      auto mir = fs::make<fs::Mesh>(fs::boxGeometry(0.16, 0.09, 0.11), paint_mat);
+      mir->position.set(xs * (car_hw + 0.06), is_bus_or_truck ? 1.65 : 0.94, wb_h - 0.52);
+      out.vehicle_group->add(mir);
     }
 
-    // 4 Rubber Tires + Silver Alloy Wheel Rims
-    fs::MaterialParams wm{};
-    wm.color = fs::Color(0x111418u);
-    wm.shininess = 18.0;
-    fs::MaterialParams rim_m{};
-    rim_m.color = fs::Color(0xcbd5e1u);
-    rim_m.shininess = 130.0;
-    for (double xs : {-0.86, 0.86}) {
-      for (double zs : {-1.32, 1.38}) {
-        auto wh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.33, 0.33, 0.22, 16), fs::phong(wm));
+    // 4 Rubber Tires + Multi-Tone Alloy Wheel Rims recessed cleanly inside wheel arches!
+    fs::MaterialParams wm{}; wm.color = fs::Color(0x14171cu); wm.shininess = 20.0;
+    fs::MaterialParams rim_m{}; rim_m.color = fs::Color(0xdbe2e9u); rim_m.shininess = 155.0;
+    for (double xs : {-1.0, 1.0}) {
+      for (double zs : {-wb_h, wb_h}) {
+        auto wh = fs::make<fs::Mesh>(fs::cylinderGeometry(wrad, wrad, 0.22, 18), fs::phong(wm));
         wh->rotation.z = 1.5707963;
-        wh->position.set(xs, 0.33, zs);
+        wh->position.set(xs * (car_hw - 0.08), wrad, zs);
+        wh->castShadow = true;
         out.vehicle_group->add(wh);
-        auto rim = fs::make<fs::Mesh>(fs::cylinderGeometry(0.20, 0.20, 0.235, 12), fs::phong(rim_m));
+        auto rim = fs::make<fs::Mesh>(fs::cylinderGeometry(wrad * 0.62, wrad * 0.62, 0.236, 14), fs::phong(rim_m));
         rim->rotation.z = 1.5707963;
-        rim->position.set(xs, 0.33, zs);
+        rim->position.set(xs * (car_hw - 0.08), wrad, zs);
         out.vehicle_group->add(rim);
       }
     }
   }
   out.world_root->add(out.vehicle_group);
 
-  // 14. Glowing Steel-Impact & DFI Short-Circuit Electrical Sparks
+  // 14. Glowing Steel-Impact Sparks + Volumetric White Radiator Steam Plume!
   auto sp_geo = fs::make<fs::BufferGeometry>();
-  auto sp_mat = createLitSphereParticlesMaterial(6.5, 2.1, "drivesim_stop_sparks");
+  auto sp_mat = createLitSphereParticlesMaterial(5.5, 2.2, "drivesim_stop_sparks");
   out.spark_cloud = fs::make<fs::Points>(sp_geo, sp_mat);
   out.spark_cloud->visible = false;
   out.world_root->add(out.spark_cloud);
+
+  auto st_geo = fs::make<fs::BufferGeometry>();
+  auto st_mat = createVolumetricPlumeMaterial(26.0, false, "drivesim_radiator_steam");
+  out.steam_cloud = fs::make<fs::Points>(st_geo, st_mat);
+  out.steam_cloud->visible = false;
+  out.world_root->add(out.steam_cloud);
 
   syncDriveSimTransitStopPEScene(out, sim);
   return out;
@@ -8659,7 +8948,7 @@ void syncDriveSimTransitStopPEScene(DriveSimTransitStopPeScene& pe_scene, const 
 
   if (pe_scene.platform_mesh) {
     pe_scene.platform_mesh->scale.set(1.0, kh, 1.0);
-    pe_scene.platform_mesh->position.set(0.0, 0.5 * kh, 1.28);
+    pe_scene.platform_mesh->position.set(0.0, 0.5 * kh, 2.78);
   }
   if (pe_scene.tactile_group) {
     pe_scene.tactile_group->position.set(0.0, kh, -1.08);
@@ -8688,12 +8977,12 @@ void syncDriveSimTransitStopPEScene(DriveSimTransitStopPeScene& pe_scene, const 
       pe_scene.roof_group->rotation.set(rf.pitch_rad, rf.yaw_rad, rf.roll_rad);
       if (pe_scene.roof_glass_mesh && pe_scene.roof_glass_mesh->material) {
         pe_scene.roof_glass_mesh->material->color = fs::Color(rf.glass_cracked ? 0xf8fafcu : 0xe4ecefu);
-        pe_scene.roof_glass_mesh->material->opacity = rf.glass_cracked ? 0.84 : 0.46;
+        pe_scene.roof_glass_mesh->material->opacity = rf.glass_cracked ? 0.78 : 0.44;
       }
     }
   }
 
-  // Sync authentic 1-to-1 stopmodels.cpp dynamic 6-DOF furniture assemblies (Citylight, Zeichen 224, Timetable, DFI, Bin, Bench!)
+  // Sync authentic 1-to-1 stopmodels.cpp dynamic 6-DOF furniture assemblies
   if (pe_scene.citylight_group) pe_scene.citylight_group->visible = false;
   if (pe_scene.zeichen224_group) pe_scene.zeichen224_group->visible = false;
   if (pe_scene.timetable_group) pe_scene.timetable_group->visible = false;
@@ -8735,7 +9024,7 @@ void syncDriveSimTransitStopPEScene(DriveSimTransitStopPeScene& pe_scene, const 
     }
   }
 
-  // Sync live 216-Prism Optical Glass 2.0 Voronoi Mesh + Crack Web + Glass Powder Spall Mist!
+  // Sync live 384-Prism Crystal-Clear Optical Glass 2.0 Voronoi Mesh + Crack Web + Glass Powder Spall Mist!
   const auto gdata = sim.buildOpticalStopGlassMesh();
   if (pe_scene.optical_glass_mesh && pe_scene.optical_glass_mesh->geometry) {
     if (!gdata.positions.empty() && !gdata.indices.empty()) {
@@ -8778,47 +9067,50 @@ void syncDriveSimTransitStopPEScene(DriveSimTransitStopPeScene& pe_scene, const 
     }
   }
 
-  // Sync DriveSim 3D Vehicle Pose + Dynamic Front Hood Crumple + Cracked Car Windshield!
+  // Sync Authentic DriveSim Lofted Car Pose (with Suspension Pitch/Roll/Yaw) + Live V-Crumple Nose Mesh!
   if (pe_scene.vehicle_group) {
-    const double sx = (cfg.vehicle == StopVehiclePreset::CitaroBus14000kg || cfg.vehicle == StopVehiclePreset::ActrosTruck18000kg) ? 1.42
-                    : (cfg.vehicle == StopVehiclePreset::VwT4Van2400kg ? 1.12 : 1.0);
-    const double sy = (cfg.vehicle == StopVehiclePreset::CitaroBus14000kg || cfg.vehicle == StopVehiclePreset::ActrosTruck18000kg) ? 1.85
-                    : (cfg.vehicle == StopVehiclePreset::VwT4Van2400kg ? 1.32 : 1.0);
-    const double sz = (cfg.vehicle == StopVehiclePreset::CitaroBus14000kg) ? 1.95
-                    : (cfg.vehicle == StopVehiclePreset::ActrosTruck18000kg ? 1.65 : (cfg.vehicle == StopVehiclePreset::VwT4Van2400kg ? 1.10 : 1.0));
-    pe_scene.vehicle_group->scale.set(sx, sy, sz);
     pe_scene.vehicle_group->position.set(sum.vehicle_x_m, sum.vehicle_y_m, sum.vehicle_z_m);
-    pe_scene.vehicle_group->rotation.set(0.0, sum.vehicle_yaw_rad, 0.0);
-    if (pe_scene.vehicle_hood_mesh) {
-      const double cr = sum.hood_crush_01;
-      pe_scene.vehicle_hood_mesh->scale.set(1.0 + 0.08 * cr, 1.0 + 0.16 * cr, 1.0 - 0.32 * cr);
-      pe_scene.vehicle_hood_mesh->position.set(0.0, 0.54 + 0.06 * cr, 1.56 - 0.22 * cr);
-      pe_scene.vehicle_hood_mesh->rotation.x = -0.22 * cr;
+    pe_scene.vehicle_group->rotation.set(sum.vehicle_pitch_rad, sum.vehicle_yaw_rad, sum.vehicle_roll_rad);
+    if (pe_scene.vehicle_body_mesh && pe_scene.vehicle_body_mesh->geometry &&
+        pe_scene.vehicle_glass_mesh && pe_scene.vehicle_glass_mesh->geometry) {
+      buildDriveSimLoftedCarMeshes(*pe_scene.vehicle_body_mesh->geometry,
+                                   *pe_scene.vehicle_glass_mesh->geometry,
+                                   cfg.vehicle, sum.hood_crush_01, sum.hood_impact_lat_m);
     }
-    if (pe_scene.vehicle_windshield_mesh && pe_scene.vehicle_windshield_mesh->material) {
-      pe_scene.vehicle_windshield_mesh->material->color = fs::Color(sum.windshield_cracked ? 0xe2e8f0u : 0x64748bu);
-      pe_scene.vehicle_windshield_mesh->material->opacity = sum.windshield_cracked ? 0.92 : 0.68;
+    if (pe_scene.vehicle_glass_mesh && pe_scene.vehicle_glass_mesh->material) {
+      pe_scene.vehicle_glass_mesh->material->color = fs::Color(sum.windshield_cracked ? 0xdbeafeu : 0x1b2838u);
+      pe_scene.vehicle_glass_mesh->material->opacity = sum.windshield_cracked ? 0.88 : 0.72;
+    }
+    if (pe_scene.vehicle_bumper_mesh) {
+      const double car_hl = (cfg.vehicle == StopVehiclePreset::CitaroBus14000kg) ? 4.10
+                          : (cfg.vehicle == StopVehiclePreset::ActrosTruck18000kg ? 3.30
+                          : (cfg.vehicle == StopVehiclePreset::VwT4Van2400kg ? 2.39 : 2.28));
+      if (sum.bumper_detached) {
+        pe_scene.vehicle_bumper_mesh->position.set(sum.hood_impact_lat_m * 0.45, 0.22, car_hl - 0.18 + sum.hood_crush_01 * 0.35);
+        pe_scene.vehicle_bumper_mesh->rotation.set(0.28, -0.35 * sum.hood_crush_01, 0.18);
+      } else {
+        pe_scene.vehicle_bumper_mesh->position.set(0.0, 0.36, car_hl - 0.02);
+        pe_scene.vehicle_bumper_mesh->rotation.set(0.0, 0.0, 0.0);
+      }
     }
   }
 
-  // Steel-Impact & DFI Electrical Arc Sparks
+  // Steel-Impact Sparks + Volumetric White Radiator Steam Plume!
+  const double nose_x = sum.vehicle_x_m + std::sin(sum.vehicle_yaw_rad) * 1.95;
+  const double nose_z = sum.vehicle_z_m + std::cos(sum.vehicle_yaw_rad) * 1.95;
   if (pe_scene.spark_cloud && pe_scene.spark_cloud->geometry) {
     pe_scene.spark_cloud->visible = (sum.active_sparks > 0);
     if (sum.active_sparks > 0) {
       const int nsp = sum.active_sparks;
-      std::vector<float> sp;
-      std::vector<float> sc;
+      std::vector<float> sp, sc;
       sp.reserve(static_cast<std::size_t>(nsp) * 3);
       sc.reserve(static_cast<std::size_t>(nsp) * 3);
-      const double cx_s = sum.vehicle_x_m + std::sin(sum.vehicle_yaw_rad) * 1.6;
-      const double cz_s = sum.vehicle_z_m + std::cos(sum.vehicle_yaw_rad) * 1.6;
       for (int k = 0; k < nsp; ++k) {
         const double ang = 6.2831853 * static_cast<double>(k) / static_cast<double>(nsp) + sum.sim_time_s * 6.5;
-        const double r = 0.12 + 0.95 * std::fmod(sum.sim_time_s * 3.1 + 0.17 * static_cast<double>(k), 1.0);
-        sp.push_back(static_cast<float>(cx_s + r * std::cos(ang)));
-        sp.push_back(static_cast<float>(kh + 0.35 + 0.85 * std::abs(std::sin(ang * 2.1))));
-        sp.push_back(static_cast<float>(cz_s + r * std::sin(ang)));
-        // Bright orange-gold steel sparks + electric blue-white DFI arcs
+        const double r = 0.10 + 0.85 * std::fmod(sum.sim_time_s * 3.1 + 0.17 * static_cast<double>(k), 1.0);
+        sp.push_back(static_cast<float>(nose_x + r * std::cos(ang)));
+        sp.push_back(static_cast<float>(kh + 0.35 + 0.78 * std::abs(std::sin(ang * 2.1))));
+        sp.push_back(static_cast<float>(nose_z + r * std::sin(ang)));
         const bool elec = (sum.dfi_board_knocked && (k % 3 == 0));
         sc.push_back(elec ? 0.65f : 1.0f);
         sc.push_back(elec ? 0.92f : 0.78f);
@@ -8827,6 +9119,29 @@ void syncDriveSimTransitStopPEScene(DriveSimTransitStopPeScene& pe_scene, const 
       pe_scene.spark_cloud->geometry->setAttribute("position", fs::attr(std::move(sp), 3));
       pe_scene.spark_cloud->geometry->setAttribute("color", fs::attr(std::move(sc), 3));
       pe_scene.spark_cloud->geometry->computeBoundingSphere();
+    }
+  }
+  if (pe_scene.steam_cloud && pe_scene.steam_cloud->geometry) {
+    const bool show_steam = (sum.hood_crush_01 > 0.12);
+    pe_scene.steam_cloud->visible = show_steam;
+    if (show_steam) {
+      constexpr int kSteam = 36;
+      std::vector<float> stp, stc;
+      stp.reserve(kSteam * 3);
+      stc.reserve(kSteam * 3);
+      for (int k = 0; k < kSteam; ++k) {
+        const double phase = std::fmod(sum.sim_time_s * 0.9 + static_cast<double>(k) / static_cast<double>(kSteam), 1.0);
+        const double ang = static_cast<double>(k) * 2.39996;
+        const double rad = 0.12 + 0.55 * phase;
+        stp.push_back(static_cast<float>(nose_x + rad * std::cos(ang) - 0.15 * phase));
+        stp.push_back(static_cast<float>(kh + 0.72 + 1.45 * phase));
+        stp.push_back(static_cast<float>(nose_z + rad * std::sin(ang)));
+        const float lum = static_cast<float>(0.82 - 0.25 * phase);
+        stc.push_back(lum); stc.push_back(lum * 1.02f); stc.push_back(lum * 1.05f);
+      }
+      pe_scene.steam_cloud->geometry->setAttribute("position", fs::attr(std::move(stp), 3));
+      pe_scene.steam_cloud->geometry->setAttribute("color", fs::attr(std::move(stc), 3));
+      pe_scene.steam_cloud->geometry->computeBoundingSphere();
     }
   }
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);

@@ -2672,7 +2672,7 @@ struct Pe3DViewportApp {
             ms::syncDriveSimTransitStopPEScene(stop9_pe, *stop9_sim);
           }
           sc = stop9_pe.scene.get(); cam = stop9_pe.camera.get();
-          tx = 0.0; ty = 1.25; tz = 0.0; dist = 6.1;
+          tx = -0.25; ty = 1.18; tz = 0.0; dist = 5.35;
         }
         break;
       case 89:  // Realistic Multi-Type Polygonal Glass Fracture & Interactive Click-to-Shatter
@@ -2709,7 +2709,12 @@ struct Pe3DViewportApp {
       orbit.pitch += (orbit.target_pitch - orbit.pitch) * alpha;
       orbit.zoom += (orbit.target_zoom - orbit.zoom) * alpha;
 
-      ms::applyStudioThemeToScene(*sc, visual.theme, std::max(0.2, dist));
+      // Outdoor urban crash-test Scene 88 preserves natural daylight sky when user hasn't picked Blueprint CAD!
+      const ms::PeStudioTheme eff_theme =
+          (active_scene == 88 && visual.theme == ms::PeStudioTheme::DarkroomLab)
+              ? ms::PeStudioTheme::DaylightStudio
+              : visual.theme;
+      ms::applyStudioThemeToScene(*sc, eff_theme, std::max(0.2, dist));
       positionOrbitCamera(*cam, tx, ty, tz, dist);
       if (visual.cad_quad_view) {
         post_process.renderQuadCadView(renderer, *sc, *cam, tx, ty, tz, dist, visual);

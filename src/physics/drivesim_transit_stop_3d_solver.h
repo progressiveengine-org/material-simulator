@@ -126,6 +126,8 @@ struct DriveSimTransitStopSummary {
   double vehicle_y_m = 0.0;
   double vehicle_z_m = -3.0;
   double vehicle_yaw_rad = 0.0;
+  double vehicle_pitch_rad = 0.0;  // Kerb-climb nose-up -> column-impact nose-dive pitch
+  double vehicle_roll_rad = 0.0;   // Suspension body roll during oblique kerb impact
   double vehicle_speed_kmh = 52.0;
   double delta_v_kmh = 0.0;
   double peak_decel_g = 0.0;
@@ -151,7 +153,9 @@ struct DriveSimTransitStopSummary {
   bool dfi_board_knocked = false;
   bool roof_collapsed = false;
   bool windshield_cracked = false;
+  bool bumper_detached = false;
   double hood_crush_01 = 0.0;
+  double hood_impact_lat_m = 0.0;  // Lateral offset on vehicle front face where column indents the hood!
   int active_glass_spall = 0;
   std::string outcome_regime = "APPROACHING";
   std::string status = "READY";
@@ -208,6 +212,9 @@ class DriveSimTransitStop3DSolver {
   double veh_x_ = 0.0, veh_y_ = 0.0, veh_z_ = -3.4;
   double veh_vx_ = 0.0, veh_vy_ = 0.0, veh_vz_ = 0.0;
   double veh_yaw_ = 0.0;
+  double veh_pitch_ = 0.0, veh_vpitch_ = 0.0;
+  double veh_roll_ = 0.0, veh_vroll_ = 0.0;
+  double veh_vyaw_ = 0.0;
   double veh_mass_kg_ = 1500.0;
   double veh_bumper_h_m_ = 0.52;
   double veh_half_w_m_ = 0.88;
