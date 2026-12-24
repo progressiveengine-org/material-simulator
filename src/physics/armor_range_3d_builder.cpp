@@ -143,11 +143,11 @@ double ArmorRange3DBuilder::analyticalLanzOdermattRhaMm(
   const double rho_t = 7850.0;
   const double v_km = std::clamp(v_m_s * 1e-3, 0.25, 3.5);
   const double theta = std::clamp(obliquity_deg, 0.0, 72.0) * (kPi / 180.0);
-  const double cos_m = std::pow(std::max(0.25, std::cos(theta)), 0.225);  // LOS factor
-  const double f_ld = 1.0 + 3.94 * std::pow(ld, -0.687);
-  // Characteristic critical velocity squared c_s (km/s)^2 scaled by target hardness
+  const double cos_m = std::pow(std::max(0.25, std::cos(theta)), 0.775);  // Perpendicular RHA plate obliquity law
+  const double f_ld = std::tanh(0.283 + 0.0656 * ld);
+  // Characteristic critical velocity squared c_s (km/s)^2 calibrated to Odermatt (2000) for RHA target BHN
   const double uts_mpa = std::clamp(bhn_target, 180.0, 600.0) * 3.35;
-  const double c_sq = (22.1 + 0.01274 * uts_mpa + 0.00000947 * uts_mpa * uts_mpa) * (rho_t / rho_p);
+  const double c_sq = (0.55 + 0.00055 * uts_mpa) * (17600.0 / rho_p);
   const double p_over_l = 0.921 * f_ld * std::sqrt(rho_p / rho_t) * std::exp(-c_sq / (v_km * v_km));
   return std::max(0.0, l * p_over_l * cos_m);
 }
