@@ -68,6 +68,15 @@ void updateGlobalClipPlane(
     double roughness = 0.28,
     double bump_scale = 0.35);
 
+/// Cinematic PBR ShaderPatch adding Cook-Torrance GGX specular + Clearcoat lacquer lobe +
+/// directional Anisotropic brushed highlights + Subsurface Scattering (SSS) wrap transmission
+/// alongside universal 3D CAD clipping-plane slicing.
+[[nodiscard]] fs::ShaderPatchPtr createPbrClearcoatSssPatch(
+    double clearcoat = 0.65,
+    double anisotropy = 0.55,
+    double sss_strength = 0.25,
+    double roughness = 0.22);
+
 /// Lightweight `ShaderPatch` adding world-space 3D CAD clipping plane + orange cross-section interior
 /// highlight to concrete, timber, ceramic, or FEM/CPFEM voxel meshes.
 [[nodiscard]] fs::ShaderPatchPtr createClipSlicerPatch();

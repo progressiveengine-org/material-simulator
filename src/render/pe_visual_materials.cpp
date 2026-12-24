@@ -272,6 +272,95 @@ fs::ShaderPatchPtr createMetallicIblBumpPatch(
   return patch;
 }
 
+fs::ShaderPatchPtr createPbrClearcoatSssPatch(
+    double clearcoat,
+    double anisotropy,
+    double sss_strength,
+    double roughness) {
+  auto patch = std::make_shared<fs::ShaderPatch>();
+  patch->key = "ms_pbr_ggx_clearcoat_aniso_sss_v1";
+  patch->uniform("uMsClipPlane", sharedClipPlaneUniform());
+  patch->uniform(
+      "uMsPbrAdv",
+      fs::Uniform::vec4(
+          std::clamp(clearcoat, 0.0, 1.0),
+          std::clamp(anisotropy, 0.0, 1.0),
+          std::clamp(sss_strength, 0.0, 1.0),
+          std::clamp(roughness, 0.05, 0.95)));
+
+  patch->after(fs::ShaderPatch::Vertex, "common", "varying vec3 vMsWorldPos;\n");
+  patch->after(
+      fs::ShaderPatch::Vertex,
+      "project_vertex",
+      "vec4 msWp4 = vec4(transformed, 1.0);\n"
+      "#ifdef USE_INSTANCING\n"
+      "  msWp4 = instanceMatrix * msWp4;\n"
+      "#endif\n"
+      "msWp4 = modelMatrix * msWp4;\n"
+      "vMsWorldPos = msWp4.xyz;\n");
+
+  patch->after(
+      fs::ShaderPatch::Fragment,
+      "common",
+      "uniform vec4 uMsClipPlane;\n"
+      "uniform vec4 uMsPbrAdv;\n"
+      "varying vec3 vMsWorldPos;\n"
+      "float msDggx(float ndoth, float a) {\n"
+      "  float a2 = a * a;\n"
+      "  float d = (ndoth * ndoth) * (a2 - 1.0) + 1.0;\n"
+      "  return a2 / max(0.0005, 3.14159265 * d * d);\n"
+      "}\n");
+
+  patch->after(
+      fs::ShaderPatch::Fragment,
+      "clipping_planes_fragment",
+      "if (dot(vMsWorldPos, uMsClipPlane.xyz) + uMsClipPlane.w > 0.0) discard;\n");
+
+  patch->before(
+      fs::ShaderPatch::Fragment,
+      "opaque_fragment",
+      "{\n"
+      "  vec3 V = normalize(vViewPosition);\n"
+      "  vec3 N = normalize(normal);\n"
+      "  vec3 Lkey = normalize(vec3(0.54, 0.72, 0.44));\n"
+      "  vec3 H = normalize(V + Lkey);\n"
+      "  float ndotv = max(0.001, dot(N, V));\n"
+      "  float ndotl = max(0.0, dot(N, Lkey));\n"
+      "  float ndoth = max(0.0, dot(N, H));\n"
+      "  float vdoth = max(0.0, dot(V, H));\n"
+      "  float cc = uMsPbrAdv.x;\n"
+      "  float aniso = uMsPbrAdv.y;\n"
+      "  float sss = uMsPbrAdv.z;\n"
+      "  float rough = uMsPbrAdv.w;\n"
+      "  // 1) Anisotropic brushed GGX highlight (stretched along tangent T)\n"
+      "  vec3 upRef = abs(N.y) < 0.92 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);\n"
+      "  vec3 T = normalize(cross(upRef, N));\n"
+      "  vec3 B = cross(N, T);\n"
+      "  float tdoth = dot(T, H);\n"
+      "  float bdoth = dot(B, H);\n"
+      "  float ax = max(0.05, rough * (1.0 + 0.85 * aniso));\n"
+      "  float ay = max(0.04, rough * (1.0 - 0.65 * aniso));\n"
+      "  float anisoDen = (tdoth * tdoth) / (ax * ax) + (bdoth * bdoth) / (ay * ay) + ndoth * ndoth;\n"
+      "  float dAniso = 1.0 / max(0.002, 3.14159265 * ax * ay * anisoDen * anisoDen);\n"
+      "  float fSchlick = 0.06 + 0.94 * pow(1.0 - vdoth, 5.0);\n"
+      "  vec3 ggxSpec = mix(vec3(1.0), diffuseColor.rgb, 0.45) * min(3.5, dAniso * fSchlick * 0.24) * ndotl;\n"
+      "  // 2) Dielectric Clearcoat lacquer lobe (IOR 1.5, sharp gloss)\n"
+      "  float dCoat = msDggx(ndoth, 0.09);\n"
+      "  float fCoat = 0.04 + 0.96 * pow(1.0 - ndotv, 5.0);\n"
+      "  vec3 coatLight = vec3(1.0, 0.99, 0.97) * min(2.8, dCoat * fCoat * 0.18) * cc * (0.25 + 0.75 * ndotl);\n"
+      "  // 3) Wrap Subsurface Scattering (SSS) + back-lit translucency for ceramics/polymers/composites\n"
+      "  float wrapL = max(0.0, (dot(N, Lkey) + 0.55) / 1.55);\n"
+      "  float backTrans = pow(max(0.0, dot(V, -Lkey + N * 0.35)), 3.0);\n"
+      "  vec3 sssCol = diffuseColor.rgb * vec3(1.18, 0.82, 0.68) * (0.35 * wrapL + 0.55 * backTrans) * sss;\n"
+      "  outgoingLight += ggxSpec + coatLight + sssCol;\n"
+      "  if (!gl_FrontFacing && dot(uMsClipPlane.xyz, uMsClipPlane.xyz) > 0.01) {\n"
+      "    float hatch = step(0.5, fract((vMsWorldPos.x + vMsWorldPos.y + vMsWorldPos.z) * 28.0));\n"
+      "    outgoingLight = mix(outgoingLight, vec3(0.95, 0.52, 0.14) * (0.55 + 0.35 * hatch), 0.42);\n"
+      "  }\n"
+      "}\n");
+  return patch;
+}
+
 fs::ShaderPatchPtr createClipSlicerPatch() {
   static fs::ShaderPatchPtr cached = []() {
     auto patch = std::make_shared<fs::ShaderPatch>();

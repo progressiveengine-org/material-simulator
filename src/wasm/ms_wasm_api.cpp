@@ -16,6 +16,7 @@
 #include "physics/assembly_contact_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/ballistics_armor_solver.h"
+#include "physics/ballistics_v2_heat_hefrag_solver.h"
 #include "physics/bending_crack_forecast.h"
 #include "physics/blast_3d_combustion_solver.h"
 #include "physics/blast_euler_fsi_solver.h"
@@ -26,10 +27,13 @@
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/electromagnetics_fdtd_solver.h"
+#include "physics/em_devices_battery_bga_solver.h"
+#include "physics/fatigue_creep_corrosion_solver.h"
 #include "physics/fluid_3d_phase_solver.h"
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/manufacturing_fibers_solver.h"
+#include "physics/manufacturing_slm_forming_solver.h"
 #include "physics/maxwell_3d_pic_induction_solver.h"
 #include "physics/mpm_3d_continuum_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
@@ -38,8 +42,12 @@
 #include "physics/multiphysics_continuum_extensions.h"
 #include "physics/multiscale_cpfem_md_dft_solver.h"
 #include "physics/progressive_fracture_solver.h"
+#include "physics/quantum_dftb_calphad_solver.h"
 #include "physics/scene_builder_physics.h"
+#include "physics/shells_ropes_composites_solver.h"
+#include "physics/tet10_contact_fem_solver.h"
 #include "physics/unified_multiphysics_kernel.h"
+#include "physics/vv_benchmark_suite.h"
 #include "render/marching_cubes_3d.h"
 
 namespace {
@@ -74,6 +82,17 @@ std::unique_ptr<ms::AssemblyContactSolver> g_assembly;
 ms::AssemblySolveSummary g_assembly_sum{};
 std::unique_ptr<ms::CohesiveFracture3DSolver> g_cohesive3d;
 ms::CohesiveFracture3DSummary g_cohesive3d_sum{};
+std::unique_ptr<ms::Tet10ContactFemSolver> g_tet10;
+ms::Tet10ContactSummary g_tet10_sum{};
+std::unique_ptr<ms::BallisticsV2HeatHeFragSolver> g_bal_v2;
+ms::BallisticsV2Summary g_bal_v2_sum{};
+ms::FatigueCreepSummary g_fatigue_sum{};
+ms::ShellRopeCompositeSummary g_shells_sum{};
+ms::EmDeviceSummary g_em_dev_sum{};
+ms::ManufacturingV2Summary g_slm_sum{};
+ms::QuantumCalphadSummary g_qcal_sum{};
+std::string g_last_vv_json;
+std::string g_last_vv_md;
 std::string g_last_vtk_export;
 }  // namespace
 
@@ -951,6 +970,8 @@ MS_WASM_EXPORT const char* ms_export_vtk_solver(const char* solver_id) {
   else if (sid == "builder" && g_builder) g_last_vtk_export = ms::VtkExporter::exportBuilder3D(*g_builder);
   else if (sid == "assembly" && g_assembly) g_last_vtk_export = ms::VtkExporter::exportAssembly3D(*g_assembly);
   else if (sid == "cohesive3d" && g_cohesive3d) g_last_vtk_export = ms::VtkExporter::exportCohesiveFracture3D(*g_cohesive3d);
+  else if (sid == "tet10" && g_tet10) g_last_vtk_export = ms::VtkExporter::exportTet10Contact3D(*g_tet10);
+  else if (sid == "he_frag" && g_bal_v2) g_last_vtk_export = ms::VtkExporter::exportHeFrag3D(*g_bal_v2);
   else g_last_vtk_export.clear();
   return g_last_vtk_export.c_str();
 }
@@ -994,5 +1015,134 @@ MS_WASM_EXPORT int ms_cohesive3d_step(double dt_s) {
 MS_WASM_EXPORT int ms_cohesive3d_detached() { return g_cohesive3d ? g_cohesive3d_sum.detached_fragments : 0; }
 MS_WASM_EXPORT int ms_cohesive3d_clusters() { return g_cohesive3d ? g_cohesive3d_sum.connected_clusters : 1; }
 MS_WASM_EXPORT double ms_cohesive3d_crack_area_cm2() { return g_cohesive3d ? g_cohesive3d_sum.crack_area_cm2 : 0.0; }
+
+// --- Wave #2: Unstructured 3D Tet10 Contact FEM + Friction ---
+MS_WASM_EXPORT double ms_tet10_solve(const char* preset_id, double load_n, double friction_mu) {
+  const auto* mat = ms::findSeedMaterial("steel_4340_drivetrain");
+  if (!mat) return 0.0;
+  ms::Tet10ContactConfig cfg{};
+  cfg.preset = preset_id ? ms::parseTet10ContactPreset(preset_id) : ms::Tet10ContactPreset::GearMeshContact;
+  cfg.applied_load_n = std::clamp(load_n, 500.0, 250000.0);
+  cfg.friction_mu = std::clamp(friction_mu, 0.02, 0.9);
+  g_tet10 = std::make_unique<ms::Tet10ContactFemSolver>(*mat, cfg);
+  g_tet10_sum = g_tet10->solve();
+  return g_tet10_sum.peak_hertz_pressure_mpa;
+}
+MS_WASM_EXPORT int ms_tet10_active_contacts() { return g_tet10_sum.active_contacts; }
+MS_WASM_EXPORT double ms_tet10_max_vm_mpa() { return g_tet10_sum.max_von_mises_mpa; }
+
+// --- Wave #3: Ballistics & Armor Lab 2.0 (HEAT Jet & HE-FRAG) ---
+MS_WASM_EXPORT double ms_ballistics_v2_eval(const char* mode_id, double caliber_mm, double cone_deg, int era_on) {
+  ms::BallisticsV2Config cfg{};
+  cfg.mode = mode_id ? ms::parseOrdnanceModeV2(mode_id) : ms::OrdnanceModeV2::HeatShapedCharge;
+  cfg.caliber_mm = std::clamp(caliber_mm, 30.0, 200.0);
+  cfg.cone_half_angle_deg = std::clamp(cone_deg, 15.0, 40.0);
+  cfg.enable_era_blocks = (era_on != 0);
+  g_bal_v2 = std::make_unique<ms::BallisticsV2HeatHeFragSolver>(cfg);
+  g_bal_v2_sum = g_bal_v2->step(12.0);
+  return (cfg.mode == ms::OrdnanceModeV2::HeFragWarhead) ? g_bal_v2_sum.gurney_vel_m_s : g_bal_v2_sum.rha_penetration_mm;
+}
+MS_WASM_EXPORT double ms_ballistics_v2_jet_vel() { return g_bal_v2_sum.jet_tip_vel_m_s; }
+MS_WASM_EXPORT int ms_ballistics_v2_frag_count() { return g_bal_v2_sum.fragment_count; }
+
+// --- Wave #4: Multiaxial Fatigue, Paris-Erdogan Crack, Creep & Corrosion ---
+MS_WASM_EXPORT double ms_fatigue_eval(const char* preset_id, double sigma_a_mpa, double temp_k, double corr_years) {
+  const auto* mat = ms::findSeedMaterial("steel_4340_drivetrain");
+  if (!mat) return 0.0;
+  ms::FatigueCreepConfig cfg{};
+  cfg.preset = preset_id ? ms::parseFatigueCreepPreset(preset_id) : ms::FatigueCreepPreset::GearToothFatigue;
+  cfg.cyclic_stress_mpa = std::clamp(sigma_a_mpa, 20.0, 800.0);
+  cfg.temperature_k = std::clamp(temp_k, 250.0, 1250.0);
+  cfg.corrosion_years = std::clamp(corr_years, 0.0, 60.0);
+  ms::FatigueCreepCorrosionSolver sol(*mat, cfg);
+  g_fatigue_sum = sol.evaluate();
+  return g_fatigue_sum.total_life_cycles;
+}
+MS_WASM_EXPORT double ms_fatigue_crit_crack_mm() { return g_fatigue_sum.critical_crack_mm; }
+
+// --- Wave #5: Thin Shells, Cosserat Wire Ropes & 8-Ply CFRP Laminate ---
+MS_WASM_EXPORT double ms_shells_eval(const char* mode_id, double load_n, double twist_or_heat) {
+  ms::ShellRopeCompositeConfig cfg{};
+  cfg.mode = mode_id ? ms::parseShellRopeCompositeMode(mode_id) : ms::ShellRopeCompositeMode::CfrpHashinDelamination;
+  cfg.load_n = std::clamp(load_n, 10.0, 250000.0);
+  cfg.twist_or_heat = twist_or_heat;
+  ms::ShellsRopesCompositesSolver sol(cfg);
+  g_shells_sum = sol.step(0.05);
+  return (cfg.mode == ms::ShellRopeCompositeMode::CfrpHashinDelamination)
+      ? g_shells_sum.max_hashin_fiber
+      : g_shells_sum.rope_peak_tension_kn;
+}
+
+// --- Wave #6: Relativistic Boris Cyclotron/Magnetron, Li-Ion Runaway & PCB BGA ---
+MS_WASM_EXPORT double ms_em_device_eval(const char* mode_id, double field_b, double abuse_k) {
+  ms::EmDeviceConfig cfg{};
+  cfg.mode = mode_id ? ms::parseEmDeviceMode(mode_id) : ms::EmDeviceMode::RelativisticCyclotron;
+  cfg.field_b_tesla = std::clamp(field_b, 0.1, 8.0);
+  cfg.ambient_or_abuse_k = std::clamp(abuse_k, 290.0, 600.0);
+  ms::EmDevicesBatteryBgaSolver sol(cfg);
+  g_em_dev_sum = sol.step(1.5);
+  if (cfg.mode == ms::EmDeviceMode::LiIonThermalRunaway) return g_em_dev_sum.battery_core_temp_k;
+  if (cfg.mode == ms::EmDeviceMode::PcbBgaSolderFatigue) return g_em_dev_sum.bga_min_life_cycles;
+  return g_em_dev_sum.final_energy_mev;
+}
+
+// --- Wave #7: SLM Keyhole Laser Printing, Sheet FLD & 5-Axis Tool Wear ---
+MS_WASM_EXPORT double ms_slm_forming_eval(const char* mode_id, double p1, double p2) {
+  const auto* mat = ms::findSeedMaterial("ti_6al_4v");
+  if (!mat) mat = ms::findSeedMaterial("steel_4340_drivetrain");
+  if (!mat) return 0.0;
+  ms::ManufacturingV2Config cfg{};
+  cfg.mode = mode_id ? ms::parseManufacturingV2Mode(mode_id) : ms::ManufacturingV2Mode::SlmLaserKeyhole;
+  if (cfg.mode == ms::ManufacturingV2Mode::SlmLaserKeyhole) {
+    cfg.laser_power_w = std::clamp(p1, 50.0, 1500.0);
+    cfg.scan_speed_mm_s = std::clamp(p2, 100.0, 3500.0);
+  } else if (cfg.mode == ms::ManufacturingV2Mode::SheetDeepDrawFld) {
+    cfg.punch_stroke_mm = std::clamp(p1, 5.0, 60.0);
+    cfg.blank_holder_kn = std::clamp(p2, 5.0, 200.0);
+  } else {
+    cfg.cutting_speed_m_min = std::clamp(p1, 30.0, 500.0);
+    cfg.machining_minutes = std::clamp(p2, 1.0, 180.0);
+  }
+  ms::ManufacturingSlmFormingSolver sol(*mat, cfg);
+  g_slm_sum = sol.step(0.05);
+  if (cfg.mode == ms::ManufacturingV2Mode::SheetDeepDrawFld) return g_slm_sum.max_fld_ratio;
+  if (cfg.mode == ms::ManufacturingV2Mode::FiveAxisToolWearChip) return g_slm_sum.flank_wear_vb_mm;
+  return g_slm_sum.keyhole_depth_um;
+}
+
+// --- Wave #9: Quantum Slater-Koster Elastic Tensor & CALPHAD Quench Bridge ---
+MS_WASM_EXPORT double ms_quantum_calphad_solve(const char* mode_id, const char* crystal_id, double carbon_wt, double quench_h) {
+  ms::QuantumCalphadConfig cfg{};
+  cfg.mode = mode_id ? ms::parseQuantumCalphadMode(mode_id) : ms::QuantumCalphadMode::SlaterKosterCrystal;
+  cfg.crystal = crystal_id ? ms::parseCrystalSystemSpec(crystal_id) : ms::CrystalSystemSpec::BccIron;
+  cfg.carbon_wt_pct = std::clamp(carbon_wt, 0.15, 1.10);
+  cfg.quench_h_w_m2k = std::clamp(quench_h, 50.0, 8000.0);
+  ms::QuantumDftbCalphadSolver sol(cfg);
+  g_qcal_sum = sol.solve();
+  return (cfg.mode == ms::QuantumCalphadMode::CalphadSteelQuench)
+      ? g_qcal_sum.surface_hrc
+      : g_qcal_sum.youngs_e_vrh_gpa;
+}
+
+// --- Wave #10: Built-In Experimental Verification & Validation (V&V) Proof Suite ---
+MS_WASM_EXPORT const char* ms_run_vv_benchmarks_json() {
+  const auto suite = ms::runExperimentalVvSuite();
+  g_last_vv_json = ms::formatVvReportJson(suite);
+  g_last_vv_md = ms::formatVvReportMarkdown(suite);
+  return g_last_vv_json.c_str();
+}
+MS_WASM_EXPORT const char* ms_export_vv_markdown() {
+  if (g_last_vv_md.empty()) {
+    const auto suite = ms::runExperimentalVvSuite();
+    g_last_vv_md = ms::formatVvReportMarkdown(suite);
+  }
+  return g_last_vv_md.c_str();
+}
+MS_WASM_EXPORT int ms_vv_all_passed() {
+  const auto suite = ms::runExperimentalVvSuite();
+  g_last_vv_json = ms::formatVvReportJson(suite);
+  g_last_vv_md = ms::formatVvReportMarkdown(suite);
+  return suite.all_passed ? 1 : 0;
+}
 
 }  // extern "C"

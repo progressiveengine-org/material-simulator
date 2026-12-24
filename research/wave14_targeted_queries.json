@@ -1,0 +1,122 @@
+{
+  "schema_version": "1.0.0",
+  "wave": "wave14_tet10_heat_hefrag_fatigue_shells_slm_calphad_dftb",
+  "description": "Wave 14 targeted open-access literature expansion covering: Tet10 contact FEM & gear Hertz stress, HEAT shaped-charge jet & Mott/Gurney HE-FRAG fragmentation, multiaxial Paris-Erdogan fatigue/creep/corrosion, Mindlin shells & Cosserat ropes & Hashin CFRP delamination, Li-ion thermal runaway & BGA SAC305 fatigue, SLM/LPBF keyhole Marangoni residual stress, and DFTB/tight-binding + CALPHAD martensite quenching.",
+  "domains": [
+    {
+      "id": "M05",
+      "key": "heat_shaped_charge_jet_and_mott_gurney_fragmentation",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"shaped charge\" AND (all:\"jet\" OR all:\"liner\" OR all:\"penetration\") AND (all:\"copper\" OR all:\"armor\")",
+          "all:\"fragmentation\" AND (all:\"Mott\" OR all:\"Gurney\") AND (all:\"explosive\" OR all:\"casing\" OR all:\"velocity\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"shaped charge\" AND \"jet\" AND \"penetration\" AND \"copper\"",
+          "\"Gurney\" AND \"fragmentation\" AND \"velocity\" AND \"steel\""
+        ],
+        "osti": [
+          "shaped charge jet formation Birkhoff penetration copper liner armor",
+          "warhead casing fragmentation Mott Gurney velocity distribution"
+        ],
+        "ntrs": [
+          "hypervelocity impact shaped charge fragmentation armor penetration"
+        ]
+      }
+    },
+    {
+      "id": "M08",
+      "key": "multiaxial_fatigue_paris_erdogan_creep_corrosion",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"Paris law\" AND all:\"fatigue crack growth\" AND (all:\"stress intensity\" OR all:\"steel\" OR all:\"gear\")",
+          "all:\"pitting corrosion\" AND (all:\"stress corrosion cracking\" OR all:\"fatigue\") AND all:\"steel\""
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"Paris law\" AND \"fatigue crack growth\" AND \"MPa\" AND \"steel\"",
+          "\"Larson-Miller\" AND \"creep\" AND \"rupture\" AND \"alloy\""
+        ],
+        "osti": [
+          "Paris Erdogan fatigue crack growth rate stress intensity steel",
+          "creep Larson-Miller corrosion pitting structural fatigue life"
+        ],
+        "ntrs": [
+          "fatigue crack growth Paris law NASA alloy fracture mechanics"
+        ]
+      }
+    },
+    {
+      "id": "M06",
+      "key": "shells_cosserat_ropes_cfrp_hashin_delamination",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"Cosserat rod\" AND (all:\"rope\" OR all:\"cable\" OR all:\"twist\" OR all:\"bending\")",
+          "all:\"Hashin\" AND (all:\"CFRP\" OR all:\"composite\") AND (all:\"delamination\" OR all:\"Tsai-Wu\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"Hashin\" AND \"delamination\" AND \"CFRP\" AND \"MPa\"",
+          "\"paper\" AND \"creasing\" OR \"tearing\" AND \"fracture\" AND \"modulus\""
+        ],
+        "osti": [
+          "CFRP composite Hashin failure delamination laminate impact",
+          "shell buckling plastic hinge sheet metal springback forming"
+        ],
+        "ntrs": [
+          "composite laminate delamination Hashin failure aerospace CFRP"
+        ]
+      }
+    },
+    {
+      "id": "M11",
+      "key": "slm_lpbf_keyhole_marangoni_liion_thermal_runaway_bga",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"laser powder bed fusion\" AND (all:\"keyhole\" OR all:\"Marangoni\" OR all:\"residual stress\") AND (all:\"Ti-6Al-4V\" OR all:\"316L\")",
+          "all:\"thermal runaway\" AND all:\"lithium-ion\" AND (all:\"Arrhenius\" OR all:\"SEI\" OR all:\"cathode\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"laser powder bed fusion\" AND \"keyhole\" AND \"Marangoni\" AND \"residual stress\"",
+          "\"lithium-ion\" AND \"thermal runaway\" AND \"Arrhenius\" AND \"temperature\""
+        ],
+        "osti": [
+          "laser powder bed fusion keyhole Marangoni residual stress Ti-6Al-4V",
+          "lithium ion battery thermal runaway Arrhenius kinetics calorimetry"
+        ],
+        "ntrs": [
+          "lithium-ion battery thermal runaway model aerospace safety"
+        ]
+      }
+    },
+    {
+      "id": "M15",
+      "key": "calphad_martensite_quenching_koistinen_marburger_dftb",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"Koistinen-Marburger\" AND (all:\"martensite\" OR all:\"quenching\") AND all:\"steel\"",
+          "all:\"tight-binding\" AND (all:\"elastic constants\" OR all:\"Slater-Koster\") AND (all:\"iron\" OR all:\"copper\" OR all:\"silicon\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"Koistinen-Marburger\" AND \"martensite\" AND \"quenching\" AND \"hardness\"",
+          "\"CALPHAD\" AND \"TTT\" OR \"CCT\" AND \"steel\" AND \"martensite\""
+        ],
+        "osti": [
+          "CALPHAD quenching martensite Koistinen-Marburger residual stress steel",
+          "Slater-Koster tight-binding elastic constants metal semiconductor"
+        ],
+        "ntrs": [
+          "CALPHAD phase diagram alloy heat treatment quench hardness"
+        ]
+      }
+    }
+  ]
+}

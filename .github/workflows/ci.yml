@@ -46,14 +46,23 @@ jobs:
           ./build/ms_cli --solver blast3d --preset thermobaric --steps 8 --vtk-out /tmp/blast3d_ci.vtk --checkpoint-out /tmp/blast3d_ci.mschk
           ./build/ms_cli --checkpoint-in /tmp/blast3d_ci.mschk --steps 4 --vtk-out /tmp/blast3d_ci_resumed.vtk
           ./build/ms_cli --solver assembly --preset diff_housing_bolted --vtk-out /tmp/assembly_ci.vtk
-          ./build/ms_cli --solver cohesive3d --preset notched_concrete_beam --steps 20 --vtk-out /tmp/cohesive_ci.vtk
+          ./build/ms_cli --solver cohesive3d --preset notched_concrete_beam --steps 20 --vtk-out /tmp/cohesive_ci.vtk --pvd-out /tmp/cohesive_ci.pvd
+          ./build/ms_cli --solver tet10 --preset gear_mesh --vtk-out /tmp/tet10_ci.vtk
+          ./build/ms_cli --solver heat_frag --preset he_frag --steps 8 --vtk-out /tmp/hefrag_ci.vtk
+          ./build/ms_cli --vv-report /tmp/vv_report_ci.md --csv-out /tmp/vv_report_ci.csv
           test -s /tmp/blast3d_ci.vtk
           test -s /tmp/blast3d_ci_resumed.vtk
           test -s /tmp/assembly_ci.vtk
           test -s /tmp/cohesive_ci.vtk
+          test -s /tmp/cohesive_ci.pvd
+          test -s /tmp/tet10_ci.vtk
+          test -s /tmp/hefrag_ci.vtk
+          test -s /tmp/vv_report_ci.md
           grep -q "vtk DataFile Version 4.2" /tmp/blast3d_ci_resumed.vtk
           grep -q "vtk DataFile Version 4.2" /tmp/cohesive_ci.vtk
-          echo "Native ms_cli benchmark, Assembly/Cohesive3D VTK export, and checkpoint resume PASSED."
+          grep -q "VTKFile type=\"Collection\"" /tmp/cohesive_ci.pvd
+          grep -q "ALL PASSED" /tmp/vv_report_ci.md
+          echo "Native ms_cli 2.0 benchmark, Tet10/HE-FRAG/PVD export, V&V report, and checkpoint resume PASSED."
 
   web-wasm:
     name: Web Lab audit & Emscripten WebAssembly build
@@ -105,6 +114,7 @@ jobs:
             src/physics/architecture_3d_solver.cpp \
             src/physics/assembly_contact_solver.cpp \
             src/physics/atomistic_eam_tersoff_cpfem_solver.cpp \
+            src/physics/ballistics_v2_heat_hefrag_solver.cpp \
             src/physics/bending_crack_forecast.cpp \
             src/physics/blast_3d_combustion_solver.cpp \
             src/physics/blast_euler_fsi_solver.cpp \
@@ -116,10 +126,13 @@ jobs:
             src/physics/drivetrain_gear_solver.cpp \
             src/physics/crt_electron_optics_solver.cpp \
             src/physics/electromagnetics_fdtd_solver.cpp \
+            src/physics/em_devices_battery_bga_solver.cpp \
+            src/physics/fatigue_creep_corrosion_solver.cpp \
             src/physics/fluid_3d_phase_solver.cpp \
             src/physics/hpdc_solidification_solver.cpp \
             src/physics/implicit_fem_phase_field_3d.cpp \
             src/physics/manufacturing_fibers_solver.cpp \
+            src/physics/manufacturing_slm_forming_solver.cpp \
             src/physics/maxwell_3d_pic_induction_solver.cpp \
             src/physics/continuum_fem_fracture_solver.cpp \
             src/physics/multiphysics_continuum_extensions.cpp \
@@ -128,8 +141,12 @@ jobs:
             src/physics/mpm_and_3d_plasticity_solver.cpp \
             src/physics/mpm_ballistics_impact_solver.cpp \
             src/physics/mpm_metal_cutting_solver.cpp \
+            src/physics/quantum_dftb_calphad_solver.cpp \
             src/physics/scene_builder_physics.cpp \
+            src/physics/shells_ropes_composites_solver.cpp \
+            src/physics/tet10_contact_fem_solver.cpp \
             src/physics/unified_multiphysics_kernel.cpp \
+            src/physics/vv_benchmark_suite.cpp \
             src/render/marching_cubes_3d.cpp \
             src/wasm/ms_wasm_api.cpp \
             -sMODULARIZE=1 \
@@ -290,7 +307,22 @@ jobs:
             const czmVtk = mod.ccall("ms_export_vtk_solver", "string", ["string"], ["cohesive3d"]);
             if (!(asmJ === 2 && asmSf > 0.5 && asmFemVm > 0.5)) throw new Error("Bad 3D Assembly Contacts/FEM bridge: " + asmJ + " / " + asmSf + " / " + asmFemVm);
             if (!(czmN === 48 && czmBrk >= 4 && czmDet >= 2 && czmVtk.includes("SCALARS broken_faces"))) throw new Error("Bad 3D Cohesive Fracture bridge: " + czmBrk + " / " + czmDet);
-            console.log("WASM smoke verification PASSED (50/50 C++26 physics, Assembly, Cohesive3D & VTK bridges active)");
+            const tetP = mod.ccall("ms_tet10_solve", "number", ["string", "number", "number"], ["gear_mesh", 14000.0, 0.14]);
+            const tetCp = mod.ccall("ms_tet10_active_contacts", "number", [], []);
+            const heatPen = mod.ccall("ms_ballistics_v2_eval", "number", ["string", "number", "number", "number"], ["heat", 125.0, 21.0, 0]);
+            const fatN = mod.ccall("ms_fatigue_eval", "number", ["string", "number", "number", "number"], ["gear_tooth", 260.0, 340.0, 10.0]);
+            const cfrpHf = mod.ccall("ms_shells_eval", "number", ["string", "number", "number"], ["cfrp", 24000.0, 300.0]);
+            const cycMev = mod.ccall("ms_em_device_eval", "number", ["string", "number", "number"], ["cyclotron", 1.45, 300.0]);
+            const slmKh = mod.ccall("ms_slm_forming_eval", "number", ["string", "number", "number"], ["slm", 320.0, 900.0]);
+            const qHrc = mod.ccall("ms_quantum_calphad_solve", "number", ["string", "string", "number", "number"], ["calphad", "fe", 0.40, 4200.0]);
+            const vvOk = mod.ccall("ms_vv_all_passed", "number", [], []);
+            const vvJson = mod.ccall("ms_run_vv_benchmarks_json", "string", [], []);
+            if (!(tetP > 1.0 && tetCp >= 2)) throw new Error("Bad Tet10 bridge: " + tetP + " / " + tetCp);
+            if (!(heatPen > 350.0)) throw new Error("Bad HEAT jet pen: " + heatPen);
+            if (!(fatN > 100.0 && cfrpHf > 0.05 && cycMev > 0.05 && slmKh > 20.0)) throw new Error("Bad Wave #4-#7 bridges");
+            if (!(qHrc > 45.0 && qHrc < 65.0)) throw new Error("Bad CALPHAD quench HRC: " + qHrc);
+            if (!(vvOk === 1 && vvJson.includes("VV-08"))) throw new Error("Bad V&V Suite WASM bridge: " + vvJson);
+            console.log("WASM smoke verification PASSED (59/59 C++26 physics, Tet10, HEAT/HE-FRAG, Fatigue, CFRP, Devices, SLM, Quantum/CALPHAD & V&V bridges active)");
           })();
           JS
 

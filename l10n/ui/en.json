@@ -172,5 +172,20 @@
   "ui.status_assembly_safe": "3D ASSEMBLY BOLTS & WELDS WITHIN SAFETY LIMIT",
   "ui.status_assembly_slip": "BOLT SLIP / JOINT FAILURE PREDICTED (VDI 2230 / EC3)",
   "ui.status_cohesive_split": "3D COHESIVE CRACK SPLIT — COLLIDING 6-DOF SHARDS",
-  "ui.status_cohesive_intact": "3D COHESIVE ZONE PROCESS FRONT ACTIVE"
+  "ui.status_cohesive_intact": "3D COHESIVE ZONE PROCESS FRONT ACTIVE",
+  "showcase.tet10_heat_fatigue_shells": "Tet10 Contact, HEAT/HE-FRAG, Fatigue & CFRP",
+  "showcase.devices_slm_quantum_vv": "Devices/Li-Ion, SLM, Quantum/CALPHAD & V&V",
+  "ui.m16_mode": "Contact / Ballistics 2.0 / Fatigue / Composite Module",
+  "ui.m16_preset": "Scenario Preset",
+  "ui.m16_p1": "Load (N) / Caliber (mm) / Stress (MPa)",
+  "ui.m16_p2": "Friction / Obliquity / Years / Heat (K)",
+  "ui.m16_opt": "ERA Armor / Marine Salt / Alt Variant",
+  "ui.m17_mode": "Physical Devices / Manufacturing 2.0 / Quantum-CALPHAD",
+  "ui.m17_preset": "Device / Process / Crystal Preset",
+  "ui.m17_p1": "B-Field (0.1T) / Laser (W) / Carbon (0.01%)",
+  "ui.m17_p2": "Abuse/Temper (K) / Scan (mm/s) / Quench HTC",
+  "ui.m17_zoom": "Seamless Multiscale Zoom (Macro -> Grains -> Atoms)",
+  "ui.m17_vv_run": "Run 8-Benchmark V&V Suite",
+  "ui.m17_vv_md": "Download V&V Report (.md)",
+  "ui.vv_card_title": "Built-In Experimental Verification & Validation (V&V) Suite"
 }

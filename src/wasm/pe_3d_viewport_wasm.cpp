@@ -19,6 +19,7 @@
 #include "physics/architecture_3d_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/ballistics_armor_solver.h"
+#include "physics/ballistics_v2_heat_hefrag_solver.h"
 #include "physics/blast_3d_combustion_solver.h"
 #include "physics/blast_euler_fsi_solver.h"
 #include "physics/civil_asphalt_blast_solver.h"
@@ -26,9 +27,12 @@
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
+#include "physics/em_devices_battery_bga_solver.h"
+#include "physics/fatigue_creep_corrosion_solver.h"
 #include "physics/fluid_3d_phase_solver.h"
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
+#include "physics/manufacturing_slm_forming_solver.h"
 #include "physics/maxwell_3d_pic_induction_solver.h"
 #include "physics/mpm_3d_continuum_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
@@ -36,7 +40,11 @@
 #include "physics/mpm_metal_cutting_solver.h"
 #include "physics/multiphysics_continuum_extensions.h"
 #include "physics/progressive_fracture_solver.h"
+#include "physics/quantum_dftb_calphad_solver.h"
 #include "physics/scene_builder_physics.h"
+#include "physics/shells_ropes_composites_solver.h"
+#include "physics/tet10_contact_fem_solver.h"
+#include "physics/vv_benchmark_suite.h"
 #include "platform/glhost.h"
 #include "render/pe_scene_bridge.h"
 #include "render/pe_visual_materials.h"
@@ -249,6 +257,79 @@ struct Pe3DViewportApp {
   std::unique_ptr<ms::CohesiveFracture3DSolver> cohesive_sim;
   ms::CohesiveFracture3DPeScene cohesive_pe{};
   std::string last_cohesive_status_json = "{}";
+
+  // 25. Unstructured 3D Tet10 Contact FEM + Friction
+  std::string tet10_preset = "gear_mesh";
+  double tet10_load_n = 14000.0;
+  double tet10_mu = 0.14;
+  double tet10_interf_um = 45.0;
+  std::unique_ptr<ms::Tet10ContactFemSolver> tet10_sim;
+  ms::Tet10ContactPeScene tet10_pe{};
+  std::string last_tet10_status_json = "{}";
+
+  // 26. Ballistics & Armor Lab 2.0 (HEAT Shaped-Charge Jet & HE-FRAG)
+  std::string bal2_mode = "heat";
+  double bal2_caliber_mm = 125.0;
+  double bal2_cone_deg = 21.0;
+  double bal2_obliq_deg = 30.0;
+  bool bal2_era_on = true;
+  std::unique_ptr<ms::BallisticsV2HeatHeFragSolver> bal2_sim;
+  ms::BallisticsV2PeScene bal2_pe{};
+  std::string last_bal2_status_json = "{}";
+
+  // 27. Multiaxial Fatigue, Paris-Erdogan Crack, Creep & Pitting Corrosion
+  std::string fat_preset = "gear_tooth";
+  double fat_sigma_a = 260.0;
+  double fat_mean = 85.0;
+  double fat_temp_k = 340.0;
+  double fat_years = 10.0;
+  double fat_salinity = 1.0;
+  std::unique_ptr<ms::FatigueCreepCorrosionSolver> fat_sim;
+  ms::FatigueCrackPeScene fat_pe{};
+  std::string last_fat_status_json = "{}";
+
+  // 28. Thin Shells, Cosserat Wire Ropes & 8-Ply CFRP Laminate
+  std::string shell_mode = "cfrp";
+  double shell_load_n = 14000.0;
+  double shell_twist_heat = 420.0;
+  int shell_variant = 0;
+  std::unique_ptr<ms::ShellsRopesCompositesSolver> shell_sim;
+  ms::ShellsRopesCompositesPeScene shell_pe{};
+  std::string last_shell_status_json = "{}";
+
+  // 29. Physical Devices & Electronics (Cyclotron / Magnetron / Li-ion Runaway / PCB BGA)
+  std::string emdev_mode = "cyclotron";
+  double emdev_b_tesla = 1.45;
+  double emdev_kv = 65.0;
+  double emdev_abuse_k = 435.0;
+  double emdev_bga_dt = 140.0;
+  std::unique_ptr<ms::EmDevicesBatteryBgaSolver> emdev_sim;
+  ms::EmDevicesBatteryPeScene emdev_pe{};
+  std::string last_emdev_status_json = "{}";
+
+  // 30. Industrial Manufacturing 2.0 (SLM Keyhole / Sheet FLD / 5-Axis Tool Wear)
+  std::string slm_mode = "slm";
+  double slm_p1 = 285.0;
+  double slm_p2 = 950.0;
+  double slm_p3 = 45.0;
+  std::unique_ptr<ms::ManufacturingSlmFormingSolver> slm_sim;
+  ms::SlmFormingPeScene slm_pe{};
+  std::string last_slm_status_json = "{}";
+
+  // 31. Quantum Slater-Koster / CALPHAD Quench Bridge + Seamless Multiscale Zoom
+  std::string qcal_mode = "calphad";
+  std::string qcal_crystal = "fe";
+  double qcal_carbon = 0.40;
+  double qcal_quench_h = 3800.0;
+  double qcal_temper_k = 473.15;
+  double multiscale_zoom = 0.0;  // 0.0 = Macro -> 0.5 = CPFEM Grains -> 1.0 = Quantum Atoms
+  std::unique_ptr<ms::QuantumDftbCalphadSolver> qcal_sim;
+  ms::QuantumCalphadMultiscalePeScene qcal_pe{};
+  std::string last_qcal_status_json = "{}";
+
+  // Built-in Experimental V&V Suite cache
+  std::string last_vv_json = "{}";
+  std::string last_vv_md = "";
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -563,6 +644,109 @@ struct Pe3DViewportApp {
     if (cohesive_pe.scene) ms::attachUniversalCadClipPatch(*cohesive_pe.scene);
   }
 
+  void rebuildTet10() {
+    const auto* mat = ms::findSeedMaterial("steel_4340_drivetrain");
+    if (!mat) return;
+    ms::Tet10ContactConfig cfg{};
+    cfg.preset = ms::parseTet10ContactPreset(tet10_preset);
+    cfg.applied_load_n = std::clamp(tet10_load_n, 500.0, 250000.0);
+    cfg.friction_mu = std::clamp(tet10_mu, 0.02, 0.90);
+    cfg.interference_um = std::clamp(tet10_interf_um, 5.0, 180.0);
+    tet10_sim = std::make_unique<ms::Tet10ContactFemSolver>(*mat, cfg);
+    (void)tet10_sim->solve();
+    tet10_pe = ms::buildTet10ContactPEScene(*tet10_sim);
+    if (tet10_pe.scene) ms::attachUniversalCadClipPatch(*tet10_pe.scene);
+  }
+
+  void rebuildBallisticsV2() {
+    ms::BallisticsV2Config cfg{};
+    cfg.mode = ms::parseOrdnanceModeV2(bal2_mode);
+    cfg.caliber_mm = std::clamp(bal2_caliber_mm, 30.0, 200.0);
+    cfg.cone_half_angle_deg = std::clamp(bal2_cone_deg, 15.0, 40.0);
+    cfg.obliquity_deg = std::clamp(bal2_obliq_deg, 0.0, 72.0);
+    cfg.enable_era_blocks = bal2_era_on;
+    bal2_sim = std::make_unique<ms::BallisticsV2HeatHeFragSolver>(cfg);
+    (void)bal2_sim->step(4.0);
+    bal2_pe = ms::buildBallisticsV2PEScene(*bal2_sim);
+    if (bal2_pe.scene) ms::attachUniversalCadClipPatch(*bal2_pe.scene);
+  }
+
+  void rebuildFatigue() {
+    const auto* mat = ms::findSeedMaterial("steel_4340_drivetrain");
+    if (!mat) return;
+    ms::FatigueCreepConfig cfg{};
+    cfg.preset = ms::parseFatigueCreepPreset(fat_preset);
+    cfg.cyclic_stress_mpa = std::clamp(fat_sigma_a, 20.0, 800.0);
+    cfg.mean_stress_mpa = std::clamp(fat_mean, 0.0, 500.0);
+    cfg.temperature_k = std::clamp(fat_temp_k, 250.0, 1250.0);
+    cfg.corrosion_years = std::clamp(fat_years, 0.0, 60.0);
+    cfg.salinity_scale = std::clamp(fat_salinity, 0.0, 3.0);
+    fat_sim = std::make_unique<ms::FatigueCreepCorrosionSolver>(*mat, cfg);
+    (void)fat_sim->evaluate();
+    fat_pe = ms::buildFatigueCrackPEScene(*fat_sim);
+    if (fat_pe.scene) ms::attachUniversalCadClipPatch(*fat_pe.scene);
+  }
+
+  void rebuildShells() {
+    ms::ShellRopeCompositeConfig cfg{};
+    cfg.mode = ms::parseShellRopeCompositeMode(shell_mode);
+    cfg.load_n = std::clamp(shell_load_n, 10.0, 250000.0);
+    cfg.twist_or_heat = shell_twist_heat;
+    cfg.material_variant = shell_variant;
+    shell_sim = std::make_unique<ms::ShellsRopesCompositesSolver>(cfg);
+    (void)shell_sim->step(0.02);
+    shell_pe = ms::buildShellsRopesCompositesPEScene(*shell_sim);
+    if (shell_pe.scene) ms::attachUniversalCadClipPatch(*shell_pe.scene);
+  }
+
+  void rebuildEmDevices() {
+    ms::EmDeviceConfig cfg{};
+    cfg.mode = ms::parseEmDeviceMode(emdev_mode);
+    cfg.field_b_tesla = std::clamp(emdev_b_tesla, 0.1, 8.0);
+    cfg.voltage_kv = std::clamp(emdev_kv, 5.0, 250.0);
+    cfg.ambient_or_abuse_k = std::clamp(emdev_abuse_k, 290.0, 620.0);
+    cfg.bga_delta_t_k = std::clamp(emdev_bga_dt, 20.0, 220.0);
+    emdev_sim = std::make_unique<ms::EmDevicesBatteryBgaSolver>(cfg);
+    emdev_pe = ms::buildEmDevicesBatteryPEScene(*emdev_sim);
+    if (emdev_pe.scene) ms::attachUniversalCadClipPatch(*emdev_pe.scene);
+  }
+
+  void rebuildSlmForming() {
+    const auto* mat = ms::findSeedMaterial("ti_6al_4v");
+    if (!mat) mat = ms::findSeedMaterial("steel_4340_drivetrain");
+    if (!mat) return;
+    ms::ManufacturingV2Config cfg{};
+    cfg.mode = ms::parseManufacturingV2Mode(slm_mode);
+    if (cfg.mode == ms::ManufacturingV2Mode::SlmLaserKeyhole) {
+      cfg.laser_power_w = std::clamp(slm_p1, 50.0, 1500.0);
+      cfg.scan_speed_mm_s = std::clamp(slm_p2, 100.0, 3500.0);
+      cfg.spot_radius_um = std::clamp(slm_p3, 20.0, 180.0);
+    } else if (cfg.mode == ms::ManufacturingV2Mode::SheetDeepDrawFld) {
+      cfg.punch_stroke_mm = std::clamp(slm_p1, 5.0, 60.0);
+      cfg.blank_holder_kn = std::clamp(slm_p2, 5.0, 200.0);
+      cfg.sheet_thick_mm = std::clamp(slm_p3, 0.4, 4.5);
+    } else {
+      cfg.cutting_speed_m_min = std::clamp(slm_p1, 30.0, 500.0);
+      cfg.machining_minutes = std::clamp(slm_p2, 1.0, 180.0);
+      cfg.feed_mm_tooth = std::clamp(slm_p3, 0.04, 0.45);
+    }
+    slm_sim = std::make_unique<ms::ManufacturingSlmFormingSolver>(*mat, cfg);
+    slm_pe = ms::buildSlmFormingPEScene(*slm_sim);
+    if (slm_pe.scene) ms::attachUniversalCadClipPatch(*slm_pe.scene);
+  }
+
+  void rebuildQuantumCalphad() {
+    ms::QuantumCalphadConfig cfg{};
+    cfg.mode = ms::parseQuantumCalphadMode(qcal_mode);
+    cfg.crystal = ms::parseCrystalSystemSpec(qcal_crystal);
+    cfg.carbon_wt_pct = std::clamp(qcal_carbon, 0.15, 1.10);
+    cfg.quench_h_w_m2k = std::clamp(qcal_quench_h, 50.0, 8000.0);
+    cfg.temper_temp_k = std::clamp(qcal_temper_k, 295.0, 920.0);
+    qcal_sim = std::make_unique<ms::QuantumDftbCalphadSolver>(cfg);
+    qcal_pe = ms::buildQuantumCalphadMultiscalePEScene(*qcal_sim, multiscale_zoom);
+    if (qcal_pe.scene) ms::attachUniversalCadClipPatch(*qcal_pe.scene);
+  }
+
   void rebuildAllScenes() {
     if (!clip_gizmo) clip_gizmo = ms::createClipPlaneGizmo();
     rebuildMasonry();
@@ -595,6 +779,12 @@ struct Pe3DViewportApp {
     rebuildBlast3D();
     rebuildAssembly();
     rebuildCohesive3D();
+    rebuildBallisticsV2();
+    rebuildFatigue();
+    rebuildShells();
+    rebuildEmDevices();
+    rebuildSlmForming();
+    rebuildQuantumCalphad();
   }
 
   void rebuildMpmTaylor() {
@@ -947,7 +1137,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 24:  // 3D Cohesive Zone / XFEM Fracture & Colliding 6-DOF Rigid Fragments
-      default:
         if (cohesive_sim && cohesive_pe.scene) {
           if (!paused) {
             if (cohesive_sim->timeS() > 2.2) rebuildCohesive3D();
@@ -957,6 +1146,84 @@ struct Pe3DViewportApp {
           sc = cohesive_pe.scene.get();
           cam = cohesive_pe.camera.get();
           tx = 0.0; ty = 0.24; tz = 0.0; dist = 1.05;
+        }
+        break;
+      case 25:  // Unstructured 3D Tet10 Contact FEM + Augmented-Lagrangian Friction
+        if (!tet10_sim) rebuildTet10();
+        if (tet10_sim && tet10_pe.scene) {
+          ms::syncTet10ContactPEScene(tet10_pe, *tet10_sim);
+          sc = tet10_pe.scene.get();
+          cam = tet10_pe.camera.get();
+          tx = 0.0; ty = 0.015; tz = 0.0; dist = 0.16;
+        }
+        break;
+      case 26:  // Ballistics & Armor Lab 2.0 (HEAT Shaped-Charge Jet & HE-FRAG)
+        if (bal2_sim && bal2_pe.scene) {
+          if (!paused) {
+            if (bal2_sim->timeUs() > 140.0) bal2_sim->reset();
+            (void)bal2_sim->step(2.8);
+            ms::syncBallisticsV2PEScene(bal2_pe, *bal2_sim);
+          }
+          sc = bal2_pe.scene.get();
+          cam = bal2_pe.camera.get();
+          tx = 0.02; ty = 0.08; tz = 0.0; dist = 1.15;
+        }
+        break;
+      case 27:  // Multiaxial Fatigue, Paris-Erdogan Crack, Creep & Corrosion
+        if (fat_sim && fat_pe.scene) {
+          ms::syncFatigueCrackPEScene(fat_pe, *fat_sim);
+          sc = fat_pe.scene.get();
+          cam = fat_pe.camera.get();
+          tx = 0.0; ty = 0.02; tz = 0.0; dist = 0.36;
+        }
+        break;
+      case 28:  // Thin Shells, Cosserat Wire Ropes & 8-Ply CFRP Laminate
+        if (shell_sim && shell_pe.scene) {
+          if (!paused && shell_sim->config().mode != ms::ShellRopeCompositeMode::CfrpHashinDelamination) {
+            if (shell_sim->lastSummary().sim_time_s > 2.5) shell_sim->reset();
+            (void)shell_sim->step(0.018);
+            ms::syncShellsRopesCompositesPEScene(shell_pe, *shell_sim);
+          }
+          sc = shell_pe.scene.get();
+          cam = shell_pe.camera.get();
+          tx = 0.0; ty = 0.05; tz = 0.0; dist = 0.65;
+        }
+        break;
+      case 29:  // Physical Devices (Cyclotron / Magnetron / Li-ion Runaway / PCB BGA)
+        if (emdev_sim && emdev_pe.scene) {
+          if (!paused) {
+            if (emdev_sim->config().mode == ms::EmDeviceMode::LiIonThermalRunaway &&
+                emdev_sim->lastSummary().sim_time_s > 40.0) {
+              emdev_sim->reset();
+            }
+            (void)emdev_sim->step(0.35);
+            ms::syncEmDevicesBatteryPEScene(emdev_pe, *emdev_sim);
+          }
+          sc = emdev_pe.scene.get();
+          cam = emdev_pe.camera.get();
+          tx = 0.0; ty = 0.05; tz = 0.0; dist = 0.68;
+        }
+        break;
+      case 30:  // Industrial Manufacturing 2.0 (SLM Keyhole / Sheet FLD / 5-Axis Tool Wear)
+        if (slm_sim && slm_pe.scene) {
+          if (!paused && slm_sim->config().mode == ms::ManufacturingV2Mode::SlmLaserKeyhole) {
+            (void)slm_sim->step(0.025);
+            ms::syncSlmFormingPEScene(slm_pe, *slm_sim);
+          }
+          sc = slm_pe.scene.get();
+          cam = slm_pe.camera.get();
+          tx = 0.0; ty = 0.04; tz = 0.0; dist = 0.66;
+        }
+        break;
+      case 31:  // Quantum Slater-Koster / CALPHAD Quench + Seamless Multiscale Zoom Rig
+      default:
+        if (qcal_sim && qcal_pe.scene) {
+          ms::syncQuantumCalphadMultiscalePEScene(qcal_pe, *qcal_sim, multiscale_zoom);
+          sc = qcal_pe.scene.get();
+          cam = qcal_pe.camera.get();
+          tx = 0.0; ty = 0.0; tz = 0.0;
+          // Seamless camera zoom glide: Macro (0.92) -> CPFEM Grains (0.58) -> Quantum Lattice (0.42)
+          dist = 0.92 - 0.50 * multiscale_zoom;
         }
         break;
     }
@@ -1340,6 +1607,34 @@ struct Pe3DViewportApp {
         title = "Cohesive Crack Damage D"; unit = "D"; lo = 0.0; mid = 0.5; hi = 1.0;
         grad = "linear-gradient(90deg,#64748b,#fbbf24,#f97316,#ef4444)";
         break;
+      case 25:
+        title = "Tet10 Contact von Mises"; unit = "MPa"; lo = 0.0; mid = 450.0; hi = 950.0;
+        grad = "linear-gradient(90deg,#3b82f6,#f59e0b,#ef4444)";
+        break;
+      case 26:
+        title = "HEAT Jet / HE-FRAG Energy"; unit = "K"; lo = 650.0; mid = 1100.0; hi = 1600.0;
+        grad = "linear-gradient(90deg,#64748b,#f97316,#fffbeb)";
+        break;
+      case 27:
+        title = "Paris-Erdogan Crack Ratio"; unit = "a/t"; lo = 0.0; mid = 0.4; hi = 1.0;
+        grad = "linear-gradient(90deg,#38bdf8,#f59e0b,#ef4444)";
+        break;
+      case 28:
+        title = "Hashin / Strand Failure"; unit = "FI"; lo = 0.0; mid = 0.6; hi = 1.2;
+        grad = "linear-gradient(90deg,#1e293b,#f59e0b,#ef4444)";
+        break;
+      case 29:
+        title = "Device Thermal / Energy"; unit = "K"; lo = 300.0; mid = 650.0; hi = 1100.0;
+        grad = "linear-gradient(90deg,#38bdf8,#f97316,#fffbeb)";
+        break;
+      case 30:
+        title = "SLM Melt / FLD Ratio"; unit = "K/FLD"; lo = 0.0; mid = 0.7; hi = 1.3;
+        grad = "linear-gradient(90deg,#22c55e,#f59e0b,#ef4444,#fffbeb)";
+        break;
+      case 31:
+        title = "CALPHAD Hardness / Bond"; unit = "HRC"; lo = 20.0; mid = 42.0; hi = 65.0;
+        grad = "linear-gradient(90deg,#38bdf8,#818cf8,#ef4444)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -1385,7 +1680,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  g_app.active_scene = std::clamp(scene_index, 0, 24);
+  g_app.active_scene = std::clamp(scene_index, 0, 31);
 }
 
 PE3D_EXPORT void pe3d_set_camera_mode(int mode) {
@@ -1445,6 +1740,10 @@ PE3D_EXPORT const char* pe3d_export_vtk() {
     g_app.last_export_buf = ms::VtkExporter::exportAssembly3D(*g_app.assembly_sim);
   } else if (g_app.active_scene == 24 && g_app.cohesive_sim) {
     g_app.last_export_buf = ms::VtkExporter::exportCohesiveFracture3D(*g_app.cohesive_sim);
+  } else if (g_app.active_scene == 25 && g_app.tet10_sim) {
+    g_app.last_export_buf = ms::VtkExporter::exportTet10Contact3D(*g_app.tet10_sim);
+  } else if (g_app.active_scene == 26 && g_app.bal2_sim) {
+    g_app.last_export_buf = ms::VtkExporter::exportHeFrag3D(*g_app.bal2_sim);
   } else if (g_app.fem3d_sim) {
     g_app.last_export_buf = ms::VtkExporter::exportFem3D(*g_app.fem3d_sim);
   }
@@ -1966,6 +2265,180 @@ PE3D_EXPORT const char* pe3d_cohesive3d_status_json() {
       s.floor_contacts, s.shard_contacts, s.max_fragment_speed_m_s);
   g_app.last_cohesive_status_json = buf;
   return g_app.last_cohesive_status_json.c_str();
+}
+
+// --- Scene 25: Unstructured 3D Tet10 Contact FEM + Friction ---
+PE3D_EXPORT void pe3d_set_tet10_params(const char* preset_id, double load_n, double mu, double interf_um) {
+  if (preset_id && preset_id[0]) g_app.tet10_preset = preset_id;
+  g_app.tet10_load_n = std::clamp(load_n, 500.0, 250000.0);
+  g_app.tet10_mu = std::clamp(mu, 0.02, 0.90);
+  g_app.tet10_interf_um = std::clamp(interf_um, 5.0, 180.0);
+  if (g_app.ready) g_app.rebuildTet10();
+}
+PE3D_EXPORT const char* pe3d_tet10_status_json() {
+  if (!g_app.tet10_sim) g_app.rebuildTet10();
+  if (!g_app.tet10_sim) return "{}";
+  const auto& s = g_app.tet10_sim->lastSummary();
+  char buf[360];
+  std::snprintf(buf, sizeof(buf),
+      "{\"nodes\":%d,\"tets\":%d,\"contacts\":%d,\"slip\":%d,\"peak_p\":%.1f,\"hertz\":%.1f,\"vm\":%.1f,\"sf\":%.2f,\"torque\":%.1f,\"sb\":%.2f}",
+      s.node_count, s.tet10_count, s.active_contacts, s.slipping_contacts,
+      s.peak_hertz_pressure_mpa, s.analytical_hertz_mpa, s.max_von_mises_mpa,
+      s.min_safety_factor, s.slip_torque_capacity_nm, s.springback_angle_deg);
+  g_app.last_tet10_status_json = buf;
+  return g_app.last_tet10_status_json.c_str();
+}
+
+// --- Scene 26: Ballistics & Armor Lab 2.0 (HEAT Jet & HE-FRAG) ---
+PE3D_EXPORT void pe3d_set_ballistics_v2_params(
+    const char* mode_id, double caliber_mm, double cone_deg, double obliq_deg, int era_on) {
+  if (mode_id && mode_id[0]) g_app.bal2_mode = mode_id;
+  g_app.bal2_caliber_mm = std::clamp(caliber_mm, 30.0, 200.0);
+  g_app.bal2_cone_deg = std::clamp(cone_deg, 15.0, 40.0);
+  g_app.bal2_obliq_deg = std::clamp(obliq_deg, 0.0, 72.0);
+  g_app.bal2_era_on = (era_on != 0);
+  if (g_app.ready) g_app.rebuildBallisticsV2();
+}
+PE3D_EXPORT const char* pe3d_ballistics_v2_status_json() {
+  if (!g_app.bal2_sim) return "{}";
+  const auto& s = g_app.bal2_sim->lastSummary();
+  char buf[360];
+  std::snprintf(buf, sizeof(buf),
+      "{\"v_jet\":%.0f,\"pen_mm\":%.1f,\"los_mm\":%.1f,\"era_pct\":%.1f,\"gurney\":%.0f,\"mott_g\":%.2f,\"frags\":%d,\"perf\":%d,\"v50\":%.0f,\"breach\":%d}",
+      s.jet_tip_vel_m_s, s.rha_penetration_mm, s.effective_los_mm, s.era_reduction_pct,
+      s.gurney_vel_m_s, s.mott_mean_mass_g, s.fragment_count, s.fragments_perforated,
+      s.v50_ballistic_limit_m_s, s.armor_perforated ? 1 : 0);
+  g_app.last_bal2_status_json = buf;
+  return g_app.last_bal2_status_json.c_str();
+}
+
+// --- Scene 27: Multiaxial Fatigue, Paris-Erdogan Crack, Creep & Corrosion ---
+PE3D_EXPORT void pe3d_set_fatigue_params(
+    const char* preset_id, double sigma_a, double mean_mpa, double temp_k, double years, double salinity) {
+  if (preset_id && preset_id[0]) g_app.fat_preset = preset_id;
+  g_app.fat_sigma_a = sigma_a;
+  g_app.fat_mean = mean_mpa;
+  g_app.fat_temp_k = temp_k;
+  g_app.fat_years = years;
+  g_app.fat_salinity = salinity;
+  if (g_app.ready) g_app.rebuildFatigue();
+}
+PE3D_EXPORT const char* pe3d_fatigue_status_json() {
+  if (!g_app.fat_sim) return "{}";
+  const auto& s = g_app.fat_sim->lastSummary();
+  char buf[360];
+  std::snprintf(buf, sizeof(buf),
+      "{\"n_tot\":%.3e,\"n_prop\":%.3e,\"a_c\":%.2f,\"a_f\":%.2f,\"dk\":%.2f,\"lm_hr\":%.1f,\"corr_mm\":%.2f,\"sf\":%.2f,\"scc\":%d}",
+      s.total_life_cycles, s.propagation_cycles, s.critical_crack_mm, s.final_crack_mm,
+      s.initial_delta_k, s.larson_miller_hours, s.corrosion_loss_mm, s.degraded_sf, s.scc_active ? 1 : 0);
+  g_app.last_fat_status_json = buf;
+  return g_app.last_fat_status_json.c_str();
+}
+
+// --- Scene 28: Thin Shells, Cosserat Wire Ropes & 8-Ply CFRP Laminate ---
+PE3D_EXPORT void pe3d_set_shells_params(const char* mode_id, double load_n, double twist_heat, int variant) {
+  if (mode_id && mode_id[0]) g_app.shell_mode = mode_id;
+  g_app.shell_load_n = load_n;
+  g_app.shell_twist_heat = twist_heat;
+  g_app.shell_variant = variant;
+  if (g_app.ready) g_app.rebuildShells();
+}
+PE3D_EXPORT const char* pe3d_shells_status_json() {
+  if (!g_app.shell_sim) return "{}";
+  const auto& s = g_app.shell_sim->lastSummary();
+  char buf[360];
+  std::snprintf(buf, sizeof(buf),
+      "{\"torn\":%d,\"crease\":%.1f,\"char_pct\":%.1f,\"strands\":%d,\"broken\":%d,\"rope_kn\":%.2f,\"hf\":%.2f,\"hm\":%.2f,\"delam\":%.2f,\"failed_plies\":%d}",
+      s.torn_edges, s.max_crease_deg, s.mean_char_pct, s.intact_strands, s.broken_strands,
+      s.rope_peak_tension_kn, s.max_hashin_fiber, s.max_hashin_matrix, s.max_delamination, s.failed_plies);
+  g_app.last_shell_status_json = buf;
+  return g_app.last_shell_status_json.c_str();
+}
+
+// --- Scene 29: Physical Devices & Electronics ---
+PE3D_EXPORT void pe3d_set_em_devices_params(
+    const char* mode_id, double b_tesla, double kv, double abuse_k, double bga_dt) {
+  if (mode_id && mode_id[0]) g_app.emdev_mode = mode_id;
+  g_app.emdev_b_tesla = b_tesla;
+  g_app.emdev_kv = kv;
+  g_app.emdev_abuse_k = abuse_k;
+  g_app.emdev_bga_dt = bga_dt;
+  if (g_app.ready) g_app.rebuildEmDevices();
+}
+PE3D_EXPORT const char* pe3d_em_devices_status_json() {
+  if (!g_app.emdev_sim) return "{}";
+  const auto& s = g_app.emdev_sim->lastSummary();
+  char buf[360];
+  std::snprintf(buf, sizeof(buf),
+      "{\"mev\":%.3f,\"gamma\":%.4f,\"b_hull\":%.3f,\"batt_t\":%.1f,\"batt_p\":%.2f,\"vent\":%d,\"runaway\":%d,\"bga_n\":%.0f,\"bga_fail\":%d}",
+      s.final_energy_mev, s.peak_gamma, s.hull_cutoff_b_tesla, s.battery_core_temp_k,
+      s.battery_gas_pressure_mpa, s.battery_vented ? 1 : 0, s.battery_runaway ? 1 : 0,
+      s.bga_min_life_cycles, s.bga_failed_balls);
+  g_app.last_emdev_status_json = buf;
+  return g_app.last_emdev_status_json.c_str();
+}
+
+// --- Scene 30: Industrial Manufacturing 2.0 (SLM / Sheet FLD / Tool Wear) ---
+PE3D_EXPORT void pe3d_set_slm_forming_params(const char* mode_id, double p1, double p2, double p3) {
+  if (mode_id && mode_id[0]) g_app.slm_mode = mode_id;
+  g_app.slm_p1 = p1;
+  g_app.slm_p2 = p2;
+  g_app.slm_p3 = p3;
+  if (g_app.ready) g_app.rebuildSlmForming();
+}
+PE3D_EXPORT const char* pe3d_slm_forming_status_json() {
+  if (!g_app.slm_sim) return "{}";
+  const auto& s = g_app.slm_sim->lastSummary();
+  char buf[360];
+  std::snprintf(buf, sizeof(buf),
+      "{\"t_melt\":%.0f,\"kh_um\":%.1f,\"nh\":%.2f,\"poro\":%.2f,\"warp\":%.2f,\"reg\":%d,\"fld\":%.2f,\"sb\":%.2f,\"vb\":%.3f,\"ra\":%.2f}",
+      s.peak_melt_temp_k, s.keyhole_depth_um, s.normalized_enthalpy, s.porosity_pct,
+      s.cantilever_warpage_mm, s.slm_regime, s.max_fld_ratio, s.springback_deg,
+      s.flank_wear_vb_mm, s.surface_ra_um);
+  g_app.last_slm_status_json = buf;
+  return g_app.last_slm_status_json.c_str();
+}
+
+// --- Scene 31: Quantum Slater-Koster / CALPHAD Quench + Seamless Multiscale Zoom ---
+PE3D_EXPORT void pe3d_set_quantum_calphad_params(
+    const char* mode_id, const char* crystal_id, double c_wt, double quench_h, double temper_k, double zoom_01) {
+  if (mode_id && mode_id[0]) g_app.qcal_mode = mode_id;
+  if (crystal_id && crystal_id[0]) g_app.qcal_crystal = crystal_id;
+  g_app.qcal_carbon = c_wt;
+  g_app.qcal_quench_h = quench_h;
+  g_app.qcal_temper_k = temper_k;
+  g_app.multiscale_zoom = std::clamp(zoom_01, 0.0, 1.0);
+  if (g_app.ready) g_app.rebuildQuantumCalphad();
+}
+PE3D_EXPORT void pe3d_set_multiscale_zoom(double zoom_01) {
+  g_app.multiscale_zoom = std::clamp(zoom_01, 0.0, 1.0);
+}
+PE3D_EXPORT const char* pe3d_quantum_calphad_status_json() {
+  if (!g_app.qcal_sim) return "{}";
+  const auto& s = g_app.qcal_sim->lastSummary();
+  char buf[360];
+  std::snprintf(buf, sizeof(buf),
+      "{\"c11\":%.1f,\"c12\":%.1f,\"c44\":%.1f,\"e_vrh\":%.1f,\"pugh\":%.2f,\"ms_c\":%.1f,\"s_hrc\":%.1f,\"c_hrc\":%.1f,\"s_m\":%.1f,\"yield\":%.0f,\"risk\":%.2f}",
+      s.c11_gpa, s.c12_gpa, s.c44_gpa, s.youngs_e_vrh_gpa, s.pugh_ratio_b_g,
+      s.ms_temp_c, s.surface_hrc, s.core_hrc, s.surface_martensite_pct,
+      s.exported_yield_mpa, s.quench_crack_risk);
+  g_app.last_qcal_status_json = buf;
+  return g_app.last_qcal_status_json.c_str();
+}
+
+// --- Built-In Experimental Verification & Validation (V&V) Proof Suite ---
+PE3D_EXPORT const char* pe3d_run_vv_benchmarks_json() {
+  const auto suite = ms::runExperimentalVvSuite();
+  g_app.last_vv_json = ms::formatVvReportJson(suite);
+  g_app.last_vv_md = ms::formatVvReportMarkdown(suite);
+  return g_app.last_vv_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_export_vv_markdown() {
+  if (g_app.last_vv_md.empty()) {
+    const auto suite = ms::runExperimentalVvSuite();
+    g_app.last_vv_md = ms::formatVvReportMarkdown(suite);
+  }
+  return g_app.last_vv_md.c_str();
 }
 
 }  // extern "C"

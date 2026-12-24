@@ -269,4 +269,66 @@ std::string VtkExporter::exportCohesiveFracture3D(const CohesiveFracture3DSolver
   return os.str();
 }
 
+std::string VtkExporter::exportTet10Contact3D(const Tet10ContactFemSolver& solver) {
+  const auto& nodes = solver.nodes();
+  const auto& elems = solver.elements();
+  std::ostringstream os;
+  os << std::fixed << std::setprecision(6);
+  os << "# vtk DataFile Version 4.2\n"
+     << "Material Simulator 3D Tet10 Contact FEM (Quadratic Tetrahedra)\n"
+     << "ASCII\nDATASET UNSTRUCTURED_GRID\n"
+     << "POINTS " << nodes.size() << " double\n";
+  for (const auto& nd : nodes) {
+    os << (nd.x0 + nd.ux) << ' ' << (nd.y0 + nd.uy) << ' ' << (nd.z0 + nd.uz) << '\n';
+  }
+  os << "CELLS " << elems.size() << ' ' << (elems.size() * 11u) << '\n';
+  for (const auto& el : elems) {
+    os << "10";
+    for (int k = 0; k < 10; ++k) os << ' ' << el.nodes[static_cast<std::size_t>(k)];
+    os << '\n';
+  }
+  os << "CELL_TYPES " << elems.size() << '\n';
+  for (std::size_t i = 0; i < elems.size(); ++i) os << "24\n";  // VTK_QUADRATIC_TETRA
+  os << "CELL_DATA " << elems.size() << '\n'
+     << "SCALARS von_mises_mpa double 1\nLOOKUP_TABLE default\n";
+  for (const auto& el : elems) os << (el.von_mises_pa * 1e-6) << '\n';
+  os << "SCALARS safety_factor double 1\nLOOKUP_TABLE default\n";
+  for (const auto& el : elems) os << el.safety_factor << '\n';
+  return os.str();
+}
+
+std::string VtkExporter::exportHeFrag3D(const BallisticsV2HeatHeFragSolver& solver) {
+  const auto& frags = solver.fragments();
+  std::ostringstream os;
+  os << std::fixed << std::setprecision(5);
+  os << "# vtk DataFile Version 4.2\n"
+     << "Material Simulator 3D HE-FRAG Mott-Gurney Fragments\n"
+     << "ASCII\nDATASET POLYDATA\n"
+     << "POINTS " << frags.size() << " double\n";
+  for (const auto& f : frags) os << f.x << ' ' << f.y << ' ' << f.z << '\n';
+  os << "POINT_DATA " << frags.size() << '\n'
+     << "SCALARS mass_g double 1\nLOOKUP_TABLE default\n";
+  for (const auto& f : frags) os << f.mass_g << '\n';
+  os << "SCALARS perforated int 1\nLOOKUP_TABLE default\n";
+  for (const auto& f : frags) os << (f.perforated ? 1 : 0) << '\n';
+  os << "VECTORS velocity_m_s double\n";
+  for (const auto& f : frags) os << f.vx << ' ' << f.vy << ' ' << f.vz << '\n';
+  return os.str();
+}
+
+std::string VtkExporter::exportPvdManifest(
+    const std::vector<std::pair<double, std::string>>& frames) {
+  std::ostringstream os;
+  os << std::fixed << std::setprecision(6);
+  os << "<?xml version=\"1.0\"?>\n"
+     << "<VTKFile type=\"Collection\" version=\"0.1\" byte_order=\"LittleEndian\">\n"
+     << "  <Collection>\n";
+  for (const auto& fr : frames) {
+    os << "    <DataSet timestep=\"" << fr.first << "\" group=\"\" part=\"0\" file=\"" << fr.second << "\"/>\n";
+  }
+  os << "  </Collection>\n"
+     << "</VTKFile>\n";
+  return os.str();
+}
+
 }  // namespace ms

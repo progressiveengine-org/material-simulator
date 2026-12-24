@@ -9,6 +9,7 @@
 #include "physics/assembly_contact_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/ballistics_armor_solver.h"
+#include "physics/ballistics_v2_heat_hefrag_solver.h"
 #include "physics/blast_3d_combustion_solver.h"
 #include "physics/blast_euler_fsi_solver.h"
 #include "physics/civil_asphalt_blast_solver.h"
@@ -17,10 +18,13 @@
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
+#include "physics/em_devices_battery_bga_solver.h"
+#include "physics/fatigue_creep_corrosion_solver.h"
 #include "physics/fluid_3d_phase_solver.h"
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/manufacturing_fibers_solver.h"
+#include "physics/manufacturing_slm_forming_solver.h"
 #include "physics/maxwell_3d_pic_induction_solver.h"
 #include "physics/mpm_3d_continuum_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
@@ -28,7 +32,10 @@
 #include "physics/mpm_metal_cutting_solver.h"
 #include "physics/multiphysics_continuum_extensions.h"
 #include "physics/progressive_fracture_solver.h"
+#include "physics/quantum_dftb_calphad_solver.h"
 #include "physics/scene_builder_physics.h"
+#include "physics/shells_ropes_composites_solver.h"
+#include "physics/tet10_contact_fem_solver.h"
 
 #if MS_HAS_PROGRESSIVE_ENGINE
 #include "engine/engine.h"
@@ -446,6 +453,95 @@ struct CohesiveFracture3DPeScene {
 
 [[nodiscard]] CohesiveFracture3DPeScene buildCohesiveFracture3DPEScene(const CohesiveFracture3DSolver& sim);
 void syncCohesiveFracture3DPEScene(CohesiveFracture3DPeScene& pe_scene, const CohesiveFracture3DSolver& sim);
+
+/// Scene 25: Unstructured 3D Tet10 Contact FEM (two curved contacting bodies + glowing Hertz contact patch).
+struct Tet10ContactPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::vector<std::shared_ptr<fs::Mesh>> elem_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> contact_markers;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] Tet10ContactPeScene buildTet10ContactPEScene(const Tet10ContactFemSolver& sim);
+void syncTet10ContactPEScene(Tet10ContactPeScene& pe_scene, const Tet10ContactFemSolver& sim);
+
+/// Scene 26: Ballistics & Armor Lab 2.0 (Birkhoff-PER Copper HEAT Jet + ERA/Composite Stack OR 180 3D HE-FRAG Shards).
+struct BallisticsV2PeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::vector<std::shared_ptr<fs::Mesh>> layer_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> jet_meshes;
+  std::shared_ptr<fs::Points> frag_points;
+  std::shared_ptr<fs::Mesh> spark_ribbons;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] BallisticsV2PeScene buildBallisticsV2PEScene(const BallisticsV2HeatHeFragSolver& sim);
+void syncBallisticsV2PEScene(BallisticsV2PeScene& pe_scene, const BallisticsV2HeatHeFragSolver& sim);
+
+/// Scene 27: Multiaxial Fatigue, Paris-Erdogan 3D Crack Growth, High-T Creep & Pitting Corrosion.
+struct FatigueCrackPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Mesh> specimen_mesh;
+  std::shared_ptr<fs::Mesh> crack_front_mesh;
+  std::vector<std::shared_ptr<fs::Mesh>> pit_meshes;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] FatigueCrackPeScene buildFatigueCrackPEScene(const FatigueCreepCorrosionSolver& sim);
+void syncFatigueCrackPEScene(FatigueCrackPeScene& pe_scene, const FatigueCreepCorrosionSolver& sim);
+
+/// Scene 28: Thin Shells (Paper/Foil creasing/tearing/charring), 6-Strand Cosserat Wire Rope & 8-Ply CFRP Laminate.
+struct ShellsRopesCompositesPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::vector<std::shared_ptr<fs::Mesh>> cell_meshes;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] ShellsRopesCompositesPeScene buildShellsRopesCompositesPEScene(const ShellsRopesCompositesSolver& sim);
+void syncShellsRopesCompositesPEScene(ShellsRopesCompositesPeScene& pe_scene, const ShellsRopesCompositesSolver& sim);
+
+/// Scene 29: Physical Devices & Electronics (Relativistic Cyclotron / Magnetron / Li-ion Runaway / 5x5 BGA Solder Array).
+struct EmDevicesBatteryPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::vector<std::shared_ptr<fs::Mesh>> device_meshes;
+  std::shared_ptr<fs::Points> beam_points;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] EmDevicesBatteryPeScene buildEmDevicesBatteryPEScene(const EmDevicesBatteryBgaSolver& sim);
+void syncEmDevicesBatteryPEScene(EmDevicesBatteryPeScene& pe_scene, const EmDevicesBatteryBgaSolver& sim);
+
+/// Scene 30: Industrial Manufacturing 2.0 (SLM Laser Keyhole Melt Pool + Thermal Tail / Deep-Draw FLD / Tool Wear).
+struct SlmFormingPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::vector<std::shared_ptr<fs::Mesh>> cell_meshes;
+  std::shared_ptr<fs::Mesh> laser_beam_mesh;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] SlmFormingPeScene buildSlmFormingPEScene(const ManufacturingSlmFormingSolver& sim);
+void syncSlmFormingPEScene(SlmFormingPeScene& pe_scene, const ManufacturingSlmFormingSolver& sim);
+
+/// Scene 31: Quantum Slater-Koster / CALPHAD Quench Bridge + Seamless Multiscale Zoom Rig (Macro -> Part -> CPFEM -> Atoms).
+struct QuantumCalphadMultiscalePeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Group> macro_group;
+  std::shared_ptr<fs::Group> grain_group;
+  std::shared_ptr<fs::Group> atom_group;
+  std::vector<std::shared_ptr<fs::Mesh>> shell_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> grain_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> atom_meshes;
+  std::shared_ptr<fs::Camera> camera;
+  double zoom_level = 0.0;  // 0.0 = Macro Bar/Part -> 0.5 = CPFEM Grains -> 1.0 = Quantum Atomic Lattice
+};
+
+[[nodiscard]] QuantumCalphadMultiscalePeScene buildQuantumCalphadMultiscalePEScene(
+    const QuantumDftbCalphadSolver& sim,
+    double zoom_level = 0.0);
+void syncQuantumCalphadMultiscalePEScene(
+    QuantumCalphadMultiscalePeScene& pe_scene,
+    const QuantumDftbCalphadSolver& sim,
+    double zoom_level);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

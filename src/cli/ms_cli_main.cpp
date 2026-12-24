@@ -24,13 +24,21 @@
 #include "materials/material_spec.h"
 #include "physics/assembly_contact_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
+#include "physics/ballistics_v2_heat_hefrag_solver.h"
 #include "physics/blast_3d_combustion_solver.h"
 #include "physics/cohesive_fracture_3d_solver.h"
+#include "physics/em_devices_battery_bga_solver.h"
+#include "physics/fatigue_creep_corrosion_solver.h"
 #include "physics/fluid_3d_phase_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
+#include "physics/manufacturing_slm_forming_solver.h"
 #include "physics/maxwell_3d_pic_induction_solver.h"
 #include "physics/mpm_3d_continuum_solver.h"
+#include "physics/quantum_dftb_calphad_solver.h"
 #include "physics/scene_builder_physics.h"
+#include "physics/shells_ropes_composites_solver.h"
+#include "physics/tet10_contact_fem_solver.h"
+#include "physics/vv_benchmark_suite.h"
 
 namespace {
 
@@ -44,7 +52,9 @@ struct CliOptions {
   double load_or_param = 24000.0;
   std::string assembly_in = "";       // Optional *.msasm.json assembly file for --solver assembly
   std::string vtk_out = "";
+  std::string pvd_out = "";
   std::string csv_out = "";
+  std::string vv_report = "";
   std::string checkpoint_out = "";
   std::string checkpoint_in = "";
   bool benchmark = false;
@@ -55,7 +65,7 @@ void printUsage() {
   std::printf(
       "Material Simulator High-Precision Native CLI (ms_cli)\n"
       "Usage: ms_cli [options]\n"
-      "  --solver <fem3d|mpm3d|water3d|blast3d|builder|assembly|cohesive3d>\n"
+      "  --solver <fem3d|mpm3d|water3d|blast3d|builder|assembly|cohesive3d|tet10|heat_frag|fatigue|shells|em_devices|slm|quantum_calphad|vv>\n"
       "  --preset <preset_id>            Solver preset name\n"
       "  --assembly <file.msasm.json>    Load exported multi-part 3D assembly for native FEM/MPM solve\n"
       "  --material <material_id>        Seed catalog material ID\n"
@@ -64,7 +74,9 @@ void printUsage() {
       "  --threads <T>                   Worker threads (0 = hardware concurrency)\n"
       "  --param <value>                 Primary load/velocity/TNT/temperature parameter\n"
       "  --vtk-out <path.vtk>            Write ParaView Legacy VTK 4.2 output\n"
+      "  --pvd-out <path.pvd>            Write ParaView XML .pvd time-series animation collection\n"
       "  --csv-out <path.csv>            Write CSV telemetry table\n"
+      "  --vv-report <path.md>           Run built-in 8-benchmark Experimental V&V Suite & save Markdown\n"
       "  --checkpoint-out <path.mschk>   Save deterministic state checkpoint\n"
       "  --checkpoint-in <path.mschk>    Resume from saved state checkpoint\n"
       "  --benchmark                     Run multi-solver native throughput benchmark suite\n"
@@ -171,6 +183,26 @@ int runBenchmarkSuite(int threads) {
                 nJobs, ms_el, peaks[0]);
   }
 
+  // 6. Unstructured 3D Tet10 Contact FEM + Augmented-Lagrangian Friction
+  {
+    auto t0 = std::chrono::steady_clock::now();
+    ms::Tet10ContactConfig tcfg{};
+    tcfg.preset = ms::Tet10ContactPreset::GearMeshContact;
+    ms::Tet10ContactFemSolver tet(*steel, tcfg);
+    const auto s = tet.solve();
+    const double ms_el = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    std::printf("[BENCH] Tet10Contact3D  : %d Tet10 (%d nodes) in %.2f ms | active_cp=%d | p_H=%.1f MPa\n",
+                s.tet10_count, s.node_count, ms_el, s.active_contacts, s.analytical_hertz_mpa);
+  }
+
+  // 7. Experimental V&V Suite (8 benchmarks)
+  {
+    const auto vv = ms::runExperimentalVvSuite();
+    std::printf("[BENCH] ExperimentalV&V : %d/%d PASSED in %.2f ms | mean_err=%.2f%% max_err=%.2f%%\n",
+                vv.passed_benchmarks, vv.total_benchmarks, vv.total_elapsed_ms,
+                vv.mean_rel_error_pct, vv.max_rel_error_pct);
+  }
+
   std::printf("=== Benchmark Suite COMPLETE ===\n");
   return 0;
 }
@@ -195,7 +227,9 @@ int main(int argc, char** argv) {
     else if (arg == "--param") opt.load_or_param = std::atof(nextVal().c_str());
     else if (arg == "--assembly") { opt.assembly_in = nextVal(); opt.solver = "assembly"; }
     else if (arg == "--vtk-out") opt.vtk_out = nextVal();
+    else if (arg == "--pvd-out") opt.pvd_out = nextVal();
     else if (arg == "--csv-out") opt.csv_out = nextVal();
+    else if (arg == "--vv-report") opt.vv_report = nextVal();
     else if (arg == "--checkpoint-out") opt.checkpoint_out = nextVal();
     else if (arg == "--checkpoint-in") opt.checkpoint_in = nextVal();
   }
@@ -213,6 +247,20 @@ int main(int argc, char** argv) {
 
   if (opt.benchmark) {
     return runBenchmarkSuite(threads);
+  }
+
+  if (!opt.vv_report.empty() || opt.solver == "vv") {
+    const auto suite = ms::runExperimentalVvSuite();
+    const std::string md = ms::formatVvReportMarkdown(suite);
+    if (!opt.vv_report.empty() && !writeTextFile(opt.vv_report, md)) return 1;
+    if (!opt.csv_out.empty() && !writeTextFile(opt.csv_out, ms::formatVvReportCsv(suite))) return 1;
+    std::printf("[ms_cli] V&V Suite: %d/%d PASSED | mean_err=%.2f%% max_err=%.2f%% (%.2f ms)\n",
+                suite.passed_benchmarks, suite.total_benchmarks,
+                suite.mean_rel_error_pct, suite.max_rel_error_pct, suite.total_elapsed_ms);
+    if (!opt.vv_report.empty()) {
+      std::printf("[ms_cli] Wrote V&V report: %s (%zu bytes)\n", opt.vv_report.c_str(), md.size());
+    }
+    return suite.all_passed ? 0 : 1;
   }
 
   const int precTier = (opt.precision == "ultra") ? 3 : (opt.precision == "high" ? 2 : 1);
@@ -233,6 +281,22 @@ int main(int argc, char** argv) {
   double finalTime = checkpointTime;
   std::string vtkData;
   std::string csvData;
+  std::vector<std::pair<double, std::string>> pvdFrames;
+  auto recordPvdFrame = [&](int frameIdx, double tVal, const std::string& frameVtk) {
+    if (opt.pvd_out.empty() || frameVtk.empty()) return;
+    std::string stem = opt.pvd_out;
+    if (stem.size() > 4 && stem.substr(stem.size() - 4) == ".pvd") {
+      stem.resize(stem.size() - 4);
+    }
+    char fbuf[32];
+    std::snprintf(fbuf, sizeof(fbuf), "_%04d.vtk", frameIdx);
+    const std::string fullPath = stem + fbuf;
+    if (writeTextFile(fullPath, frameVtk)) {
+      const auto slashPos = fullPath.find_last_of("/\\");
+      const std::string relName = (slashPos == std::string::npos) ? fullPath : fullPath.substr(slashPos + 1);
+      pvdFrames.emplace_back(tVal, relName);
+    }
+  };
 
   if (opt.solver == "fem3d") {
     const auto* mat = ms::findSeedMaterial(opt.material);
@@ -344,12 +408,91 @@ int main(int argc, char** argv) {
     cfg.impact_energy_scale = std::clamp(opt.load_or_param / 20000.0, 0.3, 3.0);
     ms::CohesiveFracture3DSolver solver(cfg);
     ms::CohesiveFracture3DSummary res{};
-    for (int k = 0; k < opt.steps; ++k) res = solver.step(0.016);
+    for (int k = 0; k < opt.steps; ++k) {
+      res = solver.step(0.016);
+      if (!opt.pvd_out.empty() && (k == 0 || k == opt.steps - 1 || (k % std::max(1, opt.steps / 4)) == 0)) {
+        recordPvdFrame(k, solver.timeS(), ms::VtkExporter::exportCohesiveFracture3D(solver));
+      }
+    }
     finalTime += solver.timeS();
     vtkData = ms::VtkExporter::exportCohesiveFracture3D(solver);
     std::printf("[ms_cli] cohesive3d OK | frags=%d broken_ifaces=%d detached=%d clusters=%d crack_area=%.1f cm2\n",
                 res.fragment_count, res.broken_interfaces, res.detached_fragments,
                 res.connected_clusters, res.crack_area_cm2);
+  } else if (opt.solver == "tet10") {
+    const auto* mat = ms::findSeedMaterial(opt.material);
+    if (!mat) mat = ms::findSeedMaterial("steel_4340_drivetrain");
+    if (!mat) return 1;
+    ms::Tet10ContactConfig cfg{};
+    cfg.preset = opt.preset.empty() ? ms::Tet10ContactPreset::GearMeshContact : ms::parseTet10ContactPreset(opt.preset);
+    cfg.applied_load_n = std::clamp(opt.load_or_param, 500.0, 250000.0);
+    ms::Tet10ContactFemSolver solver(*mat, cfg);
+    const auto res = solver.solve();
+    vtkData = ms::VtkExporter::exportTet10Contact3D(solver);
+    recordPvdFrame(0, 0.0, vtkData);
+    std::printf("[ms_cli] tet10 OK | tets=%d nodes=%d contacts=%d peak_p=%.1f MPa hertz=%.1f MPa max_vm=%.1f MPa\n",
+                res.tet10_count, res.node_count, res.active_contacts,
+                res.peak_hertz_pressure_mpa, res.analytical_hertz_mpa, res.max_von_mises_mpa);
+  } else if (opt.solver == "heat_frag") {
+    ms::BallisticsV2Config cfg{};
+    cfg.mode = opt.preset.empty() ? ms::OrdnanceModeV2::HeatShapedCharge : ms::parseOrdnanceModeV2(opt.preset);
+    ms::BallisticsV2HeatHeFragSolver solver(cfg);
+    ms::BallisticsV2Summary res{};
+    for (int k = 0; k < opt.steps; ++k) {
+      res = solver.step(8.0);
+      if (!opt.pvd_out.empty() && (k == 0 || k == opt.steps - 1)) {
+        recordPvdFrame(k, solver.timeUs() * 1e-6, ms::VtkExporter::exportHeFrag3D(solver));
+      }
+    }
+    vtkData = ms::VtkExporter::exportHeFrag3D(solver);
+    std::printf("[ms_cli] heat_frag OK | V_jet=%.0f m/s pen=%.1f mm gurney=%.0f m/s frags=%d perf=%d\n",
+                res.jet_tip_vel_m_s, res.rha_penetration_mm, res.gurney_vel_m_s,
+                res.fragment_count, res.fragments_perforated);
+  } else if (opt.solver == "fatigue") {
+    const auto* mat = ms::findSeedMaterial(opt.material);
+    if (!mat) mat = ms::findSeedMaterial("steel_4340_drivetrain");
+    if (!mat) return 1;
+    ms::FatigueCreepConfig cfg{};
+    cfg.preset = opt.preset.empty() ? ms::FatigueCreepPreset::GearToothFatigue : ms::parseFatigueCreepPreset(opt.preset);
+    ms::FatigueCreepCorrosionSolver solver(*mat, cfg);
+    const auto res = solver.evaluate();
+    std::printf("[ms_cli] fatigue OK | total_N=%.2e a_c=%.2f mm corr_loss=%.2f mm deg_SF=%.2f\n",
+                res.total_life_cycles, res.critical_crack_mm, res.corrosion_loss_mm, res.degraded_sf);
+  } else if (opt.solver == "shells") {
+    ms::ShellRopeCompositeConfig cfg{};
+    cfg.mode = opt.preset.empty() ? ms::ShellRopeCompositeMode::CfrpHashinDelamination : ms::parseShellRopeCompositeMode(opt.preset);
+    ms::ShellsRopesCompositesSolver solver(cfg);
+    ms::ShellRopeCompositeSummary res{};
+    for (int k = 0; k < opt.steps; ++k) res = solver.step(0.03);
+    std::printf("[ms_cli] shells OK | torn=%d broken_strands=%d hashin_f=%.2f delam=%.2f\n",
+                res.torn_edges, res.broken_strands, res.max_hashin_fiber, res.max_delamination);
+  } else if (opt.solver == "em_devices") {
+    ms::EmDeviceConfig cfg{};
+    cfg.mode = opt.preset.empty() ? ms::EmDeviceMode::RelativisticCyclotron : ms::parseEmDeviceMode(opt.preset);
+    ms::EmDevicesBatteryBgaSolver solver(cfg);
+    ms::EmDeviceSummary res{};
+    for (int k = 0; k < opt.steps; ++k) res = solver.step(0.5);
+    std::printf("[ms_cli] em_devices OK | E=%.2f MeV batt_T=%.1f K batt_P=%.2f MPa bga_minN=%.0f\n",
+                res.final_energy_mev, res.battery_core_temp_k, res.battery_gas_pressure_mpa, res.bga_min_life_cycles);
+  } else if (opt.solver == "slm") {
+    const auto* mat = ms::findSeedMaterial(opt.material);
+    if (!mat) mat = ms::findSeedMaterial("ti_6al_4v");
+    if (!mat) mat = ms::findSeedMaterial("steel_4340_drivetrain");
+    if (!mat) return 1;
+    ms::ManufacturingV2Config cfg{};
+    cfg.mode = opt.preset.empty() ? ms::ManufacturingV2Mode::SlmLaserKeyhole : ms::parseManufacturingV2Mode(opt.preset);
+    ms::ManufacturingSlmFormingSolver solver(*mat, cfg);
+    const auto res = solver.step(0.1);
+    std::printf("[ms_cli] slm OK | T_melt=%.0f K kh_depth=%.1f um dH/hs=%.2f warp=%.2f mm fld=%.2f vb=%.3f mm\n",
+                res.peak_melt_temp_k, res.keyhole_depth_um, res.normalized_enthalpy,
+                res.cantilever_warpage_mm, res.max_fld_ratio, res.flank_wear_vb_mm);
+  } else if (opt.solver == "quantum_calphad") {
+    ms::QuantumCalphadConfig cfg{};
+    cfg.mode = opt.preset.empty() ? ms::QuantumCalphadMode::CalphadSteelQuench : ms::parseQuantumCalphadMode(opt.preset);
+    ms::QuantumDftbCalphadSolver solver(cfg);
+    const auto res = solver.solve();
+    std::printf("[ms_cli] quantum_calphad OK | E_VRH=%.1f GPa surf_HRC=%.1f surf_M=%.1f%% yield=%.0f MPa\n",
+                res.youngs_e_vrh_gpa, res.surface_hrc, res.surface_martensite_pct, res.exported_yield_mpa);
   } else {
     std::fprintf(stderr, "[ms_cli] Unknown solver '%s'\n", opt.solver.c_str());
     return 1;
@@ -358,6 +501,17 @@ int main(int argc, char** argv) {
   if (!opt.vtk_out.empty() && !vtkData.empty()) {
     if (!writeTextFile(opt.vtk_out, vtkData)) return 1;
     std::printf("[ms_cli] Wrote ParaView VTK: %s (%zu bytes)\n", opt.vtk_out.c_str(), vtkData.size());
+  }
+  if (!opt.pvd_out.empty()) {
+    if (pvdFrames.empty() && !vtkData.empty()) {
+      recordPvdFrame(0, finalTime, vtkData);
+    }
+    if (!pvdFrames.empty()) {
+      const std::string pvdXml = ms::VtkExporter::exportPvdManifest(pvdFrames);
+      if (!writeTextFile(opt.pvd_out, pvdXml)) return 1;
+      std::printf("[ms_cli] Wrote ParaView PVD collection: %s (%zu frames)\n",
+                  opt.pvd_out.c_str(), pvdFrames.size());
+    }
   }
   if (!opt.csv_out.empty() && !csvData.empty()) {
     if (!writeTextFile(opt.csv_out, csvData)) return 1;

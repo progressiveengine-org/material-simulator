@@ -2,14 +2,18 @@
 #pragma once
 
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "physics/assembly_contact_solver.h"
+#include "physics/ballistics_v2_heat_hefrag_solver.h"
 #include "physics/blast_3d_combustion_solver.h"
 #include "physics/cohesive_fracture_3d_solver.h"
 #include "physics/fluid_3d_phase_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/mpm_3d_continuum_solver.h"
 #include "physics/scene_builder_physics.h"
+#include "physics/tet10_contact_fem_solver.h"
 
 namespace ms {
 
@@ -37,6 +41,16 @@ class VtkExporter {
 
   /// Exports 3D Cohesive Fracture & Colliding 6-DOF Rigid Fragments (`DATASET UNSTRUCTURED_GRID`).
   [[nodiscard]] static std::string exportCohesiveFracture3D(const CohesiveFracture3DSolver& solver);
+
+  /// Exports Unstructured 3D Tet10 Quadratic Tetrahedral Contact FEM (`VTK_QUADRATIC_TETRA = 24`).
+  [[nodiscard]] static std::string exportTet10Contact3D(const Tet10ContactFemSolver& solver);
+
+  /// Exports 3D HE-FRAG 180-shard cloud (`DATASET POLYDATA`) with mass, velocity & perforation flag.
+  [[nodiscard]] static std::string exportHeFrag3D(const BallisticsV2HeatHeFragSolver& solver);
+
+  /// Generates a ParaView `.pvd` XML time-series collection linking multiple `.vtk` frames.
+  [[nodiscard]] static std::string exportPvdManifest(
+      const std::vector<std::pair<double, std::string>>& frames);
 
   /// Exports tabular CSV telemetry summary for spreadsheets / Python post-processing.
   [[nodiscard]] static std::string exportFem3DCsv(const ImplicitFemPhaseField3DSolver& solver);

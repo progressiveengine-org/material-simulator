@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Full WebGPU 3D Compute + Direct GPU Surface/Volumetric Render Pipeline (65k - 262k particles)
-// Supports 3 real-time GPU physics kernels with ZERO CPU buffer readback:
-//   1. `mpm_impact` : 3D APIC MLS-MPM high-velocity impact, plasticity & spall
-//   2. `water_iso`  : 3D Water dam-break vs pier + 2-pass GPU Screen-Space Fluid Surface (depth -> bilateral normal -> Fresnel/Beer-Lambert)
-//   3. `blast_vol`  : 3D Compressible blast shockwave + Arrhenius combustion fireball + Mach stem + embers
+// Full WebGPU 2.0 3D Compute + Direct GPU Surface/Volumetric Render Pipeline (65k - 262k particles)
+// Supports 4 real-time GPU physics kernels with ZERO CPU buffer readback:
+//   1. `mpm_impact`   : 3D APIC MLS-MPM high-velocity impact, cratering, plasticity & spall
+//   2. `water_iso`    : 3D Water dam-break vs pier + 2-pass GPU Screen-Space Fluid Surface
+//   3. `blast_vol`    : 3D Compressible blast shockwave + Arrhenius combustion fireball + breaching wall
+//   4. `cohesive_gpu` : 3D Voronoi cohesive fracture & 65k-262k shattering brittle shards + floor bounces
 // Automatically falls back gracefully to C++26 WASM / Progressive Engine WebGL2 when navigator.gpu is absent.
 
 (function (global) {
@@ -19,7 +20,7 @@
       mu: f32,
       lambda: f32,
       yield_pa: f32,
-      mode: u32,       // 0 = mpm_impact, 1 = water_iso, 2 = blast_vol
+      mode: u32,       // 0 = mpm_impact, 1 = water_iso, 2 = blast_vol, 3 = cohesive_gpu
       sim_time: f32,
       param_a: f32,
       param_b: f32,
@@ -69,14 +70,17 @@
 
       var p_iso: f32 = 0.0;
       if (params.mode == 0u) {
-        // Elastic-plastic solid resistance with softening damage
-        p_iso = params.lambda * (0.015 + p.vel_dmg.w * 0.025) * (1.0 - 0.82 * p.vel_dmg.w);
+        // Dimensionless stabilized elastic-plastic solid resistance with softening damage
+        p_iso = 420.0 * (0.28 + p.vel_dmg.w * 0.45) * (1.0 - 0.72 * p.vel_dmg.w);
       } else if (params.mode == 1u) {
         // Weakly compressible Tait-EOS fluid pressure repulsion
         p_iso = 420.0 * (0.15 + p.vel_dmg.w);
+      } else if (params.mode == 2u) {
+        // Stabilized compressible blast gas overpressure expansion
+        p_iso = 240.0 * max(0.06, p.c0.w);
       } else {
-        // Compressible blast gas overpressure expansion
-        p_iso = 850.0 * max(0.05, p.c0.w);
+        // Cohesive brittle fracture: minimal grid pressure once fractured so Voronoi shards fly cleanly
+        p_iso = 180.0 * (1.0 - 0.85 * p.vel_dmg.w);
       }
       let stress_scale = -params.dt * 4.0 * params.inv_dx * params.inv_dx * p.c2.w;
 
@@ -124,7 +128,7 @@
       var local_rho: f32 = 0.0;
       let k_inv = 4.0 * params.inv_dx * params.inv_dx;
 
-      let grav_y: f32 = select(-18.0, select(-14.5, 3.2, params.mode == 2u), params.mode >= 1u);
+      let grav_y: f32 = select(-8.5, select(-14.5, select(2.1, -13.8, params.mode == 3u), params.mode >= 2u), params.mode >= 1u);
 
       for (var dz: i32 = 0; dz < 3; dz = dz + 1) {
         for (var dy: i32 = 0; dy < 3; dy = dy + 1) {
@@ -139,7 +143,7 @@
                 f32(atomicLoad(&grid_fixed[nid + 1u])) / (FIXED_SCALE * gm) + grav_y * params.dt,
                 f32(atomicLoad(&grid_fixed[nid + 2u])) / (FIXED_SCALE * gm)
               );
-              let bounce = select(-0.18, -0.35, params.mode == 1u);
+              let bounce = select(-0.22, select(-0.35, -0.52, params.mode == 3u), params.mode >= 1u);
               if (by + dy <= 2 && gv.y < 0.0) { gv.y = bounce * gv.y; }
               if (bx + dx_i <= 2 && gv.x < 0.0) { gv.x = bounce * gv.x; }
               if (bx + dx_i >= i32(n) - 3 && gv.x > 0.0) { gv.x = bounce * gv.x; }
@@ -168,18 +172,25 @@
       }
 
       if (params.mode == 2u) {
-        // Compressible blast wave radial acceleration + Mach stem upward lift + cooling
-        let center = vec3<f32>(0.38, 0.20, 0.50);
+        // Stabilized compressible blast wave radial expansion + Mach stem upward lift + gradual cooling
+        let center = vec3<f32>(0.36, 0.22, 0.50);
         let rel = p.pos_mass.xyz - center;
-        let r = max(0.02, length(rel));
+        let r = max(0.03, length(rel));
         let dir = rel / r;
-        let pulse = exp(-params.sim_time * 18.0) * 34.0 / (0.12 + r * r * 6.0);
-        nv = nv * (1.0 - 1.6 * params.dt) + dir * (pulse * params.dt);
+        let pulse = exp(-params.sim_time * 9.5) * 11.5 / (0.16 + r * r * 5.0);
+        nv = nv * (1.0 - 2.4 * params.dt) + dir * (pulse * params.dt);
         if (p.c1.w > 1.5) {
-          // Breached wall panel fragment: heavier gravity & outward impulse
-          nv.y = nv.y - 12.0 * params.dt;
+          nv.y = nv.y - 10.5 * params.dt;
         }
-        p.c0.w = max(0.05, p.c0.w * exp(-2.4 * params.dt));
+        p.c0.w = max(0.12, p.c0.w * exp(-1.15 * params.dt));
+      } else if (params.mode == 3u) {
+        // Cohesive fracture 3D shard dynamics: radial crack impulse from impact center + viscous air drag
+        let impact_c = vec3<f32>(0.50, 0.44, 0.50);
+        let rel = p.pos_mass.xyz - impact_c;
+        let r = max(0.025, length(rel));
+        let crack_wave = exp(-params.sim_time * 12.0) * 6.5 / (0.08 + r * 3.0);
+        nv = nv * (1.0 - 0.65 * params.dt) + (rel / r) * (crack_wave * params.dt);
+        p.c0.w = max(0.08, p.c0.w * exp(-1.8 * params.dt));
       }
 
       let bound_min = 2.0 * params.dx;
@@ -195,12 +206,15 @@
       let spd = length(nv);
       var new_dmg = p.vel_dmg.w;
       if (params.mode == 0u) {
-        new_dmg = clamp(p.vel_dmg.w + 0.0028 * spd * params.dt, 0.0, 1.0);
+        new_dmg = clamp(p.vel_dmg.w + 0.085 * spd * params.dt, 0.0, 1.0);
       } else if (params.mode == 1u) {
         // Foam / crest turbulence indicator from velocity & density
         new_dmg = clamp(0.18 * spd + max(0.0, local_rho - 1.2) * 0.12, 0.0, 1.0);
-      } else {
+      } else if (params.mode == 2u) {
         new_dmg = clamp(p.c0.w * 0.85 + 0.04 * spd, 0.0, 1.0);
+      } else {
+        // Mode 3 cohesive shatter: crack damage grows rapidly near Voronoi seam boundaries
+        new_dmg = clamp(p.vel_dmg.w + 0.35 * spd * params.dt, 0.0, 1.0);
       }
 
       p.pos_mass = vec4<f32>(npos, p.pos_mass.w);
@@ -273,7 +287,7 @@
       } else if (mode == 1u) {
         let foam = clamp(p.vel_dmg.w, 0.0, 1.0);
         base_col = mix(vec3<f32>(0.08, 0.44, 0.78), vec3<f32>(0.85, 0.95, 1.0), foam * 0.85);
-      } else {
+      } else if (mode == 2u) {
         // Blast 3D: phase 0 = fireball gas, 1 = shockfront cyan shell, 2 = concrete wall shards
         if (p.c1.w > 1.5) {
           base_col = mix(vec3<f32>(0.42, 0.48, 0.55), vec3<f32>(0.96, 0.28, 0.22), clamp(p.vel_dmg.w, 0.0, 1.0));
@@ -284,6 +298,19 @@
           let t = clamp(p.c0.w, 0.0, 1.0);
           base_col = mix(vec3<f32>(0.85, 0.18, 0.05), vec3<f32>(1.0, 0.96, 0.76), t);
           emis = 0.75 * t;
+        }
+      } else {
+        // Cohesive GPU Shatter: cyan tempered-glass shards + glowing amber/crimson Voronoi crack seams + tungsten impactor
+        if (p.c1.w > 1.5) {
+          base_col = vec3<f32>(0.92, 0.58, 0.18);
+          emis = 0.35;
+        } else if (p.c1.w > 0.5) {
+          // Exposed fracture seam particles glow hot amber/red!
+          base_col = mix(vec3<f32>(0.98, 0.34, 0.16), vec3<f32>(1.0, 0.86, 0.35), clamp(p.c0.w, 0.0, 1.0));
+          emis = 0.65;
+        } else {
+          let shardTint = 0.55 + 0.45 * fract(p.pos_mass.w * 7.31);
+          base_col = mix(vec3<f32>(0.36, 0.78, 0.96) * shardTint, vec3<f32>(0.95, 0.50, 0.22), clamp(p.vel_dmg.w * 0.45, 0.0, 0.55));
         }
       }
 
@@ -515,6 +542,7 @@
     modeIndex() {
       if (this.mode === "water_iso") return 1;
       if (this.mode === "blast_vol") return 2;
+      if (this.mode === "cohesive_gpu") return 3;
       return 0;
     }
 
@@ -567,9 +595,9 @@
             pInit[base + 1] = Math.max(0.08, 0.22 + r * dyr);
             pInit[base + 2] = 0.50 + r * dzr;
             pInit[base + 3] = isShell ? 0.8 : 1.1;
-            const spd = isShell ? 14.5 : 8.5;
+            const spd = isShell ? 4.8 : 2.9;
             pInit[base + 4] = dxr * spd;
-            pInit[base + 5] = dyr * spd + 2.2;
+            pInit[base + 5] = dyr * spd + 1.1;
             pInit[base + 6] = dzr * spd;
             pInit[base + 7] = isShell ? 0.75 : 1.0;
             pInit[base + 11] = isShell ? 0.55 : 1.0; // temp_norm
@@ -593,8 +621,59 @@
           }
           pInit[base + 19] = dx * dx * dx * 0.24;
         }
+      } else if (modeIdx === 3) {
+        // Mode 3: 3D Cohesive Fracture & Shattering Tempered-Glass Slab (27 Voronoi clusters + tungsten projectile)
+        const nSlab = Math.floor(this.numParticles * 0.88);
+        for (let i = 0; i < this.numParticles; i++) {
+          const base = i * pStrideFloats;
+          if (i < nSlab) {
+            const u = (i % 64) / 64.0;
+            const v = ((i >> 6) % 32) / 32.0;
+            const w = ((i >> 11) % 32) / 32.0;
+            const px = 0.18 + 0.64 * u;
+            const py = 0.24 + 0.34 * v;
+            const pz = 0.38 + 0.24 * w;
+            // Assign to 3x3x3 Voronoi shard cell & detect crack-seam edges
+            const cx = Math.floor(u * 4.0);
+            const cy = Math.floor(v * 3.0);
+            const cz = Math.floor(w * 2.0);
+            const fx = (u * 4.0) - cx;
+            const fy = (v * 3.0) - cy;
+            const isSeam = (fx < 0.09 || fx > 0.91 || fy < 0.10 || fy > 0.90);
+            const dx0 = px - 0.50;
+            const dy0 = py - 0.41;
+            const dz0 = pz - 0.50;
+            const cid = (cx * 7 + cy * 13 + cz * 19) % 27;
+            pInit[base + 0] = px;
+            pInit[base + 1] = py;
+            pInit[base + 2] = pz;
+            pInit[base + 3] = 0.9 + 0.03 * cid; // encodes shard tint deterministically
+            pInit[base + 4] = dx0 * 4.6 + (cx - 1.5) * 0.45;
+            pInit[base + 5] = dy0 * 3.8 + 0.8;
+            pInit[base + 6] = dz0 * 4.2 + 1.65;
+            pInit[base + 7] = isSeam ? 0.85 : 0.18;
+            pInit[base + 11] = isSeam ? 0.95 : 0.25;
+            pInit[base + 15] = isSeam ? 1.0 : 0.0;
+          } else {
+            const j = i - nSlab;
+            const u = ((j % 24) / 24.0) - 0.5;
+            const v = (((j >> 5) % 20) / 20.0) - 0.5;
+            const w = (((j >> 10) % 20) / 20.0) - 0.5;
+            pInit[base + 0] = 0.50 + 0.11 * u;
+            pInit[base + 1] = 0.42 + 0.11 * v;
+            pInit[base + 2] = 0.22 + 0.14 * w;
+            pInit[base + 3] = 2.8;
+            pInit[base + 4] = 0.0;
+            pInit[base + 5] = -0.4;
+            pInit[base + 6] = 6.2;
+            pInit[base + 7] = 0.45;
+            pInit[base + 11] = 0.85;
+            pInit[base + 15] = 2.0; // tungsten impactor
+          }
+          pInit[base + 19] = dx * dx * dx * 0.22;
+        }
       } else {
-        // Default Mode 0: 3D MLS-MPM armor/block impactor
+        // Default Mode 0: Stabilized 3D MLS-MPM armor/block impactor
         const half = Math.floor(this.numParticles * 0.78);
         for (let i = 0; i < this.numParticles; i++) {
           const base = i * pStrideFloats;
@@ -617,12 +696,12 @@
             const u = ((j % 32) / 32.0) - 0.5;
             const v = (((j >> 5) % 24) / 24.0) - 0.5;
             const w = (((j >> 10) % 24) / 24.0) - 0.5;
-            pInit[base + 0] = 0.50 + 0.22 * u;
-            pInit[base + 1] = 0.62 + 0.20 * v;
-            pInit[base + 2] = 0.50 + 0.22 * w;
+            pInit[base + 0] = 0.50 + 0.20 * u;
+            pInit[base + 1] = 0.58 + 0.18 * v;
+            pInit[base + 2] = 0.50 + 0.20 * w;
             pInit[base + 3] = 2.4;
-            pInit[base + 4] = 1.8;
-            pInit[base + 5] = -26.0;
+            pInit[base + 4] = 0.35;
+            pInit[base + 5] = -4.6;
             pInit[base + 6] = 0.0;
             pInit[base + 7] = 0.15;
             pInit[base + 11] = 0.35;
@@ -642,7 +721,7 @@
       const f32 = new Float32Array(uniformData);
       u32[0] = this.gridN;
       u32[1] = this.numParticles;
-      f32[2] = this.mode === "water_iso" ? 0.0022 : (this.mode === "blast_vol" ? 0.0012 : 0.00028);
+      f32[2] = this.mode === "water_iso" ? 0.0022 : (this.mode === "blast_vol" ? 0.0014 : (this.mode === "cohesive_gpu" ? 0.0018 : 0.0014));
       f32[3] = dx;
       f32[4] = 1.0 / dx;
       f32[5] = 26.0e9;
@@ -664,7 +743,7 @@
     }
 
     setMode(mode) {
-      if (mode !== "mpm_impact" && mode !== "water_iso" && mode !== "blast_vol") return;
+      if (mode !== "mpm_impact" && mode !== "water_iso" && mode !== "blast_vol" && mode !== "cohesive_gpu") return;
       this.mode = mode;
       this.resetParticles();
     }
@@ -875,7 +954,7 @@
       const t0 = performance.now();
       if (stepSim) {
         this.frameCounter++;
-        const dtStep = this.mode === "water_iso" ? 0.0022 : (this.mode === "blast_vol" ? 0.0012 : 0.00028);
+        const dtStep = this.mode === "water_iso" ? 0.0022 : (this.mode === "blast_vol" ? 0.0014 : (this.mode === "cohesive_gpu" ? 0.0018 : 0.0014));
         this.simTime += 2.0 * dtStep;
         if (this.frameCounter > 260) this.resetParticles();
         else this.writeSimUniforms();

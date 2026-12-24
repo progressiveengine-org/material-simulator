@@ -5,7 +5,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Material Simulator — Progressive Engine Physics Lab</title>
-  <link rel="stylesheet" href="styles.css?v=12" />
+  <link rel="stylesheet" href="styles.css?v=13" />
 </head>
 <body>
   <header class="topbar">
@@ -42,6 +42,8 @@
     <button class="tab" data-tab="atom_cpfem_gpu" data-i18n="showcase.atom_cpfem_gpu">Atoms EAM/Tersoff, 3D CPFEM &amp; WebGPU</button>
     <button class="tab" data-tab="builder_fluids" data-i18n="showcase.builder_fluids">3D Builder (pe_worldedit), Water 3D &amp; 3D Blast</button>
     <button class="tab" data-tab="assembly_cohesive" data-i18n="showcase.assembly_cohesive">3D Assembly Contacts &amp; Cohesive 3D Fracture</button>
+    <button class="tab" data-tab="tet10_heat_fatigue_shells" data-i18n="showcase.tet10_heat_fatigue_shells">Tet10 Contact, HEAT/HE-FRAG, Fatigue &amp; CFRP</button>
+    <button class="tab" data-tab="devices_slm_quantum_vv" data-i18n="showcase.devices_slm_quantum_vv">Devices/Li-Ion, SLM, Quantum/CALPHAD &amp; V&amp;V</button>
   </nav>
 
   <main class="workspace">
@@ -117,6 +119,7 @@
           <option value="mpm_impact">GPU Kernel: 3D MLS-MPM Impact</option>
           <option value="water_iso">GPU Kernel: 3D Water Surface (2-Pass SSF)</option>
           <option value="blast_vol">GPU Kernel: 3D Blast Fireball &amp; Wall</option>
+          <option value="cohesive_gpu">GPU Kernel: 3D Cohesive Shatter (65k-262k Shards)</option>
         </select>
         <select id="inp-wg-count" aria-label="WebGPU particle budget">
           <option value="65536">65,536 Particles</option>
@@ -661,6 +664,93 @@
         </label>
       </div>
 
+      <!-- Phase 12: Tet10 Contact FEM, HEAT/HE-FRAG Ballistics 2.0, Fatigue/Creep/Corrosion & Shells/Ropes/CFRP -->
+      <div id="panel-tet10-heat" class="control-panel hidden">
+        <label class="field">
+          <span data-i18n="ui.m16_mode">Contact / Ballistics 2.0 / Fatigue / Composite Module</span>
+          <select id="inp-m16-mode">
+            <option value="tet10">Unstructured 3D Tet10 Contact FEM + Coulomb Friction</option>
+            <option value="ballistics_v2">Ballistics 2.0: HEAT Shaped-Charge Jet &amp; 3D HE-FRAG</option>
+            <option value="fatigue_creep">Multiaxial Fatigue (Paris-Erdogan), Creep &amp; Corrosion</option>
+            <option value="shells_cfrp">Thin Shells (Tear/Char), Cosserat Wire Rope &amp; 8-Ply CFRP</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m16_preset">Scenario Preset</span>
+          <select id="inp-m16-preset">
+            <option value="gear_mesh">Tet10: Involute Differential Gear Tooth Mesh (ISO 6336)</option>
+            <option value="bearing_roller">Tet10: Steel Bearing Roller on Curved Raceway</option>
+            <option value="shrink_fit">Tet10: Interference Shrink-Fit Shaft &amp; Hub</option>
+            <option value="v_die_stamp">Tet10: Sheet Metal V-Die Stamping &amp; Springback</option>
+            <option value="heat">Ballistics 2.0: 125mm Copper HEAT Jet vs ERA/Ceramic</option>
+            <option value="he_frag">Ballistics 2.0: 3D Gurney/Mott HE-FRAG (180 Shards)</option>
+            <option value="composite_v50">Ballistics 2.0: Multi-Layer Composite V50 Calibration</option>
+            <option value="gear_tooth">Fatigue: Gear Tooth Root Paris-Erdogan + Fatemi-Socie</option>
+            <option value="bridge_corrosion">Fatigue: Marine Bridge Weld Pitting Corrosion &amp; SCC</option>
+            <option value="turbine_creep">Fatigue: High-T Turbine Blade Norton-Bailey Creep</option>
+            <option value="cfrp">Composites: 8-Ply [0/+45/-45/90]s CFRP Hashin &amp; Delam</option>
+            <option value="rope">Composites: 6-Strand Cosserat Wire Rope Progressive Snap</option>
+            <option value="paper">Composites: Thin Paper/Foil Crease, Mode-III Tear &amp; Char</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m16_p1">Load (N) / Caliber (mm) / Stress (MPa)</span>: <strong id="val-m16-p1">140</strong></span>
+          <input id="inp-m16-p1" type="range" min="30" max="450" step="5" value="140" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m16_p2">Friction / Obliquity / Years / Heat (K)</span>: <strong id="val-m16-p2">30</strong></span>
+          <input id="inp-m16-p2" type="range" min="0" max="65" step="1" value="30" />
+        </label>
+        <label class="field-inline">
+          <input id="inp-m16-opt" type="checkbox" checked />
+          <span data-i18n="ui.m16_opt">ERA Armor / Marine Salt / Alt Variant</span>
+        </label>
+      </div>
+
+      <!-- Phase 12: Physical Devices/Li-Ion/BGA, SLM/Forming 2.0, Quantum/CALPHAD + Seamless Multiscale Zoom & V&V -->
+      <div id="panel-devices-quantum" class="control-panel hidden">
+        <label class="field">
+          <span data-i18n="ui.m17_mode">Physical Devices / Manufacturing 2.0 / Quantum-CALPHAD</span>
+          <select id="inp-m17-mode">
+            <option value="quantum_calphad">Quantum Slater-Koster / CALPHAD Quench + Multiscale Zoom</option>
+            <option value="em_devices">Physical Devices: Relativistic Cyclotron, Li-Ion &amp; PCB BGA</option>
+            <option value="slm_forming">Manufacturing 2.0: SLM Laser Keyhole, Sheet FLD &amp; Tool Wear</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m17_preset">Device / Process / Crystal Preset</span>
+          <select id="inp-m17-preset">
+            <option value="calphad_fe">CALPHAD: AISI 4340 Steel Quench &amp; Temper (HRC + Stress)</option>
+            <option value="tb_fe">Quantum TB: BCC alpha-Fe Elastic Tensor &amp; Bands</option>
+            <option value="tb_cu">Quantum TB: FCC Copper Elastic Tensor &amp; Bands</option>
+            <option value="tb_sic">Quantum TB: 3C-SiC Ceramic Covalent Lattice</option>
+            <option value="cyclotron">EM Device: Relativistic Proton Cyclotron (Boris 3D)</option>
+            <option value="magnetron">EM Device: 8-Cavity 2.45 GHz Microwave Magnetron</option>
+            <option value="battery">Electronics: 4-Stage Arrhenius Li-Ion Thermal Runaway</option>
+            <option value="bga">Electronics: 5x5 SAC305 BGA Solder Thermal Cycling Fatigue</option>
+            <option value="slm">Manufacturing: SLM Metal 3D Printing Laser Keyhole &amp; Warp</option>
+            <option value="fld">Manufacturing: Deep Drawing Forming Limit Diagram (FLD)</option>
+            <option value="wear">Manufacturing: 5-Axis Milling Taylor/Usui Tool Wear &amp; Ra</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m17_p1">B-Field (0.1T) / Laser (W) / Carbon (0.01%)</span>: <strong id="val-m17-p1">40</strong></span>
+          <input id="inp-m17-p1" type="range" min="15" max="500" step="5" value="40" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m17_p2">Abuse/Temper (K) / Scan (mm/s) / Quench HTC</span>: <strong id="val-m17-p2">473</strong></span>
+          <input id="inp-m17-p2" type="range" min="100" max="1500" step="10" value="473" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m17_zoom">Seamless Multiscale Zoom (Macro -&gt; Grains -&gt; Atoms)</span>: <strong id="val-m17-zoom">0.00</strong></span>
+          <input id="inp-m17-zoom" type="range" min="0" max="1" step="0.02" value="0" />
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m17-vv-run" type="button" class="primary" data-i18n="ui.m17_vv_run">Run 8-Benchmark V&amp;V Suite</button>
+          <button id="btn-m17-vv-md" type="button" data-i18n="ui.m17_vv_md">Download V&amp;V Report (.md)</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -741,9 +831,30 @@
         </table>
       </div>
     </div>
+
+    <div class="tool-card">
+      <div class="tool-header">
+        <h2><span data-i18n="ui.vv_card_title">Built-In Experimental Verification &amp; Validation (V&amp;V) Suite</span> <span id="vv-summary-badge" class="engine-badge">8 Published Benchmarks</span></h2>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Benchmark</th>
+              <th>Simulated</th>
+              <th>Reference</th>
+              <th>Error %</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="vv-table-body"></tbody>
+        </table>
+      </div>
+    </div>
   </section>
 
-  <script src="webgpu_mpm_compute.js?v=12"></script>
-  <script src="app.js?v=12"></script>
+  <script src="webgpu_mpm_compute.js?v=13"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>

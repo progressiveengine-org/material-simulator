@@ -11,6 +11,13 @@
 #include <vector>
 
 #include "pe_physics_mat/pe_physics_mat.h"
+#include "physics/ballistics_v2_heat_hefrag_solver.h"
+#include "physics/em_devices_battery_bga_solver.h"
+#include "physics/fatigue_creep_corrosion_solver.h"
+#include "physics/manufacturing_slm_forming_solver.h"
+#include "physics/quantum_dftb_calphad_solver.h"
+#include "physics/shells_ropes_composites_solver.h"
+#include "physics/tet10_contact_fem_solver.h"
 #include "render/pe_scene_bridge.h"
 #include "render/pe_visual_materials.h"
 
@@ -145,6 +152,42 @@ int main() {
   runAndVerify(*builder_pe.scene, *builder_pe.camera, "WorldBuilder_PE02_GI");
   runAndVerify(*assembly_pe.scene, *assembly_pe.camera, "AssemblyContact_PE02_GI");
   runAndVerify(*czm_pe.scene, *czm_pe.camera, "CohesiveFracture3D_PE02_GI");
+
+  // Mega-Wave Scenes 25..31 with PBR Clearcoat/Anisotropy/SSS + Seamless Multiscale Zoom
+  const auto* steel4340 = ms::findSeedMaterial("steel_4340_drivetrain");
+  assert(steel4340 != nullptr);
+  ms::Tet10ContactFemSolver tet10_sim(*steel4340, ms::Tet10ContactConfig{});
+  (void)tet10_sim.solve();
+  auto tet10_pe = ms::buildTet10ContactPEScene(tet10_sim);
+  runAndVerify(*tet10_pe.scene, *tet10_pe.camera, "Tet10Contact_PBR_GI");
+
+  ms::BallisticsV2HeatHeFragSolver bal2_sim(ms::BallisticsV2Config{});
+  (void)bal2_sim.step(10.0);
+  auto bal2_pe = ms::buildBallisticsV2PEScene(bal2_sim);
+  runAndVerify(*bal2_pe.scene, *bal2_pe.camera, "BallisticsV2_HEAT_GI");
+
+  ms::FatigueCreepCorrosionSolver fat_sim(*steel4340, ms::FatigueCreepConfig{});
+  (void)fat_sim.evaluate();
+  auto fat_pe = ms::buildFatigueCrackPEScene(fat_sim);
+  runAndVerify(*fat_pe.scene, *fat_pe.camera, "FatigueCrack_PBR_GI");
+
+  ms::ShellRopeCompositeConfig sh_cfg{};
+  sh_cfg.mode = ms::ShellRopeCompositeMode::CfrpHashinDelamination;
+  ms::ShellsRopesCompositesSolver sh_sim(sh_cfg);
+  auto sh_pe = ms::buildShellsRopesCompositesPEScene(sh_sim);
+  runAndVerify(*sh_pe.scene, *sh_pe.camera, "ShellsCFRP_PBR_GI");
+
+  ms::EmDevicesBatteryBgaSolver em_sim(ms::EmDeviceConfig{});
+  auto em_pe = ms::buildEmDevicesBatteryPEScene(em_sim);
+  runAndVerify(*em_pe.scene, *em_pe.camera, "EmDevices_Boris_GI");
+
+  ms::ManufacturingSlmFormingSolver slm_sim(*steel4340, ms::ManufacturingV2Config{});
+  auto slm_pe = ms::buildSlmFormingPEScene(slm_sim);
+  runAndVerify(*slm_pe.scene, *slm_pe.camera, "SlmKeyhole_PBR_GI");
+
+  ms::QuantumDftbCalphadSolver qcal_sim(ms::QuantumCalphadConfig{});
+  auto qcal_pe = ms::buildQuantumCalphadMultiscalePEScene(qcal_sim, 0.5);
+  runAndVerify(*qcal_pe.scene, *qcal_pe.camera, "QuantumMultiscale_GI");
 
   // 3D CAD Clipping Plane Slicer along X=0
   vis.clip_axis = 1;
