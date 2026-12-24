@@ -4,8 +4,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Material Simulator 4.0 — Progressive Engine Physics Lab</title>
-  <link rel="stylesheet" href="styles.css?v=17" />
+  <title>Material Simulator 5.0 — Progressive Engine Physics Lab</title>
+  <meta name="theme-color" content="#1f6feb" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css?v=18" />
 </head>
 <body>
   <header class="topbar">
@@ -31,13 +33,13 @@
 
   <div class="lab-nav-bar">
     <div id="cat-pills" class="pill-group" role="group" aria-label="Lab category filter">
-      <button type="button" class="pill active" data-cat-filter="all" data-i18n="cat.all">All 24 Labs</button>
+      <button type="button" class="pill active" data-cat-filter="all" data-i18n="cat.all">All 28 Labs</button>
       <button type="button" class="pill" data-cat-filter="structures" data-i18n="cat.structures">Structures &amp; Civil</button>
       <button type="button" class="pill" data-cat-filter="ballistics" data-i18n="cat.ballistics">Ballistics &amp; Fracture</button>
       <button type="button" class="pill" data-cat-filter="automotive" data-i18n="cat.automotive">Auto, CNC &amp; CAD</button>
       <button type="button" class="pill" data-cat-filter="quantum" data-i18n="cat.quantum">EM, Plasma &amp; Quantum</button>
     </div>
-    <input id="inp-lab-search" type="search" placeholder="Search 24 physics labs (tank, press, solder, brake 850C, X-Ray, Kevlar, Leidenfrost, A/B, Pareto...)" aria-label="Search physics labs" />
+    <input id="inp-lab-search" type="search" placeholder="Search 28 physics labs (Adaptive FEM, Phase-Field, STEP CAD, G-Code, Tokamak, Collapse, NIJ Armor, NASA CEA, HGO...)" aria-label="Search physics labs" />
   </div>
 
   <nav class="tabs" role="tablist">
@@ -65,6 +67,10 @@
     <button class="tab" data-tab="civil_auto_devices_v3" data-cat="automotive" data-i18n="showcase.civil_auto_devices_v3">Eurocode/Asphalt 2.0, Brake 850C/NCAP &amp; X-Ray/CRT 3.0</button>
     <button class="tab" data-tab="soft_fsi_alloy_quantum3" data-cat="quantum" data-i18n="showcase.soft_fsi_alloy_quantum3">Kevlar/DEM, Leidenfrost/Flutter, Alloy Designer &amp; Quantum 3.0</button>
     <button class="tab" data-tab="sandbox_ab_pareto_vv25" data-cat="structures" data-i18n="showcase.sandbox_ab_pareto_vv25">A/B Material Duel, Virtual Sensors, Pareto &amp; 25 V&amp;V</button>
+    <button class="tab" data-tab="adaptive_pf_exact_cad" data-cat="structures" data-i18n="showcase.adaptive_pf_exact_cad">Adaptive FEM 2.0, 3D Phase-Field, Exact Job &amp; STEP CAD</button>
+    <button class="tab" data-tab="cnc5_press3_devices4" data-cat="automotive" data-i18n="showcase.cnc5_press3_devices4">5-Axis G-Code CNC, 2000t Press 3.0 &amp; ICE/Railgun/Tokamak 4.0</button>
+    <button class="tab" data-tab="collapse_road3_bal4" data-cat="ballistics" data-i18n="showcase.collapse_road3_bal4">Building Collapse/Soil, Road 3.0 &amp; Composite/NIJ Armor 4.0</button>
+    <button class="tab" data-tab="cea_quantum4_bio_vv50" data-cat="quantum" data-i18n="showcase.cea_quantum4_bio_vv50">NASA CEA Chem, Quantum 4.0/HGO Bio &amp; 50 V&amp;V 3.0</button>
   </nav>
 
   <main class="workspace">
@@ -73,7 +79,7 @@
         <div class="pill-group" role="group" aria-label="Viewport renderer">
           <button id="btn-view-2d" class="pill active" data-i18n="ui.view_2d">2D Engineering View</button>
           <button id="btn-view-3d" class="pill" data-i18n="ui.view_3d_pe">3D Progressive Engine (WebGL2)</button>
-          <button id="btn-view-webgpu" class="pill" data-i18n="ui.view_webgpu">WebGPU 65k-1M 3D</button>
+          <button id="btn-view-webgpu" class="pill" data-i18n="ui.view_webgpu">WebGPU 65k-4M 3D</button>
         </div>
         <span id="pe3d-status" class="engine-badge" data-i18n="ui.pe3d_loading">Loading PE WebGL2...</span>
       </div>
@@ -118,6 +124,7 @@
           <option value="5">Schlieren Optical</option>
           <option value="6">FLIR Thermal IR (Ironbow)</option>
           <option value="7">Photoelastic Stress Polariscope</option>
+          <option value="8">Steel Temper Oxide (220-340C n,k)</option>
         </select>
         <span id="pe3d-stats" class="engine-badge">PE0.2 GI+PCF</span>
       </div>
@@ -163,6 +170,10 @@
           <option value="gpu_mpm_p2g_1m">GPU 4.0: 1M-Particle APFSDS Tank Armor Crater &amp; Spall</option>
           <option value="gpu_glass_shatter">GPU 4.0: Tempered Glass 3D Crumb Explosion</option>
           <option value="gpu_raymarch_vol">GPU 4.0: Volumetric Leidenfrost Vapor &amp; Plasma Plume</option>
+          <option value="gpu_lbm_d3q19_aero">GPU 5.0: D3Q19 Lattice-Boltzmann Karman Vortex Aerodynamics</option>
+          <option value="gpu_fdtd_maxwell_3d">GPU 5.0: 3D Yee Maxwell FDTD Dipole &amp; Induction Waves</option>
+          <option value="gpu_phase_field_3d">GPU 5.0: 3D Miehe Phase-Field Dynamic Y-Branching Crack</option>
+          <option value="gpu_tokamak_mhd_4m">GPU 5.0: 3D Tokamak MHD Plasma Torus &amp; Tungsten Divertor</option>
         </select>
         <select id="inp-wg-count" aria-label="WebGPU particle budget">
           <option value="65536">65,536 Particles</option>
@@ -170,6 +181,8 @@
           <option value="262144">262,144 Particles</option>
           <option value="524288">524,288 Particles (0.5M)</option>
           <option value="1048576">1,048,576 Particles (1M GPU)</option>
+          <option value="2097152">2,097,152 Particles (2M GPU)</option>
+          <option value="4194304">4,194,304 Particles (4M GPU)</option>
         </select>
         <button id="btn-wg-reset" type="button" data-i18n="ui.wg_reset">Reset GPU</button>
         <span id="webgpu-stats" class="engine-badge">WebGPU Direct GPU Pipeline</span>
@@ -1102,6 +1115,155 @@
         </div>
       </div>
 
+      <div id="panel-m25" class="control-group hidden">
+        <label class="field">
+          <span data-i18n="ui.m25_mode">Numerical 5.0 Kernel (Adaptive FEM / Phase-Field / Exact Job / STEP CAD)</span>
+          <select id="inp-m25-mode">
+            <option value="adaptive_fem2">3D Adaptive Nonlinear FEM 2.0 (h-Refinement + Hertz + J2/Creep)</option>
+            <option value="phase_field3d">3D Miehe Phase-Field Fracture PDE (Branching / Spall / Dicing)</option>
+            <option value="exact_job">Dual-Speed Exact Offline Convergence (.msjob / .msreplay)</option>
+            <option value="cad_step">STEP-AP214 / STL / OBJ Conforming Tet Mesher + VTU/glTF</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m25_preset">Scenario / CAD Part Preset</span>
+          <select id="inp-m25-preset">
+            <option value="gear_contact">Gear Tooth Augmented-Lagrangian Contact</option>
+            <option value="bolted_flange">Bolted Flange Assembly (Preload + Creep)</option>
+            <option value="bearing_hertz">AISI 52100 Bearing Raceway Hertz Subsurface</option>
+            <option value="cantilever_creep">Total Lagrangian Cantilever + Norton Creep</option>
+            <option value="dynamic_branching">Phase-Field: Brittle Dynamic Y-Branching</option>
+            <option value="armor_spall">Phase-Field: Armor Rear-Face Spallation</option>
+            <option value="rebar_pullout">Phase-Field: Concrete Rebar Pullout Cone</option>
+            <option value="glass_dicing">Phase-Field: Tempered Glass Web Dicing</option>
+            <option value="differential_carrier">CAD STEP: Differential Carrier Housing</option>
+            <option value="piston_crown">CAD STEP: Forged Engine Piston Crown</option>
+            <option value="suspension_arm">CAD STEP: Wishbone Suspension Control Arm</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m25_p1">Applied Load (kN / MPa)</span>: <strong id="val-m25-p1">65</strong></span>
+          <input id="inp-m25-p1" type="range" min="10" max="220" step="5" value="65" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m25_p2">Target Precision Error (0.1%) / G_c (J/m^2)</span>: <strong id="val-m25-p2">10</strong></span>
+          <input id="inp-m25-p2" type="range" min="1" max="50" step="1" value="10" />
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m25-msjob" type="button" class="primary" data-i18n="ui.m25_msjob">Run Exact .msjob</button>
+          <button id="btn-m25-vtu" type="button" data-i18n="ui.m25_vtu">Export .vtu</button>
+          <button id="btn-m25-gltf" type="button" data-i18n="ui.m25_gltf">Export .gltf 2.0</button>
+        </div>
+        <label class="field">
+          <span data-i18n="ui.m25_upload">Import Custom .STEP / .STL / .OBJ into Tet Mesher</span>
+          <input id="inp-m25-cadfile" type="file" accept=".step,.stp,.stl,.obj,.gltf" />
+        </label>
+      </div>
+
+      <div id="panel-m26" class="control-group hidden">
+        <label class="field">
+          <span data-i18n="ui.m26_mode">Machines &amp; Devices 5.0 Module</span>
+          <select id="inp-m26-mode">
+            <option value="cnc_5axis">5-Axis ISO G-Code CNC Milling + Chatter SLD &amp; Wear</option>
+            <option value="press3">2000t Multilayer Press 3.0 + 0.001x Fracture &amp; AE</option>
+            <option value="devices4">Working Devices 4.0 (ICE / Railgun / CRT 4.0 / Tokamak)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m26_preset">Device / Machine Preset</span>
+          <select id="inp-m26-preset">
+            <option value="ice_cylinder">ICE 4-Stroke Cylinder + Wiebe + Reynolds Oil Film</option>
+            <option value="em_railgun">EM Induction Motor / 600 kA Railgun Lorentz Force</option>
+            <option value="crt4_scope">CRT 4.0 Shadow-Mask Thermal Doming + Oscilloscope</option>
+            <option value="tokamak_divertor">Mini-Tokamak MHD Plasma + Tungsten Divertor Ablation</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m26_p1">Spindle RPM / Press Tons / Drive Parameter</span>: <strong id="val-m26-p1">4800</strong></span>
+          <input id="inp-m26-p1" type="range" min="400" max="12000" step="200" value="4800" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m26_p2">Cut Depth a_p (0.1mm) / Boost / Plasma MW</span>: <strong id="val-m26-p2">24</strong></span>
+          <input id="inp-m26-p2" type="range" min="4" max="80" step="2" value="24" />
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m26-sound-glass" type="button" data-i18n="ui.m26_ae_glass">AE: Glass Shatter</button>
+          <button id="btn-m26-sound-metal" type="button" data-i18n="ui.m26_ae_metal">AE: Steel Ring</button>
+          <button id="btn-m26-sound-hum" type="button" data-i18n="ui.m26_ae_hum">AE: Motor Hum</button>
+        </div>
+      </div>
+
+      <div id="panel-m27" class="control-group hidden">
+        <label class="field">
+          <span data-i18n="ui.m27_mode">Civil Collapse / Pavement 3.0 / Composite Ballistics 4.0</span>
+          <select id="inp-m27-mode">
+            <option value="building_collapse">Progressive Building Collapse + Cam-Clay Soil Liquefaction</option>
+            <option value="road3">Road Pavement 3.0 (Multi-Layer + Frost Heave + 80t Trailer/MBT)</option>
+            <option value="ballistics4">Composite Ballistics 4.0 (ERA/JH-2/NERA/Tandem/NIJ Body Armor)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m27_preset">Collapse / Pavement / Armor-Threat Preset</span>
+          <select id="inp-m27-preset">
+            <option value="skyscraper_pancake">6-Story RC Skyscraper Column-Knockout Pancake Collapse</option>
+            <option value="brick_seismic">Unreinforced Brick House Seismic Shear Collapse</option>
+            <option value="timber_soil">Log Cabin on Cam-Clay Soil Piles + Snow</option>
+            <option value="bridge_liquefaction">Multi-Span Bridge Seismic Soil Liquefaction</option>
+            <option value="tandem_heat">Tandem ATGM HEAT vs ERA + JH-2 SiC + NERA + RHA</option>
+            <option value="apfsds_du">Depleted Uranium Self-Sharpening APFSDS vs MBT Array</option>
+            <option value="he_frag">3D Mott HE-FRAG Shell + Ricochet Shards</option>
+            <option value="nij_body_armor">NIJ Level IV / GOST Br5 SAPI Vest + Thoracic BFS Trauma</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m27_p1">Seismic PGA (0.01g) / Temp (C) / Velocity (x10 m/s)</span>: <strong id="val-m27-p1">45</strong></span>
+          <input id="inp-m27-p1" type="range" min="-25" max="200" step="5" value="45" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m27_p2">Soil Saturation (%) / Obliquity (deg)</span>: <strong id="val-m27-p2">45</strong></span>
+          <input id="inp-m27-p2" type="range" min="0" max="95" step="5" value="45" />
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m27-rico" type="button" data-i18n="ui.m27_rico">Audio: Ricochet</button>
+          <button id="btn-m27-crunch" type="button" data-i18n="ui.m27_crunch">Audio: Concrete Collapse</button>
+        </div>
+      </div>
+
+      <div id="panel-m28" class="control-group hidden">
+        <label class="field">
+          <span data-i18n="ui.m28_mode">NASA CEA Chemistry / Quantum 4.0 DFT+MD / HGO Bio &amp; Rheology</span>
+          <select id="inp-m28-mode">
+            <option value="thermochem">NASA CEA Thermochemistry (DDT / Wagner Oxide / Cure / Li-Ion Pack)</option>
+            <option value="quantum4">Quantum 4.0 (Plane-Wave Phonon / 10k MD / HGO Tissue / Rheology)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m28_preset">Reaction / Quantum / Biomaterial Preset</span>
+          <select id="inp-m28-preset">
+            <option value="combustion_ddt">NASA CEA H2/O2 &amp; CH4/Air Adiabatic Flame &amp; DDT</option>
+            <option value="wagner_oxidation">High-T Wagner Parabolic Steel Oxidation Scale</option>
+            <option value="polymer_cure">Kamal-Sourour Epoxy &amp; Rubber Cure Kinetics</option>
+            <option value="liion_pack">3x3 Multi-Cell Li-Ion Battery Pack Runaway Cascade</option>
+            <option value="dft_phonon">3D Plane-Wave DFT Phonon Dispersion &amp; Debye Cv(T)</option>
+            <option value="dislocation_md">10,240-Atom EAM Dislocation &amp; Grain Boundary MD</option>
+            <option value="hgo_tissue">Anisotropic HGO Human Aorta / Skin / Tendon Soft Tissue</option>
+            <option value="non_newtonian">Carreau-Yasuda Blood / Bingham Concrete / Dilatant Drop</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m28_p1">Equiv Ratio (x0.01) / Temp (K) / Stretch (x0.01) / Shear</span>: <strong id="val-m28-p1">120</strong></span>
+          <input id="inp-m28-p1" type="range" min="10" max="1100" step="10" value="120" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m28_p2">Fuel / Crystal / Bio-Fluid Index (0..3)</span>: <strong id="val-m28-p2">0</strong></span>
+          <input id="inp-m28-p2" type="range" min="0" max="3" step="1" value="0" />
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m28-vv50" type="button" class="primary" data-i18n="ui.m28_vv50">Run 50 V&amp;V 3.0</button>
+          <button id="btn-m28-report" type="button" data-i18n="ui.m28_report">Engineering PDF/HTML Report</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -1116,6 +1278,7 @@
           <button id="btn-export-csv" data-i18n="ui.export_csv">Export CSV</button>
           <button id="btn-export-json" data-i18n="ui.export_json">Export JSON</button>
           <button id="btn-export-vtk" data-i18n="ui.export_vtk">Export VTK (ParaView)</button>
+          <button id="btn-export-report" data-i18n="ui.export_report">Engineering Report (.html/PDF)</button>
         </div>
       </div>
       <div class="progress-wrap">
@@ -1142,7 +1305,7 @@
 
     <div class="tool-card">
       <div class="tool-header">
-        <h2><span data-i18n="ui.mat_db_title">Verified Literature Materials Database</span> <span id="mat-count-badge" class="engine-badge">10,000+ records</span></h2>
+        <h2><span data-i18n="ui.mat_db_title">Verified Literature Materials Database</span> <span id="mat-count-badge" class="engine-badge">50,000+ records</span></h2>
         <button id="btn-export-mat-csv" data-i18n="ui.export_filtered_csv">Export Filtered CSV</button>
       </div>
       <div class="mat-filters">
@@ -1185,7 +1348,7 @@
 
     <div class="tool-card">
       <div class="tool-header">
-        <h2><span data-i18n="ui.vv_card_title">Built-In Experimental Verification &amp; Validation (V&amp;V) Suite</span> <span id="vv-summary-badge" class="engine-badge">25 Published Benchmarks</span></h2>
+        <h2><span data-i18n="ui.vv_card_title">Built-In Experimental Verification &amp; Validation (V&amp;V 3.0) Suite</span> <span id="vv-summary-badge" class="engine-badge">50 Published Benchmarks</span></h2>
       </div>
       <div class="table-scroll">
         <table class="data-table">
@@ -1205,8 +1368,8 @@
     </div>
   </section>
 
-  <script src="webgpu_mpm_compute.js?v=17"></script>
-  <script src="physics_audio.js?v=17"></script>
-  <script src="app.js?v=17"></script>
+  <script src="webgpu_mpm_compute.js?v=18"></script>
+  <script src="physics_audio.js?v=18"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>

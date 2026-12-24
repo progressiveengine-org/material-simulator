@@ -973,6 +973,34 @@ vec3 ironbowPalette(float t) {
 }
 
 void main() {
+  if (uOpticsMode > 4.5) {
+    // Steel Temper Oxide Thin-Film Interference (220-340 C Fe3O4) + Complex (n,k) Conductor Fresnel & SSR Sheen
+    vec3 c0 = texture(tScene, vUv).rgb;
+    vec3 bl = texture(tBloomB, vUv).rgb;
+    vec2 dx = vec2(uTexelSize.x * 0.9, 0.0);
+    vec2 dy = vec2(0.0, uTexelSize.y * 0.9);
+    float edge = length(texture(tScene, vUv + dx).rgb - texture(tScene, vUv - dx).rgb)
+               + length(texture(tScene, vUv + dy).rgb - texture(tScene, vUv - dy).rgb);
+    float luma = dot(c0, vec3(0.2126, 0.7152, 0.0722));
+    float heat = clamp(c0.r * 0.95 + dot(bl, vec3(0.4)) * 0.85 + edge * 0.45, 0.0, 1.0);
+    // Thin-film Fe3O4 temper palette: polished steel -> pale straw -> golden -> bronze -> purple -> peacock blue
+    vec3 t0 = vec3(0.76, 0.79, 0.84);
+    vec3 t1 = vec3(0.95, 0.87, 0.52); // 225 C pale straw
+    vec3 t2 = vec3(0.84, 0.48, 0.16); // 255 C bronze brown
+    vec3 t3 = vec3(0.54, 0.18, 0.64); // 285 C purple violet
+    vec3 t4 = vec3(0.14, 0.36, 0.78); // 315 C peacock blue
+    vec3 temper = t0;
+    if (heat < 0.25) temper = mix(t0, t1, heat * 4.0);
+    else if (heat < 0.50) temper = mix(t1, t2, (heat - 0.25) * 4.0);
+    else if (heat < 0.75) temper = mix(t2, t3, (heat - 0.50) * 4.0);
+    else temper = mix(t3, t4, (heat - 0.75) * 4.0);
+    // Complex conductor (n=2.87, k=3.36) metallic Fresnel specular + crisp bevel SSR glint
+    float mask = smoothstep(0.03, 0.15, luma + edge * 0.4);
+    vec3 specGlint = vec3(0.92, 0.96, 1.0) * pow(clamp(edge * 1.4, 0.0, 1.0), 1.6) * 0.55;
+    vec3 col = mix(c0 * 0.65, temper * (0.45 + 0.85 * luma) + specGlint + bl * 0.35, mask);
+    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    return;
+  }
   if (uOpticsMode > 3.5) {
     // Photoelastic Stress Polariscope (Circular Polariscope Isochromatic Birefringence Fringes)
     vec2 dx = vec2(uTexelSize.x * 0.9, 0.0);
@@ -1190,6 +1218,7 @@ void PePostProcessPipeline::render(
   else if (settings.debug_mode == 5) optics = 2.0;
   else if (settings.debug_mode == 6) optics = 3.0;
   else if (settings.debug_mode == 7) optics = 4.0;
+  else if (settings.debug_mode == 8) optics = 5.0;
   u_optics_mode_->value = optics;
 
   renderer.renderFullscreen(bright_h_mat_, bloom_a_);

@@ -25,6 +25,18 @@
 #include "physics/quantum_dftb_calphad_solver.h"
 #include "physics/shells_ropes_composites_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
+#include "physics/adaptive_fem_v2_solver.h"
+#include "physics/ballistics_composite_v4_solver.h"
+#include "physics/building_collapse_soil_solver.h"
+#include "physics/cad_step_tet_mesher.h"
+#include "physics/cnc_5axis_gcode_solver.h"
+#include "physics/exact_job_replay_engine.h"
+#include "physics/phase_field_3d_xfem_solver.h"
+#include "physics/press_multilayer_v3_solver.h"
+#include "physics/quantum_dft_phonon_bio_solver.h"
+#include "physics/road_pavement_v3_solver.h"
+#include "physics/thermochem_cea_solver.h"
+#include "physics/working_devices_v4_solver.h"
 #include "render/pe_scene_bridge.h"
 #include "render/pe_visual_materials.h"
 
@@ -279,6 +291,61 @@ int main() {
   auto sbx_pe = ms::buildUnifiedSandboxAbPEScene(sbx_sim);
   runAndVerify(*sbx_pe.scene, *sbx_pe.camera, "UnifiedSandboxAB_50_GI");
 
+  // Material Simulator 5.0 Scenes 51..62
+  ms::AdaptiveFemV2Solver afem2_sim(ms::AdaptiveFemV2Config{});
+  auto afem2_pe = ms::buildAdaptiveFemV2PEScene(afem2_sim);
+  runAndVerify(*afem2_pe.scene, *afem2_pe.camera, "AdaptiveFemV2_51_GI");
+
+  ms::PhaseField3DXfemSolver pf3d_sim(ms::PhaseField3DConfig{});
+  (void)pf3d_sim.step(12.0);
+  auto pf3d_pe = ms::buildPhaseField3DPEScene(pf3d_sim);
+  runAndVerify(*pf3d_pe.scene, *pf3d_pe.camera, "PhaseField3D_52_GI");
+
+  const auto exj_res = ms::ExactJobReplayEngine::runExactJob({});
+  auto exj_pe = ms::buildExactJobConvergencePEScene(exj_res);
+  runAndVerify(*exj_pe.scene, *exj_pe.camera, "ExactJobConv_53_GI");
+
+  ms::CadStepTetMesher cad5_sim;
+  (void)cad5_sim.loadBuiltinPart("differential_carrier", 45.0, 4);
+  auto cad5_pe = ms::buildCadStepTetPEScene(cad5_sim);
+  runAndVerify(*cad5_pe.scene, *cad5_pe.camera, "CadStepTet_54_GI");
+
+  ms::Cnc5AxisGCodeSolver cnc5_sim(ms::Cnc5AxisConfig{});
+  (void)cnc5_sim.step(0.1);
+  auto cnc5_pe = ms::buildCnc5AxisGCodePEScene(cnc5_sim);
+  runAndVerify(*cnc5_pe.scene, *cnc5_pe.camera, "Cnc5AxisGCode_55_GI");
+
+  ms::PressMultilayerV3Solver pr3_sim(ms::PressV3Config{});
+  (void)pr3_sim.step(0.2);
+  auto pr3_pe = ms::buildPressMultilayerV3PEScene(pr3_sim);
+  runAndVerify(*pr3_pe.scene, *pr3_pe.camera, "PressMultiV3_56_GI");
+
+  ms::WorkingDevicesV4Solver dev4_sim(ms::WorkingDeviceV4Config{});
+  auto dev4_pe = ms::buildWorkingDevicesV4PEScene(dev4_sim);
+  runAndVerify(*dev4_pe.scene, *dev4_pe.camera, "DevicesV4_57_GI");
+
+  ms::BuildingCollapseSoilSolver bld_sim(ms::BuildingCollapseConfig{});
+  (void)bld_sim.step(0.2);
+  auto bld_pe = ms::buildBuildingCollapsePEScene(bld_sim);
+  runAndVerify(*bld_pe.scene, *bld_pe.camera, "BuildCollapse_58_GI");
+
+  ms::RoadPavementV3Solver rd3_sim(ms::RoadPavementV3Config{});
+  auto rd3_pe = ms::buildRoadPavementV3PEScene(rd3_sim);
+  runAndVerify(*rd3_pe.scene, *rd3_pe.camera, "RoadPaveV3_59_GI");
+
+  ms::BallisticsCompositeV4Solver bal4_sim(ms::BallisticsV4Config{});
+  auto bal4_pe = ms::buildBallisticsV4PEScene(bal4_sim);
+  runAndVerify(*bal4_pe.scene, *bal4_pe.camera, "BallisticsV4_60_GI");
+
+  ms::ThermoChemCeaSolver cea_sim(ms::ThermoChemCeaConfig{});
+  (void)cea_sim.step(0.1);
+  auto cea_pe = ms::buildThermoChemCeaPEScene(cea_sim);
+  runAndVerify(*cea_pe.scene, *cea_pe.camera, "ThermoChemCEA_61_GI");
+
+  ms::QuantumDftPhononBioSolver qb4_sim(ms::QuantumBioV4Config{});
+  auto qb4_pe = ms::buildQuantumBioV4PEScene(qb4_sim);
+  runAndVerify(*qb4_pe.scene, *qb4_pe.camera, "QuantumBioV4_62_GI");
+
   // 3D CAD Clipping Plane Slicer along X=0
   vis.clip_axis = 1;
   vis.clip_pos = 0.0;
@@ -314,7 +381,10 @@ int main() {
   vis.debug_mode = 7;  // Photoelastic Stress Polariscope (Rainbow Isochromatics Pass)
   runAndVerify(*sbx_pe.scene, *sbx_pe.camera, "Optics_Photoelastic_Mode7");
 
-  std::printf("ALL Progressive Engine Visuals v4 (51 Scenes + PE 0.2.0 GI + X-Ray + Schlieren + FLIR + Photoelastic + CAD Clip) tests PASSED.\n");
+  vis.debug_mode = 8;  // Steel Temper Oxide Thin-Film (220-340C) + Complex (n,k) Conductor PBR
+  runAndVerify(*afem2_pe.scene, *afem2_pe.camera, "Optics_TemperOxide_Mode8");
+
+  std::printf("ALL Progressive Engine Visuals v5 (63 Scenes + PE 0.2.0 GI + X-Ray + Schlieren + FLIR + Photoelastic + Temper Oxide + CAD Clip) tests PASSED.\n");
 #else
   std::printf("[SKIP] Built without Progressive Engine\n");
 #endif

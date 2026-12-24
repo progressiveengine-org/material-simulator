@@ -68,6 +68,20 @@ jobs:
           ./build/ms_cli --solver quantum3 --preset neutron_cascade_3d
           ./build/ms_cli --solver sandbox_ab --csv-out /tmp/sandbox_sensors_ci.csv
           ./build/ms_cli --solver pareto
+          ./build/ms_cli --solver adaptive_fem2 --preset gear_contact --target-error 0.5
+          ./build/ms_cli --solver phase_field3d --preset dynamic_branching
+          ./build/ms_cli --solver exact_job --target-error 0.5
+          ./build/ms_cli --solver cad_step --preset differential_carrier --vtk-out /tmp/cad_step_ci.vtu
+          ./build/ms_cli --solver cnc_5axis
+          ./build/ms_cli --solver press3
+          ./build/ms_cli --solver devices4 --preset tokamak_divertor
+          ./build/ms_cli --solver building_collapse --preset skyscraper_pancake
+          ./build/ms_cli --solver road3
+          ./build/ms_cli --solver ballistics4 --preset tandem_heat
+          ./build/ms_cli --solver thermochem --preset combustion_ddt
+          ./build/ms_cli --solver quantum4 --preset dft_phonon
+          test -s /tmp/cad_step_ci.vtu
+          grep -q "UnstructuredGrid" /tmp/cad_step_ci.vtu
           test -s /tmp/blast3d_ci.vtk
           test -s /tmp/blast3d_ci_resumed.vtk
           test -s /tmp/assembly_ci.vtk
@@ -84,10 +98,10 @@ jobs:
           grep -q "vtk DataFile Version 4.2" /tmp/cohesive_ci.vtk
           grep -q "VTKFile type=\"Collection\"" /tmp/cohesive_ci.pvd
           grep -q "ALL PASSED" /tmp/vv_report_ci.md
-          grep -q "VV-25" /tmp/vv_report_ci.md
+          grep -q "VV-50" /tmp/vv_report_ci.md
           grep -q "solid ms_simp_topology_3d" /tmp/simp_topo_ci.stl
-          grep -q "Material Simulator 4.0" /tmp/report_3_0_ci.html
-          echo "Native ms_cli 4.0 benchmark, target-error, STL/HTML/VTK/PVD/CSV export, 25 V&V report, and checkpoint resume PASSED."
+          grep -q "Material Simulator 5.0" /tmp/report_3_0_ci.html
+          echo "Native ms_cli 5.0 benchmark, target-error, STL/HTML/VTK/VTU/PVD/CSV export, 50 V&V 3.0 report, and checkpoint resume PASSED."
 
   web-wasm:
     name: Web Lab audit & Emscripten WebAssembly build
@@ -103,13 +117,14 @@ jobs:
           node --check web/hp_worker.js
           node --check web/webgpu_mpm_compute.js
           node --check web/physics_audio.js
+          node --check web/sw.js
           python3 - <<'PY'
           import json, re
           html = open("web/index.html", encoding="utf-8").read()
           js = open("web/app.js", encoding="utf-8").read()
           locales = {c: json.load(open(f"l10n/ui/{c}.json", encoding="utf-8")) for c in ("en", "ru", "de", "zh", "es")}
           mdb = json.load(open("web/data/materials_index.json", encoding="utf-8"))
-          assert mdb["total"] >= 10000 and len(mdb["rows"]) == mdb["total"], "Bad web materials index"
+          assert mdb["total"] >= 50000 and len(mdb["rows"]) == mdb["total"], "Bad web materials index"
           html_ids = set(re.findall(r'id="([^"]+)"', html))
           js_ids = set(re.findall(r'getElementById\("([^"]+)"\)', js))
           missing_ids = js_ids - html_ids
@@ -119,8 +134,8 @@ jobs:
               assert not (keys - set(data)), f"Missing {code.upper()} keys: {keys - set(data)}"
               assert set(data.keys()) == set(locales["en"].keys()), f"Key parity mismatch in {code}"
           tabs = re.findall(r'data-tab="([^"]+)"', html)
-          assert len(tabs) == 24, f"Expected 24 tabs, got {len(tabs)}"
-          print(f"Web Lab 4.0 audit passed: {len(tabs)} tabs, {len(js_ids)} DOM refs, {len(keys)} keys x 5 locales, {mdb['total']} indexed materials")
+          assert len(tabs) == 28, f"Expected 28 tabs, got {len(tabs)}"
+          print(f"Web Lab 5.0 audit passed: {len(tabs)} tabs, {len(js_ids)} DOM refs, {len(keys)} keys x 5 locales, {mdb['total']} indexed materials")
           PY
 
       - name: Setup Emscripten SDK
@@ -193,6 +208,18 @@ jobs:
             src/physics/tet10_contact_fem_solver.cpp \
             src/physics/unified_multiphysics_kernel.cpp \
             src/physics/unified_sandbox_sensors_solver.cpp \
+            src/physics/adaptive_fem_v2_solver.cpp \
+            src/physics/phase_field_3d_xfem_solver.cpp \
+            src/physics/exact_job_replay_engine.cpp \
+            src/physics/cad_step_tet_mesher.cpp \
+            src/physics/cnc_5axis_gcode_solver.cpp \
+            src/physics/press_multilayer_v3_solver.cpp \
+            src/physics/working_devices_v4_solver.cpp \
+            src/physics/building_collapse_soil_solver.cpp \
+            src/physics/road_pavement_v3_solver.cpp \
+            src/physics/ballistics_composite_v4_solver.cpp \
+            src/physics/thermochem_cea_solver.cpp \
+            src/physics/quantum_dft_phonon_bio_solver.cpp \
             src/physics/vv_benchmark_suite.cpp \
             src/render/marching_cubes_3d.cpp \
             src/wasm/ms_wasm_api.cpp \
@@ -396,8 +423,24 @@ jobs:
             const pJson = mod.ccall("ms_pareto_opt_json", "string", ["number", "number", "number"], [45.0, 2.0, 85.0]);
             if (!(tPen > 450.0 && Math.abs(fPlat - 12.49) < 0.3 && sMen > 2.5 && cSf >= 2.0)) throw new Error("Bad 4.0 Tank/Form/Solder/Civil bridges");
             if (!(bTemp > 700.0 && xMu > 1.2 && kBfd > 5.0 && wDp > 5.0)) throw new Error("Bad 4.0 Brake/XRay/Kevlar/FSI bridges");
-            if (!(aHrc > 45.0 && qTc > 8.5 && qTc < 9.8 && sSigA > 10.0 && pJson.includes("best_mat") && vvJson.includes("VV-25"))) throw new Error("Bad 4.0 Alloy/Quantum3/Sandbox/Pareto/VV25 bridges");
-            console.log("WASM smoke verification PASSED (79/79 C++26 physics 4.0 bridges active, 25/25 V&V)");
+            if (!(aHrc > 45.0 && qTc > 8.5 && qTc < 9.8 && sSigA > 10.0 && pJson.includes("best_mat") && vvJson.includes("VV-25") && vvJson.includes("VV-50"))) throw new Error("Bad 4.0/5.0 Alloy/Quantum3/Sandbox/Pareto/VV50 bridges");
+            const afemP = mod.ccall("ms_afem2_eval", "number", ["string", "number", "number", "number"], ["gear_contact", 65.0, 0.5, 22.0]);
+            const pfArea = mod.ccall("ms_pf3d_eval", "number", ["string", "number", "number"], ["dynamic_branching", 120.0, 300.0]);
+            const exJob = mod.ccall("ms_exact_job_json", "string", ["number", "number"], [65.0, 0.5]);
+            const cadVm5 = mod.ccall("ms_cad_step_eval", "number", ["string", "number"], ["differential_carrier", 45.0]);
+            const cadVtu = mod.ccall("ms_cad_export_vtu", "string", ["string", "number"], ["differential_carrier", 45.0]);
+            const cadGltf = mod.ccall("ms_cad_export_gltf", "string", ["string", "number"], ["differential_carrier", 45.0]);
+            const cncFc = mod.ccall("ms_cnc5_gcode_eval", "number", ["number", "number", "number", "number"], [1, 4800.0, 2.4, 620.0]);
+            const prAe = mod.ccall("ms_press3_eval", "number", ["number", "number", "number"], [1500.0, 0, 0]);
+            const dvBeta = mod.ccall("ms_devices4_eval", "number", ["string", "number", "number"], ["tokamak_divertor", 5.3, 18.0]);
+            const bldSet = mod.ccall("ms_building_collapse_eval", "number", ["string", "number", "number", "number"], ["skyscraper_pancake", 0.45, 1.35, 0.6]);
+            const rdFrost = mod.ccall("ms_road3_eval", "number", ["number", "number", "number", "number"], [1, 140.0, -12.0, 0.65]);
+            const balPen4 = mod.ccall("ms_bal4_eval", "number", ["string", "number", "number", "number"], ["tandem_heat", 1700.0, 30.0, 0]);
+            const ceaTad = mod.ccall("ms_thermochem_eval", "number", ["string", "number", "number"], ["combustion_ddt", 1.0, 0]);
+            const qbE = mod.ccall("ms_quantum_bio4_eval", "number", ["string", "number", "number"], ["dft_phonon", 0, 300.0]);
+            if (!(afemP > 50.0 && pfArea > 0.1 && exJob.includes("achieved_err_pct") && cadVm5 > 5.0 && cadVtu.includes("UnstructuredGrid") && cadGltf.includes("\"asset\""))) throw new Error("Bad 5.0 FEM2/PF3D/ExactJob/CAD5 bridges");
+            if (!(cncFc > 50.0 && prAe > 40.0 && dvBeta > 0.1 && bldSet > 0.5 && rdFrost > 1.0 && balPen4 > 200.0 && ceaTad > 2000.0 && qbE > 100.0)) throw new Error("Bad 5.0 CNC5/Press3/Dev4/Collapse/Road3/Bal4/CEA/Quantum4 bridges");
+            console.log("WASM smoke verification PASSED (93/93 C++26 physics 5.0 bridges active, 50/50 V&V 3.0)");
           })();
           JS
 

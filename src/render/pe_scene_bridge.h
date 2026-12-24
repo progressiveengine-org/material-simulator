@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "physics/acoustics_modal_ndt_solver.h"
+#include "physics/adaptive_fem_v2_solver.h"
 #include "physics/alloy_designer_chem_v2_solver.h"
 #include "physics/arch_topo_seismic_solver.h"
 #include "physics/architecture_3d_solver.h"
@@ -15,12 +16,16 @@
 #include "physics/automotive_workshop_v2_solver.h"
 #include "physics/ballistics_3d_tank_solver.h"
 #include "physics/ballistics_armor_solver.h"
+#include "physics/ballistics_composite_v4_solver.h"
 #include "physics/ballistics_v2_heat_hefrag_solver.h"
 #include "physics/blast_3d_combustion_solver.h"
 #include "physics/blast_euler_fsi_solver.h"
+#include "physics/building_collapse_soil_solver.h"
+#include "physics/cad_step_tet_mesher.h"
 #include "physics/cad_tet_mesher_bench.h"
 #include "physics/civil_asphalt_blast_solver.h"
 #include "physics/civil_building_asphalt_v3_solver.h"
+#include "physics/cnc_5axis_gcode_solver.h"
 #include "physics/cnc_contour_3d_solver.h"
 #include "physics/cohesive_fracture_3d_solver.h"
 #include "physics/continuum_fem_fracture_solver.h"
@@ -29,6 +34,7 @@
 #include "physics/devices_xray_crt3_solver.h"
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/em_devices_battery_bga_solver.h"
+#include "physics/exact_job_replay_engine.h"
 #include "physics/fatigue_creep_corrosion_solver.h"
 #include "physics/fluid_3d_phase_solver.h"
 #include "physics/forming_forging_studio_solver.h"
@@ -45,16 +51,22 @@
 #include "physics/mpm_ballistics_impact_solver.h"
 #include "physics/mpm_metal_cutting_solver.h"
 #include "physics/multiphysics_continuum_extensions.h"
+#include "physics/phase_field_3d_xfem_solver.h"
 #include "physics/plasma_chemistry_solver.h"
+#include "physics/press_multilayer_v3_solver.h"
 #include "physics/progressive_fracture_solver.h"
+#include "physics/quantum_dft_phonon_bio_solver.h"
 #include "physics/quantum_dft_reaxff_ddd_solver.h"
 #include "physics/quantum_dftb_calphad_solver.h"
 #include "physics/quantum_v3_radiation_solver.h"
+#include "physics/road_pavement_v3_solver.h"
 #include "physics/scene_builder_physics.h"
 #include "physics/shells_ropes_composites_solver.h"
 #include "physics/soft_paper_textile_dem_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
+#include "physics/thermochem_cea_solver.h"
 #include "physics/unified_sandbox_sensors_solver.h"
+#include "physics/working_devices_v4_solver.h"
 
 #if MS_HAS_PROGRESSIVE_ENGINE
 #include "engine/engine.h"
@@ -741,6 +753,51 @@ struct UnifiedSandboxAbPeScene {
 };
 [[nodiscard]] UnifiedSandboxAbPeScene buildUnifiedSandboxAbPEScene(const UnifiedSandboxSensorsSolver& sim);
 void syncUnifiedSandboxAbPEScene(UnifiedSandboxAbPeScene& pe_scene, const UnifiedSandboxSensorsSolver& sim);
+
+// --- Material Simulator 5.0 3D Scenes (Scenes 51..62 -> 63 total PE 3D scenes!) ---
+struct GenericNodeBlockPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::vector<std::shared_ptr<fs::Mesh>> meshes;
+  std::shared_ptr<fs::Points> cloud;
+  std::shared_ptr<fs::Mesh> aux_mesh;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] GenericNodeBlockPeScene buildAdaptiveFemV2PEScene(const AdaptiveFemV2Solver& sim);
+void syncAdaptiveFemV2PEScene(GenericNodeBlockPeScene& pe_scene, const AdaptiveFemV2Solver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildPhaseField3DPEScene(const PhaseField3DXfemSolver& sim);
+void syncPhaseField3DPEScene(GenericNodeBlockPeScene& pe_scene, const PhaseField3DXfemSolver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildExactJobReplayPEScene(const ExactJobResult& res, double anim_t);
+void syncExactJobReplayPEScene(GenericNodeBlockPeScene& pe_scene, const ExactJobResult& res, double anim_t);
+
+[[nodiscard]] GenericNodeBlockPeScene buildCadStepTetPEScene(const CadStepTetMesher& sim);
+void syncCadStepTetPEScene(GenericNodeBlockPeScene& pe_scene, const CadStepTetMesher& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildCnc5AxisGCodePEScene(const Cnc5AxisGCodeSolver& sim);
+void syncCnc5AxisGCodePEScene(GenericNodeBlockPeScene& pe_scene, const Cnc5AxisGCodeSolver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildPressMultilayerV3PEScene(const PressMultilayerV3Solver& sim);
+void syncPressMultilayerV3PEScene(GenericNodeBlockPeScene& pe_scene, const PressMultilayerV3Solver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildWorkingDevicesV4PEScene(const WorkingDevicesV4Solver& sim);
+void syncWorkingDevicesV4PEScene(GenericNodeBlockPeScene& pe_scene, const WorkingDevicesV4Solver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildBuildingCollapsePEScene(const BuildingCollapseSoilSolver& sim);
+void syncBuildingCollapsePEScene(GenericNodeBlockPeScene& pe_scene, const BuildingCollapseSoilSolver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildRoadPavementV3PEScene(const RoadPavementV3Solver& sim);
+void syncRoadPavementV3PEScene(GenericNodeBlockPeScene& pe_scene, const RoadPavementV3Solver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildBallisticsV4PEScene(const BallisticsCompositeV4Solver& sim);
+void syncBallisticsV4PEScene(GenericNodeBlockPeScene& pe_scene, const BallisticsCompositeV4Solver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildThermoChemCeaPEScene(const ThermoChemCeaSolver& sim);
+void syncThermoChemCeaPEScene(GenericNodeBlockPeScene& pe_scene, const ThermoChemCeaSolver& sim);
+
+[[nodiscard]] GenericNodeBlockPeScene buildQuantumBioV4PEScene(const QuantumDftPhononBioSolver& sim);
+void syncQuantumBioV4PEScene(GenericNodeBlockPeScene& pe_scene, const QuantumDftPhononBioSolver& sim);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

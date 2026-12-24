@@ -1,0 +1,90 @@
+{
+  "wave": "wave17_20_mega_5_0",
+  "description": "Waves 17-20 Open-Access Literature & Dataset Pack for Material Simulator 5.0 (Tracks 1-14, 16-18: Adaptive h/p-FEM Zienkiewicz-Zhu, 3D Miehe Phase-Field/XFEM Fracture, GPU D3Q19 LBM & FDTD, STEP/Tet Meshing, 5-Axis CNC G-code Chatter/Oxley, ICE Wiebe & Reynolds Bearing, Tokamak Tungsten Divertor MHD, Cam-Clay Soil Liquefaction & Progressive Building Collapse, JH-2 Ceramic/NERA/Tandem/NIJ Composite Armor, NASA CEA/JANAF Thermochemistry, Plane-Wave DFT Phonon Dispersion, HGO Soft Tissue & Non-Newtonian Rheology, Modal Sound Synthesis, NAFEMS/NIST V&V).",
+  "domains": [
+    {
+      "id": "M02",
+      "key": "adaptive_hp_fem_zienkiewicz_zhu_miehe_phase_field_xfem_3d",
+      "tier": 1,
+      "queries": {
+        "arxiv": ["Miehe phase field brittle fracture spectral split 3D", "Zienkiewicz Zhu error estimator adaptive finite element plasticity"],
+        "openalex": ["augmented Lagrangian frictional contact finite element"],
+        "europepmc": ["phase field crack branching dynamic brittle glass concrete"],
+        "osti": ["adaptive mesh refinement nonlinear finite element fracture", "3D phase field fracture benchmark validation"],
+        "ntrs": ["NAFEMS nonlinear finite element benchmark verification"]
+      }
+    },
+    {
+      "id": "M05",
+      "key": "gpu_lbm_d3q19_aerodynamics_maxwell_fdtd_tokamak_mhd",
+      "tier": 1,
+      "queries": {
+        "arxiv": ["Lattice Boltzmann D3Q19 GPU aerodynamics turbulence", "tungsten divertor melting ablation tokamak heat flux"],
+        "openalex": ["Reynolds hydrodynamic journal bearing lubrication film thickness"],
+        "europepmc": ["internal combustion engine Wiebe heat release cylinder pressure"],
+        "osti": ["tokamak tungsten divertor plasma facing component melting", "3D FDTD Maxwell induction heating eddy current"],
+        "ntrs": ["Lattice Boltzmann CFD bluff body drag validation"]
+      }
+    },
+    {
+      "id": "M08",
+      "key": "progressive_building_collapse_cam_clay_soil_pavement_frost_heave",
+      "tier": 1,
+      "queries": {
+        "arxiv": ["progressive collapse reinforced concrete building pancake debris", "Cam Clay soil liquefaction pile foundation seismic"],
+        "openalex": ["asphalt pavement frost heave alligator fatigue cracking"],
+        "europepmc": ["seismic pounding structural collapse masonry brick"],
+        "osti": ["soil structure interaction liquefaction finite element"],
+        "ntrs": ["progressive collapse structural failure simulation"]
+      }
+    },
+    {
+      "id": "M09",
+      "key": "ceramic_jh2_nera_tandem_heat_mott_hefrag_nij_body_armor",
+      "tier": 1,
+      "queries": {
+        "arxiv": ["Johnson Holmquist JH2 ceramic armor ballistic impact", "NERA non explosive reactive armor bulging plate penetration"],
+        "openalex": ["NIJ body armor back face signature ballistic trauma"],
+        "europepmc": ["behind armor blunt trauma thorax ballistic vest"],
+        "osti": ["tandem shaped charge explosive reactive armor defeat", "depleted uranium adiabatic shear self sharpening penetration"],
+        "ntrs": ["ceramic composite armor hypervelocity penetration"]
+      }
+    },
+    {
+      "id": "M12",
+      "key": "cnc_5axis_gcode_chatter_oxley_press_multilayer_modal_audio",
+      "tier": 1,
+      "queries": {
+        "arxiv": ["chatter stability lobe diagram milling machining dynamics", "modal sound synthesis finite element eigenfrequencies impact"],
+        "openalex": ["Oxley machining cutting force temperature Johnson Cook"],
+        "europepmc": ["acoustic emission brittle fracture glass concrete compression"],
+        "osti": ["five axis CNC milling residual stress tool wear simulation"],
+        "ntrs": ["modal analysis structural vibration synthesis"]
+      }
+    },
+    {
+      "id": "M14",
+      "key": "nasa_cea_janaf_combustion_oxidation_hgo_tissue_non_newtonian",
+      "tier": 1,
+      "queries": {
+        "arxiv": ["Holzapfel Gasser Ogden anisotropic soft tissue artery", "Carreau Yasuda Bingham non Newtonian fluid rheology"],
+        "openalex": ["NASA CEA JANAF adiabatic flame temperature detonation DDT"],
+        "europepmc": ["parabolic Wagner high temperature steel oxidation scale", "Kamal Sourour epoxy cure kinetics polymerization"],
+        "osti": ["NASA CEA chemical equilibrium detonation thermochemistry", "lithium ion battery pack thermal runaway propagation"],
+        "ntrs": ["NASA CEA chemical equilibrium combustion flame temperature"]
+      }
+    },
+    {
+      "id": "M15",
+      "key": "plane_wave_dft_phonon_dispersion_debye_eam_dislocation_md",
+      "tier": 1,
+      "queries": {
+        "arxiv": ["plane wave DFT phonon dispersion Debye heat capacity", "molecular dynamics dislocation grain boundary Hall Petch EAM"],
+        "openalex": ["Materials Project elastic tensor Voigt Reuss Hill DFT"],
+        "europepmc": ["first principles stacking fault energy FCC BCC alloy"],
+        "osti": ["phonon dispersion thermal conductivity first principles DFT", "atomistic to continuum multiscale fracture bridging"],
+        "ntrs": ["ab initio elastic constants alloy design verification"]
+      }
+    }
+  ]
+}

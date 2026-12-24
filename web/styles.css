@@ -525,3 +525,55 @@ button:hover, select:hover {
   color: var(--muted);
   font-weight: 600;
 }
+
+/* Material Simulator 5.0 UX 2.0: Smartphone, Touch/Pinch & 150-250% High-DPI Zoom Ergonomics */
+#pe-gl-canvas, #webgpu-canvas, #sim-canvas {
+  touch-action: none;
+}
+
+@media (max-width: 960px), (min-resolution: 1.5dppx) and (max-width: 1120px) {
+  .topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+    padding: 0.65rem 0.75rem;
+  }
+  .topbar-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .lab-nav-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0.45rem 0.65rem;
+  }
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    padding-bottom: 0.35rem;
+  }
+  .tabs .tab {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    min-height: 2.35rem;
+    font-size: 0.82rem;
+  }
+  .workspace {
+    grid-template-columns: minmax(0, 1fr) !important;
+    padding: 0.55rem !important;
+    gap: 0.65rem !important;
+  }
+  .render-bar {
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .render-bar select, .render-bar button {
+    min-height: 2.2rem;
+    font-size: 0.8rem;
+  }
+  .telemetry-grid {
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)) !important;
+  }
+}

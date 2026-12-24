@@ -23,6 +23,7 @@
 #include "io/vtk_exporter.h"
 #include "materials/material_spec.h"
 #include "physics/acoustics_modal_ndt_solver.h"
+#include "physics/adaptive_fem_v2_solver.h"
 #include "physics/alloy_designer_chem_v2_solver.h"
 #include "physics/arch_topo_seismic_solver.h"
 #include "physics/assembly_contact_solver.h"
@@ -30,14 +31,19 @@
 #include "physics/automotive_studio_solver.h"
 #include "physics/automotive_workshop_v2_solver.h"
 #include "physics/ballistics_3d_tank_solver.h"
+#include "physics/ballistics_composite_v4_solver.h"
 #include "physics/ballistics_v2_heat_hefrag_solver.h"
 #include "physics/blast_3d_combustion_solver.h"
+#include "physics/building_collapse_soil_solver.h"
+#include "physics/cad_step_tet_mesher.h"
 #include "physics/cad_tet_mesher_bench.h"
 #include "physics/civil_building_asphalt_v3_solver.h"
+#include "physics/cnc_5axis_gcode_solver.h"
 #include "physics/cohesive_fracture_3d_solver.h"
 #include "physics/crt_v2_devices_solver.h"
 #include "physics/devices_xray_crt3_solver.h"
 #include "physics/em_devices_battery_bga_solver.h"
+#include "physics/exact_job_replay_engine.h"
 #include "physics/fatigue_creep_corrosion_solver.h"
 #include "physics/fluid_3d_phase_solver.h"
 #include "physics/forming_forging_studio_solver.h"
@@ -49,17 +55,23 @@
 #include "physics/manufacturing_slm_forming_solver.h"
 #include "physics/maxwell_3d_pic_induction_solver.h"
 #include "physics/mpm_3d_continuum_solver.h"
+#include "physics/phase_field_3d_xfem_solver.h"
 #include "physics/plasma_chemistry_solver.h"
+#include "physics/press_multilayer_v3_solver.h"
+#include "physics/quantum_dft_phonon_bio_solver.h"
 #include "physics/quantum_dft_reaxff_ddd_solver.h"
 #include "physics/quantum_dftb_calphad_solver.h"
 #include "physics/quantum_v3_radiation_solver.h"
+#include "physics/road_pavement_v3_solver.h"
 #include "physics/scene_builder_physics.h"
 #include "physics/shells_ropes_composites_solver.h"
 #include "physics/soft_paper_textile_dem_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
+#include "physics/thermochem_cea_solver.h"
 #include "physics/unified_multiphysics_kernel.h"
 #include "physics/unified_sandbox_sensors_solver.h"
 #include "physics/vv_benchmark_suite.h"
+#include "physics/working_devices_v4_solver.h"
 
 namespace {
 
@@ -748,6 +760,85 @@ int main(int argc, char** argv) {
     std::printf("[ms_cli] pareto OK | eval=%d pareto=%d best=%s mass=%.2f kg (-%.1f%%) SF=%.2f $%.0f\n",
                 res.evaluated_designs, res.pareto_count, res.best_material_id.c_str(),
                 res.best_mass_kg, res.best_mass_saving_pct, res.best_sf, res.best_cost_usd);
+  } else if (opt.solver == "adaptive_fem2") {
+    ms::AdaptiveFemV2Config c{};
+    if (!opt.preset.empty()) c.preset = ms::parseAdaptiveFemV2Preset(opt.preset);
+    if (opt.target_error_pct > 0.0) c.target_error_pct = opt.target_error_pct;
+    ms::AdaptiveFemV2Solver sol(c);
+    const auto s = sol.lastSummary();
+    std::printf("[ms_cli] adaptive_fem2 OK | elems=%d refined=%d ZZ_err=%.2f%% vm=%.1f MPa p_max=%.1f MPa\n",
+                s.total_elements, s.refined_elements, s.zz_rel_error_pct, s.peak_von_mises_mpa, s.peak_contact_mpa);
+  } else if (opt.solver == "phase_field3d") {
+    ms::PhaseField3DConfig c{};
+    if (!opt.preset.empty()) c.mode = ms::parsePhaseField3DMode(opt.preset);
+    ms::PhaseField3DXfemSolver sol(c);
+    ms::PhaseField3DSummary s{};
+    for (int k = 0; k < 6; ++k) s = sol.step(8.0);
+    std::printf("[ms_cli] phase_field3d OK | cracked=%d branches=%d Gamma=%.2f cm2 v/cR=%.2f\n",
+                s.cracked_voxels, s.crack_branches, s.crack_surface_cm2, s.rayleigh_ratio);
+  } else if (opt.solver == "exact_job") {
+    const double err = (opt.target_error_pct > 0.0) ? opt.target_error_pct : 0.5;
+    const auto res = ms::ExactJobReplayEngine::runExactJob({"adaptive_fem_v2", opt.material, 65.0, err, 6, 24});
+    std::printf("[ms_cli] exact_job OK | steps=%d dofs=%d err=%.3f%% sigma=%.2f MPa met=%d\n",
+                res.refinement_steps, res.final_dofs, res.achieved_error_pct, res.exact_peak_stress_mpa, res.target_met ? 1 : 0);
+  } else if (opt.solver == "cad_step") {
+    ms::CadStepTetMesher m;
+    const auto s = m.loadBuiltinPart(opt.preset.empty() ? "differential_carrier" : opt.preset, 35.0, 4);
+    vtkData = m.exportParaViewVtuXml();
+    std::printf("[ms_cli] cad_step OK | fmt=%s nodes=%d tets=%d q=%.2f vm=%.1f MPa\n",
+                s.format_detected.c_str(), s.tet_nodes, s.tet_elements, s.min_tet_quality, s.peak_von_mises_mpa);
+  } else if (opt.solver == "cnc_5axis") {
+    ms::Cnc5AxisGCodeSolver sol{};
+    const auto s = sol.step(0.15);
+    std::printf("[ms_cli] cnc_5axis OK | moves=%d Fc=%.0f N T=%.0f K a_lim=%.2f mm life=%.1f min\n",
+                s.parsed_moves, s.cutting_force_n, s.shear_zone_temp_k, s.chatter_limit_ap_mm, s.taylor_life_min);
+  } else if (opt.solver == "press3") {
+    ms::PressMultilayerV3Solver sol{};
+    ms::PressV3Summary s{};
+    for (int k = 0; k < 14; ++k) s = sol.step(0.05);
+    std::printf("[ms_cli] press3 OK | F=%.1f t shat=%d/4 AE=%d bursts (%.1f dB)\n",
+                s.force_tons, s.shattered_layers, s.acoustic_bursts, s.peak_ae_db);
+  } else if (opt.solver == "devices4") {
+    ms::WorkingDeviceV4Config c{};
+    if (!opt.preset.empty()) c.mode = ms::parseWorkingDeviceV4Mode(opt.preset);
+    ms::WorkingDevicesV4Solver sol(c);
+    const auto s = sol.lastSummary();
+    std::printf("[ms_cli] devices4 OK | P=%.1f bar oil=%.1f um F_em=%.1f kN beta=%.2f%% Tw=%.0f K\n",
+                s.cyl_pressure_bar, s.oil_film_hmin_um, s.lorentz_force_kn, s.plasma_beta_pct, s.tungsten_temp_k);
+  } else if (opt.solver == "building_collapse") {
+    ms::BuildingCollapseConfig c{};
+    if (!opt.preset.empty()) c.preset = ms::parseBuildingCollapsePreset(opt.preset);
+    ms::BuildingCollapseSoilSolver sol(c);
+    ms::BuildingCollapseSummary s{};
+    for (int k = 0; k < 12; ++k) s = sol.step(0.05);
+    std::printf("[ms_cli] building_collapse OK | fail=%d/%d settle=%.1f mm r_u=%.2f collapse=%d\n",
+                s.failed_members, s.total_members, s.pile_settlement_mm, s.liquefaction_ru, s.progressive_collapse ? 1 : 0);
+  } else if (opt.solver == "road3") {
+    ms::RoadPavementV3Solver sol{};
+    const auto s = sol.step(0.2);
+    std::printf("[ms_cli] road3 OK | E_hma=%.0f MPa frost=%.1f mm rut=%.1f mm allig=%.1f%%\n",
+                s.hma_modulus_mpa, s.frost_heave_mm, s.rut_depth_mm, s.alligator_crack_pct);
+  } else if (opt.solver == "ballistics4") {
+    ms::BallisticsV4Config c{};
+    if (!opt.preset.empty()) c.ammo = ms::parseAmmoClassV4(opt.preset);
+    ms::BallisticsCompositeV4Solver sol(c);
+    const auto s = sol.lastSummary();
+    std::printf("[ms_cli] ballistics4 OK | pen=%.0f/%.0f mm RHA dwell=%.1f us BFS=%.1f mm (%s)\n",
+                s.penetration_rha_mm, s.total_rha_equiv_mm, s.ceramic_dwell_us, s.backface_bfs_mm, s.nij_rating_status.c_str());
+  } else if (opt.solver == "thermochem") {
+    ms::ThermoChemCeaConfig c{};
+    if (!opt.preset.empty()) c.mode = ms::parseThermoChemCeaMode(opt.preset);
+    ms::ThermoChemCeaSolver sol(c);
+    const auto s = sol.step(0.1);
+    std::printf("[ms_cli] thermochem OK | Tad=%.0f K vel=%.0f m/s ox=%.1f um cure=%.1f%%\n",
+                s.adiabatic_flame_k, s.flame_or_cj_vel_m_s, s.oxide_scale_um, s.cure_alpha_pct);
+  } else if (opt.solver == "quantum4") {
+    ms::QuantumBioV4Config c{};
+    if (!opt.preset.empty()) c.mode = ms::parseQuantumBioV4Mode(opt.preset);
+    ms::QuantumDftPhononBioSolver sol(c);
+    const auto s = sol.lastSummary();
+    std::printf("[ms_cli] quantum4 OK | E_VRH=%.1f GPa Cv=%.2f J/molK HGO=%.1f kPa mu=%.4f Pa*s\n",
+                s.vrh_young_gpa, s.debye_cv_j_molk, s.hgo_stress_kpa, s.apparent_visc_pa_s);
   } else {
     std::fprintf(stderr, "[ms_cli] Unknown solver '%s'\n", opt.solver.c_str());
     return 1;
@@ -780,13 +871,13 @@ int main(int argc, char** argv) {
     const auto suite = ms::runExperimentalVvSuite();
     std::ostringstream h;
     h << "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\">"
-      << "<title>Material Simulator 4.0 — Engineering &amp; V&amp;V Report</title>"
+      << "<title>Material Simulator 5.0 — Engineering &amp; V&amp;V 3.0 Report</title>"
       << "<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:960px;margin:24px auto;color:#111;line-height:1.5}"
       << "h1{border-bottom:2px solid #0969da;padding-bottom:6px}table{width:100%;border-collapse:collapse;margin:16px 0}"
       << "th,td{border:1px solid #d0d7de;padding:6px 10px;text-align:left;font-size:13px}th{background:#f6f8fa}"
       << ".ok{color:#1a7f37;font-weight:700}.box{background:#f6f8fa;border:1px solid #d0d7de;padding:12px;border-radius:6px}"
       << "@media print{body{margin:0}}</style></head><body>"
-      << "<h1>Material Simulator 4.0 — Engineering Simulation &amp; V&amp;V Report</h1>"
+      << "<h1>Material Simulator 5.0 — Engineering Simulation &amp; V&amp;V 3.0 Report</h1>"
       << "<div class=\"box\"><b>Solver:</b> " << opt.solver
       << " | <b>Precision:</b> " << opt.precision
       << " | <b>Threads:</b> " << threads << "<br>"
@@ -802,7 +893,7 @@ int main(int argc, char** argv) {
         << "</td><td>" << b.rel_error_pct << "%</td><td class=\"ok\">"
         << (b.passed ? "PASS" : "FAIL") << "</td></tr>";
     }
-    h << "</tbody></table><footer>Generated by Material Simulator 4.0 (AGPL-3.0-only, Progressive Engine C++26) — Print to PDF ready.</footer></body></html>\n";
+    h << "</tbody></table><footer>Generated by Material Simulator 5.0 (AGPL-3.0-only, Progressive Engine C++26) — Print to PDF ready.</footer></body></html>\n";
     if (!writeTextFile(opt.html_report, h.str())) return 1;
     std::printf("[ms_cli] Wrote Print-to-PDF Engineering HTML Report: %s (%zu bytes)\n",
                 opt.html_report.c_str(), h.str().size());

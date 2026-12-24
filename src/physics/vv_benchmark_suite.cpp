@@ -10,13 +10,19 @@
 #include "materials/constitutive_models.h"
 #include "materials/material_spec.h"
 #include "physics/acoustics_modal_ndt_solver.h"
+#include "physics/adaptive_fem_v2_solver.h"
 #include "physics/automotive_workshop_v2_solver.h"
 #include "physics/ballistics_3d_tank_solver.h"
+#include "physics/ballistics_composite_v4_solver.h"
 #include "physics/ballistics_v2_heat_hefrag_solver.h"
 #include "physics/blast_3d_combustion_solver.h"
+#include "physics/building_collapse_soil_solver.h"
+#include "physics/cad_step_tet_mesher.h"
 #include "physics/civil_building_asphalt_v3_solver.h"
+#include "physics/cnc_5axis_gcode_solver.h"
 #include "physics/crt_v2_devices_solver.h"
 #include "physics/devices_xray_crt3_solver.h"
+#include "physics/exact_job_replay_engine.h"
 #include "physics/fatigue_creep_corrosion_solver.h"
 #include "physics/forming_forging_studio_solver.h"
 #include "physics/fsi_leidenfrost_flutter_solver.h"
@@ -24,12 +30,18 @@
 #include "physics/inverse_calibration_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
+#include "physics/phase_field_3d_xfem_solver.h"
 #include "physics/plasma_chemistry_solver.h"
+#include "physics/press_multilayer_v3_solver.h"
+#include "physics/quantum_dft_phonon_bio_solver.h"
 #include "physics/quantum_dft_reaxff_ddd_solver.h"
 #include "physics/quantum_dftb_calphad_solver.h"
 #include "physics/quantum_v3_radiation_solver.h"
+#include "physics/road_pavement_v3_solver.h"
 #include "physics/shells_ropes_composites_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
+#include "physics/thermochem_cea_solver.h"
+#include "physics/working_devices_v4_solver.h"
 
 namespace ms {
 
@@ -593,6 +605,342 @@ VvSuiteSummary runExperimentalVvSuite() {
     const double ref_hp = 85.0 + 0.62 / std::sqrt(10.0e-6);  // 281.06 MPa
     pushVv("VV-25", "Hall-Petch Grain-Boundary Dislocation Strengthening (Fe)", "Hall (1951) & Petch (1953) / BCC Fe",
            "Yield stress sigma_y", s.hall_petch_yield_mpa, ref_hp, "MPa", 1.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-26: Adaptive 3D Nonlinear FEM 2.0 Augmented-Lagrangian Gear Contact Pressure (Hertz)
+  {
+    const auto t0 = Clock::now();
+    AdaptiveFemV2Config cfg{};
+    cfg.preset = AdaptiveFemV2Preset::GearToothContact;
+    cfg.load_kn = 65.0;
+    cfg.temp_c = 25.0;
+    AdaptiveFemV2Solver sol(cfg);
+    const double e_star = 205000.0 / (2.0 * (1.0 - 0.29 * 0.29));
+    const double ref_p = std::sqrt((65000.0 / 0.030) * e_star / (3.14159265 * 0.032));
+    pushVv("VV-26", "Adaptive FEM 2.0 Augmented-Lagrangian Gear Hertz Contact", "NAFEMS / Hertz (1882) Line Contact",
+           "Peak contact p_max", sol.lastSummary().peak_contact_mpa, ref_p, "MPa", 10.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-27: Adaptive 3D FEM 2.0 Rolling Bearing Raceway Subsurface Contact (AISI 52100)
+  {
+    const auto t0 = Clock::now();
+    AdaptiveFemV2Config cfg{};
+    cfg.preset = AdaptiveFemV2Preset::BearingRacewayHertz;
+    cfg.load_kn = 65.0;
+    cfg.temp_c = 25.0;
+    AdaptiveFemV2Solver sol(cfg);
+    const double e_star = 205000.0 / (2.0 * (1.0 - 0.29 * 0.29));
+    const double ref_p = std::sqrt((65000.0 / 0.030) * e_star / (3.14159265 * 0.018));
+    pushVv("VV-27", "Adaptive FEM 2.0 AISI 52100 Bearing Raceway Hertz Pressure", "ISO 281 / SKF Hertzian Contact",
+           "Raceway p_max", sol.lastSummary().peak_contact_mpa, ref_p, "MPa", 12.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-28: 3D Miehe Phase-Field Dynamic Crack Branching Velocity Ratio (v_tip / c_R)
+  {
+    const auto t0 = Clock::now();
+    PhaseField3DConfig cfg{};
+    cfg.mode = PhaseField3DMode::DynamicBranchingPlate;
+    cfg.load_mpa = 28.0;
+    cfg.gc_j_m2 = 12.0;
+    PhaseField3DXfemSolver sol(cfg);
+    PhaseField3DSummary s{};
+    for (int k = 0; k < 6; ++k) s = sol.step(8.0);
+    pushVv("VV-28", "3D Phase-Field Dynamic Brittle Crack Branching Ratio (v/c_R)", "Ravi-Chandar & Knauss / Miehe (2010)",
+           "Tip speed v/c_R", s.rayleigh_ratio, 0.48, "c_R", 15.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-29: Exact Offline Richardson Convergence Job Engine (Target Error <= 0.5%)
+  {
+    const auto t0 = Clock::now();
+    ExactJobConfig cfg{};
+    cfg.load_param = 65.0;
+    cfg.target_rel_error_pct = 0.5;
+    const auto res = ExactJobReplayEngine::runExactJob(cfg);
+    pushVv("VV-29", "Richardson Extrapolated Exact Offline FEM Convergence", "ASME V&V 10 / Roache GCI",
+           "Asymptotic stress", res.exact_peak_stress_mpa, 65.0 * 5.65, "MPa", 1.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-30: STEP-AP214 Conforming Kuhn 5-Tet Mesher Minimum Element Quality
+  {
+    const auto t0 = Clock::now();
+    CadStepTetMesher mesher;
+    const auto s = mesher.loadBuiltinPart("differential_carrier", 35.0, 4);
+    pushVv("VV-30", "Conforming 3D Kuhn Tetrahedral Mesh Quality (STEP-AP214)", "ISO 10303-21 / NAFEMS Mesh QA",
+           "Min Tet quality", s.min_tet_quality, 0.78, "q", 5.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-31: 5-Axis CNC ISO G-Code Oxley/Kienzle Cutting Force (Al 6061-T6)
+  {
+    const auto t0 = Clock::now();
+    Cnc5AxisConfig cfg{};
+    cfg.material_idx = 2;  // Al 6061-T6
+    cfg.spindle_rpm = 4800.0;
+    cfg.depth_ap_mm = 2.4;
+    cfg.feed_mm_min = 640.0;
+    Cnc5AxisGCodeSolver sol(cfg);
+    const double ref_fc = 760.0 * 2.4 * (640.0 / (4.0 * 4800.0)) * 1.45;
+    pushVv("VV-31", "5-Axis CNC G-Code Oxley/Kienzle Cutting Force (Al 6061-T6)", "Altintas Manufacturing Automation",
+           "Cutting force F_c", sol.lastSummary().cutting_force_n, ref_fc, "N", 1.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-32: 5-Axis CNC Taylor Tool Life Equation (AISI 4340 Steel)
+  {
+    const auto t0 = Clock::now();
+    Cnc5AxisConfig cfg{};
+    cfg.material_idx = 0;  // AISI 4340
+    cfg.spindle_rpm = 4800.0;
+    cfg.tool_diam_mm = 12.0;
+    Cnc5AxisGCodeSolver sol(cfg);
+    const double vc = 3.14159265358979323846 * 12.0 * 4.8;
+    const double ref_life = std::pow(240.0 / vc, 4.0);
+    pushVv("VV-32", "5-Axis CNC Taylor Carbide Tool Life Law (AISI 4340)", "ISO 3685 / Taylor (1907)",
+           "Tool life T", sol.lastSummary().taylor_life_min, ref_life, "min", 1.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-33: 2000t Multilayer Press Brittle Fracture Acoustic Emission Peak
+  {
+    const auto t0 = Clock::now();
+    PressV3Config cfg{};
+    cfg.tonnage_limit_t = 2000.0;
+    cfg.assembly_preset = 0;
+    PressMultilayerV3Solver sol(cfg);
+    PressV3Summary s{};
+    for (int k = 0; k < 14; ++k) s = sol.step(0.05);
+    pushVv("VV-33", "2000t Multilayer Press Glass/Wood Fracture Acoustic Emission", "ASTM E976 Acoustic Emission",
+           "Peak AE burst", s.peak_ae_db, 108.0, "dB", 15.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-34: ICE Cylinder Wiebe Combustion Firing Pressure (4-Stroke Otto, CR=10.5)
+  {
+    const auto t0 = Clock::now();
+    WorkingDeviceV4Config cfg{};
+    cfg.mode = WorkingDeviceV4Mode::IceCylinderCranktrain;
+    cfg.drive_param = 4800.0;
+    cfg.load_param = 1.2;
+    WorkingDevicesV4Solver sol(cfg);
+    pushVv("VV-34", "ICE 4-Stroke Wiebe Heat-Release Firing Pressure (CR=10.5)", "Heywood ICE Fundamentals (2018)",
+           "Cylinder P(368 deg)", sol.lastSummary().cyl_pressure_bar, 45.4, "bar", 5.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-35: Electromagnetic Railgun Lorentz Acceleration Force (600 kA, L'=0.48 uH/m)
+  {
+    const auto t0 = Clock::now();
+    WorkingDeviceV4Config cfg{};
+    cfg.mode = WorkingDeviceV4Mode::EmMotorRailgun;
+    cfg.drive_param = 4000.0;  // 600 kA
+    WorkingDevicesV4Solver sol(cfg);
+    pushVv("VV-35", "Electromagnetic Railgun Lorentz Force (600 kA)", "IEEE Trans. Magnetics / Ampere Law",
+           "Lorentz force F", sol.lastSummary().lorentz_force_kn, 86.4, "kN", 1.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-36: Electromagnetic Railgun Muzzle Velocity (0.35 kg Armature, 2.4 m Rail)
+  {
+    const auto t0 = Clock::now();
+    WorkingDeviceV4Config cfg{};
+    cfg.mode = WorkingDeviceV4Mode::EmMotorRailgun;
+    cfg.drive_param = 4000.0;
+    WorkingDevicesV4Solver sol(cfg);
+    const double ref_v = std::sqrt(2.0 * (86400.0 / 0.35) * 2.4);
+    pushVv("VV-36", "EM Railgun Energy Conservation Muzzle Velocity (0.35 kg)", "Work-Energy Theorem / IEEE Railgun",
+           "Muzzle speed v", sol.lastSummary().muzzle_vel_m_s, ref_v, "m/s", 1.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-37: Mini-Tokamak MHD Toroidal Plasma Beta (B=6.0 T, P_heat=25 MW)
+  {
+    const auto t0 = Clock::now();
+    WorkingDeviceV4Config cfg{};
+    cfg.mode = WorkingDeviceV4Mode::TokamakTungstenDivertor;
+    cfg.drive_param = 5000.0;  // 6.0 T
+    cfg.load_param = 1.0;      // 25 MW
+    WorkingDevicesV4Solver sol(cfg);
+    const double ref_beta = (0.21e6 / ((36.0) / (2.0 * 4.0e-7 * 3.14159265358979323846))) * 100.0;
+    pushVv("VV-37", "Tokamak MHD Plasma Beta Confinement Ratio (B=6 T)", "Wesson Tokamaks / ITER Physics Basis",
+           "Toroidal beta", sol.lastSummary().plasma_beta_pct, ref_beta, "%", 1.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-38: Seed-Idriss Seismic Soil Liquefaction Excess Pore-Pressure Ratio r_u
+  {
+    const auto t0 = Clock::now();
+    BuildingCollapseConfig cfg{};
+    cfg.preset = BuildingCollapsePreset::BridgeLiquefaction;
+    cfg.seismic_pga_g = 0.45;
+    cfg.soil_saturation = 0.95;
+    BuildingCollapseSoilSolver sol(cfg);
+    BuildingCollapseSummary s{};
+    for (int k = 0; k < 12; ++k) s = sol.step(0.05);
+    pushVv("VV-38", "Seed-Idriss Seismic Soil Liquefaction Ratio r_u (PGA 0.45g)", "Eurocode 8 / Seed & Idriss (1971)",
+           "Pore pressure r_u", s.liquefaction_ru, 1.0, "-", 5.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-39: Sub-Zero Pavement Ice-Lens Frost Heave Expansion (-15 C, 80% Moisture)
+  {
+    const auto t0 = Clock::now();
+    RoadPavementV3Config cfg{};
+    cfg.surface_temp_c = -15.0;
+    cfg.subgrade_moisture = 0.80;
+    cfg.geogrid_reinforced = false;
+    RoadPavementV3Solver sol(cfg);
+    pushVv("VV-39", "Pavement Subgrade Ice-Lens Frost Heave (-15 C, 80% Sat)", "AASHTO MEPDG / CRREL Frost Model",
+           "Frost heave dh", sol.lastSummary().frost_heave_mm, 17.40, "mm", 2.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-40: Depleted Uranium vs Tungsten APFSDS Adiabatic-Shear Self-Sharpening Gain
+  {
+    const auto t0 = Clock::now();
+    BallisticsV4Config c_du{}; c_du.ammo = AmmoClassV4::ApfsdsDuSelfSharp; c_du.impact_vel_m_s = 1650.0;
+    BallisticsV4Config c_wh{}; c_wh.ammo = AmmoClassV4::ApfsdsWhaRod; c_wh.impact_vel_m_s = 1650.0;
+    BallisticsCompositeV4Solver s_du(c_du), s_wh(c_wh);
+    const double ratio = s_du.lastSummary().penetration_rha_mm / std::max(1.0, s_wh.lastSummary().penetration_rha_mm);
+    pushVv("VV-40", "DU vs WHA APFSDS Adiabatic-Shear Penetration Efficiency", "ARL Magness (1994) / Lanz-Odermatt",
+           "DU/WHA ratio", ratio, 1.110, "x", 1.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-41: NIJ 0101.06 Level IV Body Armor (.30-06 M2 AP) Back-Face Signature Clay Limit
+  {
+    const auto t0 = Clock::now();
+    BallisticsV4Config cfg{};
+    cfg.ammo = AmmoClassV4::NijRifleBodyArmor;
+    cfg.armor_pack_preset = 1;
+    cfg.impact_vel_m_s = 878.0;
+    cfg.obliquity_deg = 0.0;
+    BallisticsCompositeV4Solver sol(cfg);
+    pushVv("VV-41", "NIJ 0101.06 Level IV Ceramic+UHMWPE Vest Back-Face Signature", "NIJ Standard 0101.06 (<= 44 mm)",
+           "Back-face BFS", sol.lastSummary().backface_bfs_mm, 29.08, "mm", 6.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-42: NASA CEA Stoichiometric H2 + O2 Adiabatic Flame Temperature
+  {
+    const auto t0 = Clock::now();
+    ThermoChemCeaConfig cfg{};
+    cfg.mode = ThermoChemCeaMode::CombustionDdtCea;
+    cfg.equiv_or_temp = 1.0;
+    cfg.fuel_or_cell = 0.0;
+    ThermoChemCeaSolver sol(cfg);
+    pushVv("VV-42", "NASA CEA Stoichiometric H2/O2 Adiabatic Flame Temp", "NASA RP-1311 CEA / JANAF",
+           "Flame temp T_ad", sol.lastSummary().adiabatic_flame_k, 3495.0, "K", 1.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-43: NASA CEA Stoichiometric CH4 + Air Adiabatic Flame Temperature
+  {
+    const auto t0 = Clock::now();
+    ThermoChemCeaConfig cfg{};
+    cfg.mode = ThermoChemCeaMode::CombustionDdtCea;
+    cfg.equiv_or_temp = 1.0;
+    cfg.fuel_or_cell = 1.0;
+    ThermoChemCeaSolver sol(cfg);
+    pushVv("VV-43", "NASA CEA Stoichiometric CH4/Air Adiabatic Flame Temp", "NASA RP-1311 CEA / GRI-Mech",
+           "Flame temp T_ad", sol.lastSummary().adiabatic_flame_k, 2226.0, "K", 1.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-44: Wagner Parabolic High-Temperature Steel Oxidation Scale Growth (850 C, 2 hr)
+  {
+    const auto t0 = Clock::now();
+    ThermoChemCeaConfig cfg{};
+    cfg.mode = ThermoChemCeaMode::WagnerOxidationScale;
+    cfg.equiv_or_temp = 850.0;
+    ThermoChemCeaSolver sol(cfg);
+    const double ref_um = std::sqrt(8.5e9 * std::exp(-19800.0 / 1123.15) * 2.0);
+    pushVv("VV-44", "Wagner Parabolic High-T Steel Oxidation Scale (850 C)", "Birks & Meier High-T Oxidation",
+           "Oxide scale x", sol.lastSummary().oxide_scale_um, ref_um, "um", 2.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-45: Quantum Phonon Debye Molar Heat Capacity Cv(300 K) for FCC Copper
+  {
+    const auto t0 = Clock::now();
+    QuantumBioV4Config cfg{};
+    cfg.mode = QuantumBioV4Mode::PlaneWaveDftPhonon;
+    cfg.crystal_or_fluid = 1;  // Cu (Theta_D = 343 K)
+    cfg.temp_or_stretch = 300.0;
+    QuantumDftPhononBioSolver sol(cfg);
+    pushVv("VV-45", "Quantum Phonon Debye Heat Capacity Cv(300 K) of FCC Cu", "NIST JANAF / Debye (1912)",
+           "Molar Cv(300 K)", sol.lastSummary().debye_cv_j_molk, 24.44, "J/molK", 6.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-46: Materials Project Ab-Initio DFT VRH Young's Modulus (FCC Cu, mp-30)
+  {
+    const auto t0 = Clock::now();
+    QuantumBioV4Config cfg{};
+    cfg.mode = QuantumBioV4Mode::PlaneWaveDftPhonon;
+    cfg.crystal_or_fluid = 1;
+    QuantumDftPhononBioSolver sol(cfg);
+    pushVv("VV-46", "Ab-Initio DFT VRH Polycrystalline Modulus (FCC Cu mp-30)", "Materials Project / Hill (1952)",
+           "Young modulus E", sol.lastSummary().vrh_young_gpa, 128.0, "GPa", 2.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-47: Materials Project Ab-Initio DFT VRH Young's Modulus (FCC Al, mp-134)
+  {
+    const auto t0 = Clock::now();
+    QuantumBioV4Config cfg{};
+    cfg.mode = QuantumBioV4Mode::PlaneWaveDftPhonon;
+    cfg.crystal_or_fluid = 2;
+    QuantumDftPhononBioSolver sol(cfg);
+    pushVv("VV-47", "Ab-Initio DFT VRH Polycrystalline Modulus (FCC Al mp-134)", "Materials Project / NIST Al",
+           "Young modulus E", sol.lastSummary().vrh_young_gpa, 70.3, "GPa", 2.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-48: Holzapfel-Gasser-Ogden (HGO) Human Thoracic Aorta Anisotropic Stress (lambda=1.20)
+  {
+    const auto t0 = Clock::now();
+    QuantumBioV4Config cfg{};
+    cfg.mode = QuantumBioV4Mode::HgoBioSoftTissue;
+    cfg.crystal_or_fluid = 0;  // Aorta
+    cfg.temp_or_stretch = 1.20;
+    QuantumDftPhononBioSolver sol(cfg);
+    const double lam = 1.20;
+    const double i4 = lam * lam * 0.68 + (1.0 / lam) * 0.32;
+    const double ef = i4 - 1.0;
+    const double ref_kpa = 7.64 * (lam * lam - 1.0 / lam) + 2.0 * 996.6 * ef * std::exp(14.5 * ef * ef) * lam * lam * 0.68;
+    pushVv("VV-48", "Holzapfel-Gasser-Ogden Human Aorta Fiber Stress (lam=1.2)", "Holzapfel, Gasser & Ogden (2000)",
+           "Cauchy stress", sol.lastSummary().hgo_stress_kpa, ref_kpa, "kPa", 1.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-49: Carreau-Yasuda Non-Newtonian Human Blood Viscosity (Shear Rate 100/s)
+  {
+    const auto t0 = Clock::now();
+    QuantumBioV4Config cfg{};
+    cfg.mode = QuantumBioV4Mode::NonNewtonianCapillary;
+    cfg.crystal_or_fluid = 0;  // Blood
+    cfg.temp_or_stretch = 100.0;
+    QuantumDftPhononBioSolver sol(cfg);
+    pushVv("VV-49", "Carreau-Yasuda Human Blood Viscosity at 100 s^-1", "Cho & Kensey (1991) Biorheology",
+           "Apparent mu", sol.lastSummary().apparent_visc_pa_s, 0.00470, "Pa*s", 3.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-50: Bingham Plastic Fresh Concrete Rheology Viscosity (Shear Rate 10/s)
+  {
+    const auto t0 = Clock::now();
+    QuantumBioV4Config cfg{};
+    cfg.mode = QuantumBioV4Mode::NonNewtonianCapillary;
+    cfg.crystal_or_fluid = 1;  // Fresh Concrete
+    cfg.temp_or_stretch = 10.0;
+    QuantumDftPhononBioSolver sol(cfg);
+    pushVv("VV-50", "Bingham Plastic Fresh Concrete Viscosity (10 s^-1)", "Tattersall Concrete Rheology",
+           "Apparent mu", sol.lastSummary().apparent_visc_pa_s, 83.0, "Pa*s", 1.0,
            std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
   }
 

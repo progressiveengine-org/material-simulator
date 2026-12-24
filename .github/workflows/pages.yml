@@ -39,7 +39,7 @@ jobs:
       - name: Compile C++26 Physics Core + Progressive Engine 3D WebGL2 (.wasm)
         run: |
           mkdir -p site/wasm site/l10n/ui site/data
-          cp web/index.html web/styles.css web/app.js web/hp_worker.js web/webgpu_mpm_compute.js web/physics_audio.js site/
+          cp web/index.html web/styles.css web/app.js web/hp_worker.js web/webgpu_mpm_compute.js web/physics_audio.js web/manifest.webmanifest web/sw.js site/
           cp web/data/materials_index.json site/data/
           cp l10n/ui/*.json site/l10n/ui/
           em++ -O2 -std=c++23 -Wall -Wextra -Wno-unused-parameter \
@@ -104,6 +104,18 @@ jobs:
             src/physics/tet10_contact_fem_solver.cpp \
             src/physics/unified_multiphysics_kernel.cpp \
             src/physics/unified_sandbox_sensors_solver.cpp \
+            src/physics/adaptive_fem_v2_solver.cpp \
+            src/physics/phase_field_3d_xfem_solver.cpp \
+            src/physics/exact_job_replay_engine.cpp \
+            src/physics/cad_step_tet_mesher.cpp \
+            src/physics/cnc_5axis_gcode_solver.cpp \
+            src/physics/press_multilayer_v3_solver.cpp \
+            src/physics/working_devices_v4_solver.cpp \
+            src/physics/building_collapse_soil_solver.cpp \
+            src/physics/road_pavement_v3_solver.cpp \
+            src/physics/ballistics_composite_v4_solver.cpp \
+            src/physics/thermochem_cea_solver.cpp \
+            src/physics/quantum_dft_phonon_bio_solver.cpp \
             src/physics/vv_benchmark_suite.cpp \
             src/render/marching_cubes_3d.cpp \
             src/wasm/ms_wasm_api.cpp \

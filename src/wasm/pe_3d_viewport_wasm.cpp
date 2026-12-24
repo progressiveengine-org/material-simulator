@@ -514,6 +514,44 @@ struct Pe3DViewportApp {
   std::string last_sbx_json = "{}";
   std::string last_sbx_sensors_json = "{}";
 
+  // --- Material Simulator 5.0 State (Scenes 51..62 -> 63 total PE 3D scenes!) ---
+  std::string afem_preset = "gear_contact"; double afem_load = 65.0, afem_err = 1.0, afem_temp = 120.0;
+  std::unique_ptr<ms::AdaptiveFemV2Solver> afem_sim; ms::GenericNodeBlockPeScene afem_pe{}; std::string last_afem_json = "{}";
+
+  std::string pf3_mode = "dynamic_branching"; double pf3_load = 28.0, pf3_gc = 12.0;
+  std::unique_ptr<ms::PhaseField3DXfemSolver> pf3_sim; ms::GenericNodeBlockPeScene pf3_pe{}; std::string last_pf3_json = "{}";
+
+  double exj_load = 65.0, exj_err = 0.5;
+  ms::ExactJobResult exj_res{}; bool exj_ready = false; double exj_anim = 0.0;
+  ms::GenericNodeBlockPeScene exj_pe{}; std::string last_exj_json = "{}";
+
+  std::string cad5_part = "differential_carrier"; double cad5_load = 35.0;
+  std::unique_ptr<ms::CadStepTetMesher> cad5_sim; ms::GenericNodeBlockPeScene cad5_pe{}; std::string last_cad5_json = "{}";
+
+  int cnc5_mat = 0; double cnc5_rpm = 4800.0, cnc5_ap = 2.4, cnc5_feed = 640.0;
+  std::unique_ptr<ms::Cnc5AxisGCodeSolver> cnc5_sim; ms::GenericNodeBlockPeScene cnc5_pe{}; std::string last_cnc5_json = "{}";
+
+  double pr3_tons = 2000.0, pr3_slow = 1.0; int pr3_punch = 0, pr3_preset = 0;
+  std::unique_ptr<ms::PressMultilayerV3Solver> pr3_sim; ms::GenericNodeBlockPeScene pr3_pe{}; std::string last_pr3_json = "{}";
+
+  std::string dev4_mode = "ice_cylinder"; double dev4_drive = 4800.0, dev4_load = 1.2;
+  std::unique_ptr<ms::WorkingDevicesV4Solver> dev4_sim; ms::GenericNodeBlockPeScene dev4_pe{}; std::string last_dev4_json = "{}";
+
+  std::string bld_preset = "skyscraper_pancake"; double bld_pga = 0.42, bld_ov = 1.35, bld_sat = 0.85;
+  std::unique_ptr<ms::BuildingCollapseSoilSolver> bld_sim; ms::GenericNodeBlockPeScene bld_pe{}; std::string last_bld_json = "{}";
+
+  int rd3_veh = 0; double rd3_load = 135.0, rd3_temp = 45.0, rd3_moist = 0.55; bool rd3_geo = true;
+  std::unique_ptr<ms::RoadPavementV3Solver> rd3_sim; ms::GenericNodeBlockPeScene rd3_pe{}; std::string last_rd3_json = "{}";
+
+  std::string bal4_ammo = "tandem_heat"; double bal4_vel = 1650.0, bal4_obliq = 45.0; int bal4_pack = 0;
+  std::unique_ptr<ms::BallisticsCompositeV4Solver> bal4_sim; ms::GenericNodeBlockPeScene bal4_pe{}; std::string last_bal4_json = "{}";
+
+  std::string cea_mode = "combustion_ddt"; double cea_p1 = 1.0, cea_p2 = 0.0;
+  std::unique_ptr<ms::ThermoChemCeaSolver> cea_sim; ms::GenericNodeBlockPeScene cea_pe{}; std::string last_cea_json = "{}";
+
+  std::string qb4_mode = "dft_phonon"; int qb4_idx = 0; double qb4_param = 300.0;
+  std::unique_ptr<ms::QuantumDftPhononBioSolver> qb4_sim; ms::GenericNodeBlockPeScene qb4_pe{}; std::string last_qb4_json = "{}";
+
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
       return {{"RHA 400mm", 0.40, 7850.0, 950.0e6, false, false, false, 0.0}};
@@ -1178,6 +1216,72 @@ struct Pe3DViewportApp {
     sbx_sim->setEmitter(ms::parseSandboxEmitterKind(sbx_emitter), sbx_intensity);
     sbx_pe = ms::buildUnifiedSandboxAbPEScene(*sbx_sim);
   }
+  void rebuildAfem() {
+    ms::AdaptiveFemV2Config c{}; c.preset = ms::parseAdaptiveFemV2Preset(afem_preset);
+    c.load_kn = afem_load; c.target_error_pct = afem_err; c.temp_c = afem_temp;
+    afem_sim = std::make_unique<ms::AdaptiveFemV2Solver>(c);
+    afem_pe = ms::buildAdaptiveFemV2PEScene(*afem_sim);
+  }
+  void rebuildPf3() {
+    ms::PhaseField3DConfig c{}; c.mode = ms::parsePhaseField3DMode(pf3_mode);
+    c.load_mpa = pf3_load; c.gc_j_m2 = pf3_gc;
+    pf3_sim = std::make_unique<ms::PhaseField3DXfemSolver>(c);
+    pf3_pe = ms::buildPhaseField3DPEScene(*pf3_sim);
+  }
+  void rebuildExj() {
+    ms::ExactJobConfig c{}; c.load_param = exj_load; c.target_rel_error_pct = exj_err;
+    exj_res = ms::ExactJobReplayEngine::runExactJob(c);
+    exj_pe = ms::buildExactJobReplayPEScene(exj_res, exj_anim);
+    exj_ready = true;
+  }
+  void rebuildCad5() {
+    cad5_sim = std::make_unique<ms::CadStepTetMesher>();
+    (void)cad5_sim->loadBuiltinPart(cad5_part, cad5_load, 4);
+    cad5_pe = ms::buildCadStepTetPEScene(*cad5_sim);
+  }
+  void rebuildCnc5() {
+    ms::Cnc5AxisConfig c{}; c.material_idx = cnc5_mat; c.spindle_rpm = cnc5_rpm; c.depth_ap_mm = cnc5_ap; c.feed_mm_min = cnc5_feed;
+    cnc5_sim = std::make_unique<ms::Cnc5AxisGCodeSolver>(c);
+    cnc5_pe = ms::buildCnc5AxisGCodePEScene(*cnc5_sim);
+  }
+  void rebuildPr3() {
+    ms::PressV3Config c{}; c.tonnage_limit_t = pr3_tons; c.slowmo_scale = pr3_slow; c.punch_profile = pr3_punch; c.assembly_preset = pr3_preset;
+    pr3_sim = std::make_unique<ms::PressMultilayerV3Solver>(c);
+    pr3_pe = ms::buildPressMultilayerV3PEScene(*pr3_sim);
+  }
+  void rebuildDev4() {
+    ms::WorkingDeviceV4Config c{}; c.mode = ms::parseWorkingDeviceV4Mode(dev4_mode); c.drive_param = dev4_drive; c.load_param = dev4_load;
+    dev4_sim = std::make_unique<ms::WorkingDevicesV4Solver>(c);
+    dev4_pe = ms::buildWorkingDevicesV4PEScene(*dev4_sim);
+  }
+  void rebuildBld() {
+    ms::BuildingCollapseConfig c{}; c.preset = ms::parseBuildingCollapsePreset(bld_preset);
+    c.seismic_pga_g = bld_pga; c.overload_factor = bld_ov; c.soil_saturation = bld_sat;
+    bld_sim = std::make_unique<ms::BuildingCollapseSoilSolver>(c);
+    bld_pe = ms::buildBuildingCollapsePEScene(*bld_sim);
+  }
+  void rebuildRd3() {
+    ms::RoadPavementV3Config c{}; c.vehicle_kind = rd3_veh; c.axle_load_kn = rd3_load; c.surface_temp_c = rd3_temp;
+    c.subgrade_moisture = rd3_moist; c.geogrid_reinforced = rd3_geo;
+    rd3_sim = std::make_unique<ms::RoadPavementV3Solver>(c);
+    rd3_pe = ms::buildRoadPavementV3PEScene(*rd3_sim);
+  }
+  void rebuildBal4() {
+    ms::BallisticsV4Config c{}; c.ammo = ms::parseAmmoClassV4(bal4_ammo);
+    c.impact_vel_m_s = bal4_vel; c.obliquity_deg = bal4_obliq; c.armor_pack_preset = bal4_pack;
+    bal4_sim = std::make_unique<ms::BallisticsCompositeV4Solver>(c);
+    bal4_pe = ms::buildBallisticsV4PEScene(*bal4_sim);
+  }
+  void rebuildCea() {
+    ms::ThermoChemCeaConfig c{}; c.mode = ms::parseThermoChemCeaMode(cea_mode); c.equiv_or_temp = cea_p1; c.fuel_or_cell = cea_p2;
+    cea_sim = std::make_unique<ms::ThermoChemCeaSolver>(c);
+    cea_pe = ms::buildThermoChemCeaPEScene(*cea_sim);
+  }
+  void rebuildQb4() {
+    ms::QuantumBioV4Config c{}; c.mode = ms::parseQuantumBioV4Mode(qb4_mode); c.crystal_or_fluid = qb4_idx; c.temp_or_stretch = qb4_param;
+    qb4_sim = std::make_unique<ms::QuantumDftPhononBioSolver>(c);
+    qb4_pe = ms::buildQuantumBioV4PEScene(*qb4_sim);
+  }
 
   void rebuildMpmTaylor() {
     if (const auto* al = ms::findSeedMaterial("al_6061_t6")) {
@@ -1831,7 +1935,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 50:  // Unified Freeform 3D Sandbox + A/B Material Comparison + Live Virtual Sensors
-      default:
         if (!sbx_sim) rebuildSandbox();
         if (sbx_sim && sbx_pe.scene) {
           if (!paused) {
@@ -1839,9 +1942,123 @@ struct Pe3DViewportApp {
             (void)sbx_sim->step(dt);
             ms::syncUnifiedSandboxAbPEScene(sbx_pe, *sbx_sim);
           }
-          sc = sbx_pe.scene.get();
-          cam = sbx_pe.camera.get();
+          sc = sbx_pe.scene.get(); cam = sbx_pe.camera.get();
           tx = 0.0; ty = 0.10; tz = 0.0; dist = 0.88;
+        }
+        break;
+      case 51:
+        if (!afem_sim) rebuildAfem();
+        if (afem_sim && afem_pe.scene) {
+          sc = afem_pe.scene.get(); cam = afem_pe.camera.get();
+          tx = 0.0; ty = 0.04; tz = 0.0; dist = 0.82;
+        }
+        break;
+      case 52:
+        if (!pf3_sim) rebuildPf3();
+        if (pf3_sim && pf3_pe.scene) {
+          if (!paused) {
+            if (pf3_sim->lastSummary().sim_time_us > 85.0) pf3_sim->reset();
+            (void)pf3_sim->step(dt * 240.0);
+            ms::syncPhaseField3DPEScene(pf3_pe, *pf3_sim);
+          }
+          sc = pf3_pe.scene.get(); cam = pf3_pe.camera.get();
+          tx = 0.0; ty = 0.0; tz = 0.0; dist = 0.38;
+        }
+        break;
+      case 53:
+        if (!exj_ready) rebuildExj();
+        if (exj_pe.scene) {
+          if (!paused) { exj_anim += dt; ms::syncExactJobReplayPEScene(exj_pe, exj_res, exj_anim); }
+          sc = exj_pe.scene.get(); cam = exj_pe.camera.get();
+          tx = 0.0; ty = 0.12; tz = 0.0; dist = 0.82;
+        }
+        break;
+      case 54:
+        if (!cad5_sim) rebuildCad5();
+        if (cad5_sim && cad5_pe.scene) {
+          sc = cad5_pe.scene.get(); cam = cad5_pe.camera.get();
+          tx = 0.0; ty = 0.0; tz = 0.0; dist = 0.62;
+        }
+        break;
+      case 55:
+        if (!cnc5_sim) rebuildCnc5();
+        if (cnc5_sim && cnc5_pe.scene) {
+          if (!paused) { (void)cnc5_sim->step(dt); ms::syncCnc5AxisGCodePEScene(cnc5_pe, *cnc5_sim); }
+          sc = cnc5_pe.scene.get(); cam = cnc5_pe.camera.get();
+          tx = 0.0; ty = 0.04; tz = 0.0; dist = 0.56;
+        }
+        break;
+      case 56:
+        if (!pr3_sim) rebuildPr3();
+        if (pr3_sim && pr3_pe.scene) {
+          if (!paused) {
+            if (pr3_sim->lastSummary().sim_time_ms > 2400.0) pr3_sim->reset();
+            (void)pr3_sim->step(dt);
+            ms::syncPressMultilayerV3PEScene(pr3_pe, *pr3_sim);
+          }
+          sc = pr3_pe.scene.get(); cam = pr3_pe.camera.get();
+          tx = 0.0; ty = 0.10; tz = 0.0; dist = 0.62;
+        }
+        break;
+      case 57:
+        if (!dev4_sim) rebuildDev4();
+        if (dev4_sim && dev4_pe.scene) {
+          if (!paused) { (void)dev4_sim->step(dt); ms::syncWorkingDevicesV4PEScene(dev4_pe, *dev4_sim); }
+          sc = dev4_pe.scene.get(); cam = dev4_pe.camera.get();
+          tx = 0.0; ty = 0.04; tz = 0.0; dist = 0.72;
+        }
+        break;
+      case 58:
+        if (!bld_sim) rebuildBld();
+        if (bld_sim && bld_pe.scene) {
+          if (!paused) {
+            if (bld_sim->lastSummary().sim_time_s > 3.2) bld_sim->reset();
+            (void)bld_sim->step(dt);
+            ms::syncBuildingCollapsePEScene(bld_pe, *bld_sim);
+          }
+          sc = bld_pe.scene.get(); cam = bld_pe.camera.get();
+          tx = 0.0; ty = 0.22; tz = 0.0; dist = 0.96;
+        }
+        break;
+      case 59:
+        if (!rd3_sim) rebuildRd3();
+        if (rd3_sim && rd3_pe.scene) {
+          if (!paused) { (void)rd3_sim->step(dt); ms::syncRoadPavementV3PEScene(rd3_pe, *rd3_sim); }
+          sc = rd3_pe.scene.get(); cam = rd3_pe.camera.get();
+          tx = 0.0; ty = 0.02; tz = 0.0; dist = 0.84;
+        }
+        break;
+      case 60:
+        if (!bal4_sim) rebuildBal4();
+        if (bal4_sim && bal4_pe.scene) {
+          if (!paused) {
+            if (bal4_sim->lastSummary().sim_time_ms > 2.4) bal4_sim->reset();
+            (void)bal4_sim->step(dt * 1.4);
+            ms::syncBallisticsV4PEScene(bal4_pe, *bal4_sim);
+          }
+          sc = bal4_pe.scene.get(); cam = bal4_pe.camera.get();
+          tx = 0.0; ty = 0.04; tz = 0.0; dist = 0.70;
+        }
+        break;
+      case 61:
+        if (!cea_sim) rebuildCea();
+        if (cea_sim && cea_pe.scene) {
+          if (!paused) {
+            if (cea_sim->lastSummary().sim_time_s > 5.0) cea_sim->reset();
+            (void)cea_sim->step(dt);
+            ms::syncThermoChemCeaPEScene(cea_pe, *cea_sim);
+          }
+          sc = cea_pe.scene.get(); cam = cea_pe.camera.get();
+          tx = 0.0; ty = 0.02; tz = 0.0; dist = 0.68;
+        }
+        break;
+      case 62:
+      default:
+        if (!qb4_sim) rebuildQb4();
+        if (qb4_sim && qb4_pe.scene) {
+          if (!paused) { (void)qb4_sim->step(dt); ms::syncQuantumBioV4PEScene(qb4_pe, *qb4_sim); }
+          sc = qb4_pe.scene.get(); cam = qb4_pe.camera.get();
+          tx = 0.0; ty = 0.02; tz = 0.0; dist = 0.60;
         }
         break;
     }
@@ -1877,9 +2094,11 @@ struct Pe3DViewportApp {
                   ? "FLIR Thermal IR"
                   : (visual.debug_mode == 7)
                       ? "Photoelastic"
-                      : (visual.debug_mode != 0)
-                          ? "Diagnostic"
-                          : (visual.gi_ultra_enabled ? "PE0.2 GI+FXAA" : (visual.bloom_enabled ? "HDR Bloom" : "Direct"));
+                      : (visual.debug_mode == 8)
+                          ? "Temper Oxide (n,k)"
+                          : (visual.debug_mode != 0)
+                              ? "Diagnostic"
+                              : (visual.gi_ultra_enabled ? "PE0.2 GI+FXAA" : (visual.bloom_enabled ? "HDR Bloom" : "Direct"));
       char sbuf[180];
       std::snprintf(
           sbuf, sizeof(sbuf),
@@ -2329,6 +2548,38 @@ struct Pe3DViewportApp {
         title = "A/B Duel Stress / Heat"; unit = "MPa"; lo = 0.0; mid = 400.0; hi = 1000.0;
         grad = "linear-gradient(90deg,#3b82f6,#10b981,#f97316,#ef4444)";
         break;
+      case 51: case 53: case 54:
+        title = "Adaptive FEM 2.0 / CAD VM"; unit = "MPa"; lo = 0.0; mid = 450.0; hi = 1100.0;
+        grad = "linear-gradient(90deg,#2563eb,#22c55e,#f59e0b,#ef4444)";
+        break;
+      case 52:
+        title = "3D Phase-Field Damage d"; unit = "d"; lo = 0.0; mid = 0.5; hi = 1.0;
+        grad = "linear-gradient(90deg,#334155,#f59e0b,#ef4444,#fffbeb)";
+        break;
+      case 55: case 56:
+        title = "5-Axis CNC / 2000t Press"; unit = "K/MPa"; lo = 293.0; mid = 850.0; hi = 1600.0;
+        grad = "linear-gradient(90deg,#38bdf8,#f59e0b,#ef4444,#fffbeb)";
+        break;
+      case 57:
+        title = "Devices 4.0 / Tokamak W"; unit = "K"; lo = 300.0; mid = 1400.0; hi = 3200.0;
+        grad = "linear-gradient(90deg,#0284c7,#a855f7,#f97316,#ffffff)";
+        break;
+      case 58: case 59:
+        title = "Collapse SF / Pavement Rut"; unit = "SF/mm"; lo = 0.0; mid = 1.5; hi = 3.5;
+        grad = "linear-gradient(90deg,#ef4444,#f59e0b,#22c55e)";
+        break;
+      case 60:
+        title = "Composite Armor / NIJ BFS"; unit = "GPa"; lo = 0.0; mid = 18.0; hi = 45.0;
+        grad = "linear-gradient(90deg,#1e40af,#f59e0b,#ef4444,#fffbeb)";
+        break;
+      case 61:
+        title = "NASA CEA Flame / Oxide"; unit = "K"; lo = 300.0; mid = 1600.0; hi = 3400.0;
+        grad = "linear-gradient(90deg,#1d4ed8,#f97316,#facc15,#ffffff)";
+        break;
+      case 62:
+        title = "Quantum Phonon / HGO Bio"; unit = "GPa/kPa"; lo = 0.0; mid = 120.0; hi = 300.0;
+        grad = "linear-gradient(90deg,#06b6d4,#6366f1,#ec4899,#f97316)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -2374,7 +2625,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  g_app.active_scene = std::clamp(scene_index, 0, 50);
+  g_app.active_scene = std::clamp(scene_index, 0, 62);
 }
 
 PE3D_EXPORT void pe3d_set_camera_mode(int mode) {
@@ -2409,7 +2660,7 @@ PE3D_EXPORT void pe3d_set_render_quality_v2(
   g_app.visual.theme = (studio_theme == 1)
       ? ms::PeStudioTheme::DaylightStudio
       : (studio_theme == 2 ? ms::PeStudioTheme::BlueprintCad : ms::PeStudioTheme::DarkroomLab);
-  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 7);
+  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 8);
   g_app.visual.exposure = std::clamp(exposure, 0.6, 2.0);
 }
 
@@ -2818,7 +3069,7 @@ PE3D_EXPORT void pe3d_set_render_quality(
   g_app.visual.theme = (studio_theme == 1)
       ? ms::PeStudioTheme::DaylightStudio
       : (studio_theme == 2 ? ms::PeStudioTheme::BlueprintCad : ms::PeStudioTheme::DarkroomLab);
-  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 7);
+  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 8);
   g_app.visual.exposure = std::clamp(exposure, 0.6, 2.0);
 }
 
@@ -3572,6 +3823,222 @@ PE3D_EXPORT const char* pe3d_sandbox_export_scene_json() {
   if (!g_app.sbx_sim) g_app.rebuildSandbox();
   g_app.last_export_buf = g_app.sbx_sim->exportSceneJson();
   return g_app.last_export_buf.c_str();
+}
+
+// --- Material Simulator 5.0 Viewport C-APIs (Scenes 51..62) ---
+PE3D_EXPORT void pe3d_set_afem2_params(const char* preset, double load_kn, double target_err, double temp_c) {
+  if (preset && preset[0]) g_app.afem_preset = preset;
+  g_app.afem_load = load_kn; g_app.afem_err = target_err; g_app.afem_temp = temp_c;
+  if (g_app.ready) g_app.rebuildAfem();
+}
+PE3D_EXPORT const char* pe3d_afem2_status_json() {
+  if (!g_app.afem_sim) g_app.rebuildAfem();
+  g_app.last_afem_json = g_app.afem_sim->convergenceJson();
+  return g_app.last_afem_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_pf3d_params(const char* mode, double load_mpa, double gc) {
+  if (mode && mode[0]) g_app.pf3_mode = mode;
+  g_app.pf3_load = load_mpa; g_app.pf3_gc = gc;
+  if (g_app.ready) g_app.rebuildPf3();
+}
+PE3D_EXPORT const char* pe3d_pf3d_status_json() {
+  if (!g_app.pf3_sim) g_app.rebuildPf3();
+  const auto& s = g_app.pf3_sim->lastSummary();
+  char buf[320];
+  std::snprintf(buf, sizeof(buf),
+      "{\"tus\":%.1f,\"crk\":%d,\"br\":%d,\"dmax\":%.2f,\"cm2\":%.2f,\"ej\":%.3f,\"vr\":%.2f,\"bif\":%d}",
+      s.sim_time_us, s.cracked_voxels, s.crack_branches, s.max_damage, s.crack_surface_cm2,
+      s.fracture_energy_j, s.rayleigh_ratio, s.bifurcated_or_spalled ? 1 : 0);
+  g_app.last_pf3_json = buf;
+  return g_app.last_pf3_json.c_str();
+}
+
+PE3D_EXPORT const char* pe3d_run_exact_job_json(double load_kn, double target_err_pct) {
+  g_app.exj_load = load_kn; g_app.exj_err = target_err_pct;
+  if (g_app.ready) g_app.rebuildExj();
+  else {
+    g_app.exj_res = ms::ExactJobReplayEngine::runExactJob({"adaptive_fem_v2", "steel_4340_drivetrain", load_kn, target_err_pct, 6, 24});
+    g_app.exj_ready = true;
+  }
+  ms::ExactJobConfig cfg{"adaptive_fem_v2", "steel_4340_drivetrain", load_kn, target_err_pct, 6, 24};
+  g_app.last_exj_json = ms::ExactJobReplayEngine::exportMsJobJson(cfg, g_app.exj_res);
+  return g_app.last_exj_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_cad5_params(const char* part, double load_kn) {
+  if (part && part[0]) g_app.cad5_part = part;
+  g_app.cad5_load = load_kn;
+  if (g_app.ready) g_app.rebuildCad5();
+}
+PE3D_EXPORT const char* pe3d_cad5_import_text(const char* cad_text, double load_kn) {
+  if (!g_app.cad5_sim) g_app.cad5_sim = std::make_unique<ms::CadStepTetMesher>();
+  (void)g_app.cad5_sim->importCadText(cad_text ? cad_text : "", "auto", load_kn);
+  if (g_app.ready) g_app.cad5_pe = ms::buildCadStepTetPEScene(*g_app.cad5_sim);
+  const auto& s = g_app.cad5_sim->lastSummary();
+  char buf[340];
+  std::snprintf(buf, sizeof(buf),
+      "{\"fmt\":\"%s\",\"nodes\":%d,\"tets\":%d,\"chi\":%d,\"q\":%.2f,\"vm\":%.1f,\"u\":%.3f,\"sf\":%.2f}",
+      s.format_detected.c_str(), s.tet_nodes, s.tet_elements, s.euler_chi, s.min_tet_quality,
+      s.peak_von_mises_mpa, s.max_disp_mm, s.safety_factor);
+  g_app.last_cad5_json = buf;
+  return g_app.last_cad5_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_cad5_status_json() {
+  if (!g_app.cad5_sim) g_app.rebuildCad5();
+  const auto& s = g_app.cad5_sim->lastSummary();
+  char buf[340];
+  std::snprintf(buf, sizeof(buf),
+      "{\"fmt\":\"%s\",\"nodes\":%d,\"tets\":%d,\"chi\":%d,\"q\":%.2f,\"vm\":%.1f,\"u\":%.3f,\"sf\":%.2f}",
+      s.format_detected.c_str(), s.tet_nodes, s.tet_elements, s.euler_chi, s.min_tet_quality,
+      s.peak_von_mises_mpa, s.max_disp_mm, s.safety_factor);
+  g_app.last_cad5_json = buf;
+  return g_app.last_cad5_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_cad5_export_vtu() {
+  if (!g_app.cad5_sim) g_app.rebuildCad5();
+  g_app.last_export_buf = g_app.cad5_sim->exportParaViewVtuXml();
+  return g_app.last_export_buf.c_str();
+}
+PE3D_EXPORT const char* pe3d_cad5_export_gltf() {
+  if (!g_app.cad5_sim) g_app.rebuildCad5();
+  g_app.last_export_buf = g_app.cad5_sim->exportDeformedGltf2Json();
+  return g_app.last_export_buf.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_cnc5_params(int mat_idx, double rpm, double ap_mm, double feed) {
+  g_app.cnc5_mat = mat_idx; g_app.cnc5_rpm = rpm; g_app.cnc5_ap = ap_mm; g_app.cnc5_feed = feed;
+  if (g_app.ready) g_app.rebuildCnc5();
+}
+PE3D_EXPORT const char* pe3d_cnc5_status_json() {
+  if (!g_app.cnc5_sim) g_app.rebuildCnc5();
+  const auto& s = g_app.cnc5_sim->lastSummary();
+  char buf[360];
+  std::snprintf(buf, sizeof(buf),
+      "{\"mv\":%d,\"fc\":%.0f,\"tk\":%.0f,\"res\":%.0f,\"alim\":%.2f,\"chat\":%d,\"vb\":%.3f,\"life\":%.1f,\"rem\":%.1f}",
+      s.parsed_moves, s.cutting_force_n, s.shear_zone_temp_k, s.residual_surface_mpa,
+      s.chatter_limit_ap_mm, s.chatter_detected ? 1 : 0, s.flank_wear_vb_mm, s.taylor_life_min, s.material_removed_pct);
+  g_app.last_cnc5_json = buf;
+  return g_app.last_cnc5_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_press3_params(double tons, double slowmo, int punch, int preset) {
+  g_app.pr3_tons = tons; g_app.pr3_slow = slowmo; g_app.pr3_punch = punch; g_app.pr3_preset = preset;
+  if (g_app.ready) g_app.rebuildPr3();
+}
+PE3D_EXPORT const char* pe3d_press3_status_json() {
+  if (!g_app.pr3_sim) g_app.rebuildPr3();
+  const auto& s = g_app.pr3_sim->lastSummary();
+  char buf[320];
+  std::snprintf(buf, sizeof(buf),
+      "{\"tms\":%.1f,\"py\":%.1f,\"tons\":%.1f,\"vm\":%.0f,\"ekj\":%.1f,\"shat\":%d,\"ae\":%d,\"db\":%.1f}",
+      s.sim_time_ms, s.platen_y_mm, s.force_tons, s.peak_stress_mpa, s.absorbed_energy_kj,
+      s.shattered_layers, s.acoustic_bursts, s.peak_ae_db);
+  g_app.last_pr3_json = buf;
+  return g_app.last_pr3_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_dev4_params(const char* mode, double drive, double load) {
+  if (mode && mode[0]) g_app.dev4_mode = mode;
+  g_app.dev4_drive = drive; g_app.dev4_load = load;
+  if (g_app.ready) g_app.rebuildDev4();
+}
+PE3D_EXPORT const char* pe3d_dev4_status_json() {
+  if (!g_app.dev4_sim) g_app.rebuildDev4();
+  const auto& s = g_app.dev4_sim->lastSummary();
+  char buf[420];
+  std::snprintf(buf, sizeof(buf),
+      "{\"ca\":%.0f,\"pbar\":%.1f,\"tk\":%.0f,\"rod\":%.0f,\"oil\":%.1f,\"fl\":%.1f,\"vm\":%.0f,\"dom\":%.1f,\"beta\":%.2f,\"qmw\":%.1f,\"tw\":%.0f,\"lim\":%d}",
+      s.crank_angle_deg, s.cyl_pressure_bar, s.gas_temp_k, s.conrod_stress_mpa, s.oil_film_hmin_um,
+      s.lorentz_force_kn, s.muzzle_vel_m_s, s.mask_doming_um, s.plasma_beta_pct, s.divertor_flux_mw_m2,
+      s.tungsten_temp_k, s.limit_exceeded ? 1 : 0);
+  g_app.last_dev4_json = buf;
+  return g_app.last_dev4_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_building_params(const char* preset, double pga, double ov, double sat) {
+  if (preset && preset[0]) g_app.bld_preset = preset;
+  g_app.bld_pga = pga; g_app.bld_ov = ov; g_app.bld_sat = sat;
+  if (g_app.ready) g_app.rebuildBld();
+}
+PE3D_EXPORT const char* pe3d_building_status_json() {
+  if (!g_app.bld_sim) g_app.rebuildBld();
+  const auto& s = g_app.bld_sim->lastSummary();
+  char buf[340];
+  std::snprintf(buf, sizeof(buf),
+      "{\"tot\":%d,\"fail\":%d,\"st\":%d,\"sf\":%.2f,\"set\":%.1f,\"ru\":%.2f,\"kj\":%.1f,\"col\":%d,\"liq\":%d}",
+      s.total_members, s.failed_members, s.collapsed_stories, s.min_safety_factor,
+      s.pile_settlement_mm, s.liquefaction_ru, s.debris_impact_kj, s.progressive_collapse ? 1 : 0, s.soil_liquefied ? 1 : 0);
+  g_app.last_bld_json = buf;
+  return g_app.last_bld_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_road3_params(int veh, double load_kn, double temp_c, double moist, int geo) {
+  g_app.rd3_veh = veh; g_app.rd3_load = load_kn; g_app.rd3_temp = temp_c; g_app.rd3_moist = moist; g_app.rd3_geo = (geo != 0);
+  if (g_app.ready) g_app.rebuildRd3();
+}
+PE3D_EXPORT const char* pe3d_road3_status_json() {
+  if (!g_app.rd3_sim) g_app.rebuildRd3();
+  const auto& s = g_app.rd3_sim->lastSummary();
+  char buf[340];
+  std::snprintf(buf, sizeof(buf),
+      "{\"ehma\":%.0f,\"esub\":%.0f,\"frost\":%.1f,\"rut\":%.1f,\"edge\":%.1f,\"allig\":%.1f,\"pot\":%.0f,\"fail\":%d}",
+      s.hma_modulus_mpa, s.subgrade_modulus_mpa, s.frost_heave_mm, s.rut_depth_mm,
+      s.edge_dropoff_mm, s.alligator_crack_pct, s.pothole_risk_pct, s.pavement_failed ? 1 : 0);
+  g_app.last_rd3_json = buf;
+  return g_app.last_rd3_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_bal4_params(const char* ammo, double vel, double obliq, int pack) {
+  if (ammo && ammo[0]) g_app.bal4_ammo = ammo;
+  g_app.bal4_vel = vel; g_app.bal4_obliq = obliq; g_app.bal4_pack = pack;
+  if (g_app.ready) g_app.rebuildBal4();
+}
+PE3D_EXPORT const char* pe3d_bal4_status_json() {
+  if (!g_app.bal4_sim) g_app.rebuildBal4();
+  const auto& s = g_app.bal4_sim->lastSummary();
+  char buf[440];
+  std::snprintf(buf, sizeof(buf),
+      "{\"eq\":%.0f,\"pen\":%.0f,\"vr\":%.0f,\"dw\":%.1f,\"nera\":%.0f,\"era\":%d,\"perf\":%d,\"bfs\":%.1f,\"vc\":%.2f,\"st\":\"%s\"}",
+      s.total_rha_equiv_mm, s.penetration_rha_mm, s.residual_vel_m_s, s.ceramic_dwell_us,
+      s.nera_jet_disrupt_pct, s.era_stripped_by_precursor ? 1 : 0, s.perforated ? 1 : 0,
+      s.backface_bfs_mm, s.thoracic_viscous_vc, s.nij_rating_status.c_str());
+  g_app.last_bal4_json = buf;
+  return g_app.last_bal4_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_cea_params(const char* mode, double p1, double p2) {
+  if (mode && mode[0]) g_app.cea_mode = mode;
+  g_app.cea_p1 = p1; g_app.cea_p2 = p2;
+  if (g_app.ready) g_app.rebuildCea();
+}
+PE3D_EXPORT const char* pe3d_cea_status_json() {
+  if (!g_app.cea_sim) g_app.rebuildCea();
+  const auto& s = g_app.cea_sim->lastSummary();
+  char buf[340];
+  std::snprintf(buf, sizeof(buf),
+      "{\"tad\":%.0f,\"vel\":%.0f,\"pbar\":%.1f,\"ddt\":%d,\"ox\":%.1f,\"cure\":%.1f,\"run\":%d,\"tpk\":%.0f}",
+      s.adiabatic_flame_k, s.flame_or_cj_vel_m_s, s.overpressure_bar, s.ddt_triggered ? 1 : 0,
+      s.oxide_scale_um, s.cure_alpha_pct, s.cells_in_runaway, s.pack_peak_temp_k);
+  g_app.last_cea_json = buf;
+  return g_app.last_cea_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_qb4_params(const char* mode, int idx, double param) {
+  if (mode && mode[0]) g_app.qb4_mode = mode;
+  g_app.qb4_idx = idx; g_app.qb4_param = param;
+  if (g_app.ready) g_app.rebuildQb4();
+}
+PE3D_EXPORT const char* pe3d_qb4_status_json() {
+  if (!g_app.qb4_sim) g_app.rebuildQb4();
+  const auto& s = g_app.qb4_sim->lastSummary();
+  char buf[360];
+  std::snprintf(buf, sizeof(buf),
+      "{\"e\":%.1f,\"td\":%.0f,\"cv\":%.2f,\"thz\":%.1f,\"sfe\":%.0f,\"at\":%d,\"hgo\":%.1f,\"aniso\":%.1f,\"mu\":%.4f,\"ang\":%.0f}",
+      s.vrh_young_gpa, s.debye_temp_k, s.debye_cv_j_molk, s.max_phonon_thz, s.sfe_mj_m2,
+      s.md_atom_count, s.hgo_stress_kpa, s.fiber_anisotropy_ratio, s.apparent_visc_pa_s, s.capillary_contact_deg);
+  g_app.last_qb4_json = buf;
+  return g_app.last_qb4_json.c_str();
 }
 
 }  // extern "C"

@@ -269,7 +269,7 @@
           npos3 = clamp(npos3, vec3<f32>(0.05), vec3<f32>(0.95));
           field_val = clamp(triggered * (0.45 + 0.55 * exp(-abs(r - wave_front) * 14.0)), 0.0, 1.0);
           aux_val = triggered;
-        } else {
+        } else if (params.mode == 9u) {
           // Mode 9 (WebGPU 4.0): Volumetric Leidenfrost Boiling Plume + Plasma Arc Convection
           let heat_c = vec3<f32>(0.50, 0.16, 0.50);
           let rel = npos3 - heat_c;
@@ -286,6 +286,64 @@
           let h_norm = clamp(1.0 - (npos3.y - 0.10) * 1.15, 0.0, 1.0);
           field_val = h_norm;
           aux_val = clamp(exp(-horiz * 4.0) * h_norm, 0.0, 1.0);
+        } else if (params.mode == 10u) {
+          // Mode 10 (WebGPU 5.0): 3D D3Q19 Lattice-Boltzmann Aerodynamics (Karman Vortex Street Wake)
+          let cyl = vec2<f32>(0.32, 0.50);
+          let dxy = npos3.xy - cyl;
+          let r = max(0.04, length(dxy));
+          let wake_x = max(0.0, npos3.x - 0.32);
+          let strouhal = sin(wake_x * 26.0 - params.sim_time * 22.0) * exp(-abs(dxy.y) * 5.2) * clamp(wake_x * 2.5, 0.0, 1.0);
+          var vx = 1.15 - 0.65 * exp(-r * r * 32.0);
+          var vy = 0.55 * strouhal + (dxy.y / r) * (0.45 * exp(-r * r * 40.0));
+          var vz = 0.16 * cos(wake_x * 19.0 + params.sim_time * 14.0) * exp(-abs(dxy.y) * 4.0);
+          nv3 = vec3<f32>(vx, vy, vz);
+          npos3 = npos3 + nv3 * (params.dt * 2.1);
+          if (npos3.x > 0.94) { npos3.x = 0.06; npos3.y = 0.14 + fract(p.pos_mass.w * 17.3) * 0.72; }
+          npos3.y = clamp(npos3.y, 0.06, 0.94);
+          npos3.z = clamp(npos3.z, 0.10, 0.90);
+          field_val = clamp(abs(strouhal) * 1.45 + 0.25 * exp(-r * 6.0), 0.0, 1.0);
+          aux_val = clamp(length(nv3) * 0.55, 0.0, 1.0);
+        } else if (params.mode == 11u) {
+          // Mode 11 (WebGPU 5.0): 3D Yee Maxwell FDTD Electromagnetic Dipole & Induction Wavefront
+          let src = vec3<f32>(0.50, 0.50, 0.50);
+          let rel = npos3 - src;
+          let r = max(0.03, length(rel));
+          let k_wave = 34.0 * r - params.sim_time * 42.0;
+          let e_field = sin(k_wave) * (1.0 - abs(rel.y) / r * 0.65) / (0.28 + r * 2.4);
+          let b_rot = vec3<f32>(-rel.z, 0.0, rel.x) / max(0.03, length(rel.xz) + 0.01);
+          npos3 = clamp(npos3 + b_rot * (0.18 * cos(k_wave) * params.dt), vec3<f32>(0.06), vec3<f32>(0.94));
+          field_val = clamp(0.5 + 0.5 * e_field * 1.6, 0.0, 1.0);
+          aux_val = clamp(abs(e_field) * 1.8, 0.0, 1.0);
+        } else if (params.mode == 12u) {
+          // Mode 12 (WebGPU 5.0): 3D Miehe Phase-Field Dynamic Y-Branching Crack Wave
+          let tip_x = 0.16 + fract(params.sim_time * 0.55) * 0.72;
+          let br_y = max(0.0, (tip_x - 0.46) * 0.58);
+          let d1 = length(npos3.xy - vec2<f32>(tip_x, 0.50 + br_y));
+          let d2 = length(npos3.xy - vec2<f32>(tip_x, 0.50 - br_y));
+          let dmin = min(d1, d2);
+          let crack_hit = exp(-dmin * dmin * 180.0);
+          let sep = select(-1.0, 1.0, npos3.y >= 0.50) * crack_hit * 0.65;
+          nv3 = vec3<f32>(0.0, sep, 0.0);
+          npos3 = clamp(npos3 + nv3 * params.dt, vec3<f32>(0.05), vec3<f32>(0.95));
+          field_val = clamp(max(p.vel_dmg.w * 0.992, crack_hit * 1.6), 0.0, 1.0);
+          aux_val = field_val;
+        } else {
+          // Mode 13 (WebGPU 5.0): 3D Tokamak MHD Toroidal Plasma Confinement & Tungsten Divertor
+          let center = vec3<f32>(0.50, 0.50, 0.50);
+          let rel = npos3 - center;
+          let r_maj = max(0.05, length(rel.xz));
+          let phi = atan2(rel.z, rel.x);
+          let r0 = 0.28;
+          let dr = r_maj - r0;
+          let dy = rel.y;
+          let pol_ang = atan2(dy, dr) + params.dt * 7.5;
+          let r_min = clamp(length(vec2<f32>(dr, dy)), 0.02, 0.14);
+          let nphi = phi + params.dt * 4.8;
+          let nr = r0 + r_min * cos(pol_ang);
+          npos3 = clamp(vec3<f32>(0.50 + nr * cos(nphi), 0.50 + r_min * sin(pol_ang), 0.50 + nr * sin(nphi)), vec3<f32>(0.06), vec3<f32>(0.94));
+          let core_hot = clamp(1.0 - r_min / 0.14, 0.0, 1.0);
+          field_val = core_hot;
+          aux_val = clamp(core_hot * 0.85 + select(0.0, 0.4, npos3.y < 0.39), 0.0, 1.0);
         }
 
         p.pos_mass = vec4<f32>(npos3, p.pos_mass.w);
@@ -713,6 +771,10 @@
       if (this.mode === "gpu_mpm_p2g_1m") return 7;
       if (this.mode === "gpu_glass_shatter") return 8;
       if (this.mode === "gpu_raymarch_vol") return 9;
+      if (this.mode === "gpu_lbm_d3q19_aero") return 10;
+      if (this.mode === "gpu_fdtd_maxwell_3d") return 11;
+      if (this.mode === "gpu_phase_field_3d") return 12;
+      if (this.mode === "gpu_tokamak_mhd_4m") return 13;
       return 0;
     }
 
@@ -967,6 +1029,31 @@
           pInit[base + 7] = 1.0 - w;
           pInit[base + 19] = dx * dx * dx * 0.2;
         }
+      } else if (modeIdx === 10 || modeIdx === 11 || modeIdx === 12 || modeIdx === 13) {
+        // WebGPU 5.0 Kernels (10: D3Q19 LBM Aero, 11: 3D Yee FDTD EM, 12: 3D Phase-Field Y-Crack, 13: Tokamak MHD Torus)
+        for (let i = 0; i < this.numParticles; i++) {
+          const base = i * pStrideFloats;
+          const u = ((i * 2654435761) >>> 0) / 4294967296.0;
+          const v = (((i + 37) * 2246822519) >>> 0) / 4294967296.0;
+          const w = (((i + 113) * 3266489917) >>> 0) / 4294967296.0;
+          if (modeIdx === 13) {
+            const phi = 6.2831853 * u;
+            const pol = 6.2831853 * v;
+            const rMin = 0.13 * Math.sqrt(w);
+            const rMaj = 0.28 + rMin * Math.cos(pol);
+            pInit[base + 0] = 0.50 + rMaj * Math.cos(phi);
+            pInit[base + 1] = 0.50 + rMin * Math.sin(pol);
+            pInit[base + 2] = 0.50 + rMaj * Math.sin(phi);
+            pInit[base + 7] = 1.0 - rMin / 0.13;
+          } else {
+            pInit[base + 0] = 0.08 + 0.84 * u;
+            pInit[base + 1] = 0.14 + 0.72 * v;
+            pInit[base + 2] = (modeIdx === 12) ? (0.42 + 0.16 * w) : (0.14 + 0.72 * w);
+            pInit[base + 7] = 0.15;
+          }
+          pInit[base + 3] = 0.4 + 0.6 * u;
+          pInit[base + 19] = dx * dx * dx * 0.2;
+        }
       } else {
         // Default Mode 0: Stabilized 3D MLS-MPM armor/block impactor
         const half = Math.floor(this.numParticles * 0.78);
@@ -1042,6 +1129,7 @@
         "mpm_impact", "water_iso", "blast_vol", "cohesive_gpu",
         "lbm_wind_tunnel", "gpu_fem_pcg", "gpu_fdtd_em",
         "gpu_mpm_p2g_1m", "gpu_glass_shatter", "gpu_raymarch_vol",
+        "gpu_lbm_d3q19_aero", "gpu_fdtd_maxwell_3d", "gpu_phase_field_3d", "gpu_tokamak_mhd_4m",
       ];
       if (!valid.includes(mode)) return;
       this.mode = mode;
@@ -1049,7 +1137,7 @@
     }
 
     async setParticleCount(count, canvasEl = null) {
-      const clamped = Math.max(4096, Math.min(1048576, count));
+      const clamped = Math.max(4096, Math.min(4194304, count));
       if (clamped === this.numParticles && this.available) return true;
       const ok = await this.init(clamped);
       if (ok && canvasEl) this.initLiveCanvas(canvasEl);
@@ -1065,12 +1153,12 @@
         throughputMps: this.throughputMps,
         renderMode: this.mode === "water_iso"
           ? "2-Pass GPU Screen-Space Fluid Surface"
-          : (this.numParticles >= 524288 ? "WebGPU 4.0 Mega-Scale 1M Storage-Buffer Pass" : "Direct GPU Storage-Buffer Instanced Pass"),
+          : (this.numParticles >= 524288 ? "WebGPU 5.0 Mega-Scale 1M-4M Storage-Buffer Pass" : "Direct GPU Storage-Buffer Instanced Pass"),
       };
     }
 
     async init(particleCount = 65536) {
-      this.numParticles = Math.max(4096, Math.min(1048576, particleCount));
+      this.numParticles = Math.max(4096, Math.min(4194304, particleCount));
       if (typeof navigator === "undefined" || !navigator.gpu) {
         this.available = false;
         return false;
@@ -1079,7 +1167,21 @@
         const adapter = await navigator.gpu.requestAdapter();
         if (!adapter) return false;
         if (!this.device) {
-          this.device = await adapter.requestDevice();
+          try {
+            const wantBind = Math.min(
+              (adapter.limits && adapter.limits.maxStorageBufferBindingSize) || 134217728,
+              4194304 * 80
+            );
+            const wantBuf = Math.min(
+              (adapter.limits && adapter.limits.maxBufferSize) || 268435456,
+              4194304 * 80
+            );
+            this.device = await adapter.requestDevice({
+              requiredLimits: { maxStorageBufferBindingSize: wantBind, maxBufferSize: wantBuf },
+            });
+          } catch (_limErr) {
+            this.device = await adapter.requestDevice();
+          }
           this.device.addEventListener("uncapturederror", (ev) => {
             if (typeof console !== "undefined" && console.error) {
               console.error("WebGPU uncaptured error:", ev.error && ev.error.message ? ev.error.message : ev.error);
@@ -1091,7 +1193,7 @@
           : 134217728;
         const maxByGpu = Math.floor(maxBind / 80);
         if (this.numParticles > maxByGpu) {
-          this.numParticles = Math.max(65536, Math.min(1048576, maxByGpu));
+          this.numParticles = Math.max(65536, Math.min(4194304, maxByGpu));
         }
         this.adapterName = (adapter.info && (adapter.info.description || adapter.info.architecture))
           ? `WebGPU (${adapter.info.description || adapter.info.architecture})`
