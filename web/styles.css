@@ -32,8 +32,8 @@ html, body {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
   background: var(--panel);
   border-bottom: 1px solid var(--border);
 }
@@ -111,22 +111,24 @@ button:hover, select:hover {
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  padding: 0.6rem 1rem;
+  gap: 0.35rem;
+  padding: 0.45rem 1rem;
   border-bottom: 1px solid var(--border);
   background: #11161d;
 }
 
 .tab {
-  font-size: 0.85rem;
-  flex: 1 1 10.5rem;
+  font-size: 0.78rem;
+  padding: 0.28rem 0.5rem;
+  min-height: 1.85rem;
+  flex: 1 1 8.5rem;
 }
 
 .workspace {
   display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(17rem, 1fr);
-  gap: 1rem;
-  padding: 1rem;
+  gap: 0.75rem;
+  padding: 0.65rem 1rem;
   max-width: 1440px;
   margin: 0 auto;
 }
@@ -151,21 +153,21 @@ button:hover, select:hover {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.6rem;
+  gap: 0.45rem;
+  margin-bottom: 0.35rem;
 }
 
 .render-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.45rem 0.6rem;
-  margin-bottom: 0.6rem;
+  gap: 0.4rem;
+  padding: 0.3rem 0.5rem;
+  margin-bottom: 0.35rem;
   background: #0f151e;
   border: 1px solid var(--border);
   border-radius: 0.45rem;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
 }
 
 .render-bar select {

@@ -1893,15 +1893,24 @@ void syncImplicitFem3DPEScene(
   const auto& elems = sim.elements();
   const std::size_t count = std::min(pe_scene.hex_meshes.size(), elems.size());
 
+  const double maxVisDisp = 0.28 * std::max(0.05, sim.config().domain_lx_m);
+  double maxRawDisp = 0.0;
+  for (const auto& nd : nodes) {
+    maxRawDisp = std::max(maxRawDisp, std::sqrt(nd.ux * nd.ux + nd.uy * nd.uy + nd.uz * nd.uz));
+  }
+  const double effExag = (maxRawDisp * disp_exag > maxVisDisp && maxRawDisp > 1e-12)
+      ? (maxVisDisp / maxRawDisp)
+      : disp_exag;
+
   for (std::size_t i = 0; i < count; ++i) {
     const auto& el = elems[i];
     auto& mesh = pe_scene.hex_meshes[i];
     double cx = 0.0, cy = 0.0, cz = 0.0;
     for (int a = 0; a < 8; ++a) {
       const auto& nd = nodes[static_cast<std::size_t>(el.nodes[static_cast<std::size_t>(a)])];
-      cx += nd.x0 + nd.ux * disp_exag;
-      cy += nd.y0 + nd.uy * disp_exag;
-      cz += nd.z0 + nd.uz * disp_exag;
+      cx += nd.x0 + nd.ux * effExag;
+      cy += nd.y0 + nd.uy * effExag;
+      cz += nd.z0 + nd.uz * effExag;
     }
     mesh->position.set(0.125 * cx, 0.125 * cy, 0.125 * cz);
 
@@ -2748,7 +2757,7 @@ Blast3DCombustionPeScene buildBlast3DCombustionPEScene(const Blast3DCombustionSo
   fs::MaterialParams smp{};
   smp.vertexColors = true;
   smp.transparent = true;
-  smp.opacity = 0.78;
+  smp.opacity = 0.68;
   smp.side = fs::Side::Double;
   smp.emissive = fs::Color(0xff6b2bu);
   smp.emissiveIntensity = 0.55;
@@ -2786,7 +2795,7 @@ Blast3DCombustionPeScene buildBlast3DCombustionPEScene(const Blast3DCombustionSo
   out.scene->add(out.panel_group);
 
   out.camera = fs::perspectiveCamera(44.0, 16.0 / 9.0, 0.1, 200.0);
-  out.camera->position.set(cx + 8.5, cy + 7.5, cz + 15.5);
+  out.camera->position.set(cx + 12.5, cy + 10.5, cz + 23.0);
   out.camera->lookAt(cx, cy, cz);
   out.camera->updateProjectionMatrix();
   out.camera->updateMatrixWorld(true);
@@ -2828,7 +2837,7 @@ void syncBlast3DCombustionPEScene(Blast3DCombustionPeScene& pe_scene, const Blas
         field, rgb, nx, ny, nz,
         {0.0, 0.0, 0.0},
         {cfg.domain_lx_m, cfg.domain_ly_m, cfg.domain_lz_m},
-        0.22f);
+        0.36f);
     MarchingIsosurface3D::updatePeBufferGeometry(*pe_scene.shock_isosurface_mesh->geometry, iso);
   }
 

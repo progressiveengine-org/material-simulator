@@ -886,7 +886,7 @@ struct Pe3DViewportApp {
           tx = 0.5 * blast3d_sim->config().domain_lx_m;
           ty = 0.35 * blast3d_sim->config().domain_ly_m;
           tz = 0.5 * blast3d_sim->config().domain_lz_m;
-          dist = 18.5;
+          dist = 28.0;
         }
         break;
     }
