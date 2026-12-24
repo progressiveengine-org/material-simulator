@@ -100,32 +100,37 @@ FormingStudioSummary FormingForgingStudioSolver::step(double dt_s) {
       break;
     }
     case FormingSpecimenPreset::BearingCrush: {
-      // AISI 52100 bearing steel (62 HRC): massive elastic build-up then explosive brittle fracture at ~22% crush!
+      // AISI 52100 bearing steel (62 HRC, ~42 mm contact area = 0.0014 m^2): ~300t explosive brittle shatter at ~21% crush!
+      area_m2 = 0.0014;
       stress_mpa = 2100.0 * std::min(1.0, eps / 0.20);
       explode = (eps >= 0.21);
       break;
     }
     case FormingSpecimenPreset::TemperedGlassExplode: {
-      // Tempered glass compressive surface pre-stress (~100 MPa) -> explosive total dicing at ~9% strain!
+      // Tempered glass block/edge-loaded specimen (area = 0.0018 m^2): ~143t total dicing explosion at ~9% strain!
+      area_m2 = 0.0018;
       stress_mpa = 780.0 * std::min(1.0, eps / 0.085);
       explode = (eps >= 0.09);
       break;
     }
     case FormingSpecimenPreset::PaperStackShear: {
-      // Layered cellulose paper stack: exponential compaction then sudden 45 deg diagonal shear slip & fold
+      // Layered cellulose paper stack (140x140 mm = 0.020 m^2): exponential compaction -> ~271t 45 deg diagonal shear slip!
+      area_m2 = 0.020;
       stress_mpa = 18.0 * (std::exp(3.8 * eps) - 1.0);
       explode = (eps >= 0.56);
       break;
     }
     case FormingSpecimenPreset::HotForgingFlash: {
-      // 1050 C AISI 4340 hot forging flow stress (~95 MPa) with slab-method friction hill & flash extrusion
+      // 1050 C AISI 4340 hot forging flow stress (~95 MPa, 120x120 mm billet) with slab-method friction hill & flash extrusion
+      area_m2 = 0.014;
       const double mu_die = 0.28;
       const double h_cur = std::max(0.03, platen_y_);
       stress_mpa = 95.0 * (1.0 + 0.5 * mu_die * (0.16 / h_cur)) * (1.0 + 0.25 * eps);
       break;
     }
     case FormingSpecimenPreset::AluminumExtrusionDie: {
-      // Direct extrusion ram pressure: p = Y * (0.8 + 1.5 * ln(R)) + container friction
+      // Direct extrusion ram pressure (100 mm billet = 0.00785 m^2): p = Y * (0.8 + 1.5 * ln(R)) + container friction
+      area_m2 = 0.00785;
       const double R = clampVal(cfg_.speed_or_ratio, 4.0, 45.0);
       const double flow_y = 68.0;  // Hot Al 6061 at 460 C [MPa]
       stress_mpa = flow_y * (0.8 + 1.5 * std::log(R)) * (1.15 - 0.15 * eps);
