@@ -50,6 +50,7 @@
 #include "physics/phase_field_3d_xfem_solver.h"
 #include "physics/metal_tube_shell_3d_solver.h"
 #include "physics/drivesim_roadside_impact_3d_solver.h"
+#include "physics/drivesim_transit_stop_3d_solver.h"
 #include "physics/plasma_chemistry_solver.h"
 #include "physics/powertrain_cutaway_3d_solver.h"
 #include "physics/press_multilayer_v3_solver.h"
@@ -2207,6 +2208,119 @@ VvSuiteSummary runExperimentalVvSuite() {
     const bool ok = (r_sh.shattered_glass_shards >= 12 && r_tl.torsional_twist_deg > 10.0);
     pushVv("VV-165", "DriveSim Bus Shelter Voronoi Glass Shower & Ampel Cantilever Twist", "DriveSim stopmodels.cpp + pedlights.cpp",
            "Glass+Twist", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-166 .. VV-175: DriveSim Procedural Bus/Tram Transit Stop Full-Assembly Destruction (V&V 7.0 -> 175 Total!)
+  // VV-166: 70x70x3mm SHS Shelter Column Full Plastic Bending Moment M_p (stopmodels.cpp p=0.035m)
+  {
+    const auto t0 = Clock::now();
+    const double sim_mp = DriveSimTransitStop3DSolver::analyticalShsPlasticMomentKnm(250.0, 70.0, 3.0);
+    const double ref_mp = 250.0e6 * ((0.070 * 0.070 * 0.070 - 0.064 * 0.064 * 0.064) / 4.0) * 1e-3;
+    pushVv("VV-166", "DriveSim Shelter 70x70x3mm SHS Column Plastic Moment M_p", "EN 1993-1-1 / stopmodels.cpp",
+           "Moment M_p", sim_mp, ref_mp, "kN*m", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-167: 5-Column Portal Frame Sway Double-Hinge Collapse Force H_u (H=2.40m)
+  {
+    const auto t0 = Clock::now();
+    const double mp = DriveSimTransitStop3DSolver::analyticalShsPlasticMomentKnm(250.0, 70.0, 3.0);
+    const double sim_hu = DriveSimTransitStop3DSolver::analyticalPortalFrameCollapseForceKn(5, mp, 2.40);
+    const double ref_hu = 5.0 * 2.0 * mp / 2.40;
+    pushVv("VV-167", "DriveSim 5-Column Portal Shelter Sway Double-Hinge Collapse Force", "Neal Plastic Methods of Structural Analysis",
+           "Sway H_u", sim_hu, ref_hu, "kN", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-168: Granite Tram Platform Kerb (0.24m) Climb Energy for 1500 kg Car
+  {
+    const auto t0 = Clock::now();
+    const double sim_ek = DriveSimTransitStop3DSolver::analyticalKerbClimbEnergyKj(1500.0, 0.24);
+    const double ref_ek = 1.45 * 1500.0 * 9.81 * 0.24 * 1e-3;
+    pushVv("VV-168", "DriveSim 24 cm Tram Platform Kerb Climb Energy (1.5t Car)", "Work-Energy / DriveSim transit.cpp",
+           "Kerb E_k", sim_ek, ref_ek, "kJ", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-169: EN 12150 ESG Tempered Glass In-Plane Frame Racking Drift Limit
+  {
+    const auto t0 = Clock::now();
+    const double sim_dr = DriveSimTransitStop3DSolver::analyticalEsgGlassRackingThresholdMm(2.20, 8.0);
+    const double ref_dr = 8.0 + 0.0015 * 2200.0;
+    pushVv("VV-169", "EN 12150 ESG Tempered Shelter Glass Glazing Racking Drift Limit", "EN 12150 / FEMA 450 Drift Fragility",
+           "Drift d_cr", sim_dr, ref_dr, "mm", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-170: Procedural stopmodels.cpp 5th Center Rear Column Trigger (width > 3.0 m)
+  {
+    const auto t0 = Clock::now();
+    DriveSimTransitStopConfig c26{}; c26.variant = TransitStopVariant::CompactBusShelter26m; c26.shelter_width_m = 2.6;
+    DriveSimTransitStopConfig c38{}; c38.variant = TransitStopVariant::StandardBusShelter38m; c38.shelter_width_m = 3.8;
+    DriveSimTransitStop3DSolver s26(c26), s38(c38);
+    int sh26 = 0, sh38 = 0;
+    for (const auto& c : s26.columns()) if (!c.is_round_pole) ++sh26;
+    for (const auto& c : s38.columns()) if (!c.is_round_pole) ++sh38;
+    const bool ok = (sh26 == 4 && sh38 == 5);
+    pushVv("VV-170", "DriveSim Procedural Shelter 5th Rear Column Rule (width > 3.0 m)", "DriveSim stopmodels.cpp:939",
+           "4 vs 5 cols", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-171: Low-Speed (9 km/h) 1.5t Car Deflected by 24 cm Tram Platform Kerb
+  {
+    const auto t0 = Clock::now();
+    DriveSimTransitStopConfig c{}; c.variant = TransitStopVariant::TramHubShelter46m; c.impact_speed_kmh = 9.0; c.angle_mode = StopImpactAngleMode::HeadOnFrontBay;
+    DriveSimTransitStop3DSolver sol(c);
+    DriveSimTransitStopSummary s{};
+    for (int k = 0; k < 55; ++k) s = sol.step(0.025);
+    const bool ok = (!s.kerb_climbed && !s.roof_collapsed && s.buckled_columns == 0);
+    pushVv("VV-171", "Low-Speed 9 km/h 1.5t Car Stopped by 24 cm Tram Platform Kerb", "DriveSim transit.cpp / Kerb Mechanics",
+           "Kerb Hold", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-172: Moderate-Speed (35 km/h) 1.5t Car Racks Frame & Shatters ESG Wall Glass into Voronoi Shards
+  {
+    const auto t0 = Clock::now();
+    DriveSimTransitStopConfig c{}; c.variant = TransitStopVariant::StandardBusShelter38m; c.impact_speed_kmh = 35.0; c.angle_mode = StopImpactAngleMode::ObliqueCorner35Deg;
+    DriveSimTransitStop3DSolver sol(c);
+    DriveSimTransitStopSummary s{};
+    for (int k = 0; k < 55; ++k) s = sol.step(0.025);
+    const bool ok = (s.kerb_climbed && s.shattered_glass_panes >= 2 && s.flying_glass_shards >= 18);
+    pushVv("VV-172", "35 km/h 1.5t Car Frame Racking ESG Tempered Glass Voronoi Cascade", "EN 12150 Tempered Safety Glass",
+           "ESG Cascade", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-173: 60 km/h 1.5t Car Collapses 3.8m Procedural Shelter Roof & Snaps Wooden Bench Slats
+  {
+    const auto t0 = Clock::now();
+    DriveSimTransitStopConfig c{}; c.variant = TransitStopVariant::StandardBusShelter38m; c.impact_speed_kmh = 60.0; c.angle_mode = StopImpactAngleMode::HeadOnFrontBay;
+    DriveSimTransitStop3DSolver sol(c);
+    DriveSimTransitStopSummary s{};
+    for (int k = 0; k < 55; ++k) s = sol.step(0.025);
+    const bool ok = (s.roof_collapsed && s.roof_drop_m > 0.50 && s.broken_bench_slats >= 3);
+    pushVv("VV-173", "60 km/h 1.5t Car Full Procedural Shelter Roof Collapse & Bench Snap", "DriveSim stopmodels.cpp Full Assembly",
+           "Roof+Bench", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-174: Broadside Kerb-Swipe (65 km/h) Shears Both Zeichen 224 & DFI LED Board Poles
+  {
+    const auto t0 = Clock::now();
+    DriveSimTransitStopConfig c{}; c.variant = TransitStopVariant::StandardBusShelter38m; c.impact_speed_kmh = 65.0; c.angle_mode = StopImpactAngleMode::BroadsideEndSwipe;
+    DriveSimTransitStop3DSolver sol(c);
+    DriveSimTransitStopSummary s{};
+    for (int k = 0; k < 65; ++k) s = sol.step(0.025);
+    const bool ok = (s.sign_224_knocked && s.dfi_board_knocked && s.buckled_columns >= 3);
+    pushVv("VV-174", "Broadside Kerb-Swipe Knocks Down Zeichen 224 & DFI LED Board", "DriveSim stopmodels.cpp + transit.cpp",
+           "Z224+DFI", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-175: 14t Citaro City Bus Achieves Lower Delta-v Through Shelter Than 1.5t Passat at 45 km/h
+  {
+    const auto t0 = Clock::now();
+    DriveSimTransitStopConfig c_car{}; c_car.vehicle = StopVehiclePreset::Passat3bg1500kg; c_car.impact_speed_kmh = 45.0; c_car.angle_mode = StopImpactAngleMode::HeadOnFrontBay;
+    DriveSimTransitStopConfig c_bus = c_car; c_bus.vehicle = StopVehiclePreset::CitaroBus14000kg;
+    DriveSimTransitStop3DSolver s_car(c_car), s_bus(c_bus);
+    DriveSimTransitStopSummary r_car{}, r_bus{};
+    for (int k = 0; k < 55; ++k) { r_car = s_car.step(0.025); r_bus = s_bus.step(0.025); }
+    const bool ok = (r_bus.roof_collapsed && r_bus.delta_v_kmh < r_car.delta_v_kmh * 0.40);
+    pushVv("VV-175", "14t Citaro Bus vs 1.5t Passat Momentum Parity Through Stop Shelter", "Conservation of Momentum / EN 1317",
+           "Bus dV < Car", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
            std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
   }
 

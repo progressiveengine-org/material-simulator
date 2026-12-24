@@ -60,6 +60,7 @@
 #include "physics/devices_xray_crt3_solver.h"
 #include "physics/drivesim_map_editor_bridge.h"
 #include "physics/drivesim_roadside_impact_3d_solver.h"
+#include "physics/drivesim_transit_stop_3d_solver.h"
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/electromagnetics_fdtd_solver.h"
 #include "physics/em_devices_battery_bga_solver.h"
@@ -1963,5 +1964,22 @@ MS_WASM_EXPORT double ms_roadside9_eval(const char* prop, const char* foundation
   return s.base_kink_deg + s.torsional_twist_deg + s.bumper_dent_mm;
 }
 MS_WASM_EXPORT const char* ms_roadside9_json() { return g_last_v5_buf.c_str(); }
+
+// --- DriveSim Procedural Transit Stop Destruction WASM Bridges (+2 -> 146 total!) ---
+MS_WASM_EXPORT double ms_stop9_eval(const char* variant, const char* angle_mode, const char* vehicle,
+                                    const char* anchor, double speed_kmh, double width_m, int esg_walls) {
+  ms::DriveSimTransitStopConfig c{};
+  c.variant = variant ? ms::parseTransitStopVariant(variant) : ms::TransitStopVariant::StandardBusShelter38m;
+  c.angle_mode = angle_mode ? ms::parseStopImpactAngleMode(angle_mode) : ms::StopImpactAngleMode::ObliqueCorner35Deg;
+  c.vehicle = vehicle ? ms::parseStopVehiclePreset(vehicle) : ms::StopVehiclePreset::Passat3bg1500kg;
+  c.anchor = anchor ? ms::parseStopAnchorMount(anchor) : ms::StopAnchorMount::Baseplate4xM12Bolts;
+  c.impact_speed_kmh = speed_kmh; c.shelter_width_m = width_m; c.tempered_esg_walls = (esg_walls != 0);
+  ms::DriveSimTransitStop3DSolver sol(c);
+  ms::DriveSimTransitStopSummary s{};
+  for (int k = 0; k < 55; ++k) s = sol.step(0.025);
+  g_last_v5_buf = sol.statusJson();
+  return static_cast<double>(s.flying_glass_shards) + s.max_column_kink_deg + s.roof_drop_m * 100.0;
+}
+MS_WASM_EXPORT const char* ms_stop9_json() { return g_last_v5_buf.c_str(); }
 
 }  // extern "C"

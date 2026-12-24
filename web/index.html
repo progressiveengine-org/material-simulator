@@ -4,10 +4,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Material Simulator 8.5 — Progressive Engine Multiphysics Lab</title>
+  <title>Material Simulator 8.6 — Progressive Engine Multiphysics Lab</title>
   <meta name="theme-color" content="#1f6feb" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=26" />
+  <link rel="stylesheet" href="styles.css?v=27" />
 </head>
 <body>
   <header class="topbar">
@@ -33,13 +33,13 @@
 
   <div class="lab-nav-bar">
     <div id="cat-pills" class="pill-group" role="group" aria-label="Lab category filter">
-      <button type="button" class="pill active" data-cat-filter="all" data-i18n="cat.all">All 43 Labs</button>
+      <button type="button" class="pill active" data-cat-filter="all" data-i18n="cat.all">All 44 Labs</button>
       <button type="button" class="pill" data-cat-filter="structures" data-i18n="cat.structures">Structures &amp; Civil</button>
       <button type="button" class="pill" data-cat-filter="ballistics" data-i18n="cat.ballistics">Ballistics &amp; Fracture</button>
       <button type="button" class="pill" data-cat-filter="automotive" data-i18n="cat.automotive">Auto, CNC &amp; CAD</button>
       <button type="button" class="pill" data-cat-filter="quantum" data-i18n="cat.quantum">EM, Plasma &amp; Quantum</button>
     </div>
-    <input id="inp-lab-search" type="search" placeholder="Search 43 physics labs (Metal Tube Brazier/Twist/Tear, DriveSim Yield Sign/Ampel/Lamp, Sparse 3D FEM/GLB, 2-Way Destruction, 165 V&amp;V...)" aria-label="Search physics labs" />
+    <input id="inp-lab-search" type="search" placeholder="Search 44 physics labs (DriveSim Bus/Tram Stop Collapse, Metal Tube Brazier/Twist/Tear, Yield Sign/Ampel, Sparse 3D FEM/GLB, 175 V&amp;V...)" aria-label="Search physics labs" />
   </div>
   <div id="showcase-quickbar" class="showcase-quickbar" aria-label="One-click interactive demo presets">
     <button type="button" class="quick-pill" data-quick="bridge_pier" data-i18n="ui.quick_bridge_pier">Demolish Bridge Pier</button>
@@ -54,6 +54,7 @@
     <button type="button" class="quick-pill" data-quick="tdse_quantum8" data-i18n="ui.quick_tdse8">Quantum TDSE + Li-Ion</button>
     <button type="button" class="quick-pill" data-quick="tube_bend_twist9" data-i18n="ui.quick_tube9">Bend / Twist / Snap Metal Tube</button>
     <button type="button" class="quick-pill" data-quick="drivesim_sign_hit9" data-i18n="ui.quick_roadside9">Hit DriveSim Yield Sign / Ampel</button>
+    <button type="button" class="quick-pill" data-quick="drivesim_stop_hit9" data-i18n="ui.quick_stop9">Smash DriveSim Bus/Tram Stop</button>
   </div>
 
   <nav class="tabs" role="tablist">
@@ -100,6 +101,7 @@
     <button class="tab" data-tab="megastruct_aero_8" data-cat="structures" data-i18n="showcase.megastruct_aero_8">Megastructures (TMD/Dam/TBM) &amp; Sub/UNDEX/Rocket/Bird</button>
     <button class="tab" data-tab="quantum_tdse_fit_8" data-cat="quantum" data-i18n="showcase.quantum_tdse_fit_8">Quantum TDSE FFT, Stealth RCS / Li-Ion &amp; Lab CSV Fit</button>
     <button class="tab" data-tab="tube_roadside_9" data-cat="automotive" data-i18n="showcase.tube_roadside_9">Metal Tube Shell (Brazier/Twist/Tear) &amp; DriveSim Roadside Impact</button>
+    <button class="tab" data-tab="drivesim_stop_9" data-cat="structures" data-i18n="showcase.drivesim_stop_9">DriveSim Procedural Bus/Tram Stop Destruction (stopmodels.cpp)</button>
   </nav>
 
   <main class="workspace">
@@ -2019,6 +2021,57 @@ G01 X-110 Y20 Z-24</textarea>
         </label>
       </div>
 
+      <!-- Tab #44: DriveSim Procedural Bus/Tram Transit Stop Full-Assembly Destruction -->
+      <div id="panel-m44" class="control-group hidden">
+        <label class="field">
+          <span data-i18n="ui.m44_variant">DriveSim Procedural Stop Variant (stopmodels.cpp)</span>
+          <select id="inp-m44-variant">
+            <option value="standard_38m">Standard Bus Shelter 3.8m (5 SHS Posts + ESG + DFI + Z224)</option>
+            <option value="compact_26m">Compact Bus Shelter 2.6m (4 SHS Posts + ESG + Z224)</option>
+            <option value="tram_hub_46m">Tram Hub Shelter 4.6m (24cm Kerb + S355 + DFI + Vitrine)</option>
+            <option value="pole_bench_only">Simple Stop (Zeichen 224 D=76mm + Bench + Bin + DFI)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m44_angle">Approach Angle &amp; Collision Trajectory</span>
+          <select id="inp-m44-angle">
+            <option value="oblique_35">Oblique 35-deg Corner Skid (Kerb -&gt; Vitrine -&gt; Frame)</option>
+            <option value="head_on">Head-On Frontal Bay Impact (Straight Into Rear Glass)</option>
+            <option value="broadside_swipe">Broadside Kerb-Swipe (DFI -&gt; Shelter -&gt; Zeichen 224)</option>
+            <option value="roof_high">High-Bumper Roof Fascia Glancing Hit</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m44_veh">DriveSim Vehicle</span>
+          <select id="inp-m44-veh">
+            <option value="passat_1500">VW Passat 3BG Sedan (1500 kg)</option>
+            <option value="vw_t4_2400">VW T4 / SUV Van (2400 kg)</option>
+            <option value="citaro_bus_14t">MB Citaro City Bus (14 t)</option>
+            <option value="actros_18t">MB Actros Heavy Truck (18 t)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m44_anchor">Column Base Foundation</span>
+          <select id="inp-m44-anchor">
+            <option value="bolts_4m12">4xM12 Anchor Bolt Baseplates (Urban Standard)</option>
+            <option value="cast_in_concrete">Rigid Cast-In Concrete Footings</option>
+            <option value="corroded_salt">Salt-Corroded Bases (-50% Wall Thickness)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m44_speed">Impact Speed (km/h)</span>: <strong id="val-m44-speed">55</strong></span>
+          <input id="inp-m44-speed" type="range" min="8" max="140" step="2" value="55" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m44_width">Procedural Shelter Width (m) [&gt;3.0m adds 5th Post]</span>: <strong id="val-m44-width">3.8</strong></span>
+          <input id="inp-m44-width" type="range" min="2.2" max="4.6" step="0.2" value="3.8" />
+        </label>
+        <label class="field-inline">
+          <input id="inp-m44-esg" type="checkbox" checked />
+          <span data-i18n="ui.m44_esg">Tempered ESG Safety Glass Walls (Voronoi Dice Shatter)</span>
+        </label>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -2103,7 +2156,7 @@ G01 X-110 Y20 Z-24</textarea>
 
     <div class="tool-card">
       <div class="tool-header">
-        <h2><span data-i18n="ui.vv_card_title">Built-In Experimental Verification &amp; Validation (V&amp;V 6.5) Suite</span> <span id="vv-summary-badge" class="engine-badge">165 Published Benchmarks</span></h2>
+        <h2><span data-i18n="ui.vv_card_title">Built-In Experimental Verification &amp; Validation (V&amp;V 7.0) Suite</span> <span id="vv-summary-badge" class="engine-badge">175 Published Benchmarks</span></h2>
       </div>
       <div class="table-scroll">
         <table class="data-table">
@@ -2123,8 +2176,8 @@ G01 X-110 Y20 Z-24</textarea>
     </div>
   </section>
 
-  <script src="webgpu_mpm_compute.js?v=26"></script>
-  <script src="physics_audio.js?v=26"></script>
-  <script src="app.js?v=26"></script>
+  <script src="webgpu_mpm_compute.js?v=27"></script>
+  <script src="physics_audio.js?v=27"></script>
+  <script src="app.js?v=27"></script>
 </body>
 </html>

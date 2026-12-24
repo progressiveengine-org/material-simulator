@@ -187,8 +187,8 @@
   "ui.m17_zoom": "Nahtloser Multiskalen-Zoom (Makro -> Körner -> Atome)",
   "ui.m17_vv_run": "25 V&V 2.0-Benchmarks ausführen",
   "ui.m17_vv_md": "V&V-Bericht (.md) laden",
-  "ui.vv_card_title": "Integrierte experimentelle Verifikation (V&V 6.5)",
-  "cat.all": "Alle 43 Labore",
+  "ui.vv_card_title": "Integrierte experimentelle Verifikation (V&V 7.0)",
+  "cat.all": "Alle 44 Labore",
   "cat.structures": "Bauwesen & FEM",
   "cat.ballistics": "Ballistik & Bruch",
   "cat.automotive": "Auto, CNC & CAD",
@@ -423,5 +423,14 @@
   "ui.m43_p1": "Außendurchmesser D (mm) / Tempo (km/h)",
   "ui.m43_p2": "Wandstärke t (mm) / Stoßstangenhöhe (dm)",
   "ui.m43_p3": "Lastintensität / Torsionsanteil",
-  "ui.m43_p4": "Innendruck (MPa) / Aufprallversatz (cm)"
+  "ui.m43_p4": "Innendruck (MPa) / Aufprallversatz (cm)",
+  "ui.quick_stop9": "DriveSim Bushaltestelle Crash",
+  "showcase.drivesim_stop_9": "DriveSim Prozedurale Haltestellen-Zerstörung (stopmodels.cpp)",
+  "ui.m44_variant": "DriveSim Haltestellen-Typ (stopmodels.cpp)",
+  "ui.m44_angle": "Anfahrwinkel & Kollisionsbahn",
+  "ui.m44_veh": "DriveSim Fahrzeug",
+  "ui.m44_anchor": "Pfosten-Verankerung",
+  "ui.m44_speed": "Aufprallgeschwindigkeit (km/h)",
+  "ui.m44_width": "Wartehäuschen-Breite (m) [>3.0m = 5. Pfosten]",
+  "ui.m44_esg": "ESG-Sicherheitsglaswände (Voronoi-Splitter)"
 }

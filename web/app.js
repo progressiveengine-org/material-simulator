@@ -90,6 +90,7 @@
     megastruct_aero_8: 82,
     quantum_tdse_fit_8: 84,
     tube_roadside_9: 86,
+    drivesim_stop_9: 88,
   };
 
   let pe3dDebounceTimer = 0;
@@ -248,6 +249,9 @@
     }
     if (activeTab === "tube_roadside_9") {
       sc = (document.getElementById("inp-m43-mode").value === "roadside9") ? 87 : 86;
+    }
+    if (activeTab === "drivesim_stop_9") {
+      sc = 88;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -948,10 +952,20 @@
           pe3dMod.ccall("pe3d_set_tube9_params", null, ["string", "string", "string", "number", "number", "number", "number", "number"], [tMode, tSec, tAlloy, p1, p2, p3, Math.min(1.5, p3 * 0.75), p4]);
         }
       }
+      if (scope === "all" || scope === "drivesim_stop_9") {
+        const vr = document.getElementById("inp-m44-variant").value;
+        const an = document.getElementById("inp-m44-angle").value;
+        const vh = document.getElementById("inp-m44-veh").value;
+        const ac = document.getElementById("inp-m44-anchor").value;
+        const sp = parseFloat(document.getElementById("inp-m44-speed").value) || 55.0;
+        const wd = parseFloat(document.getElementById("inp-m44-width").value) || 3.8;
+        const eg = document.getElementById("inp-m44-esg").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_stop9_params", null, ["string", "string", "string", "string", "number", "number", "number"], [vr, an, vh, ac, sp, wd, eg]);
+      }
     };
 
     applyFast();
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavy();
@@ -4155,6 +4169,7 @@
       document.getElementById("panel-m41").classList.toggle("hidden", activeTab !== "megastruct_aero_8");
       document.getElementById("panel-m42").classList.toggle("hidden", activeTab !== "quantum_tdse_fit_8");
       document.getElementById("panel-m43").classList.toggle("hidden", activeTab !== "tube_roadside_9");
+      document.getElementById("panel-m44").classList.toggle("hidden", activeTab !== "drivesim_stop_9");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -7157,6 +7172,13 @@
         document.getElementById("inp-m43-p4").value = "16";
         document.getElementById("val-m43-p4").textContent = "16";
         clickTab("tube_roadside_9");
+      } else if (q === "drivesim_stop_hit9") {
+        document.getElementById("inp-m44-variant").value = "standard_38m";
+        document.getElementById("inp-m44-angle").value = "oblique_35";
+        document.getElementById("inp-m44-veh").value = "passat_1500";
+        document.getElementById("inp-m44-speed").value = "58";
+        document.getElementById("val-m44-speed").textContent = "58";
+        clickTab("drivesim_stop_9");
       }
     });
   });
@@ -7292,6 +7314,19 @@
     document.getElementById(id).addEventListener("input", () => {
       document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
       pushSlidersToPe3D("tube_roadside_9", false); forceTelemetryRefresh = true;
+    });
+  });
+
+  // Tab #44: DriveSim Procedural Transit Stop Full-Assembly Destruction Controls
+  ["inp-m44-variant", "inp-m44-angle", "inp-m44-veh", "inp-m44-anchor", "inp-m44-esg"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      syncPe3DScene(); pushSlidersToPe3D("drivesim_stop_9", true); forceTelemetryRefresh = true;
+    });
+  });
+  ["inp-m44-speed", "inp-m44-width"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("drivesim_stop_9", false); forceTelemetryRefresh = true;
     });
   });
 
@@ -7518,6 +7553,62 @@
     }
   }
 
+  function renderTab44DriveSimStop9() {
+    const vr = document.getElementById("inp-m44-variant").value;
+    const an = document.getElementById("inp-m44-angle").value;
+    const vh = document.getElementById("inp-m44-veh").value;
+    const ac = document.getElementById("inp-m44-anchor").value;
+    const sp = parseFloat(document.getElementById("inp-m44-speed").value) || 55.0;
+    const wd = parseFloat(document.getElementById("inp-m44-width").value) || 3.8;
+    const eg = document.getElementById("inp-m44-esg").checked ? 1 : 0;
+    let s = {};
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_stop9_status_json", "string", [], []) || "{}");
+      } else if (wasmMod) {
+        wasmMod.ccall("ms_stop9_eval", "number", ["string", "string", "string", "string", "number", "number", "number"], [vr, an, vh, ac, sp, wd, eg]);
+        s = JSON.parse(wasmMod.ccall("ms_stop9_json", "string", [], []) || "{}");
+      }
+    } catch (_e) {}
+
+    ctx.fillStyle = "#080d16";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText(`DriveSim Procedural Transit Stop (${Number(s.width_m || wd).toFixed(1)}m | Kerb ${Math.round((s.kerb_m || 0.16) * 100)} cm) — ${s.status || "READY"}`, 22, 32);
+
+    // 2D Side-Elevation Schematic: Kerb + Shelter Columns + Tilting/Pancaking Roof + Shards
+    const gY = H * 0.78;
+    const khPx = (s.kerb_m || 0.16) * 110;
+    ctx.fillStyle = "#1e293b"; ctx.fillRect(24, gY, W - 48, 22);
+    ctx.fillStyle = "#64748b"; ctx.fillRect(W * 0.42, gY - khPx, W * 0.52, khPx);
+    // Vehicle box
+    const carX = W * 0.28 + Math.min(W * 0.36, Math.max(0, ((Number(s.veh_z || -3.5) + 3.5) * 48)));
+    ctx.fillStyle = "#2563eb"; ctx.fillRect(carX - 75, gY - khPx - 46, 120, 44);
+    ctx.fillStyle = "#93c5fd"; ctx.fillRect(carX - 50, gY - khPx - 74, 62, 28);
+    // Roof canopy dropping & tilting
+    const dropPx = Math.min(115, Number(s.roof_drop_m || 0) * 65);
+    const tiltRad = (Number(s.roof_tilt_deg || 0) * Math.PI) / 180.0;
+    ctx.save();
+    ctx.translate(W * 0.65, gY - khPx - 145 + dropPx);
+    ctx.rotate(tiltRad * 0.6);
+    ctx.fillStyle = s.roof_collapsed ? "#ef4444" : "#94a3b8";
+    ctx.fillRect(-110, -8, 220, 14);
+    ctx.restore();
+    // Status footer bar
+    ctx.fillStyle = "#cbd5e1"; ctx.font = "13px system-ui, sans-serif";
+    ctx.fillText(`Columns Buckled: ${s.cols_buckled || 0}/${s.cols_total || 7} | ESG Glass Shards: ${s.shards || 0} | Roof Drop: ${Number(s.roof_drop_m || 0).toFixed(2)} m | ASI: ${Number(s.asi || 0).toFixed(2)}`, 24, H - 22);
+
+    const items = [
+      ["SHS Columns / Max Kink", `${s.cols_buckled || 0}/${s.cols_total || 7} buckled (${s.cols_sheared || 0} sheared) | ${Number(s.max_kink_deg || 0).toFixed(0)} deg`],
+      ["ESG Glass & Roof Canopy", `${s.panes_shattered || 0}/${s.panes_total || 4} panes (${s.shards || 0} shards) | Drop ${Number(s.roof_drop_m || 0).toFixed(2)} m (${Number(s.roof_tilt_deg || 0).toFixed(0)} deg)`],
+      ["Vehicle / Kerb / EN 1317", `dV ${Number(s.delta_v_kmh || 0).toFixed(1)} km/h | Peak ${Number(s.peak_g || 0).toFixed(1)} g | Kerb ${Number(s.kerb_g || 0).toFixed(1)} g | ASI ${Number(s.asi || 0).toFixed(2)}`],
+      ["Furniture / Z224 / DFI", `Bench ${s.bench_broken || 0} slats | Z224 ${s.sign224_down ? "DOWN" : "UP"} | DFI ${s.dfi_down ? "DOWN" : "UP"} | ${Number(s.energy_kj || 0).toFixed(1)} kJ`],
+    ];
+    updateTelemetry(items, (s.roof_collapsed || (s.shards || 0) >= 18) ? "danger" : ((s.cols_buckled || 0) > 0 ? "warn" : "safe"), s.status || "READY");
+  }
+
   function renderTab34CadPress7() {
     const mode = document.getElementById("inp-m34-mode").value;
     let s = {};
@@ -7712,6 +7803,7 @@
     else if (activeTab === "megastruct_aero_8") renderTab41MegaAero8();
     else if (activeTab === "quantum_tdse_fit_8") renderTab42QuantumFit8();
     else if (activeTab === "tube_roadside_9") renderTab43TubeRoadside9();
+    else if (activeTab === "drivesim_stop_9") renderTab44DriveSimStop9();
     else renderMillingEmMultiscale();
   }
 

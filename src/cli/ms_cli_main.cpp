@@ -69,6 +69,7 @@
 #include "physics/megastructures_geomech_3d_solver.h"
 #include "physics/metal_tube_shell_3d_solver.h"
 #include "physics/drivesim_roadside_impact_3d_solver.h"
+#include "physics/drivesim_transit_stop_3d_solver.h"
 #include "physics/mpm_3d_continuum_solver.h"
 #include "physics/naval_aerospace_extreme_3d_solver.h"
 #include "physics/phase_field_3d_xfem_solver.h"
@@ -1067,6 +1068,16 @@ int main(int argc, char** argv) {
     std::printf("[ms_cli] roadside9 OK | prop=%s dent=%.1f mm kink=%.1f deg twist=%.1f deg ASI=%.2f (%s)\n",
                 s.prop_name.c_str(), s.bumper_dent_mm, s.base_kink_deg, s.torsional_twist_deg,
                 s.en1317_asi, s.status.c_str());
+  } else if (opt.solver == "stop9") {
+    ms::DriveSimTransitStopConfig c{};
+    if (!opt.preset.empty()) c.variant = ms::parseTransitStopVariant(opt.preset);
+    c.impact_speed_kmh = (opt.load_or_param > 10.0 && opt.load_or_param <= 140.0) ? opt.load_or_param : 55.0;
+    ms::DriveSimTransitStop3DSolver sol(c);
+    ms::DriveSimTransitStopSummary s{};
+    for (int k = 0; k < 55; ++k) s = sol.step(0.025);
+    std::printf("[ms_cli] stop9 OK | w=%.1fm cols=%d/%d buckled shards=%d roof_drop=%.2fm ASI=%.2f (%s)\n",
+                s.shelter_width_m, s.buckled_columns, s.total_columns, s.flying_glass_shards,
+                s.roof_drop_m, s.en1317_asi, s.status.c_str());
   } else {
     std::fprintf(stderr, "[ms_cli] Unknown solver '%s'\n", opt.solver.c_str());
     return 1;

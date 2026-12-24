@@ -187,8 +187,8 @@
   "ui.m17_zoom": "Zoom Multiescala Continuo (Macro -> Granos -> Átomos)",
   "ui.m17_vv_run": "Ejecutar 25 Pruebas V&V 2.0",
   "ui.m17_vv_md": "Descargar Informe V&V (.md)",
-  "ui.vv_card_title": "Suite de Verificación Experimental (V&V 6.5)",
-  "cat.all": "Los 43 laboratorios",
+  "ui.vv_card_title": "Suite de Verificación Experimental (V&V 7.0)",
+  "cat.all": "Los 44 laboratorios",
   "cat.structures": "Estructuras y Civil",
   "cat.ballistics": "Balística y Fractura",
   "cat.automotive": "Auto, CNC y CAD",
@@ -423,5 +423,14 @@
   "ui.m43_p1": "Diámetro D (mm) / Velocidad (km/h)",
   "ui.m43_p2": "Espesor t (mm) / Altura Parachoques (dm)",
   "ui.m43_p3": "Intensidad de Carga / Torsión",
-  "ui.m43_p4": "Presión Interna (MPa) / Desfase (cm)"
+  "ui.m43_p4": "Presión Interna (MPa) / Desfase (cm)",
+  "ui.quick_stop9": "Impacto Parada Bus/Tranvía DriveSim",
+  "showcase.drivesim_stop_9": "Destrucción de Paradas Procedimentales DriveSim (stopmodels.cpp)",
+  "ui.m44_variant": "Variante de Parada DriveSim (stopmodels.cpp)",
+  "ui.m44_angle": "Ángulo y Trayectoria de Impacto",
+  "ui.m44_veh": "Vehículo DriveSim",
+  "ui.m44_anchor": "Anclaje de Columnas",
+  "ui.m44_speed": "Velocidad de Impacto (km/h)",
+  "ui.m44_width": "Ancho de Marquesina (m) [>3.0m añade 5º poste]",
+  "ui.m44_esg": "Paredes de Vidrio Templado ESG (Fragmentos Voronoi)"
 }

@@ -677,6 +677,11 @@ struct Pe3DViewportApp {
   double road9_speed = 65.0, road9_offset = 0.16, road9_bh = 0.54;
   std::unique_ptr<ms::DriveSimRoadsideImpact3DSolver> road9_sim; ms::DriveSimRoadsidePeScene road9_pe{}; std::string last_road9_json = "{}";
 
+  // Scene 88: Full Procedural DriveSim Transit Stop Destruction (89 Total PE 3D Scenes!)
+  std::string stop9_var = "standard_38m", stop9_ang = "oblique_35", stop9_veh = "passat_1500", stop9_anc = "bolts_4m12";
+  double stop9_speed = 52.0, stop9_width = 3.80; bool stop9_esg = true;
+  std::unique_ptr<ms::DriveSimTransitStop3DSolver> stop9_sim; ms::DriveSimTransitStopPeScene stop9_pe{}; std::string last_stop9_json = "{}";
+
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
       return {{"RHA 400mm", 0.40, 7850.0, 950.0e6, false, false, false, 0.0}};
@@ -1259,6 +1264,7 @@ struct Pe3DViewportApp {
     br3_sim.reset();
     tube9_sim.reset();
     road9_sim.reset();
+    stop9_sim.reset();
   }
 
   void rebuildTank3() {
@@ -1600,6 +1606,18 @@ struct Pe3DViewportApp {
     c.bumper_height_m = std::clamp(road9_bh, 0.40, 0.95);
     road9_sim = std::make_unique<ms::DriveSimRoadsideImpact3DSolver>(c);
     road9_pe = ms::buildDriveSimRoadsideImpactPEScene(*road9_sim);
+  }
+  void rebuildStop9() {
+    ms::DriveSimTransitStopConfig c{};
+    c.variant = ms::parseTransitStopVariant(stop9_var);
+    c.angle_mode = ms::parseStopImpactAngleMode(stop9_ang);
+    c.vehicle = ms::parseStopVehiclePreset(stop9_veh);
+    c.anchor = ms::parseStopAnchorMount(stop9_anc);
+    c.impact_speed_kmh = std::clamp(stop9_speed, 8.0, 140.0);
+    c.shelter_width_m = std::clamp(stop9_width, 2.2, 4.6);
+    c.tempered_esg_walls = stop9_esg;
+    stop9_sim = std::make_unique<ms::DriveSimTransitStop3DSolver>(c);
+    stop9_pe = ms::buildDriveSimTransitStopPEScene(*stop9_sim);
   }
 
   void rebuildMpmTaylor() {
@@ -2617,7 +2635,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 87:  // DriveSim Roadside Infrastructure Impact & Tube Destruction Range
-      default:
         if (!road9_sim) rebuildRoad9();
         if (road9_sim && road9_pe.scene) {
           if (!paused) {
@@ -2627,6 +2644,19 @@ struct Pe3DViewportApp {
           }
           sc = road9_pe.scene.get(); cam = road9_pe.camera.get();
           tx = 0.45; ty = 1.45; tz = 0.0; dist = 5.8;
+        }
+        break;
+      case 88:  // Full Procedural DriveSim Bus/Tram Transit Stop Destruction (stopmodels.cpp parity!)
+      default:
+        if (!stop9_sim) rebuildStop9();
+        if (stop9_sim && stop9_pe.scene) {
+          if (!paused) {
+            if (stop9_sim->summary().sim_time_s > 2.8) stop9_sim->reset();
+            (void)stop9_sim->step(dt);
+            ms::syncDriveSimTransitStopPEScene(stop9_pe, *stop9_sim);
+          }
+          sc = stop9_pe.scene.get(); cam = stop9_pe.camera.get();
+          tx = 0.0; ty = 1.25; tz = 0.15; dist = 7.4;
         }
         break;
     }
@@ -3286,7 +3316,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  g_app.active_scene = std::clamp(scene_index, 0, 87);
+  g_app.active_scene = std::clamp(scene_index, 0, 88);
 }
 
 PE3D_EXPORT void pe3d_set_quad_view(int enabled) {
@@ -5255,6 +5285,20 @@ PE3D_EXPORT const char* pe3d_roadside9_status_json() {
   if (!g_app.road9_sim) g_app.rebuildRoad9();
   g_app.last_road9_json = g_app.road9_sim ? g_app.road9_sim->statusJson() : "{}";
   return g_app.last_road9_json.c_str();
+}
+PE3D_EXPORT void pe3d_set_stop9_params(const char* variant, const char* angle_mode, const char* vehicle,
+                                       const char* anchor, double speed_kmh, double width_m, int esg_walls) {
+  if (variant && variant[0]) g_app.stop9_var = variant;
+  if (angle_mode && angle_mode[0]) g_app.stop9_ang = angle_mode;
+  if (vehicle && vehicle[0]) g_app.stop9_veh = vehicle;
+  if (anchor && anchor[0]) g_app.stop9_anc = anchor;
+  g_app.stop9_speed = speed_kmh; g_app.stop9_width = width_m; g_app.stop9_esg = (esg_walls != 0);
+  if (g_app.ready) g_app.rebuildStop9();
+}
+PE3D_EXPORT const char* pe3d_stop9_status_json() {
+  if (!g_app.stop9_sim) g_app.rebuildStop9();
+  g_app.last_stop9_json = g_app.stop9_sim ? g_app.stop9_sim->statusJson() : "{}";
+  return g_app.last_stop9_json.c_str();
 }
 
 }  // extern "C"

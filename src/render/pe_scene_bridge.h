@@ -41,6 +41,7 @@
 #include "physics/devices_xray_crt3_solver.h"
 #include "physics/drivesim_map_editor_bridge.h"
 #include "physics/drivesim_roadside_impact_3d_solver.h"
+#include "physics/drivesim_transit_stop_3d_solver.h"
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/em_devices_battery_bga_solver.h"
 #include "physics/em_laser_quantum_3d_solver.h"
@@ -938,6 +939,24 @@ struct DriveSimRoadsidePeScene {
 
 [[nodiscard]] DriveSimRoadsidePeScene buildDriveSimRoadsideImpactPEScene(const DriveSimRoadsideImpact3DSolver& sim);
 void syncDriveSimRoadsideImpactPEScene(DriveSimRoadsidePeScene& pe_scene, const DriveSimRoadsideImpact3DSolver& sim);
+
+// Scene 88: Full Procedural DriveSim Bus/Tram Transit Stop Destruction (89 Total Live PE 3D Scenes!)
+struct DriveSimTransitStopPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Mesh> platform_mesh;
+  std::shared_ptr<fs::Mesh> tactile_strip_mesh;
+  std::vector<std::shared_ptr<fs::Mesh>> column_shell_meshes;
+  std::shared_ptr<fs::Group> roof_group;
+  std::shared_ptr<fs::Mesh> roof_glass_mesh;
+  std::vector<std::shared_ptr<fs::Mesh>> glass_pane_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> debris_meshes;
+  std::shared_ptr<fs::Group> vehicle_group;
+  std::shared_ptr<fs::Points> spark_cloud;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransitStop3DSolver& sim);
+void syncDriveSimTransitStopPEScene(DriveSimTransitStopPeScene& pe_scene, const DriveSimTransitStop3DSolver& sim);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

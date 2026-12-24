@@ -187,8 +187,8 @@
   "ui.m17_zoom": "Seamless Multiscale Zoom (Macro -> Grains -> Atoms)",
   "ui.m17_vv_run": "Run 25-Benchmark V&V 2.0 Suite",
   "ui.m17_vv_md": "Download V&V Report (.md)",
-  "ui.vv_card_title": "Built-In Experimental Verification & Validation (V&V 6.5) Suite",
-  "cat.all": "All 43 Labs",
+  "ui.vv_card_title": "Built-In Experimental Verification & Validation (V&V 7.0) Suite",
+  "cat.all": "All 44 Labs",
   "cat.structures": "Structures & Civil",
   "cat.ballistics": "Ballistics & Fracture",
   "cat.automotive": "Auto, CNC & CAD",
@@ -423,5 +423,14 @@
   "ui.m43_p1": "Outer D (mm) / Impact Speed (km/h)",
   "ui.m43_p2": "Wall Thickness t (mm) / Bumper Height (dm)",
   "ui.m43_p3": "Load Intensity / Twist Mix",
-  "ui.m43_p4": "Internal Pressure (MPa) / Impact Offset (cm)"
+  "ui.m43_p4": "Internal Pressure (MPa) / Impact Offset (cm)",
+  "ui.quick_stop9": "Smash DriveSim Bus/Tram Stop",
+  "showcase.drivesim_stop_9": "DriveSim Procedural Bus/Tram Stop Destruction (stopmodels.cpp)",
+  "ui.m44_variant": "DriveSim Procedural Stop Variant (stopmodels.cpp)",
+  "ui.m44_angle": "Approach Angle & Collision Trajectory",
+  "ui.m44_veh": "DriveSim Vehicle",
+  "ui.m44_anchor": "Column Base Foundation",
+  "ui.m44_speed": "Impact Speed (km/h)",
+  "ui.m44_width": "Procedural Shelter Width (m) [>3.0m adds 5th Post]",
+  "ui.m44_esg": "Tempered ESG Safety Glass Walls (Voronoi Dice Shatter)"
 }

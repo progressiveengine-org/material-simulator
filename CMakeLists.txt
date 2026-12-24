@@ -71,6 +71,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/devices_xray_crt3_solver.cpp
   src/physics/drivesim_map_editor_bridge.cpp
   src/physics/drivesim_roadside_impact_3d_solver.cpp
+  src/physics/drivesim_transit_stop_3d_solver.cpp
   src/physics/electromagnetics_fdtd_solver.cpp
   src/physics/em_devices_battery_bga_solver.cpp
   src/physics/em_laser_quantum_3d_solver.cpp
@@ -254,7 +255,8 @@ if(MS_TESTS)
       ecosystem_downstream_integration_test
       mega_release_7_0_test
       mega_release_8_0_test
-      tube_and_roadside_destruction_test)
+      tube_and_roadside_destruction_test
+      drivesim_transit_stop_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

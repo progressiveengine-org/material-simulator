@@ -187,8 +187,8 @@
   "ui.m17_zoom": "无缝多尺度缩放 (宏观 -> 晶粒 -> 量子原子)",
   "ui.m17_vv_run": "运行 25 项实验 V&V 2.0 基准",
   "ui.m17_vv_md": "下载 V&V 报告 (.md)",
-  "ui.vv_card_title": "内置实验验证与确认套件 (V&V 6.5)",
-  "cat.all": "全部 43 个实验室",
+  "ui.vv_card_title": "内置实验验证与确认套件 (V&V 7.0)",
+  "cat.all": "全部 44 个实验室",
   "cat.structures": "建筑与有限元",
   "cat.ballistics": "弹道与断裂",
   "cat.automotive": "汽车、CNC 与 CAD",
@@ -423,5 +423,14 @@
   "ui.m43_p1": "外径 D (mm) / 撞击速度 (km/h)",
   "ui.m43_p2": "壁厚 t (mm) / 保险杠高度 (dm)",
   "ui.m43_p3": "载荷强度 / 扭转比例",
-  "ui.m43_p4": "内压 (MPa) / 偏心撞击 (cm)"
+  "ui.m43_p4": "内压 (MPa) / 偏心撞击 (cm)",
+  "ui.quick_stop9": "撞击 DriveSim 公交/电车站",
+  "showcase.drivesim_stop_9": "DriveSim 程序化公交/电车站破坏 (stopmodels.cpp)",
+  "ui.m44_variant": "DriveSim 车站类型 (stopmodels.cpp)",
+  "ui.m44_angle": "撞击角度与轨迹",
+  "ui.m44_veh": "DriveSim 车辆",
+  "ui.m44_anchor": "立柱地基锚固",
+  "ui.m44_speed": "撞击速度 (km/h)",
+  "ui.m44_width": "候车亭宽度 (m) [>3.0m 增加第5根立柱]",
+  "ui.m44_esg": "钢化 ESG 安全玻璃墙（Voronoi 碎裂）"
 }
