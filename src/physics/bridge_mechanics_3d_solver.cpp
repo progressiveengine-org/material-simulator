@@ -831,7 +831,7 @@ int BridgeMechanics3DSolver::addCustomReinforcement(int kind) {
 
 std::string BridgeMechanics3DSolver::exportBridgeJson() const {
   std::ostringstream os;
-  os << "{\"format\":\"msbridge.v1\",\"type\":" << static_cast<int>(cfg_.type)
+  os << "{\"schema\":\"msbridge-6.0\",\"format\":\"msbridge.v1\",\"type\":" << static_cast<int>(cfg_.type)
      << ",\"material\":" << static_cast<int>(cfg_.material)
      << ",\"span_m\":" << cfg_.span_m
      << ",\"nodes\":[";
@@ -851,7 +851,8 @@ std::string BridgeMechanics3DSolver::exportBridgeJson() const {
 }
 
 bool BridgeMechanics3DSolver::importBridgeJson(std::string_view json_text) {
-  if (json_text.find("msbridge.v1") == std::string_view::npos) return false;
+  if (json_text.find("msbridge.v1") == std::string_view::npos &&
+      json_text.find("msbridge-6.0") == std::string_view::npos) return false;
   auto extractInt = [&](std::string_view key, int fallback) {
     const auto pos = json_text.find(key);
     if (pos == std::string_view::npos) return fallback;

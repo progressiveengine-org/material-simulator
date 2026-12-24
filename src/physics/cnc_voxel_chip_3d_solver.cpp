@@ -181,13 +181,15 @@ CncVoxelChipSummary CncVoxelChip3DSolver::step(double dt_s) {
 }
 
 std::string CncVoxelChip3DSolver::statusJson() const {
-  char buf[340];
+  char buf[512];
   std::snprintf(
       buf, sizeof(buf),
-      "{\"fc\":%.0f,\"phi\":%.1f,\"tk\":%.0f,\"ra\":%.2f,\"vol\":%.1f,\"mrr\":%.1f,\"chp\":%d,\"spk\":%d,\"chat\":%d}",
+      "{\"cutting_force_n\":%.1f,\"shear_angle_deg\":%.1f,\"chip_temp_k\":%.1f,"
+      "\"roughness_ra_um\":%.2f,\"removed_vol_cm3\":%.2f,\"mrr_cm3_min\":%.1f,"
+      "\"active_chips\":%d,\"spark_count\":%d,\"chatter_marks\":%s}",
       summary_.cutting_force_n, summary_.shear_angle_deg, summary_.chip_temp_k,
       summary_.roughness_ra_um, summary_.removed_vol_cm3, summary_.mrr_cm3_min,
-      summary_.active_chips, summary_.spark_count, summary_.chatter_marks ? 1 : 0);
+      summary_.active_chips, summary_.spark_count, summary_.chatter_marks ? "true" : "false");
   return buf;
 }
 

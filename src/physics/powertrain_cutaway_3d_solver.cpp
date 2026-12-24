@@ -158,13 +158,15 @@ PowertrainCutawaySummary PowertrainCutaway3DSolver::step(double dt_s) {
 }
 
 std::string PowertrainCutaway3DSolver::statusJson() const {
-  char buf[380];
+  char buf[512];
   std::snprintf(
       buf, sizeof(buf),
-      "{\"hz\":%.0f,\"rt\":%.0f,\"oil\":%.2f,\"tc\":%.0f,\"sf\":%.2f,\"kw\":%.1f,\"shr\":%d,\"sz\":%d,\"st\":\"%s\"}",
+      "{\"hertz_contact_mpa\":%.1f,\"lewis_root_mpa\":%.1f,\"oil_film_um\":%.2f,"
+      "\"peak_temp_c\":%.1f,\"safety_factor\":%.2f,\"power_kw\":%.1f,"
+      "\"sheared_teeth\":%d,\"bearing_seized\":%s,\"status\":\"%s\"}",
       summary_.hertz_contact_mpa, summary_.lewis_root_mpa, summary_.oil_film_um,
       summary_.peak_temp_c, summary_.safety_factor, summary_.power_kw,
-      summary_.sheared_teeth, summary_.bearing_seized ? 1 : 0, summary_.status.c_str());
+      summary_.sheared_teeth, summary_.bearing_seized ? "true" : "false", summary_.status.c_str());
   return buf;
 }
 

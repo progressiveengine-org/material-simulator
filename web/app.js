@@ -6458,13 +6458,13 @@
     const items = [
       ["3D Structural Mesh", `${s.nodes ?? 0} nodes | ${s.mems ?? 0} members (${s.nt ?? 0} T / ${s.nc ?? 0} C)`],
       ["Max Tension / Compression", `+${Number(s.sigt ?? 0).toFixed(1)} MPa / -${Number(s.sigc ?? 0).toFixed(1)} MPa`],
-      ["Timoshenko M_max / Hinges", `${Number(s.mmax ?? 0).toFixed(0)} kNm | ${s.ph ?? 0} plastic hinges | ${s.deb ?? 0} 6-DOF debris`],
+      ["Timoshenko M_max / Hinges", `${Number(s.mom ?? 0).toFixed(0)} kNm | ${s.hng ?? 0} plastic hinges | ${s.deb ?? 0} 6-DOF debris`],
       ["Max Deck Sag / Safety Factor", `${Number(s.def ?? 0).toFixed(1)} mm | SF ${Number(s.sf ?? 2).toFixed(2)}`],
       ["Broken / Buckled / Scour", `${s.brk ?? 0} snapped | ${s.bkl ?? 0} buckled | scour ${Number(s.scr ?? 0).toFixed(2)} m`],
     ];
     let statusKind = "safe", statusMsg = s.mode || "INTACT";
     if (s.col) statusKind = "danger";
-    else if ((s.brk ?? 0) > 0 || (s.bkl ?? 0) > 0 || (s.ph ?? 0) > 0 || (s.sf ?? 2) < 1.3) statusKind = "warn";
+    else if ((s.brk ?? 0) > 0 || (s.bkl ?? 0) > 0 || (s.hng ?? 0) > 0 || (s.sf ?? 2) < 1.3) statusKind = "warn";
     updateTelemetry(items, statusKind, statusMsg);
   }
 
