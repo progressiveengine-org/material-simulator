@@ -33,13 +33,13 @@ int main() {
     cfg.era_enabled = false;
     ms::Ballistics3DTankSolver tank(cfg);
     ms::TankBallisticsSummary s{};
-    for (int k = 0; k < 20; ++k) s = tank.step(0.08);
+    for (int k = 0; k < 32; ++k) s = tank.step(0.08);
     assert(tank.segments().size() >= 10);
     assert(s.impact_vel_m_s > 1200.0);
     assert(s.rha_penetration_mm > 500.0);
     assert(s.wind_drift_cm > 1.0);
-    assert(s.spall_count >= 100);
     assert(s.armor_perforated);
+    assert(s.spall_count >= 100);
   }
 
   // 2. Forming & Forging Studio 2.0 (Honeycomb Plateau + Tempered Glass Shatter + HPDC 2.0)

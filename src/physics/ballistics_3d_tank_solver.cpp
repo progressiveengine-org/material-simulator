@@ -157,8 +157,8 @@ void Ballistics3DTankSolver::evaluateSixDofAndTerminal() {
     pen_mm = (rod_len_m * 1000.0) * 1.18 * std::sqrt(rho_p / 7850.0) * s_term * std::pow(cos_t, -0.22) * era_pen_factor;
   }
 
-  const bool ricochet = (!is_heat && total_obliq_deg > 76.0);
-  const bool shatter = (!is_heat && total_obliq_deg > 66.0 && !ricochet && v > 1400.0);
+  const bool ricochet = (!is_heat && total_obliq_deg > 78.0);
+  const bool shatter = (!is_heat && total_obliq_deg > 72.0 && !ricochet && v > 1400.0);
   if (shatter) pen_mm *= 0.80;
   if (ricochet) pen_mm = 0.0;
 

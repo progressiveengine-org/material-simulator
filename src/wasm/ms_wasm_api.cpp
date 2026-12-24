@@ -1332,7 +1332,7 @@ MS_WASM_EXPORT double ms_auto2_eval(const char* preset_id, double speed_trq, dou
   cfg.material_opt = mat_opt;
   ms::AutomotiveWorkshopV2Solver sol(cfg);
   ms::AutoWorkshopV2Summary s{};
-  for (int k = 0; k < 40; ++k) s = sol.step(0.08);
+  for (int k = 0; k < 90; ++k) s = sol.step(0.04);
   return (cfg.preset == ms::AutoWorkshopV2Preset::EuroNcapCrashRail) ? s.crush_distance_mm : s.peak_temp_c;
 }
 
@@ -1355,7 +1355,8 @@ MS_WASM_EXPORT double ms_soft_dem_eval(const char* mode_id, double moist_vel, do
   cfg.moisture_or_vel = moist_vel;
   cfg.tension_or_mu = tens_mu;
   ms::SoftPaperTextileDemSolver sol(cfg);
-  const auto s = sol.step(0.05);
+  ms::SoftMatterDemSummary s{};
+  for (int k = 0; k < 15; ++k) s = sol.step(0.04);
   if (cfg.mode == ms::SoftMatterDemMode::PaperOrigamiWetting) return s.wet_tensile_mpa;
   if (cfg.mode == ms::SoftMatterDemMode::GranularDem3D) return s.wall_pressure_kpa;
   return s.back_face_deflect_mm;
