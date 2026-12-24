@@ -9,12 +9,14 @@
 #include <memory>
 #include <string_view>
 
+#include "io/vtk_exporter.h"
 #include "materials/constitutive_models.h"
 #include "materials/material_spec.h"
 #include "physics/architecture_3d_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/ballistics_armor_solver.h"
 #include "physics/bending_crack_forecast.h"
+#include "physics/blast_3d_combustion_solver.h"
 #include "physics/blast_euler_fsi_solver.h"
 #include "physics/civil_asphalt_blast_solver.h"
 #include "physics/cnc_contour_3d_solver.h"
@@ -22,6 +24,7 @@
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/electromagnetics_fdtd_solver.h"
+#include "physics/fluid_3d_phase_solver.h"
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/manufacturing_fibers_solver.h"
@@ -33,7 +36,9 @@
 #include "physics/multiphysics_continuum_extensions.h"
 #include "physics/multiscale_cpfem_md_dft_solver.h"
 #include "physics/progressive_fracture_solver.h"
+#include "physics/scene_builder_physics.h"
 #include "physics/unified_multiphysics_kernel.h"
+#include "render/marching_cubes_3d.h"
 
 namespace {
 std::unique_ptr<ms::MlsMpmMetalCuttingSolver> g_mpm_cut;
@@ -57,6 +62,13 @@ ms::AtomisticMd3DSummary g_atom_md3d_sum{};
 std::unique_ptr<ms::FftCpfemPolycrystal3DSolver> g_cpfem3d;
 ms::FftCpfem3DSummary g_cpfem3d_sum{};
 ms::FidelityErrorReport g_mp_err_report{};
+std::unique_ptr<ms::Fluid3DPhaseSolver> g_water3d;
+ms::Fluid3DSummary g_water3d_sum{};
+std::unique_ptr<ms::Blast3DCombustionSolver> g_blast3d;
+ms::Blast3DSummary g_blast3d_sum{};
+std::unique_ptr<ms::SceneBuilderPhysics> g_builder;
+ms::BuilderStructuralSummary g_builder_sum{};
+std::string g_last_vtk_export;
 }  // namespace
 
 #ifdef __EMSCRIPTEN__
@@ -873,5 +885,66 @@ MS_WASM_EXPORT double ms_multiphysics_hp_temp_k() { return g_mp_err_report.preci
 MS_WASM_EXPORT double ms_multiphysics_rich_temp_k() { return g_mp_err_report.richardson_extrapolated_temp_k; }
 MS_WASM_EXPORT double ms_multiphysics_hp_mises_mpa() { return g_mp_err_report.precision_state.max_von_mises_mpa; }
 MS_WASM_EXPORT double ms_multiphysics_hp_damage() { return g_mp_err_report.precision_state.max_damage; }
+
+// --- 3D Water / Ice / Steam Hydrodynamics ---
+MS_WASM_EXPORT int ms_water3d_init(const char* preset_id, double base_temp_k) {
+  ms::Fluid3DConfig cfg;
+  cfg.preset = (preset_id != nullptr) ? ms::parseFluid3DPreset(preset_id) : ms::Fluid3DPreset::DamBreakPillar3D;
+  cfg.base_heater_temp_k = std::clamp(base_temp_k, 180.0, 650.0);
+  g_water3d = std::make_unique<ms::Fluid3DPhaseSolver>(cfg);
+  g_water3d_sum = g_water3d->lastSummary();
+  return g_water3d_sum.particle_count;
+}
+MS_WASM_EXPORT double ms_water3d_step(double dt_s) {
+  if (!g_water3d) return 0.0;
+  g_water3d_sum = g_water3d->step(dt_s);
+  return g_water3d_sum.peak_speed_m_s;
+}
+MS_WASM_EXPORT double ms_water3d_pier_force_n() { return g_water3d ? g_water3d_sum.obstacle_impact_force_n : 0.0; }
+MS_WASM_EXPORT int ms_water3d_ice_count() { return g_water3d ? g_water3d_sum.ice_count : 0; }
+MS_WASM_EXPORT int ms_water3d_steam_count() { return g_water3d ? g_water3d_sum.steam_count : 0; }
+MS_WASM_EXPORT double ms_water3d_mean_temp_k() { return g_water3d ? g_water3d_sum.mean_temp_k : 293.15; }
+
+// --- Full 3D MUSCL-HLLC Compressible Blast + Arrhenius Combustion ---
+MS_WASM_EXPORT int ms_blast3d_init(const char* preset_id, double tnt_kg, double wall_str) {
+  ms::Blast3DConfig cfg;
+  cfg.preset = (preset_id != nullptr) ? ms::parseBlast3DPreset(preset_id) : ms::Blast3DPreset::Urban3DDetonation;
+  cfg.charge_tnt_kg = std::clamp(tnt_kg, 1.0, 5000.0);
+  cfg.wall_strength_scale = std::clamp(wall_str, 0.2, 5.0);
+  g_blast3d = std::make_unique<ms::Blast3DCombustionSolver>(cfg);
+  g_blast3d_sum = g_blast3d->lastSummary();
+  return g_blast3d_sum.cell_count;
+}
+MS_WASM_EXPORT double ms_blast3d_step_ms(double dt_ms) {
+  if (!g_blast3d) return 0.0;
+  g_blast3d_sum = g_blast3d->step(std::max(0.05, dt_ms) * 1e-3);
+  return g_blast3d_sum.peak_overpressure_kpa;
+}
+MS_WASM_EXPORT double ms_blast3d_comb_mj() { return g_blast3d ? g_blast3d_sum.combustion_energy_mj : 0.0; }
+MS_WASM_EXPORT double ms_blast3d_peak_temp_k() { return g_blast3d ? g_blast3d_sum.peak_temp_k : 293.15; }
+MS_WASM_EXPORT int ms_blast3d_breached() { return g_blast3d ? g_blast3d_sum.breached_panels : 0; }
+
+// --- 3D World Builder Structural Evaluator ---
+MS_WASM_EXPORT int ms_builder_init(const char* template_id, double top_load_kpa, double seismic_g) {
+  g_builder = std::make_unique<ms::SceneBuilderPhysics>();
+  if (template_id != nullptr) g_builder->loadTemplate(template_id);
+  g_builder->setLoads(top_load_kpa, seismic_g);
+  g_builder_sum = g_builder->stepPhysics(0.016);
+  return g_builder_sum.element_count;
+}
+MS_WASM_EXPORT double ms_builder_min_sf() { return g_builder ? g_builder_sum.min_safety_factor : 100.0; }
+MS_WASM_EXPORT int ms_builder_failed() { return g_builder ? g_builder_sum.failed_count : 0; }
+
+// --- ParaView Legacy VTK 4.2 Export ---
+MS_WASM_EXPORT const char* ms_export_vtk_solver(const char* solver_id) {
+  const std::string_view sid = (solver_id != nullptr) ? std::string_view(solver_id) : "fem3d";
+  if (sid == "fem3d" && g_fem3d) g_last_vtk_export = ms::VtkExporter::exportFem3D(*g_fem3d);
+  else if (sid == "mpm3d" && g_mpm3d) g_last_vtk_export = ms::VtkExporter::exportMpm3D(*g_mpm3d);
+  else if (sid == "water3d" && g_water3d) g_last_vtk_export = ms::VtkExporter::exportFluid3D(*g_water3d);
+  else if (sid == "blast3d" && g_blast3d) g_last_vtk_export = ms::VtkExporter::exportBlast3D(*g_blast3d);
+  else if (sid == "builder" && g_builder) g_last_vtk_export = ms::VtkExporter::exportBuilder3D(*g_builder);
+  else g_last_vtk_export.clear();
+  return g_last_vtk_export.c_str();
+}
 
 }  // extern "C"

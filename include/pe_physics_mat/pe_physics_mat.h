@@ -5,6 +5,7 @@
 #pragma once
 
 #include "core/invariants.h"
+#include "io/vtk_exporter.h"
 #include "materials/constitutive_models.h"
 #include "materials/material_registry.h"
 #include "materials/material_spec.h"
@@ -12,6 +13,7 @@
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/ballistics_armor_solver.h"
 #include "physics/bending_crack_forecast.h"
+#include "physics/blast_3d_combustion_solver.h"
 #include "physics/blast_euler_fsi_solver.h"
 #include "physics/civil_asphalt_blast_solver.h"
 #include "physics/cnc_contour_3d_solver.h"
@@ -19,6 +21,7 @@
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/electromagnetics_fdtd_solver.h"
+#include "physics/fluid_3d_phase_solver.h"
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/manufacturing_fibers_solver.h"
@@ -30,7 +33,9 @@
 #include "physics/multiphysics_continuum_extensions.h"
 #include "physics/multiscale_cpfem_md_dft_solver.h"
 #include "physics/progressive_fracture_solver.h"
+#include "physics/scene_builder_physics.h"
 #include "physics/unified_multiphysics_kernel.h"
+#include "render/marching_cubes_3d.h"
 
 namespace pe::physics_mat {
 
@@ -151,6 +156,23 @@ using ::ms::FftCpfem3DConfig;
 using ::ms::FftCpfem3DSummary;
 using ::ms::FftCpfemPolycrystal3DSolver;
 using ::ms::FidelityErrorReport;
+using ::ms::Blast3DCombustionSolver;
+using ::ms::Blast3DConfig;
+using ::ms::Blast3DPreset;
+using ::ms::Blast3DSummary;
+using ::ms::BuilderElementState;
+using ::ms::BuilderStructuralSummary;
+using ::ms::Fluid3DConfig;
+using ::ms::Fluid3DPhaseSolver;
+using ::ms::Fluid3DPreset;
+using ::ms::Fluid3DSummary;
+using ::ms::FluidPhaseState;
+using ::ms::IsosurfaceMesh3D;
+using ::ms::MarchingIsosurface3D;
+using ::ms::SceneBuilderPhysics;
+using ::ms::VtkExporter;
+using ::ms::parseBlast3DPreset;
+using ::ms::parseFluid3DPreset;
 using ::ms::UnifiedMultiphysicsConfig;
 using ::ms::UnifiedMultiphysicsKernel;
 using ::ms::UnifiedMultiphysicsState;

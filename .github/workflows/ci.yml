@@ -40,6 +40,16 @@ jobs:
       - name: Run unit tests
         run: ctest --test-dir build --output-on-failure -V -j2
 
+      - name: Verify native multi-threaded CLI (ms_cli) benchmark, VTK export & checkpoint
+        run: |
+          ./build/ms_cli --benchmark --threads 2
+          ./build/ms_cli --solver blast3d --preset thermobaric --steps 8 --vtk-out /tmp/blast3d_ci.vtk --checkpoint-out /tmp/blast3d_ci.mschk
+          ./build/ms_cli --checkpoint-in /tmp/blast3d_ci.mschk --steps 4 --vtk-out /tmp/blast3d_ci_resumed.vtk
+          test -s /tmp/blast3d_ci.vtk
+          test -s /tmp/blast3d_ci_resumed.vtk
+          grep -q "vtk DataFile Version 4.2" /tmp/blast3d_ci_resumed.vtk
+          echo "Native ms_cli benchmark, ParaView VTK export, and checkpoint resume PASSED."
+
   web-wasm:
     name: Web Lab audit & Emscripten WebAssembly build
     runs-on: ubuntu-24.04
@@ -83,12 +93,14 @@ jobs:
           em++ -O2 -std=c++23 -Wall -Wextra -Wno-unused-parameter \
             -DMS_HAS_PROGRESSIVE_ENGINE=0 \
             -Isrc \
+            src/io/vtk_exporter.cpp \
             src/materials/material_catalog.cpp \
             src/materials/constitutive_models.cpp \
             src/materials/material_registry.cpp \
             src/physics/architecture_3d_solver.cpp \
             src/physics/atomistic_eam_tersoff_cpfem_solver.cpp \
             src/physics/bending_crack_forecast.cpp \
+            src/physics/blast_3d_combustion_solver.cpp \
             src/physics/blast_euler_fsi_solver.cpp \
             src/physics/civil_asphalt_blast_solver.cpp \
             src/physics/cnc_contour_3d_solver.cpp \
@@ -97,6 +109,7 @@ jobs:
             src/physics/drivetrain_gear_solver.cpp \
             src/physics/crt_electron_optics_solver.cpp \
             src/physics/electromagnetics_fdtd_solver.cpp \
+            src/physics/fluid_3d_phase_solver.cpp \
             src/physics/hpdc_solidification_solver.cpp \
             src/physics/implicit_fem_phase_field_3d.cpp \
             src/physics/manufacturing_fibers_solver.cpp \
@@ -108,7 +121,9 @@ jobs:
             src/physics/mpm_and_3d_plasticity_solver.cpp \
             src/physics/mpm_ballistics_impact_solver.cpp \
             src/physics/mpm_metal_cutting_solver.cpp \
+            src/physics/scene_builder_physics.cpp \
             src/physics/unified_multiphysics_kernel.cpp \
+            src/render/marching_cubes_3d.cpp \
             src/wasm/ms_wasm_api.cpp \
             -sMODULARIZE=1 \
             -sEXPORT_NAME=createMaterialSimWasm \
@@ -207,7 +222,17 @@ jobs:
             const cpfemHet = mod.ccall("ms_cpfem3d_hetero_ratio", "number", [], []);
             const mpErr = mod.ccall("ms_multiphysics_eval_error", "number", ["string", "number", "number"], ["steel_4340_drivetrain", 2400.0, 380.0]);
             const mpRichT = mod.ccall("ms_multiphysics_rich_temp_k", "number", [], []);
-            console.log({ beta, pen, sfWood, rubStress, femTip, laserT, tetT, mpmEp, rcSf, rutHot, jwlGpa, blastKpa, millFc, millT, sbDeg, shieldDb, jaLoss, debyeCu, cutCount, cutFc, cutT, cutCopied, millCount, millCutFc, millAngle, millRadMm, millChipV, balCount, balVx, balGpa, balFlags, balCopied, glassCount, glassShat, archN, archDet, cncGrid, cncVol, cncT, crtPure, crtMag, fem3dN, fem3dD, fem3dCracked, objElems, mpm3dN, mpm3dGpa, mpm3dDmg, blastCells, blastRefKpa, blastBreached, emCells, indT, indMolten, railV, mdAtoms, mdPeakGpa, sicAtoms, sicPeakGpa, cpfemSy, cpfemHet, mpErr, mpRichT });
+            const wPts = mod.ccall("ms_water3d_init", "number", ["string", "number"], ["dam_break", 293.15]);
+            let wV = 0;
+            for (let k = 0; k < 25; k++) wV = mod.ccall("ms_water3d_step", "number", ["number"], [0.012]);
+            const b3Cells = mod.ccall("ms_blast3d_init", "number", ["string", "number", "number"], ["thermobaric", 95.0, 0.7]);
+            let b3Dp = 0;
+            for (let k = 0; k < 18; k++) b3Dp = Math.max(b3Dp, mod.ccall("ms_blast3d_step_ms", "number", ["number"], [1.2]));
+            const b3Comb = mod.ccall("ms_blast3d_comb_mj", "number", [], []);
+            const bldN = mod.ccall("ms_builder_init", "number", ["string", "number", "number"], ["two_story_frame", 12.0, 0.0]);
+            const bldSf = mod.ccall("ms_builder_min_sf", "number", [], []);
+            const vtkTxt = mod.ccall("ms_export_vtk_solver", "string", ["string"], ["blast3d"]);
+            console.log({ beta, pen, sfWood, rubStress, femTip, laserT, tetT, mpmEp, rcSf, rutHot, jwlGpa, blastKpa, millFc, millT, sbDeg, shieldDb, jaLoss, debyeCu, cutCount, cutFc, cutT, cutCopied, millCount, millCutFc, millAngle, millRadMm, millChipV, balCount, balVx, balGpa, balFlags, balCopied, glassCount, glassShat, archN, archDet, cncGrid, cncVol, cncT, crtPure, crtMag, fem3dN, fem3dD, fem3dCracked, objElems, mpm3dN, mpm3dGpa, mpm3dDmg, blastCells, blastRefKpa, blastBreached, emCells, indT, indMolten, railV, mdAtoms, mdPeakGpa, sicAtoms, sicPeakGpa, cpfemSy, cpfemHet, mpErr, mpRichT, wPts, wV, b3Cells, b3Dp, b3Comb, bldN, bldSf, vtkLen: vtkTxt.length });
             if (!(beta > 0.295 && beta < 0.310)) throw new Error("Bad CRT beta: " + beta);
             if (!(pen > 500 && pen < 900)) throw new Error("Bad APFSDS pen: " + pen);
             if (!(sfWood > 2.0 && sfWood < 10.0)) throw new Error("Bad timber SF: " + sfWood);
@@ -245,7 +270,10 @@ jobs:
             if (!(sicAtoms >= 60 && sicPeakGpa > 1.0)) throw new Error("Bad Tersoff SiC 3D MD: " + sicAtoms + " / " + sicPeakGpa);
             if (!(cpfemSy > 150.0 && cpfemHet > 1.01)) throw new Error("Bad 3D FFT-CPFEM: " + cpfemSy + " / " + cpfemHet);
             if (!(mpErr >= 0.0 && mpErr < 25.0 && mpRichT > 315.0)) throw new Error("Bad Unified Multiphysics error estimator: " + mpErr + " / " + mpRichT);
-            console.log("WASM smoke verification PASSED (40/40 C++26 physics bridges active)");
+            if (!(wPts >= 250 && wV > 0.5)) throw new Error("Bad 3D Water Hydrodynamics: " + wPts + " / " + wV);
+            if (!(b3Cells === 18 * 12 * 18 && b3Dp > 80.0 && b3Comb > 0.1)) throw new Error("Bad Full 3D Blast Combustion: " + b3Dp + " / " + b3Comb);
+            if (!(bldN === 10 && bldSf > 1.0 && vtkTxt.includes("vtk DataFile Version 4.2"))) throw new Error("Bad Builder / VTK export: " + bldN + " / " + bldSf);
+            console.log("WASM smoke verification PASSED (45/45 C++26 physics & VTK bridges active)");
           })();
           JS
 

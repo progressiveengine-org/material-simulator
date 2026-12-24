@@ -43,7 +43,8 @@ int main() {
   checkTex(ms::proceduralTimberGrainTexture(), "TimberGrain");
   checkTex(ms::proceduralLabFloorTexture(), "LabFloor");
 
-  // 2. Build upgraded 3D scenes exercising PBR textures, PCF shadows, computed normals & sphere-impostor shaders
+  // 2. Build upgraded 3D scenes exercising PBR textures, PCF shadows, PE 0.2.0 GI,
+  //    Refractive 3D Water Marching Isosurface, Full 3D Blast Combustion, and CAD Clip Slicer
   const auto* concrete = ms::findSeedMaterial("concrete_c30_37");
   assert(concrete != nullptr);
   ms::ImplicitFem3DConfig fcfg;
@@ -52,6 +53,7 @@ int main() {
   ms::ImplicitFemPhaseField3DSolver fem(*concrete, fcfg);
   (void)fem.solveIncremental(1.0);
   auto fem_pe = ms::buildImplicitFem3DPEScene(fem, 10.0);
+  ms::attachUniversalCadClipPatch(*fem_pe.scene);
 
   ms::Mpm3DConfig mcfg;
   mcfg.preset = ms::Mpm3DPreset::Armor3DPerforation;
@@ -64,6 +66,23 @@ int main() {
   ms::BlastEulerFsiSolver blast(bcfg);
   (void)blast.step(0.004);
   auto blast_pe = ms::buildBlastEulerFsiPEScene(blast);
+
+  ms::Fluid3DConfig wcfg;
+  wcfg.preset = ms::Fluid3DPreset::DamBreakPillar3D;
+  ms::Fluid3DPhaseSolver water(wcfg);
+  (void)water.step(0.025);
+  auto water_pe = ms::buildFluid3DPhasePEScene(water);
+
+  ms::Blast3DConfig b3cfg;
+  b3cfg.preset = ms::Blast3DPreset::ThermobaricCombustion;
+  ms::Blast3DCombustionSolver blast3d(b3cfg);
+  (void)blast3d.step(0.003);
+  auto blast3d_pe = ms::buildBlast3DCombustionPEScene(blast3d);
+
+  ms::SceneBuilderPhysics builder;
+  builder.loadTemplate("two_story_frame");
+  auto builder_pe = ms::buildWorldBuilderPEScene(builder, builder.states().front().id);
+  ms::attachUniversalCadClipPatch(*builder_pe.scene);
 
   // 3. Headless EGL/GLES3 full 4-pass HDR Bloom + PCF Shadow + Debug Shader render verification
   constexpr int kW = 512;
@@ -106,8 +125,23 @@ int main() {
 #endif
   };
 
-  // Full HDR Bloom + PCF Shadows on textured Hex8 Phase-Field crack, Lit 3D Sphere MPM, and Shaded Blast Relief
-  runAndVerify(*fem_pe.scene, *fem_pe.camera, "ImplicitFem3D_HDR_PCF");
+  // Full PE 0.2.0 Real-Time GI + FXAA + HDR Bloom + PCF Shadows + Screen-Space Refraction + CAD Clip
+  vis.gi_ultra_enabled = true;
+  runAndVerify(*fem_pe.scene, *fem_pe.camera, "ImplicitFem3D_PE02_GI");
+  runAndVerify(*water_pe.scene, *water_pe.camera, "Water3D_Refract_Iso_GI");
+  runAndVerify(*blast3d_pe.scene, *blast3d_pe.camera, "Blast3D_Combust_Iso_GI");
+  runAndVerify(*builder_pe.scene, *builder_pe.camera, "WorldBuilder_PE02_GI");
+
+  // 3D CAD Clipping Plane Slicer along X=0
+  vis.clip_axis = 1;
+  vis.clip_pos = 0.0;
+  ms::updateGlobalClipPlane(0.15, 0.04, 0.03, 0.4, vis);
+  runAndVerify(*fem_pe.scene, *fem_pe.camera, "ImplicitFem3D_CAD_ClipX");
+  vis.clip_axis = 0;
+  ms::updateGlobalClipPlane(0.0, 0.0, 0.0, 1.0, vis);
+
+  // Classic 4-Pass HDR Bloom + Lit 3D Spheres + Blast Relief
+  vis.gi_ultra_enabled = false;
   runAndVerify(*mpm_pe.scene, *mpm_pe.camera, "Mpm3D_LitSpheres_HDR");
   runAndVerify(*blast_pe.scene, *blast_pe.camera, "BlastFSI_Normals_HDR");
 
@@ -121,7 +155,7 @@ int main() {
   vis.debug_mode = 2;  // Normals
   runAndVerify(*fem_pe.scene, *fem_pe.camera, "Debug_Normals");
 
-  std::printf("ALL Progressive Engine Visual Rendering Pipeline (PBR + Sphere Shader + HDR Bloom + PCF Shadows) tests PASSED.\n");
+  std::printf("ALL Progressive Engine Visuals v2 (PE 0.2.0 GI + Refraction + IBL + Marching Isosurface + CAD Clip) tests PASSED.\n");
 #else
   std::printf("[SKIP] Built without Progressive Engine\n");
 #endif

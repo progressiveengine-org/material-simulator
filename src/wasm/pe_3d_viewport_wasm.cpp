@@ -13,17 +13,20 @@
 
 #include "engine/engine.h"
 #include "engine/renderer.h"
+#include "io/vtk_exporter.h"
 #include "materials/constitutive_models.h"
 #include "materials/material_spec.h"
 #include "physics/architecture_3d_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/ballistics_armor_solver.h"
+#include "physics/blast_3d_combustion_solver.h"
 #include "physics/blast_euler_fsi_solver.h"
 #include "physics/civil_asphalt_blast_solver.h"
 #include "physics/cnc_contour_3d_solver.h"
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
+#include "physics/fluid_3d_phase_solver.h"
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/maxwell_3d_pic_induction_solver.h"
@@ -33,9 +36,11 @@
 #include "physics/mpm_metal_cutting_solver.h"
 #include "physics/multiphysics_continuum_extensions.h"
 #include "physics/progressive_fracture_solver.h"
+#include "physics/scene_builder_physics.h"
 #include "platform/glhost.h"
 #include "render/pe_scene_bridge.h"
 #include "render/pe_visual_materials.h"
+#include "worldedit/camera.h"
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
@@ -53,22 +58,30 @@ struct OrbitCamState {
   double target_yaw = 0.32;
   double target_pitch = 0.26;
   double target_zoom = 1.0;
+  double pan_x = 0.0;
+  double pan_z = 0.0;
+  int cam_mode = 0;  // 0=Orbit, 1=Top, 2=Fly, 3=Walk (powered by pe_worldedit::EditCamera)
 };
 
 struct Pe3DViewportApp {
   bool ready = false;
   int width = 900;
   int height = 560;
-  int active_scene = 0;  // 0..17 + 18=atomistic_md3d, 19=fft_cpfem3d
+  int active_scene = 0;  // 0..22 (20=WorldBuilder, 21=Water3D, 22=Blast3D)
   double anim_time = 0.0;
   OrbitCamState orbit{};
+  fs::worldedit::EditCamera edit_cam{};
   std::string gpu_renderer = "WebGL2";
   std::string last_inspect_info = "";
   std::string last_render_stats = "";
+  std::string last_export_buf = "";
+  std::string last_colorbar_json = "";
+  std::string last_builder_status_json = "";
 
   fs::Renderer renderer;
   ms::PePostProcessPipeline post_process;
   ms::PeVisualSettings visual{};
+  std::shared_ptr<fs::LineSegments> clip_gizmo;
 
   // Live physics solvers + bound Progressive Engine 3D scenes + slider state
   double masonry_top_load_mpa = 0.5;
@@ -196,6 +209,28 @@ struct Pe3DViewportApp {
   double cpfem_strain = 0.04;
   std::unique_ptr<ms::FftCpfemPolycrystal3DSolver> cpfem_sim;
   ms::FftCpfem3DPeScene cpfem_pe{};
+
+  // 20. Interactive 3D World & Structure Builder (`pe_worldedit` migrated from DriveSim)
+  std::string builder_template = "two_story_frame";
+  std::string builder_selected_id = "";
+  double builder_load_kpa = 6.0;
+  double builder_seismic_g = 0.0;
+  bool builder_sim_running = false;
+  std::unique_ptr<ms::SceneBuilderPhysics> builder_sim;
+  ms::WorldBuilderPeScene builder_pe{};
+
+  // 21. True 3D Water / Ice / Steam Hydrodynamics + Screen-Space Refractive Marching Isosurface
+  std::string water3d_preset = "dam_break";
+  double water3d_base_temp_k = 293.15;
+  std::unique_ptr<ms::Fluid3DPhaseSolver> water3d_sim;
+  ms::Fluid3DPhasePeScene water3d_pe{};
+
+  // 22. Full 3D MUSCL-HLLC Compressible Blast + Arrhenius Combustion Fireball + 3D Panels
+  std::string blast3d_preset = "urban_3d";
+  double blast3d_tnt_kg = 65.0;
+  double blast3d_wall_str = 1.0;
+  std::unique_ptr<ms::Blast3DCombustionSolver> blast3d_sim;
+  ms::Blast3DCombustionPeScene blast3d_pe{};
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -439,7 +474,49 @@ struct Pe3DViewportApp {
     cpfem_pe = ms::buildFftCpfem3DPEScene(*cpfem_sim);
   }
 
+  void rebuildBuilderPeOnly() {
+    if (!builder_sim) return;
+    if (!builder_selected_id.empty() && !builder_sim->editor().findElement(builder_selected_id)) {
+      builder_selected_id.clear();
+    }
+    if (builder_selected_id.empty() && !builder_sim->states().empty()) {
+      builder_selected_id = builder_sim->states().back().id;
+    }
+    builder_pe = ms::buildWorldBuilderPEScene(*builder_sim, builder_selected_id);
+    if (builder_pe.scene) ms::attachUniversalCadClipPatch(*builder_pe.scene);
+  }
+
+  void rebuildBuilder() {
+    builder_sim = std::make_unique<ms::SceneBuilderPhysics>();
+    builder_sim->loadTemplate(builder_template);
+    builder_sim->setLoads(builder_load_kpa, builder_seismic_g);
+    builder_sim_running = false;
+    builder_selected_id.clear();
+    rebuildBuilderPeOnly();
+  }
+
+  void rebuildWater3D() {
+    ms::Fluid3DConfig cfg;
+    cfg.preset = ms::parseFluid3DPreset(water3d_preset);
+    cfg.base_heater_temp_k = std::clamp(water3d_base_temp_k, 180.0, 650.0);
+    cfg.resolution_scale = 1;
+    water3d_sim = std::make_unique<ms::Fluid3DPhaseSolver>(cfg);
+    water3d_pe = ms::buildFluid3DPhasePEScene(*water3d_sim);
+    if (water3d_pe.scene) ms::attachUniversalCadClipPatch(*water3d_pe.scene);
+  }
+
+  void rebuildBlast3D() {
+    ms::Blast3DConfig cfg;
+    cfg.preset = ms::parseBlast3DPreset(blast3d_preset);
+    cfg.charge_tnt_kg = std::clamp(blast3d_tnt_kg, 1.0, 5000.0);
+    cfg.wall_strength_scale = std::clamp(blast3d_wall_str, 0.2, 5.0);
+    blast3d_sim = std::make_unique<ms::Blast3DCombustionSolver>(cfg);
+    blast3d_pe = ms::buildBlast3DCombustionPEScene(*blast3d_sim);
+    if (blast3d_pe.scene) ms::attachUniversalCadClipPatch(*blast3d_pe.scene);
+  }
+
   void rebuildAllScenes() {
+    if (!clip_gizmo) clip_gizmo = ms::createClipPlaneGizmo();
     rebuildMasonry();
     rebuildBallistics();
     gear_spec = ms::GearPairSpec{};
@@ -465,6 +542,9 @@ struct Pe3DViewportApp {
     rebuildMaxwell3D();
     rebuildAtomMd3D();
     rebuildFftCpfem3D();
+    rebuildBuilder();
+    rebuildWater3D();
+    rebuildBlast3D();
   }
 
   void rebuildMpmTaylor() {
@@ -500,17 +580,28 @@ struct Pe3DViewportApp {
     }
   }
 
-  void positionOrbitCamera(fs::Camera& cam, double tx, double ty, double tz, double base_dist) const {
+  void positionOrbitCamera(fs::Camera& cam, double tx, double ty, double tz, double base_dist) {
+    const double aspect = static_cast<double>(std::max(1, width)) / static_cast<double>(std::max(1, height));
     const double r = std::max(0.005, base_dist * orbit.zoom);
-    const double cp = std::cos(orbit.pitch);
-    const double x = tx + r * cp * std::sin(orbit.yaw);
-    const double y = ty + r * std::sin(orbit.pitch);
-    const double z = tz + r * cp * std::cos(orbit.yaw);
-    cam.aspect = static_cast<double>(std::max(1, width)) / static_cast<double>(std::max(1, height));
-    cam.position.set(x, y, z);
-    cam.lookAt(tx, ty, tz);
-    cam.updateProjectionMatrix();
-    cam.updateMatrixWorld(true);
+    edit_cam.minDist = std::max(0.004, base_dist * 0.15);
+    edit_cam.maxDist = std::max(5.0, base_dist * 6.0);
+    edit_cam.x = tx + orbit.pan_x * base_dist * 0.45;
+    edit_cam.y = ty;
+    edit_cam.z = tz + orbit.pan_z * base_dist * 0.45;
+    edit_cam.dist = r;
+    edit_cam.yaw = orbit.yaw;
+    edit_cam.pitch = std::clamp(orbit.pitch, -1.15, 1.50);
+    if (orbit.cam_mode == 1) {
+      edit_cam.top = true; edit_cam.fly = false; edit_cam.walk = false;
+    } else if (orbit.cam_mode == 2) {
+      edit_cam.top = false; edit_cam.fly = true; edit_cam.walk = false;
+    } else if (orbit.cam_mode == 3) {
+      edit_cam.top = false; edit_cam.fly = true; edit_cam.walk = true;
+      edit_cam.y = std::max(ty * 0.35, 0.25 * base_dist);
+    } else {
+      edit_cam.top = false; edit_cam.fly = false; edit_cam.walk = false;
+    }
+    edit_cam.applyTo(cam, aspect);
   }
 
   void stepAndRender(double dt_s) {
@@ -695,7 +786,7 @@ struct Pe3DViewportApp {
           if (!paused) {
             if (mpm3d_sim->timeS() > 1.85e-4) rebuildMpm3D();
             mpm3d_sim->step(3.8e-6);
-            ms::syncMpm3DContinuumPEScene(mpm3d_pe, *mpm3d_sim);
+            ms::syncMpm3DContinuumPEScene(mpm3d_pe, *mpm3d_sim, visual.smooth_isosurface);
           }
           sc = mpm3d_pe.scene.get();
           cam = mpm3d_pe.camera.get();
@@ -750,16 +841,65 @@ struct Pe3DViewportApp {
         }
         break;
       case 19:  // 3D Spectral FFT-CPFEM Polycrystal Voronoi RVE
-      default:
         if (cpfem_sim && cpfem_pe.scene) {
           sc = cpfem_pe.scene.get();
           cam = cpfem_pe.camera.get();
           tx = 0.0; ty = 0.0; tz = 0.0; dist = 0.30;
         }
         break;
+      case 20:  // Interactive 3D World & Structure Builder (`pe_worldedit`)
+        if (builder_sim && builder_pe.scene) {
+          if (!paused && builder_sim_running) {
+            (void)builder_sim->stepPhysics(dt);
+          }
+          ms::syncWorldBuilderPEScene(builder_pe, *builder_sim, builder_selected_id);
+          sc = builder_pe.scene.get();
+          cam = builder_pe.camera.get();
+          tx = 0.0; ty = 2.2; tz = 0.0; dist = 10.2;
+        }
+        break;
+      case 21:  // 3D Water / Ice / Steam Hydrodynamics + Refractive Marching Isosurface
+        if (water3d_sim && water3d_pe.scene) {
+          if (!paused) {
+            if (water3d_sim->timeS() > 3.2) rebuildWater3D();
+            (void)water3d_sim->step(0.012);
+          }
+          ms::syncFluid3DPhasePEScene(water3d_pe, *water3d_sim, true);
+          sc = water3d_pe.scene.get();
+          cam = water3d_pe.camera.get();
+          tx = 0.5 * water3d_sim->config().domain_lx_m;
+          ty = 0.35 * water3d_sim->config().domain_ly_m;
+          tz = 0.5 * water3d_sim->config().domain_lz_m;
+          dist = 0.85;
+        }
+        break;
+      case 22:  // Full 3D MUSCL-HLLC Compressible Blast + Arrhenius Combustion Fireball
+      default:
+        if (blast3d_sim && blast3d_pe.scene) {
+          if (!paused) {
+            if (blast3d_sim->timeS() > 0.022) rebuildBlast3D();
+            (void)blast3d_sim->step(0.00055);
+            ms::syncBlast3DCombustionPEScene(blast3d_pe, *blast3d_sim);
+          }
+          sc = blast3d_pe.scene.get();
+          cam = blast3d_pe.camera.get();
+          tx = 0.5 * blast3d_sim->config().domain_lx_m;
+          ty = 0.35 * blast3d_sim->config().domain_ly_m;
+          tz = 0.5 * blast3d_sim->config().domain_lz_m;
+          dist = 18.5;
+        }
+        break;
     }
 
     if (sc && cam) {
+      // Attach universal 3D CAD clipping-plane patch & cyan gizmo onto active scene
+      ms::attachUniversalCadClipPatch(*sc);
+      ms::updateGlobalClipPlane(tx, ty, tz, dist, visual);
+      if (clip_gizmo) {
+        if (clip_gizmo->parent != sc) sc->add(clip_gizmo);
+        ms::updateClipPlaneGizmo(*clip_gizmo, tx, ty, tz, dist, visual);
+      }
+
       // Smooth critically-damped camera interpolation + optional studio turntable orbit
       const double step_dt = paused ? 0.016 : dt;
       if (visual.turntable_enabled && !paused) {
@@ -774,15 +914,19 @@ struct Pe3DViewportApp {
       positionOrbitCamera(*cam, tx, ty, tz, dist);
       post_process.render(renderer, *sc, *cam, visual);
 
-      char sbuf[160];
+      const char* pipe_tag = (visual.debug_mode != 0)
+          ? "Diagnostic"
+          : (visual.gi_ultra_enabled ? "PE0.2 GI+FXAA" : (visual.bloom_enabled ? "HDR Bloom" : "Direct"));
+      char sbuf[180];
       std::snprintf(
           sbuf, sizeof(sbuf),
-          "Draw: %d | Tris: %d | Pts: %d | %s%s",
+          "Draw: %d | Tris: %d | Pts: %d | %s%s%s",
           renderer.info.calls,
           renderer.info.triangles,
           renderer.info.points,
-          (visual.bloom_enabled && visual.debug_mode == 0) ? "HDR Bloom" : "Direct",
-          visual.shadows_enabled ? "+PCF" : "");
+          pipe_tag,
+          visual.shadows_enabled ? "+PCF" : "",
+          visual.clip_axis > 0 ? " | CLIP" : "");
       last_render_stats = sbuf;
     }
   }
@@ -976,12 +1120,116 @@ struct Pe3DViewportApp {
       mpm_cut_sim->reset();
       last_inspect_info = "MLS-MPM Metal Cutting pass restarted";
       return 1;
+    } else if (active_scene == 20 && builder_sim && builder_pe.camera) {
+      fs::Raycaster ray;
+      ray.setFromCamera(fs::Vector2(ndc_x, ndc_y), *builder_pe.camera);
+      const auto pick = builder_sim->editor().pickElement(ray.ray.origin, ray.ray.direction, 200.0);
+      if (pick.hit) {
+        builder_selected_id = pick.elementId;
+        for (const auto& s : builder_sim->states()) {
+          if (s.id == pick.elementId) {
+            const auto dims = builder_sim->editor().measureDimensions(s.id, 12.0);
+            const double dNear = (dims.size() >= 2) ? dims[1].metres : 0.0;
+            std::snprintf(
+                buf, sizeof(buf),
+                "Builder [%s:%s] | Mat: %s | Stress: %.2f MPa | SF: %.2f | Near: %.2f m",
+                s.id.c_str(), s.kind.c_str(), s.material_id.c_str(),
+                s.axial_stress_mpa + s.bending_stress_mpa, s.safety_factor, dNear);
+            last_inspect_info = buf;
+            return 1;
+          }
+        }
+      }
+    } else if (active_scene == 21 && water3d_sim) {
+      const auto& s = water3d_sim->lastSummary();
+      std::snprintf(
+          buf, sizeof(buf),
+          "Water3D | Ice: %d / Liq: %d / Steam: %d | Peak v: %.2f m/s | T: %.1f K | Pier F: %.1f N",
+          s.ice_count, s.liquid_count, s.steam_count, s.peak_speed_m_s, s.mean_temp_k, s.obstacle_impact_force_n);
+      last_inspect_info = buf;
+      return 1;
+    } else if (active_scene == 22 && blast3d_sim && blast3d_pe.panel_group && blast3d_pe.camera) {
+      fs::Raycaster ray;
+      ray.setFromCamera(fs::Vector2(ndc_x, ndc_y), *blast3d_pe.camera);
+      const auto hits = ray.intersectObjects(blast3d_pe.panel_group->children, false);
+      if (!hits.empty() && hits.front().object) {
+        const auto* obj = hits.front().object;
+        std::snprintf(
+            buf, sizeof(buf),
+            "3D Blast Wall #%.0f | Peak Overpressure: %.1f kPa | Breached: %s",
+            obj->userData["panel_id"], obj->userData["peak_kpa"],
+            obj->userData["breached"] > 0.5 ? "YES" : "NO");
+        last_inspect_info = buf;
+        return 1;
+      }
+      const auto& s = blast3d_sim->lastSummary();
+      std::snprintf(
+          buf, sizeof(buf),
+          "3D Blast | Peak dP: %.1f kPa | T: %.0f K | Combust: %.2f MJ | Breached: %d/%d",
+          s.peak_overpressure_kpa, s.peak_temp_k, s.combustion_energy_mj, s.breached_panels, s.total_panels);
+      last_inspect_info = buf;
+      return 1;
     } else if (active_scene == 6) {
       rebuildMpmTaylor();
       last_inspect_info = "MLS-MPM Taylor Anvil impact restarted";
       return 1;
     }
     return 0;
+  }
+
+  std::string buildColorbarJson() const {
+    const char* title = "Safety Factor";
+    const char* unit = "SF";
+    double lo = 0.0, mid = 2.0, hi = 5.0;
+    const char* grad = "linear-gradient(90deg,#f85149,#d29922,#3fb950,#238636)";
+    switch (active_scene) {
+      case 0: case 8: case 12: case 20:
+        title = "Safety Factor"; unit = "SF"; lo = 0.5; mid = 2.0; hi = 5.0;
+        grad = "linear-gradient(90deg,#f85149,#d29922,#3fb950,#238636)";
+        break;
+      case 1: case 11: case 15:
+        title = "Shock Pressure / Heat"; unit = "GPa"; lo = 0.0; mid = 18.0; hi = 45.0;
+        grad = "linear-gradient(90deg,#388bfd,#56d4f5,#f0883e,#fff6c8)";
+        break;
+      case 2: case 5: case 7: case 10: case 13: case 17:
+        title = "Temperature Field"; unit = "K"; lo = 293.0; mid = 950.0; hi = 1850.0;
+        grad = "linear-gradient(90deg,#1f3a68,#a83279,#f0883e,#fff9d6)";
+        break;
+      case 3:
+        title = "Relativistic Beam Energy"; unit = "keV"; lo = 5.0; mid = 18.0; hi = 35.0;
+        grad = "linear-gradient(90deg,#4da6ff,#52ff7a,#ff5252)";
+        break;
+      case 4: case 9: case 14: case 19:
+        title = "Von Mises / Phase-Field d"; unit = "MPa";
+        lo = 0.0;
+        hi = (active_scene == 14 && fem3d_sim) ? std::max(10.0, fem3d_sim->lastSummary().max_von_mises_mpa)
+            : ((active_scene == 19 && cpfem_sim) ? std::max(50.0, cpfem_sim->lastSummary().peak_local_mises_mpa) : 350.0);
+        mid = 0.5 * hi;
+        grad = "linear-gradient(90deg,#238636,#3fb950,#d29922,#f85149,#fff5c0)";
+        break;
+      case 16: case 22:
+        title = "Blast Overpressure"; unit = "kPa"; lo = 0.0; mid = 180.0; hi = 550.0;
+        grad = "linear-gradient(90deg,#1f6feb,#58f0ff,#ff9f43,#fff5c0)";
+        break;
+      case 18:
+        title = "Atomic Cohesive Strain"; unit = "GPa"; lo = 0.0; mid = 15.0; hi = 40.0;
+        grad = "linear-gradient(90deg,#388bfd,#f0883e,#fff5c0)";
+        break;
+      case 21:
+        title = "H2O Enthalpy Phase"; unit = "K"; lo = 250.0; mid = 310.0; hi = 420.0;
+        grad = "linear-gradient(90deg,#d2f4ff,#1d7ee8,#58f0ff,#ff9f43,#fff1d6)";
+        break;
+      default:
+        title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
+        grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
+        break;
+    }
+    char jbuf[320];
+    std::snprintf(
+        jbuf, sizeof(jbuf),
+        "{\"title\":\"%s\",\"unit\":\"%s\",\"min\":%.1f,\"mid\":%.1f,\"max\":%.1f,\"gradient\":\"%s\"}",
+        title, unit, lo, mid, hi, grad);
+    return jbuf;
   }
 };
 
@@ -1016,7 +1264,181 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  g_app.active_scene = std::clamp(scene_index, 0, 19);
+  g_app.active_scene = std::clamp(scene_index, 0, 22);
+}
+
+PE3D_EXPORT void pe3d_set_camera_mode(int mode) {
+  g_app.orbit.cam_mode = std::clamp(mode, 0, 3);
+}
+
+PE3D_EXPORT void pe3d_pan(double dx, double dy) {
+  g_app.orbit.pan_x = std::clamp(g_app.orbit.pan_x + dx, -3.5, 3.5);
+  g_app.orbit.pan_z = std::clamp(g_app.orbit.pan_z + dy, -3.5, 3.5);
+}
+
+PE3D_EXPORT void pe3d_set_clip_plane(int axis, double pos, int invert) {
+  g_app.visual.clip_axis = std::clamp(axis, 0, 3);
+  g_app.visual.clip_pos = std::clamp(pos, -1.0, 1.0);
+  g_app.visual.clip_invert = (invert != 0);
+}
+
+PE3D_EXPORT void pe3d_set_render_quality_v2(
+    int bloom_on,
+    int gi_ultra_on,
+    int shadows_on,
+    int studio_theme,
+    int debug_mode,
+    double exposure,
+    int turntable_on,
+    int smooth_iso) {
+  g_app.visual.bloom_enabled = (bloom_on != 0);
+  g_app.visual.gi_ultra_enabled = (gi_ultra_on != 0);
+  g_app.visual.shadows_enabled = (shadows_on != 0);
+  g_app.visual.turntable_enabled = (turntable_on != 0);
+  g_app.visual.smooth_isosurface = (smooth_iso != 0);
+  g_app.visual.theme = (studio_theme == 1)
+      ? ms::PeStudioTheme::DaylightStudio
+      : (studio_theme == 2 ? ms::PeStudioTheme::BlueprintCad : ms::PeStudioTheme::DarkroomLab);
+  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 3);
+  g_app.visual.exposure = std::clamp(exposure, 0.6, 2.0);
+}
+
+PE3D_EXPORT const char* pe3d_colorbar_json() {
+  g_app.last_colorbar_json = g_app.buildColorbarJson();
+  return g_app.last_colorbar_json.c_str();
+}
+
+PE3D_EXPORT const char* pe3d_export_vtk() {
+  g_app.last_export_buf.clear();
+  if (g_app.active_scene == 14 && g_app.fem3d_sim) {
+    g_app.last_export_buf = ms::VtkExporter::exportFem3D(*g_app.fem3d_sim);
+  } else if (g_app.active_scene == 15 && g_app.mpm3d_sim) {
+    g_app.last_export_buf = ms::VtkExporter::exportMpm3D(*g_app.mpm3d_sim);
+  } else if (g_app.active_scene == 20 && g_app.builder_sim) {
+    g_app.last_export_buf = ms::VtkExporter::exportBuilder3D(*g_app.builder_sim);
+  } else if (g_app.active_scene == 21 && g_app.water3d_sim) {
+    g_app.last_export_buf = ms::VtkExporter::exportFluid3D(*g_app.water3d_sim);
+  } else if (g_app.active_scene == 22 && g_app.blast3d_sim) {
+    g_app.last_export_buf = ms::VtkExporter::exportBlast3D(*g_app.blast3d_sim);
+  } else if (g_app.fem3d_sim) {
+    g_app.last_export_buf = ms::VtkExporter::exportFem3D(*g_app.fem3d_sim);
+  }
+  return g_app.last_export_buf.c_str();
+}
+
+PE3D_EXPORT const char* pe3d_export_csv() {
+  g_app.last_export_buf.clear();
+  if (g_app.active_scene == 20 && g_app.builder_sim) {
+    g_app.last_export_buf = ms::VtkExporter::exportBuilder3DCsv(*g_app.builder_sim);
+  } else if (g_app.fem3d_sim) {
+    g_app.last_export_buf = ms::VtkExporter::exportFem3DCsv(*g_app.fem3d_sim);
+  }
+  return g_app.last_export_buf.c_str();
+}
+
+// --- Scene 20: Interactive 3D World & Structure Builder (`pe_worldedit`) C-API ---
+PE3D_EXPORT void pe3d_builder_load_template(const char* template_id) {
+  if (template_id != nullptr) g_app.builder_template = template_id;
+  if (g_app.ready) g_app.rebuildBuilder();
+}
+
+PE3D_EXPORT const char* pe3d_builder_add(
+    const char* kind,
+    const char* mat_id,
+    double x, double y, double z,
+    double sx, double sy, double sz) {
+  if (!g_app.builder_sim) g_app.rebuildBuilder();
+  g_app.builder_selected_id = g_app.builder_sim->addElement(
+      kind ? kind : "brick", mat_id ? mat_id : "concrete_c30_37", x, y, z, sx, sy, sz, 0.0, true);
+  if (g_app.ready) g_app.rebuildBuilderPeOnly();
+  return g_app.builder_selected_id.c_str();
+}
+
+PE3D_EXPORT int pe3d_builder_remove_selected() {
+  if (!g_app.builder_sim || g_app.builder_selected_id.empty()) return 0;
+  const bool ok = g_app.builder_sim->removeElement(g_app.builder_selected_id);
+  g_app.builder_selected_id.clear();
+  if (ok && g_app.ready) g_app.rebuildBuilderPeOnly();
+  return ok ? 1 : 0;
+}
+
+PE3D_EXPORT int pe3d_builder_transform_selected(double dx, double dy, double dz, double dyaw, double scale_fac) {
+  if (!g_app.builder_sim || g_app.builder_selected_id.empty()) return 0;
+  bool ok = false;
+  if (std::abs(dx) > 1e-6 || std::abs(dy) > 1e-6 || std::abs(dz) > 1e-6) {
+    ok = g_app.builder_sim->offsetElement(g_app.builder_selected_id, dx, dy, dz) || ok;
+  }
+  if (std::abs(dyaw) > 1e-6) {
+    ok = g_app.builder_sim->rotateElement(g_app.builder_selected_id, dyaw) || ok;
+  }
+  if (scale_fac > 0.1 && std::abs(scale_fac - 1.0) > 1e-4) {
+    ok = g_app.builder_sim->scaleElement(g_app.builder_selected_id, scale_fac) || ok;
+  }
+  if (ok && g_app.ready) g_app.rebuildBuilderPeOnly();
+  return ok ? 1 : 0;
+}
+
+PE3D_EXPORT int pe3d_builder_undo() {
+  if (!g_app.builder_sim || !g_app.builder_sim->undo()) return 0;
+  if (g_app.ready) g_app.rebuildBuilderPeOnly();
+  return 1;
+}
+
+PE3D_EXPORT int pe3d_builder_redo() {
+  if (!g_app.builder_sim || !g_app.builder_sim->redo()) return 0;
+  if (g_app.ready) g_app.rebuildBuilderPeOnly();
+  return 1;
+}
+
+PE3D_EXPORT void pe3d_builder_set_loads(double load_kpa, double seismic_g, double snap_grid, int run_sim) {
+  g_app.builder_load_kpa = std::clamp(load_kpa, 0.0, 400.0);
+  g_app.builder_seismic_g = std::clamp(seismic_g, 0.0, 20.0);
+  g_app.builder_sim_running = (run_sim != 0);
+  if (g_app.builder_sim) {
+    g_app.builder_sim->setSnapGrid(snap_grid);
+    g_app.builder_sim->setLoads(g_app.builder_load_kpa, g_app.builder_seismic_g);
+    if (!g_app.builder_sim_running) g_app.builder_sim->resetSimulationState();
+  }
+}
+
+PE3D_EXPORT const char* pe3d_builder_export_patch() {
+  g_app.last_export_buf = g_app.builder_sim ? g_app.builder_sim->exportPatchJson() : "{}";
+  return g_app.last_export_buf.c_str();
+}
+
+PE3D_EXPORT int pe3d_builder_import_patch(const char* patch_json) {
+  if (!patch_json || !g_app.builder_sim) return 0;
+  if (!g_app.builder_sim->importPatchJson(patch_json)) return 0;
+  if (g_app.ready) g_app.rebuildBuilderPeOnly();
+  return 1;
+}
+
+PE3D_EXPORT const char* pe3d_builder_status_json() {
+  if (!g_app.builder_sim) return "{}";
+  const auto& s = g_app.builder_sim->lastSummary();
+  char buf[320];
+  std::snprintf(
+      buf, sizeof(buf),
+      "{\"count\":%d,\"mass_kg\":%.0f,\"min_sf\":%.2f,\"peak_mpa\":%.2f,\"failed\":%d,\"can_undo\":%s,\"can_redo\":%s,\"selected\":\"%s\"}",
+      s.element_count, s.total_mass_kg, s.min_safety_factor, s.peak_stress_mpa, s.failed_count,
+      s.can_undo ? "true" : "false", s.can_redo ? "true" : "false", g_app.builder_selected_id.c_str());
+  g_app.last_builder_status_json = buf;
+  return g_app.last_builder_status_json.c_str();
+}
+
+// --- Scene 21: 3D Water / Ice / Steam Hydrodynamics ---
+PE3D_EXPORT void pe3d_set_water3d_params(const char* preset_id, double base_temp_k) {
+  if (preset_id != nullptr) g_app.water3d_preset = preset_id;
+  g_app.water3d_base_temp_k = std::clamp(base_temp_k, 180.0, 650.0);
+  if (g_app.ready) g_app.rebuildWater3D();
+}
+
+// --- Scene 22: Full 3D MUSCL-HLLC Compressible Blast + Arrhenius Combustion ---
+PE3D_EXPORT void pe3d_set_blast3d_params(const char* preset_id, double tnt_kg, double wall_str) {
+  if (preset_id != nullptr) g_app.blast3d_preset = preset_id;
+  g_app.blast3d_tnt_kg = std::clamp(tnt_kg, 1.0, 5000.0);
+  g_app.blast3d_wall_str = std::clamp(wall_str, 0.2, 5.0);
+  if (g_app.ready) g_app.rebuildBlast3D();
 }
 
 PE3D_EXPORT void pe3d_set_atom_md3d_params(const char* potential_id, double temp_k, int pre_notched) {

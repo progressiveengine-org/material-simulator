@@ -45,12 +45,14 @@ jobs:
           em++ -O2 -std=c++23 -Wall -Wextra -Wno-unused-parameter \
             -DMS_HAS_PROGRESSIVE_ENGINE=0 \
             -Isrc \
+            src/io/vtk_exporter.cpp \
             src/materials/material_catalog.cpp \
             src/materials/constitutive_models.cpp \
             src/materials/material_registry.cpp \
             src/physics/architecture_3d_solver.cpp \
             src/physics/atomistic_eam_tersoff_cpfem_solver.cpp \
             src/physics/bending_crack_forecast.cpp \
+            src/physics/blast_3d_combustion_solver.cpp \
             src/physics/blast_euler_fsi_solver.cpp \
             src/physics/civil_asphalt_blast_solver.cpp \
             src/physics/cnc_contour_3d_solver.cpp \
@@ -59,6 +61,7 @@ jobs:
             src/physics/drivetrain_gear_solver.cpp \
             src/physics/crt_electron_optics_solver.cpp \
             src/physics/electromagnetics_fdtd_solver.cpp \
+            src/physics/fluid_3d_phase_solver.cpp \
             src/physics/hpdc_solidification_solver.cpp \
             src/physics/implicit_fem_phase_field_3d.cpp \
             src/physics/manufacturing_fibers_solver.cpp \
@@ -70,7 +73,9 @@ jobs:
             src/physics/mpm_and_3d_plasticity_solver.cpp \
             src/physics/mpm_ballistics_impact_solver.cpp \
             src/physics/mpm_metal_cutting_solver.cpp \
+            src/physics/scene_builder_physics.cpp \
             src/physics/unified_multiphysics_kernel.cpp \
+            src/render/marching_cubes_3d.cpp \
             src/wasm/ms_wasm_api.cpp \
             -sMODULARIZE=1 \
             -sEXPORT_NAME=createMaterialSimWasm \

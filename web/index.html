@@ -40,6 +40,7 @@
     <button class="tab" data-tab="fem3d_mpm3d" data-i18n="showcase.fem3d_mpm3d">3D Implicit FEM (STL/OBJ) &amp; 3D MPM</button>
     <button class="tab" data-tab="blast_em3d" data-i18n="showcase.blast_em3d">Blast Euler FSI &amp; 3D Maxwell/PIC</button>
     <button class="tab" data-tab="atom_cpfem_gpu" data-i18n="showcase.atom_cpfem_gpu">Atoms EAM/Tersoff, 3D CPFEM &amp; WebGPU</button>
+    <button class="tab" data-tab="builder_fluids" data-i18n="showcase.builder_fluids">3D Builder (pe_worldedit), Water 3D &amp; 3D Blast</button>
   </nav>
 
   <main class="workspace">
@@ -54,6 +55,10 @@
       </div>
       <div id="pe3d-render-bar" class="render-bar hidden">
         <label class="field-inline">
+          <input id="inp-pe-gi" type="checkbox" checked />
+          <span data-i18n="ui.render_gi">PE 0.2 GI+FXAA</span>
+        </label>
+        <label class="field-inline">
           <input id="inp-pe-bloom" type="checkbox" checked />
           <span data-i18n="ui.render_bloom">HDR Bloom</span>
         </label>
@@ -62,9 +67,19 @@
           <span data-i18n="ui.render_shadows">PCF Shadows</span>
         </label>
         <label class="field-inline">
+          <input id="inp-pe-iso" type="checkbox" />
+          <span data-i18n="ui.render_iso">3D Iso Surface</span>
+        </label>
+        <label class="field-inline">
           <input id="inp-pe-turntable" type="checkbox" />
           <span data-i18n="ui.render_turntable">Turntable</span>
         </label>
+        <select id="inp-pe-cammode" aria-label="EditCamera mode">
+          <option value="0">Cam: Orbit</option>
+          <option value="1">Cam: Top Plan</option>
+          <option value="2">Cam: Fly 3D</option>
+          <option value="3">Cam: Walk</option>
+        </select>
         <select id="inp-pe-theme" aria-label="Studio theme">
           <option value="0">Darkroom Lab</option>
           <option value="1">Daylight Studio</option>
@@ -76,11 +91,38 @@
           <option value="2">Normals</option>
           <option value="3">Depth</option>
         </select>
-        <span id="pe3d-stats" class="engine-badge">HDR + PCF</span>
+        <span id="pe3d-stats" class="engine-badge">PE0.2 GI+PCF</span>
+      </div>
+      <div id="pe3d-cad-bar" class="render-bar cad-bar hidden">
+        <select id="inp-clip-axis" aria-label="3D Clipping Plane Axis">
+          <option value="0">3D Slice: Off</option>
+          <option value="1">3D Slice: X Plane</option>
+          <option value="2">3D Slice: Y Plane</option>
+          <option value="3">3D Slice: Z Plane</option>
+        </select>
+        <label class="field-inline">
+          <span data-i18n="ui.cad_clip_pos">Plane</span>
+          <input id="inp-clip-pos" type="range" min="-1" max="1" step="0.02" value="0" />
+        </label>
+        <label class="field-inline">
+          <input id="inp-clip-invert" type="checkbox" />
+          <span data-i18n="ui.cad_clip_flip">Flip</span>
+        </label>
+        <button id="btn-pe-snapshot" type="button" data-i18n="ui.cad_snapshot">PNG Snapshot</button>
+        <button id="btn-pe-vtk" type="button" data-i18n="ui.cad_vtk">Export 3D VTK</button>
       </div>
       <canvas id="sim-canvas" width="900" height="560" aria-label="Interactive materials physics canvas"></canvas>
       <canvas id="pe-gl-canvas" width="900" height="560" class="hidden" aria-label="Progressive Engine 3D WebGL2 viewport"></canvas>
       <canvas id="webgpu-canvas" width="900" height="560" class="hidden" aria-label="WebGPU 65,536-particle 3D MLS-MPM viewport"></canvas>
+      <div id="pe3d-colorbar" class="pe3d-colorbar hidden">
+        <span id="cb-title" class="cb-title">Safety Factor (SF)</span>
+        <div id="cb-grad" class="colorbar-gradient"></div>
+        <div class="cb-ticks">
+          <span id="cb-min">0.5</span>
+          <span id="cb-mid">2.0</span>
+          <span id="cb-max">5.0</span>
+        </div>
+      </div>
       <div id="pe3d-inspector" class="pe3d-inspector hidden"></div>
       <div id="canvas-hint" class="hint" data-i18n="ui.click_brick_hint">
         Click or tap any brick to remove support and observe load redistribution and progressive collapse.
@@ -487,6 +529,74 @@
         <div class="action-row">
           <button id="btn-webgpu-bench" class="primary" data-i18n="ui.s3_webgpu_btn">Run WebGPU WGSL 65k Benchmark</button>
         </div>
+      </div>
+
+      <!-- Phase 10: Interactive 3D World Builder (`pe_worldedit`), 3D Water/Phase Change & Full 3D Blast/Combustion -->
+      <div id="panel-builder-fluids" class="control-panel hidden">
+        <label class="field">
+          <span data-i18n="ui.bf_submode">3D Sandbox / Continuum Module</span>
+          <select id="inp-bf-mode">
+            <option value="world_builder">3D World &amp; Structure Builder (pe_worldedit + .fspatch.json)</option>
+            <option value="water_3d">3D Water Hydrodynamics (Refractive Iso + Ice/Steam Phase)</option>
+            <option value="blast_3d">Full 3D MUSCL-HLLC Blast &amp; Arrhenius Combustion Fireball</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.bf_preset">Template / Scenario Preset</span>
+          <select id="inp-bf-preset">
+            <option value="two_story_frame">Builder: 2-Story Concrete/Timber Frame</option>
+            <option value="brick_arch">Builder: Masonry Brick Arch &amp; Lintel</option>
+            <option value="armor_test_rig">Builder: Composite Armor + Glass Rig</option>
+            <option value="bridge_pier">Builder: 2-Span Bridge on Driven Piles</option>
+            <option value="dam_break">Water 3D: Dam-Break vs Concrete Pier</option>
+            <option value="phase_change">Water 3D: Boiling Steam / Cryo Ice Phase Change</option>
+            <option value="splash">Water 3D: Surface-Tension Droplet Crown Splash</option>
+            <option value="urban_3d">Blast 3D: Urban 3D Detonation &amp; Panel Breach</option>
+            <option value="thermobaric">Blast 3D: Arrhenius Thermobaric Combustion Fireball</option>
+            <option value="open_air">Blast 3D: Free-Field Spherical Shockwave</option>
+          </select>
+        </label>
+        <div id="builder-edit-box" class="builder-edit-box">
+          <div class="action-row">
+            <select id="inp-bf-kind" aria-label="New element kind">
+              <option value="column">Column</option>
+              <option value="slab">Slab</option>
+              <option value="brick">Brick Block</option>
+              <option value="beam">Beam</option>
+              <option value="armor_plate">Armor Plate</option>
+              <option value="glass">Glass Panel</option>
+            </select>
+            <select id="inp-bf-mat" aria-label="New element material">
+              <option value="concrete_c30_37">Concrete C30/37</option>
+              <option value="clay_brick_common">Clay Brick</option>
+              <option value="scots_pine_c24">Scots Pine C24</option>
+              <option value="steel_4340_drivetrain">AISI 4340 Steel</option>
+              <option value="soda_lime_glass">Soda-Lime Glass</option>
+            </select>
+          </div>
+          <div class="action-row builder-actions">
+            <button id="btn-bf-add" type="button" class="primary" data-i18n="ui.bf_add">+ Add Part</button>
+            <button id="btn-bf-rot" type="button" data-i18n="ui.bf_rot">Rotate 15°</button>
+            <button id="btn-bf-del" type="button" data-i18n="ui.bf_del">Delete</button>
+          </div>
+          <div class="action-row builder-actions">
+            <button id="btn-bf-undo" type="button" data-i18n="ui.bf_undo">Undo</button>
+            <button id="btn-bf-redo" type="button" data-i18n="ui.bf_redo">Redo</button>
+            <button id="btn-bf-patch" type="button" data-i18n="ui.bf_patch">Save .fspatch</button>
+          </div>
+          <label class="field-inline">
+            <input id="inp-bf-runsim" type="checkbox" />
+            <span data-i18n="ui.bf_runsim">Simulate 3D Structural Collapse</span>
+          </label>
+        </div>
+        <label class="field">
+          <span><span data-i18n="ui.bf_p1">Load (kPa) / Plate Temp (K) / TNT (kg)</span>: <strong id="val-bf-p1">65</strong></span>
+          <input id="inp-bf-p1" type="range" min="0" max="600" step="5" value="65" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.bf_p2">Seismic (m/s^2) / Wall Strength (x)</span>: <strong id="val-bf-p2">1.0</strong></span>
+          <input id="inp-bf-p2" type="range" min="0" max="18" step="0.5" value="1.0" />
+        </label>
       </div>
 
       <div id="telemetry-grid" class="telemetry-grid"></div>

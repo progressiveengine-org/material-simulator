@@ -174,6 +174,67 @@ button:hover, select:hover {
   font-size: 0.8rem;
 }
 
+.cad-bar button {
+  min-height: 1.9rem;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.78rem;
+}
+
+.cad-bar input[type="range"] {
+  width: 6.5rem;
+  accent-color: #38bdf8;
+}
+
+.pe3d-colorbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin-top: 0.5rem;
+  padding: 0.4rem 0.65rem;
+  background: #0d141e;
+  border: 1px solid var(--border);
+  border-radius: 0.45rem;
+  font-size: 0.78rem;
+}
+
+.cb-title {
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.colorbar-gradient {
+  flex: 1 1 8rem;
+  height: 0.65rem;
+  border-radius: 0.3rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(90deg, #f85149, #d29922, #3fb950, #238636);
+}
+
+.cb-ticks {
+  display: flex;
+  gap: 0.7rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--muted);
+}
+
+.builder-edit-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.55rem;
+  background: #0f151e;
+  border: 1px solid var(--border);
+  border-radius: 0.45rem;
+}
+
+.builder-actions button {
+  min-height: 2rem;
+  padding: 0.25rem 0.45rem;
+  font-size: 0.78rem;
+}
+
 #sim-canvas, #pe-gl-canvas, #webgpu-canvas {
   display: block;
   width: 100%;

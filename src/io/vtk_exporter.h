@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+
+#include <string>
+
+#include "physics/blast_3d_combustion_solver.h"
+#include "physics/fluid_3d_phase_solver.h"
+#include "physics/implicit_fem_phase_field_3d.h"
+#include "physics/mpm_3d_continuum_solver.h"
+#include "physics/scene_builder_physics.h"
+
+namespace ms {
+
+/// Exports ParaView-compatible Legacy VTK 4.2 ASCII datasets directly from live C++26 solvers
+/// (shared between Browser WASM one-click export and Native High-Precision Offline CLI `ms_cli`).
+class VtkExporter {
+ public:
+  /// Exports 3D Implicit Hex8 FEM + Phase-Field Fracture mesh (`DATASET UNSTRUCTURED_GRID`, VTK_HEXAHEDRON=12).
+  [[nodiscard]] static std::string exportFem3D(const ImplicitFemPhaseField3DSolver& solver);
+
+  /// Exports 3D Multi-Material MLS-MPM continuum particles (`DATASET POLYDATA` + velocity/T/strain/damage).
+  [[nodiscard]] static std::string exportMpm3D(const MlsMpm3DContinuumSolver& solver);
+
+  /// Exports 3D Water / Ice / Steam hydrodynamics particles (`DATASET POLYDATA` + phase/T/P/velocity).
+  [[nodiscard]] static std::string exportFluid3D(const Fluid3DPhaseSolver& solver);
+
+  /// Exports 3D Compressible MUSCL-HLLC Blast + Arrhenius Combustion volume (`DATASET STRUCTURED_POINTS`).
+  [[nodiscard]] static std::string exportBlast3D(const Blast3DCombustionSolver& solver);
+
+  /// Exports custom 3D World Builder elements (`DATASET UNSTRUCTURED_GRID` boxes + SF/stress).
+  [[nodiscard]] static std::string exportBuilder3D(const SceneBuilderPhysics& builder);
+
+  /// Exports tabular CSV telemetry summary for spreadsheets / Python post-processing.
+  [[nodiscard]] static std::string exportFem3DCsv(const ImplicitFemPhaseField3DSolver& solver);
+  [[nodiscard]] static std::string exportBuilder3DCsv(const SceneBuilderPhysics& builder);
+};
+
+}  // namespace ms

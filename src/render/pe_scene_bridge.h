@@ -8,12 +8,14 @@
 #include "physics/architecture_3d_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/ballistics_armor_solver.h"
+#include "physics/blast_3d_combustion_solver.h"
 #include "physics/blast_euler_fsi_solver.h"
 #include "physics/civil_asphalt_blast_solver.h"
 #include "physics/cnc_contour_3d_solver.h"
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
+#include "physics/fluid_3d_phase_solver.h"
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/manufacturing_fibers_solver.h"
@@ -24,6 +26,7 @@
 #include "physics/mpm_metal_cutting_solver.h"
 #include "physics/multiphysics_continuum_extensions.h"
 #include "physics/progressive_fracture_solver.h"
+#include "physics/scene_builder_physics.h"
 
 #if MS_HAS_PROGRESSIVE_ENGINE
 #include "engine/engine.h"
@@ -282,6 +285,7 @@ struct CncContour3DPeScene {
   std::shared_ptr<fs::Mesh> workpiece_mesh;
   std::shared_ptr<fs::Group> phantom_tool_group;
   std::shared_ptr<fs::Points> spark_cloud;
+  std::shared_ptr<fs::Mesh> spark_ribbons;
   std::shared_ptr<fs::Camera> camera;
 };
 
@@ -309,11 +313,15 @@ void syncImplicitFem3DPEScene(
 struct Mpm3DContinuumPeScene {
   std::shared_ptr<fs::Scene> scene;
   std::shared_ptr<fs::Points> particle_cloud;
+  std::shared_ptr<fs::Mesh> isosurface_mesh;
   std::shared_ptr<fs::Camera> camera;
 };
 
 [[nodiscard]] Mpm3DContinuumPeScene buildMpm3DContinuumPEScene(const MlsMpm3DContinuumSolver& sim);
-void syncMpm3DContinuumPEScene(Mpm3DContinuumPeScene& pe_scene, const MlsMpm3DContinuumSolver& sim);
+void syncMpm3DContinuumPEScene(
+    Mpm3DContinuumPeScene& pe_scene,
+    const MlsMpm3DContinuumSolver& sim,
+    bool show_isosurface = false);
 
 /// Live 3D Progressive Engine scene graph for Compressible Blast Gas Dynamics + Two-Way FSI
 /// (3D shockwave overpressure surface + solid/breaching building panels).
@@ -358,6 +366,55 @@ struct FftCpfem3DPeScene {
 };
 
 [[nodiscard]] FftCpfem3DPeScene buildFftCpfem3DPEScene(const FftCpfemPolycrystal3DSolver& sim);
+
+/// Live 3D Progressive Engine scene graph for the Interactive 3D World & Structure Builder
+/// powered by Progressive Engine's migrated `pe_worldedit` (`SceneBuilder` + `DimensionLine`).
+struct WorldBuilderPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Group> elements_group;
+  std::vector<std::shared_ptr<fs::Mesh>> element_meshes;
+  std::shared_ptr<fs::LineSegments> dimension_lines;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] WorldBuilderPeScene buildWorldBuilderPEScene(
+    const SceneBuilderPhysics& sim,
+    const std::string& selected_id = "");
+void syncWorldBuilderPEScene(
+    WorldBuilderPeScene& pe_scene,
+    const SceneBuilderPhysics& sim,
+    const std::string& selected_id = "");
+
+/// Live 3D Progressive Engine scene graph for 3D Water / Ice / Steam Hydrodynamics
+/// featuring Screen-Space Refractive 3D Marching Isosurface + Lit 3D Sphere Particles.
+struct Fluid3DPhasePeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Mesh> isosurface_mesh;
+  std::shared_ptr<fs::Points> particle_cloud;
+  std::shared_ptr<fs::Mesh> obstacle_mesh;
+  std::shared_ptr<fs::Mesh> thermal_plate_mesh;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] Fluid3DPhasePeScene buildFluid3DPhasePEScene(const Fluid3DPhaseSolver& sim);
+void syncFluid3DPhasePEScene(
+    Fluid3DPhasePeScene& pe_scene,
+    const Fluid3DPhaseSolver& sim,
+    bool show_isosurface = true);
+
+/// Live 3D Progressive Engine scene graph for Full 3D MUSCL-HLLC Compressible Blast +
+/// Arrhenius Combustion Fireball + 3D Breaching Building Panels + Glowing Ember Ribbons.
+struct Blast3DCombustionPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Mesh> shock_isosurface_mesh;
+  std::shared_ptr<fs::Mesh> ember_ribbons;
+  std::shared_ptr<fs::Group> panel_group;
+  std::vector<std::shared_ptr<fs::Mesh>> panel_meshes;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] Blast3DCombustionPeScene buildBlast3DCombustionPEScene(const Blast3DCombustionSolver& sim);
+void syncBlast3DCombustionPEScene(Blast3DCombustionPeScene& pe_scene, const Blast3DCombustionSolver& sim);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

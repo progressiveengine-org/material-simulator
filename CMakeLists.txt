@@ -26,12 +26,14 @@ if(MS_WITH_ENGINE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/external/progressive-e
 endif()
 
 set(MS_PHYSICS_SOURCES
+  src/io/vtk_exporter.cpp
   src/materials/material_catalog.cpp
   src/materials/constitutive_models.cpp
   src/materials/material_registry.cpp
   src/physics/architecture_3d_solver.cpp
   src/physics/atomistic_eam_tersoff_cpfem_solver.cpp
   src/physics/bending_crack_forecast.cpp
+  src/physics/blast_3d_combustion_solver.cpp
   src/physics/blast_euler_fsi_solver.cpp
   src/physics/civil_asphalt_blast_solver.cpp
   src/physics/cnc_contour_3d_solver.cpp
@@ -40,6 +42,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/drivetrain_gear_solver.cpp
   src/physics/crt_electron_optics_solver.cpp
   src/physics/electromagnetics_fdtd_solver.cpp
+  src/physics/fluid_3d_phase_solver.cpp
   src/physics/hpdc_solidification_solver.cpp
   src/physics/implicit_fem_phase_field_3d.cpp
   src/physics/manufacturing_fibers_solver.cpp
@@ -51,7 +54,9 @@ set(MS_PHYSICS_SOURCES
   src/physics/mpm_and_3d_plasticity_solver.cpp
   src/physics/mpm_ballistics_impact_solver.cpp
   src/physics/mpm_metal_cutting_solver.cpp
+  src/physics/scene_builder_physics.cpp
   src/physics/unified_multiphysics_kernel.cpp
+  src/render/marching_cubes_3d.cpp
   src/render/pe_scene_bridge.cpp
   src/render/pe_visual_materials.cpp
 )
@@ -67,7 +72,7 @@ if(MS_WASM_PE_3D)
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
   )
-  target_include_directories(pe_3d_viewport SYSTEM PRIVATE "${PE_INCLUDE_DIR}")
+  target_include_directories(pe_3d_viewport SYSTEM PRIVATE "${PE_INCLUDE_DIR}" "${PE_CONFIG_INCLUDE_DIR}")
   target_compile_definitions(pe_3d_viewport PRIVATE MS_HAS_PROGRESSIVE_ENGINE=1 MS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
   target_compile_options(pe_3d_viewport PRIVATE -O2 -Wall -Wextra -Wno-unused-parameter -fwasm-exceptions -sUSE_ZLIB=1)
   set_target_properties(pe_3d_viewport PROPERTIES OUTPUT_NAME "pe_3d_viewport" SUFFIX ".js")
@@ -114,7 +119,7 @@ find_package(Threads REQUIRED)
 target_link_libraries(ms_core PUBLIC Threads::Threads)
 
 if(MS_ENGINE_AVAILABLE AND TARGET pe_engine)
-  target_include_directories(ms_core SYSTEM PUBLIC "${PE_INCLUDE_DIR}")
+  target_include_directories(ms_core SYSTEM PUBLIC "${PE_INCLUDE_DIR}" "${PE_CONFIG_INCLUDE_DIR}")
   if(APPLE)
     target_link_libraries(ms_core PUBLIC ${PE_LAYERS})
   else()
@@ -124,6 +129,15 @@ if(MS_ENGINE_AVAILABLE AND TARGET pe_engine)
   target_compile_definitions(ms_core PUBLIC MS_HAS_PROGRESSIVE_ENGINE=1)
 else()
   target_compile_definitions(ms_core PUBLIC MS_HAS_PROGRESSIVE_ENGINE=0)
+endif()
+
+# Native Multi-Threaded High-Precision Offline CLI (`ms_cli`) with optional OpenMP
+find_package(OpenMP QUIET)
+add_executable(ms_cli src/cli/ms_cli_main.cpp)
+target_link_libraries(ms_cli PRIVATE pe_physics_mat)
+target_compile_options(ms_cli PRIVATE ${MS_WARN})
+if(OpenMP_CXX_FOUND)
+  target_link_libraries(ms_cli PRIVATE OpenMP::OpenMP_CXX)
 endif()
 
 if(MS_TESTS)
@@ -149,7 +163,8 @@ if(MS_TESTS)
       implicit_fem3d_and_mpm3d_test
       blast_fsi_and_maxwell3d_test
       atomistic_cpfem_multiphysics_test
-      visual_rendering_pipeline_test)
+      visual_rendering_pipeline_test
+      world_builder_water3d_blast3d_cli_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

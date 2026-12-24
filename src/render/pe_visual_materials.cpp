@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <vector>
 
 #if MS_HAS_PROGRESSIVE_ENGINE
@@ -40,7 +41,47 @@ fs::TexturePtr makeRepeatSrgbTexture(std::vector<std::uint8_t> rgba, int w, int 
   return tex;
 }
 
+fs::RenderTargetPtr& sharedRefractionTarget() {
+  static fs::RenderTargetPtr rt;
+  return rt;
+}
+
 }  // namespace
+
+fs::UniformPtr sharedClipPlaneUniform() {
+  static fs::UniformPtr u = fs::uniform(fs::Vector4(0.0, 0.0, 0.0, 0.0));
+  return u;
+}
+
+void updateGlobalClipPlane(
+    double cx,
+    double cy,
+    double cz,
+    double scene_radius,
+    const PeVisualSettings& settings) {
+  auto u = sharedClipPlaneUniform();
+  if (settings.clip_axis <= 0 || settings.clip_axis > 3) {
+    u->value = fs::Vector4(0.0, 0.0, 0.0, 0.0);
+    return;
+  }
+  const double sign = settings.clip_invert ? -1.0 : 1.0;
+  const double r = std::max(0.02, scene_radius * 0.65);
+  const double offset = std::clamp(settings.clip_pos, -1.0, 1.0) * r;
+  double nx = 0.0, ny = 0.0, nz = 0.0;
+  double plane_coord = 0.0;
+  if (settings.clip_axis == 1) {
+    nx = sign;
+    plane_coord = cx + offset;
+  } else if (settings.clip_axis == 2) {
+    ny = sign;
+    plane_coord = cy + offset;
+  } else {
+    nz = sign;
+    plane_coord = cz + offset;
+  }
+  // Discard where dot(worldPos, n) + d > 0 -> d = -sign * plane_coord
+  u->value = fs::Vector4(nx, ny, nz, -sign * plane_coord);
+}
 
 fs::TexturePtr proceduralBrushedMetalTexture() {
   static fs::TexturePtr cached = []() {
@@ -121,7 +162,6 @@ fs::TexturePtr proceduralLabFloorTexture() {
       for (int x = 0; x < kS; ++x) {
         const bool major_seam = (x < 2 || y < 2);
         const bool sub_seam = ((x % 32) == 0 || (y % 32) == 0);
-        // Subtle M6 optical-bench tapped mounting dot at tile centers
         const int dx = (x % 32) - 16;
         const int dy = (y % 32) - 16;
         const bool tap_hole = (dx * dx + dy * dy <= 4);
@@ -143,18 +183,310 @@ fs::TexturePtr proceduralLabFloorTexture() {
   return cached;
 }
 
+fs::ShaderPatchPtr createMetallicIblBumpPatch(
+    double metalness,
+    double roughness,
+    double bump_scale) {
+  auto patch = std::make_shared<fs::ShaderPatch>();
+  patch->key = "ms_metallic_ibl_bump_clip_v2";
+  patch->uniform("uMsClipPlane", sharedClipPlaneUniform());
+  patch->uniform(
+      "uMsIblParams",
+      fs::uniform(fs::Vector3(
+          std::clamp(metalness, 0.0, 1.0),
+          std::clamp(roughness, 0.05, 0.95),
+          std::clamp(bump_scale, 0.0, 1.0))));
+
+  patch->after(fs::ShaderPatch::Vertex, "common", "varying vec3 vMsWorldPos;\n");
+  patch->after(
+      fs::ShaderPatch::Vertex,
+      "project_vertex",
+      "vec4 msWp4 = vec4(transformed, 1.0);\n"
+      "#ifdef USE_INSTANCING\n"
+      "  msWp4 = instanceMatrix * msWp4;\n"
+      "#endif\n"
+      "msWp4 = modelMatrix * msWp4;\n"
+      "vMsWorldPos = msWp4.xyz;\n");
+
+  patch->after(
+      fs::ShaderPatch::Fragment,
+      "common",
+      "uniform vec4 uMsClipPlane;\n"
+      "uniform vec3 uMsIblParams;\n"
+      "varying vec3 vMsWorldPos;\n"
+      "vec3 msEvalStudioIbl(vec3 R, float rough) {\n"
+      "  float up = clamp(R.y * 0.5 + 0.5, 0.0, 1.0);\n"
+      "  vec3 floorBounce = vec3(0.05, 0.07, 0.11);\n"
+      "  vec3 horizon = vec3(0.24, 0.34, 0.48);\n"
+      "  vec3 zenith = vec3(0.68, 0.80, 0.98);\n"
+      "  vec3 env = mix(floorBounce, horizon, smoothstep(0.0, 0.48, up));\n"
+      "  env = mix(env, zenith, smoothstep(0.48, 0.96, up));\n"
+      "  float keySoftbox = pow(max(0.0, dot(R, normalize(vec3(0.52, 0.74, 0.42)))), mix(42.0, 5.0, rough));\n"
+      "  float rimStrip = pow(max(0.0, dot(R, normalize(vec3(-0.72, 0.32, -0.58)))), mix(24.0, 4.0, rough));\n"
+      "  env += vec3(1.55, 1.48, 1.38) * keySoftbox * (1.0 - 0.55 * rough);\n"
+      "  env += vec3(0.42, 0.78, 1.25) * rimStrip * (1.0 - 0.45 * rough);\n"
+      "  return env;\n"
+      "}\n");
+
+  patch->after(
+      fs::ShaderPatch::Fragment,
+      "clipping_planes_fragment",
+      "if (dot(vMsWorldPos, uMsClipPlane.xyz) + uMsClipPlane.w > 0.0) discard;\n");
+
+  // Procedural machined micro-scratch / fracture bump perturbation using screen-space derivatives
+  patch->after(
+      fs::ShaderPatch::Fragment,
+      "normal_fragment_maps",
+      "if (uMsIblParams.z > 0.01) {\n"
+      "  float scratch = sin(vMsWorldPos.x * 260.0 + sin(vMsWorldPos.z * 95.0) * 1.4)\n"
+      "                * cos(vMsWorldPos.y * 190.0 - vMsWorldPos.z * 140.0);\n"
+      "  vec3 dpdx = dFdx(vMsWorldPos);\n"
+      "  vec3 dpdy = dFdy(vMsWorldPos);\n"
+      "  float dhdx = dFdx(scratch);\n"
+      "  float dhdy = dFdy(scratch);\n"
+      "  vec3 bump = (dpdx * dhdx + dpdy * dhdy) * (uMsIblParams.z * 4.5);\n"
+      "  normal = normalize(normal - clamp(bump, vec3(-0.18), vec3(0.18)));\n"
+      "}\n");
+
+  // Studio IBL Fresnel reflection + glowing CAD cut-section interior highlight
+  patch->before(
+      fs::ShaderPatch::Fragment,
+      "opaque_fragment",
+      "{\n"
+      "  vec3 viewDir = normalize(vViewPosition);\n"
+      "  float ndotv = max(0.0, dot(normal, viewDir));\n"
+      "  vec3 rView = reflect(-viewDir, normal);\n"
+      "  vec3 rWorld = normalize(transpose(mat3(viewMatrix)) * rView);\n"
+      "  float metal = uMsIblParams.x;\n"
+      "  float rough = uMsIblParams.y;\n"
+      "  vec3 f0 = mix(vec3(0.04), diffuseColor.rgb, metal);\n"
+      "  vec3 fresnel = f0 + (1.0 - f0) * pow(1.0 - ndotv, 5.0);\n"
+      "  vec3 ibl = msEvalStudioIbl(rWorld, rough);\n"
+      "  outgoingLight += ibl * fresnel * (0.28 + 0.55 * metal);\n"
+      "  if (!gl_FrontFacing && dot(uMsClipPlane.xyz, uMsClipPlane.xyz) > 0.01) {\n"
+      "    float hatch = step(0.5, fract((vMsWorldPos.x + vMsWorldPos.y + vMsWorldPos.z) * 28.0));\n"
+      "    outgoingLight = mix(outgoingLight, vec3(0.95, 0.52, 0.14) * (0.55 + 0.35 * hatch), 0.42);\n"
+      "  }\n"
+      "}\n");
+
+  return patch;
+}
+
+fs::ShaderPatchPtr createClipSlicerPatch() {
+  static fs::ShaderPatchPtr cached = []() {
+    auto patch = std::make_shared<fs::ShaderPatch>();
+    patch->key = "ms_cad_clip_slicer_v1";
+    patch->uniform("uMsClipPlane", sharedClipPlaneUniform());
+
+    patch->after(fs::ShaderPatch::Vertex, "common", "varying vec3 vMsWorldPos;\n");
+    patch->after(
+        fs::ShaderPatch::Vertex,
+        "project_vertex",
+        "vec4 msWp4 = vec4(transformed, 1.0);\n"
+        "#ifdef USE_INSTANCING\n"
+        "  msWp4 = instanceMatrix * msWp4;\n"
+        "#endif\n"
+        "msWp4 = modelMatrix * msWp4;\n"
+        "vMsWorldPos = msWp4.xyz;\n");
+
+    patch->after(
+        fs::ShaderPatch::Fragment,
+        "common",
+        "uniform vec4 uMsClipPlane;\n"
+        "varying vec3 vMsWorldPos;\n");
+
+    patch->after(
+        fs::ShaderPatch::Fragment,
+        "clipping_planes_fragment",
+        "if (dot(vMsWorldPos, uMsClipPlane.xyz) + uMsClipPlane.w > 0.0) discard;\n");
+
+    patch->before(
+        fs::ShaderPatch::Fragment,
+        "opaque_fragment",
+        "if (!gl_FrontFacing && dot(uMsClipPlane.xyz, uMsClipPlane.xyz) > 0.01) {\n"
+        "  float hatch = step(0.5, fract((vMsWorldPos.x + vMsWorldPos.y + vMsWorldPos.z) * 24.0));\n"
+        "  outgoingLight = mix(outgoingLight, vec3(0.96, 0.56, 0.16) * (0.50 + 0.40 * hatch), 0.45);\n"
+        "}\n");
+    return patch;
+  }();
+  return cached;
+}
+
+void attachUniversalCadClipPatch(fs::Scene& scene) {
+  auto clipPatch = createClipSlicerPatch();
+  scene.traverse([&](fs::Object3D& obj) {
+    if (obj.type != fs::ObjectType::Mesh && obj.type != fs::ObjectType::InstancedMesh) return;
+    if (obj.name == "studio_floor" || obj.name == "cad_clip_gizmo") return;
+    auto* mesh = static_cast<fs::Mesh*>(&obj);
+    if (!mesh->material) return;
+    auto& mat = *mesh->material;
+    if (mat.patch != nullptr) return;
+    if (mat.type == fs::MaterialType::Phong || mat.type == fs::MaterialType::Lambert) {
+      mat.patch = clipPatch;
+      mat.side = fs::Side::Double;
+      mat.needsUpdate();
+    }
+  });
+}
+
+fs::MaterialPtr createRefractiveGlassWaterMaterial(
+    bool is_water,
+    double ior,
+    double tint_r,
+    double tint_g,
+    double tint_b,
+    const char* name) {
+  static const char* kRefractVs = R"GLSL(
+varying vec3 vWorldPos;
+varying vec3 vViewPos;
+varying vec3 vViewNormal;
+varying vec3 vWorldNormal;
+varying vec3 vVertColor;
+
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vViewPos = -mv.xyz;
+  vViewNormal = normalize(normalMatrix * normal);
+  vWorldNormal = normalize(mat3(modelMatrix) * normal);
+#ifdef USE_COLOR
+  vVertColor = color;
+#else
+  vVertColor = vec3(1.0);
+#endif
+  gl_Position = projectionMatrix * mv;
+}
+)GLSL";
+
+  static const char* kRefractFs = R"GLSL(
+uniform sampler2D tRefractColor;
+uniform sampler2D tRefractDepth;
+uniform vec2 uViewportSize;
+uniform vec4 uMsClipPlane;
+uniform vec3 uTint;
+uniform vec3 uOptical; // x=ior, y=isWater, z=time
+varying vec3 vWorldPos;
+varying vec3 vViewPos;
+varying vec3 vViewNormal;
+varying vec3 vWorldNormal;
+varying vec3 vVertColor;
+
+void main() {
+  if (dot(vWorldPos, uMsClipPlane.xyz) + uMsClipPlane.w > 0.0) discard;
+
+  vec3 N = normalize(gl_FrontFacing ? vViewNormal : -vViewNormal);
+  vec3 Nw = normalize(gl_FrontFacing ? vWorldNormal : -vWorldNormal);
+  vec3 V = normalize(vViewPos);
+  float ndotv = clamp(dot(N, V), 0.0, 1.0);
+
+  // Physically based Schlick Fresnel from index of refraction n (water 1.333, glass 1.52)
+  float ior = max(1.02, uOptical.x);
+  float f0 = pow((ior - 1.0) / (ior + 1.0), 2.0);
+  float fresnel = f0 + (1.0 - f0) * pow(1.0 - ndotv, 5.0);
+
+  // Screen-space refracted UV with RGB chromatic dispersion
+  vec2 screenUv = gl_FragCoord.xy / max(vec2(1.0), uViewportSize);
+  float refractAmt = (ior - 1.0) * 0.065 * (1.0 - 0.35 * ndotv);
+  vec2 offset = N.xy * refractAmt;
+  vec2 uvR = clamp(screenUv + offset * 0.92, vec2(0.002), vec2(0.998));
+  vec2 uvG = clamp(screenUv + offset * 1.00, vec2(0.002), vec2(0.998));
+  vec2 uvB = clamp(screenUv + offset * 1.10, vec2(0.002), vec2(0.998));
+
+  vec3 bgRefract = vec3(
+      texture(tRefractColor, uvR).r,
+      texture(tRefractColor, uvG).g,
+      texture(tRefractColor, uvB).b);
+
+  // Depth-based Beer-Lambert transmission & optical caustics shimmer
+  float bgDepth = texture(tRefractDepth, uvG).r;
+  float thickness = clamp((bgDepth - gl_FragCoord.z) * 24.0, 0.04, 1.0);
+  vec3 tintCol = uTint * vVertColor;
+  vec3 absorption = mix(vec3(1.0), tintCol, 0.35 + 0.55 * thickness);
+  float caustic = 0.0;
+  if (uOptical.y > 0.5) {
+    float t = uOptical.z;
+    float w1 = sin(vWorldPos.x * 36.0 + t * 2.8) * cos(vWorldPos.z * 34.0 - t * 2.2);
+    float w2 = sin((vWorldPos.x - vWorldPos.z) * 48.0 + t * 3.4);
+    caustic = pow(max(0.0, 0.5 + 0.5 * (w1 * 0.6 + w2 * 0.4)), 4.0) * 0.28;
+  }
+
+  // Analytic studio sky reflection + sharp sun specular
+  vec3 R = normalize(transpose(mat3(viewMatrix)) * reflect(-V, N));
+  vec3 skyRefl = mix(vec3(0.09, 0.14, 0.22), vec3(0.82, 0.92, 1.0), clamp(R.y * 0.5 + 0.5, 0.0, 1.0));
+  vec3 L = normalize(vec3(0.55, 0.78, 0.45));
+  vec3 H = normalize(L + normalize(transpose(mat3(viewMatrix)) * V));
+  float spec = pow(max(0.0, dot(Nw, H)), 96.0) * 1.65;
+
+  vec3 transmitted = bgRefract * absorption + tintCol * (0.14 + caustic);
+  vec3 col = mix(transmitted, skyRefl, clamp(fresnel * 1.35 + 0.08, 0.0, 0.92)) + vec3(1.0, 0.98, 0.94) * spec;
+
+#ifdef TONE_MAPPING
+  col = toneMapping(col);
+#endif
+  gl_FragColor = linearToOutputTexel(vec4(col, 0.92));
+}
+)GLSL";
+
+  auto uColor = fs::uniform(fs::TexturePtr{});
+  auto uDepth = fs::uniform(fs::TexturePtr{});
+  auto uSize = fs::uniform(fs::Vector2(800.0, 500.0));
+  auto uOptical = fs::uniform(fs::Vector3(ior, is_water ? 1.0 : 0.0, 0.0));
+
+  std::map<std::string, fs::UniformPtr> uniforms;
+  uniforms["tRefractColor"] = uColor;
+  uniforms["tRefractDepth"] = uDepth;
+  uniforms["uViewportSize"] = uSize;
+  uniforms["uMsClipPlane"] = sharedClipPlaneUniform();
+  uniforms["uTint"] = fs::uniform(fs::Vector3(tint_r, tint_g, tint_b));
+  uniforms["uOptical"] = uOptical;
+
+  fs::MaterialParams mp{};
+  mp.transparent = true;
+  mp.depthWrite = true;
+  mp.vertexColors = true;
+  mp.side = fs::Side::Double;
+  mp.toneMapped = true;
+  mp.name = name;
+
+  auto mat = fs::shaderMaterial(kRefractVs, kRefractFs, std::move(uniforms), mp);
+  mat->onBeforeRender = [uColor, uDepth, uSize, uOptical](fs::Renderer& r, fs::Scene&, fs::Camera&) {
+    const auto activeRt = r.getRenderTarget();
+    const int w = std::max(64, activeRt ? activeRt->width : r.bufferWidth());
+    const int h = std::max(64, activeRt ? activeRt->height : r.bufferHeight());
+    auto& refRt = sharedRefractionTarget();
+    if (!refRt || refRt->width != w || refRt->height != h) {
+      refRt = fs::make<fs::RenderTarget>(w, h, true, 1);
+      refRt->depthTexture = true;
+      refRt->halfFloat = false;
+      refRt->texture->minFilter = fs::Filter::Linear;
+      refRt->texture->magFilter = fs::Filter::Linear;
+    }
+    if (r.copyColorDepth(refRt, activeRt)) {
+      uColor->value = refRt->texture;
+      uDepth->value = refRt->depthMap;
+    }
+    uSize->value = fs::Vector2(static_cast<double>(w), static_cast<double>(h));
+    if (auto* v3 = std::get_if<fs::Vector3>(&uOptical->value)) {
+      v3->z += 0.032;
+    }
+  };
+  return mat;
+}
+
 fs::MaterialPtr createLitSphereParticlesMaterial(
     double point_size_px,
     double emissive_boost,
     const char* name) {
-  // Pure GLSL ES 3.00 Ray-Traced Lit 3D Sphere-Impostor + HDR Incandescent Glow shader
-  // Uses pe_engine's standard ShaderMaterial prefix (`position`, `color`, `modelViewMatrix`, `projectionMatrix`).
   static const char* kSphereVs = R"GLSL(
 uniform float uPointSize;
 varying vec3 vColor;
+varying vec3 vWorldPos;
 varying float vDepthFade;
 
 void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
   vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mvPos;
 #ifdef USE_COLOR
@@ -170,20 +502,22 @@ void main() {
 
   static const char* kSphereFs = R"GLSL(
 uniform float uEmissiveBoost;
+uniform vec4 uMsClipPlane;
 varying vec3 vColor;
+varying vec3 vWorldPos;
 varying float vDepthFade;
 
 void main() {
+  if (dot(vWorldPos, uMsClipPlane.xyz) + uMsClipPlane.w > 0.0) discard;
+
   vec2 p = gl_PointCoord * 2.0 - 1.0;
   float r2 = dot(p, p);
   if (r2 > 1.0) discard;
 
-  // Exact analytic sphere surface normal in view space
   float nz = sqrt(max(0.0, 1.0 - r2));
   vec3 N = vec3(p.x, -p.y, nz);
   vec3 V = vec3(0.0, 0.0, 1.0);
 
-  // Studio 3-point illumination: key sun + cool rim light + sky fill + Fresnel rim specular
   vec3 Lkey = normalize(vec3(0.55, 0.72, 0.65));
   vec3 Lrim = normalize(vec3(-0.68, 0.35, 0.25));
   float ndotl = max(0.0, dot(N, Lkey));
@@ -191,11 +525,9 @@ void main() {
   float hemi = 0.5 + 0.5 * N.y;
   float rim = pow(clamp(1.0 - nz, 0.0, 1.0), 2.4);
 
-  // GGX-style tight metallic specular highlight
   vec3 H = normalize(Lkey + V);
   float spec = pow(max(0.0, dot(N, H)), 36.0) * 0.58;
 
-  // Detect hot/incandescent/emissive particles (sparks, molten steel, shock plasma, PIC beam)
   float lum = luminance(vColor);
   float heatGlow = smoothstep(0.50, 0.92, lum);
 
@@ -203,11 +535,9 @@ void main() {
               + vec3(0.55, 0.80, 1.0) * rimBack * (0.4 + 0.6 * vColor)
               + vec3(0.88, 0.94, 1.0) * (spec + 0.22 * rim);
 
-  // Push incandescent core smoothly into HDR > 1.0 so the GPU HDR Bloom pass wraps it in optical glow!
   vec3 hdrCore = vColor * (1.0 + uEmissiveBoost * heatGlow * (0.55 + 0.75 * nz));
   vec3 col = mix(shaded, hdrCore, heatGlow * 0.85) * vDepthFade;
 
-  // Soft antialiased outer sphere rim
   float edgeAlpha = 1.0 - smoothstep(0.84, 1.0, r2);
   if (edgeAlpha < 0.05) discard;
 
@@ -221,12 +551,181 @@ void main() {
   std::map<std::string, fs::UniformPtr> uniforms;
   uniforms["uPointSize"] = fs::uniform(point_size_px);
   uniforms["uEmissiveBoost"] = fs::uniform(emissive_boost);
+  uniforms["uMsClipPlane"] = sharedClipPlaneUniform();
 
   fs::MaterialParams mp{};
   mp.vertexColors = true;
   mp.toneMapped = true;
   mp.name = name;
   return fs::shaderMaterial(kSphereVs, kSphereFs, std::move(uniforms), mp);
+}
+
+fs::GeometryPtr buildMotionSparkRibbonGeometry(
+    const std::vector<std::array<double, 3>>& positions,
+    const std::vector<std::array<double, 3>>& velocities,
+    const std::vector<std::array<double, 3>>& colors,
+    double half_width_m,
+    double trail_time_s) {
+  std::vector<float> pos;
+  std::vector<float> col;
+  const std::size_t n = std::min(positions.size(), velocities.size());
+  pos.reserve(n * 18u);
+  col.reserve(n * 18u);
+
+  for (std::size_t i = 0; i < n; ++i) {
+    const double px = positions[i][0];
+    const double py = positions[i][1];
+    const double pz = positions[i][2];
+    const double vx = velocities[i][0];
+    const double vy = velocities[i][1];
+    const double vz = velocities[i][2];
+    const double spd = std::sqrt(vx * vx + vy * vy + vz * vz);
+    if (spd < 1e-4) continue;
+
+    const double tx = px - vx * trail_time_s;
+    const double ty = py - vy * trail_time_s;
+    const double tz = pz - vz * trail_time_s;
+
+    // Perpendicular ribbon half-width vector
+    double sx = -vz / spd;
+    double sy = 0.0;
+    double sz = vx / spd;
+    if (std::hypot(sx, sz) < 1e-3) {
+      sx = 1.0;
+      sz = 0.0;
+    }
+    const double sl = std::max(1e-6, std::hypot(sx, sz));
+    sx = (sx / sl) * half_width_m;
+    sz = (sz / sl) * half_width_m;
+
+    const float cr = (i < colors.size()) ? static_cast<float>(colors[i][0]) : 1.0f;
+    const float cg = (i < colors.size()) ? static_cast<float>(colors[i][1]) : 0.75f;
+    const float cb = (i < colors.size()) ? static_cast<float>(colors[i][2]) : 0.25f;
+
+    // Head bright incandescent -> tail amber fade (2 triangles per ribbon)
+    const float hR = cr * 1.6f, hG = cg * 1.5f, hB = cb * 1.2f;
+    const float tR = cr * 0.45f, tG = cg * 0.22f, tB = cb * 0.06f;
+
+    auto pushV = [&](double x, double y, double z, float r, float g, float b) {
+      pos.push_back(static_cast<float>(x));
+      pos.push_back(static_cast<float>(y));
+      pos.push_back(static_cast<float>(z));
+      col.push_back(r);
+      col.push_back(g);
+      col.push_back(b);
+    };
+
+    pushV(px + sx, py + sy, pz + sz, hR, hG, hB);
+    pushV(px - sx, py - sy, pz - sz, hR, hG, hB);
+    pushV(tx, ty, tz, tR, tG, tB);
+
+    // Crossed vertical fin so ribbon stays visible from top-down camera too
+    pushV(px, py + half_width_m, pz, hR, hG, hB);
+    pushV(px, py - half_width_m, pz, hR, hG, hB);
+    pushV(tx, ty, tz, tR, tG, tB);
+  }
+
+  if (pos.empty()) {
+    pos.assign(9, 0.0f);
+    col.assign(9, 0.0f);
+  }
+  auto geom = fs::make<fs::BufferGeometry>();
+  geom->setAttribute("position", fs::attr(std::move(pos), 3));
+  geom->setAttribute("color", fs::attr(std::move(col), 3));
+  geom->computeBoundingSphere();
+  return geom;
+}
+
+fs::MaterialPtr createSparkRibbonMaterial(const char* name) {
+  static const char* kVs = R"GLSL(
+varying vec3 vCol;
+void main() {
+#ifdef USE_COLOR
+  vCol = color;
+#else
+  vCol = vec3(1.5, 0.85, 0.25);
+#endif
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+)GLSL";
+  static const char* kFs = R"GLSL(
+varying vec3 vCol;
+void main() {
+  vec3 c = vCol;
+#ifdef TONE_MAPPING
+  c = toneMapping(c);
+#endif
+  gl_FragColor = linearToOutputTexel(vec4(c, 0.92));
+}
+)GLSL";
+  fs::MaterialParams mp{};
+  mp.vertexColors = true;
+  mp.transparent = true;
+  mp.depthWrite = false;
+  mp.blending = fs::Blending::Additive;
+  mp.side = fs::Side::Double;
+  mp.toneMapped = true;
+  mp.name = name;
+  return fs::shaderMaterial(kVs, kFs, {}, mp);
+}
+
+std::shared_ptr<fs::LineSegments> createClipPlaneGizmo() {
+  std::vector<float> pts(24, 0.0f);
+  auto g = fs::make<fs::BufferGeometry>();
+  g->setAttribute("position", fs::attr(std::move(pts), 3));
+  auto mat = fs::lineBasic({.color = fs::Color(0x38bdf8u), .transparent = true, .opacity = 0.85});
+  auto ls = fs::make<fs::LineSegments>(g, mat);
+  ls->name = "cad_clip_gizmo";
+  ls->visible = false;
+  return ls;
+}
+
+void updateClipPlaneGizmo(
+    fs::LineSegments& gizmo,
+    double cx,
+    double cy,
+    double cz,
+    double scene_radius,
+    const PeVisualSettings& settings) {
+  if (settings.clip_axis <= 0 || settings.clip_axis > 3) {
+    gizmo.visible = false;
+    return;
+  }
+  gizmo.visible = true;
+  const double r = std::max(0.02, scene_radius * 0.65);
+  const double off = std::clamp(settings.clip_pos, -1.0, 1.0) * r;
+  const double e = r * 1.15;
+  std::vector<float> pts;
+  pts.reserve(24);
+  auto seg = [&](double x0, double y0, double z0, double x1, double y1, double z1) {
+    pts.push_back(static_cast<float>(x0));
+    pts.push_back(static_cast<float>(y0));
+    pts.push_back(static_cast<float>(z0));
+    pts.push_back(static_cast<float>(x1));
+    pts.push_back(static_cast<float>(y1));
+    pts.push_back(static_cast<float>(z1));
+  };
+  if (settings.clip_axis == 1) {
+    const double x = cx + off;
+    seg(x, cy - e, cz - e, x, cy + e, cz - e);
+    seg(x, cy + e, cz - e, x, cy + e, cz + e);
+    seg(x, cy + e, cz + e, x, cy - e, cz + e);
+    seg(x, cy - e, cz + e, x, cy - e, cz - e);
+  } else if (settings.clip_axis == 2) {
+    const double y = cy + off;
+    seg(cx - e, y, cz - e, cx + e, y, cz - e);
+    seg(cx + e, y, cz - e, cx + e, y, cz + e);
+    seg(cx + e, y, cz + e, cx - e, y, cz + e);
+    seg(cx - e, y, cz + e, cx - e, y, cz - e);
+  } else {
+    const double z = cz + off;
+    seg(cx - e, cy - e, z, cx + e, cy - e, z);
+    seg(cx + e, cy - e, z, cx + e, cy + e, z);
+    seg(cx + e, cy + e, z, cx - e, cy + e, z);
+    seg(cx - e, cy + e, z, cx - e, cy - e, z);
+  }
+  gizmo.geometry->setAttribute("position", fs::attr(std::move(pts), 3));
+  gizmo.geometry->computeBoundingSphere();
 }
 
 void setupStudioLightingRig(
@@ -238,12 +737,10 @@ void setupStudioLightingRig(
     bool enable_shadows) {
   const double r = std::max(0.05, scene_radius);
 
-  // 1. Soft hemisphere sky/floor bounce light
   auto hemi = fs::hemisphereLight(fs::Color(0xdcebffu), fs::Color(0x1f2733u), 0.72);
   hemi->name = "studio_hemi_light";
   scene.add(hemi);
 
-  // 2. Primary studio key sun with tightly fitted orthographic PCF shadow frustum
   auto sun = fs::directionalLight(fs::Color(0xfff7ebu), 1.30);
   sun->name = "studio_key_sun";
   sun->position.set(cx + r * 1.45, cy + r * 2.15, cz + r * 1.55);
@@ -260,14 +757,12 @@ void setupStudioLightingRig(
   }
   scene.add(sun);
 
-  // 3. Cool architectural rim/back light to sculpt metallic edges & specular silhouettes
   auto rim = fs::directionalLight(fs::Color(0x7cc4ffu), 0.55);
   rim->name = "studio_rim_light";
   rim->position.set(cx - r * 1.60, cy + r * 0.95, cz - r * 1.45);
   rim->target = sun->target;
   scene.add(rim);
 
-  // Subtle depth fog matching dark lab default
   scene.fog = std::make_shared<fs::Fog>(fs::Color(0x0a0f17u), r * 3.8, r * 11.5);
 }
 
@@ -284,7 +779,7 @@ void applyStudioThemeToScene(fs::Scene& scene, PeStudioTheme theme, double scene
 }
 
 // ============================================================================
-// Multi-Pass GPU HDR Post-Processing Pipeline (Bloom + ACES Filmic + Vignette)
+// Multi-Pass GPU HDR & PE 0.2.0 Real-Time GI Post-Processing Pipeline
 // ============================================================================
 
 void PePostProcessPipeline::initMaterials() {
@@ -297,7 +792,6 @@ void PePostProcessPipeline::initMaterials() {
   u_exposure_ = fs::uniform(1.12);
   u_vignette_ = fs::uniform(0.22);
 
-  // Pass 2: Soft-knee HDR bright extraction + 9-tap horizontal Gaussian blur
   static const char* kBrightHFs = R"GLSL(
 in vec2 vUv;
 uniform sampler2D tScene;
@@ -329,7 +823,6 @@ void main() {
 }
 )GLSL";
 
-  // Pass 3: 9-tap vertical Gaussian blur
   static const char* kBlurVFs = R"GLSL(
 in vec2 vUv;
 uniform sampler2D tBloomA;
@@ -351,7 +844,6 @@ void main() {
 }
 )GLSL";
 
-  // Pass 4: HDR Bloom Composite + ACES Filmic Tone Mapping + Optical Vignette + Anti-Banding Dither + sRGB OETF
   static const char* kCompositeFs = R"GLSL(
 in vec2 vUv;
 uniform sampler2D tScene;
@@ -379,7 +871,6 @@ void main() {
   vec3 hdr = texture(tScene, vUv).rgb + uBloomStrength * texture(tBloomB, vUv).rgb;
   hdr *= uExposure;
 
-  // Subtle studio optical lens vignette
   vec2 centered = vUv * 2.0 - 1.0;
   float vig = 1.0 - uVignette * dot(centered, centered) * 0.42;
   hdr *= clamp(vig, 0.72, 1.0);
@@ -387,7 +878,6 @@ void main() {
   vec3 mapped = acesFilmic(hdr);
   vec3 srgb = linearToSrgb(mapped);
 
-  // Subtle 1-LSB triangular noise micro-dither eliminates dark studio gradient banding
   float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
   srgb = clamp(srgb + (n - 0.5) / 255.0, 0.0, 1.0);
   gl_FragColor = vec4(srgb, 1.0);
@@ -465,7 +955,6 @@ void PePostProcessPipeline::render(
   renderer.shadowMap.enabled = settings.shadows_enabled;
   renderer.toneMappingExposure = std::clamp(settings.exposure, 0.5, 2.2);
 
-  // Map diagnostic shader mode directly to Progressive Engine's built-in RenderDebugMode
   switch (settings.debug_mode) {
     case 1: renderer.debug.mode = fs::RenderDebugMode::Wireframe; break;
     case 2: renderer.debug.mode = fs::RenderDebugMode::Normals; break;
@@ -473,22 +962,50 @@ void PePostProcessPipeline::render(
     default: renderer.debug.mode = fs::RenderDebugMode::Off; break;
   }
 
-  // Diagnostic shader modes bypass bloom so wireframe/normals/depth stay razor-sharp
-  if (!settings.bloom_enabled || settings.debug_mode != 0) {
-    renderer.toneMapping = (settings.debug_mode == 0);
+  // Diagnostic shader modes bypass GI/bloom so wireframe/normals/depth stay razor-sharp
+  if (settings.debug_mode != 0) {
+    renderer.lighting.tier = fs::LightingTier::Classic;
+    renderer.toneMapping = false;
     renderer.setRenderTarget(nullptr);
     renderer.render(scene, camera);
     return;
   }
 
+  // Path 1: Progressive Engine 0.2.0 Real-Time GI Pipeline (GTAO + SSGI + Contact Shadows + FXAA + HDR Bloom)
+  if (settings.gi_ultra_enabled) {
+    renderer.lighting.tier = fs::LightingTier::Ultra;
+    renderer.lighting.giStrength = 0.85f;
+    renderer.lighting.aoStrength = 0.78f;
+    renderer.lighting.contactShadows = 0.65f;
+    renderer.lighting.bloomStrength = settings.bloom_enabled ? static_cast<float>(settings.bloom_strength) : 0.0f;
+    renderer.lighting.shadowSoftness = 1.0f;
+    renderer.toneMapping = true;
+    renderer.setRenderTarget(nullptr);
+
+    fs::Vector3 sunDir(0.49, 0.73, 0.48);
+    sunDir.normalize();
+    const fs::Color sunCol(0xfff7ebu);
+    gi_pipeline_.render(renderer, scene, camera, sunDir, sunCol, 1.30);
+    return;
+  }
+
+  renderer.lighting.tier = fs::LightingTier::Classic;
+
+  // Path 2: Direct ACES Filmic render without bloom
+  if (!settings.bloom_enabled) {
+    renderer.toneMapping = true;
+    renderer.setRenderTarget(nullptr);
+    renderer.render(scene, camera);
+    return;
+  }
+
+  // Path 3: 4-Pass HDR Separable Gaussian Bloom + ACES Filmic + Vignette
   ensureSize(renderer.bufferWidth(), renderer.bufferHeight());
 
-  // Pass 1: Render linear HDR scene into offscreen RGBA16F target (toneMapping off here; applied in composite!)
   renderer.toneMapping = false;
   renderer.setRenderTarget(scene_rt_);
   renderer.render(scene, camera);
 
-  // Pass 2 & 3: Separable half-resolution HDR bright-pass + Gaussian bloom blur
   u_threshold_->value = std::clamp(settings.bloom_threshold, 0.35, 1.5);
   u_bloom_strength_->value = std::clamp(settings.bloom_strength, 0.0, 1.2);
   u_exposure_->value = std::clamp(settings.exposure, 0.5, 2.2);
@@ -496,8 +1013,6 @@ void PePostProcessPipeline::render(
 
   renderer.renderFullscreen(bright_h_mat_, bloom_a_);
   renderer.renderFullscreen(blur_v_mat_, bloom_b_);
-
-  // Pass 4: Composite HDR scene + bloom + ACES Filmic tone mapping + sRGB onto screen framebuffer
   renderer.renderFullscreen(composite_mat_, nullptr);
   renderer.setRenderTarget(nullptr);
 }

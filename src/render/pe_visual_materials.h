@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 #if MS_HAS_PROGRESSIVE_ENGINE
 #include "engine/engine.h"
+#include "engine/lighting_gi.h"
 #include "engine/renderer.h"
 #endif
 
@@ -18,16 +21,23 @@ enum class PeStudioTheme : std::uint8_t {
   BlueprintCad = 2,   // Technical navy CAD blueprint with high-visibility cyan/amber accents
 };
 
-/// Real-time 3D viewport visual quality and diagnostic shader settings.
+/// Real-time 3D viewport visual quality, PE 0.2.0 GI, CAD slicing, and diagnostic shader settings.
 struct PeVisualSettings {
   bool bloom_enabled = true;
+  bool gi_ultra_enabled = true;   // Progressive Engine 0.2.0 real-time GTAO + SSGI + FXAA + HDR Bloom
   bool shadows_enabled = true;
   bool turntable_enabled = false;
+  bool smooth_isosurface = false; // Toggle 3D Marching Isosurface surface mesh on fluid/MPM clouds
   PeStudioTheme theme = PeStudioTheme::DarkroomLab;
-  int debug_mode = 0;            // 0=Shaded PBR, 1=Wireframe, 2=Normals, 3=Depth
+  int debug_mode = 0;             // 0=Shaded PBR, 1=Wireframe, 2=Normals, 3=Depth
   double exposure = 1.12;
   double bloom_strength = 0.42;
   double bloom_threshold = 0.78;
+
+  // Engineering CAD 3D Clipping Plane Slicer
+  int clip_axis = 0;              // 0=Off, 1=X, 2=Y, 3=Z
+  double clip_pos = 0.0;          // Normalized position in [-1.0, +1.0] across scene radius
+  bool clip_invert = false;       // Flip which half-space is discarded
 };
 
 #if MS_HAS_PROGRESSIVE_ENGINE
@@ -38,12 +48,72 @@ struct PeVisualSettings {
 [[nodiscard]] fs::TexturePtr proceduralTimberGrainTexture();
 [[nodiscard]] fs::TexturePtr proceduralLabFloorTexture();
 
-/// Creates a custom GLSL ES 3.00 ray-traced lit 3D sphere-impostor + HDR incandescent glow
+/// Global shared 3D CAD clipping-plane uniform (`vec4(nx, ny, nz, d)` where `dot(p, n) + d > 0` discards).
+/// Set to `(0,0,0,0)` when clipping is disabled.
+[[nodiscard]] fs::UniformPtr sharedClipPlaneUniform();
+
+/// Updates `sharedClipPlaneUniform()` from active scene center, radius, and `PeVisualSettings`.
+void updateGlobalClipPlane(
+    double cx,
+    double cy,
+    double cz,
+    double scene_radius,
+    const PeVisualSettings& settings);
+
+/// Shared `ShaderPatch` injecting world-space 3D CAD clipping plane, procedural studio IBL
+/// environment reflections (Schlick Fresnel), and `dFdx/dFdy` procedural micro-scratch / fracture bump
+/// onto standard `fs::phong()` / `fs::lambert()` meshes.
+[[nodiscard]] fs::ShaderPatchPtr createMetallicIblBumpPatch(
+    double metalness = 0.75,
+    double roughness = 0.28,
+    double bump_scale = 0.35);
+
+/// Lightweight `ShaderPatch` adding world-space 3D CAD clipping plane + orange cross-section interior
+/// highlight to concrete, timber, ceramic, or FEM/CPFEM voxel meshes.
+[[nodiscard]] fs::ShaderPatchPtr createClipSlicerPatch();
+
+/// Attaches `createClipSlicerPatch()` or `createMetallicIblBumpPatch()` recursively to all eligible
+/// Phong/Lambert meshes in a scene so the 3D CAD Clipping Plane works universally across every scene.
+void attachUniversalCadClipPatch(fs::Scene& scene);
+
+/// Creates a Screen-Space Refraction + Chromatic Dispersion + Fresnel + Beer-Lambert Caustic shader
+/// for realistic glass shards, liquid water, ice, acrylic, and molten transparent media.
+/// Uses Progressive Engine's built-in `renderer.copyColorDepth()` + `depthTexture = true`!
+[[nodiscard]] fs::MaterialPtr createRefractiveGlassWaterMaterial(
+    bool is_water = true,
+    double ior = 1.333,
+    double tint_r = 0.20,
+    double tint_g = 0.72,
+    double tint_b = 0.96,
+    const char* name = "refractive_glass_water");
+
+/// Creates a custom GLSL ES 3.00 ray-traced lit 3D sphere-impostor + HDR incandescent glow + CAD clip
 /// material for `fs::Points` clouds (replaces flat square GL_POINTS across MPM, Maxwell, MD, sparks).
 [[nodiscard]] fs::MaterialPtr createLitSphereParticlesMaterial(
     double point_size_px = 9.0,
     double emissive_boost = 1.45,
     const char* name = "lit_sphere_particles");
+
+/// Builds velocity-stretched 3D glowing spark / ember quad ribbons from particle positions & velocities.
+[[nodiscard]] fs::GeometryPtr buildMotionSparkRibbonGeometry(
+    const std::vector<std::array<double, 3>>& positions,
+    const std::vector<std::array<double, 3>>& velocities,
+    const std::vector<std::array<double, 3>>& colors,
+    double half_width_m = 0.004,
+    double trail_time_s = 0.008);
+
+/// Additive HDR glowing material for motion-stretched 3D spark ribbons & blast shock plasma.
+[[nodiscard]] fs::MaterialPtr createSparkRibbonMaterial(const char* name = "hdr_spark_ribbons");
+
+/// Builds/updates a translucent cyan CAD wireframe rectangle visualizing the active 3D Clipping Plane.
+[[nodiscard]] std::shared_ptr<fs::LineSegments> createClipPlaneGizmo();
+void updateClipPlaneGizmo(
+    fs::LineSegments& gizmo,
+    double cx,
+    double cy,
+    double cz,
+    double scene_radius,
+    const PeVisualSettings& settings);
 
 /// Configures a balanced 3-point engineering studio rig (key shadow sun, sky/ground hemisphere,
 /// metallic rim fill light, and subtle atmospheric depth fog) scaled to `scene_radius`.
@@ -58,12 +128,11 @@ void setupStudioLightingRig(
 /// Applies the selected `PeStudioTheme` background & fog palette cleanly to an existing scene.
 void applyStudioThemeToScene(fs::Scene& scene, PeStudioTheme theme, double scene_radius);
 
-/// Multi-pass GPU HDR Post-Processing pipeline built on `fs::RenderTarget` (RGBA16F) and
-/// `fs::Renderer::renderFullscreen`:
-///   1. Render active 3D scene into full-resolution HDR `scene_rt` (linear lighting + PCF shadows)
-///   2. Bright-pass threshold + 9-tap horizontal Gaussian blur into half-res HDR `bloom_a`
-///   3. 9-tap vertical Gaussian blur into half-res HDR `bloom_b`
-///   4. Composite HDR scene + optical bloom + ACES Filmic tone mapping + subtle vignette + micro-dither -> screen
+/// Multi-Pass GPU HDR & Progressive Engine 0.2.0 Real-Time GI Post-Processing Pipeline:
+///   - When `gi_ultra_enabled && debug_mode == 0`: runs PE 0.2.0 `fs::LightingGiPipeline`
+///     (RGBA16F HDR + Half-Res GTAO + SSGI + Contact Shadows + Bilateral Denoise + Bloom + FXAA + ACES)
+///   - When `!gi_ultra_enabled && bloom_enabled && debug_mode == 0`: runs 4-pass HDR Gaussian Bloom + ACES
+///   - Diagnostic shader modes (`Wireframe / Normals / Depth`) render razor-sharp directly.
 class PePostProcessPipeline {
  public:
   PePostProcessPipeline() = default;
@@ -86,6 +155,7 @@ class PePostProcessPipeline {
   int width_ = 0;
   int height_ = 0;
 
+  fs::LightingGiPipeline gi_pipeline_{};
   fs::RenderTargetPtr scene_rt_;
   fs::RenderTargetPtr bloom_a_;
   fs::RenderTargetPtr bloom_b_;

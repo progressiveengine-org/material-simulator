@@ -8,6 +8,7 @@
 
 #if MS_HAS_PROGRESSIVE_ENGINE
 #include "engine/geometries.h"
+#include "render/marching_cubes_3d.h"
 #include "render/pe_visual_materials.h"
 #endif
 
@@ -367,6 +368,10 @@ BallisticsPeScene buildBallisticsPEScene(
     amp.shininess = ly.is_ceramic ? 95.0 : 58.0;
     amp.name = std::string(ly.name);
     auto mat = fs::phong(amp);
+    if (!ly.is_air_gap && !ly.is_ceramic) {
+      mat->patch = createMetallicIblBumpPatch(0.82, 0.28, 0.42);
+      mat->side = fs::Side::Double;
+    }
     auto mesh = fs::make<fs::Mesh>(geo, mat);
     mesh->name = "armor_layer_" + std::to_string(i);
     mesh->position.set(x_cursor + 0.5 * t, 0.0, 0.0);
@@ -482,6 +487,8 @@ DrivetrainGearPeScene buildDrivetrainGearPEScene(
     gmp.specular = fs::Color(0xaec4dcu);
     gmp.shininess = 96.0;
     auto body_mat = fs::phong(gmp);
+    body_mat->patch = createMetallicIblBumpPatch(0.88, 0.20, 0.36);
+    body_mat->side = fs::Side::Double;
     auto body = fs::make<fs::Mesh>(body_geo, body_mat);
     body->rotation.x = 0.5 * kPi;
     body->castShadow = true;
@@ -1685,6 +1692,12 @@ CncContour3DPeScene buildCncContour3DPEScene(const CncContour3DSolver& sim) {
   out.spark_cloud->name = "cnc_sparks_cloud";
   out.scene->add(out.spark_cloud);
 
+  auto rib_geo = fs::make<fs::BufferGeometry>();
+  auto rib_mat = createSparkRibbonMaterial("cnc_spark_ribbons");
+  out.spark_ribbons = fs::make<fs::Mesh>(rib_geo, rib_mat);
+  out.spark_ribbons->name = "cnc_spark_ribbons";
+  out.scene->add(out.spark_ribbons);
+
   out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.005, 5.0);
   out.camera->position.set(0.11, 0.13, 0.15);
   out.camera->lookAt(0.0, 0.015, 0.0);
@@ -1796,6 +1809,21 @@ void syncCncContour3DPEScene(CncContour3DPeScene& pe_scene, const CncContour3DSo
     pe_scene.spark_cloud->geometry->setAttribute("position", std::move(sp_pos));
     pe_scene.spark_cloud->geometry->setAttribute("color", std::move(sp_col));
     pe_scene.spark_cloud->visible = !sps.empty();
+
+    if (pe_scene.spark_ribbons) {
+      std::vector<std::array<double, 3>> rpos, rvel, rcol;
+      rpos.reserve(sps.size());
+      rvel.reserve(sps.size());
+      rcol.reserve(sps.size());
+      for (const auto& sp : sps) {
+        rpos.push_back({sp.x, sp.y, sp.z});
+        rvel.push_back({sp.vx, sp.vy, sp.vz});
+        const fs::Color cc = sp.is_spark ? fs::Color(0xfff4b8u) : thermalPaletteColor(sp.temperature_k, 293.15, 1150.0);
+        rcol.push_back({cc.r, cc.g, cc.b});
+      }
+      pe_scene.spark_ribbons->geometry = buildMotionSparkRibbonGeometry(rpos, rvel, rcol, 0.0014, 0.009);
+      pe_scene.spark_ribbons->visible = !sps.empty();
+    }
   }
 
   if (pe_scene.scene) {
@@ -1924,23 +1952,51 @@ Mpm3DContinuumPeScene buildMpm3DContinuumPEScene(const MlsMpm3DContinuumSolver& 
   out.particle_cloud->name = "mpm3d_particle_cloud";
   out.scene->add(out.particle_cloud);
 
+  auto iso_geo = fs::make<fs::BufferGeometry>();
+  fs::MaterialPtr iso_mat;
+  if (sim.config().preset == Mpm3DPreset::Glass3DShatter) {
+    iso_mat = createRefractiveGlassWaterMaterial(false, 1.52, 0.55, 0.88, 1.0, "mpm3d_refractive_glass");
+  } else {
+    fs::MaterialParams imp{};
+    imp.vertexColors = true;
+    imp.specular = fs::Color(0xaec8e6u);
+    imp.shininess = 88.0;
+    imp.side = fs::Side::Double;
+    imp.name = "mpm3d_isosurface_metal";
+    iso_mat = fs::phong(imp);
+    iso_mat->patch = createMetallicIblBumpPatch(0.75, 0.25, 0.30);
+  }
+  out.isosurface_mesh = fs::make<fs::Mesh>(iso_geo, iso_mat);
+  out.isosurface_mesh->name = "mpm3d_isosurface_mesh";
+  out.isosurface_mesh->visible = false;
+  out.scene->add(out.isosurface_mesh);
+
   out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.01, 10.0);
   out.camera->position.set(cx + 0.16, cy + 0.12, cz + 0.44);
   out.camera->lookAt(cx, cy, cz);
   out.camera->updateProjectionMatrix();
   out.camera->updateMatrixWorld(true);
 
-  syncMpm3DContinuumPEScene(out, sim);
+  syncMpm3DContinuumPEScene(out, sim, false);
   return out;
 }
 
-void syncMpm3DContinuumPEScene(Mpm3DContinuumPeScene& pe_scene, const MlsMpm3DContinuumSolver& sim) {
+void syncMpm3DContinuumPEScene(
+    Mpm3DContinuumPeScene& pe_scene,
+    const MlsMpm3DContinuumSolver& sim,
+    bool show_isosurface) {
   if (!pe_scene.particle_cloud || !pe_scene.particle_cloud->geometry) return;
   const auto& pts = sim.particles();
   std::vector<float> pos;
   std::vector<float> col;
+  std::vector<std::array<double, 3>> isoPos;
+  std::vector<std::array<double, 3>> isoCol;
   pos.reserve(pts.size() * 3);
   col.reserve(pts.size() * 3);
+  if (show_isosurface) {
+    isoPos.reserve(pts.size());
+    isoCol.reserve(pts.size());
+  }
 
   for (const auto& p : pts) {
     pos.push_back(static_cast<float>(p.x));
@@ -1971,6 +2027,10 @@ void syncMpm3DContinuumPEScene(Mpm3DContinuumPeScene& pe_scene, const MlsMpm3DCo
     col.push_back(static_cast<float>(c.r));
     col.push_back(static_cast<float>(c.g));
     col.push_back(static_cast<float>(c.b));
+    if (show_isosurface) {
+      isoPos.push_back({p.x, p.y, p.z});
+      isoCol.push_back({c.r, c.g, c.b});
+    }
   }
 
   auto pos_attr = fs::attr(std::move(pos), 3);
@@ -1979,6 +2039,19 @@ void syncMpm3DContinuumPEScene(Mpm3DContinuumPeScene& pe_scene, const MlsMpm3DCo
   col_attr->setDynamic();
   pe_scene.particle_cloud->geometry->setAttribute("position", std::move(pos_attr));
   pe_scene.particle_cloud->geometry->setAttribute("color", std::move(col_attr));
+  pe_scene.particle_cloud->visible = !show_isosurface;
+
+  if (pe_scene.isosurface_mesh && pe_scene.isosurface_mesh->geometry) {
+    pe_scene.isosurface_mesh->visible = show_isosurface;
+    if (show_isosurface) {
+      const auto mesh = MarchingIsosurface3D::extractFromParticles(
+          isoPos, isoCol,
+          {0.0, 0.0, 0.0},
+          {sim.config().domain_x_m, sim.domainY(), sim.domainZ()},
+          18, 14, 14, 0.028, 0.28);
+      MarchingIsosurface3D::updatePeBufferGeometry(*pe_scene.isosurface_mesh->geometry, mesh);
+    }
+  }
 
   if (pe_scene.scene) {
     pe_scene.scene->updateMatrixWorld(true);
@@ -2348,6 +2421,452 @@ FftCpfem3DPeScene buildFftCpfem3DPEScene(const FftCpfemPolycrystal3DSolver& sim)
   out.camera->updateMatrixWorld(true);
   out.scene->updateMatrixWorld(true);
   return out;
+}
+
+// ============================================================================
+// Scene 20: Interactive 3D World & Structure Builder (`pe_worldedit`)
+// ============================================================================
+
+WorldBuilderPeScene buildWorldBuilderPEScene(
+    const SceneBuilderPhysics& sim,
+    const std::string& selected_id) {
+  WorldBuilderPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_world_builder_scene";
+  out.scene->background = fs::Color(0x0b1018);
+
+  setupStudioLightingRig(*out.scene, 0.0, 2.4, 0.0, 8.5, true);
+  addEngineeringFloorGrid(*out.scene, 0.0, 0.002, 0.0, 6.5, 13);
+
+  out.elements_group = fs::make<fs::Group>();
+  out.elements_group->name = "world_builder_elements";
+
+  auto conc_tex = proceduralConcreteMasonryTexture();
+  auto wood_tex = proceduralTimberGrainTexture();
+  auto metal_tex = proceduralBrushedMetalTexture();
+
+  for (const auto& st : sim.states()) {
+    auto geo = fs::boxGeometry(std::max(0.05, st.sx), std::max(0.05, st.sy), std::max(0.05, st.sz));
+    fs::MaterialPtr mat;
+    if (st.kind == "glass") {
+      mat = createRefractiveGlassWaterMaterial(false, 1.52, 0.62, 0.90, 1.0, "builder_glass_panel");
+    } else {
+      fs::MaterialParams mp{};
+      mp.color = fs::Color(st.color_hex);
+      const bool is_wood = (st.material_id.find("pine") != std::string::npos || st.kind == "timber");
+      const bool is_metal = (st.material_id.find("steel") != std::string::npos || st.kind == "armor_plate");
+      mp.map = is_wood ? wood_tex : (is_metal ? metal_tex : conc_tex);
+      mp.shininess = is_metal ? 84.0 : (is_wood ? 18.0 : 28.0);
+      if (is_metal) mp.specular = fs::Color(0xa6c0dau);
+      mat = fs::phong(mp);
+      if (is_metal) {
+        mat->patch = createMetallicIblBumpPatch(0.84, 0.24, 0.36);
+        mat->side = fs::Side::Double;
+      }
+    }
+    auto mesh = fs::make<fs::Mesh>(geo, mat);
+    mesh->name = st.id;
+    mesh->castShadow = true;
+    mesh->receiveShadow = true;
+    out.elements_group->add(mesh);
+    out.element_meshes.push_back(std::move(mesh));
+  }
+  out.scene->add(out.elements_group);
+
+  // Live cyan dimension measurement lines migrated from DriveSim `editor/tools/dimension`
+  auto dim_geo = fs::make<fs::BufferGeometry>();
+  auto dim_mat = fs::lineBasic({.color = fs::Color(0x38f0ffu), .name = "worldedit_dimension_lines"});
+  out.dimension_lines = fs::make<fs::LineSegments>(dim_geo, dim_mat);
+  out.dimension_lines->name = "worldedit_dimension_lines";
+  out.scene->add(out.dimension_lines);
+
+  out.camera = fs::perspectiveCamera(44.0, 16.0 / 9.0, 0.05, 160.0);
+  out.camera->position.set(6.5, 5.2, 8.2);
+  out.camera->lookAt(0.0, 2.2, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncWorldBuilderPEScene(out, sim, selected_id);
+  return out;
+}
+
+void syncWorldBuilderPEScene(
+    WorldBuilderPeScene& pe_scene,
+    const SceneBuilderPhysics& sim,
+    const std::string& selected_id) {
+  const auto& states = sim.states();
+  const std::size_t n = std::min(states.size(), pe_scene.element_meshes.size());
+  constexpr double kDegToRad = 3.14159265358979323846 / 180.0;
+
+  for (std::size_t i = 0; i < n; ++i) {
+    const auto& s = states[i];
+    auto& mesh = pe_scene.element_meshes[i];
+    mesh->position.set(s.sim_x, s.sim_y, s.sim_z);
+    mesh->rotation.set(s.tilt_rad * 0.4, s.yaw_deg * kDegToRad, s.tilt_rad);
+
+    if (mesh->material && mesh->material->type == fs::MaterialType::Phong) {
+      std::uint32_t hex = (s.safety_factor < 2.2 || s.failed)
+          ? safetyFactorToHexColor(s.safety_factor, s.failed)
+          : s.color_hex;
+      mesh->material->color.setHex(static_cast<double>(hex));
+      if (!selected_id.empty() && s.id == selected_id) {
+        mesh->material->emissive.setHex(0x28b8ffu);
+        mesh->material->emissiveIntensity = 0.55;
+      } else {
+        mesh->material->emissive.setHex(0x000000u);
+        mesh->material->emissiveIntensity = 0.0;
+      }
+    }
+    mesh->userData["safety_factor"] = s.safety_factor;
+    mesh->userData["axial_mpa"] = s.axial_stress_mpa;
+    mesh->userData["bending_mpa"] = s.bending_stress_mpa;
+    mesh->userData["mass_kg"] = s.mass_kg;
+    mesh->userData["failed"] = s.failed ? 1.0 : 0.0;
+  }
+
+  // Update DriveSim-migrated live 3D engineering dimension lines for selected element
+  if (pe_scene.dimension_lines && pe_scene.dimension_lines->geometry) {
+    std::vector<float> pts;
+    const std::string targetId = !selected_id.empty()
+        ? selected_id
+        : (!states.empty() ? states.back().id : std::string{});
+    if (!targetId.empty()) {
+      const auto dims = sim.editor().measureDimensions(targetId, 12.0);
+      pts.reserve(dims.size() * 6u);
+      for (const auto& d : dims) {
+        pts.push_back(static_cast<float>(d.x1));
+        pts.push_back(static_cast<float>(d.y1));
+        pts.push_back(static_cast<float>(d.z1));
+        pts.push_back(static_cast<float>(d.x2));
+        pts.push_back(static_cast<float>(d.y2));
+        pts.push_back(static_cast<float>(d.z2));
+      }
+    }
+    const bool hasDims = !pts.empty();
+    if (!hasDims) pts.assign(6, 0.0f);
+    pe_scene.dimension_lines->geometry->setAttribute("position", fs::attr(std::move(pts), 3));
+    pe_scene.dimension_lines->visible = hasDims;
+  }
+
+  if (pe_scene.scene) {
+    pe_scene.scene->updateMatrixWorld(true);
+  }
+}
+
+// ============================================================================
+// Scene 21: 3D Water / Ice / Steam Hydrodynamics + Refractive Marching Isosurface
+// ============================================================================
+
+Fluid3DPhasePeScene buildFluid3DPhasePEScene(const Fluid3DPhaseSolver& sim) {
+  Fluid3DPhasePeScene out{};
+  const auto& cfg = sim.config();
+  const double cx = 0.5 * cfg.domain_lx_m;
+  const double cy = 0.5 * cfg.domain_ly_m;
+  const double cz = 0.5 * cfg.domain_lz_m;
+
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_fluid3d_phase_scene";
+  out.scene->background = fs::Color(0x0a111c);
+
+  setupStudioLightingRig(*out.scene, cx, cy, cz, 0.65, true);
+  addEngineeringFloorGrid(*out.scene, cx, -0.004, cz, 0.52, 12);
+
+  // Heated or cryogenic thermal base plate underneath the tank
+  auto plate_geo = fs::boxGeometry(cfg.domain_lx_m, 0.016, cfg.domain_lz_m);
+  fs::MaterialParams pmp{};
+  pmp.color = fs::Color(0x2a3544u);
+  pmp.map = proceduralBrushedMetalTexture();
+  pmp.shininess = 72.0;
+  auto plate_mat = fs::phong(pmp);
+  if (cfg.base_heater_temp_k > 365.0) {
+    plate_mat->emissive.setHex(0xff521bu);
+    plate_mat->emissiveIntensity = 1.25;
+  } else if (cfg.base_heater_temp_k < 268.0) {
+    plate_mat->emissive.setHex(0x4fc3f7u);
+    plate_mat->emissiveIntensity = 0.65;
+  }
+  out.thermal_plate_mesh = fs::make<fs::Mesh>(plate_geo, plate_mat);
+  out.thermal_plate_mesh->name = "fluid_thermal_base_plate";
+  out.thermal_plate_mesh->position.set(cx, -0.008, cz);
+  out.thermal_plate_mesh->receiveShadow = true;
+  out.scene->add(out.thermal_plate_mesh);
+
+  // Subtle wireframe glass aquarium tank boundaries
+  std::vector<float> boxPts;
+  auto seg = [&](double x0, double y0, double z0, double x1, double y1, double z1) {
+    boxPts.insert(boxPts.end(), {
+        static_cast<float>(x0), static_cast<float>(y0), static_cast<float>(z0),
+        static_cast<float>(x1), static_cast<float>(y1), static_cast<float>(z1)});
+  };
+  const double lx = cfg.domain_lx_m, ly = cfg.domain_ly_m, lz = cfg.domain_lz_m;
+  seg(0, 0, 0, lx, 0, 0); seg(lx, 0, 0, lx, 0, lz); seg(lx, 0, lz, 0, 0, lz); seg(0, 0, lz, 0, 0, 0);
+  seg(0, ly, 0, lx, ly, 0); seg(lx, ly, 0, lx, ly, lz); seg(lx, ly, lz, 0, ly, lz); seg(0, ly, lz, 0, ly, 0);
+  seg(0, 0, 0, 0, ly, 0); seg(lx, 0, 0, lx, ly, 0); seg(lx, 0, lz, lx, ly, lz); seg(0, 0, lz, 0, ly, lz);
+  auto tank_geo = fs::make<fs::BufferGeometry>();
+  tank_geo->setAttribute("position", fs::attr(std::move(boxPts), 3));
+  auto tank_lines = fs::make<fs::LineSegments>(tank_geo, fs::lineBasic({.color = fs::Color(0x4b6a88u)}));
+  tank_lines->name = "fluid_tank_frame";
+  out.scene->add(tank_lines);
+
+  // Rigid concrete pier obstacle (for DamBreakPillar3D)
+  if (sim.hasObstacle()) {
+    const auto mn = sim.obstacleMin();
+    const auto mx = sim.obstacleMax();
+    auto obs_geo = fs::boxGeometry(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]);
+    fs::MaterialParams omp{};
+    omp.color = fs::Color(0x8e99a6u);
+    omp.map = proceduralConcreteMasonryTexture();
+    omp.shininess = 22.0;
+    out.obstacle_mesh = fs::make<fs::Mesh>(obs_geo, fs::phong(omp));
+    out.obstacle_mesh->name = "dam_break_concrete_pier";
+    out.obstacle_mesh->position.set(0.5 * (mn[0] + mx[0]), 0.5 * (mn[1] + mx[1]), 0.5 * (mn[2] + mx[2]));
+    out.obstacle_mesh->castShadow = true;
+    out.obstacle_mesh->receiveShadow = true;
+    out.scene->add(out.obstacle_mesh);
+  }
+
+  // Smooth watertight 3D Marching Isosurface shaded with Screen-Space Refraction + Fresnel + Caustics!
+  auto iso_geo = fs::make<fs::BufferGeometry>();
+  auto iso_mat = createRefractiveGlassWaterMaterial(true, 1.333, 0.30, 0.78, 1.0, "water3d_refractive_surface");
+  out.isosurface_mesh = fs::make<fs::Mesh>(iso_geo, iso_mat);
+  out.isosurface_mesh->name = "water3d_isosurface";
+  out.isosurface_mesh->renderOrder = 2;
+  out.scene->add(out.isosurface_mesh);
+
+  // Lit 3D Sphere particle cloud (shows individual ice crystals, water droplets, & rising steam bubbles)
+  auto pts_geo = fs::make<fs::BufferGeometry>();
+  auto pts_mat = createLitSphereParticlesMaterial(11.0, 1.25, "water3d_phase_particles");
+  out.particle_cloud = fs::make<fs::Points>(pts_geo, pts_mat);
+  out.particle_cloud->name = "water3d_particle_cloud";
+  out.scene->add(out.particle_cloud);
+
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.01, 20.0);
+  out.camera->position.set(cx + 0.38, cy + 0.34, cz + 0.68);
+  out.camera->lookAt(cx, cy * 0.8, cz);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncFluid3DPhasePEScene(out, sim, true);
+  return out;
+}
+
+void syncFluid3DPhasePEScene(
+    Fluid3DPhasePeScene& pe_scene,
+    const Fluid3DPhaseSolver& sim,
+    bool show_isosurface) {
+  const auto& pts = sim.particles();
+  std::vector<float> pos;
+  std::vector<float> col;
+  std::vector<std::array<double, 3>> isoPos;
+  std::vector<std::array<double, 3>> isoCol;
+  pos.reserve(pts.size() * 3u);
+  col.reserve(pts.size() * 3u);
+  if (show_isosurface) {
+    isoPos.reserve(pts.size());
+    isoCol.reserve(pts.size());
+  }
+
+  for (const auto& p : pts) {
+    pos.push_back(static_cast<float>(p.x));
+    pos.push_back(static_cast<float>(p.y));
+    pos.push_back(static_cast<float>(p.z));
+
+    fs::Color c(0x2898f8u);
+    if (p.phase == FluidPhaseState::IceSolid) {
+      c = fs::Color(0xd2f4ffu);  // Crystalline frosty cyan-white ice
+    } else if (p.phase == FluidPhaseState::SteamVapor) {
+      c = fs::Color(0xfff1d6u);  // Glowing hot rising steam plume
+    } else {
+      const double spd = std::sqrt(p.vx * p.vx + p.vy * p.vy + p.vz * p.vz);
+      const double foam = std::clamp(spd / 3.2, 0.0, 1.0);
+      const double hot = std::clamp((p.temperature_k - 300.0) / 73.0, 0.0, 1.0);
+      c = fs::Color(0x1d7ee8u).lerp(fs::Color(0x88e8ffu), foam * 0.72);
+      if (hot > 0.05) c = c.lerp(fs::Color(0xff9f43u), hot * 0.45);
+    }
+    col.push_back(static_cast<float>(c.r));
+    col.push_back(static_cast<float>(c.g));
+    col.push_back(static_cast<float>(c.b));
+    if (show_isosurface && p.phase != FluidPhaseState::SteamVapor) {
+      isoPos.push_back({p.x, p.y, p.z});
+      isoCol.push_back({c.r, c.g, c.b});
+    }
+  }
+
+  if (pe_scene.particle_cloud && pe_scene.particle_cloud->geometry) {
+    auto pos_attr = fs::attr(std::move(pos), 3);
+    pos_attr->setDynamic();
+    auto col_attr = fs::attr(std::move(col), 3);
+    col_attr->setDynamic();
+    pe_scene.particle_cloud->geometry->setAttribute("position", std::move(pos_attr));
+    pe_scene.particle_cloud->geometry->setAttribute("color", std::move(col_attr));
+    // Show particles when isosurface off OR when steam vapor droplets are rising
+    pe_scene.particle_cloud->visible = (!show_isosurface) || (sim.lastSummary().steam_count > 0);
+  }
+
+  if (pe_scene.isosurface_mesh && pe_scene.isosurface_mesh->geometry) {
+    pe_scene.isosurface_mesh->visible = show_isosurface && !isoPos.empty();
+    if (pe_scene.isosurface_mesh->visible) {
+      const auto& cfg = sim.config();
+      const auto mesh = MarchingIsosurface3D::extractFromParticles(
+          isoPos, isoCol,
+          {0.0, 0.0, 0.0},
+          {cfg.domain_lx_m, cfg.domain_ly_m, cfg.domain_lz_m},
+          18, 14, 14, cfg.smoothing_h_m * 1.15, 0.30);
+      MarchingIsosurface3D::updatePeBufferGeometry(*pe_scene.isosurface_mesh->geometry, mesh);
+    }
+  }
+
+  if (pe_scene.obstacle_mesh) {
+    pe_scene.obstacle_mesh->userData["impact_force_n"] = sim.lastSummary().obstacle_impact_force_n;
+    pe_scene.obstacle_mesh->userData["peak_pressure_kpa"] = sim.lastSummary().peak_pressure_kpa;
+  }
+  if (pe_scene.scene) {
+    pe_scene.scene->updateMatrixWorld(true);
+  }
+}
+
+// ============================================================================
+// Scene 22: Full 3D MUSCL-HLLC Compressible Blast + Arrhenius Combustion Fireball
+// ============================================================================
+
+Blast3DCombustionPeScene buildBlast3DCombustionPEScene(const Blast3DCombustionSolver& sim) {
+  Blast3DCombustionPeScene out{};
+  const auto& cfg = sim.config();
+  const double cx = 0.5 * cfg.domain_lx_m;
+  const double cy = 0.38 * cfg.domain_ly_m;
+  const double cz = 0.5 * cfg.domain_lz_m;
+
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_blast3d_combustion_scene";
+  out.scene->background = fs::Color(0x090d14);
+
+  setupStudioLightingRig(*out.scene, cx, cy, cz, std::max(cfg.domain_lx_m, cfg.domain_lz_m) * 0.65, true);
+  addEngineeringFloorGrid(*out.scene, cx, -0.02, cz, 0.58 * cfg.domain_lx_m, 14);
+
+  // 3D volumetric shockfront + combustion fireball extracted via 3D Marching Isosurface
+  auto iso_geo = fs::make<fs::BufferGeometry>();
+  fs::MaterialParams smp{};
+  smp.vertexColors = true;
+  smp.transparent = true;
+  smp.opacity = 0.78;
+  smp.side = fs::Side::Double;
+  smp.emissive = fs::Color(0xff6b2bu);
+  smp.emissiveIntensity = 0.55;
+  smp.shininess = 42.0;
+  smp.name = "blast3d_shock_fireball_iso";
+  auto iso_mat = fs::phong(smp);
+  out.shock_isosurface_mesh = fs::make<fs::Mesh>(iso_geo, iso_mat);
+  out.shock_isosurface_mesh->name = "blast3d_shock_isosurface";
+  out.scene->add(out.shock_isosurface_mesh);
+
+  // Glowing 3D velocity-stretched combustion ember ribbons
+  auto emb_geo = fs::make<fs::BufferGeometry>();
+  auto emb_mat = createSparkRibbonMaterial("blast3d_ember_ribbons");
+  out.ember_ribbons = fs::make<fs::Mesh>(emb_geo, emb_mat);
+  out.ember_ribbons->name = "blast3d_ember_ribbons";
+  out.scene->add(out.ember_ribbons);
+
+  // 3D textured breaching concrete building wall & roof panels
+  out.panel_group = fs::make<fs::Group>();
+  out.panel_group->name = "blast3d_building_panels";
+  auto conc_tex = proceduralConcreteMasonryTexture();
+  for (const auto& p : sim.panels()) {
+    auto pgeo = fs::boxGeometry(p.sx, p.sy, p.sz);
+    fs::MaterialParams pmp{};
+    pmp.color = fs::Color(0x6c7a89u);
+    pmp.map = conc_tex;
+    pmp.shininess = 22.0;
+    auto mesh = fs::make<fs::Mesh>(pgeo, fs::phong(pmp));
+    mesh->name = "blast3d_panel_" + std::to_string(p.id);
+    mesh->castShadow = true;
+    mesh->receiveShadow = true;
+    out.panel_group->add(mesh);
+    out.panel_meshes.push_back(std::move(mesh));
+  }
+  out.scene->add(out.panel_group);
+
+  out.camera = fs::perspectiveCamera(44.0, 16.0 / 9.0, 0.1, 200.0);
+  out.camera->position.set(cx + 8.5, cy + 7.5, cz + 15.5);
+  out.camera->lookAt(cx, cy, cz);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncBlast3DCombustionPEScene(out, sim);
+  return out;
+}
+
+void syncBlast3DCombustionPEScene(Blast3DCombustionPeScene& pe_scene, const Blast3DCombustionSolver& sim) {
+  const auto& cfg = sim.config();
+  const int nx = cfg.nx, ny = cfg.ny, nz = cfg.nz;
+  const std::size_t nTot = static_cast<std::size_t>(nx * ny * nz);
+
+  // Build normalized scalar shock+thermal intensity field for smooth 3D isosurface extraction
+  std::vector<float> field(nTot, 0.0f);
+  std::vector<float> rgb(nTot * 3u, 0.0f);
+  for (int iz = 0; iz < nz; ++iz) {
+    for (int iy = 0; iy < ny; ++iy) {
+      for (int ix = 0; ix < nx; ++ix) {
+        const std::size_t id = static_cast<std::size_t>(ix + nx * (iy + ny * iz));
+        const double dp_kpa = std::max(0.0, (sim.cellPressurePa(ix, iy, iz) - 101325.0) * 1e-3);
+        const double tk = sim.cellTemperatureK(ix, iy, iz);
+        const double pNorm = std::clamp(std::log1p(dp_kpa / 18.0) / 3.4, 0.0, 1.0);
+        const double tNorm = std::clamp((tk - 340.0) / 2200.0, 0.0, 1.0);
+        field[id] = static_cast<float>(std::max(pNorm, tNorm));
+
+        fs::Color c = (tNorm > 0.25)
+            ? fs::Color(0xff5222u).lerp(fs::Color(0xfff7c8u), std::clamp(tNorm, 0.0, 1.0))
+            : fs::Color(0x38bdf8u).lerp(fs::Color(0xff9f43u), pNorm);
+        rgb[id * 3u + 0u] = static_cast<float>(c.r);
+        rgb[id * 3u + 1u] = static_cast<float>(c.g);
+        rgb[id * 3u + 2u] = static_cast<float>(c.b);
+      }
+    }
+  }
+
+  if (pe_scene.shock_isosurface_mesh && pe_scene.shock_isosurface_mesh->geometry) {
+    const auto iso = MarchingIsosurface3D::extractFromField(
+        field, rgb, nx, ny, nz,
+        {0.0, 0.0, 0.0},
+        {cfg.domain_lx_m, cfg.domain_ly_m, cfg.domain_lz_m},
+        0.22f);
+    MarchingIsosurface3D::updatePeBufferGeometry(*pe_scene.shock_isosurface_mesh->geometry, iso);
+  }
+
+  if (pe_scene.ember_ribbons) {
+    const auto& embs = sim.embers();
+    std::vector<std::array<double, 3>> rpos, rvel, rcol;
+    rpos.reserve(embs.size());
+    rvel.reserve(embs.size());
+    rcol.reserve(embs.size());
+    for (const auto& e : embs) {
+      rpos.push_back({e.x, e.y, e.z});
+      rvel.push_back({e.vx, e.vy, e.vz});
+      const double hot = std::clamp((e.temp_k - 600.0) / 2000.0, 0.0, 1.0);
+      const fs::Color cc = fs::Color(0xff6b2bu).lerp(fs::Color(0xfff6c0u), hot);
+      rcol.push_back({cc.r, cc.g, cc.b});
+    }
+    pe_scene.ember_ribbons->geometry = buildMotionSparkRibbonGeometry(rpos, rvel, rcol, 0.09, 0.0045);
+  }
+
+  const auto& panels = sim.panels();
+  const std::size_t np = std::min(panels.size(), pe_scene.panel_meshes.size());
+  for (std::size_t i = 0; i < np; ++i) {
+    const auto& p = panels[i];
+    auto& mesh = pe_scene.panel_meshes[i];
+    mesh->position.set(p.cx, p.cy, p.cz);
+    mesh->rotation.set(p.rot_rad * 0.4, p.rot_rad * 0.3, -p.rot_rad);
+    if (mesh->material) {
+      const double dmg = std::clamp((p.peak_pressure_pa - 101325.0) / std::max(1000.0, p.breach_overpressure_pa), 0.0, 1.0);
+      mesh->material->color = fs::Color(0x6c7a89u).lerp(fs::Color(0xf85149u), dmg);
+    }
+    mesh->userData["panel_id"] = static_cast<double>(p.id);
+    mesh->userData["peak_kpa"] = (p.peak_pressure_pa - 101325.0) * 1e-3;
+    mesh->userData["breached"] = p.breached ? 1.0 : 0.0;
+  }
+
+  if (pe_scene.scene) {
+    pe_scene.scene->updateMatrixWorld(true);
+  }
 }
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE

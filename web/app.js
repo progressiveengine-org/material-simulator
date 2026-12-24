@@ -60,6 +60,7 @@
     fem3d_mpm3d: 14,
     blast_em3d: 16,
     atom_cpfem_gpu: 18,
+    builder_fluids: 20,
   };
 
   let pe3dDebounceTimer = 0;
@@ -111,7 +112,31 @@
     if (activeTab === "atom_cpfem_gpu") {
       sc = (document.getElementById("inp-s3-mode").value === "fft_cpfem3d") ? 19 : 18;
     }
+    if (activeTab === "builder_fluids") {
+      const m = document.getElementById("inp-bf-mode").value;
+      sc = (m === "water_3d") ? 21 : (m === "blast_3d" ? 22 : 20);
+    }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
+    updatePe3DColorbar();
+  }
+
+  function updatePe3DColorbar() {
+    if (!pe3dReady || !pe3dMod) return;
+    const raw = pe3dMod.ccall("pe3d_colorbar_json", "string", [], []);
+    if (!raw) return;
+    try {
+      const cb = JSON.parse(raw);
+      const t = document.getElementById("cb-title");
+      const g = document.getElementById("cb-grad");
+      const lo = document.getElementById("cb-min");
+      const mid = document.getElementById("cb-mid");
+      const hi = document.getElementById("cb-max");
+      if (t) t.textContent = `${cb.title} (${cb.unit})`;
+      if (g && cb.gradient) g.style.background = cb.gradient;
+      if (lo) lo.textContent = String(cb.min);
+      if (mid) mid.textContent = String(cb.mid);
+      if (hi) hi.textContent = String(cb.max);
+    } catch (_e) {}
   }
 
   function mapBallisticsMpmPreset(armorKey) {
@@ -292,10 +317,31 @@
           ]);
         }
       }
+      if (scope === "all" || scope === "builder_fluids") {
+        const bfMode = document.getElementById("inp-bf-mode").value;
+        const bfPreset = document.getElementById("inp-bf-preset").value;
+        const p1 = parseFloat(document.getElementById("inp-bf-p1").value);
+        const p2 = parseFloat(document.getElementById("inp-bf-p2").value);
+        const runSim = document.getElementById("inp-bf-runsim").checked ? 1 : 0;
+        if (bfMode === "world_builder") {
+          pe3dMod.ccall("pe3d_builder_set_loads", null, ["number", "number", "number", "number"], [
+            Math.min(250.0, p1), p2, 0.5, runSim,
+          ]);
+        } else if (bfMode === "water_3d") {
+          const wPre = (bfPreset === "phase_change" || bfPreset === "splash") ? bfPreset : "dam_break";
+          const tempK = Math.max(185.0, Math.min(600.0, p1 < 180 ? 293.15 : p1));
+          pe3dMod.ccall("pe3d_set_water3d_params", null, ["string", "number"], [wPre, tempK]);
+        } else {
+          const bPre = (bfPreset === "thermobaric" || bfPreset === "open_air") ? bfPreset : "urban_3d";
+          pe3dMod.ccall("pe3d_set_blast3d_params", null, ["string", "number", "number"], [
+            bPre, Math.max(5.0, p1), Math.max(0.25, p2 * 0.25),
+          ]);
+        }
+      }
     };
 
     applyFast();
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavy();
@@ -3436,6 +3482,7 @@
       document.getElementById("panel-fem3d-mpm3d").classList.toggle("hidden", activeTab !== "fem3d_mpm3d");
       document.getElementById("panel-blast-em3d").classList.toggle("hidden", activeTab !== "blast_em3d");
       document.getElementById("panel-atom-cpfem-gpu").classList.toggle("hidden", activeTab !== "atom_cpfem_gpu");
+      document.getElementById("panel-builder-fluids").classList.toggle("hidden", activeTab !== "builder_fluids");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -3455,18 +3502,37 @@
   function pushRenderQualityToPe3D() {
     if (!pe3dReady || !pe3dMod) return;
     pe3dMod.ccall(
-      "pe3d_set_render_quality",
+      "pe3d_set_render_quality_v2",
       null,
-      ["number", "number", "number", "number", "number", "number"],
+      ["number", "number", "number", "number", "number", "number", "number", "number"],
       [
         document.getElementById("inp-pe-bloom").checked ? 1 : 0,
+        document.getElementById("inp-pe-gi").checked ? 1 : 0,
         document.getElementById("inp-pe-shadows").checked ? 1 : 0,
         parseInt(document.getElementById("inp-pe-theme").value, 10) || 0,
         parseInt(document.getElementById("inp-pe-debug").value, 10) || 0,
         1.12,
         document.getElementById("inp-pe-turntable").checked ? 1 : 0,
+        document.getElementById("inp-pe-iso").checked ? 1 : 0,
       ]
     );
+    pe3dMod.ccall(
+      "pe3d_set_camera_mode",
+      null,
+      ["number"],
+      [parseInt(document.getElementById("inp-pe-cammode").value, 10) || 0]
+    );
+    pe3dMod.ccall(
+      "pe3d_set_clip_plane",
+      null,
+      ["number", "number", "number"],
+      [
+        parseInt(document.getElementById("inp-clip-axis").value, 10) || 0,
+        parseFloat(document.getElementById("inp-clip-pos").value) || 0.0,
+        document.getElementById("inp-clip-invert").checked ? 1 : 0,
+      ]
+    );
+    updatePe3DColorbar();
   }
 
   async function ensureWebGpuLiveViewport() {
@@ -3509,6 +3575,8 @@
     peCanvas.classList.toggle("hidden", m !== "3d");
     webGpuCanvas.classList.toggle("hidden", m !== "webgpu");
     document.getElementById("pe3d-render-bar").classList.toggle("hidden", m !== "3d");
+    document.getElementById("pe3d-cad-bar").classList.toggle("hidden", m !== "3d");
+    document.getElementById("pe3d-colorbar").classList.toggle("hidden", m !== "3d");
     document.getElementById("pe3d-hint").classList.toggle("hidden", m === "2d");
     document.getElementById("canvas-hint").classList.toggle("hidden", m !== "2d" || activeTab !== "masonry");
     if (m !== "3d") showPe3DInspector("");
@@ -3524,8 +3592,32 @@
   document.getElementById("btn-view-3d").addEventListener("click", () => setViewportMode("3d"));
   document.getElementById("btn-view-webgpu").addEventListener("click", () => setViewportMode("webgpu"));
 
-  ["inp-pe-bloom", "inp-pe-shadows", "inp-pe-turntable", "inp-pe-theme", "inp-pe-debug"].forEach((id) => {
+  ["inp-pe-gi", "inp-pe-bloom", "inp-pe-shadows", "inp-pe-iso", "inp-pe-turntable", "inp-pe-cammode", "inp-pe-theme", "inp-pe-debug", "inp-clip-axis", "inp-clip-invert"].forEach((id) => {
     document.getElementById(id).addEventListener("change", () => pushRenderQualityToPe3D());
+  });
+  document.getElementById("inp-clip-pos").addEventListener("input", () => pushRenderQualityToPe3D());
+
+  document.getElementById("btn-pe-snapshot").addEventListener("click", () => {
+    if (!pe3dReady || !pe3dMod) return;
+    pe3dMod.ccall("pe3d_tick", null, ["number"], [0.0]);
+    const dataUrl = peCanvas.toDataURL("image/png");
+    const a = document.createElement("a");
+    a.href = dataUrl;
+    a.download = `material_simulator_3d_${activeTab}.png`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  });
+
+  document.getElementById("btn-pe-vtk").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      const vtk = pe3dMod.ccall("pe3d_export_vtk", "string", [], []);
+      if (vtk && vtk.length > 32) {
+        triggerDownload(`material_simulator_3d_${activeTab}.vtk`, "text/plain;charset=utf-8", vtk);
+        return;
+      }
+    }
+    document.getElementById("btn-export-vtk").click();
   });
 
   webGpuCanvas.addEventListener("pointerdown", (ev) => {
@@ -3563,7 +3655,11 @@
     const dy = ev.clientY - peDrag.y;
     if (Math.hypot(dx, dy) > 3) peMoved = true;
     peDrag = { x: ev.clientX, y: ev.clientY };
-    pe3dMod.ccall("pe3d_orbit", null, ["number", "number", "number"], [-dx * 0.008, dy * 0.008, 1.0]);
+    if (ev.shiftKey || ev.buttons === 2) {
+      pe3dMod.ccall("pe3d_pan", null, ["number", "number"], [-dx * 0.005, -dy * 0.005]);
+    } else {
+      pe3dMod.ccall("pe3d_orbit", null, ["number", "number", "number"], [-dx * 0.008, dy * 0.008, 1.0]);
+    }
   });
   peCanvas.addEventListener("pointerup", (ev) => {
     if (!peMoved && pe3dReady && pe3dMod) {
@@ -3672,6 +3768,214 @@
   bindVal("inp-s2-p2", "val-s2-p2", 0, "blast_em3d");
   bindVal("inp-s3-p1", "val-s3-p1", 0, "atom_cpfem_gpu");
   bindVal("inp-s3-p2", "val-s3-p2", 0, "atom_cpfem_gpu");
+  bindVal("inp-bf-p1", "val-bf-p1", 0, "builder_fluids");
+  bindVal("inp-bf-p2", "val-bf-p2", 1, "builder_fluids");
+
+  let bfAddSeq = 0;
+  let bfWasmWaterKey = "";
+  let bfWasmBlastKey = "";
+  let bfLastWaterStats = { pts: 0, v: 0, pierF: 0, ice: 0, steam: 0, tK: 293.15 };
+  let bfLastBlastStats = { cells: 0, dp: 0, combMj: 0, peakT: 293.15, breached: 0 };
+
+  function syncBuilderBoxVis() {
+    const mode = document.getElementById("inp-bf-mode").value;
+    document.getElementById("builder-edit-box").classList.toggle("hidden", mode !== "world_builder");
+  }
+  document.getElementById("inp-bf-mode").addEventListener("change", () => {
+    bfWasmWaterKey = "";
+    bfWasmBlastKey = "";
+    syncBuilderBoxVis();
+    syncPe3DScene();
+    pushSlidersToPe3D("builder_fluids", true);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-bf-preset").addEventListener("change", () => {
+    const pre = document.getElementById("inp-bf-preset").value;
+    if (pre === "dam_break" || pre === "phase_change" || pre === "splash") {
+      document.getElementById("inp-bf-mode").value = "water_3d";
+    } else if (pre === "urban_3d" || pre === "thermobaric" || pre === "open_air") {
+      document.getElementById("inp-bf-mode").value = "blast_3d";
+    } else {
+      document.getElementById("inp-bf-mode").value = "world_builder";
+      if (pe3dReady && pe3dMod) {
+        pe3dMod.ccall("pe3d_builder_load_template", null, ["string"], [pre]);
+      }
+    }
+    bfWasmWaterKey = "";
+    bfWasmBlastKey = "";
+    syncBuilderBoxVis();
+    syncPe3DScene();
+    pushSlidersToPe3D("builder_fluids", true);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-bf-runsim").addEventListener("change", () => {
+    pushSlidersToPe3D("builder_fluids", true);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-bf-add").addEventListener("click", () => {
+    if (!pe3dReady || !pe3dMod) return;
+    const kind = document.getElementById("inp-bf-kind").value;
+    const mat = document.getElementById("inp-bf-mat").value;
+    const angle = bfAddSeq * 0.9;
+    const x = Math.cos(angle) * 1.5;
+    const z = Math.sin(angle) * 1.5;
+    const isSlab = (kind === "slab" || kind === "beam");
+    const sx = isSlab ? 2.4 : (kind === "armor_plate" || kind === "glass" ? 1.8 : 0.6);
+    const sy = isSlab ? 0.4 : 2.0;
+    const sz = isSlab ? 1.8 : (kind === "armor_plate" || kind === "glass" ? 0.2 : 0.6);
+    const id = pe3dMod.ccall("pe3d_builder_add", "string", ["string", "string", "number", "number", "number", "number", "number", "number"], [
+      kind, mat, x, 0.5 * sy + (bfAddSeq % 2) * 1.8, z, sx, sy, sz,
+    ]);
+    bfAddSeq++;
+    showPe3DInspector(`WorldBuilder: Added ${kind} (#${id}) [${mat}] with SnapSettings`);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-bf-rot").addEventListener("click", () => {
+    if (!pe3dReady || !pe3dMod) return;
+    pe3dMod.ccall("pe3d_builder_transform_selected", "number", ["number", "number", "number", "number", "number"], [0, 0, 0, 15.0, 1.0]);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-bf-del").addEventListener("click", () => {
+    if (!pe3dReady || !pe3dMod) return;
+    pe3dMod.ccall("pe3d_builder_remove_selected", "number", [], []);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-bf-undo").addEventListener("click", () => {
+    if (!pe3dReady || !pe3dMod) return;
+    pe3dMod.ccall("pe3d_builder_undo", "number", [], []);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-bf-redo").addEventListener("click", () => {
+    if (!pe3dReady || !pe3dMod) return;
+    pe3dMod.ccall("pe3d_builder_redo", "number", [], []);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-bf-patch").addEventListener("click", () => {
+    if (!pe3dReady || !pe3dMod) return;
+    const patch = pe3dMod.ccall("pe3d_builder_export_patch", "string", [], []);
+    triggerDownload("material_simulator_scene.fspatch.json", "application/json", patch || "{}");
+  });
+
+  function renderBuilderWaterBlast3D() {
+    const mode = document.getElementById("inp-bf-mode").value;
+    const preset = document.getElementById("inp-bf-preset").value;
+    const p1 = parseFloat(document.getElementById("inp-bf-p1").value);
+    const p2 = parseFloat(document.getElementById("inp-bf-p2").value);
+
+    ctx.fillStyle = "#0a0f18";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    if (mode === "world_builder") {
+      let bStatus = { count: 10, mass_kg: 18500, min_sf: 4.2, peak_mpa: 6.4, failed: 0, selected: "-" };
+      if (pe3dReady && pe3dMod) {
+        try { bStatus = JSON.parse(pe3dMod.ccall("pe3d_builder_status_json", "string", [], []) || "{}"); } catch (_e) {}
+      } else if (wasmMod) {
+        const cnt = wasmMod.ccall("ms_builder_init", "number", ["string", "number", "number"], [preset, p1, p2]);
+        bStatus.count = cnt;
+        bStatus.min_sf = wasmMod.ccall("ms_builder_min_sf", "number", [], []);
+        bStatus.failed = wasmMod.ccall("ms_builder_failed", "number", [], []);
+      }
+      ctx.fillStyle = "#93c5fd";
+      ctx.font = "bold 18px system-ui, sans-serif";
+      ctx.fillText("Progressive Engine pe_worldedit — 3D Structure & Armor Scene Builder", 24, 38);
+      ctx.fillStyle = "#9ca3af";
+      ctx.font = "14px system-ui, sans-serif";
+      ctx.fillText("Switch to '3D Progressive Engine (WebGL2)' above to orbit, pick elements via Bvh3D, see cyan DimensionLines & slice 3D.", 24, 64);
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(180, 130, 540, 320);
+      ctx.fillStyle = "rgba(56, 189, 248, 0.12)";
+      ctx.fillRect(180, 130, 540, 320);
+      ctx.fillStyle = "#e6edf3";
+      ctx.font = "bold 16px ui-monospace, monospace";
+      ctx.fillText(`Elements: ${bStatus.count || 0} | Mass: ${Math.round(bStatus.mass_kg || 0)} kg | Min SF: ${(bStatus.min_sf || 0).toFixed(2)}`, 210, 260);
+      ctx.fillText(`Failed: ${bStatus.failed || 0} | Selected ID: #${bStatus.selected || "-"} | Format: *.fspatch.json`, 210, 295);
+
+      updateTelemetry([
+        { label: "pe_worldedit Parts", value: String(bStatus.count || 0) },
+        { label: "Total Mass (kg)", value: String(Math.round(bStatus.mass_kg || 0)) },
+        { label: "Min Safety Factor", value: (bStatus.min_sf || 0).toFixed(2), warn: (bStatus.min_sf || 9) < 1.2 },
+        { label: "Failed Parts", value: String(bStatus.failed || 0), warn: (bStatus.failed || 0) > 0 },
+      ]);
+      setStatus((bStatus.failed || 0) > 0 ? t("ui.status_arch_collapse") : t("ui.status_builder_ready"), (bStatus.failed || 0) > 0);
+    } else if (mode === "water_3d") {
+      const wPre = (preset === "phase_change" || preset === "splash") ? preset : "dam_break";
+      const tempK = Math.max(185.0, Math.min(600.0, p1 < 180 ? 293.15 : p1));
+      const key = `${wPre}:${tempK.toFixed(0)}`;
+      if (wasmMod) {
+        if (bfWasmWaterKey !== key) {
+          bfLastWaterStats.pts = wasmMod.ccall("ms_water3d_init", "number", ["string", "number"], [wPre, tempK]);
+          bfWasmWaterKey = key;
+        }
+        if (running) {
+          bfLastWaterStats.v = wasmMod.ccall("ms_water3d_step", "number", ["number"], [0.012]);
+          bfLastWaterStats.pierF = wasmMod.ccall("ms_water3d_pier_force_n", "number", [], []);
+          bfLastWaterStats.ice = wasmMod.ccall("ms_water3d_ice_count", "number", [], []);
+          bfLastWaterStats.steam = wasmMod.ccall("ms_water3d_steam_count", "number", [], []);
+          bfLastWaterStats.tK = wasmMod.ccall("ms_water3d_mean_temp_k", "number", [], []);
+        }
+      }
+      const grad = ctx.createLinearGradient(0, 120, 0, 500);
+      grad.addColorStop(0, tempK > 373 ? "#fb923c" : (tempK < 273 ? "#bae6fd" : "#38bdf8"));
+      grad.addColorStop(1, "#0f2744");
+      ctx.fillStyle = grad;
+      ctx.fillRect(100, 220, 700, 240);
+      ctx.fillStyle = "#e6edf3";
+      ctx.font = "bold 18px system-ui, sans-serif";
+      ctx.fillText(`3D Water / Ice / Steam Hydrodynamics (Refractive Marching Isosurface) — ${wPre}`, 24, 38);
+      ctx.font = "15px ui-monospace, monospace";
+      ctx.fillText(`Particles: ${bfLastWaterStats.pts} | Ice: ${bfLastWaterStats.ice} | Steam: ${bfLastWaterStats.steam} | Mean T: ${bfLastWaterStats.tK.toFixed(1)} K`, 120, 320);
+      ctx.fillText(`Peak Velocity: ${bfLastWaterStats.v.toFixed(2)} m/s | Pier Impact Force: ${bfLastWaterStats.pierF.toFixed(1)} N`, 120, 352);
+
+      updateTelemetry([
+        { label: "3D Fluid Particles", value: String(bfLastWaterStats.pts) },
+        { label: "Ice / Steam Count", value: `${bfLastWaterStats.ice} / ${bfLastWaterStats.steam}` },
+        { label: "Mean Temp (K)", value: bfLastWaterStats.tK.toFixed(1) },
+        { label: "Pier Force (N)", value: bfLastWaterStats.pierF.toFixed(1) },
+      ]);
+      setStatus(t("ui.status_water3d_active"), false);
+    } else {
+      const bPre = (preset === "thermobaric" || preset === "open_air") ? preset : "urban_3d";
+      const tnt = Math.max(5.0, p1);
+      const wstr = Math.max(0.25, p2 * 0.25);
+      const key = `${bPre}:${tnt.toFixed(0)}:${wstr.toFixed(2)}`;
+      if (wasmMod) {
+        if (bfWasmBlastKey !== key) {
+          bfLastBlastStats.cells = wasmMod.ccall("ms_blast3d_init", "number", ["string", "number", "number"], [bPre, tnt, wstr]);
+          bfWasmBlastKey = key;
+        }
+        if (running) {
+          bfLastBlastStats.dp = wasmMod.ccall("ms_blast3d_step_ms", "number", ["number"], [1.0]);
+          bfLastBlastStats.combMj = wasmMod.ccall("ms_blast3d_comb_mj", "number", [], []);
+          bfLastBlastStats.peakT = wasmMod.ccall("ms_blast3d_peak_temp_k", "number", [], []);
+          bfLastBlastStats.breached = wasmMod.ccall("ms_blast3d_breached", "number", [], []);
+        }
+      }
+      const rad = ctx.createRadialGradient(340, 310, 15, 340, 310, 210);
+      rad.addColorStop(0, "#fff7c8");
+      rad.addColorStop(0.4, "#ff6b2b");
+      rad.addColorStop(0.75, "rgba(56,189,248,0.35)");
+      rad.addColorStop(1, "rgba(10,15,24,0)");
+      ctx.fillStyle = rad;
+      ctx.beginPath();
+      ctx.arc(340, 310, 210, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#e6edf3";
+      ctx.font = "bold 18px system-ui, sans-serif";
+      ctx.fillText(`Full 3D MUSCL-HLLC Compressible Blast & Arrhenius Combustion — ${bPre}`, 24, 38);
+      ctx.font = "15px ui-monospace, monospace";
+      ctx.fillText(`3D Cells: ${bfLastBlastStats.cells} | Peak dP: ${bfLastBlastStats.dp.toFixed(1)} kPa | Peak T: ${bfLastBlastStats.peakT.toFixed(0)} K`, 80, 485);
+      ctx.fillText(`Combustion Q: ${bfLastBlastStats.combMj.toFixed(2)} MJ | Breached 3D Panels: ${bfLastBlastStats.breached}`, 80, 515);
+
+      updateTelemetry([
+        { label: "3D Euler Cells", value: String(bfLastBlastStats.cells) },
+        { label: "Peak Overpressure (kPa)", value: bfLastBlastStats.dp.toFixed(1), warn: bfLastBlastStats.dp > 100 },
+        { label: "Combustion Release (MJ)", value: bfLastBlastStats.combMj.toFixed(2) },
+        { label: "Breached 3D Panels", value: String(bfLastBlastStats.breached), warn: bfLastBlastStats.breached > 0 },
+      ]);
+      setStatus(bfLastBlastStats.breached > 0 ? t("ui.status_fsi_breach") : t("ui.status_blast3d_comb"), bfLastBlastStats.breached > 0);
+    }
+  }
 
   document.getElementById("inp-bend-mat").addEventListener("change", () => { pushSlidersToPe3D("bending", true); forceTelemetryRefresh = true; });
   document.getElementById("inp-bal-solver").addEventListener("change", () => { wasmBalReadyKey = ""; syncPe3DScene(); pushSlidersToPe3D("ballistics", true); forceTelemetryRefresh = true; });
@@ -3987,6 +4291,7 @@
     else if (activeTab === "fem3d_mpm3d") renderFem3dAndMpm3d();
     else if (activeTab === "blast_em3d") renderBlastAndMaxwell3d();
     else if (activeTab === "atom_cpfem_gpu") renderAtomCpfemWebGpu();
+    else if (activeTab === "builder_fluids") renderBuilderWaterBlast3D();
     else renderMillingEmMultiscale();
   }
 
