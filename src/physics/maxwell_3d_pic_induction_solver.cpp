@@ -61,6 +61,7 @@ void Maxwell3DPicInductionSolver::reset() {
   total_yee_steps_ = 0;
   armature_x_m_ = 3.0 * cfg_.dx_m;
   armature_vx_m_s_ = 0.0;
+  peak_armature_v_m_s_ = 0.0;
   last_lorentz_n_ = 0.0;
 
   const double cx = 0.5 * static_cast<double>(cfg_.nx) * cfg_.dx_m;
@@ -362,6 +363,7 @@ void Maxwell3DPicInductionSolver::stepRailgunMechanics(double macro_dt_s) {
   const double dt_launch = std::min(0.00018, macro_dt_s * 0.002);
   const double accel = f_lorentz_n / m_arm_kg;
   armature_vx_m_s_ = std::min(3200.0, armature_vx_m_s_ + accel * dt_launch);
+  peak_armature_v_m_s_ = std::max(peak_armature_v_m_s_, armature_vx_m_s_);
   armature_x_m_ += armature_vx_m_s_ * dt_launch;
 
   const double max_x = static_cast<double>(cfg_.nx - 3) * cfg_.dx_m;
@@ -501,7 +503,7 @@ Maxwell3DSummary Maxwell3DPicInductionSolver::summarize(int yee_steps) const noe
   }
   s.em_energy_j = energy;
   s.lorentz_force_kn = last_lorentz_n_ * 1e-3;
-  s.armature_speed_m_s = armature_vx_m_s_;
+  s.armature_speed_m_s = std::max(armature_vx_m_s_, peak_armature_v_m_s_);
   s.armature_pos_mm = armature_x_m_ * 1000.0;
 
   const double cy = 0.5 * static_cast<double>(cfg_.ny) * cfg_.dx_m;

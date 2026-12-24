@@ -119,6 +119,7 @@ class Maxwell3DPicInductionSolver {
   // Railgun state
   double armature_x_m_ = 0.024;
   double armature_vx_m_s_ = 0.0;
+  double peak_armature_v_m_s_ = 0.0;
   double last_lorentz_n_ = 0.0;
 
   // 3D PIC macroparticles

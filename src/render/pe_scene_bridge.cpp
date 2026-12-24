@@ -2217,7 +2217,7 @@ FftCpfem3DPeScene buildFftCpfem3DPEScene(const FftCpfemPolycrystal3DSolver& sim)
         const double hot = std::clamp((vm - 0.75 * avg_m) / std::max(20.0, peak_m - 0.75 * avg_m), 0.0, 1.0);
         // Distinct crystal grain hue blended with local grain-boundary Mises hotspot
         const std::uint32_t grain_pal[6] = {0x388bfdu, 0x2ea043u, 0x8957e5u, 0x1f6febu, 0x2f81f7u, 0x3fb950u};
-        const fs::Color base_c(grain_pal[static_cast<std::size_t>(g % 6)]);
+        fs::Color base_c(grain_pal[static_cast<std::size_t>(g % 6)]);
         const fs::Color c = base_c.lerp(fs::Color(0xff7b72u), hot * 0.80);
 
         auto mat = fs::lambert({.color = c});

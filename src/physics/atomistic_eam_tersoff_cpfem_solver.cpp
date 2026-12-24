@@ -45,20 +45,21 @@ EamFsParams getEamParams(AtomisticPotentialKind kind) noexcept {
   return {2.8665, 55.845, 3.569745, 3.40, 1.828905, 1.8, 1.2371147, -0.3592185, -0.0385607, true};
 }
 
-// Tersoff (1989) covalent 3C-SiC effective bond-order potential parameters (zincblende tetrahedral)
+// Tersoff (1989, Phys. Rev. B 39, 5566, Table I) covalent 3C-SiC mixed Si-C bond-order parameters
+// (exact tetrahedral equilibrium at r_0 = sqrt(3)/4 * a0 = 1.8878 A!)
 struct TersoffParams {
   double a0 = 4.3596;      // 3C-SiC lattice constant [A]
   double mass_si = 28.085;
   double mass_c = 12.011;
-  double A = 1830.8;       // [eV]
-  double B = 471.18;       // [eV]
-  double lam1 = 2.4799;    // [1/A]
-  double lam2 = 1.7322;    // [1/A]
+  double A = 1597.3;       // sqrt(A_Si * A_C) [eV]
+  double B = 404.2;        // sqrt(B_Si * B_C) [eV]
+  double lam1 = 2.9839;    // 0.5 * (lam1_Si + lam1_C) [1/A]
+  double lam2 = 1.97205;   // 0.5 * (lam2_Si + lam2_C) [1/A]
   double beta = 1.1e-6;
   double n_exp = 0.78734;
   double c_ang = 100390.0;
   double d_ang = 16.217;
-  double h_cos = -0.59825; // Prefers tetrahedral 109.5 deg (cos = -1/3 .. -0.598)
+  double h_cos = -0.59825; // Tetrahedral 109.5 deg covalent bond-order preference
   double R_cut = 2.35;     // Smooth cosine cutoff center [A]
   double D_cut = 0.15;     // Smooth cutoff half-width [A]
 };
