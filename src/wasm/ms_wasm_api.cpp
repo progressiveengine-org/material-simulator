@@ -13,11 +13,14 @@
 #include "materials/constitutive_models.h"
 #include "materials/material_spec.h"
 #include "physics/acoustics_modal_ndt_solver.h"
+#include "physics/alloy_designer_chem_v2_solver.h"
 #include "physics/arch_topo_seismic_solver.h"
 #include "physics/architecture_3d_solver.h"
 #include "physics/assembly_contact_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/automotive_studio_solver.h"
+#include "physics/automotive_workshop_v2_solver.h"
+#include "physics/ballistics_3d_tank_solver.h"
 #include "physics/ballistics_armor_solver.h"
 #include "physics/ballistics_v2_heat_hefrag_solver.h"
 #include "physics/bending_crack_forecast.h"
@@ -25,19 +28,25 @@
 #include "physics/blast_euler_fsi_solver.h"
 #include "physics/cad_tet_mesher_bench.h"
 #include "physics/civil_asphalt_blast_solver.h"
+#include "physics/civil_building_asphalt_v3_solver.h"
 #include "physics/cnc_contour_3d_solver.h"
 #include "physics/cohesive_fracture_3d_solver.h"
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/crt_v2_devices_solver.h"
+#include "physics/devices_xray_crt3_solver.h"
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/electromagnetics_fdtd_solver.h"
 #include "physics/em_devices_battery_bga_solver.h"
 #include "physics/fatigue_creep_corrosion_solver.h"
 #include "physics/fluid_3d_phase_solver.h"
+#include "physics/forming_forging_studio_solver.h"
+#include "physics/fsi_leidenfrost_flutter_solver.h"
+#include "physics/generative_design_vv2_solver.h"
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/inverse_calibration_solver.h"
+#include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
 #include "physics/maxwell_3d_pic_induction_solver.h"
@@ -51,10 +60,13 @@
 #include "physics/progressive_fracture_solver.h"
 #include "physics/quantum_dft_reaxff_ddd_solver.h"
 #include "physics/quantum_dftb_calphad_solver.h"
+#include "physics/quantum_v3_radiation_solver.h"
 #include "physics/scene_builder_physics.h"
 #include "physics/shells_ropes_composites_solver.h"
+#include "physics/soft_paper_textile_dem_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/unified_multiphysics_kernel.h"
+#include "physics/unified_sandbox_sensors_solver.h"
 #include "physics/vv_benchmark_suite.h"
 #include "render/marching_cubes_3d.h"
 
@@ -104,6 +116,8 @@ std::string g_last_vv_md;
 std::string g_last_stl_export;
 std::string g_last_modal_json;
 std::string g_last_vtk_export;
+std::string g_last_pareto_json;
+std::string g_last_sandbox_json;
 }  // namespace
 
 #ifdef __EMSCRIPTEN__
@@ -1265,6 +1279,140 @@ MS_WASM_EXPORT double ms_quantum_v2_eval(const char* mode_id, double p1, double 
   if (cfg.mode == ms::QuantumV2Mode::KohnShamDftScf) return s.total_energy_ha;
   if (cfg.mode == ms::QuantumV2Mode::ReaxFfReactiveMd) return static_cast<double>(s.intact_bonds);
   return s.hall_petch_yield_mpa;
+}
+
+// --- Material Simulator 4.0 Bridges (Tracks #1..#15 -> 79/79 C++26 Bridges) ---
+MS_WASM_EXPORT double ms_tank_bal3_eval(const char* preset_id, double range_m, double yaw_deg, int era_on) {
+  ms::TankBallisticsConfig cfg{};
+  cfg.preset = preset_id ? ms::parseTankBallisticsPreset(preset_id) : ms::TankBallisticsPreset::MbtApfsdsGlacis;
+  cfg.range_m = range_m;
+  cfg.impact_yaw_deg = yaw_deg;
+  cfg.era_enabled = (era_on != 0);
+  ms::Ballistics3DTankSolver sol(cfg);
+  return sol.step(0.6).rha_penetration_mm;
+}
+
+MS_WASM_EXPORT double ms_forming2_eval(const char* preset_id, double tonnage_t, double temp_c) {
+  ms::FormingStudioConfig cfg{};
+  cfg.preset = preset_id ? ms::parseFormingSpecimenPreset(preset_id) : ms::FormingSpecimenPreset::HoneycombAlCrush;
+  cfg.press_tonnage_limit_t = tonnage_t;
+  cfg.process_temp_c = temp_c;
+  ms::FormingForgingStudioSolver sol(cfg);
+  const auto s = sol.step(0.25);
+  return (cfg.preset == ms::FormingSpecimenPreset::HoneycombAlCrush) ? s.plateau_stress_mpa : s.force_tons;
+}
+
+MS_WASM_EXPORT double ms_machining3_eval(const char* mode_id, double power_speed, double depth_angle) {
+  ms::MachiningJoiningConfig cfg{};
+  cfg.mode = mode_id ? ms::parseMachiningJoiningMode(mode_id) : ms::MachiningJoiningMode::SolderMeniscus;
+  cfg.power_or_speed = power_speed;
+  cfg.depth_or_angle = depth_angle;
+  ms::MachiningJoiningV3Solver sol(cfg);
+  const auto s = sol.step(0.2);
+  if (cfg.mode == ms::MachiningJoiningMode::SolderMeniscus) return s.meniscus_height_mm;
+  if (cfg.mode == ms::MachiningJoiningMode::TigWeldDistortion) return s.weld_penetration_mm;
+  return s.cutting_force_n;
+}
+
+MS_WASM_EXPORT double ms_civil3_eval(const char* preset_id, double span_axle, double load_temp, double target_sf) {
+  ms::CivilAsphaltV3Config cfg{};
+  cfg.preset = preset_id ? ms::parseCivilAsphaltV3Preset(preset_id) : ms::CivilAsphaltV3Preset::BalconyRebarAutoSize;
+  cfg.span_or_axle_val = span_axle;
+  cfg.live_load_or_temp = load_temp;
+  cfg.target_sf = target_sf;
+  ms::CivilBuildingAsphaltV3Solver sol(cfg);
+  return sol.step(0.2).achieved_sf;
+}
+
+MS_WASM_EXPORT double ms_auto2_eval(const char* preset_id, double speed_trq, double mass_kg, int mat_opt) {
+  ms::AutoWorkshopV2Config cfg{};
+  cfg.preset = preset_id ? ms::parseAutoWorkshopV2Preset(preset_id) : ms::AutoWorkshopV2Preset::BrakeDiscGlow850C;
+  cfg.speed_or_torque = speed_trq;
+  cfg.mass_or_decel = mass_kg;
+  cfg.material_opt = mat_opt;
+  ms::AutomotiveWorkshopV2Solver sol(cfg);
+  ms::AutoWorkshopV2Summary s{};
+  for (int k = 0; k < 40; ++k) s = sol.step(0.08);
+  return (cfg.preset == ms::AutoWorkshopV2Preset::EuroNcapCrashRail) ? s.crush_distance_mm : s.peak_temp_c;
+}
+
+MS_WASM_EXPORT double ms_devices3_eval(const char* mode_id, double kv_ka, double thick_strike, int target_z) {
+  ms::DevicesV3Config cfg{};
+  cfg.mode = mode_id ? ms::parseDevicesV3Mode(mode_id) : ms::DevicesV3Mode::XrayRadiographyTube;
+  cfg.kv_or_ka = kv_ka;
+  cfg.thick_or_strike = thick_strike;
+  cfg.target_z = target_z;
+  ms::DevicesXrayCrt3Solver sol(cfg);
+  const auto s = sol.step(0.05);
+  if (cfg.mode == ms::DevicesV3Mode::BusbarShortCircuit) return s.lorentz_force_kn_m;
+  if (cfg.mode == ms::DevicesV3Mode::CrtV3VacuumImplosion) return s.shard_peak_vel_m_s;
+  return s.mu_linear_cm1;
+}
+
+MS_WASM_EXPORT double ms_soft_dem_eval(const char* mode_id, double moist_vel, double tens_mu) {
+  ms::SoftMatterDemConfig cfg{};
+  cfg.mode = mode_id ? ms::parseSoftMatterDemMode(mode_id) : ms::SoftMatterDemMode::KevlarBallisticWeave;
+  cfg.moisture_or_vel = moist_vel;
+  cfg.tension_or_mu = tens_mu;
+  ms::SoftPaperTextileDemSolver sol(cfg);
+  const auto s = sol.step(0.05);
+  if (cfg.mode == ms::SoftMatterDemMode::PaperOrigamiWetting) return s.wet_tensile_mpa;
+  if (cfg.mode == ms::SoftMatterDemMode::GranularDem3D) return s.wall_pressure_kpa;
+  return s.back_face_deflect_mm;
+}
+
+MS_WASM_EXPORT double ms_fsi_leiden_eval(const char* mode_id, double flow_temp, double wall_press) {
+  ms::FsiLeidenfrostConfig cfg{};
+  cfg.mode = mode_id ? ms::parseFsiLeidenfrostMode(mode_id) : ms::FsiLeidenfrostFlutterMode::WaterHammerCavitation;
+  cfg.flow_or_temp = flow_temp;
+  cfg.wall_or_press = wall_press;
+  ms::FsiLeidenfrostFlutterSolver sol(cfg);
+  const auto s = sol.step(0.15);
+  if (cfg.mode == ms::FsiLeidenfrostFlutterMode::WaterHammerCavitation) return s.joukowsky_dp_mpa;
+  if (cfg.mode == ms::FsiLeidenfrostFlutterMode::AeroelasticFlutter) return s.flutter_crit_m_s;
+  return s.htc_w_m2k;
+}
+
+MS_WASM_EXPORT double ms_alloy_design_eval(const char* mode_id, double c_wt, double cr_ni, double cool_rate) {
+  ms::AlloyChemV2Config cfg{};
+  cfg.mode = mode_id ? ms::parseAlloyChemV2Mode(mode_id) : ms::AlloyChemV2Mode::AlloyDesignerCalphad;
+  cfg.carbon_wt_pct = c_wt;
+  cfg.cr_ni_wt_pct = cr_ni;
+  cfg.cooling_rate_k_s = cool_rate;
+  ms::AlloyDesignerChemV2Solver sol(cfg);
+  const auto s = sol.lastSummary();
+  if (cfg.mode == ms::AlloyChemV2Mode::HydrogenEmbrittlement) return s.kic_degraded_mpa_rtm;
+  if (cfg.mode == ms::AlloyChemV2Mode::ConcreteHydrationCure) return s.core_temp_c;
+  return s.hardness_hrc;
+}
+
+MS_WASM_EXPORT double ms_quantum3_eval(const char* mode_id, int orb_crys, double pka_kev, double dpa) {
+  ms::QuantumV3Config cfg{};
+  cfg.mode = mode_id ? ms::parseQuantumV3Mode(mode_id) : ms::QuantumV3Mode::Dft3DOrbitalsBands;
+  cfg.orbital_or_crystal = orb_crys;
+  cfg.pka_energy_kev = pka_kev;
+  cfg.fluence_dpa = dpa;
+  ms::QuantumV3RadiationSolver sol(cfg);
+  const auto s = sol.step(0.1);
+  if (cfg.mode == ms::QuantumV3Mode::NeutronCascade3D) return static_cast<double>(s.frenkel_pairs_nrt);
+  return s.bcs_tc_k > 0.0 ? s.bcs_tc_k : s.exported_macro_e_gpa;
+}
+
+MS_WASM_EXPORT double ms_sandbox_ab_eval(const char* mat_a, const char* mat_b, const char* emitter_id, double intensity) {
+  ms::UnifiedSandboxSensorsSolver sol;
+  sol.setAbMaterials(mat_a ? mat_a : "steel_4340_drivetrain", mat_b ? mat_b : "ti_6al_4v");
+  sol.setEmitter(emitter_id ? ms::parseSandboxEmitterKind(emitter_id) : ms::SandboxEmitterKind::HydraulicPress, intensity);
+  ms::UnifiedSandboxSummary s{};
+  for (int k = 0; k < 8; ++k) s = sol.step(0.05);
+  g_last_sandbox_json = sol.sensorHistoryJson();
+  return s.peak_stress_a_mpa;
+}
+MS_WASM_EXPORT const char* ms_sandbox_sensors_json() { return g_last_sandbox_json.c_str(); }
+
+MS_WASM_EXPORT const char* ms_pareto_opt_json(double load_kn, double min_sf, double budget_usd) {
+  const auto res = ms::GenerativeDesignOptimizer::optimize({load_kn, min_sf, budget_usd});
+  g_last_pareto_json = ms::GenerativeDesignOptimizer::formatParetoJson(res);
+  return g_last_pareto_json.c_str();
 }
 
 }  // extern "C"

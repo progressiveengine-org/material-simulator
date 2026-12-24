@@ -959,7 +959,55 @@ vec3 linearToSrgb(vec3 c) {
   return mix(lo, hi, step(vec3(0.0031308), c));
 }
 
+vec3 ironbowPalette(float t) {
+  t = clamp(t, 0.0, 1.0);
+  vec3 c0 = vec3(0.02, 0.01, 0.09);  // Cold deep navy
+  vec3 c1 = vec3(0.28, 0.04, 0.44);  // Indigo-violet
+  vec3 c2 = vec3(0.76, 0.14, 0.36);  // Magenta-crimson
+  vec3 c3 = vec3(0.98, 0.56, 0.06);  // Bright orange
+  vec3 c4 = vec3(1.00, 0.98, 0.86);  // White-hot peak
+  if (t < 0.25) return mix(c0, c1, t * 4.0);
+  if (t < 0.50) return mix(c1, c2, (t - 0.25) * 4.0);
+  if (t < 0.78) return mix(c2, c3, (t - 0.50) / 0.28);
+  return mix(c3, c4, (t - 0.78) / 0.22);
+}
+
 void main() {
+  if (uOpticsMode > 3.5) {
+    // Photoelastic Stress Polariscope (Circular Polariscope Isochromatic Birefringence Fringes)
+    vec2 dx = vec2(uTexelSize.x * 0.9, 0.0);
+    vec2 dy = vec2(0.0, uTexelSize.y * 0.9);
+    vec3 c0 = texture(tScene, vUv).rgb;
+    vec3 bl = texture(tBloomB, vUv).rgb;
+    float grad = length(texture(tScene, vUv + dx).rgb - texture(tScene, vUv - dx).rgb)
+               + length(texture(tScene, vUv + dy).rgb - texture(tScene, vUv - dy).rgb);
+    float luma = dot(c0, vec3(0.2126, 0.7152, 0.0722));
+    float stressProxy = clamp(c0.r * 1.15 + max(0.0, c0.r - c0.b) * 0.95 + grad * 1.2 + dot(bl, vec3(0.33)) * 0.8, 0.0, 2.2);
+    float fringeOrder = stressProxy * 9.424778;  // 3 * pi retardation -> vivid rainbow isochromatics
+    vec3 rainbow = 0.5 + 0.5 * cos(fringeOrder - vec3(0.0, 2.094395, 4.18879));
+    float isoclinic = 0.65 + 0.35 * sin(grad * 14.0);
+    float mask = smoothstep(0.03, 0.14, luma + grad * 0.5);
+    vec3 darkField = vec3(0.03, 0.04, 0.07);
+    vec3 col = mix(darkField, rainbow * (0.45 + 0.75 * isoclinic) + vec3(0.18, 0.22, 0.28) * grad, mask);
+    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    return;
+  }
+  if (uOpticsMode > 2.5) {
+    // FLIR Thermal IR Camera (Ironbow Blackbody Radiometric Mapping + Isotherm Contours)
+    vec3 c0 = texture(tScene, vUv).rgb;
+    vec3 bl = texture(tBloomB, vUv).rgb;
+    float luma = dot(c0, vec3(0.299, 0.587, 0.114));
+    float thermalBias = max(0.0, c0.r * 1.15 - c0.b * 0.45) + dot(bl, vec3(0.45, 0.35, 0.20));
+    float heat = clamp(luma * 0.68 + thermalBias * 0.72, 0.0, 1.0);
+    float isoBand = smoothstep(0.92, 0.98, abs(sin(heat * 31.4159)));
+    vec3 ir = ironbowPalette(pow(heat, 0.88)) + vec3(0.12) * isoBand * step(0.18, heat);
+    // Subtle FLIR center spot-meter reticle
+    vec2 dc = abs(vUv - vec2(0.5));
+    float reticle = (step(dc.x, 0.0018) * step(dc.y, 0.022) + step(dc.y, 0.0024) * step(dc.x, 0.016)) * step(0.004, length(dc));
+    ir = mix(ir, vec3(0.96, 1.0, 0.96), clamp(reticle, 0.0, 0.75));
+    gl_FragColor = vec4(clamp(ir, 0.0, 1.0), 1.0);
+    return;
+  }
   if (uOpticsMode > 1.5) {
     // Schlieren Optical Knife-Edge Interferometry (directional refractive gradient dI/dx + dI/dy)
     vec2 dx = vec2(uTexelSize.x * 0.8, 0.0);
@@ -1089,7 +1137,7 @@ void PePostProcessPipeline::render(
   }
 
   // Diagnostic shader modes (Wireframe=1, Normals=2, Depth=3) bypass GI/bloom directly;
-  // Optical modes (X-Ray=4, Schlieren=5) route through HDR scene_rt_ + optical composite pass!
+  // Optical modes (X-Ray=4, Schlieren=5, FLIR Thermal=6, Photoelastic=7) route through HDR scene_rt_ + optical composite pass!
   if (settings.debug_mode >= 1 && settings.debug_mode <= 3) {
     renderer.lighting.tier = fs::LightingTier::Classic;
     renderer.toneMapping = false;
@@ -1137,7 +1185,12 @@ void PePostProcessPipeline::render(
   u_bloom_strength_->value = std::clamp(settings.bloom_strength, 0.0, 1.2);
   u_exposure_->value = std::clamp(settings.exposure, 0.5, 2.2);
   u_vignette_->value = (settings.theme == PeStudioTheme::DaylightStudio) ? 0.08 : 0.24;
-  u_optics_mode_->value = (settings.debug_mode == 4) ? 1.0 : (settings.debug_mode == 5 ? 2.0 : 0.0);
+  double optics = 0.0;
+  if (settings.debug_mode == 4) optics = 1.0;
+  else if (settings.debug_mode == 5) optics = 2.0;
+  else if (settings.debug_mode == 6) optics = 3.0;
+  else if (settings.debug_mode == 7) optics = 4.0;
+  u_optics_mode_->value = optics;
 
   renderer.renderFullscreen(bright_h_mat_, bloom_a_);
   renderer.renderFullscreen(blur_v_mat_, bloom_b_);

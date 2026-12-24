@@ -4,8 +4,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Material Simulator 3.0 — Progressive Engine Physics Lab</title>
-  <link rel="stylesheet" href="styles.css?v=14" />
+  <title>Material Simulator 4.0 — Progressive Engine Physics Lab</title>
+  <link rel="stylesheet" href="styles.css?v=16" />
 </head>
 <body>
   <header class="topbar">
@@ -31,13 +31,13 @@
 
   <div class="lab-nav-bar">
     <div id="cat-pills" class="pill-group" role="group" aria-label="Lab category filter">
-      <button type="button" class="pill active" data-cat-filter="all" data-i18n="cat.all">All 20 Labs</button>
+      <button type="button" class="pill active" data-cat-filter="all" data-i18n="cat.all">All 24 Labs</button>
       <button type="button" class="pill" data-cat-filter="structures" data-i18n="cat.structures">Structures &amp; Civil</button>
       <button type="button" class="pill" data-cat-filter="ballistics" data-i18n="cat.ballistics">Ballistics &amp; Fracture</button>
       <button type="button" class="pill" data-cat-filter="automotive" data-i18n="cat.automotive">Auto, CNC &amp; CAD</button>
       <button type="button" class="pill" data-cat-filter="quantum" data-i18n="cat.quantum">EM, Plasma &amp; Quantum</button>
     </div>
-    <input id="inp-lab-search" type="search" placeholder="Search 20 physics labs (CRT, armor, topology, DFT, NDT...)" aria-label="Search physics labs" />
+    <input id="inp-lab-search" type="search" placeholder="Search 24 physics labs (tank, press, solder, brake 850C, X-Ray, Kevlar, Leidenfrost, A/B, Pareto...)" aria-label="Search physics labs" />
   </div>
 
   <nav class="tabs" role="tablist">
@@ -61,6 +61,10 @@
     <button class="tab" data-tab="auto_arch_cad_cal" data-cat="automotive" data-i18n="showcase.auto_arch_cad_cal">Auto Studio, SIMP Topo/Seismic, CAD Tet &amp; Calib</button>
     <button class="tab" data-tab="acoustics_crt2_devices" data-cat="quantum" data-i18n="showcase.acoustics_crt2_devices">Modal Audio/NDT, CRT TV 2.0, BLDC &amp; Meissner</button>
     <button class="tab" data-tab="plasma_chem_quantum2" data-cat="quantum" data-i18n="showcase.plasma_chem_quantum2">Detonation/Galvanic, Lichtenberg &amp; DFT/ReaxFF/DDD</button>
+    <button class="tab" data-tab="tank_forming_machining" data-cat="ballistics" data-i18n="showcase.tank_forming_machining">3D Tank Spall, 2000t Press/Forging &amp; Solder/Weld 3.0</button>
+    <button class="tab" data-tab="civil_auto_devices_v3" data-cat="automotive" data-i18n="showcase.civil_auto_devices_v3">Eurocode/Asphalt 2.0, Brake 850C/NCAP &amp; X-Ray/CRT 3.0</button>
+    <button class="tab" data-tab="soft_fsi_alloy_quantum3" data-cat="quantum" data-i18n="showcase.soft_fsi_alloy_quantum3">Kevlar/DEM, Leidenfrost/Flutter, Alloy Designer &amp; Quantum 3.0</button>
+    <button class="tab" data-tab="sandbox_ab_pareto_vv25" data-cat="structures" data-i18n="showcase.sandbox_ab_pareto_vv25">A/B Material Duel, Virtual Sensors, Pareto &amp; 25 V&amp;V</button>
   </nav>
 
   <main class="workspace">
@@ -69,7 +73,7 @@
         <div class="pill-group" role="group" aria-label="Viewport renderer">
           <button id="btn-view-2d" class="pill active" data-i18n="ui.view_2d">2D Engineering View</button>
           <button id="btn-view-3d" class="pill" data-i18n="ui.view_3d_pe">3D Progressive Engine (WebGL2)</button>
-          <button id="btn-view-webgpu" class="pill" data-i18n="ui.view_webgpu">WebGPU 65k-262k 3D</button>
+          <button id="btn-view-webgpu" class="pill" data-i18n="ui.view_webgpu">WebGPU 65k-1M 3D</button>
         </div>
         <span id="pe3d-status" class="engine-badge" data-i18n="ui.pe3d_loading">Loading PE WebGL2...</span>
       </div>
@@ -112,6 +116,8 @@
           <option value="3">Depth</option>
           <option value="4">X-Ray Internal Cracks</option>
           <option value="5">Schlieren Optical</option>
+          <option value="6">FLIR Thermal IR (Ironbow)</option>
+          <option value="7">Photoelastic Stress Polariscope</option>
         </select>
         <span id="pe3d-stats" class="engine-badge">PE0.2 GI+PCF</span>
       </div>
@@ -154,11 +160,16 @@
           <option value="lbm_wind_tunnel">GPU Kernel: 3D LBM Wind Tunnel &amp; von Karman Vortex</option>
           <option value="gpu_fem_pcg">GPU Kernel: 3D Matrix-Free Stress Wave &amp; Crack Bar</option>
           <option value="gpu_fdtd_em">GPU Kernel: 3D Maxwell EM Waveguide &amp; Dielectric Lens</option>
+          <option value="gpu_mpm_p2g_1m">GPU 4.0: 1M-Particle APFSDS Tank Armor Crater &amp; Spall</option>
+          <option value="gpu_glass_shatter">GPU 4.0: Tempered Glass 3D Crumb Explosion</option>
+          <option value="gpu_raymarch_vol">GPU 4.0: Volumetric Leidenfrost Vapor &amp; Plasma Plume</option>
         </select>
         <select id="inp-wg-count" aria-label="WebGPU particle budget">
           <option value="65536">65,536 Particles</option>
           <option value="131072">131,072 Particles</option>
           <option value="262144">262,144 Particles</option>
+          <option value="524288">524,288 Particles (0.5M)</option>
+          <option value="1048576">1,048,576 Particles (1M GPU)</option>
         </select>
         <button id="btn-wg-reset" type="button" data-i18n="ui.wg_reset">Reset GPU</button>
         <span id="webgpu-stats" class="engine-badge">WebGPU Direct GPU Pipeline</span>
@@ -907,6 +918,190 @@
         </label>
       </div>
 
+      <!-- Material Simulator 4.0: Tab #21 — Ballistics 3.0 3D Tank, Forming/Forging 2.0 & Machining/Solder/Weld 3.0 -->
+      <div id="panel-tank-forming-mach" class="control-panel hidden">
+        <label class="field">
+          <span data-i18n="ui.m21_mode">Ballistics 3.0 / Forming 2.0 / Machining &amp; Joining 3.0</span>
+          <select id="inp-m21-mode">
+            <option value="tank_bal3">Ballistics 3.0: 3D Tank Armor Assembly + 6-DOF + Spall Cone</option>
+            <option value="forming2">Forming &amp; Forging 2.0: 500-2000t Press, Honeycomb, Extrusion &amp; HPDC</option>
+            <option value="machining3">Machining &amp; Thermal Joining 3.0: Drill/Turn/Solder/Goldak Weld</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m21_preset">4.0 Scenario Preset</span>
+          <select id="inp-m21-preset">
+            <option value="mbt_apfsds_glacis">Tank: 120mm DM53 APFSDS vs Sloped MBT Glacis + Ammo Rack</option>
+            <option value="mbt_heat_era">Tank: 125mm HEAT Warhead vs ERA + Composite Hull</option>
+            <option value="ifv_30mm_apds">IFV: 30x173mm APDS-T vs Spaced Side Skirt &amp; Hull</option>
+            <option value="stanag_lvl4">NATO STANAG 4569 Level 4 (14.5mm B32 API @ 200 m)</option>
+            <option value="honeycomb_al">Press 2.0: Al 5052 Hexagonal Honeycomb (Gibson-Ashby Plateau)</option>
+            <option value="bearing_crush">Press 2.0: AISI 52100 Steel Bearing Shatter (500t)</option>
+            <option value="glass_explode">Press 2.0: Tempered Glass Residual-Stress Crumb Explosion</option>
+            <option value="paper_stack">Press 2.0: Dense Cellulose Paper Stack Layer Shear</option>
+            <option value="hot_forging">Forging 2.0: 1050 C Closed-Die Hot Billet Forging + Flash</option>
+            <option value="al_extrusion">Extrusion 2.0: Direct Al 6061 Die Extrusion (ln R)</option>
+            <option value="vacuum_thermo">Vacuum 2.0: Heated ABS/PMMA Sheet Thermoforming Thinning</option>
+            <option value="hpdc_warp">HPDC 2.0: AlSi9Cu3 Niyama Shrinkage &amp; Die Warpage</option>
+            <option value="solder_meniscus">Joining 3.0: SAC305 Solder Young-Laplace Meniscus + Cu6Sn5 IMC</option>
+            <option value="tig_weld_warp">Joining 3.0: Goldak Double-Ellipsoid TIG/Laser Weld Warpage</option>
+            <option value="deep_drilling">Machining 3.0: Deep-Hole Twist Drilling (Phantom Bit Only)</option>
+            <option value="lathe_turning">Machining 3.0: Rotating Shaft OD Turning &amp; Chip Ribbon</option>
+            <option value="surface_grinding">Machining 3.0: Abrasive Wheel Grinding &amp; Pyrophoric Sparks</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m21_p1">Range (m) / Press Tonnage (t) / Speed-Power</span>: <strong id="val-m21-p1">1500</strong></span>
+          <input id="inp-m21-p1" type="range" min="50" max="3500" step="25" value="1500" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m21_p2">Yaw Obliquity (deg) / Temp (C) / Contact Angle (deg)</span>: <strong id="val-m21-p2">24</strong></span>
+          <input id="inp-m21-p2" type="range" min="0" max="75" step="1" value="24" />
+        </label>
+        <label class="field-inline">
+          <input id="inp-m21-opt" type="checkbox" checked />
+          <span data-i18n="ui.m21_opt">ERA Reactive Blocks / High-Speed Mode</span>
+        </label>
+      </div>
+
+      <!-- Material Simulator 4.0: Tab #22 — Civil Eurocode & Asphalt 2.0, Auto Workshop 2.0 & Working Devices 3.0 -->
+      <div id="panel-civil-auto-dev3" class="control-panel hidden">
+        <label class="field">
+          <span data-i18n="ui.m22_mode">Civil Eurocode / Automotive 2.0 / Working Devices 3.0</span>
+          <select id="inp-m22-mode">
+            <option value="auto2">Auto 2.0: 850 C Brake Disc Glow, Euro NCAP Crash &amp; Gearbox Shock</option>
+            <option value="civil3">Civil &amp; Asphalt 2.0: Eurocode 2/5 Auto-Sizing, Bridge &amp; Alligator Cracks</option>
+            <option value="devices3">Devices 3.0: Real X-Ray Radiography, CRT 3.0 Implosion &amp; Busbar SC</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m22_preset">Scenario Preset</span>
+          <select id="inp-m22-preset">
+            <option value="brake_disc_850c">Auto: Ventilated Brake Disc 250 km/h -> 850 C Glow, Cracks &amp; Fade</option>
+            <option value="euro_ncap_crash">Auto: Euro NCAP 64 km/h Crash-Box Accordion + PVB Windshield</option>
+            <option value="gearbox_shock">Auto: Multi-Stage Gearbox &amp; Diff Clutch-Dump Shock (3.2x)</option>
+            <option value="balcony_rebar">Civil EC2: RC Cantilever Balcony Auto-Sizing (Slab + B500B Rebar)</option>
+            <option value="timber_cabin">Civil EC5: Scots Pine C24 Log Cabin Auto-Sizing (Logs + Rafters)</option>
+            <option value="cable_bridge">Civil EC3: 3D Cable-Stayed Bridge Pylons &amp; Stay Collapse</option>
+            <option value="asphalt_v2">Road 2.0: Heavy Multi-Axle Truck Asphalt Alligator Fatigue &amp; Rut</option>
+            <option value="xray_tube">Device: Real 120 kVp X-Ray Tube (Kramers + XCOM Hidden Crack)</option>
+            <option value="crt_implosion">Device: Working CRT TV 3.0 Glass Vacuum Envelope Implosion</option>
+            <option value="busbar_sc">Device: 3-Phase 50 kA Short-Circuit Copper Busbar Lorentz Rupture</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m22_p1">Speed (km/h) / Span-Axle / Voltage (kV) or Fault (kA)</span>: <strong id="val-m22-p1">250</strong></span>
+          <input id="inp-m22-p1" type="range" min="20" max="320" step="5" value="250" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m22_p2">Mass (kg/10) / Live Load / Inspected Steel (mm)</span>: <strong id="val-m22-p2">185</strong></span>
+          <input id="inp-m22-p2" type="range" min="10" max="320" step="5" value="185" />
+        </label>
+        <label class="field-inline">
+          <input id="inp-m22-alt" type="checkbox" />
+          <span data-i18n="ui.m22_alt">Carbon-Ceramic Rotor / Al 6061 Crash Rail / Lead Shield</span>
+        </label>
+      </div>
+
+      <!-- Material Simulator 4.0: Tab #23 — Soft/Kevlar/DEM, FSI/Leidenfrost/Flutter, Alloy Designer & Quantum 3.0 -->
+      <div id="panel-soft-fsi-alloy-q3" class="control-panel hidden">
+        <label class="field">
+          <span data-i18n="ui.m23_mode">Soft Matter / FSI &amp; Leidenfrost / Alloy Designer / Quantum 3.0</span>
+          <select id="inp-m23-mode">
+            <option value="soft_dem">Soft Matter &amp; DEM: Origami Wet Paper, 3D Kevlar Weave &amp; Granular Sand</option>
+            <option value="fsi_leiden">FSI 3.0: Leidenfrost 900 C Steel Quench, Water Hammer &amp; Tacoma Flutter</option>
+            <option value="alloy_design">Alloy Designer &amp; Chem: Custom Fe-C-Cr-Ni CALPHAD, H-Embrittlement &amp; Concrete</option>
+            <option value="quantum3">Quantum 3.0: 3D KS Orbitals/BCS T_c, Atom->Macro Bridge &amp; Neutron Cascade</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m23_preset">Multiphysics Preset</span>
+          <select id="inp-m23-preset">
+            <option value="kevlar_weave">Textile: Yarn-Level 3D Kevlar Weave Stopping 9mm/.357 Bullet</option>
+            <option value="paper_origami">Paper: Origami Crease Memory &amp; Capillary Wetting (10x Drop)</option>
+            <option value="granular_dem">DEM 3D: Hertz-Mindlin Sand/Snow, Wet Cohesion &amp; Rankine Wall</option>
+            <option value="leidenfrost_quench">FSI: 900 C Steel Quench (Leidenfrost Vapor Film -> Boiling Spike)</option>
+            <option value="water_hammer">FSI: Joukowsky Elastic Pipe Water Hammer Surge &amp; Burst</option>
+            <option value="aeroelastic_flutter">FSI: Tacoma Narrows Bridge Torsional Aeroelastic Flutter</option>
+            <option value="dam_washout">FSI: 2-Way Dam-Break Flood Sweeping Bridge Piers</option>
+            <option value="alloy_designer">CALPHAD: Interactive Fe-C-Cr-Ni Steel Alloy Designer (CCT -> HRC)</option>
+            <option value="hydrogen_embrittle">Chem: Fickian Hydrogen Embrittlement &amp; K_Ic Decohesion Drop</option>
+            <option value="concrete_hydration">Chem: Mass Concrete Exothermic Portland Cement Hydration Cure</option>
+            <option value="dft_3d_orbitals">Quantum: 3D Kohn-Sham s/p/d Orbitals + McMillan BCS Nb T_c</option>
+            <option value="neutron_cascade_3d">Quantum: 3D BCC Fe Neutron PKA Displacement Cascade (NRT Frenkel)</option>
+            <option value="atom_to_macro_bridge">Quantum: Seamless 4-Tier Quantum -> MD -> CPFEM -> Macro Bridge</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m23_p1">Bullet v / Temp (C) / Carbon (0.01%) / PKA (keV)</span>: <strong id="val-m23-p1">365</strong></span>
+          <input id="inp-m23-p1" type="range" min="5" max="1050" step="5" value="365" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m23_p2">Kevlar Plies / Wall Scale / Quench K/s / Fluence (0.1 dpa)</span>: <strong id="val-m23-p2">65</strong></span>
+          <input id="inp-m23-p2" type="range" min="1" max="300" step="1" value="65" />
+        </label>
+      </div>
+
+      <!-- Material Simulator 4.0: Tab #24 — Unified Freeform Sandbox, A/B Material Duel, Virtual Sensors, Pareto & 25 V&V -->
+      <div id="panel-sandbox-ab-pareto" class="control-panel hidden">
+        <label class="field">
+          <span data-i18n="ui.m24_mode">Unified 3D Sandbox / A-B Duel / Generative Pareto / 25 V&amp;V</span>
+          <select id="inp-m24-mode">
+            <option value="sandbox_ab">A/B Material Comparison Arena &amp; Unified 3D Sandbox + Live Sensors</option>
+            <option value="pareto_opt">Generative Inverse Design Optimizer (Pareto Front: Mass vs SF vs Cost)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m24_mata">Material A (Left Arena) vs Material B (Right Arena)</span>
+          <div class="action-row">
+            <select id="inp-m24-mata" aria-label="Material A">
+              <option value="steel_4340_drivetrain">A: AISI 4340 Steel</option>
+              <option value="ti_6al_4v">A: Ti-6Al-4V Titanium</option>
+              <option value="al_6061_t6">A: Al 6061-T6 Alloy</option>
+              <option value="concrete_c30_37">A: Concrete C30/37</option>
+              <option value="glass_soda_lime">A: Soda-Lime Glass</option>
+            </select>
+            <select id="inp-m24-matb" aria-label="Material B">
+              <option value="ti_6al_4v" selected>B: Ti-6Al-4V Titanium</option>
+              <option value="steel_4340_drivetrain">B: AISI 4340 Steel</option>
+              <option value="al_6061_t6">B: Al 6061-T6 Alloy</option>
+              <option value="concrete_c30_37">B: Concrete C30/37</option>
+              <option value="glass_soda_lime">B: Soda-Lime Glass</option>
+            </select>
+          </div>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m24_emit">Active Multiphysics Emitter (Sandbox / A-B Test)</span>
+          <select id="inp-m24-emit">
+            <option value="press">500t Hydraulic Press Compression</option>
+            <option value="cannon">Hypervelocity Ballistic Cannon Impact</option>
+            <option value="laser">High-Power Fiber Laser Thermal Torch</option>
+            <option value="blast">Compressible TNT Shockwave Charge</option>
+            <option value="water">High-Pressure Water Jet FSI</option>
+            <option value="magnet">High-Tesla Neodymium Magnetic Field</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m24_p1">Emitter Load Scale / Pareto Design Load (kN)</span>: <strong id="val-m24-p1">45</strong></span>
+          <input id="inp-m24-p1" type="range" min="10" max="150" step="5" value="45" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m24_p2">Pareto Budget ($) / Min Safety Factor (x0.05)</span>: <strong id="val-m24-p2">85</strong></span>
+          <input id="inp-m24-p2" type="range" min="25" max="220" step="5" value="85" />
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m24-add" type="button" data-i18n="ui.m24_add">+ Add 3D Object</button>
+          <button id="btn-m24-pareto" type="button" class="primary" data-i18n="ui.m24_pareto">Run Pareto Front</button>
+          <button id="btn-m24-vv25" type="button" data-i18n="ui.m24_vv25">Run 25 V&amp;V</button>
+          <button id="btn-m24-scene" type="button" data-i18n="ui.m24_scene">.msscene.json</button>
+          <button id="btn-m24-csv" type="button" data-i18n="ui.m24_csv">Sensors .csv</button>
+        </div>
+        <div class="field">
+          <span data-i18n="ui.m24_osc">Live Virtual Sensor Oscilloscope (Stress A vs B &amp; Temp)</span>
+          <canvas id="sensor-osc-canvas" width="320" height="86" style="width:100%;height:86px;border-radius:6px;background:#070b12;border:1px solid #30363d;"></canvas>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -947,7 +1142,7 @@
 
     <div class="tool-card">
       <div class="tool-header">
-        <h2><span data-i18n="ui.mat_db_title">Verified Literature Materials Database</span> <span id="mat-count-badge" class="engine-badge">3,522 records</span></h2>
+        <h2><span data-i18n="ui.mat_db_title">Verified Literature Materials Database</span> <span id="mat-count-badge" class="engine-badge">10,000+ records</span></h2>
         <button id="btn-export-mat-csv" data-i18n="ui.export_filtered_csv">Export Filtered CSV</button>
       </div>
       <div class="mat-filters">
@@ -990,7 +1185,7 @@
 
     <div class="tool-card">
       <div class="tool-header">
-        <h2><span data-i18n="ui.vv_card_title">Built-In Experimental Verification &amp; Validation (V&amp;V) Suite</span> <span id="vv-summary-badge" class="engine-badge">8 Published Benchmarks</span></h2>
+        <h2><span data-i18n="ui.vv_card_title">Built-In Experimental Verification &amp; Validation (V&amp;V) Suite</span> <span id="vv-summary-badge" class="engine-badge">25 Published Benchmarks</span></h2>
       </div>
       <div class="table-scroll">
         <table class="data-table">
@@ -1010,8 +1205,8 @@
     </div>
   </section>
 
-  <script src="webgpu_mpm_compute.js?v=14"></script>
-  <script src="physics_audio.js?v=15"></script>
-  <script src="app.js?v=14"></script>
+  <script src="webgpu_mpm_compute.js?v=16"></script>
+  <script src="physics_audio.js?v=16"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>

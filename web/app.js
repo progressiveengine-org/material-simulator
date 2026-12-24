@@ -67,6 +67,10 @@
     auto_arch_cad_cal: 32,
     acoustics_crt2_devices: 36,
     plasma_chem_quantum2: 37,
+    tank_forming_machining: 39,
+    civil_auto_devices_v3: 43,
+    soft_fsi_alloy_quantum3: 45,
+    sandbox_ab_pareto_vv25: 50,
   };
 
   let pe3dDebounceTimer = 0;
@@ -144,6 +148,22 @@
     if (activeTab === "plasma_chem_quantum2") {
       const m20 = document.getElementById("inp-m20-mode").value;
       sc = (m20 === "quantum_v2") ? 38 : 37;
+    }
+    if (activeTab === "tank_forming_machining") {
+      const m21 = document.getElementById("inp-m21-mode").value;
+      sc = (m21 === "forming2") ? 40 : (m21 === "machining3" ? 41 : 39);
+    }
+    if (activeTab === "civil_auto_devices_v3") {
+      const m22 = document.getElementById("inp-m22-mode").value;
+      sc = (m22 === "civil3") ? 42 : (m22 === "devices3" ? 44 : 43);
+    }
+    if (activeTab === "soft_fsi_alloy_quantum3") {
+      const m23 = document.getElementById("inp-m23-mode").value;
+      sc = (m23 === "fsi_leiden") ? 46 : (m23 === "alloy_design" ? 47 : (m23 === "quantum3" ? 48 : 45));
+    }
+    if (activeTab === "sandbox_ab_pareto_vv25") {
+      const m24 = document.getElementById("inp-m24-mode").value;
+      sc = (m24 === "pareto_opt") ? 49 : 50;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -510,10 +530,90 @@
           ]);
         }
       }
+      if (scope === "all" || scope === "tank_forming_machining") {
+        const m21 = document.getElementById("inp-m21-mode").value;
+        const pre = document.getElementById("inp-m21-preset").value;
+        const p1 = parseFloat(document.getElementById("inp-m21-p1").value);
+        const p2 = parseFloat(document.getElementById("inp-m21-p2").value);
+        const optOn = document.getElementById("inp-m21-opt").checked ? 1 : 0;
+        if (m21 === "tank_bal3") {
+          pe3dMod.ccall("pe3d_set_tank3_params", null, ["string", "number", "number", "number", "number", "number"], [
+            pre, Math.max(50.0, p1), Math.min(75.0, p2), 8.0, optOn, 0,
+          ]);
+        } else if (m21 === "forming2") {
+          pe3dMod.ccall("pe3d_set_forming2_params", null, ["string", "number", "number", "number"], [
+            pre, Math.max(50.0, Math.min(2000.0, p1 * 0.6)), 25.0, pre === "hot_forging" ? 1050.0 : (20.0 + p2 * 3.0),
+          ]);
+        } else {
+          pe3dMod.ccall("pe3d_set_machining3_params", null, ["string", "number", "number", "number"], [
+            pre, Math.max(80.0, p1 * 0.2), Math.max(5.0, p2), optOn,
+          ]);
+        }
+      }
+      if (scope === "all" || scope === "civil_auto_devices_v3") {
+        const m22 = document.getElementById("inp-m22-mode").value;
+        const pre = document.getElementById("inp-m22-preset").value;
+        const p1 = parseFloat(document.getElementById("inp-m22-p1").value);
+        const p2 = parseFloat(document.getElementById("inp-m22-p2").value);
+        const alt = document.getElementById("inp-m22-alt").checked ? 1 : 0;
+        if (m22 === "auto2") {
+          pe3dMod.ccall("pe3d_set_auto2_params", null, ["string", "number", "number", "number"], [
+            pre, p1, Math.max(950.0, p2 * 10.0), alt,
+          ]);
+        } else if (m22 === "civil3") {
+          pe3dMod.ccall("pe3d_set_civil3_params", null, ["string", "number", "number", "number"], [
+            pre, pre === "asphalt_v2" ? Math.max(6.0, p1 * 0.08) : Math.max(1.2, p1 * 0.012),
+            pre === "asphalt_v2" ? Math.min(65.0, p2 * 0.25) : Math.max(1.5, p2 * 0.03), 2.0,
+          ]);
+        } else {
+          pe3dMod.ccall("pe3d_set_dev3_params", null, ["string", "number", "number", "number"], [
+            pre, Math.max(20.0, p1 * 0.6), Math.max(4.0, p2 * 0.14), alt ? 82 : 26,
+          ]);
+        }
+      }
+      if (scope === "all" || scope === "soft_fsi_alloy_quantum3") {
+        const m23 = document.getElementById("inp-m23-mode").value;
+        const pre = document.getElementById("inp-m23-preset").value;
+        const p1 = parseFloat(document.getElementById("inp-m23-p1").value);
+        const p2 = parseFloat(document.getElementById("inp-m23-p2").value);
+        if (m23 === "soft_dem") {
+          pe3dMod.ccall("pe3d_set_soft_dem_params", null, ["string", "number", "number"], [
+            pre, pre === "kevlar_weave" ? Math.max(120.0, p1) : Math.min(100.0, p1 * 0.12), Math.max(0.25, p2 * 0.25),
+          ]);
+        } else if (m23 === "fsi_leiden") {
+          pe3dMod.ccall("pe3d_set_fsi_leiden_params", null, ["string", "number", "number"], [
+            pre, Math.max(80.0, p1), Math.max(0.4, p2 * 0.02),
+          ]);
+        } else if (m23 === "alloy_design") {
+          pe3dMod.ccall("pe3d_set_alloy_params", null, ["string", "number", "number", "number"], [
+            pre, Math.max(0.08, Math.min(1.05, p1 * 0.0012)), 2.2, Math.max(2.0, p2),
+          ]);
+        } else {
+          const orb = p2 > 140 ? 2 : (p2 > 70 ? 1 : 0);
+          pe3dMod.ccall("pe3d_set_quantum3_params", null, ["string", "number", "number", "number"], [
+            pre, orb, Math.max(2.0, p1 * 0.06), Math.max(0.2, p2 * 0.06),
+          ]);
+        }
+      }
+      if (scope === "all" || scope === "sandbox_ab_pareto_vv25") {
+        const m24 = document.getElementById("inp-m24-mode").value;
+        const p1 = parseFloat(document.getElementById("inp-m24-p1").value);
+        const p2 = parseFloat(document.getElementById("inp-m24-p2").value);
+        if (m24 === "pareto_opt") {
+          pe3dMod.ccall("pe3d_run_pareto_json", "string", ["number", "number", "number"], [p1, 2.0, p2]);
+        } else {
+          const ma = document.getElementById("inp-m24-mata").value;
+          const mb = document.getElementById("inp-m24-matb").value;
+          const em = document.getElementById("inp-m24-emit").value;
+          pe3dMod.ccall("pe3d_set_sandbox_params", null, ["string", "string", "string", "string", "number"], [
+            "ab_material_duel", ma, mb, em, Math.max(0.3, p1 / 35.0),
+          ]);
+        }
+      }
     };
 
     applyFast();
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavy();
@@ -3668,6 +3768,10 @@
       document.getElementById("panel-auto-arch-cad").classList.toggle("hidden", activeTab !== "auto_arch_cad_cal");
       document.getElementById("panel-acoustics-crt2").classList.toggle("hidden", activeTab !== "acoustics_crt2_devices");
       document.getElementById("panel-plasma-quantum2").classList.toggle("hidden", activeTab !== "plasma_chem_quantum2");
+      document.getElementById("panel-tank-forming-mach").classList.toggle("hidden", activeTab !== "tank_forming_machining");
+      document.getElementById("panel-civil-auto-dev3").classList.toggle("hidden", activeTab !== "civil_auto_devices_v3");
+      document.getElementById("panel-soft-fsi-alloy-q3").classList.toggle("hidden", activeTab !== "soft_fsi_alloy_quantum3");
+      document.getElementById("panel-sandbox-ab-pareto").classList.toggle("hidden", activeTab !== "sandbox_ab_pareto_vv25");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -3988,6 +4092,14 @@
   bindVal("inp-m19-p2", "val-m19-p2", 1, "acoustics_crt2_devices");
   bindVal("inp-m20-p1", "val-m20-p1", 0, "plasma_chem_quantum2");
   bindVal("inp-m20-p2", "val-m20-p2", 0, "plasma_chem_quantum2");
+  bindVal("inp-m21-p1", "val-m21-p1", 0, "tank_forming_machining");
+  bindVal("inp-m21-p2", "val-m21-p2", 0, "tank_forming_machining");
+  bindVal("inp-m22-p1", "val-m22-p1", 0, "civil_auto_devices_v3");
+  bindVal("inp-m22-p2", "val-m22-p2", 0, "civil_auto_devices_v3");
+  bindVal("inp-m23-p1", "val-m23-p1", 0, "soft_fsi_alloy_quantum3");
+  bindVal("inp-m23-p2", "val-m23-p2", 0, "soft_fsi_alloy_quantum3");
+  bindVal("inp-m24-p1", "val-m24-p1", 0, "sandbox_ab_pareto_vv25");
+  bindVal("inp-m24-p2", "val-m24-p2", 0, "sandbox_ab_pareto_vv25");
   document.getElementById("inp-m17-zoom").addEventListener("input", () => {
     const z = parseFloat(document.getElementById("inp-m17-zoom").value);
     document.getElementById("val-m17-zoom").textContent = z.toFixed(2);
@@ -4770,7 +4882,7 @@
   });
   document.getElementById("btn-m17-vv-run").addEventListener("click", () => {
     runAndRenderVvTable();
-    showPe3DInspector("Executed Built-In 8-Benchmark Experimental V&V Suite (see table below)");
+    showPe3DInspector("Executed Built-In 25-Benchmark Experimental V&V 2.0 Suite (see table below)");
   });
   document.getElementById("btn-m17-vv-md").addEventListener("click", () => {
     let md = "";
@@ -5347,6 +5459,325 @@
     updateTelemetry(items, statusKind, statusMsg);
   }
 
+  // --- Material Simulator 4.0: Tabs #21..#24 Event Listeners & Renderers ---
+  let lastParetoData = null;
+  let sbxAddCounter = 0;
+
+  document.getElementById("inp-m21-mode").addEventListener("change", () => {
+    const m = document.getElementById("inp-m21-mode").value;
+    document.getElementById("inp-m21-preset").value = (m === "forming2") ? "honeycomb_al" : (m === "machining3" ? "solder_meniscus" : "mbt_apfsds_glacis");
+    syncPe3DScene(); pushSlidersToPe3D("tank_forming_machining", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m21-preset").addEventListener("change", () => {
+    const p = document.getElementById("inp-m21-preset").value;
+    const mEl = document.getElementById("inp-m21-mode");
+    if (["mbt_apfsds_glacis", "mbt_heat_era", "ifv_30mm_apds", "stanag_lvl4"].includes(p)) mEl.value = "tank_bal3";
+    else if (["solder_meniscus", "tig_weld_warp", "deep_drilling", "lathe_turning", "surface_grinding"].includes(p)) mEl.value = "machining3";
+    else mEl.value = "forming2";
+    syncPe3DScene(); pushSlidersToPe3D("tank_forming_machining", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m21-opt").addEventListener("change", () => {
+    pushSlidersToPe3D("tank_forming_machining", true); forceTelemetryRefresh = true;
+  });
+
+  document.getElementById("inp-m22-mode").addEventListener("change", () => {
+    const m = document.getElementById("inp-m22-mode").value;
+    document.getElementById("inp-m22-preset").value = (m === "civil3") ? "balcony_rebar" : (m === "devices3" ? "xray_tube" : "brake_disc_850c");
+    syncPe3DScene(); pushSlidersToPe3D("civil_auto_devices_v3", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m22-preset").addEventListener("change", () => {
+    const p = document.getElementById("inp-m22-preset").value;
+    const mEl = document.getElementById("inp-m22-mode");
+    if (["balcony_rebar", "timber_cabin", "cable_bridge", "asphalt_v2"].includes(p)) mEl.value = "civil3";
+    else if (["xray_tube", "crt_implosion", "busbar_sc"].includes(p)) mEl.value = "devices3";
+    else mEl.value = "auto2";
+    syncPe3DScene(); pushSlidersToPe3D("civil_auto_devices_v3", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m22-alt").addEventListener("change", () => {
+    pushSlidersToPe3D("civil_auto_devices_v3", true); forceTelemetryRefresh = true;
+  });
+
+  document.getElementById("inp-m23-mode").addEventListener("change", () => {
+    const m = document.getElementById("inp-m23-mode").value;
+    document.getElementById("inp-m23-preset").value = (m === "fsi_leiden") ? "leidenfrost_quench"
+      : (m === "alloy_design" ? "alloy_designer" : (m === "quantum3" ? "dft_3d_orbitals" : "kevlar_weave"));
+    syncPe3DScene(); pushSlidersToPe3D("soft_fsi_alloy_quantum3", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m23-preset").addEventListener("change", () => {
+    const p = document.getElementById("inp-m23-preset").value;
+    const mEl = document.getElementById("inp-m23-mode");
+    if (["kevlar_weave", "paper_origami", "granular_dem"].includes(p)) mEl.value = "soft_dem";
+    else if (["leidenfrost_quench", "water_hammer", "aeroelastic_flutter", "dam_washout"].includes(p)) mEl.value = "fsi_leiden";
+    else if (["alloy_designer", "hydrogen_embrittle", "concrete_hydration"].includes(p)) mEl.value = "alloy_design";
+    else mEl.value = "quantum3";
+    syncPe3DScene(); pushSlidersToPe3D("soft_fsi_alloy_quantum3", true); forceTelemetryRefresh = true;
+  });
+
+  document.getElementById("inp-m24-mode").addEventListener("change", () => {
+    syncPe3DScene(); pushSlidersToPe3D("sandbox_ab_pareto_vv25", true); forceTelemetryRefresh = true;
+  });
+  ["inp-m24-mata", "inp-m24-matb", "inp-m24-emit"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      pushSlidersToPe3D("sandbox_ab_pareto_vv25", true); forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m24-add").addEventListener("click", () => {
+    sbxAddCounter++;
+    const x = ((sbxAddCounter % 5) - 2) * 0.14;
+    const y = 0.08 + Math.floor(sbxAddCounter / 5) * 0.09;
+    const matA = document.getElementById("inp-m24-mata").value;
+    if (pe3dReady && pe3dMod) {
+      const id = pe3dMod.ccall("pe3d_sandbox_add_object", "number", ["string", "string", "number", "number", "number"], ["block", matA, x, y, 0.0]);
+      showPe3DInspector(`Added 3D Sandbox Object #${id} (${matA}) at (${x.toFixed(2)}, ${y.toFixed(2)}, 0.00) m`);
+    }
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m24-pareto").addEventListener("click", () => {
+    const loadKn = parseFloat(document.getElementById("inp-m24-p1").value);
+    const budget = parseFloat(document.getElementById("inp-m24-p2").value);
+    document.getElementById("inp-m24-mode").value = "pareto_opt";
+    syncPe3DScene();
+    let raw = "";
+    if (pe3dReady && pe3dMod) raw = pe3dMod.ccall("pe3d_run_pareto_json", "string", ["number", "number", "number"], [loadKn, 2.0, budget]) || "";
+    else if (wasmMod) raw = wasmMod.ccall("ms_pareto_opt_json", "string", ["number", "number", "number"], [loadKn, 2.0, budget]) || "";
+    try {
+      lastParetoData = JSON.parse(raw);
+      showPe3DInspector(`Pareto Best: ${lastParetoData.best_mat} | ${Number(lastParetoData.best_mass || 0).toFixed(2)} kg (-${Number(lastParetoData.saving_pct || 0).toFixed(1)}%) | SF ${Number(lastParetoData.best_sf || 0).toFixed(2)}`);
+    } catch (_e) {}
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m24-vv25").addEventListener("click", () => {
+    runAndRenderVvTable();
+    showPe3DInspector("Executed Built-In 25-Benchmark Experimental V&V 2.0 Suite (see table below)");
+  });
+  document.getElementById("btn-m24-scene").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      const js = pe3dMod.ccall("pe3d_sandbox_export_scene_json", "string", [], []) || "{}";
+      triggerDownload("material_simulator_sandbox.msscene.json", "application/json", js);
+    }
+  });
+  document.getElementById("btn-m24-csv").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      const csv = pe3dMod.ccall("pe3d_export_csv", "string", [], []) || "";
+      if (csv) triggerDownload("virtual_sensors_timeseries.csv", "text/csv;charset=utf-8", csv);
+    }
+  });
+
+  function drawSensorOscilloscope(histJson) {
+    const osc = document.getElementById("sensor-osc-canvas");
+    if (!osc) return;
+    const octx = osc.getContext("2d");
+    const w = osc.width, h = osc.height;
+    octx.fillStyle = "#070b12";
+    octx.fillRect(0, 0, w, h);
+    octx.strokeStyle = "#1e293b";
+    octx.beginPath(); octx.moveTo(0, h * 0.5); octx.lineTo(w, h * 0.5); octx.stroke();
+    let pts = [];
+    try { pts = JSON.parse(histJson || "[]"); } catch (_e) {}
+    if (!pts.length) return;
+    const maxS = Math.max(100, ...pts.map((p) => Math.max(p.sa || 0, p.sb || 0)));
+    const drawCurve = (key, color) => {
+      octx.strokeStyle = color;
+      octx.lineWidth = 1.8;
+      octx.beginPath();
+      pts.forEach((p, idx) => {
+        const x = (idx / Math.max(1, pts.length - 1)) * (w - 8) + 4;
+        const y = h - 6 - Math.min(1, (p[key] || 0) / maxS) * (h - 14);
+        if (idx === 0) octx.moveTo(x, y); else octx.lineTo(x, y);
+      });
+      octx.stroke();
+    };
+    drawCurve("sa", "#38bdf8");
+    drawCurve("sb", "#22c55e");
+    octx.fillStyle = "#94a3b8";
+    octx.font = "10px monospace";
+    octx.fillText(`A(blue) vs B(green) | peak ${maxS.toFixed(0)} MPa (${pts.length} pts)`, 6, 12);
+  }
+
+  function renderTab21TankFormingMach() {
+    const m21 = document.getElementById("inp-m21-mode").value;
+    const pre = document.getElementById("inp-m21-preset").value;
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText(`Material Simulator 4.0: ${m21.toUpperCase()} (${pre})`, 24, 34);
+    ctx.fillStyle = "#38bdf8"; ctx.font = "13px system-ui, sans-serif";
+    ctx.fillText("Switch to '3D Progressive Engine (WebGL2)' + try FLIR Thermal IR / Photoelastic Polariscope shaders above!", 24, 58);
+    let items = [], statusKind = "safe", statusMsg = "MATERIAL SIMULATOR 4.0 ACTIVE";
+    if (pe3dReady && pe3dMod) {
+      try {
+        if (m21 === "tank_bal3") {
+          const s = JSON.parse(pe3dMod.ccall("pe3d_tank3_status_json", "string", [], []) || "{}");
+          items = [
+            ["Impact Velocity / Mach", `${Number(s.v_imp ?? 0).toFixed(0)} m/s (M ${Number(s.mach ?? 0).toFixed(2)})`],
+            ["6-DOF Wind Drift", `${Number(s.drift_cm ?? 0).toFixed(1)} cm`],
+            ["Penetration / LOS Armor", `${Number(s.pen_mm ?? 0).toFixed(0)} / ${Number(s.los_mm ?? 0).toFixed(0)} mm RHA`],
+            ["Residual Vel / Mechanism", `${Number(s.v_res ?? 0).toFixed(0)} m/s | ${s.mech || "-"}`],
+            ["3D Spall Shards / Hits", `${s.spall ?? 0} shards (${s.hits ?? 0} internal hits)`],
+          ];
+          if (s.ammo) { statusKind = "danger"; statusMsg = "ARMOR PERFORATED — SPALL CONE HIT AMMO RACK / ENGINE"; }
+          else if (s.perf) { statusKind = "warn"; statusMsg = "ARMOR PERFORATED — BEHIND-ARMOR SPALL CONE ACTIVE"; }
+        } else if (m21 === "forming2") {
+          const s = JSON.parse(pe3dMod.ccall("pe3d_forming2_status_json", "string", [], []) || "{}");
+          items = [
+            ["Press Stroke / Force", `${Number(s.stroke ?? 0).toFixed(0)}% | ${Number(s.tons ?? 0).toFixed(1)} t`],
+            ["Peak / Plateau Stress", `${Number(s.vm ?? 0).toFixed(0)} MPa | ${Number(s.plat ?? 0).toFixed(2)} MPa`],
+            ["Energy Absorbed", `${Number(s.ekj ?? 0).toFixed(1)} kJ`],
+            ["Thinning / Niyama / Warp", `${Number(s.thin ?? 0).toFixed(1)}% | ${Number(s.niy ?? 0).toFixed(2)}% | ${Number(s.warp ?? 0).toFixed(2)} mm`],
+          ];
+          if (s.cat) { statusKind = "danger"; statusMsg = `CATASTROPHIC BRITTLE SHATTER (${s.shat ?? 0} SHARDS)`; }
+        } else {
+          const s = JSON.parse(pe3dMod.ccall("pe3d_machining3_status_json", "string", [], []) || "{}");
+          items = [
+            ["Cutting Force / Torque", `${Number(s.fc ?? 0).toFixed(0)} N | ${Number(s.trq ?? 0).toFixed(1)} Nm`],
+            ["Peak Thermal Temp", `${Number(s.tk ?? 300).toFixed(0)} K (MRR ${Number(s.mrr ?? 0).toFixed(1)} cm^3/min)`],
+            ["Solder Meniscus / IMC", `${Number(s.men_mm ?? 0).toFixed(2)} mm | Cu6Sn5 ${Number(s.imc ?? 0).toFixed(2)} um`],
+            ["Goldak Weld Pen / Warp", `${Number(s.pen ?? 0).toFixed(2)} mm | ${Number(s.dist ?? 0).toFixed(2)} deg`],
+          ];
+          statusMsg = "MACHINING / YOUNG-LAPLACE SOLDER / GOLDAK WELD LIVE";
+        }
+      } catch (_e) {}
+    }
+    updateTelemetry(items, statusKind, statusMsg);
+  }
+
+  function renderTab22CivilAutoDev3() {
+    const m22 = document.getElementById("inp-m22-mode").value;
+    const pre = document.getElementById("inp-m22-preset").value;
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText(`Material Simulator 4.0: ${m22.toUpperCase()} (${pre})`, 24, 34);
+    ctx.fillStyle = "#38bdf8"; ctx.font = "13px system-ui, sans-serif";
+    ctx.fillText("Switch to '3D Progressive Engine (WebGL2)' for 850 C Glowing Brake Disc, Eurocode Auto-Sizing & Real X-Ray Radiography!", 24, 58);
+    let items = [], statusKind = "safe", statusMsg = "ENGINEERING SUITE 4.0 READY";
+    if (pe3dReady && pe3dMod) {
+      try {
+        if (m22 === "auto2") {
+          const s = JSON.parse(pe3dMod.ccall("pe3d_auto2_status_json", "string", [], []) || "{}");
+          items = [
+            ["Rotor Peak Temp / Fade mu", `${Number(s.tc ?? 25).toFixed(0)} C | mu = ${Number(s.mu ?? 0.42).toFixed(2)}`],
+            ["Thermal Stress / Coning", `${Number(s.vm ?? 0).toFixed(0)} MPa | ${Number(s.cone ?? 0).toFixed(2)} mm`],
+            ["Euro NCAP Crush / Folds", `${Number(s.crush ?? 0).toFixed(0)} mm | ${s.folds ?? 0} accordion folds`],
+            ["Peak Decel / PVB Glass", `${Number(s.g ?? 0).toFixed(1)} g | Windshield ${Number(s.glass ?? 0).toFixed(0)}% dmg`],
+          ];
+          if (s.crk || (s.mu ?? 0.42) < 0.28) { statusKind = "danger"; statusMsg = "BRAKE THERMAL FADE / THERMAL CRACKING DETECTED"; }
+        } else if (m22 === "civil3") {
+          const s = JSON.parse(pe3dMod.ccall("pe3d_civil3_status_json", "string", [], []) || "{}");
+          items = [
+            ["Eurocode Auto-Sized Dim", `${Number(s.dim ?? 0).toFixed(0)} mm (spacing ${Number(s.spc ?? 0).toFixed(0)} mm)`],
+            ["Achieved Safety Factor", `${Number(s.sf ?? 2).toFixed(2)} (${s.ok ? "EUROCODE OK" : "CHECK"})`],
+            ["Alligator Cracks / Rutting", `${Number(s.crack ?? 0).toFixed(1)}% | ${Number(s.rut ?? 0).toFixed(1)} mm`],
+            ["Design Recommendation", s.rec || "-"],
+          ];
+          if (!s.ok) { statusKind = "danger"; statusMsg = "ASPHALT ALLIGATOR FATIGUE / EUROCODE LIMIT EXCEEDED"; }
+        } else {
+          const s = JSON.parse(pe3dMod.ccall("pe3d_dev3_status_json", "string", [], []) || "{}");
+          items = [
+            ["X-Ray kVp / NIST XCOM mu", `${Number(s.kev ?? 120).toFixed(0)} kVp | ${Number(s.mu ?? 0).toFixed(3)} /cm`],
+            ["Beer-Lambert I/I0 & Flaw", `${Number(s.tr ?? 0).toFixed(1)}% trans | +${Number(s.ctr ?? 0).toFixed(1)}% crack contrast`],
+            ["CRT 3.0 Implosion Shards", `${Number(s.sh_v ?? 0).toFixed(0)} m/s (${s.imp ? "IMPLODED" : "INTACT VACUUM"})`],
+            ["Busbar Short-Circuit F/L", `${Number(s.fl ?? 0).toFixed(1)} kN/m | ${Number(s.def ?? 0).toFixed(1)} mm (${Number(s.tk ?? 300).toFixed(0)} K)`],
+          ];
+          if (s.imp || s.rup) { statusKind = "danger"; statusMsg = s.imp ? "CRT VACUUM ENVELOPE IMPLOSION!" : "3-PHASE SHORT-CIRCUIT BUSBAR LORENTZ RUPTURE!"; }
+        }
+      } catch (_e) {}
+    }
+    updateTelemetry(items, statusKind, statusMsg);
+  }
+
+  function renderTab23SoftFsiAlloyQ3() {
+    const m23 = document.getElementById("inp-m23-mode").value;
+    const pre = document.getElementById("inp-m23-preset").value;
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText(`Material Simulator 4.0: ${m23.toUpperCase()} (${pre})`, 24, 34);
+    ctx.fillStyle = "#38bdf8"; ctx.font = "13px system-ui, sans-serif";
+    ctx.fillText("Switch to '3D Progressive Engine (WebGL2)' for 3D Kevlar Weave, Leidenfrost Bubbles, CALPHAD Microstructure & 3D KS Orbitals!", 24, 58);
+    let items = [], statusKind = "safe", statusMsg = "MULTISCALE 4.0 ACTIVE";
+    if (pe3dReady && pe3dMod) {
+      try {
+        if (m23 === "soft_dem") {
+          const s = JSON.parse(pe3dMod.ccall("pe3d_soft_dem_status_json", "string", [], []) || "{}");
+          items = [
+            ["Paper Wet Tensile / Area", `${Number(s.wt_mpa ?? 0).toFixed(1)} MPa (${Number(s.wet ?? 0).toFixed(0)}% wet)`],
+            ["Kevlar BFD / Snapped Yarns", `${Number(s.bfd ?? 0).toFixed(1)} mm | ${s.snap ?? 0} snapped (${s.stop ? "STOPPED" : "PENETRATED"})`],
+            ["3D DEM Grains / Repose", `${s.gr ?? 0} grains | ${Number(s.rep ?? 32).toFixed(1)} deg`],
+            ["Rankine Wall Pressure", `${Number(s.wp ?? 0).toFixed(2)} kPa`],
+          ];
+          if (!s.stop && pre === "kevlar_weave") { statusKind = "danger"; statusMsg = "BULLET PERFORATED KEVLAR WEAVE!"; }
+        } else if (m23 === "fsi_leiden") {
+          const s = JSON.parse(pe3dMod.ccall("pe3d_fsi_leiden_status_json", "string", [], []) || "{}");
+          const reg = s.reg === 2 ? "Leidenfrost Vapor Film" : (s.reg === 1 ? "Nucleate Boiling Spike!" : "Convection");
+          items = [
+            ["Joukowsky Surge / Hoop", `${Number(s.dp ?? 0).toFixed(2)} MPa | ${Number(s.hoop ?? 0).toFixed(0)} MPa`],
+            ["Quench Temp / HTC Regime", `${Number(s.tc ?? 900).toFixed(0)} C | ${Number(s.htc ?? 0).toFixed(0)} W/m^2K (${reg})`],
+            ["Tacoma Flutter U_c / Twist", `${Number(s.uc ?? 19).toFixed(1)} m/s | ${Number(s.tor ?? 0).toFixed(1)} deg`],
+          ];
+          if (s.burst || s.flut) { statusKind = "danger"; statusMsg = s.burst ? "WATER HAMMER PIPE BURST!" : "AEROELASTIC FLUTTER / DAM WASHOUT INSTABILITY!"; }
+        } else if (m23 === "alloy_design") {
+          const s = JSON.parse(pe3dMod.ccall("pe3d_alloy_status_json", "string", [], []) || "{}");
+          items = [
+            ["CCT Phases (M / B / P)", `${Number(s.m ?? 0).toFixed(0)}% / ${Number(s.b ?? 0).toFixed(0)}% / ${Number(s.p ?? 0).toFixed(0)}% (M_s=${Number(s.ms ?? 320).toFixed(0)} C)`],
+            ["Custom Alloy HRC / Yield", `${Number(s.hrc ?? 0).toFixed(1)} HRC | ${Number(s.sy ?? 0).toFixed(0)} MPa (K_Ic=${Number(s.kic ?? 0).toFixed(0)})`],
+            ["H-Embrittlement K_Ic Drop", `${Number(s.hppm ?? 0).toFixed(1)} ppm H -> ${Number(s.kic_h ?? 0).toFixed(1)} MPa*rtm (-${Number(s.emb ?? 0).toFixed(0)}%)`],
+            ["Concrete Cure Core / dT", `${Number(s.ct ?? 20).toFixed(1)} C (dT=${Number(s.dt ?? 0).toFixed(1)} C, ${Number(s.hyd ?? 0).toFixed(0)}% cured)`],
+          ];
+          if (s.crk) { statusKind = "warn"; statusMsg = "MASS CONCRETE THERMAL GRADIENT CRACK RISK (dT > 20 C)"; }
+        } else {
+          const s = JSON.parse(pe3dMod.ccall("pe3d_quantum3_status_json", "string", [], []) || "{}");
+          items = [
+            ["3D KS C11 / SFE / DOS", `${Number(s.c11 ?? 0).toFixed(1)} GPa | ${Number(s.sfe ?? 0).toFixed(0)} mJ/m^2 | ${Number(s.dos ?? 0).toFixed(2)} /eV`],
+            ["McMillan BCS Nb T_c", `${Number(s.tc ?? 0).toFixed(2)} K (Exp 9.25 K)`],
+            ["Atom->Macro E / Sigma_y", `${Number(s.e_mac ?? 211).toFixed(1)} GPa | ${Number(s.sy_mac ?? 300).toFixed(0)} MPa (+/-${Number(s.unc ?? 3.5).toFixed(1)}%)`],
+            ["NRT Frenkel / DBTT Shift", `${s.nrt ?? 0} pairs | +${Number(s.dsy ?? 0).toFixed(0)} MPa | DBTT +${Number(s.dbtt ?? 0).toFixed(0)} C`],
+          ];
+          statusMsg = "QUANTUM 3.0 (3D KS ORBITALS / NRT RADIATION CASCADE) LIVE";
+        }
+      } catch (_e) {}
+    }
+    updateTelemetry(items, statusKind, statusMsg);
+  }
+
+  function renderTab24SandboxAbPareto() {
+    const m24 = document.getElementById("inp-m24-mode").value;
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText(`Material Simulator 4.0: ${m24 === "pareto_opt" ? "GENERATIVE INVERSE PARETO OPTIMIZER" : "UNIFIED 3D SANDBOX & A/B MATERIAL DUEL"}`, 24, 34);
+    ctx.fillStyle = "#38bdf8"; ctx.font = "13px system-ui, sans-serif";
+    ctx.fillText("Compare Material A vs Material B live in 3D WebGL2 + stream Virtual Sensors (sigma, T, eps) below!", 24, 58);
+    let items = [], statusKind = "safe", statusMsg = "A/B ARENA & VIRTUAL SENSORS LIVE";
+    if (pe3dReady && pe3dMod) {
+      try {
+        if (m24 === "pareto_opt") {
+          const loadKn = parseFloat(document.getElementById("inp-m24-p1").value);
+          const budget = parseFloat(document.getElementById("inp-m24-p2").value);
+          if (!lastParetoData) {
+            lastParetoData = JSON.parse(pe3dMod.ccall("pe3d_run_pareto_json", "string", ["number", "number", "number"], [loadKn, 2.0, budget]) || "{}");
+          }
+          const d = lastParetoData || {};
+          items = [
+            ["Evaluated / Pareto Front", `${d.evaluated ?? 0} designs | ${d.pareto_count ?? 0} Pareto optimal`],
+            ["Recommended Material", d.best_mat || "al_6061_t6"],
+            ["Optimal Mass / Saving", `${Number(d.best_mass ?? 0).toFixed(2)} kg (-${Number(d.saving_pct ?? 0).toFixed(1)}%)`],
+            ["Achieved SF / Cost", `SF ${Number(d.best_sf ?? 2).toFixed(2)} | $${Number(d.best_cost ?? 0).toFixed(0)} USD`],
+          ];
+          statusMsg = "GENERATIVE PARETO FRONT CONVERGED";
+        } else {
+          const s = JSON.parse(pe3dMod.ccall("pe3d_sandbox_status_json", "string", [], []) || "{}");
+          const hJson = pe3dMod.ccall("pe3d_sandbox_sensors_json", "string", [], []) || "[]";
+          drawSensorOscilloscope(hJson);
+          items = [
+            ["Active 3D Objects / Sensors", `${s.objs ?? 0} objs | ${s.pts ?? 0} sensor samples (t=${Number(s.t ?? 0).toFixed(2)}s)`],
+            ["Material A Stress / SF", `${Number(s.sa ?? 0).toFixed(1)} MPa | SF ${Number(s.sfa ?? 5).toFixed(2)}`],
+            ["Material B Stress / SF", `${Number(s.sb ?? 0).toFixed(1)} MPa | SF ${Number(s.sfb ?? 5).toFixed(2)}`],
+            ["Peak Temp / A-B Winner", `${Number(s.tk ?? 293).toFixed(0)} K | ${s.win || "Tie"}`],
+          ];
+          if ((s.fail ?? 0) > 0) { statusKind = "warn"; statusMsg = `A/B DUEL FAILURE DETECTED — WINNER: ${s.win || "A/B"}`; }
+        }
+      } catch (_e) {}
+    }
+    updateTelemetry(items, statusKind, statusMsg);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -5400,6 +5831,10 @@
     else if (activeTab === "auto_arch_cad_cal") renderAutoArchCadCal();
     else if (activeTab === "acoustics_crt2_devices") renderAcousticsCrt2Devices();
     else if (activeTab === "plasma_chem_quantum2") renderPlasmaChemQuantum2();
+    else if (activeTab === "tank_forming_machining") renderTab21TankFormingMach();
+    else if (activeTab === "civil_auto_devices_v3") renderTab22CivilAutoDev3();
+    else if (activeTab === "soft_fsi_alloy_quantum3") renderTab23SoftFsiAlloyQ3();
+    else if (activeTab === "sandbox_ab_pareto_vv25") renderTab24SandboxAbPareto();
     else renderMillingEmMultiscale();
   }
 

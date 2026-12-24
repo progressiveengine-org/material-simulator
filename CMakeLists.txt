@@ -31,17 +31,21 @@ set(MS_PHYSICS_SOURCES
   src/materials/constitutive_models.cpp
   src/materials/material_registry.cpp
   src/physics/acoustics_modal_ndt_solver.cpp
+  src/physics/alloy_designer_chem_v2_solver.cpp
   src/physics/arch_topo_seismic_solver.cpp
   src/physics/architecture_3d_solver.cpp
   src/physics/assembly_contact_solver.cpp
   src/physics/atomistic_eam_tersoff_cpfem_solver.cpp
   src/physics/automotive_studio_solver.cpp
+  src/physics/automotive_workshop_v2_solver.cpp
+  src/physics/ballistics_3d_tank_solver.cpp
   src/physics/ballistics_v2_heat_hefrag_solver.cpp
   src/physics/bending_crack_forecast.cpp
   src/physics/blast_3d_combustion_solver.cpp
   src/physics/blast_euler_fsi_solver.cpp
   src/physics/cad_tet_mesher_bench.cpp
   src/physics/civil_asphalt_blast_solver.cpp
+  src/physics/civil_building_asphalt_v3_solver.cpp
   src/physics/cnc_contour_3d_solver.cpp
   src/physics/cohesive_fracture_3d_solver.cpp
   src/physics/progressive_fracture_solver.cpp
@@ -49,13 +53,18 @@ set(MS_PHYSICS_SOURCES
   src/physics/drivetrain_gear_solver.cpp
   src/physics/crt_electron_optics_solver.cpp
   src/physics/crt_v2_devices_solver.cpp
+  src/physics/devices_xray_crt3_solver.cpp
   src/physics/electromagnetics_fdtd_solver.cpp
   src/physics/em_devices_battery_bga_solver.cpp
   src/physics/fatigue_creep_corrosion_solver.cpp
   src/physics/fluid_3d_phase_solver.cpp
+  src/physics/forming_forging_studio_solver.cpp
+  src/physics/fsi_leidenfrost_flutter_solver.cpp
+  src/physics/generative_design_vv2_solver.cpp
   src/physics/hpdc_solidification_solver.cpp
   src/physics/implicit_fem_phase_field_3d.cpp
   src/physics/inverse_calibration_solver.cpp
+  src/physics/machining_joining_v3_solver.cpp
   src/physics/manufacturing_fibers_solver.cpp
   src/physics/manufacturing_slm_forming_solver.cpp
   src/physics/maxwell_3d_pic_induction_solver.cpp
@@ -69,10 +78,13 @@ set(MS_PHYSICS_SOURCES
   src/physics/plasma_chemistry_solver.cpp
   src/physics/quantum_dft_reaxff_ddd_solver.cpp
   src/physics/quantum_dftb_calphad_solver.cpp
+  src/physics/quantum_v3_radiation_solver.cpp
   src/physics/scene_builder_physics.cpp
   src/physics/shells_ropes_composites_solver.cpp
+  src/physics/soft_paper_textile_dem_solver.cpp
   src/physics/tet10_contact_fem_solver.cpp
   src/physics/unified_multiphysics_kernel.cpp
+  src/physics/unified_sandbox_sensors_solver.cpp
   src/physics/vv_benchmark_suite.cpp
   src/render/marching_cubes_3d.cpp
   src/render/pe_scene_bridge.cpp
@@ -185,7 +197,8 @@ if(MS_TESTS)
       world_builder_water3d_blast3d_cli_test
       assembly_and_cohesive3d_test
       mega_wave_2_to_10_test
-      mega_release_3_0_test)
+      mega_release_3_0_test
+      mega_release_4_0_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

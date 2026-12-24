@@ -9,12 +9,25 @@
 
 #include "materials/constitutive_models.h"
 #include "materials/material_spec.h"
+#include "physics/acoustics_modal_ndt_solver.h"
+#include "physics/automotive_workshop_v2_solver.h"
+#include "physics/ballistics_3d_tank_solver.h"
 #include "physics/ballistics_v2_heat_hefrag_solver.h"
 #include "physics/blast_3d_combustion_solver.h"
+#include "physics/civil_building_asphalt_v3_solver.h"
+#include "physics/crt_v2_devices_solver.h"
+#include "physics/devices_xray_crt3_solver.h"
 #include "physics/fatigue_creep_corrosion_solver.h"
+#include "physics/forming_forging_studio_solver.h"
+#include "physics/fsi_leidenfrost_flutter_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
+#include "physics/inverse_calibration_solver.h"
+#include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
+#include "physics/plasma_chemistry_solver.h"
+#include "physics/quantum_dft_reaxff_ddd_solver.h"
 #include "physics/quantum_dftb_calphad_solver.h"
+#include "physics/quantum_v3_radiation_solver.h"
 #include "physics/shells_ropes_composites_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
 
@@ -321,6 +334,266 @@ VvSuiteSummary runExperimentalVvSuite() {
     r.elapsed_ms = t_ms;
     r.passed = qsum.born_stable && (r.rel_error_pct <= r.tolerance_pct);
     suite.results.push_back(r);
+  }
+
+  auto pushVv = [&](const char* id, const char* title, const char* ref_std, const char* metric,
+                    double sim_val, double ref_val, const char* unit, double tol_pct, double ms_t, bool extra_ok = true) {
+    VvBenchmarkResult r{};
+    r.id = id;
+    r.title = title;
+    r.reference_standard = ref_std;
+    r.metric_name = metric;
+    r.simulated_value = sim_val;
+    r.reference_value = ref_val;
+    r.unit = unit;
+    r.rel_error_pct = computeRelErrPct(sim_val, ref_val);
+    r.tolerance_pct = tol_pct;
+    r.elapsed_ms = ms_t;
+    r.passed = extra_ok && (r.rel_error_pct <= tol_pct);
+    suite.results.push_back(r);
+  };
+
+  // VV-09: STANAG 4569 Level 4 (14.5mm B32 API @ 200 m RHA Penetration)
+  {
+    const auto t0 = Clock::now();
+    TankBallisticsConfig cfg{};
+    cfg.preset = TankBallisticsPreset::Stanag4569Lvl4;
+    cfg.range_m = 200.0;
+    cfg.impact_yaw_deg = 0.0;
+    cfg.era_enabled = false;
+    Ballistics3DTankSolver sol(cfg);
+    const auto s = sol.step(0.5);
+    pushVv("VV-09", "STANAG 4569 Level 4 (14.5mm B32 API @ 200 m)", "NATO STANAG 4569 AEP-55",
+           "RHA penetration", s.rha_penetration_mm, 38.0, "mm", 18.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-10: Gibson-Ashby Al 5052 Hexagonal Honeycomb Plateau Crush Stress
+  {
+    const auto t0 = Clock::now();
+    FormingStudioConfig cfg{};
+    cfg.preset = FormingSpecimenPreset::HoneycombAlCrush;
+    FormingForgingStudioSolver sol(cfg);
+    const auto s = sol.step(0.2);
+    pushVv("VV-10", "Gibson-Ashby Al 5052 Honeycomb Crush Plateau", "Gibson & Ashby Cellular Solids (1997)",
+           "Plateau stress", s.plateau_stress_mpa, 12.49, "MPa", 5.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-11: SAC305 Molten Solder Young-Laplace Capillary Meniscus Height (theta = 24 deg)
+  {
+    const auto t0 = Clock::now();
+    MachiningJoiningConfig cfg{};
+    cfg.mode = MachiningJoiningMode::SolderMeniscus;
+    cfg.depth_or_angle = 24.0;
+    MachiningJoiningV3Solver sol(cfg);
+    const auto s = sol.lastSummary();
+    const double ref_mm = std::sqrt((2.0 * 0.495 / (7380.0 * 9.81)) * (1.0 - std::sin(24.0 * 3.14159265358979323846 / 180.0))) * 1000.0;
+    pushVv("VV-11", "SAC305 Solder Reflow Young-Laplace Capillary Meniscus", "Young-Laplace / IPC-J-STD-001",
+           "Meniscus height", s.meniscus_height_mm, ref_mm, "mm", 1.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-12: Eurocode 2 Cantilever RC Balcony Slab Auto-Sizing Safety Factor
+  {
+    const auto t0 = Clock::now();
+    CivilAsphaltV3Config cfg{};
+    cfg.preset = CivilAsphaltV3Preset::BalconyRebarAutoSize;
+    cfg.span_or_axle_val = 2.0;
+    cfg.live_load_or_temp = 4.0;
+    cfg.target_sf = 2.0;
+    CivilBuildingAsphaltV3Solver sol(cfg);
+    const auto s = sol.lastSummary();
+    pushVv("VV-12", "Eurocode 2 Cantilever RC Balcony Auto-Sizing", "EN 1992-1-1 (Eurocode 2)",
+           "Achieved SF", s.achieved_sf, 2.15, "SF", 25.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count(), s.code_compliant && s.achieved_sf >= 2.0);
+  }
+
+  // VV-13: Eurocode 5 Scots Pine C24 Timber Cabin Roof Auto-Sizing
+  {
+    const auto t0 = Clock::now();
+    CivilAsphaltV3Config cfg{};
+    cfg.preset = CivilAsphaltV3Preset::TimberCabinAutoSize;
+    cfg.span_or_axle_val = 2.4;
+    cfg.live_load_or_temp = 2.5;
+    cfg.target_sf = 2.0;
+    CivilBuildingAsphaltV3Solver sol(cfg);
+    const auto s = sol.lastSummary();
+    pushVv("VV-13", "Eurocode 5 Scots Pine C24 Timber Roof Auto-Sizing", "EN 1995-1-1 (Eurocode 5)",
+           "Achieved SF", s.achieved_sf, 2.20, "SF", 35.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count(), s.code_compliant && s.achieved_sf >= 2.0);
+  }
+
+  // VV-14: Ventilated Cast-Iron Brake Rotor 250 km/h Energy-Balance Peak Temperature
+  {
+    const auto t0 = Clock::now();
+    AutoWorkshopV2Config cfg{};
+    cfg.preset = AutoWorkshopV2Preset::BrakeDiscGlow850C;
+    cfg.speed_or_torque = 250.0;
+    cfg.mass_or_decel = 1850.0;
+    cfg.material_opt = 0;
+    AutomotiveWorkshopV2Solver sol(cfg);
+    AutoWorkshopV2Summary s{};
+    for (int k = 0; k < 90; ++k) s = sol.step(0.04);
+    pushVv("VV-14", "Ventilated Brake Disc 250 km/h Emergency Stop Heating", "SAE J2522 / Limpert Brake Thermal Design",
+           "Peak rotor temp", s.peak_temp_c, 785.0, "C", 12.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-15: NIST XCOM X-Ray Linear Attenuation in Carbon Steel (120 kVp)
+  {
+    const auto t0 = Clock::now();
+    DevicesV3Config cfg{};
+    cfg.mode = DevicesV3Mode::XrayRadiographyTube;
+    cfg.kv_or_ka = 120.0;
+    cfg.thick_or_strike = 10.0;
+    cfg.target_z = 26;
+    DevicesXrayCrt3Solver sol(cfg);
+    const auto s = sol.lastSummary();
+    pushVv("VV-15", "NIST XCOM X-Ray Linear Attenuation in Iron (120 kVp)", "NIST XCOM Photon Cross Sections",
+           "Attenuation mu", s.mu_linear_cm1, 1.48, "1/cm", 18.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-16: Exact Ampere Electrodynamic Short-Circuit Busbar Repulsion Force (50 kA, d=65 mm)
+  {
+    const auto t0 = Clock::now();
+    DevicesV3Config cfg{};
+    cfg.mode = DevicesV3Mode::BusbarShortCircuit;
+    cfg.kv_or_ka = 50.0;
+    DevicesXrayCrt3Solver sol(cfg);
+    const auto s = sol.lastSummary();
+    const double ref_kn_m = (2.0e-7 * 50000.0 * 50000.0 / 0.065) * 1.0e-3;
+    pushVv("VV-16", "IEC 60865 Short-Circuit Busbar Lorentz Force (50 kA)", "IEC 60865-1 / Ampere Force Law",
+           "Force per meter", s.lorentz_force_kn_m, ref_kn_m, "kN/m", 1.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-17: Joukowsky Water Hammer Pressure Surge in Elastic Steel Pipe
+  {
+    const auto t0 = Clock::now();
+    FsiLeidenfrostConfig cfg{};
+    cfg.mode = FsiLeidenfrostFlutterMode::WaterHammerCavitation;
+    cfg.flow_or_temp = 400.0;  // dv = 6.0 m/s
+    cfg.wall_or_press = 1.5;   // e = 6.0 mm
+    FsiLeidenfrostFlutterSolver sol(cfg);
+    const auto s = sol.lastSummary();
+    const double c_eff = std::sqrt(2.15e9 / 998.0) / std::sqrt(1.0 + (2.15e9 * 0.20) / (205.0e9 * 0.006));
+    const double ref_mpa = (998.0 * c_eff * 6.0) * 1.0e-6;
+    pushVv("VV-17", "Joukowsky-Korteweg Water Hammer Surge in Steel Pipe", "Joukowsky (1898) / Wylie & Streeter",
+           "Pressure surge dP", s.joukowsky_dp_mpa, ref_mpa, "MPa", 1.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-18: Tacoma Narrows Bridge Torsional Aeroelastic Flutter Critical Speed
+  {
+    const auto t0 = Clock::now();
+    FsiLeidenfrostConfig cfg{};
+    cfg.mode = FsiLeidenfrostFlutterMode::AeroelasticFlutter;
+    cfg.flow_or_temp = 420.0;  // U = 21 m/s
+    cfg.wall_or_press = 1.0;
+    FsiLeidenfrostFlutterSolver sol(cfg);
+    const auto s = sol.lastSummary();
+    pushVv("VV-18", "Tacoma Narrows Torsional Aeroelastic Flutter Speed", "Billah & Scanlan Am. J. Phys. (1991)",
+           "Critical wind U_c", s.flutter_crit_m_s, 19.0, "m/s", 5.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count(), s.flutter_or_washout);
+  }
+
+  // VV-19: Chapman-Jouguet Detonation Velocity of RDX (C3H6N6O6)
+  {
+    const auto t0 = Clock::now();
+    PlasmaChemistryConfig cfg{};
+    cfg.mode = PlasmaChemistryMode::DetonationThermochemistry;
+    cfg.energetic_preset = 1;  // RDX
+    PlasmaChemistrySolver sol(cfg);
+    const auto s = sol.lastSummary();
+    pushVv("VV-19", "Chapman-Jouguet Detonation Velocity of RDX", "LLNL Explosives Handbook (Dobratz 1985)",
+           "Detonation D_CJ", s.cj_velocity_m_s, 8750.0, "m/s", 3.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-20: Nelder-Mead Nonlinear Inverse Johnson-Cook Parameter Identification R^2
+  {
+    const auto t0 = Clock::now();
+    InverseCalibrationConfig cfg{};
+    cfg.task = InverseFitTask::JohnsonCookTensileFit;
+    cfg.measurement_noise_pct = 1.5;
+    InverseCalibrationSolver sol(cfg);
+    const auto s = sol.fit();
+    pushVv("VV-20", "Nelder-Mead Inverse Johnson-Cook Parameter Calibration", "Nelder & Mead (1965) Simplex Optimization",
+           "Goodness of fit R^2", s.r_squared, 0.995, "R^2", 5.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count(), s.converged);
+  }
+
+  // VV-21: Ultrasonic 2.5 MHz Pulse-Echo Weld Flaw Depth Localization (19.5 mm)
+  {
+    const auto t0 = Clock::now();
+    AcousticsNdtConfig cfg{};
+    cfg.mode = AcousticsNdtMode::UltrasonicPulseEchoNdt;
+    cfg.flaw_depth_mm = 19.5;
+    cfg.flaw_size_mm = 6.5;
+    AcousticsModalNdtSolver sol(steel, cfg);
+    const auto s = sol.evaluate();
+    pushVv("VV-21", "ASTM E164 2.5 MHz Ultrasonic Pulse-Echo Flaw Depth", "ASTM E164 Ultrasonic Weld Inspection",
+           "Detected depth", s.detected_flaw_depth_mm, 19.5, "mm", 5.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count(), s.flaw_detected);
+  }
+
+  // VV-22: Relativistic 25 kV CRT Electron Velocity beta = v/c
+  {
+    const auto t0 = Clock::now();
+    CrtV2DeviceConfig cfg{};
+    cfg.mode = CrtV2DeviceMode::CrtTvFullRaster;
+    cfg.anode_kv = 25.0;
+    CrtV2DevicesSolver sol(cfg);
+    const auto s = sol.lastSummary();
+    const double g = 1.0 + 25000.0 / 510998.95;
+    const double ref_beta = std::sqrt(1.0 - 1.0 / (g * g));
+    pushVv("VV-22", "Relativistic 25 kV CRT Electron Beam Speed (v/c)", "Special Relativity / NIST CODATA m_e c^2",
+           "Normalized speed beta", s.beam_beta, ref_beta, "c", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-23: McMillan BCS Superconducting Critical Temperature of Niobium (Nb)
+  {
+    const auto t0 = Clock::now();
+    QuantumV3Config cfg{};
+    cfg.mode = QuantumV3Mode::Dft3DOrbitalsBands;
+    cfg.orbital_or_crystal = 2;  // Nb
+    QuantumV3RadiationSolver sol(cfg);
+    const auto s = sol.lastSummary();
+    pushVv("VV-23", "McMillan BCS Superconducting Transition T_c (Niobium)", "McMillan Phys. Rev. (1968) / Exp Nb 9.25 K",
+           "Critical temp T_c", s.bcs_tc_k, 9.25, "K", 12.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-24: Norgett-Robinson-Torrens (NRT) Radiation Cascade Frenkel Pairs (15 keV PKA in BCC Fe)
+  {
+    const auto t0 = Clock::now();
+    QuantumV3Config cfg{};
+    cfg.mode = QuantumV3Mode::NeutronCascade3D;
+    cfg.pka_energy_kev = 15.0;
+    QuantumV3RadiationSolver sol(cfg);
+    const auto s = sol.lastSummary();
+    const double ref_nrt = 0.8 * (15000.0 * 0.78) / (2.0 * 40.0);  // 117 Frenkel pairs
+    pushVv("VV-24", "NRT Radiation Displacement Cascade (15 keV PKA in Fe)", "ASTM E521 / Norgett-Robinson-Torrens (1975)",
+           "Frenkel defect pairs", static_cast<double>(s.frenkel_pairs_nrt), ref_nrt, "pairs", 2.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-25: Hall-Petch Grain-Boundary Dislocation Pileup Strengthening (BCC Fe, d=10 um)
+  {
+    const auto t0 = Clock::now();
+    QuantumV2Config cfg{};
+    cfg.mode = QuantumV2Mode::DislocationDynamics3D;
+    cfg.applied_shear_mpa = 200.0;
+    cfg.grain_size_um = 10.0;
+    QuantumDftReaxffDddSolver sol(cfg);
+    const auto s = sol.step(0.1);
+    const double ref_hp = 85.0 + 0.62 / std::sqrt(10.0e-6);  // 281.06 MPa
+    pushVv("VV-25", "Hall-Petch Grain-Boundary Dislocation Strengthening (Fe)", "Hall (1951) & Petch (1953) / BCC Fe",
+           "Yield stress sigma_y", s.hall_petch_yield_mpa, ref_hp, "MPa", 1.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
   }
 
   suite.total_benchmarks = static_cast<int>(suite.results.size());

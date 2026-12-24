@@ -17,27 +17,36 @@
 #include "materials/constitutive_models.h"
 #include "materials/material_spec.h"
 #include "physics/acoustics_modal_ndt_solver.h"
+#include "physics/alloy_designer_chem_v2_solver.h"
 #include "physics/arch_topo_seismic_solver.h"
 #include "physics/architecture_3d_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/automotive_studio_solver.h"
+#include "physics/automotive_workshop_v2_solver.h"
+#include "physics/ballistics_3d_tank_solver.h"
 #include "physics/ballistics_armor_solver.h"
 #include "physics/ballistics_v2_heat_hefrag_solver.h"
 #include "physics/blast_3d_combustion_solver.h"
 #include "physics/blast_euler_fsi_solver.h"
 #include "physics/cad_tet_mesher_bench.h"
 #include "physics/civil_asphalt_blast_solver.h"
+#include "physics/civil_building_asphalt_v3_solver.h"
 #include "physics/cnc_contour_3d_solver.h"
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/crt_v2_devices_solver.h"
+#include "physics/devices_xray_crt3_solver.h"
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/em_devices_battery_bga_solver.h"
 #include "physics/fatigue_creep_corrosion_solver.h"
 #include "physics/fluid_3d_phase_solver.h"
+#include "physics/forming_forging_studio_solver.h"
+#include "physics/fsi_leidenfrost_flutter_solver.h"
+#include "physics/generative_design_vv2_solver.h"
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/inverse_calibration_solver.h"
+#include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
 #include "physics/maxwell_3d_pic_induction_solver.h"
 #include "physics/mpm_3d_continuum_solver.h"
@@ -49,9 +58,12 @@
 #include "physics/progressive_fracture_solver.h"
 #include "physics/quantum_dft_reaxff_ddd_solver.h"
 #include "physics/quantum_dftb_calphad_solver.h"
+#include "physics/quantum_v3_radiation_solver.h"
 #include "physics/scene_builder_physics.h"
 #include "physics/shells_ropes_composites_solver.h"
+#include "physics/soft_paper_textile_dem_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
+#include "physics/unified_sandbox_sensors_solver.h"
 #include "physics/vv_benchmark_suite.h"
 #include "platform/glhost.h"
 #include "render/pe_scene_bridge.h"
@@ -406,6 +418,101 @@ struct Pe3DViewportApp {
   std::unique_ptr<ms::QuantumDftReaxffDddSolver> q2_sim;
   ms::QuantumDftReaxDddPeScene q2_pe{};
   std::string last_q2_status_json = "{}";
+
+  // 39..50: Material Simulator 4.0 Lazy-Initialized Multiphysics Scenes
+  // 39. Ballistics 3.0 (Full 3D Tank Armor Assembly + 6-DOF + Spall Cone)
+  std::string tank3_preset = "mbt_apfsds_glacis";
+  double tank3_range = 1500.0, tank3_yaw = 15.0, tank3_wind = 8.0;
+  bool tank3_era = true;
+  int tank3_zone = 0;
+  std::unique_ptr<ms::Ballistics3DTankSolver> tank3_sim;
+  ms::TankBallistics3DPeScene tank3_pe{};
+  std::string last_tank3_json = "{}";
+
+  // 40. Forming & Forging Studio 2.0
+  std::string form2_preset = "honeycomb_al";
+  double form2_tons = 500.0, form2_spd = 25.0, form2_temp = 20.0;
+  std::unique_ptr<ms::FormingForgingStudioSolver> form2_sim;
+  ms::FormingStudioPeScene form2_pe{};
+  std::string last_form2_json = "{}";
+
+  // 41. Virtual Machining & Thermal Joining 3.0
+  std::string mach3_mode = "solder_meniscus";
+  double mach3_p1 = 245.0, mach3_p2 = 24.0;
+  int mach3_mat = 0;
+  std::unique_ptr<ms::MachiningJoiningV3Solver> mach3_sim;
+  ms::MachiningJoiningV3PeScene mach3_pe{};
+  std::string last_mach3_json = "{}";
+
+  // 42. Civil & Building Eurocode Calculator + Asphalt 2.0
+  std::string civ3_preset = "balcony_rebar";
+  double civ3_p1 = 2.2, civ3_p2 = 5.0, civ3_sf = 2.0;
+  std::unique_ptr<ms::CivilBuildingAsphaltV3Solver> civ3_sim;
+  ms::CivilAsphaltV3PeScene civ3_pe{};
+  std::string last_civ3_json = "{}";
+
+  // 43. Automotive Engineering Workshop 2.0
+  std::string auto2_preset = "brake_disc_850c";
+  double auto2_p1 = 250.0, auto2_p2 = 1850.0;
+  int auto2_mat = 0;
+  std::unique_ptr<ms::AutomotiveWorkshopV2Solver> auto2_sim;
+  ms::AutoWorkshopV2PeScene auto2_pe{};
+  std::string last_auto2_json = "{}";
+
+  // 44. Working Devices & Electronics 3.0 (Real X-Ray / CRT Implosion / Busbar SC)
+  std::string dev3_mode = "xray_tube";
+  double dev3_p1 = 120.0, dev3_p2 = 24.0;
+  int dev3_z = 26;
+  std::unique_ptr<ms::DevicesXrayCrt3Solver> dev3_sim;
+  ms::DevicesXrayCrt3PeScene dev3_pe{};
+  std::string last_dev3_json = "{}";
+
+  // 45. Soft Matter, Paper Wetting, 3D Kevlar Weave & Granular DEM
+  std::string soft_mode = "kevlar_weave";
+  double soft_p1 = 365.0, soft_p2 = 16.0;
+  std::unique_ptr<ms::SoftPaperTextileDemSolver> soft_sim;
+  ms::SoftDemPeScene soft_pe{};
+  std::string last_soft_json = "{}";
+
+  // 46. Coupled FSI, Water Hammer, Leidenfrost Quench & Aeroelastic Flutter
+  std::string fsi_mode = "leidenfrost_quench";
+  double fsi_p1 = 900.0, fsi_p2 = 1.0;
+  std::unique_ptr<ms::FsiLeidenfrostFlutterSolver> fsi_sim;
+  ms::FsiLeidenfrostPeScene fsi_pe{};
+  std::string last_fsi_json = "{}";
+
+  // 47. Interactive CALPHAD Alloy Designer, H-Embrittlement & Concrete Hydration
+  std::string alloy_mode = "alloy_designer";
+  double alloy_c = 0.42, alloy_cr = 2.2, alloy_cool = 65.0;
+  std::unique_ptr<ms::AlloyDesignerChemV2Solver> alloy_sim;
+  ms::AlloyDesignerChemPeScene alloy_pe{};
+  std::string last_alloy_json = "{}";
+
+  // 48. Quantum 3.0 (3D KS Orbitals, Atom->Macro Bridge, Neutron Radiation Cascade)
+  std::string q3_mode = "dft_3d_orbitals";
+  int q3_orb = 2;
+  double q3_pka = 15.0, q3_dpa = 2.5;
+  std::unique_ptr<ms::QuantumV3RadiationSolver> q3_sim;
+  ms::QuantumV3RadiationPeScene q3_pe{};
+  std::string last_q3_json = "{}";
+
+  // 49. Generative Inverse Design Pareto Front
+  double pareto_load = 45.0, pareto_sf = 2.0, pareto_budget = 85.0;
+  ms::GenerativeDesignResult pareto_res{};
+  bool pareto_ready = false;
+  ms::GenerativeParetoPeScene pareto_pe{};
+  std::string last_pareto_json = "{}";
+
+  // 50. Unified Freeform 3D Sandbox + A/B Material Comparison + Live Virtual Sensors
+  std::string sbx_template = "ab_material_duel";
+  std::string sbx_mat_a = "steel_4340_drivetrain";
+  std::string sbx_mat_b = "ti_6al_4v";
+  std::string sbx_emitter = "press";
+  double sbx_intensity = 1.2;
+  std::unique_ptr<ms::UnifiedSandboxSensorsSolver> sbx_sim;
+  ms::UnifiedSandboxAbPeScene sbx_pe{};
+  std::string last_sbx_json = "{}";
+  std::string last_sbx_sensors_json = "{}";
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -966,7 +1073,7 @@ struct Pe3DViewportApp {
     rebuildEmDevices();
     rebuildSlmForming();
     rebuildQuantumCalphad();
-    // Reset lazy 3.0 solvers so they rebuild cleanly on demand or immediately if active
+    // Reset lazy 3.0 & 4.0 solvers so they rebuild cleanly on demand or immediately if active
     auto_sim.reset();
     arch_topo_sim.reset();
     cad_tet_sim.reset();
@@ -974,6 +1081,102 @@ struct Pe3DViewportApp {
     crt2_sim.reset();
     plasma_sim.reset();
     q2_sim.reset();
+    tank3_sim.reset();
+    form2_sim.reset();
+    mach3_sim.reset();
+    civ3_sim.reset();
+    auto2_sim.reset();
+    dev3_sim.reset();
+    soft_sim.reset();
+    fsi_sim.reset();
+    alloy_sim.reset();
+    q3_sim.reset();
+    pareto_ready = false;
+    sbx_sim.reset();
+  }
+
+  void rebuildTank3() {
+    ms::TankBallisticsConfig c{};
+    c.preset = ms::parseTankBallisticsPreset(tank3_preset);
+    c.range_m = tank3_range; c.impact_yaw_deg = tank3_yaw; c.crosswind_m_s = tank3_wind;
+    c.era_enabled = tank3_era; c.target_zone = tank3_zone;
+    tank3_sim = std::make_unique<ms::Ballistics3DTankSolver>(c);
+    tank3_pe = ms::buildTankBallistics3DPEScene(*tank3_sim);
+  }
+  void rebuildForm2() {
+    ms::FormingStudioConfig c{};
+    c.preset = ms::parseFormingSpecimenPreset(form2_preset);
+    c.press_tonnage_limit_t = form2_tons; c.speed_or_ratio = form2_spd; c.process_temp_c = form2_temp;
+    form2_sim = std::make_unique<ms::FormingForgingStudioSolver>(c);
+    form2_pe = ms::buildFormingStudioPEScene(*form2_sim);
+  }
+  void rebuildMach3() {
+    ms::MachiningJoiningConfig c{};
+    c.mode = ms::parseMachiningJoiningMode(mach3_mode);
+    c.power_or_speed = mach3_p1; c.depth_or_angle = mach3_p2; c.material_idx = mach3_mat;
+    mach3_sim = std::make_unique<ms::MachiningJoiningV3Solver>(c);
+    mach3_pe = ms::buildMachiningJoiningV3PEScene(*mach3_sim);
+  }
+  void rebuildCiv3() {
+    ms::CivilAsphaltV3Config c{};
+    c.preset = ms::parseCivilAsphaltV3Preset(civ3_preset);
+    c.span_or_axle_val = civ3_p1; c.live_load_or_temp = civ3_p2; c.target_sf = civ3_sf;
+    civ3_sim = std::make_unique<ms::CivilBuildingAsphaltV3Solver>(c);
+    civ3_pe = ms::buildCivilAsphaltV3PEScene(*civ3_sim);
+  }
+  void rebuildAuto2() {
+    ms::AutoWorkshopV2Config c{};
+    c.preset = ms::parseAutoWorkshopV2Preset(auto2_preset);
+    c.speed_or_torque = auto2_p1; c.mass_or_decel = auto2_p2; c.material_opt = auto2_mat;
+    auto2_sim = std::make_unique<ms::AutomotiveWorkshopV2Solver>(c);
+    auto2_pe = ms::buildAutoWorkshopV2PEScene(*auto2_sim);
+  }
+  void rebuildDev3() {
+    ms::DevicesV3Config c{};
+    c.mode = ms::parseDevicesV3Mode(dev3_mode);
+    c.kv_or_ka = dev3_p1; c.thick_or_strike = dev3_p2; c.target_z = dev3_z;
+    dev3_sim = std::make_unique<ms::DevicesXrayCrt3Solver>(c);
+    dev3_pe = ms::buildDevicesXrayCrt3PEScene(*dev3_sim);
+  }
+  void rebuildSoftDem() {
+    ms::SoftMatterDemConfig c{};
+    c.mode = ms::parseSoftMatterDemMode(soft_mode);
+    c.moisture_or_vel = soft_p1; c.tension_or_mu = soft_p2;
+    soft_sim = std::make_unique<ms::SoftPaperTextileDemSolver>(c);
+    soft_pe = ms::buildSoftDemPEScene(*soft_sim);
+  }
+  void rebuildFsi() {
+    ms::FsiLeidenfrostConfig c{};
+    c.mode = ms::parseFsiLeidenfrostMode(fsi_mode);
+    c.flow_or_temp = fsi_p1; c.wall_or_press = fsi_p2;
+    fsi_sim = std::make_unique<ms::FsiLeidenfrostFlutterSolver>(c);
+    fsi_pe = ms::buildFsiLeidenfrostPEScene(*fsi_sim);
+  }
+  void rebuildAlloy() {
+    ms::AlloyChemV2Config c{};
+    c.mode = ms::parseAlloyChemV2Mode(alloy_mode);
+    c.carbon_wt_pct = alloy_c; c.cr_ni_wt_pct = alloy_cr; c.cooling_rate_k_s = alloy_cool;
+    alloy_sim = std::make_unique<ms::AlloyDesignerChemV2Solver>(c);
+    alloy_pe = ms::buildAlloyDesignerChemPEScene(*alloy_sim);
+  }
+  void rebuildQ3() {
+    ms::QuantumV3Config c{};
+    c.mode = ms::parseQuantumV3Mode(q3_mode);
+    c.orbital_or_crystal = q3_orb; c.pka_energy_kev = q3_pka; c.fluence_dpa = q3_dpa;
+    q3_sim = std::make_unique<ms::QuantumV3RadiationSolver>(c);
+    q3_pe = ms::buildQuantumV3RadiationPEScene(*q3_sim);
+  }
+  void rebuildPareto() {
+    pareto_res = ms::GenerativeDesignOptimizer::optimize({pareto_load, pareto_sf, pareto_budget});
+    pareto_pe = ms::buildGenerativeParetoPEScene(pareto_res);
+    pareto_ready = true;
+  }
+  void rebuildSandbox() {
+    sbx_sim = std::make_unique<ms::UnifiedSandboxSensorsSolver>();
+    sbx_sim->setAbMaterials(sbx_mat_a, sbx_mat_b);
+    sbx_sim->loadTemplate(sbx_template);
+    sbx_sim->setEmitter(ms::parseSandboxEmitterKind(sbx_emitter), sbx_intensity);
+    sbx_pe = ms::buildUnifiedSandboxAbPEScene(*sbx_sim);
   }
 
   void rebuildMpmTaylor() {
@@ -1484,7 +1687,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 38:  // Quantum 2.0 (Kohn-Sham DFT / ReaxFF Reactive MD / 3D Frank-Read Dislocations)
-      default:
         if (!q2_sim) rebuildQuantumV2();
         if (q2_sim && q2_pe.scene) {
           if (!paused) {
@@ -1494,6 +1696,152 @@ struct Pe3DViewportApp {
           sc = q2_pe.scene.get();
           cam = q2_pe.camera.get();
           tx = 0.0; ty = 0.0; tz = 0.0; dist = 0.65;
+        }
+        break;
+      case 39:  // Ballistics 3.0: Full 3D Tank Armor Assembly + Behind-Armor Spall Cone
+        if (!tank3_sim) rebuildTank3();
+        if (tank3_sim && tank3_pe.scene) {
+          if (!paused) {
+            if (tank3_sim->lastSummary().sim_time_ms > 3.2) tank3_sim->reset();
+            (void)tank3_sim->step(0.06);
+            ms::syncTankBallistics3DPEScene(tank3_pe, *tank3_sim);
+          }
+          sc = tank3_pe.scene.get();
+          cam = tank3_pe.camera.get();
+          tx = 0.25; ty = 0.55; tz = 0.0; dist = 3.2;
+        }
+        break;
+      case 40:  // Forming & Forging Studio 2.0
+        if (!form2_sim) rebuildForm2();
+        if (form2_sim && form2_pe.scene) {
+          if (!paused) {
+            if (form2_sim->lastSummary().stroke_pct >= 98.0) form2_sim->reset();
+            (void)form2_sim->step(dt);
+            ms::syncFormingStudioPEScene(form2_pe, *form2_sim);
+          }
+          sc = form2_pe.scene.get();
+          cam = form2_pe.camera.get();
+          tx = 0.0; ty = 0.07; tz = 0.0; dist = 0.45;
+        }
+        break;
+      case 41:  // Virtual Machining & Thermal Joining 3.0
+        if (!mach3_sim) rebuildMach3();
+        if (mach3_sim && mach3_pe.scene) {
+          if (!paused) {
+            (void)mach3_sim->step(dt);
+            ms::syncMachiningJoiningV3PEScene(mach3_pe, *mach3_sim);
+          }
+          sc = mach3_pe.scene.get();
+          cam = mach3_pe.camera.get();
+          tx = 0.0; ty = 0.03; tz = 0.0; dist = 0.42;
+        }
+        break;
+      case 42:  // Civil Eurocode Calculator & Asphalt Alligator Fatigue 2.0
+        if (!civ3_sim) rebuildCiv3();
+        if (civ3_sim && civ3_pe.scene) {
+          if (!paused) {
+            (void)civ3_sim->step(dt);
+            ms::syncCivilAsphaltV3PEScene(civ3_pe, *civ3_sim);
+          }
+          sc = civ3_pe.scene.get();
+          cam = civ3_pe.camera.get();
+          tx = 0.0; ty = 0.6; tz = 0.0; dist = 6.2;
+        }
+        break;
+      case 43:  // Automotive Engineering Workshop 2.0 (850 C Brake Disc / Euro NCAP / Gearbox)
+        if (!auto2_sim) rebuildAuto2();
+        if (auto2_sim && auto2_pe.scene) {
+          if (!paused) {
+            if (auto2_sim->lastSummary().sim_time_s > 4.2) auto2_sim->reset();
+            (void)auto2_sim->step(dt);
+            ms::syncAutoWorkshopV2PEScene(auto2_pe, *auto2_sim);
+          }
+          sc = auto2_pe.scene.get();
+          cam = auto2_pe.camera.get();
+          tx = 0.0; ty = 0.02; tz = 0.0; dist = 0.62;
+        }
+        break;
+      case 44:  // Working Devices 3.0 (Real X-Ray Tube / CRT 3.0 Implosion / Busbar SC)
+        if (!dev3_sim) rebuildDev3();
+        if (dev3_sim && dev3_pe.scene) {
+          if (!paused) {
+            if (dev3_sim->lastSummary().sim_time_s > 2.8) dev3_sim->reset();
+            (void)dev3_sim->step(dt);
+            ms::syncDevicesXrayCrt3PEScene(dev3_pe, *dev3_sim);
+          }
+          sc = dev3_pe.scene.get();
+          cam = dev3_pe.camera.get();
+          tx = 0.0; ty = 0.04; tz = 0.0; dist = 0.68;
+        }
+        break;
+      case 45:  // Soft Matter, Paper Wetting/Origami, 3D Kevlar Weave & Granular DEM
+        if (!soft_sim) rebuildSoftDem();
+        if (soft_sim && soft_pe.scene) {
+          if (!paused) {
+            if (soft_sim->lastSummary().sim_time_s > 2.6) soft_sim->reset();
+            (void)soft_sim->step(dt);
+            ms::syncSoftDemPEScene(soft_pe, *soft_sim);
+          }
+          sc = soft_pe.scene.get();
+          cam = soft_pe.camera.get();
+          tx = 0.0; ty = 0.06; tz = 0.0; dist = 0.52;
+        }
+        break;
+      case 46:  // Coupled 2-Way FSI, Water Hammer, Leidenfrost Steel Quench & Aeroelastic Flutter
+        if (!fsi_sim) rebuildFsi();
+        if (fsi_sim && fsi_pe.scene) {
+          if (!paused) {
+            if (fsi_sim->lastSummary().sim_time_s > 8.5) fsi_sim->reset();
+            (void)fsi_sim->step(dt);
+            ms::syncFsiLeidenfrostPEScene(fsi_pe, *fsi_sim);
+          }
+          sc = fsi_pe.scene.get();
+          cam = fsi_pe.camera.get();
+          tx = 0.0; ty = 0.04; tz = 0.0; dist = 0.64;
+        }
+        break;
+      case 47:  // Interactive CALPHAD Alloy Designer, H-Embrittlement & Mass Concrete Hydration
+        if (!alloy_sim) rebuildAlloy();
+        if (alloy_sim && alloy_pe.scene) {
+          ms::syncAlloyDesignerChemPEScene(alloy_pe, *alloy_sim);
+          sc = alloy_pe.scene.get();
+          cam = alloy_pe.camera.get();
+          tx = 0.0; ty = 0.0; tz = 0.0; dist = 0.44;
+        }
+        break;
+      case 48:  // Quantum 3.0 (3D KS Orbitals / Multiscale Bridge / Neutron Radiation Cascade)
+        if (!q3_sim) rebuildQ3();
+        if (q3_sim && q3_pe.scene) {
+          if (!paused) {
+            (void)q3_sim->step(0.06);
+            ms::syncQuantumV3RadiationPEScene(q3_pe, *q3_sim);
+          }
+          sc = q3_pe.scene.get();
+          cam = q3_pe.camera.get();
+          tx = 0.0; ty = 0.0; tz = 0.0; dist = 0.62;
+        }
+        break;
+      case 49:  // Generative Inverse Design Pareto Front
+        if (!pareto_ready) rebuildPareto();
+        if (pareto_pe.scene) {
+          ms::syncGenerativeParetoPEScene(pareto_pe, pareto_res);
+          sc = pareto_pe.scene.get();
+          cam = pareto_pe.camera.get();
+          tx = 0.0; ty = 0.12; tz = 0.0; dist = 0.78;
+        }
+        break;
+      case 50:  // Unified Freeform 3D Sandbox + A/B Material Comparison + Live Virtual Sensors
+      default:
+        if (!sbx_sim) rebuildSandbox();
+        if (sbx_sim && sbx_pe.scene) {
+          if (!paused) {
+            if (sbx_sim->lastSummary().sim_time_s > 6.5) sbx_sim->reset();
+            (void)sbx_sim->step(dt);
+            ms::syncUnifiedSandboxAbPEScene(sbx_pe, *sbx_sim);
+          }
+          sc = sbx_pe.scene.get();
+          cam = sbx_pe.camera.get();
+          tx = 0.0; ty = 0.10; tz = 0.0; dist = 0.88;
         }
         break;
     }
@@ -1525,9 +1873,13 @@ struct Pe3DViewportApp {
           ? "X-Ray Optics"
           : (visual.debug_mode == 5)
               ? "Schlieren"
-              : (visual.debug_mode != 0)
-                  ? "Diagnostic"
-                  : (visual.gi_ultra_enabled ? "PE0.2 GI+FXAA" : (visual.bloom_enabled ? "HDR Bloom" : "Direct"));
+              : (visual.debug_mode == 6)
+                  ? "FLIR Thermal IR"
+                  : (visual.debug_mode == 7)
+                      ? "Photoelastic"
+                      : (visual.debug_mode != 0)
+                          ? "Diagnostic"
+                          : (visual.gi_ultra_enabled ? "PE0.2 GI+FXAA" : (visual.bloom_enabled ? "HDR Bloom" : "Direct"));
       char sbuf[180];
       std::snprintf(
           sbuf, sizeof(sbuf),
@@ -1937,6 +2289,46 @@ struct Pe3DViewportApp {
         title = "DFT Density / DDD Shear"; unit = "MPa"; lo = 0.0; mid = 180.0; hi = 450.0;
         grad = "linear-gradient(90deg,#6366f1,#06b6d4,#f59e0b,#ef4444)";
         break;
+      case 39:
+        title = "Tank Armor & Spall Heat"; unit = "K"; lo = 300.0; mid = 1100.0; hi = 1950.0;
+        grad = "linear-gradient(90deg,#4d7c0f,#f59e0b,#ef4444,#fffbeb)";
+        break;
+      case 40: case 41:
+        title = "Forming / Weld Thermal"; unit = "K"; lo = 293.0; mid = 900.0; hi = 1750.0;
+        grad = "linear-gradient(90deg,#3b82f6,#f59e0b,#ef4444,#fffbeb)";
+        break;
+      case 42:
+        title = "Eurocode SF / Crack"; unit = "SF"; lo = 0.5; mid = 2.0; hi = 4.0;
+        grad = "linear-gradient(90deg,#ef4444,#f59e0b,#22c55e,#16a34a)";
+        break;
+      case 43:
+        title = "Brake Glow / Crash Stress"; unit = "C"; lo = 45.0; mid = 450.0; hi = 920.0;
+        grad = "linear-gradient(90deg,#475569,#dc2626,#f97316,#fef08a)";
+        break;
+      case 44:
+        title = "X-Ray Attenuation / Arc"; unit = "I/I0"; lo = 0.0; mid = 0.5; hi = 1.0;
+        grad = "linear-gradient(90deg,#091628,#0284c7,#7dd3fc,#ffffff)";
+        break;
+      case 45: case 46:
+        title = "Moisture / Boiling HTC"; unit = "norm"; lo = 0.0; mid = 0.5; hi = 1.0;
+        grad = "linear-gradient(90deg,#0284c7,#38bdf8,#f97316,#fffbeb)";
+        break;
+      case 47:
+        title = "CALPHAD Phase / H-Conc"; unit = "HRC"; lo = 15.0; mid = 42.0; hi = 65.0;
+        grad = "linear-gradient(90deg,#64748b,#f59e0b,#ef4444,#22d3ee)";
+        break;
+      case 48:
+        title = "Orbital Phase / PKA eV"; unit = "eV"; lo = -1.0; mid = 0.0; hi = 1.0;
+        grad = "linear-gradient(90deg,#38bdf8,#a855f7,#f97316)";
+        break;
+      case 49:
+        title = "Pareto Optimality SF"; unit = "SF"; lo = 1.0; mid = 2.5; hi = 4.5;
+        grad = "linear-gradient(90deg,#64748b,#38bdf8,#22c55e)";
+        break;
+      case 50:
+        title = "A/B Duel Stress / Heat"; unit = "MPa"; lo = 0.0; mid = 400.0; hi = 1000.0;
+        grad = "linear-gradient(90deg,#3b82f6,#10b981,#f97316,#ef4444)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -1982,7 +2374,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  g_app.active_scene = std::clamp(scene_index, 0, 38);
+  g_app.active_scene = std::clamp(scene_index, 0, 50);
 }
 
 PE3D_EXPORT void pe3d_set_camera_mode(int mode) {
@@ -2017,7 +2409,7 @@ PE3D_EXPORT void pe3d_set_render_quality_v2(
   g_app.visual.theme = (studio_theme == 1)
       ? ms::PeStudioTheme::DaylightStudio
       : (studio_theme == 2 ? ms::PeStudioTheme::BlueprintCad : ms::PeStudioTheme::DarkroomLab);
-  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 5);
+  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 7);
   g_app.visual.exposure = std::clamp(exposure, 0.6, 2.0);
 }
 
@@ -2057,7 +2449,9 @@ PE3D_EXPORT const char* pe3d_export_vtk() {
 
 PE3D_EXPORT const char* pe3d_export_csv() {
   g_app.last_export_buf.clear();
-  if (g_app.active_scene == 20 && g_app.builder_sim) {
+  if (g_app.active_scene == 50 && g_app.sbx_sim) {
+    g_app.last_export_buf = g_app.sbx_sim->exportSensorsCsv();
+  } else if (g_app.active_scene == 20 && g_app.builder_sim) {
     g_app.last_export_buf = ms::VtkExporter::exportBuilder3DCsv(*g_app.builder_sim);
   } else if (g_app.fem3d_sim) {
     g_app.last_export_buf = ms::VtkExporter::exportFem3DCsv(*g_app.fem3d_sim);
@@ -2424,7 +2818,7 @@ PE3D_EXPORT void pe3d_set_render_quality(
   g_app.visual.theme = (studio_theme == 1)
       ? ms::PeStudioTheme::DaylightStudio
       : (studio_theme == 2 ? ms::PeStudioTheme::BlueprintCad : ms::PeStudioTheme::DarkroomLab);
-  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 5);
+  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 7);
   g_app.visual.exposure = std::clamp(exposure, 0.6, 2.0);
 }
 
@@ -2951,6 +3345,233 @@ PE3D_EXPORT const char* pe3d_quantum_v2_status_json() {
       s.frank_read_crit_mpa, s.max_bow_nm, s.loops_emitted, s.hall_petch_yield_mpa);
   g_app.last_q2_status_json = buf;
   return g_app.last_q2_status_json.c_str();
+}
+
+// --- Material Simulator 4.0 Viewport C-APIs (Scenes 39..50) ---
+PE3D_EXPORT void pe3d_set_tank3_params(const char* preset, double range_m, double yaw_deg, double wind_ms, int era_on, int zone) {
+  if (preset && preset[0]) g_app.tank3_preset = preset;
+  g_app.tank3_range = range_m; g_app.tank3_yaw = yaw_deg; g_app.tank3_wind = wind_ms;
+  g_app.tank3_era = (era_on != 0); g_app.tank3_zone = zone;
+  if (g_app.ready) g_app.rebuildTank3();
+}
+PE3D_EXPORT const char* pe3d_tank3_status_json() {
+  if (!g_app.tank3_sim) g_app.rebuildTank3();
+  const auto& s = g_app.tank3_sim->lastSummary();
+  char buf[420];
+  std::snprintf(buf, sizeof(buf),
+      "{\"v_imp\":%.0f,\"mach\":%.2f,\"drift_cm\":%.1f,\"los_mm\":%.0f,\"pen_mm\":%.0f,\"v_res\":%.0f,\"spall\":%d,\"hits\":%d,\"perf\":%d,\"ammo\":%d,\"mech\":\"%s\"}",
+      s.impact_vel_m_s, s.impact_mach, s.wind_drift_cm, s.effective_los_mm, s.rha_penetration_mm,
+      s.residual_vel_m_s, s.spall_count, s.spall_internal_hits, s.armor_perforated ? 1 : 0,
+      s.ammo_or_engine_hit ? 1 : 0, s.failure_mechanism.c_str());
+  g_app.last_tank3_json = buf;
+  return g_app.last_tank3_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_forming2_params(const char* preset, double tons, double speed_ratio, double temp_c) {
+  if (preset && preset[0]) g_app.form2_preset = preset;
+  g_app.form2_tons = tons; g_app.form2_spd = speed_ratio; g_app.form2_temp = temp_c;
+  if (g_app.ready) g_app.rebuildForm2();
+}
+PE3D_EXPORT const char* pe3d_forming2_status_json() {
+  if (!g_app.form2_sim) g_app.rebuildForm2();
+  const auto& s = g_app.form2_sim->lastSummary();
+  char buf[384];
+  std::snprintf(buf, sizeof(buf),
+      "{\"stroke\":%.1f,\"tons\":%.1f,\"vm\":%.0f,\"plat\":%.2f,\"ekj\":%.1f,\"thin\":%.1f,\"niy\":%.2f,\"warp\":%.2f,\"shat\":%d,\"cat\":%d}",
+      s.stroke_pct, s.force_tons, s.peak_stress_mpa, s.plateau_stress_mpa, s.energy_absorbed_kj,
+      s.max_thinning_pct, s.niyama_shrinkage_pct, s.warpage_mm, s.shattered_cells, s.catastrophic_shatter ? 1 : 0);
+  g_app.last_form2_json = buf;
+  return g_app.last_form2_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_machining3_params(const char* mode, double p1, double p2, int mat_idx) {
+  if (mode && mode[0]) g_app.mach3_mode = mode;
+  g_app.mach3_p1 = p1; g_app.mach3_p2 = p2; g_app.mach3_mat = mat_idx;
+  if (g_app.ready) g_app.rebuildMach3();
+}
+PE3D_EXPORT const char* pe3d_machining3_status_json() {
+  if (!g_app.mach3_sim) g_app.rebuildMach3();
+  const auto& s = g_app.mach3_sim->lastSummary();
+  char buf[384];
+  std::snprintf(buf, sizeof(buf),
+      "{\"fc\":%.0f,\"trq\":%.1f,\"tk\":%.0f,\"mrr\":%.1f,\"ang\":%.1f,\"men_mm\":%.2f,\"imc\":%.2f,\"pen\":%.2f,\"res\":%.0f,\"dist\":%.2f}",
+      s.cutting_force_n, s.spindle_torque_nm, s.peak_temp_k, s.mrr_cm3_min,
+      s.contact_angle_deg, s.meniscus_height_mm, s.imc_thickness_um,
+      s.weld_penetration_mm, s.residual_stress_mpa, s.angular_distortion_deg);
+  g_app.last_mach3_json = buf;
+  return g_app.last_mach3_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_civil3_params(const char* preset, double p1, double p2, double target_sf) {
+  if (preset && preset[0]) g_app.civ3_preset = preset;
+  g_app.civ3_p1 = p1; g_app.civ3_p2 = p2; g_app.civ3_sf = target_sf;
+  if (g_app.ready) g_app.rebuildCiv3();
+}
+PE3D_EXPORT const char* pe3d_civil3_status_json() {
+  if (!g_app.civ3_sim) g_app.rebuildCiv3();
+  const auto& s = g_app.civ3_sim->lastSummary();
+  char buf[480];
+  std::snprintf(buf, sizeof(buf),
+      "{\"dim\":%.0f,\"spc\":%.0f,\"sf\":%.2f,\"def\":%.1f,\"crack\":%.1f,\"rut\":%.1f,\"mass\":%.0f,\"ok\":%d,\"rec\":\"%s\"}",
+      s.optimal_dim_mm, s.optimal_spacing_mm, s.achieved_sf, s.max_deflection_mm,
+      s.alligator_crack_pct, s.rut_depth_mm, s.estimated_mass_kg, s.code_compliant ? 1 : 0,
+      s.design_recommendation.c_str());
+  g_app.last_civ3_json = buf;
+  return g_app.last_civ3_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_auto2_params(const char* preset, double p1, double p2, int mat_opt) {
+  if (preset && preset[0]) g_app.auto2_preset = preset;
+  g_app.auto2_p1 = p1; g_app.auto2_p2 = p2; g_app.auto2_mat = mat_opt;
+  if (g_app.ready) g_app.rebuildAuto2();
+}
+PE3D_EXPORT const char* pe3d_auto2_status_json() {
+  if (!g_app.auto2_sim) g_app.rebuildAuto2();
+  const auto& s = g_app.auto2_sim->lastSummary();
+  char buf[384];
+  std::snprintf(buf, sizeof(buf),
+      "{\"tc\":%.0f,\"vm\":%.0f,\"sf\":%.2f,\"mu\":%.2f,\"cone\":%.2f,\"crk\":%d,\"crush\":%.0f,\"g\":%.1f,\"folds\":%d,\"glass\":%.0f}",
+      s.peak_temp_c, s.peak_stress_mpa, s.safety_factor, s.friction_mu_eff,
+      s.rotor_coning_mm, s.thermal_cracks ? 1 : 0, s.crush_distance_mm,
+      s.peak_decel_g, s.accordion_folds, s.windshield_damage_pct);
+  g_app.last_auto2_json = buf;
+  return g_app.last_auto2_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_dev3_params(const char* mode, double p1, double p2, int z) {
+  if (mode && mode[0]) g_app.dev3_mode = mode;
+  g_app.dev3_p1 = p1; g_app.dev3_p2 = p2; g_app.dev3_z = z;
+  if (g_app.ready) g_app.rebuildDev3();
+}
+PE3D_EXPORT const char* pe3d_dev3_status_json() {
+  if (!g_app.dev3_sim) g_app.rebuildDev3();
+  const auto& s = g_app.dev3_sim->lastSummary();
+  char buf[384];
+  std::snprintf(buf, sizeof(buf),
+      "{\"kev\":%.0f,\"mu\":%.3f,\"tr\":%.1f,\"ctr\":%.1f,\"sh_v\":%.0f,\"imp\":%d,\"fl\":%.1f,\"def\":%.1f,\"tk\":%.0f,\"rup\":%d}",
+      s.photon_peak_kev, s.mu_linear_cm1, s.transmission_pct, s.flaw_contrast_pct,
+      s.shard_peak_vel_m_s, s.implosion_triggered ? 1 : 0, s.lorentz_force_kn_m,
+      s.busbar_deflection_mm, s.busbar_temp_k, s.busbar_ruptured ? 1 : 0);
+  g_app.last_dev3_json = buf;
+  return g_app.last_dev3_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_soft_dem_params(const char* mode, double p1, double p2) {
+  if (mode && mode[0]) g_app.soft_mode = mode;
+  g_app.soft_p1 = p1; g_app.soft_p2 = p2;
+  if (g_app.ready) g_app.rebuildSoftDem();
+}
+PE3D_EXPORT const char* pe3d_soft_dem_status_json() {
+  if (!g_app.soft_sim) g_app.rebuildSoftDem();
+  const auto& s = g_app.soft_sim->lastSummary();
+  char buf[360];
+  std::snprintf(buf, sizeof(buf),
+      "{\"wt_mpa\":%.1f,\"cr_deg\":%.1f,\"wet\":%.0f,\"bfd\":%.1f,\"snap\":%d,\"stop\":%d,\"gr\":%d,\"rep\":%.1f,\"wp\":%.2f}",
+      s.wet_tensile_mpa, s.crease_angle_deg, s.wetted_area_pct, s.back_face_deflect_mm,
+      s.snapped_yarns, s.bullet_stopped ? 1 : 0, s.grain_count, s.angle_of_repose_deg, s.wall_pressure_kpa);
+  g_app.last_soft_json = buf;
+  return g_app.last_soft_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_fsi_leiden_params(const char* mode, double p1, double p2) {
+  if (mode && mode[0]) g_app.fsi_mode = mode;
+  g_app.fsi_p1 = p1; g_app.fsi_p2 = p2;
+  if (g_app.ready) g_app.rebuildFsi();
+}
+PE3D_EXPORT const char* pe3d_fsi_leiden_status_json() {
+  if (!g_app.fsi_sim) g_app.rebuildFsi();
+  const auto& s = g_app.fsi_sim->lastSummary();
+  char buf[360];
+  std::snprintf(buf, sizeof(buf),
+      "{\"dp\":%.2f,\"hoop\":%.0f,\"burst\":%d,\"tc\":%.0f,\"htc\":%.0f,\"reg\":%d,\"uc\":%.1f,\"tor\":%.1f,\"flut\":%d}",
+      s.joukowsky_dp_mpa, s.pipe_hoop_mpa, s.pipe_burst ? 1 : 0, s.block_temp_c,
+      s.htc_w_m2k, s.boiling_regime, s.flutter_crit_m_s, s.torsion_amp_deg, s.flutter_or_washout ? 1 : 0);
+  g_app.last_fsi_json = buf;
+  return g_app.last_fsi_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_alloy_params(const char* mode, double c_wt, double cr_ni, double cool) {
+  if (mode && mode[0]) g_app.alloy_mode = mode;
+  g_app.alloy_c = c_wt; g_app.alloy_cr = cr_ni; g_app.alloy_cool = cool;
+  if (g_app.ready) g_app.rebuildAlloy();
+}
+PE3D_EXPORT const char* pe3d_alloy_status_json() {
+  if (!g_app.alloy_sim) g_app.rebuildAlloy();
+  const auto& s = g_app.alloy_sim->lastSummary();
+  char buf[400];
+  std::snprintf(buf, sizeof(buf),
+      "{\"ms\":%.0f,\"m\":%.1f,\"b\":%.1f,\"p\":%.1f,\"hrc\":%.1f,\"sy\":%.0f,\"kic\":%.1f,\"hppm\":%.1f,\"kic_h\":%.1f,\"emb\":%.0f,\"ct\":%.1f,\"dt\":%.1f,\"hyd\":%.0f,\"crk\":%d}",
+      s.ms_temp_c, s.martensite_pct, s.bainite_pct, s.pearlite_pct, s.hardness_hrc,
+      s.yield_mpa, s.fracture_kic_mpa_rtm, s.h_conc_ppm, s.kic_degraded_mpa_rtm,
+      s.embrittlement_pct, s.core_temp_c, s.thermal_delta_t_c, s.hydration_degree_pct, s.thermal_crack_risk ? 1 : 0);
+  g_app.last_alloy_json = buf;
+  return g_app.last_alloy_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_quantum3_params(const char* mode, int orb, double pka, double dpa) {
+  if (mode && mode[0]) g_app.q3_mode = mode;
+  g_app.q3_orb = orb; g_app.q3_pka = pka; g_app.q3_dpa = dpa;
+  if (g_app.ready) g_app.rebuildQ3();
+}
+PE3D_EXPORT const char* pe3d_quantum3_status_json() {
+  if (!g_app.q3_sim) g_app.rebuildQ3();
+  const auto& s = g_app.q3_sim->lastSummary();
+  char buf[384];
+  std::snprintf(buf, sizeof(buf),
+      "{\"c11\":%.1f,\"sfe\":%.0f,\"dos\":%.2f,\"tc\":%.2f,\"e_mac\":%.1f,\"sy_mac\":%.0f,\"unc\":%.1f,\"nrt\":%d,\"dsy\":%.0f,\"dbtt\":%.0f}",
+      s.c11_gpa, s.sfe_mj_m2, s.dos_at_fermi, s.bcs_tc_k, s.exported_macro_e_gpa,
+      s.exported_macro_sy_mpa, s.bridge_uncertainty_pct, s.frenkel_pairs_nrt,
+      s.radiation_hardening_mpa, s.dbtt_shift_c);
+  g_app.last_q3_json = buf;
+  return g_app.last_q3_json.c_str();
+}
+
+PE3D_EXPORT const char* pe3d_run_pareto_json(double load_kn, double min_sf, double budget_usd) {
+  g_app.pareto_load = load_kn; g_app.pareto_sf = min_sf; g_app.pareto_budget = budget_usd;
+  if (g_app.ready) g_app.rebuildPareto();
+  else {
+    g_app.pareto_res = ms::GenerativeDesignOptimizer::optimize({load_kn, min_sf, budget_usd});
+    g_app.pareto_ready = true;
+  }
+  g_app.last_pareto_json = ms::GenerativeDesignOptimizer::formatParetoJson(g_app.pareto_res);
+  return g_app.last_pareto_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_sandbox_params(
+    const char* tmpl, const char* mat_a, const char* mat_b, const char* emitter, double intensity) {
+  if (tmpl && tmpl[0]) g_app.sbx_template = tmpl;
+  if (mat_a && mat_a[0]) g_app.sbx_mat_a = mat_a;
+  if (mat_b && mat_b[0]) g_app.sbx_mat_b = mat_b;
+  if (emitter && emitter[0]) g_app.sbx_emitter = emitter;
+  g_app.sbx_intensity = intensity;
+  if (g_app.ready) g_app.rebuildSandbox();
+}
+PE3D_EXPORT int pe3d_sandbox_add_object(const char* kind, const char* mat_id, double x, double y, double z) {
+  if (!g_app.sbx_sim) g_app.rebuildSandbox();
+  const int id = g_app.sbx_sim->addObject(kind ? kind : "block", mat_id ? mat_id : "steel_4340_drivetrain", x, y, z);
+  if (g_app.ready) g_app.sbx_pe = ms::buildUnifiedSandboxAbPEScene(*g_app.sbx_sim);
+  return id;
+}
+PE3D_EXPORT const char* pe3d_sandbox_status_json() {
+  if (!g_app.sbx_sim) g_app.rebuildSandbox();
+  const auto& s = g_app.sbx_sim->lastSummary();
+  char buf[384];
+  std::snprintf(buf, sizeof(buf),
+      "{\"t\":%.2f,\"objs\":%d,\"fail\":%d,\"pts\":%d,\"sa\":%.1f,\"sb\":%.1f,\"tk\":%.0f,\"sfa\":%.2f,\"sfb\":%.2f,\"win\":\"%s\"}",
+      s.sim_time_s, s.object_count, s.failed_count, s.sensor_samples,
+      s.peak_stress_a_mpa, s.peak_stress_b_mpa, s.peak_temp_k, s.min_sf_a, s.min_sf_b, s.winner_ab.c_str());
+  g_app.last_sbx_json = buf;
+  return g_app.last_sbx_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_sandbox_sensors_json() {
+  if (!g_app.sbx_sim) g_app.rebuildSandbox();
+  g_app.last_sbx_sensors_json = g_app.sbx_sim->sensorHistoryJson();
+  return g_app.last_sbx_sensors_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_sandbox_export_scene_json() {
+  if (!g_app.sbx_sim) g_app.rebuildSandbox();
+  g_app.last_export_buf = g_app.sbx_sim->exportSceneJson();
+  return g_app.last_export_buf.c_str();
 }
 
 }  // extern "C"

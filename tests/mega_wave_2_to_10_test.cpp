@@ -236,7 +236,7 @@ int main() {
                   r.id.c_str(), r.title.c_str(), r.simulated_value, r.reference_value,
                   r.unit.c_str(), r.rel_error_pct, r.tolerance_pct, r.passed ? "PASS" : "FAIL");
     }
-    assert(vv.total_benchmarks == 8);
+    assert(vv.total_benchmarks >= 25);
     assert(vv.all_passed);
     const std::string md = ms::formatVvReportMarkdown(vv);
     const std::string js = ms::formatVvReportJson(vv);

@@ -6,28 +6,37 @@
 #include <vector>
 
 #include "physics/acoustics_modal_ndt_solver.h"
+#include "physics/alloy_designer_chem_v2_solver.h"
 #include "physics/arch_topo_seismic_solver.h"
 #include "physics/architecture_3d_solver.h"
 #include "physics/assembly_contact_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/automotive_studio_solver.h"
+#include "physics/automotive_workshop_v2_solver.h"
+#include "physics/ballistics_3d_tank_solver.h"
 #include "physics/ballistics_armor_solver.h"
 #include "physics/ballistics_v2_heat_hefrag_solver.h"
 #include "physics/blast_3d_combustion_solver.h"
 #include "physics/blast_euler_fsi_solver.h"
 #include "physics/cad_tet_mesher_bench.h"
 #include "physics/civil_asphalt_blast_solver.h"
+#include "physics/civil_building_asphalt_v3_solver.h"
 #include "physics/cnc_contour_3d_solver.h"
 #include "physics/cohesive_fracture_3d_solver.h"
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/crt_v2_devices_solver.h"
+#include "physics/devices_xray_crt3_solver.h"
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/em_devices_battery_bga_solver.h"
 #include "physics/fatigue_creep_corrosion_solver.h"
 #include "physics/fluid_3d_phase_solver.h"
+#include "physics/forming_forging_studio_solver.h"
+#include "physics/fsi_leidenfrost_flutter_solver.h"
+#include "physics/generative_design_vv2_solver.h"
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
+#include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
 #include "physics/maxwell_3d_pic_induction_solver.h"
@@ -40,9 +49,12 @@
 #include "physics/progressive_fracture_solver.h"
 #include "physics/quantum_dft_reaxff_ddd_solver.h"
 #include "physics/quantum_dftb_calphad_solver.h"
+#include "physics/quantum_v3_radiation_solver.h"
 #include "physics/scene_builder_physics.h"
 #include "physics/shells_ropes_composites_solver.h"
+#include "physics/soft_paper_textile_dem_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
+#include "physics/unified_sandbox_sensors_solver.h"
 
 #if MS_HAS_PROGRESSIVE_ENGINE
 #include "engine/engine.h"
@@ -616,6 +628,119 @@ struct QuantumDftReaxDddPeScene {
 };
 [[nodiscard]] QuantumDftReaxDddPeScene buildQuantumDftReaxDddPEScene(const QuantumDftReaxffDddSolver& sim);
 void syncQuantumDftReaxDddPEScene(QuantumDftReaxDddPeScene& pe_scene, const QuantumDftReaxffDddSolver& sim);
+
+/// Scene 39: Ballistics 3.0 - Full 3D Tank/IFV Armor Assembly + Behind-Armor Spall Cone.
+struct TankBallistics3DPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::vector<std::shared_ptr<fs::Mesh>> seg_meshes;
+  std::shared_ptr<fs::Mesh> projectile_mesh;
+  std::shared_ptr<fs::Points> spall_cloud;
+  std::shared_ptr<fs::Camera> camera;
+};
+[[nodiscard]] TankBallistics3DPeScene buildTankBallistics3DPEScene(const Ballistics3DTankSolver& sim);
+void syncTankBallistics3DPEScene(TankBallistics3DPeScene& pe_scene, const Ballistics3DTankSolver& sim);
+
+/// Scene 40: Forming & Forging Studio 2.0 (500-2000t Press, Honeycomb, Forging, Extrusion, Thermoforming, HPDC 2.0).
+struct FormingStudioPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Mesh> platen_mesh;
+  std::vector<std::shared_ptr<fs::Mesh>> cell_meshes;
+  std::shared_ptr<fs::Camera> camera;
+};
+[[nodiscard]] FormingStudioPeScene buildFormingStudioPEScene(const FormingForgingStudioSolver& sim);
+void syncFormingStudioPEScene(FormingStudioPeScene& pe_scene, const FormingForgingStudioSolver& sim);
+
+/// Scene 41: Virtual Machining & Thermal Joining 3.0 (Drilling, Turning, Grinding, Solder Meniscus, Goldak Weld).
+struct MachiningJoiningV3PeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::vector<std::shared_ptr<fs::Mesh>> node_meshes;
+  std::shared_ptr<fs::Camera> camera;
+};
+[[nodiscard]] MachiningJoiningV3PeScene buildMachiningJoiningV3PEScene(const MachiningJoiningV3Solver& sim);
+void syncMachiningJoiningV3PEScene(MachiningJoiningV3PeScene& pe_scene, const MachiningJoiningV3Solver& sim);
+
+/// Scene 42: Civil & Building Eurocode Calculator + Heavy-Axle Asphalt Alligator Fatigue 2.0.
+struct CivilAsphaltV3PeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::vector<std::shared_ptr<fs::Mesh>> node_meshes;
+  std::shared_ptr<fs::Camera> camera;
+};
+[[nodiscard]] CivilAsphaltV3PeScene buildCivilAsphaltV3PEScene(const CivilBuildingAsphaltV3Solver& sim);
+void syncCivilAsphaltV3PEScene(CivilAsphaltV3PeScene& pe_scene, const CivilBuildingAsphaltV3Solver& sim);
+
+/// Scene 43: Automotive Workshop 2.0 (850 C Brake Disc Glow, Euro NCAP Crash-Box Rail, Gearbox Clutch-Dump).
+struct AutoWorkshopV2PeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::vector<std::shared_ptr<fs::Mesh>> node_meshes;
+  std::shared_ptr<fs::Camera> camera;
+};
+[[nodiscard]] AutoWorkshopV2PeScene buildAutoWorkshopV2PEScene(const AutomotiveWorkshopV2Solver& sim);
+void syncAutoWorkshopV2PEScene(AutoWorkshopV2PeScene& pe_scene, const AutomotiveWorkshopV2Solver& sim);
+
+/// Scene 44: Working Devices & Electronics 3.0 (Real X-Ray Radiography, CRT 3.0 Implosion, Busbar Short-Circuit).
+struct DevicesXrayCrt3PeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::vector<std::shared_ptr<fs::Mesh>> elem_meshes;
+  std::shared_ptr<fs::Camera> camera;
+};
+[[nodiscard]] DevicesXrayCrt3PeScene buildDevicesXrayCrt3PEScene(const DevicesXrayCrt3Solver& sim);
+void syncDevicesXrayCrt3PEScene(DevicesXrayCrt3PeScene& pe_scene, const DevicesXrayCrt3Solver& sim);
+
+/// Scene 45: Soft Matter, Paper Wetting/Origami, Yarn-Level 3D Kevlar Weave & 3D Granular DEM.
+struct SoftDemPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Points> particle_cloud;
+  std::shared_ptr<fs::Mesh> bullet_or_wall;
+  std::shared_ptr<fs::Camera> camera;
+};
+[[nodiscard]] SoftDemPeScene buildSoftDemPEScene(const SoftPaperTextileDemSolver& sim);
+void syncSoftDemPEScene(SoftDemPeScene& pe_scene, const SoftPaperTextileDemSolver& sim);
+
+/// Scene 46: Coupled 2-Way FSI, Joukowsky Water Hammer, Leidenfrost Steel Quench & Aeroelastic Flutter.
+struct FsiLeidenfrostPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::vector<std::shared_ptr<fs::Mesh>> node_meshes;
+  std::shared_ptr<fs::Camera> camera;
+};
+[[nodiscard]] FsiLeidenfrostPeScene buildFsiLeidenfrostPEScene(const FsiLeidenfrostFlutterSolver& sim);
+void syncFsiLeidenfrostPEScene(FsiLeidenfrostPeScene& pe_scene, const FsiLeidenfrostFlutterSolver& sim);
+
+/// Scene 47: Interactive CALPHAD Alloy Designer, Hydrogen Embrittlement & Concrete Exothermic Hydration.
+struct AlloyDesignerChemPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::vector<std::shared_ptr<fs::Mesh>> cell_meshes;
+  std::shared_ptr<fs::Camera> camera;
+};
+[[nodiscard]] AlloyDesignerChemPeScene buildAlloyDesignerChemPEScene(const AlloyDesignerChemV2Solver& sim);
+void syncAlloyDesignerChemPEScene(AlloyDesignerChemPeScene& pe_scene, const AlloyDesignerChemV2Solver& sim);
+
+/// Scene 48: Quantum 3.0 - 3D Kohn-Sham s/p/d Orbitals, Multiscale Bridge & 3D Neutron Radiation Cascade.
+struct QuantumV3RadiationPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::vector<std::shared_ptr<fs::Mesh>> point_meshes;
+  std::shared_ptr<fs::Camera> camera;
+};
+[[nodiscard]] QuantumV3RadiationPeScene buildQuantumV3RadiationPEScene(const QuantumV3RadiationSolver& sim);
+void syncQuantumV3RadiationPEScene(QuantumV3RadiationPeScene& pe_scene, const QuantumV3RadiationSolver& sim);
+
+/// Scene 49: Generative Inverse Design Pareto Front (Mass vs Safety Factor vs Cost 3D Landscape).
+struct GenerativeParetoPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::vector<std::shared_ptr<fs::Mesh>> bar_meshes;
+  std::shared_ptr<fs::Camera> camera;
+};
+[[nodiscard]] GenerativeParetoPeScene buildGenerativeParetoPEScene(const GenerativeDesignResult& res);
+void syncGenerativeParetoPEScene(GenerativeParetoPeScene& pe_scene, const GenerativeDesignResult& res);
+
+/// Scene 50: Unified Freeform 3D Multiphysics Sandbox + Side-by-Side A/B Material Comparison Arena.
+struct UnifiedSandboxAbPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::vector<std::shared_ptr<fs::Mesh>> obj_meshes;
+  std::shared_ptr<fs::Mesh> emitter_mesh;
+  std::shared_ptr<fs::Camera> camera;
+};
+[[nodiscard]] UnifiedSandboxAbPeScene buildUnifiedSandboxAbPEScene(const UnifiedSandboxSensorsSolver& sim);
+void syncUnifiedSandboxAbPEScene(UnifiedSandboxAbPeScene& pe_scene, const UnifiedSandboxSensorsSolver& sim);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

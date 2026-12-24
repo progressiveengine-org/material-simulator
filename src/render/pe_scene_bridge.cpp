@@ -4819,6 +4819,871 @@ void syncQuantumDftReaxDddPEScene(QuantumDftReaxDddPeScene& pe_scene, const Quan
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 39: Ballistics 3.0 - Full 3D Tank/IFV Armor Assembly + Spall Cone
+// ============================================================================
+TankBallistics3DPeScene buildTankBallistics3DPEScene(const Ballistics3DTankSolver& sim) {
+  TankBallistics3DPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_tank_ballistics_3d_scene";
+  out.scene->background = fs::Color(0x0a0e16);
+
+  setupStudioLightingRig(*out.scene, 0.2, 0.55, 0.0, 2.8, true);
+  addEngineeringFloorGrid(*out.scene, 0.2, 0.0, 0.0, 2.4, 16);
+  auto metal_tex = proceduralBrushedMetalTexture();
+  auto pbr = createPbrClearcoatSssPatch(0.78, 0.34, 0.12, 0.24);
+
+  for (const auto& seg : sim.segments()) {
+    fs::MaterialParams mp{};
+    if (seg.role == 1) {
+      mp.color = fs::Color(0x4d7c0fu);  // Olive ERA blocks
+    } else if (seg.role == 2) {
+      mp.color = fs::Color(0xf59e0bu);  // Internal ammunition rack
+      mp.emissive = fs::Color(0xd97706u);
+      mp.emissiveIntensity = 0.25;
+    } else if (seg.role == 3) {
+      mp.color = fs::Color(0x64748bu);  // Engine/bulkhead
+    } else {
+      mp.color = fs::Color(0x3f4e45u);  // Sloped RHA/composite hull & turret
+      mp.transparent = true;
+      mp.opacity = 0.78;  // Slightly see-through so behind-armor spall cone & ammo rack are visible
+    }
+    mp.map = metal_tex;
+    mp.shininess = 88.0;
+    auto mat = fs::phong(mp);
+    mat->patch = pbr;
+    auto mesh = fs::make<fs::Mesh>(fs::boxGeometry(seg.sx, seg.sy, seg.sz), mat);
+    mesh->name = "tank_seg_" + seg.name;
+    mesh->position.set(seg.x, seg.y, seg.z);
+    if (seg.obliquity_deg > 10.0 && seg.role == 0) {
+      mesh->rotation.z = -seg.obliquity_deg * (3.14159265358979323846 / 180.0) * 0.45;
+    }
+    mesh->castShadow = true;
+    mesh->receiveShadow = true;
+    out.scene->add(mesh);
+    out.seg_meshes.push_back(std::move(mesh));
+  }
+
+  // Incoming WHA long-rod / HEAT warhead projectile
+  fs::MaterialParams pmp{};
+  pmp.color = fs::Color(0xfbbf24u);
+  pmp.emissive = fs::Color(0xf97316u);
+  pmp.emissiveIntensity = 1.65;
+  pmp.shininess = 120.0;
+  out.projectile_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.022, 0.036, 0.48, 12), fs::phong(pmp));
+  out.projectile_mesh->rotation.z = 1.5707963;
+  out.projectile_mesh->name = "tank_projectile_rod";
+  out.scene->add(out.projectile_mesh);
+
+  // Behind-armor incandescent 3D spall cone particle cloud
+  auto sp_geo = fs::make<fs::BufferGeometry>();
+  auto sp_mat = createLitSphereParticlesMaterial(9.5, 1.85, "tank_spall_cone_pts");
+  out.spall_cloud = fs::make<fs::Points>(sp_geo, sp_mat);
+  out.spall_cloud->name = "tank_spall_cone";
+  out.scene->add(out.spall_cloud);
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.02, 40.0);
+  out.camera->position.set(-1.6, 1.55, 2.75);
+  out.camera->lookAt(0.25, 0.55, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncTankBallistics3DPEScene(out, sim);
+  return out;
+}
+
+void syncTankBallistics3DPEScene(TankBallistics3DPeScene& pe_scene, const Ballistics3DTankSolver& sim) {
+  const auto& segs = sim.segments();
+  const std::size_t ns = std::min(segs.size(), pe_scene.seg_meshes.size());
+  for (std::size_t i = 0; i < ns; ++i) {
+    const auto& s = segs[i];
+    auto& m = pe_scene.seg_meshes[i];
+    if (m->material) {
+      if (s.breached) {
+        m->material->color = fs::Color(0xef4444u);
+        m->material->emissive = fs::Color(0xff3b1fu);
+        m->material->emissiveIntensity = (s.role == 2) ? 1.85 : 0.95;
+      } else if (s.hit) {
+        m->material->color = fs::Color(0xf59e0bu);
+        m->material->emissive = fs::Color(0xf97316u);
+        m->material->emissiveIntensity = 0.65;
+      }
+    }
+    m->userData["rha_mm"] = s.rha_equiv_mm;
+    m->userData["breached"] = s.breached ? 1.0 : 0.0;
+  }
+  if (pe_scene.projectile_mesh) {
+    pe_scene.projectile_mesh->position.set(sim.projectileX(), sim.projectileY(), sim.projectileZ());
+    pe_scene.projectile_mesh->visible = !sim.lastSummary().rod_shattered;
+  }
+  if (pe_scene.spall_cloud && pe_scene.spall_cloud->geometry) {
+    const auto& sp = sim.spall();
+    std::vector<float> pos;
+    std::vector<float> col;
+    pos.reserve(std::max<std::size_t>(1, sp.size()) * 3u);
+    col.reserve(std::max<std::size_t>(1, sp.size()) * 3u);
+    for (const auto& f : sp) {
+      pos.push_back(static_cast<float>(f.x));
+      pos.push_back(static_cast<float>(f.y));
+      pos.push_back(static_cast<float>(f.z));
+      const double hot = std::clamp((f.temp_k - 600.0) / 1400.0, 0.0, 1.0);
+      const fs::Color c = fs::Color(0xf97316u).lerp(fs::Color(0xfffbebu), hot);
+      col.push_back(static_cast<float>(c.r));
+      col.push_back(static_cast<float>(c.g));
+      col.push_back(static_cast<float>(c.b));
+    }
+    if (pos.empty()) {
+      pos.assign(3, 0.0f);
+      col.assign(3, 0.0f);
+    }
+    auto pa = fs::attr(std::move(pos), 3);
+    pa->setDynamic();
+    auto ca = fs::attr(std::move(col), 3);
+    ca->setDynamic();
+    pe_scene.spall_cloud->geometry->setAttribute("position", std::move(pa));
+    pe_scene.spall_cloud->geometry->setAttribute("color", std::move(ca));
+    pe_scene.spall_cloud->visible = !sp.empty();
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 40: Forming, Forging, Extrusion & Vacuum Thermoforming 2.0 Studio
+// ============================================================================
+FormingStudioPeScene buildFormingStudioPEScene(const FormingForgingStudioSolver& sim) {
+  FormingStudioPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_forming_studio_scene";
+  out.scene->background = fs::Color(0x0b1018);
+
+  setupStudioLightingRig(*out.scene, 0.0, 0.08, 0.0, 0.55, true);
+  addEngineeringFloorGrid(*out.scene, 0.0, -0.005, 0.0, 0.35, 12);
+  auto metal_tex = proceduralBrushedMetalTexture();
+  auto pbr = createPbrClearcoatSssPatch(0.82, 0.35, 0.15, 0.22);
+
+  // Lower hydraulic anvil + upper moving platen
+  fs::MaterialParams amp{};
+  amp.color = fs::Color(0x334155u);
+  amp.map = metal_tex;
+  amp.shininess = 90.0;
+  auto anvil = fs::make<fs::Mesh>(fs::boxGeometry(0.28, 0.025, 0.24), fs::phong(amp));
+  anvil->position.set(0.0, -0.0125, 0.0);
+  anvil->receiveShadow = true;
+  out.scene->add(anvil);
+
+  fs::MaterialParams pmp{};
+  pmp.color = fs::Color(0xd97706u);
+  pmp.map = metal_tex;
+  pmp.shininess = 110.0;
+  auto pmat = fs::phong(pmp);
+  pmat->patch = pbr;
+  out.platen_mesh = fs::make<fs::Mesh>(fs::boxGeometry(0.26, 0.032, 0.22), pmat);
+  out.platen_mesh->castShadow = true;
+  out.scene->add(out.platen_mesh);
+
+  const bool is_glass = (sim.config().preset == FormingSpecimenPreset::TemperedGlassExplode);
+  for (std::size_t i = 0; i < sim.cells().size(); ++i) {
+    const auto& c = sim.cells()[i];
+    fs::MaterialParams cmp{};
+    cmp.color = fs::Color(is_glass ? 0x9be7ffu : 0x94a3b8u);
+    cmp.shininess = is_glass ? 128.0 : 84.0;
+    cmp.transparent = is_glass;
+    cmp.opacity = is_glass ? 0.72 : 1.0;
+    auto mat = fs::phong(cmp);
+    mat->patch = pbr;
+    auto m = fs::make<fs::Mesh>(fs::boxGeometry(c.sx, c.sy, c.sz), mat);
+    m->castShadow = true;
+    out.scene->add(m);
+    out.cell_meshes.push_back(std::move(m));
+  }
+
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.005, 10.0);
+  out.camera->position.set(0.26, 0.22, 0.36);
+  out.camera->lookAt(0.0, 0.07, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncFormingStudioPEScene(out, sim);
+  return out;
+}
+
+void syncFormingStudioPEScene(FormingStudioPeScene& pe_scene, const FormingForgingStudioSolver& sim) {
+  if (pe_scene.platen_mesh) {
+    pe_scene.platen_mesh->position.set(0.0, sim.platenY() + 0.016, 0.0);
+  }
+  const auto& cells = sim.cells();
+  const std::size_t n = std::min(cells.size(), pe_scene.cell_meshes.size());
+  for (std::size_t i = 0; i < n; ++i) {
+    const auto& c = cells[i];
+    auto& m = pe_scene.cell_meshes[i];
+    m->position.set(c.x, c.y, c.z);
+    if (m->material) {
+      const double hot = std::clamp((c.temp_k - 350.0) / 1000.0, 0.0, 1.0);
+      const double dmg = std::clamp(c.damage, 0.0, 1.0);
+      fs::Color col = fs::Color(0x60a5fau).lerp(fs::Color(0xf97316u), std::max(hot, dmg));
+      if (c.detached) col = fs::Color(0xef4444u);
+      m->material->color = col;
+      m->material->emissive = fs::Color(0xff521bu);
+      m->material->emissiveIntensity = std::max(hot * 1.45, dmg * 0.75);
+    }
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 41: Virtual Machining & Thermal Joining 3.0 (Drilling/Turning/Solder/Weld)
+// ============================================================================
+MachiningJoiningV3PeScene buildMachiningJoiningV3PEScene(const MachiningJoiningV3Solver& sim) {
+  MachiningJoiningV3PeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_machining_joining_v3_scene";
+  out.scene->background = fs::Color(0x090d15);
+
+  setupStudioLightingRig(*out.scene, 0.0, 0.05, 0.0, 0.55, true);
+  addEngineeringFloorGrid(*out.scene, 0.0, -0.05, 0.0, 0.35, 14);
+  auto pbr = createPbrClearcoatSssPatch(0.85, 0.28, 0.15, 0.22);
+
+  for (const auto& nd : sim.nodes()) {
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(nd.kind == 2 ? 0xe2e8f0u : (nd.kind == 1 ? 0xfbbf24u : 0x64748bu));
+    mp.shininess = 110.0;
+    auto mat = fs::phong(mp);
+    mat->patch = pbr;
+    auto m = fs::make<fs::Mesh>(fs::boxGeometry(nd.sx, nd.sy, nd.sz), mat);
+    m->castShadow = true;
+    out.scene->add(m);
+    out.node_meshes.push_back(std::move(m));
+  }
+
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.005, 10.0);
+  out.camera->position.set(0.24, 0.22, 0.34);
+  out.camera->lookAt(0.0, 0.03, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncMachiningJoiningV3PEScene(out, sim);
+  return out;
+}
+
+void syncMachiningJoiningV3PEScene(MachiningJoiningV3PeScene& pe_scene, const MachiningJoiningV3Solver& sim) {
+  const auto& nodes = sim.nodes();
+  const std::size_t n = std::min(nodes.size(), pe_scene.node_meshes.size());
+  for (std::size_t i = 0; i < n; ++i) {
+    const auto& nd = nodes[i];
+    auto& m = pe_scene.node_meshes[i];
+    m->position.set(nd.x, nd.y, nd.z);
+    if (m->material) {
+      const double hot = std::clamp((nd.temp_k - 360.0) / 1350.0, 0.0, 1.0);
+      if (nd.kind == 1) {
+        m->material->color = fs::Color(0xfef08au);
+        m->material->emissive = fs::Color(0xf97316u);
+        m->material->emissiveIntensity = 1.9;
+      } else if (nd.kind == 2) {
+        m->material->color = fs::Color(0xcbd5e1u).lerp(fs::Color(0xffedd5u), hot);
+        m->material->emissive = fs::Color(0xff6b2bu);
+        m->material->emissiveIntensity = 0.45 + 1.35 * hot;
+      } else {
+        m->material->color = fs::Color(0x64748bu).lerp(fs::Color(0xef4444u), hot);
+        m->material->emissive = fs::Color(0xdc2626u);
+        m->material->emissiveIntensity = hot * 1.1;
+      }
+    }
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 42: Civil & Building Eurocode Calculator + Heavy-Axle Asphalt 2.0
+// ============================================================================
+CivilAsphaltV3PeScene buildCivilAsphaltV3PEScene(const CivilBuildingAsphaltV3Solver& sim) {
+  CivilAsphaltV3PeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_civil_asphalt_v3_scene";
+  out.scene->background = fs::Color(0x0b111c);
+
+  setupStudioLightingRig(*out.scene, 0.0, 1.0, 0.0, 5.5, true);
+  addEngineeringFloorGrid(*out.scene, 0.0, -0.05, 0.0, 4.5, 16);
+  auto conc_tex = proceduralConcreteMasonryTexture();
+
+  for (const auto& nd : sim.nodes()) {
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(nd.role == 1 ? 0x38bdf8u : (nd.role == 2 ? 0xf59e0bu : 0x64748bu));
+    mp.map = conc_tex;
+    mp.shininess = 28.0;
+    auto m = fs::make<fs::Mesh>(fs::boxGeometry(nd.sx, nd.sy, nd.sz), fs::phong(mp));
+    m->castShadow = true;
+    m->receiveShadow = true;
+    out.scene->add(m);
+    out.node_meshes.push_back(std::move(m));
+  }
+
+  out.camera = fs::perspectiveCamera(44.0, 16.0 / 9.0, 0.05, 80.0);
+  out.camera->position.set(3.8, 3.1, 5.2);
+  out.camera->lookAt(0.0, 0.6, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncCivilAsphaltV3PEScene(out, sim);
+  return out;
+}
+
+void syncCivilAsphaltV3PEScene(CivilAsphaltV3PeScene& pe_scene, const CivilBuildingAsphaltV3Solver& sim) {
+  const auto& nodes = sim.nodes();
+  const std::size_t n = std::min(nodes.size(), pe_scene.node_meshes.size());
+  for (std::size_t i = 0; i < n; ++i) {
+    const auto& nd = nodes[i];
+    auto& m = pe_scene.node_meshes[i];
+    m->position.set(nd.x, nd.y, nd.z);
+    if (m->material) {
+      if (nd.role == 2) {
+        m->material->color = fs::Color(0xf59e0bu);
+      } else if (nd.failed || nd.crack_damage > 0.65) {
+        m->material->color = fs::Color(0xef4444u);
+        m->material->emissive = fs::Color(0xdc2626u);
+        m->material->emissiveIntensity = 0.65;
+      } else if (nd.crack_damage > 0.25) {
+        m->material->color = fs::Color(0xf59e0bu);
+      } else {
+        m->material->color = fs::Color(safetyFactorToHexColor(nd.safety_factor, false));
+      }
+    }
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 43: Automotive Workshop 2.0 (850 C Brake Disc / Euro NCAP / Gearbox)
+// ============================================================================
+AutoWorkshopV2PeScene buildAutoWorkshopV2PEScene(const AutomotiveWorkshopV2Solver& sim) {
+  AutoWorkshopV2PeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_auto_workshop_v2_scene";
+  out.scene->background = fs::Color(0x090c14);
+
+  setupStudioLightingRig(*out.scene, 0.0, 0.04, 0.0, 0.85, true);
+  addEngineeringFloorGrid(*out.scene, 0.0, -0.22, 0.0, 0.60, 14);
+  auto metal_tex = proceduralBrushedMetalTexture();
+  auto pbr = createPbrClearcoatSssPatch(0.85, 0.30, 0.15, 0.20);
+
+  for (const auto& nd : sim.nodes()) {
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(nd.role == 1 ? 0xdc2626u : (nd.role == 2 ? 0x334155u : 0x94a3b8u));
+    mp.map = metal_tex;
+    mp.shininess = 105.0;
+    auto mat = fs::phong(mp);
+    mat->patch = pbr;
+    auto m = fs::make<fs::Mesh>(fs::boxGeometry(nd.sx, nd.sy, nd.sz), mat);
+    m->castShadow = true;
+    out.scene->add(m);
+    out.node_meshes.push_back(std::move(m));
+  }
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.01, 15.0);
+  out.camera->position.set(0.36, 0.24, 0.56);
+  out.camera->lookAt(0.0, 0.02, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncAutoWorkshopV2PEScene(out, sim);
+  return out;
+}
+
+void syncAutoWorkshopV2PEScene(AutoWorkshopV2PeScene& pe_scene, const AutomotiveWorkshopV2Solver& sim) {
+  const auto& nodes = sim.nodes();
+  const std::size_t n = std::min(nodes.size(), pe_scene.node_meshes.size());
+  for (std::size_t i = 0; i < n; ++i) {
+    const auto& nd = nodes[i];
+    auto& m = pe_scene.node_meshes[i];
+    m->position.set(nd.x, nd.y, nd.z);
+    if (m->material) {
+      const double hot = std::clamp((nd.temp_k - 520.0) / 620.0, 0.0, 1.0);
+      if (nd.role == 0) {
+        m->material->color = fs::Color(0x64748bu).lerp(fs::Color(0xff5a1fu), std::max(hot, nd.damage));
+        m->material->emissive = fs::Color(0xff3b00u).lerp(fs::Color(0xffd166u), hot);
+        m->material->emissiveIntensity = hot * 2.15 + nd.damage * 0.45;
+      } else if (nd.role == 1 && sim.config().preset == AutoWorkshopV2Preset::EuroNcapCrashRail) {
+        m->material->color = fs::Color(0x38bdf8u).lerp(fs::Color(0xfef08au), nd.damage);
+      }
+    }
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 44: Working Devices & Electronics 3.0 (X-Ray / CRT Implosion / Busbar)
+// ============================================================================
+DevicesXrayCrt3PeScene buildDevicesXrayCrt3PEScene(const DevicesXrayCrt3Solver& sim) {
+  DevicesXrayCrt3PeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_devices_v3_scene";
+  out.scene->background = fs::Color(0x070b12);
+
+  setupStudioLightingRig(*out.scene, 0.0, 0.05, 0.0, 0.90, true);
+  addEngineeringFloorGrid(*out.scene, 0.0, -0.22, 0.0, 0.65, 14);
+
+  for (const auto& el : sim.elements()) {
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(el.role == 2 ? 0xfbbf24u : (el.role == 1 ? 0xef4444u : 0x38bdf8u));
+    mp.emissive = fs::Color(el.role == 1 ? 0xf97316u : 0x0284c7u);
+    mp.emissiveIntensity = 0.75;
+    mp.shininess = 96.0;
+    auto m = fs::make<fs::Mesh>(fs::boxGeometry(el.sx, el.sy, el.sz), fs::phong(mp));
+    out.scene->add(m);
+    out.elem_meshes.push_back(std::move(m));
+  }
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.01, 15.0);
+  out.camera->position.set(0.32, 0.24, 0.62);
+  out.camera->lookAt(0.0, 0.04, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncDevicesXrayCrt3PEScene(out, sim);
+  return out;
+}
+
+void syncDevicesXrayCrt3PEScene(DevicesXrayCrt3PeScene& pe_scene, const DevicesXrayCrt3Solver& sim) {
+  const auto& elems = sim.elements();
+  const std::size_t n = std::min(elems.size(), pe_scene.elem_meshes.size());
+  for (std::size_t i = 0; i < n; ++i) {
+    const auto& el = elems[i];
+    auto& m = pe_scene.elem_meshes[i];
+    m->position.set(el.x, el.y, el.z);
+    if (m->material) {
+      const double u = std::clamp(el.intensity, 0.0, 1.0);
+      if (sim.config().mode == DevicesV3Mode::XrayRadiographyTube && el.role == 0) {
+        m->material->color = fs::Color(0x091628u).lerp(fs::Color(0x7dd3fcu), u);
+        m->material->emissive = fs::Color(0x38bdf8u);
+        m->material->emissiveIntensity = 0.25 + 1.55 * u;
+      } else {
+        m->material->color = fs::Color(0x38bdf8u).lerp(fs::Color(0xff5a1fu), u);
+        m->material->emissive = fs::Color(0xff6b2bu);
+        m->material->emissiveIntensity = 0.35 + 1.45 * u;
+      }
+    }
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 45: Soft Matter, Paper Wetting/Origami, 3D Kevlar Weave & Granular DEM
+// ============================================================================
+SoftDemPeScene buildSoftDemPEScene(const SoftPaperTextileDemSolver& sim) {
+  SoftDemPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_soft_dem_scene";
+  out.scene->background = fs::Color(0x0a0f18);
+
+  setupStudioLightingRig(*out.scene, 0.0, 0.08, 0.0, 0.65, true);
+  addEngineeringFloorGrid(*out.scene, 0.0, -0.02, 0.0, 0.45, 14);
+
+  auto pgeo = fs::make<fs::BufferGeometry>();
+  out.particle_cloud = fs::make<fs::Points>(pgeo, createLitSphereParticlesMaterial(11.5, 0.85, "soft_dem_pts"));
+  out.scene->add(out.particle_cloud);
+
+  fs::MaterialParams bmp{};
+  bmp.color = fs::Color(0xf59e0bu);
+  bmp.emissive = fs::Color(0xd97706u);
+  bmp.emissiveIntensity = 0.75;
+  out.bullet_or_wall = fs::make<fs::Mesh>(fs::sphereGeometry(0.022, 16, 12), fs::phong(bmp));
+  out.scene->add(out.bullet_or_wall);
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.005, 12.0);
+  out.camera->position.set(0.30, 0.24, 0.44);
+  out.camera->lookAt(0.0, 0.06, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncSoftDemPEScene(out, sim);
+  return out;
+}
+
+void syncSoftDemPEScene(SoftDemPeScene& pe_scene, const SoftPaperTextileDemSolver& sim) {
+  const auto& pts = sim.particles();
+  std::vector<float> pos;
+  std::vector<float> col;
+  pos.reserve(std::max<std::size_t>(1, pts.size()) * 3u);
+  col.reserve(std::max<std::size_t>(1, pts.size()) * 3u);
+  bool found_special = false;
+  for (const auto& p : pts) {
+    if (p.kind == 1 && pe_scene.bullet_or_wall && !found_special) {
+      pe_scene.bullet_or_wall->position.set(p.x, p.y, p.z);
+      pe_scene.bullet_or_wall->visible = true;
+      found_special = true;
+      continue;
+    }
+    pos.push_back(static_cast<float>(p.x));
+    pos.push_back(static_cast<float>(p.y));
+    pos.push_back(static_cast<float>(p.z));
+    fs::Color c(0xd4a373u);
+    if (sim.config().mode == SoftMatterDemMode::PaperOrigamiWetting) {
+      c = fs::Color(0xf8fafcu).lerp(fs::Color(0x38bdf8u), std::clamp(p.stress_or_wet, 0.0, 1.0));
+    } else if (sim.config().mode == SoftMatterDemMode::KevlarBallisticWeave) {
+      c = p.broken ? fs::Color(0xef4444u)
+                   : fs::Color(0xfacc15u).lerp(fs::Color(0xf97316u), std::clamp(p.stress_or_wet, 0.0, 1.0));
+    } else {
+      c = fs::Color(0xe2c799u).lerp(fs::Color(0x926239u), std::clamp(p.stress_or_wet, 0.0, 1.0));
+    }
+    col.push_back(static_cast<float>(c.r));
+    col.push_back(static_cast<float>(c.g));
+    col.push_back(static_cast<float>(c.b));
+  }
+  if (!found_special && pe_scene.bullet_or_wall) pe_scene.bullet_or_wall->visible = false;
+  if (pos.empty()) {
+    pos.assign(3, 0.0f);
+    col.assign(3, 0.0f);
+  }
+  if (pe_scene.particle_cloud && pe_scene.particle_cloud->geometry) {
+    auto pa = fs::attr(std::move(pos), 3);
+    pa->setDynamic();
+    auto ca = fs::attr(std::move(col), 3);
+    ca->setDynamic();
+    pe_scene.particle_cloud->geometry->setAttribute("position", std::move(pa));
+    pe_scene.particle_cloud->geometry->setAttribute("color", std::move(ca));
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 46: Coupled FSI, Joukowsky Water Hammer, Leidenfrost Quench & Flutter
+// ============================================================================
+FsiLeidenfrostPeScene buildFsiLeidenfrostPEScene(const FsiLeidenfrostFlutterSolver& sim) {
+  FsiLeidenfrostPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_fsi_leidenfrost_scene";
+  out.scene->background = fs::Color(0x08101c);
+
+  setupStudioLightingRig(*out.scene, 0.0, 0.08, 0.0, 0.90, true);
+  addEngineeringFloorGrid(*out.scene, 0.0, -0.14, 0.0, 0.65, 14);
+
+  for (const auto& nd : sim.nodes()) {
+    fs::MaterialParams mp{};
+    if (nd.role == 0) {
+      mp.color = fs::Color(0x0284c7u);
+      mp.transparent = true;
+      mp.opacity = 0.42;
+    } else if (nd.role == 2) {
+      mp.color = fs::Color(0xe0f2feu);
+      mp.emissive = fs::Color(0x7dd3fcu);
+      mp.emissiveIntensity = 0.85;
+      mp.transparent = true;
+      mp.opacity = 0.72;
+    } else {
+      mp.color = fs::Color(0x94a3b8u);
+      mp.shininess = 96.0;
+    }
+    auto m = fs::make<fs::Mesh>(fs::boxGeometry(nd.sx, nd.sy, nd.sz), fs::phong(mp));
+    out.scene->add(m);
+    out.node_meshes.push_back(std::move(m));
+  }
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.01, 15.0);
+  out.camera->position.set(0.36, 0.28, 0.56);
+  out.camera->lookAt(0.0, 0.04, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncFsiLeidenfrostPEScene(out, sim);
+  return out;
+}
+
+void syncFsiLeidenfrostPEScene(FsiLeidenfrostPeScene& pe_scene, const FsiLeidenfrostFlutterSolver& sim) {
+  const auto& nodes = sim.nodes();
+  const std::size_t n = std::min(nodes.size(), pe_scene.node_meshes.size());
+  for (std::size_t i = 0; i < n; ++i) {
+    const auto& nd = nodes[i];
+    auto& m = pe_scene.node_meshes[i];
+    m->position.set(nd.x, nd.y, nd.z);
+    if (m->material && nd.role == 1) {
+      const double hot = std::clamp((nd.field_val - 200.0) / 800.0, 0.0, 1.0);
+      m->material->color = fs::Color(0x64748bu).lerp(fs::Color(0xff521bu), hot);
+      m->material->emissive = fs::Color(0xff4500u);
+      m->material->emissiveIntensity = hot * 1.9;
+    }
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 47: Interactive CALPHAD Alloy Designer, H-Embrittlement & Concrete Cure
+// ============================================================================
+AlloyDesignerChemPeScene buildAlloyDesignerChemPEScene(const AlloyDesignerChemV2Solver& sim) {
+  AlloyDesignerChemPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_alloy_designer_scene";
+  out.scene->background = fs::Color(0x090e17);
+
+  setupStudioLightingRig(*out.scene, 0.0, 0.04, 0.0, 0.65, true);
+  addEngineeringFloorGrid(*out.scene, 0.0, -0.14, 0.0, 0.45, 14);
+  auto pbr = createPbrClearcoatSssPatch(0.85, 0.25, 0.20, 0.18);
+
+  for (const auto& c : sim.cells()) {
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(0x38bdf8u);
+    mp.shininess = 105.0;
+    auto mat = fs::phong(mp);
+    mat->patch = pbr;
+    auto m = fs::make<fs::Mesh>(fs::boxGeometry(c.sx, c.sy, c.sz), mat);
+    m->position.set(c.x, c.y, c.z);
+    m->castShadow = true;
+    out.scene->add(m);
+    out.cell_meshes.push_back(std::move(m));
+  }
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.01, 12.0);
+  out.camera->position.set(0.28, 0.24, 0.38);
+  out.camera->lookAt(0.0, 0.0, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncAlloyDesignerChemPEScene(out, sim);
+  return out;
+}
+
+void syncAlloyDesignerChemPEScene(AlloyDesignerChemPeScene& pe_scene, const AlloyDesignerChemV2Solver& sim) {
+  const auto& cells = sim.cells();
+  const std::size_t n = std::min(cells.size(), pe_scene.cell_meshes.size());
+  for (std::size_t i = 0; i < n; ++i) {
+    const auto& c = cells[i];
+    auto& m = pe_scene.cell_meshes[i];
+    m->position.set(c.x, c.y, c.z);
+    if (m->material) {
+      if (c.phase_id == 2) {
+        m->material->color = fs::Color(0xef4444u);  // Hard Martensite / hot concrete core
+        m->material->emissive = fs::Color(0xdc2626u);
+        m->material->emissiveIntensity = 0.65;
+      } else if (c.phase_id == 1) {
+        m->material->color = fs::Color(0xf59e0bu);  // Bainite / transitional
+        m->material->emissive = fs::Color(0xb45309u);
+        m->material->emissiveIntensity = 0.30;
+      } else if (c.phase_id == 3) {
+        m->material->color = fs::Color(0x22d3eeu);  // H-enriched crack tip
+        m->material->emissive = fs::Color(0x06b6d4u);
+        m->material->emissiveIntensity = 1.25;
+      } else {
+        m->material->color = fs::Color(0x64748bu);  // Ferrite / Pearlite / cool shell
+        m->material->emissive.setHex(0x000000u);
+        m->material->emissiveIntensity = 0.0;
+      }
+    }
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 48: Quantum 3.0 - 3D KS Orbitals, Atom->Macro Bridge & Neutron Cascade
+// ============================================================================
+QuantumV3RadiationPeScene buildQuantumV3RadiationPEScene(const QuantumV3RadiationSolver& sim) {
+  QuantumV3RadiationPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_quantum_v3_scene";
+  out.scene->background = fs::Color(0x060a13);
+
+  setupStudioLightingRig(*out.scene, 0.0, 0.02, 0.0, 0.85, true);
+  addEngineeringFloorGrid(*out.scene, 0.0, -0.24, 0.0, 0.55, 14);
+  auto pbr = createPbrClearcoatSssPatch(0.85, 0.22, 0.45, 0.14);
+
+  for (const auto& p : sim.points()) {
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(p.state == 0 ? 0x38bdf8u : (p.state == 1 ? 0xf97316u : 0xa855f7u));
+    mp.emissive = fs::Color(p.state == 0 ? 0x0ea5e9u : (p.state == 1 ? 0xea580cu : 0x9333eau));
+    mp.emissiveIntensity = 1.35;
+    mp.shininess = 120.0;
+    auto mat = fs::phong(mp);
+    mat->patch = pbr;
+    auto m = fs::make<fs::Mesh>(fs::sphereGeometry(p.r, 12, 8), mat);
+    m->position.set(p.x, p.y, p.z);
+    out.scene->add(m);
+    out.point_meshes.push_back(std::move(m));
+  }
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.01, 15.0);
+  out.camera->position.set(0.36, 0.30, 0.54);
+  out.camera->lookAt(0.0, 0.0, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncQuantumV3RadiationPEScene(out, sim);
+  return out;
+}
+
+void syncQuantumV3RadiationPEScene(QuantumV3RadiationPeScene& pe_scene, const QuantumV3RadiationSolver& sim) {
+  const auto& pts = sim.points();
+  const std::size_t n = std::min(pts.size(), pe_scene.point_meshes.size());
+  for (std::size_t i = 0; i < n; ++i) {
+    const auto& p = pts[i];
+    auto& m = pe_scene.point_meshes[i];
+    m->position.set(p.x, p.y, p.z);
+    if (m->material) {
+      if (p.state == 0) {
+        m->material->color = fs::Color(0x38bdf8u);
+        m->material->emissive = fs::Color(0x0284c7u);
+      } else if (p.state == 1) {
+        m->material->color = fs::Color(0xf97316u);
+        m->material->emissive = fs::Color(0xea580cu);
+      } else {
+        m->material->color = fs::Color(0xc084fcu);
+        m->material->emissive = fs::Color(0x9333eau);
+      }
+    }
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 49: Generative Inverse Design Pareto Front (Mass vs SF vs Cost)
+// ============================================================================
+GenerativeParetoPeScene buildGenerativeParetoPEScene(const GenerativeDesignResult& res) {
+  GenerativeParetoPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_generative_pareto_scene";
+  out.scene->background = fs::Color(0x080d16);
+
+  setupStudioLightingRig(*out.scene, 0.0, 0.14, 0.0, 0.90, true);
+  addEngineeringFloorGrid(*out.scene, 0.0, 0.0, 0.0, 0.65, 14);
+  auto pbr = createPbrClearcoatSssPatch(0.80, 0.30, 0.20, 0.18);
+
+  const std::size_t n = res.candidates.size();
+  for (std::size_t i = 0; i < n; ++i) {
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(0x38bdf8u);
+    mp.shininess = 100.0;
+    auto mat = fs::phong(mp);
+    mat->patch = pbr;
+    auto m = fs::make<fs::Mesh>(fs::boxGeometry(0.036, 0.12, 0.036), mat);
+    m->castShadow = true;
+    out.scene->add(m);
+    out.bar_meshes.push_back(std::move(m));
+  }
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.01, 15.0);
+  out.camera->position.set(0.45, 0.38, 0.62);
+  out.camera->lookAt(0.0, 0.12, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncGenerativeParetoPEScene(out, res);
+  return out;
+}
+
+void syncGenerativeParetoPEScene(GenerativeParetoPeScene& pe_scene, const GenerativeDesignResult& res) {
+  const std::size_t n = std::min(res.candidates.size(), pe_scene.bar_meshes.size());
+  for (std::size_t i = 0; i < n; ++i) {
+    const auto& c = res.candidates[i];
+    auto& m = pe_scene.bar_meshes[i];
+    const double x = std::clamp((c.mass_kg - 6.0) * 0.038, -0.35, 0.35);
+    const double z = std::clamp((c.cost_usd - 55.0) * 0.0045, -0.30, 0.30);
+    const double h = std::clamp(c.safety_factor * 0.075, 0.04, 0.32);
+    m->scale.set(1.0, h / 0.12, 1.0);
+    m->position.set(x, 0.5 * h, z);
+    if (m->material) {
+      if (c.pareto_optimal && c.meets_constraints) {
+        m->material->color = fs::Color(0x22c55eu);
+        m->material->emissive = fs::Color(0x16a34au);
+        m->material->emissiveIntensity = 1.25;
+      } else if (c.meets_constraints) {
+        m->material->color = fs::Color(0x38bdf8u);
+        m->material->emissive = fs::Color(0x0284c7u);
+        m->material->emissiveIntensity = 0.45;
+      } else {
+        m->material->color = fs::Color(0x64748bu);
+        m->material->emissive.setHex(0x000000u);
+        m->material->emissiveIntensity = 0.0;
+      }
+    }
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 50: Unified 3D Multiphysics Sandbox + Side-by-Side A/B Material Arena
+// ============================================================================
+UnifiedSandboxAbPeScene buildUnifiedSandboxAbPEScene(const UnifiedSandboxSensorsSolver& sim) {
+  UnifiedSandboxAbPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_unified_sandbox_ab_scene";
+  out.scene->background = fs::Color(0x090e18);
+
+  setupStudioLightingRig(*out.scene, 0.0, 0.12, 0.0, 1.0, true);
+  addEngineeringFloorGrid(*out.scene, 0.0, -0.02, 0.0, 0.65, 16);
+  auto metal_tex = proceduralBrushedMetalTexture();
+  auto pbr = createPbrClearcoatSssPatch(0.84, 0.30, 0.18, 0.22);
+
+  // Glowing central A/B split divider line on the floor
+  fs::MaterialParams dmp{};
+  dmp.color = fs::Color(0x38bdf8u);
+  dmp.emissive = fs::Color(0x0ea5e9u);
+  dmp.emissiveIntensity = 1.15;
+  auto divider = fs::make<fs::Mesh>(fs::boxGeometry(0.008, 0.004, 0.72), fs::phong(dmp));
+  divider->position.set(0.0, -0.015, 0.0);
+  out.scene->add(divider);
+
+  // Overhead active physics emitter head (Press / Cannon / Laser / Blast / Magnet)
+  fs::MaterialParams emp{};
+  emp.color = fs::Color(0xf97316u);
+  emp.emissive = fs::Color(0xea580cu);
+  emp.emissiveIntensity = 1.45;
+  out.emitter_mesh = fs::make<fs::Mesh>(fs::boxGeometry(0.56, 0.036, 0.14), fs::phong(emp));
+  out.emitter_mesh->position.set(0.0, 0.34, 0.0);
+  out.scene->add(out.emitter_mesh);
+
+  for (const auto& o : sim.objects()) {
+    fs::MaterialParams omp{};
+    omp.color = fs::Color(o.side_ab == 1 ? 0x3b82f6u : (o.side_ab == 2 ? 0x10b981u : 0x94a3b8u));
+    omp.map = metal_tex;
+    omp.shininess = 98.0;
+    auto mat = fs::phong(omp);
+    mat->patch = pbr;
+    auto m = fs::make<fs::Mesh>(fs::boxGeometry(o.sx, o.sy, o.sz), mat);
+    m->castShadow = true;
+    m->receiveShadow = true;
+    out.scene->add(m);
+    out.obj_meshes.push_back(std::move(m));
+  }
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.01, 18.0);
+  out.camera->position.set(0.0, 0.36, 0.84);
+  out.camera->lookAt(0.0, 0.10, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncUnifiedSandboxAbPEScene(out, sim);
+  return out;
+}
+
+void syncUnifiedSandboxAbPEScene(UnifiedSandboxAbPeScene& pe_scene, const UnifiedSandboxSensorsSolver& sim) {
+  const auto& objs = sim.objects();
+  const std::size_t n = std::min(objs.size(), pe_scene.obj_meshes.size());
+  for (std::size_t i = 0; i < n; ++i) {
+    const auto& o = objs[i];
+    auto& m = pe_scene.obj_meshes[i];
+    m->position.set(o.x, o.y, o.z);
+    if (m->material) {
+      const double hot = std::clamp((o.temp_k - 360.0) / 900.0, 0.0, 1.0);
+      const fs::Color base(o.side_ab == 1 ? 0x3b82f6u : (o.side_ab == 2 ? 0x10b981u : 0x94a3b8u));
+      if (o.failed) {
+        m->material->color = fs::Color(0xef4444u);
+        m->material->emissive = fs::Color(0xdc2626u);
+        m->material->emissiveIntensity = 1.15;
+      } else {
+        m->material->color = fs::Color(base).lerp(fs::Color(0xf97316u), std::max(hot, o.damage));
+        m->material->emissive = fs::Color(0xff521bu);
+        m->material->emissiveIntensity = std::max(hot * 1.45, o.damage * 0.75);
+      }
+    }
+    m->userData["stress_mpa"] = o.stress_mpa;
+    m->userData["safety_factor"] = o.safety_factor;
+    m->userData["side_ab"] = static_cast<double>(o.side_ab);
+  }
+  if (pe_scene.emitter_mesh) {
+    const double em_y = (sim.emitter() == SandboxEmitterKind::HydraulicPress)
+        ? std::max(0.16, 0.34 - sim.lastSummary().sim_time_s * 0.06)
+        : 0.34;
+    pe_scene.emitter_mesh->position.set(0.0, em_y, 0.0);
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

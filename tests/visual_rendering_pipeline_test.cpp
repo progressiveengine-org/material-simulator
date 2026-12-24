@@ -226,6 +226,59 @@ int main() {
   auto q2_pe = ms::buildQuantumDftReaxDddPEScene(q2_sim);
   runAndVerify(*q2_pe.scene, *q2_pe.camera, "Quantum2_DDD_38_GI");
 
+  // Material Simulator 4.0 Scenes 39..50
+  ms::Ballistics3DTankSolver tank3_sim(ms::TankBallisticsConfig{});
+  (void)tank3_sim.step(0.6);
+  auto tank3_pe = ms::buildTankBallistics3DPEScene(tank3_sim);
+  runAndVerify(*tank3_pe.scene, *tank3_pe.camera, "Tank3D_Spall_39_GI");
+
+  ms::FormingForgingStudioSolver form2_sim(ms::FormingStudioConfig{});
+  (void)form2_sim.step(0.25);
+  auto form2_pe = ms::buildFormingStudioPEScene(form2_sim);
+  runAndVerify(*form2_pe.scene, *form2_pe.camera, "FormingStudio_40_GI");
+
+  ms::MachiningJoiningV3Solver mach3_sim(ms::MachiningJoiningConfig{});
+  auto mach3_pe = ms::buildMachiningJoiningV3PEScene(mach3_sim);
+  runAndVerify(*mach3_pe.scene, *mach3_pe.camera, "MachiningJoining_41_GI");
+
+  ms::CivilBuildingAsphaltV3Solver civ3_sim(ms::CivilAsphaltV3Config{});
+  auto civ3_pe = ms::buildCivilAsphaltV3PEScene(civ3_sim);
+  runAndVerify(*civ3_pe.scene, *civ3_pe.camera, "CivilEurocode_42_GI");
+
+  ms::AutomotiveWorkshopV2Solver auto2_sim(ms::AutoWorkshopV2Config{});
+  (void)auto2_sim.step(0.8);
+  auto auto2_pe = ms::buildAutoWorkshopV2PEScene(auto2_sim);
+  runAndVerify(*auto2_pe.scene, *auto2_pe.camera, "AutoWorkshop2_43_GI");
+
+  ms::DevicesXrayCrt3Solver dev3_sim(ms::DevicesV3Config{});
+  auto dev3_pe = ms::buildDevicesXrayCrt3PEScene(dev3_sim);
+  runAndVerify(*dev3_pe.scene, *dev3_pe.camera, "DevicesXray3_44_GI");
+
+  ms::SoftPaperTextileDemSolver soft_sim(ms::SoftMatterDemConfig{});
+  auto soft_pe = ms::buildSoftDemPEScene(soft_sim);
+  runAndVerify(*soft_pe.scene, *soft_pe.camera, "SoftKevlarDEM_45_GI");
+
+  ms::FsiLeidenfrostFlutterSolver fsi_sim(ms::FsiLeidenfrostConfig{});
+  auto fsi_pe = ms::buildFsiLeidenfrostPEScene(fsi_sim);
+  runAndVerify(*fsi_pe.scene, *fsi_pe.camera, "FsiLeidenfrost_46_GI");
+
+  ms::AlloyDesignerChemV2Solver alloy_sim(ms::AlloyChemV2Config{});
+  auto alloy_pe = ms::buildAlloyDesignerChemPEScene(alloy_sim);
+  runAndVerify(*alloy_pe.scene, *alloy_pe.camera, "AlloyDesigner_47_GI");
+
+  ms::QuantumV3RadiationSolver q3_sim(ms::QuantumV3Config{});
+  auto q3_pe = ms::buildQuantumV3RadiationPEScene(q3_sim);
+  runAndVerify(*q3_pe.scene, *q3_pe.camera, "Quantum3Orbitals_48_GI");
+
+  const auto par_res = ms::GenerativeDesignOptimizer::optimize({45.0, 2.0, 85.0});
+  auto par_pe = ms::buildGenerativeParetoPEScene(par_res);
+  runAndVerify(*par_pe.scene, *par_pe.camera, "GenerativePareto_49_GI");
+
+  ms::UnifiedSandboxSensorsSolver sbx_sim;
+  (void)sbx_sim.step(0.2);
+  auto sbx_pe = ms::buildUnifiedSandboxAbPEScene(sbx_sim);
+  runAndVerify(*sbx_pe.scene, *sbx_pe.camera, "UnifiedSandboxAB_50_GI");
+
   // 3D CAD Clipping Plane Slicer along X=0
   vis.clip_axis = 1;
   vis.clip_pos = 0.0;
@@ -255,7 +308,13 @@ int main() {
   vis.debug_mode = 5;  // Schlieren Optical Gradient Pass
   runAndVerify(*blast3d_pe.scene, *blast3d_pe.camera, "Optics_Schlieren_Mode5");
 
-  std::printf("ALL Progressive Engine Visuals v3 (39 Scenes + PE 0.2.0 GI + X-Ray + Schlieren + CAD Clip) tests PASSED.\n");
+  vis.debug_mode = 6;  // FLIR Thermal IR Camera (Ironbow Blackbody Pass)
+  runAndVerify(*auto2_pe.scene, *auto2_pe.camera, "Optics_FLIR_Mode6");
+
+  vis.debug_mode = 7;  // Photoelastic Stress Polariscope (Rainbow Isochromatics Pass)
+  runAndVerify(*sbx_pe.scene, *sbx_pe.camera, "Optics_Photoelastic_Mode7");
+
+  std::printf("ALL Progressive Engine Visuals v4 (51 Scenes + PE 0.2.0 GI + X-Ray + Schlieren + FLIR + Photoelastic + CAD Clip) tests PASSED.\n");
 #else
   std::printf("[SKIP] Built without Progressive Engine\n");
 #endif

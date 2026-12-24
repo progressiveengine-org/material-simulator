@@ -1,0 +1,66 @@
+{
+  "wave": "wave16_mega_4_0",
+  "description": "Targeted open-access literature pack for Material Simulator 4.0 (Tracks 1-15: 6-DOF tank ballistics/spall, forging/honeycomb/thermoforming, soldering Young-Laplace/welding distortion, Eurocode/asphalt fatigue, brake fade/crash buckling, X-ray attenuation/busbar Lorentz, paper/Kevlar weave/granular DEM, Leidenfrost/aeroelastic flutter, CALPHAD alloy design/cement hydration, 3D KS-DFT/radiation cascades, GPU MLS-MPM 1M).",
+  "domains": [
+    {
+      "id": "M09",
+      "key": "tank_spall_cone_6dof_ballistics_stanag_plugging",
+      "tier": 1,
+      "queries": {
+        "arxiv": ["behind armor debris spall cone ballistic penetration", "long rod penetration oblique composite armor ceramic"],
+        "openalex": ["spall cone penetration armor steel ceramic"],
+        "europepmc": ["ballistic impact woven aramid Kevlar yarn pullout"],
+        "osti": ["behind armor spall debris tungsten rod penetration", "shaped charge jet penetration oblique armor"],
+        "ntrs": ["hypervelocity impact spall debris cloud simulation"]
+      }
+    },
+    {
+      "id": "M12",
+      "key": "forging_extrusion_honeycomb_solder_young_laplace_welding",
+      "tier": 1,
+      "queries": {
+        "arxiv": ["aluminum honeycomb crushing plateau Gibson Ashby", "Goldak double ellipsoid weld residual stress distortion"],
+        "openalex": ["Young Laplace solder meniscus wetting reflow"],
+        "europepmc": ["deep hole drilling chip evacuation turning titanium"],
+        "osti": ["welding residual stress distortion finite element", "hot forging die flash aluminum extrusion simulation"],
+        "ntrs": ["honeycomb impact energy absorption crush simulation"]
+      }
+    },
+    {
+      "id": "M06",
+      "key": "paper_creasing_wetting_kevlar_weave_granular_dem",
+      "tier": 1,
+      "queries": {
+        "arxiv": ["discrete element method granular wet capillary cohesion", "paper creasing origami fracture cellulose fiber"],
+        "openalex": ["granular Hertz Mindlin DEM angle of repose"],
+        "europepmc": ["cellulose paper wet tensile strength capillary diffusion"],
+        "osti": ["granular flow discrete element method validation"],
+        "ntrs": ["woven fabric ballistic impact yarn model"]
+      }
+    },
+    {
+      "id": "M11",
+      "key": "leidenfrost_quench_water_hammer_aeroelastic_flutter_brake_fade",
+      "tier": 1,
+      "queries": {
+        "arxiv": ["Leidenfrost film boiling quenching metal heat transfer", "aeroelastic flutter bridge wing torsional instability"],
+        "openalex": ["Joukowsky water hammer pipe rupture cavitation"],
+        "europepmc": ["ventilated brake disc thermal cracking fade"],
+        "osti": ["Leidenfrost quenching boiling heat transfer steel", "water hammer fluid structure interaction pipe"],
+        "ntrs": ["aeroelastic flutter transonic shock schlieren"]
+      }
+    },
+    {
+      "id": "M15",
+      "key": "kohn_sham_3d_radiation_cascade_calphad_hydration_gpu_mpm",
+      "tier": 1,
+      "queries": {
+        "arxiv": ["displacement cascade radiation damage iron molecular dynamics", "GPU material point method million particles continuum"],
+        "openalex": ["CALPHAD steel alloy design martensite bainite CCT"],
+        "europepmc": ["Portland cement hydration exothermic thermal cracking", "hydrogen embrittlement decohesion steel fracture"],
+        "osti": ["radiation damage displacement cascade Frenkel pairs iron", "Kohn Sham DFT elastic constants stacking fault energy"],
+        "ntrs": ["crashworthiness longitudinal rail progressive buckling"]
+      }
+    }
+  ]
+}

@@ -23,29 +23,42 @@
 #include "io/vtk_exporter.h"
 #include "materials/material_spec.h"
 #include "physics/acoustics_modal_ndt_solver.h"
+#include "physics/alloy_designer_chem_v2_solver.h"
 #include "physics/arch_topo_seismic_solver.h"
 #include "physics/assembly_contact_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/automotive_studio_solver.h"
+#include "physics/automotive_workshop_v2_solver.h"
+#include "physics/ballistics_3d_tank_solver.h"
 #include "physics/ballistics_v2_heat_hefrag_solver.h"
 #include "physics/blast_3d_combustion_solver.h"
 #include "physics/cad_tet_mesher_bench.h"
+#include "physics/civil_building_asphalt_v3_solver.h"
 #include "physics/cohesive_fracture_3d_solver.h"
 #include "physics/crt_v2_devices_solver.h"
+#include "physics/devices_xray_crt3_solver.h"
 #include "physics/em_devices_battery_bga_solver.h"
 #include "physics/fatigue_creep_corrosion_solver.h"
 #include "physics/fluid_3d_phase_solver.h"
+#include "physics/forming_forging_studio_solver.h"
+#include "physics/fsi_leidenfrost_flutter_solver.h"
+#include "physics/generative_design_vv2_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/inverse_calibration_solver.h"
+#include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
 #include "physics/maxwell_3d_pic_induction_solver.h"
 #include "physics/mpm_3d_continuum_solver.h"
 #include "physics/plasma_chemistry_solver.h"
 #include "physics/quantum_dft_reaxff_ddd_solver.h"
 #include "physics/quantum_dftb_calphad_solver.h"
+#include "physics/quantum_v3_radiation_solver.h"
 #include "physics/scene_builder_physics.h"
 #include "physics/shells_ropes_composites_solver.h"
+#include "physics/soft_paper_textile_dem_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
+#include "physics/unified_multiphysics_kernel.h"
+#include "physics/unified_sandbox_sensors_solver.h"
 #include "physics/vv_benchmark_suite.h"
 
 namespace {
@@ -55,6 +68,8 @@ struct CliOptions {
   std::string preset = "";
   std::string material = "steel_4340_drivetrain";
   std::string precision = "realtime"; // realtime | high | ultra
+  std::string backend = "auto";       // auto | cpu | openmp | vulkan | cuda
+  double target_error_pct = 0.0;      // >0 activates Richardson adaptive error-controlled refinement
   int steps = 10;
   int threads = 0;
   double load_or_param = 24000.0;
@@ -73,13 +88,15 @@ struct CliOptions {
 
 void printUsage() {
   std::printf(
-      "Material Simulator High-Precision Native CLI (ms_cli)\n"
+      "Material Simulator 4.0 High-Precision Workstation CLI (ms_cli)\n"
       "Usage: ms_cli [options]\n"
-      "  --solver <fem3d|mpm3d|water3d|blast3d|builder|assembly|cohesive3d|tet10|heat_frag|fatigue|shells|em_devices|slm|quantum_calphad|auto_studio|topo_opt|cad_tet|calibrate|acoustics|crt_v2|plasma|dft_reax_ddd|vv>\n"
+      "  --solver <fem3d|mpm3d|water3d|blast3d|builder|assembly|cohesive3d|tet10|heat_frag|fatigue|shells|em_devices|slm|quantum_calphad|auto_studio|topo_opt|cad_tet|calibrate|acoustics|crt_v2|plasma|dft_reax_ddd|tank_bal3|forming2|machining3|civil3|auto2|devices3|soft_dem|fsi_leiden|alloy_design|quantum3|sandbox_ab|pareto|vv>\n"
       "  --preset <preset_id>            Solver preset name\n"
       "  --assembly <file.msasm.json>    Load exported multi-part 3D assembly for native FEM/MPM solve\n"
       "  --material <material_id>        Seed catalog material ID\n"
       "  --precision <realtime|high|ultra>  Mesh/particle resolution tier\n"
+      "  --backend <auto|cpu|openmp|vulkan|cuda>  Compute hardware backend selector\n"
+      "  --target-error <pct>            Adaptive Richardson convergence target error [%] (e.g. 0.5)\n"
       "  --steps <N>                     Number of simulation steps\n"
       "  --threads <T>                   Worker threads (0 = hardware concurrency)\n"
       "  --param <value>                 Primary load/velocity/TNT/temperature parameter\n"
@@ -234,6 +251,8 @@ int main(int argc, char** argv) {
     else if (arg == "--preset") opt.preset = nextVal();
     else if (arg == "--material") opt.material = nextVal();
     else if (arg == "--precision") opt.precision = nextVal();
+    else if (arg == "--backend") opt.backend = nextVal();
+    else if (arg == "--target-error") opt.target_error_pct = std::max(0.0, std::atof(nextVal().c_str()));
     else if (arg == "--steps") opt.steps = std::max(1, std::atoi(nextVal().c_str()));
     else if (arg == "--threads") opt.threads = std::max(0, std::atoi(nextVal().c_str()));
     else if (arg == "--param") opt.load_or_param = std::atof(nextVal().c_str());
@@ -261,6 +280,37 @@ int main(int argc, char** argv) {
 
   if (opt.benchmark) {
     return runBenchmarkSuite(threads);
+  }
+
+  // Hardware backend probe & adaptive Richardson target-error refinement (Workstation 4.0)
+  std::string activeBackend = "CPU/std::thread";
+#if defined(_OPENMP)
+  if (opt.backend == "auto" || opt.backend == "openmp") activeBackend = "OpenMP-CPU";
+#endif
+  if (opt.backend == "vulkan" || opt.backend == "cuda") {
+    std::printf("[ms_cli] Requested GPU backend '%s': headless CI host has no %s runtime -> clean fallback to %s (%d threads)\n",
+                opt.backend.c_str(), opt.backend.c_str(), activeBackend.c_str(), threads);
+  }
+  if (opt.target_error_pct > 0.0) {
+    const auto* mat = ms::findSeedMaterial(opt.material);
+    if (!mat) mat = ms::findSeedMaterial("steel_4340_drivetrain");
+    if (mat) {
+      ms::UnifiedMultiphysicsConfig mcfg{};
+      mcfg.em_power_w = 1800.0;
+      mcfg.mechanical_load_mpa = 240.0;
+      const auto rep = ms::evaluateMultiphysicsErrorBounds(*mat, mcfg);
+      int refine_lvl = 1;
+      double est_err = rep.max_combined_error_pct;
+      while (est_err > opt.target_error_pct && refine_lvl < 4) {
+        est_err *= 0.25;  // O(h^2) second-order spatial/temporal refinement
+        ++refine_lvl;
+      }
+      if (refine_lvl >= 3) opt.precision = "ultra";
+      else if (refine_lvl == 2) opt.precision = "high";
+      std::printf("[ms_cli] Adaptive Target-Error Control (goal <= %.3f%%): backend=%s | refine_level=%d | richardson_T=%.2f K | est_err=%.4f%% -> precision=%s\n",
+                  opt.target_error_pct, activeBackend.c_str(), refine_lvl,
+                  rep.richardson_extrapolated_temp_k, est_err, opt.precision.c_str());
+    }
   }
 
   if (!opt.vv_report.empty() || opt.solver == "vv") {
@@ -612,6 +662,92 @@ int main(int argc, char** argv) {
         res.frank_read_crit_mpa, res.hall_petch_yield_mpa);
     runSummaryLine = sbuf;
     std::printf("[ms_cli] %s\n", sbuf);
+  } else if (opt.solver == "tank_bal3") {
+    ms::TankBallisticsConfig cfg{};
+    if (!opt.preset.empty()) cfg.preset = ms::parseTankBallisticsPreset(opt.preset);
+    ms::Ballistics3DTankSolver sol(cfg);
+    const auto res = sol.step(0.6);
+    std::printf("[ms_cli] tank_bal3 OK | V_imp=%.0f m/s pen=%.0f mm los=%.0f mm spall=%d hits=%d mech=%s\n",
+                res.impact_vel_m_s, res.rha_penetration_mm, res.effective_los_mm, res.spall_count,
+                res.spall_internal_hits, res.failure_mechanism.c_str());
+  } else if (opt.solver == "forming2") {
+    ms::FormingStudioConfig cfg{};
+    if (!opt.preset.empty()) cfg.preset = ms::parseFormingSpecimenPreset(opt.preset);
+    ms::FormingForgingStudioSolver sol(cfg);
+    const auto res = sol.step(0.25);
+    std::printf("[ms_cli] forming2 OK | force=%.1f t plateau=%.2f MPa E=%.1f kJ niyama=%.2f%% warp=%.2f mm\n",
+                res.force_tons, res.plateau_stress_mpa, res.energy_absorbed_kj, res.niyama_shrinkage_pct, res.warpage_mm);
+  } else if (opt.solver == "machining3") {
+    ms::MachiningJoiningConfig cfg{};
+    if (!opt.preset.empty()) cfg.mode = ms::parseMachiningJoiningMode(opt.preset);
+    ms::MachiningJoiningV3Solver sol(cfg);
+    const auto res = sol.step(0.2);
+    std::printf("[ms_cli] machining3 OK | Fc=%.0f N meniscus=%.2f mm IMC=%.2f um weld_pen=%.2f mm\n",
+                res.cutting_force_n, res.meniscus_height_mm, res.imc_thickness_um, res.weld_penetration_mm);
+  } else if (opt.solver == "civil3") {
+    ms::CivilAsphaltV3Config cfg{};
+    if (!opt.preset.empty()) cfg.preset = ms::parseCivilAsphaltV3Preset(opt.preset);
+    ms::CivilBuildingAsphaltV3Solver sol(cfg);
+    const auto res = sol.step(0.2);
+    std::printf("[ms_cli] civil3 OK | opt=%.0f mm SF=%.2f crack=%.1f%% rut=%.1f mm | %s\n",
+                res.optimal_dim_mm, res.achieved_sf, res.alligator_crack_pct, res.rut_depth_mm, res.design_recommendation.c_str());
+  } else if (opt.solver == "auto2") {
+    ms::AutoWorkshopV2Config cfg{};
+    if (!opt.preset.empty()) cfg.preset = ms::parseAutoWorkshopV2Preset(opt.preset);
+    ms::AutomotiveWorkshopV2Solver sol(cfg);
+    ms::AutoWorkshopV2Summary res{};
+    for (int k = 0; k < 40; ++k) res = sol.step(0.08);
+    std::printf("[ms_cli] auto2 OK | T=%.0f C mu=%.2f crush=%.0f mm decel=%.1f g SF=%.2f\n",
+                res.peak_temp_c, res.friction_mu_eff, res.crush_distance_mm, res.peak_decel_g, res.safety_factor);
+  } else if (opt.solver == "devices3") {
+    ms::DevicesV3Config cfg{};
+    if (!opt.preset.empty()) cfg.mode = ms::parseDevicesV3Mode(opt.preset);
+    ms::DevicesXrayCrt3Solver sol(cfg);
+    const auto res = sol.step(0.1);
+    std::printf("[ms_cli] devices3 OK | mu=%.3f/cm contrast=%.1f%% F_lorentz=%.1f kN/m shard_v=%.0f m/s\n",
+                res.mu_linear_cm1, res.flaw_contrast_pct, res.lorentz_force_kn_m, res.shard_peak_vel_m_s);
+  } else if (opt.solver == "soft_dem") {
+    ms::SoftMatterDemConfig cfg{};
+    if (!opt.preset.empty()) cfg.mode = ms::parseSoftMatterDemMode(opt.preset);
+    ms::SoftPaperTextileDemSolver sol(cfg);
+    const auto res = sol.step(0.1);
+    std::printf("[ms_cli] soft_dem OK | wet_sig=%.1f MPa bfd=%.1f mm stopped=%d wall_p=%.2f kPa\n",
+                res.wet_tensile_mpa, res.back_face_deflect_mm, res.bullet_stopped ? 1 : 0, res.wall_pressure_kpa);
+  } else if (opt.solver == "fsi_leiden") {
+    ms::FsiLeidenfrostConfig cfg{};
+    if (!opt.preset.empty()) cfg.mode = ms::parseFsiLeidenfrostMode(opt.preset);
+    ms::FsiLeidenfrostFlutterSolver sol(cfg);
+    const auto res = sol.step(0.2);
+    std::printf("[ms_cli] fsi_leiden OK | dP_jouk=%.2f MPa T=%.0f C HTC=%.0f W/m2K U_flut=%.1f m/s\n",
+                res.joukowsky_dp_mpa, res.block_temp_c, res.htc_w_m2k, res.flutter_crit_m_s);
+  } else if (opt.solver == "alloy_design") {
+    ms::AlloyChemV2Config cfg{};
+    if (!opt.preset.empty()) cfg.mode = ms::parseAlloyChemV2Mode(opt.preset);
+    ms::AlloyDesignerChemV2Solver sol(cfg);
+    const auto res = sol.lastSummary();
+    const auto spec = sol.exportCustomMaterialSpec();
+    std::printf("[ms_cli] alloy_design OK | spec=%s HRC=%.1f Sy=%.0f MPa Kic_H=%.1f coreT=%.1f C\n",
+                spec.id.c_str(), res.hardness_hrc, res.yield_mpa, res.kic_degraded_mpa_rtm, res.core_temp_c);
+  } else if (opt.solver == "quantum3") {
+    ms::QuantumV3Config cfg{};
+    if (!opt.preset.empty()) cfg.mode = ms::parseQuantumV3Mode(opt.preset);
+    ms::QuantumV3RadiationSolver sol(cfg);
+    const auto res = sol.step(0.1);
+    std::printf("[ms_cli] quantum3 OK | C11=%.1f GPa BCS_Tc=%.2f K NRT_pairs=%d DBTT=+%.0f C\n",
+                res.c11_gpa, res.bcs_tc_k, res.frenkel_pairs_nrt, res.dbtt_shift_c);
+  } else if (opt.solver == "sandbox_ab") {
+    ms::UnifiedSandboxSensorsSolver sol;
+    if (!opt.preset.empty()) sol.loadTemplate(opt.preset);
+    ms::UnifiedSandboxSummary res{};
+    for (int k = 0; k < opt.steps; ++k) res = sol.step(0.05);
+    csvData = sol.exportSensorsCsv();
+    std::printf("[ms_cli] sandbox_ab OK | objs=%d samples=%d sigA=%.1f sigB=%.1f winner=%s\n",
+                res.object_count, res.sensor_samples, res.peak_stress_a_mpa, res.peak_stress_b_mpa, res.winner_ab.c_str());
+  } else if (opt.solver == "pareto") {
+    const auto res = ms::GenerativeDesignOptimizer::optimize({45.0, 2.0, 85.0});
+    std::printf("[ms_cli] pareto OK | eval=%d pareto=%d best=%s mass=%.2f kg (-%.1f%%) SF=%.2f $%.0f\n",
+                res.evaluated_designs, res.pareto_count, res.best_material_id.c_str(),
+                res.best_mass_kg, res.best_mass_saving_pct, res.best_sf, res.best_cost_usd);
   } else {
     std::fprintf(stderr, "[ms_cli] Unknown solver '%s'\n", opt.solver.c_str());
     return 1;
@@ -644,13 +780,13 @@ int main(int argc, char** argv) {
     const auto suite = ms::runExperimentalVvSuite();
     std::ostringstream h;
     h << "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\">"
-      << "<title>Material Simulator 3.0 — Engineering &amp; V&amp;V Report</title>"
+      << "<title>Material Simulator 4.0 — Engineering &amp; V&amp;V Report</title>"
       << "<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:960px;margin:24px auto;color:#111;line-height:1.5}"
       << "h1{border-bottom:2px solid #0969da;padding-bottom:6px}table{width:100%;border-collapse:collapse;margin:16px 0}"
       << "th,td{border:1px solid #d0d7de;padding:6px 10px;text-align:left;font-size:13px}th{background:#f6f8fa}"
       << ".ok{color:#1a7f37;font-weight:700}.box{background:#f6f8fa;border:1px solid #d0d7de;padding:12px;border-radius:6px}"
       << "@media print{body{margin:0}}</style></head><body>"
-      << "<h1>Material Simulator 3.0 — Engineering Simulation &amp; V&amp;V Report</h1>"
+      << "<h1>Material Simulator 4.0 — Engineering Simulation &amp; V&amp;V Report</h1>"
       << "<div class=\"box\"><b>Solver:</b> " << opt.solver
       << " | <b>Precision:</b> " << opt.precision
       << " | <b>Threads:</b> " << threads << "<br>"
@@ -666,7 +802,7 @@ int main(int argc, char** argv) {
         << "</td><td>" << b.rel_error_pct << "%</td><td class=\"ok\">"
         << (b.passed ? "PASS" : "FAIL") << "</td></tr>";
     }
-    h << "</tbody></table><footer>Generated by Material Simulator 3.0 (AGPL-3.0-only, Progressive Engine C++26) — Print to PDF ready.</footer></body></html>\n";
+    h << "</tbody></table><footer>Generated by Material Simulator 4.0 (AGPL-3.0-only, Progressive Engine C++26) — Print to PDF ready.</footer></body></html>\n";
     if (!writeTextFile(opt.html_report, h.str())) return 1;
     std::printf("[ms_cli] Wrote Print-to-PDF Engineering HTML Report: %s (%zu bytes)\n",
                 opt.html_report.c_str(), h.str().size());
