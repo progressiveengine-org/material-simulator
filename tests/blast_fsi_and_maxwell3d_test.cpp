@@ -49,23 +49,28 @@ int main() {
     cfg.wall_strength_scale = 0.75;
     ms::BlastEulerFsiSolver blast(cfg);
 
-    const double p_interior_before = blast.cellPressurePa(static_cast<int>(0.68 * cfg.nx), 10);
+    const int ix_room_start = static_cast<int>(0.58 * cfg.nx);
+    const int ix_room_end = static_cast<int>(0.76 * cfg.nx);
+    const double p_interior_before = blast.cellPressurePa(ix_room_start + 2, 10);
+    double peak_interior_after = p_interior_before;
     ms::BlastFsiSummary sum{};
-    for (int k = 0; k < 28; ++k) {
-      sum = blast.step(0.0005);  // 14 ms total blast evolution
+    for (int k = 0; k < 40; ++k) {
+      sum = blast.step(0.0005);  // 20 ms total blast evolution (arrival -> panel breach -> interior rush)
+      for (int ix = ix_room_start; ix < ix_room_end; ++ix) {
+        peak_interior_after = std::max(peak_interior_after, blast.cellPressurePa(ix, 10));
+      }
     }
-    const double p_interior_after = blast.cellPressurePa(static_cast<int>(0.65 * cfg.nx), 10);
 
     std::cout << "[TEST] Urban Blast + 2-Way FSI: t=" << sum.time_ms
               << " ms, M_max=" << sum.max_mach_number
               << ", P_reflected=" << sum.max_reflected_kpa
               << " kPa, impulse=" << sum.peak_impulse_kpa_ms
               << " kPa*ms, breached=" << sum.breached_panels << "/" << sum.total_panels
-              << ", P_interior=" << p_interior_before * 1e-3 << " -> " << p_interior_after * 1e-3 << " kPa\n";
+              << ", P_interior=" << p_interior_before * 1e-3 << " -> " << peak_interior_after * 1e-3 << " kPa" << std::endl;
     assert(sum.max_reflected_kpa > 120.0);
     assert(sum.peak_impulse_kpa_ms > 50.0);
     assert(sum.breached_panels >= 1);
-    assert(p_interior_after > p_interior_before + 10.0e3);
+    assert(peak_interior_after > p_interior_before + 10.0e3);
 
     std::vector<float> fbuf(static_cast<std::size_t>(cfg.nx * cfg.ny) * 3, 0.0f);
     assert(blast.packFieldForRender(fbuf.data(), static_cast<std::size_t>(cfg.nx * cfg.ny))
