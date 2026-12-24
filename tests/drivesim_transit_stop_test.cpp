@@ -36,6 +36,10 @@ int main() {
       if (v != ms::TransitStopVariant::SimplePoleBenchStop) {
         const auto gm = sol.buildOpticalStopGlassMesh();
         assert(!gm.positions.empty() && gm.normals.size() == gm.positions.size() && !gm.indices.empty());
+        const auto rfm = sol.buildDeformedRoofFrameMesh();
+        assert(!rfm.positions.empty() && rfm.colors.size() == rfm.positions.size() && !rfm.indices.empty());
+        const auto rgm = sol.buildDeformedRoofGlassMesh();
+        assert(!rgm.positions.empty() && rgm.normals.size() == rgm.positions.size() && !rgm.indices.empty());
       }
     }
     std::printf("[STOP-1] All 4 DriveSim Procedural Stop Variants + Live Deformable SHS Columns OK\n");
@@ -72,8 +76,10 @@ int main() {
     ms::DriveSimTransitStop3DSolver sol{};
     for (int k = 0; k < 40; ++k) (void)sol.step(0.025);
     auto s88 = ms::buildDriveSimTransitStopPEScene(sol);
-    assert(s88.scene && s88.world_root && s88.roof_group && s88.vehicle_group && s88.optical_glass_mesh &&
-           s88.citylight_group && s88.zeichen224_group && s88.dfi_board_group && !s88.column_shell_meshes.empty());
+    assert(s88.scene && s88.world_root && s88.roof_group && s88.roof_frame_mesh && s88.roof_glass_mesh &&
+           s88.roof_crack_lines && s88.vehicle_group && s88.optical_glass_mesh && s88.citylight_group &&
+           s88.zeichen224_group && s88.dfi_board_group && !s88.column_shell_meshes.empty() &&
+           !s88.baseplate_debris_groups.empty());
     ms::syncDriveSimTransitStopPEScene(s88, sol);
     std::printf("[STOP-3] Progressive Engine 3D Procedural Transit Stop Scene (88 -> 89 Total) OK\n");
   }

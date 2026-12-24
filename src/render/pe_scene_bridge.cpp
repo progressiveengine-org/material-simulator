@@ -8358,7 +8358,6 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
   const auto& cfg = sim.config();
   const double W = sum.shelter_width_m;
   const double hw = 0.5 * W;
-  const double hd = 0.5 * 1.55;  // Exact stopmodels.cpp SHELTER_DEPTH = 1.55 m
   const double kh = sum.kerb_height_m;
   const bool has_shelter = (cfg.variant != TransitStopVariant::SimplePoleBenchStop);
 
@@ -8366,7 +8365,7 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
   // viewing the car's sculpted front nose, headlamps, V-crumpled hood, bent steel column,
   // shattering refractive ESG glass & full Kassel stop face-on (never looking into the car's rear trunk!).
   out.world_root = fs::make<fs::Group>();
-  out.world_root->rotation.y = 2.38;
+  out.world_root->rotation.y = 2.42;
   out.scene->add(out.world_root);
 
   auto metal_anthracite = []() {
@@ -8435,28 +8434,50 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
       }
     }
 
-    // 4 volumetric 3D street trees lining the sidewalk behind the stop!
+    // 4 natural multi-cluster European urban street trees with angled branches & irregular faceted crowns!
     fs::MaterialParams trunk_p{};
-    trunk_p.color = fs::Color(0x5c4033u);
+    trunk_p.color = fs::Color(0x523c2eu);
+    trunk_p.shininess = 8.0;
     auto trunk_mat = fs::phong(trunk_p);
-    fs::MaterialParams leaf1{};
-    leaf1.color = fs::Color(0x3f7a38u);
-    auto leaf1_mat = fs::phong(leaf1);
-    fs::MaterialParams leaf2{};
-    leaf2.color = fs::Color(0x569648u);
-    auto leaf2_mat = fs::phong(leaf2);
-    for (const auto& tp : std::array<std::array<double, 2>, 4>{{{-4.2, 2.7}, {-1.6, 3.1}, {3.2, 2.8}, {5.4, 3.0}}}) {
-      auto trunk = fs::make<fs::Mesh>(fs::cylinderGeometry(0.11, 0.16, 2.4, 10), trunk_mat);
-      trunk->position.set(tp[0], kh + 1.2, tp[1]);
+    fs::MaterialParams leaf_dark{}; leaf_dark.color = fs::Color(0x2f5129u); leaf_dark.shininess = 8.0;
+    fs::MaterialParams leaf_mid{};  leaf_mid.color  = fs::Color(0x3f6936u); leaf_mid.shininess = 10.0;
+    fs::MaterialParams leaf_lit{};  leaf_lit.color  = fs::Color(0x527f42u); leaf_lit.shininess = 10.0;
+    auto ld_mat = fs::phong(leaf_dark), lm_mat = fs::phong(leaf_mid), ll_mat = fs::phong(leaf_lit);
+    const std::array<std::array<double, 2>, 4> tree_pts = {{{-4.4, 2.9}, {-1.8, 3.3}, {3.4, 3.0}, {5.6, 3.2}}};
+    for (std::size_t ti = 0; ti < tree_pts.size(); ++ti) {
+      const double tx = tree_pts[ti][0], tz = tree_pts[ti][1];
+      auto trunk = fs::make<fs::Mesh>(fs::cylinderGeometry(0.10, 0.16, 2.55, 8), trunk_mat);
+      trunk->position.set(tx, kh + 1.275, tz);
       trunk->castShadow = true;
       out.street_3d_group->add(trunk);
-      auto c1 = fs::make<fs::Mesh>(fs::sphereGeometry(1.05, 14, 10), leaf1_mat);
-      c1->position.set(tp[0], kh + 2.85, tp[1]);
-      c1->castShadow = true;
-      out.street_3d_group->add(c1);
-      auto c2 = fs::make<fs::Mesh>(fs::sphereGeometry(0.78, 12, 10), leaf2_mat);
-      c2->position.set(tp[0] + 0.45, kh + 3.25, tp[1] - 0.30);
-      out.street_3d_group->add(c2);
+      // Angled boughs extending out from upper trunk
+      for (int b = 0; b < 3; ++b) {
+        const double ang = static_cast<double>(b) * 2.094 + static_cast<double>(ti) * 0.7;
+        auto br = fs::make<fs::Mesh>(fs::cylinderGeometry(0.038, 0.068, 1.05, 6), trunk_mat);
+        br->position.set(tx + std::cos(ang) * 0.34, kh + 2.35, tz + std::sin(ang) * 0.34);
+        br->rotation.z = -std::cos(ang) * 0.62;
+        br->rotation.x =  std::sin(ang) * 0.62;
+        out.street_3d_group->add(br);
+      }
+      // 6 overlapping irregular flattened low-poly foliage clusters (zero lollipop spheres!)
+      struct Cluster { double ox, oy, oz, sx, sy, sz; int shade; };
+      const Cluster clusters[] = {
+          { 0.00, 2.85,  0.00, 1.15, 0.72, 1.05, 0},
+          { 0.58, 2.68, -0.32, 0.85, 0.62, 0.78, 1},
+          {-0.62, 2.74,  0.26, 0.88, 0.64, 0.82, 0},
+          { 0.18, 3.38, -0.18, 0.82, 0.58, 0.76, 2},
+          {-0.28, 3.22, -0.45, 0.76, 0.55, 0.72, 1},
+          { 0.42, 3.12,  0.44, 0.74, 0.54, 0.78, 2},
+      };
+      for (const auto& cl : clusters) {
+        auto m = fs::make<fs::Mesh>(fs::sphereGeometry(0.82, 6, 5),
+                                    cl.shade == 0 ? ld_mat : (cl.shade == 1 ? lm_mat : ll_mat));
+        m->scale.set(cl.sx, cl.sy, cl.sz);
+        m->position.set(tx + cl.ox, kh + cl.oy, tz + cl.oz);
+        m->rotation.set(0.3 * static_cast<double>(ti), 0.7 * cl.ox, 0.4 * cl.oz);
+        m->castShadow = true;
+        out.street_3d_group->add(m);
+      }
     }
   }
   out.world_root->add(out.street_3d_group);
@@ -8563,79 +8584,88 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
   }
   out.world_root->add(out.stop_lamp_group);
 
-  // 4. Pool of 8 live plastically deforming 3D tubular / 70x70 SHS steel column shells + lower/upper shelter glazing rails!
-  for (int i = 0; i < 8; ++i) {
-    auto geo = fs::make<fs::BufferGeometry>();
-    fs::MaterialParams cmp{};
-    cmp.vertexColors = true;
-    cmp.side = fs::Side::Double;
-    cmp.specular = fs::Color(0xe2e8f0u);
-    cmp.shininess = 98.0;
-    auto m = fs::make<fs::Mesh>(geo, fs::phong(cmp));
-    m->castShadow = true;
-    m->visible = false;
-    out.world_root->add(m);
-    out.column_shell_meshes.push_back(std::move(m));
-  }
-  if (has_shelter) {
-    // stopmodels.cpp lines 942-945: lower glazing sill rails along rear & right wall!
-    auto bot_back = fs::make<fs::Mesh>(fs::boxGeometry(W - 0.07, 0.055, 0.04), metal_anthracite);
-    bot_back->position.set(0.0, kh + 0.09, hd - 0.035);
-    out.world_root->add(bot_back);
-    auto bot_right = fs::make<fs::Mesh>(fs::boxGeometry(0.04, 0.055, 1.55 - 0.07), metal_anthracite);
-    bot_right->position.set(hw - 0.035, kh + 0.09, 0.0);
-    out.world_root->add(bot_right);
+  // 4. Pool of 8 live plastically deforming 3D tubular / 70x70 SHS steel column shells + torn baseplate & concrete rubble pools!
+  {
+    fs::MaterialParams bp_steel{}; bp_steel.color = fs::Color(0x333940u); bp_steel.shininess = 90.0;
+    auto bp_mat = fs::phong(bp_steel);
+    fs::MaterialParams bolt_m{}; bolt_m.color = fs::Color(0xdbe2e9u); bolt_m.shininess = 140.0;
+    auto b_mat = fs::phong(bolt_m);
+    fs::MaterialParams conc_a{}; conc_a.color = fs::Color(0x9b9a92u); conc_a.shininess = 12.0;
+    fs::MaterialParams conc_b{}; conc_b.color = fs::Color(0xb6b4acu); conc_b.shininess = 12.0;
+    auto ca_mat = fs::phong(conc_a), cb_mat = fs::phong(conc_b);
+
+    for (int i = 0; i < 8; ++i) {
+      auto geo = fs::make<fs::BufferGeometry>();
+      fs::MaterialParams cmp{};
+      cmp.vertexColors = true;
+      cmp.side = fs::Side::Double;
+      cmp.specular = fs::Color(0xe2e8f0u);
+      cmp.shininess = 98.0;
+      auto m = fs::make<fs::Mesh>(geo, fs::phong(cmp));
+      m->castShadow = true;
+      m->visible = false;
+      out.world_root->add(m);
+      out.column_shell_meshes.push_back(std::move(m));
+
+      // Torn 4xM12 anchor baseplate + shattered concrete footing chunks revealed when column buckles/shears!
+      auto bg = fs::make<fs::Group>();
+      auto plate = fs::make<fs::Mesh>(fs::boxGeometry(0.18, 0.018, 0.18), bp_mat);
+      plate->position.set(0.0, 0.012, 0.0);
+      plate->rotation.set(0.14, 0.25 * static_cast<double>(i), -0.18);
+      bg->add(plate);
+      for (double bx : {-0.062, 0.062}) {
+        for (double bz : {-0.062, 0.062}) {
+          auto bolt = fs::make<fs::Mesh>(fs::cylinderGeometry(0.008, 0.008, 0.036, 6), b_mat);
+          bolt->position.set(bx, 0.022, bz);
+          bolt->rotation.z = 0.28;
+          bg->add(bolt);
+        }
+      }
+      for (int c = 0; c < 5; ++c) {
+        const double a = static_cast<double>(c) * 1.256 + 0.4 * static_cast<double>(i);
+        const double r = 0.12 + 0.09 * static_cast<double>(c % 3);
+        auto chunk = fs::make<fs::Mesh>(
+            fs::boxGeometry(0.06 + 0.025 * (c % 2), 0.035 + 0.015 * (c % 3), 0.055 + 0.02 * ((c + 1) % 2)),
+            (c % 2 == 0) ? ca_mat : cb_mat);
+        chunk->position.set(std::cos(a) * r, 0.022, std::sin(a) * r);
+        chunk->rotation.set(0.4 * c, a, 0.3 * c);
+        chunk->castShadow = true;
+        bg->add(chunk);
+      }
+      bg->visible = false;
+      out.world_root->add(bg);
+      out.baseplate_debris_groups.push_back(std::move(bg));
+    }
   }
 
-  // 5. Exact stopmodels.cpp `shelterFrame(width)` Roof Rim + 3 Internal Purlins + Fluorescent Tube + VSG Roof Glass!
+  // 5. LIVE PLASTICALLY DEFORMABLE Roof Frame + Purlins + Bent Lower/Upper Rails + Warped Spiderweb-Cracked VSG Roof Glass!
   out.roof_group = fs::make<fs::Group>();
   {
-    const double rw = W + 0.20;
-    const double rd = 1.55 + 0.30;
-    const double t = 0.07;
-    auto front_b = fs::make<fs::Mesh>(fs::boxGeometry(rw, 0.12, t), metal_anthracite);
-    front_b->position.set(0.0, 0.0, -0.5 * rd + 0.5 * t);
-    front_b->castShadow = true;
-    out.roof_group->add(front_b);
+    auto rf_geo = fs::make<fs::BufferGeometry>();
+    fs::MaterialParams rfm{};
+    rfm.vertexColors = true;
+    rfm.side = fs::Side::Double;
+    rfm.specular = fs::Color(0xe2e8f0u);
+    rfm.shininess = 96.0;
+    auto rf_mat = fs::phong(rfm);
+    rf_mat->patch = createMetallicIblBumpPatch(0.75, 0.28, 0.16);
+    out.roof_frame_mesh = fs::make<fs::Mesh>(rf_geo, rf_mat);
+    out.roof_frame_mesh->castShadow = true;
+    out.roof_group->add(out.roof_frame_mesh);
 
-    auto back_b = fs::make<fs::Mesh>(fs::boxGeometry(rw, 0.12, t), metal_anthracite);
-    back_b->position.set(0.0, 0.0, 0.5 * rd - 0.5 * t);
-    back_b->castShadow = true;
-    out.roof_group->add(back_b);
-
-    for (double sx : {-1.0, 1.0}) {
-      auto side_b = fs::make<fs::Mesh>(fs::boxGeometry(t, 0.12, rd - 2.0 * t), metal_anthracite);
-      side_b->position.set(sx * (0.5 * rw - 0.5 * t), 0.0, 0.0);
-      side_b->castShadow = true;
-      out.roof_group->add(side_b);
-    }
-    for (double px : {-0.5 * hw, 0.0, 0.5 * hw}) {
-      auto purlin = fs::make<fs::Mesh>(fs::boxGeometry(0.05, 0.06, rd - 2.0 * t), metal_anthracite);
-      purlin->position.set(px, 0.01, 0.0);
-      out.roof_group->add(purlin);
-    }
-    // Upper rear/side glazing tie rails attached under the roof frame
-    auto top_back = fs::make<fs::Mesh>(fs::boxGeometry(W - 0.07, 0.055, 0.04), metal_anthracite);
-    top_back->position.set(0.0, -0.10, hd - 0.035 + 0.07);
-    out.roof_group->add(top_back);
-
-    fs::MaterialParams lmp{};
-    lmp.color = fs::Color(0xffffffu);
-    lmp.emissive = fs::Color(0xf8fafcu);
-    lmp.emissiveIntensity = 1.15;
-    auto lamp = fs::make<fs::Mesh>(fs::boxGeometry(std::max(1.2, W - 0.30), 0.025, 0.045), fs::phong(lmp));
-    lamp->position.set(0.0, -0.075, -0.5 * rd + 0.255);
-    out.roof_group->add(lamp);
-
-    fs::MaterialParams rgm{};
-    rgm.color = fs::Color(0xe4ecefu);
-    rgm.transparent = true;
-    rgm.opacity = 0.44;
-    rgm.specular = fs::Color(0xffffffu);
-    rgm.shininess = 120.0;
-    out.roof_glass_mesh = fs::make<fs::Mesh>(fs::boxGeometry(W + 0.06, 0.024, 1.55 + 0.16), fs::phong(rgm));
-    out.roof_glass_mesh->position.set(0.0, 0.01, 0.0);
+    auto rg_geo = fs::make<fs::BufferGeometry>();
+    auto rg_mat = createFracturedGlassOpticalMaterial(1.52, 0.84, 0.96, 0.94, 0.70, "drivesim_stop_roof_vsg");
+    out.roof_glass_mesh = fs::make<fs::Mesh>(rg_geo, rg_mat);
     out.roof_group->add(out.roof_glass_mesh);
+
+    auto rc_geo = fs::make<fs::BufferGeometry>();
+    fs::MaterialParams rcm{};
+    rcm.vertexColors = true;
+    rcm.transparent = true;
+    rcm.opacity = 0.92;
+    rcm.depthWrite = false;
+    out.roof_crack_lines = fs::make<fs::LineSegments>(rc_geo, fs::lineBasic(rcm));
+    out.roof_group->add(out.roof_crack_lines);
   }
   out.world_root->add(out.roof_group);
 
@@ -8782,7 +8812,7 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
   }
   out.world_root->add(out.litter_bin_group);
 
-  // 11. Built-in / Standalone Wooden Bench Slats + Brackets
+  // 11. Built-in / Standalone Wooden Bench Slats (steel brackets are dynamically bent inside buildDeformedRoofFrameMesh!)
   {
     fs::MaterialParams wm{};
     wm.color = fs::Color(0x8d6239u);
@@ -8794,16 +8824,6 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
       slat->castShadow = true;
       out.world_root->add(slat);
       out.bench_slat_meshes.push_back(std::move(slat));
-    }
-    if (has_shelter) {
-      for (double bx : {-hw + 0.67, hw - 0.47}) {
-        auto bleg = fs::make<fs::Mesh>(fs::boxGeometry(0.05, 0.42, 0.05), metal_anthracite);
-        bleg->position.set(bx, kh + 0.21, hd - 0.275);
-        out.world_root->add(bleg);
-        auto bearer = fs::make<fs::Mesh>(fs::boxGeometry(0.05, 0.04, 0.38), metal_anthracite);
-        bearer->position.set(bx, kh + 0.40, hd - 0.27);
-        out.world_root->add(bearer);
-      }
     }
   }
 
@@ -8954,7 +8974,7 @@ void syncDriveSimTransitStopPEScene(DriveSimTransitStopPeScene& pe_scene, const 
     pe_scene.tactile_group->position.set(0.0, kh, -1.08);
   }
 
-  // Update every live plastically deforming 3D column / pole shell mesh!
+  // Update every live plastically deforming 3D column / pole shell mesh + torn anchor baseplates & concrete debris!
   const auto& cols = sim.columns();
   for (std::size_t i = 0; i < pe_scene.column_shell_meshes.size(); ++i) {
     auto& m = pe_scene.column_shell_meshes[i];
@@ -8965,19 +8985,60 @@ void syncDriveSimTransitStopPEScene(DriveSimTransitStopPeScene& pe_scene, const 
     } else if (m) {
       m->visible = false;
     }
+    if (i < pe_scene.baseplate_debris_groups.size() && pe_scene.baseplate_debris_groups[i]) {
+      auto& bg = pe_scene.baseplate_debris_groups[i];
+      if (i < cols.size() && (cols[i].sheared_base || cols[i].kink_deg > 24.0)) {
+        bg->visible = true;
+        bg->position.set(cols[i].base_x, kh, cols[i].base_z);
+      } else {
+        bg->visible = false;
+      }
+    }
   }
 
-  // Tilting/pancaking Anthracite Roof Frame + Milky Laminated VSG Canopy
+  // Live Plastically Bent/Twisted/V-Kinked Anthracite Roof Frame + Warped Spiderweb-Cracked VSG Roof Canopy!
   const auto& rf = sim.roof();
   if (pe_scene.roof_group) {
     const bool has_roof = (rf.mass_kg > 1.0);
     pe_scene.roof_group->visible = has_roof;
     if (has_roof) {
-      pe_scene.roof_group->position.set(rf.cx, (rf.drop_m > 0.001) ? rf.cy : (kh + 2.46), rf.cz);
-      pe_scene.roof_group->rotation.set(rf.pitch_rad, rf.yaw_rad, rf.roll_rad);
-      if (pe_scene.roof_glass_mesh && pe_scene.roof_glass_mesh->material) {
-        pe_scene.roof_glass_mesh->material->color = fs::Color(rf.glass_cracked ? 0xf8fafcu : 0xe4ecefu);
-        pe_scene.roof_glass_mesh->material->opacity = rf.glass_cracked ? 0.78 : 0.44;
+      if (pe_scene.roof_frame_mesh && pe_scene.roof_frame_mesh->geometry) {
+        const auto rf_data = sim.buildDeformedRoofFrameMesh();
+        if (!rf_data.positions.empty() && !rf_data.indices.empty()) {
+          uploadTubeShellGeometry(*pe_scene.roof_frame_mesh->geometry, rf_data);
+          pe_scene.roof_frame_mesh->visible = true;
+        } else {
+          pe_scene.roof_frame_mesh->visible = false;
+        }
+      }
+      const auto rg_data = sim.buildDeformedRoofGlassMesh();
+      if (pe_scene.roof_glass_mesh && pe_scene.roof_glass_mesh->geometry) {
+        if (!rg_data.positions.empty() && !rg_data.indices.empty()) {
+          auto& geo = *pe_scene.roof_glass_mesh->geometry;
+          std::vector<float> pos = rg_data.positions;
+          std::vector<float> nrm = rg_data.normals;
+          std::vector<float> col = rg_data.colors;
+          geo.setAttribute("position", fs::attr(std::move(pos), 3));
+          geo.setAttribute("normal", fs::attr(std::move(nrm), 3));
+          geo.setAttribute("color", fs::attr(std::move(col), 3));
+          geo.setIndex(rg_data.indices);
+          geo.computeBoundingSphere();
+          pe_scene.roof_glass_mesh->visible = true;
+        } else {
+          pe_scene.roof_glass_mesh->visible = false;
+        }
+      }
+      if (pe_scene.roof_crack_lines && pe_scene.roof_crack_lines->geometry) {
+        if (!rg_data.crack_line_pos.empty()) {
+          std::vector<float> lp = rg_data.crack_line_pos;
+          std::vector<float> lc = rg_data.crack_line_col;
+          pe_scene.roof_crack_lines->geometry->setAttribute("position", fs::attr(std::move(lp), 3));
+          pe_scene.roof_crack_lines->geometry->setAttribute("color", fs::attr(std::move(lc), 3));
+          pe_scene.roof_crack_lines->geometry->computeBoundingSphere();
+          pe_scene.roof_crack_lines->visible = true;
+        } else {
+          pe_scene.roof_crack_lines->visible = false;
+        }
       }
     }
   }

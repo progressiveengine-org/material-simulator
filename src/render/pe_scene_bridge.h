@@ -950,8 +950,11 @@ struct DriveSimTransitStopPeScene {
   std::shared_ptr<fs::Group> street_3d_group;
   std::shared_ptr<fs::Group> stop_lamp_group;
   std::vector<std::shared_ptr<fs::Mesh>> column_shell_meshes;
+  std::vector<std::shared_ptr<fs::Group>> baseplate_debris_groups;
   std::shared_ptr<fs::Group> roof_group;
+  std::shared_ptr<fs::Mesh> roof_frame_mesh;
   std::shared_ptr<fs::Mesh> roof_glass_mesh;
+  std::shared_ptr<fs::LineSegments> roof_crack_lines;
   std::shared_ptr<fs::Mesh> optical_glass_mesh;
   std::shared_ptr<fs::LineSegments> glass_crack_lines;
   std::shared_ptr<fs::Points> glass_spall_points;

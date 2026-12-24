@@ -513,6 +513,26 @@ DriveSimTransitStopSummary DriveSimTransitStop3DSolver::step(double dt_s) {
   double max_kink = summary_.max_column_kink_deg;
   int buckled_cnt = 0, sheared_cnt = 0;
 
+  // Post-impact wheel-lock, crumpled-undercarriage & entangled-roof braking (Multi-Collision Brake,
+  // scales physically as F/m and acts while entangled inside the shelter footprint so a 1.5t sedan halts
+  // right inside the collapsed shelter ruins while a 14t bus plows straight through and exits the ruins!)
+  if (summary_.buckled_columns >= 1 && cur_v > 0.12) {
+    const double d_ruins = std::hypot(veh_x_ - roof_.cx, veh_z_ - roof_.cz);
+    double f_brake_n = 26000.0;
+    if (cfg_.angle_mode == StopImpactAngleMode::BroadsideEndSwipe) {
+      f_brake_n = 10500.0;
+    } else if (roof_.collapsed_pancake && d_ruins < 3.4) {
+      f_brake_n = 58000.0;  // Collapsed steel roof frame + bent columns snagging hood/A-pillars inside shelter footprint
+    } else if (d_ruins >= 3.4) {
+      f_brake_n = 9500.0;   // Vehicle exited shelter ruins -> normal rolling/skid resistance only
+    }
+    const double a_brake = f_brake_n / std::max(800.0, veh_mass_kg_);
+    const double v_next = std::max(0.0, cur_v - a_brake * dt);
+    cur_v = v_next;
+    veh_vx_ = dir_x * cur_v;
+    veh_vz_ = dir_z * cur_v;
+  }
+
   for (auto& col : columns_) {
     const double dx = col.base_x - veh_x_;
     const double dz = col.base_z - veh_z_;
@@ -571,6 +591,20 @@ DriveSimTransitStopSummary DriveSimTransitStop3DSolver::step(double dt_s) {
 
       if (col.label == "zeichen_224_pole" && col.buckled) summary_.sign_224_knocked = true;
       if (col.label == "dfi_board_pole" && col.buckled) summary_.dfi_board_knocked = true;
+    } else if (!col.is_round_pole && roof_.collapsed_pancake) {
+      // Coupled welded/bolted portal sway drag: the collapsing steel roof pulls ALL remaining shelter columns
+      // over into pronounced plastic hinges (no untouched ramrod-straight posts sticking out of a collapsed shelter!)
+      const double dist_to_veh = std::hypot(col.base_x - veh_x_, col.base_z - veh_z_);
+      const double sway_target_deg = std::clamp(72.0 - dist_to_veh * 6.5, 40.0, 72.0);
+      if (col.kink_deg < sway_target_deg) {
+        col.lean_dir_x = dir_x;
+        col.lean_dir_z = dir_z;
+        col.kink_deg = std::min(sway_target_deg, col.kink_deg + 190.0 * dt);
+        col.twist_deg = std::min(56.0, col.twist_deg + 90.0 * dt);
+        col.dent_mm = std::min(col.width_mm * 0.44, col.dent_mm + 55.0 * dt);
+        col.damage_01 = std::min(1.0, col.kink_deg / 60.0);
+        col.buckled = (col.kink_deg > 16.0);
+      }
     }
 
     if (col.buckled) ++buckled_cnt;
@@ -624,12 +658,12 @@ DriveSimTransitStopSummary DriveSimTransitStop3DSolver::step(double dt_s) {
       roof_.collapsed_pancake = true;
       roof_.glass_cracked = true;
       const double target_drop = std::min(kRoofYM - 0.92, (0.65 + 1.05 * fail_frac));
-      roof_.drop_m = std::min(target_drop, roof_.drop_m + 2.8 * dt);
+      roof_.drop_m = std::min(target_drop, roof_.drop_m + 3.1 * dt);
       roof_.cy = summary_.kerb_height_m + kRoofYM + 0.06 - roof_.drop_m;
-      roof_.cx += dir_x * std::min(1.6, cur_v * 0.14) * dt;
-      roof_.cz += dir_z * std::min(1.6, cur_v * 0.14) * dt;
-      roof_.roll_rad = std::clamp(roof_.roll_rad + ((avg_fx < 0.0) ? 0.85 : -0.85) * dt, -0.58, 0.58);
-      roof_.pitch_rad = std::clamp(roof_.pitch_rad + ((avg_fz < 0.0) ? -0.70 : 0.70) * dt, -0.52, 0.52);
+      roof_.cx = std::clamp(roof_.cx + dir_x * std::min(1.5, cur_v * 0.14) * dt, -1.05, 1.05);
+      roof_.cz = std::clamp(roof_.cz + dir_z * std::min(1.5, cur_v * 0.14) * dt, -0.75, 1.05);
+      roof_.roll_rad = std::clamp(roof_.roll_rad + ((avg_fx < 0.0) ? 0.92 : -0.92) * dt, -0.58, 0.58);
+      roof_.pitch_rad = std::clamp(roof_.pitch_rad + ((avg_fz < 0.0) ? -0.74 : 0.74) * dt, -0.52, 0.52);
     } else {
       // Single column hit: slight asymmetric roof sag without full pancake
       roof_.drop_m = std::min(0.28, roof_.drop_m + 0.9 * dt);
@@ -729,7 +763,7 @@ DriveSimTransitStopSummary DriveSimTransitStop3DSolver::step(double dt_s) {
   veh_yaw_ += veh_vyaw_ * dt;
 
   // Update vehicle front hood crumple, bumper detachment & windshield fracture from column / roof impact!
-  summary_.hood_crush_01 = std::clamp(summary_.energy_absorbed_kj / 80.0, 0.0, 0.85);
+  summary_.hood_crush_01 = std::clamp(summary_.energy_absorbed_kj / 48.0, 0.0, 0.88);
   summary_.bumper_detached = (summary_.hood_crush_01 > 0.14);
   summary_.windshield_cracked = (buckled_cnt >= 1 && v0_ms_ * 3.6 >= 26.0) || roof_.collapsed_pancake;
   summary_.active_glass_spall = active_spall;
@@ -801,6 +835,7 @@ TubeShellMeshData DriveSimTransitStop3DSolver::buildDeformedColumnMesh(std::size
 
   // Rotate local bending plane (+X) into the column's actual impact lean direction (lean_dir_x, lean_dir_z)
   // and translate to exact world (base_x + shift_x, kerb_height, base_z + shift_z)!
+  // Override rainbow FEM stress map with authentic painted anthracite / galvanized steel + bright scraped buckle creases!
   const double lx = col.lean_dir_x;
   const double lz = col.lean_dir_z;
   const double ll = std::max(1e-6, std::hypot(lx, lz));
@@ -809,6 +844,13 @@ TubeShellMeshData DriveSimTransitStop3DSolver::buildDeformedColumnMesh(std::size
   const double ox = col.base_x + col.shift_x;
   const double oy = summary_.kerb_height_m;
   const double oz = col.base_z + col.shift_z;
+  const bool is_galv = (col.label == "zeichen_224_pole");
+  const float br = is_galv ? 0.64f : 0.23f;
+  const float bg = is_galv ? 0.66f : 0.25f;
+  const float bb = is_galv ? 0.68f : 0.27f;
+  const double kink_y = std::clamp(veh_bumper_h_m_, 0.25, 1.0);
+  const double kink_fac = std::clamp(col.kink_deg / 50.0, 0.0, 1.0);
+
   for (std::size_t i = 0; i + 2 < mesh.positions.size(); i += 3) {
     const double px = mesh.positions[i];
     const double py = mesh.positions[i + 1];
@@ -816,8 +858,279 @@ TubeShellMeshData DriveSimTransitStop3DSolver::buildDeformedColumnMesh(std::size
     mesh.positions[i] = static_cast<float>(ox + px * ca - pz * sa);
     mesh.positions[i + 1] = static_cast<float>(oy + py);
     mesh.positions[i + 2] = static_cast<float>(oz + px * sa + pz * ca);
+    // Bright scraped bare steel & crease shading right around the plastic hinge buckle zone!
+    const double dy = py - kink_y;
+    const double scrape = kink_fac * std::exp(-(dy * dy) / 0.045);
+    const double base_tear = (col.sheared_base && py < 0.18) ? 0.85 : 0.0;
+    const float sc = static_cast<float>(std::clamp(std::max(scrape * 0.72, base_tear), 0.0, 0.85));
+    if (i + 2 < mesh.colors.size()) {
+      mesh.colors[i]     = br + (0.76f - br) * sc;
+      mesh.colors[i + 1] = bg + (0.79f - bg) * sc;
+      mesh.colors[i + 2] = bb + (0.83f - bb) * sc;
+    }
   }
   return mesh;
+}
+
+// Plastically bent, twisted, V-kinked 3D anthracite steel shelter roof frame, 3 purlins, lower/upper rails & bench brackets!
+TubeShellMeshData DriveSimTransitStop3DSolver::buildDeformedRoofFrameMesh() const {
+  TubeShellMeshData out{};
+  if (roof_.mass_kg < 1.0) return out;
+
+  const double W = summary_.shelter_width_m;
+  const double hw = 0.5 * W;
+  const double hd = 0.5 * kShelterDepthM;
+  const double kh = summary_.kerb_height_m;
+  const double rw = W + 0.20;
+  const double rd = kShelterDepthM + 0.30;
+  const double hrw = 0.5 * rw;
+  const double hrd = 0.5 * rd;
+
+  // Collapse severity & car collision interaction center (for plastic V-kinking & warping torsion!)
+  const double coll = std::clamp(roof_.drop_m / 1.15, 0.0, 1.15);
+  const double base_y = (roof_.drop_m > 0.001) ? roof_.cy : (kh + kRoofYM + 0.06);
+  const double cp = std::cos(roof_.pitch_rad), sp = std::sin(roof_.pitch_rad);
+  const double cr = std::cos(roof_.roll_rad),  sr = std::sin(roof_.roll_rad);
+  const double car_roof_h = (cfg_.vehicle == StopVehiclePreset::CitaroBus14000kg || cfg_.vehicle == StopVehiclePreset::ActrosTruck18000kg)
+                                ? 2.85 : (cfg_.vehicle == StopVehiclePreset::VwT4Van2400kg ? 1.94 : 1.48);
+
+  // Maps any point (lx, ly, lz) in the undeformed roof frame into the plastically warped, twisted, V-kinked 3D world!
+  auto deformRoofPt = [&](double lx, double ly, double lz, float& strain_out) -> std::array<double, 3> {
+    // 1. Warping torsion ("propeller twist") & V-shaped plastic hinge fold across the impact zone!
+    const double dx_hit = lx - (veh_x_ - roof_.cx);
+    const double dz_hit = lz - (veh_z_ - roof_.cz);
+    const double d_hit = std::hypot(dx_hit, dz_hit);
+    const double kink_env = std::exp(-(dx_hit * dx_hit) / 1.15);
+    // Asymmetric twist & fold along length X (left/struck bay twists & folds sharply downward)
+    const double warp_y = -0.34 * coll * std::sin((lx / std::max(0.5, hrw)) * 1.4) * (lz / std::max(0.4, hrd))
+                          - 0.28 * coll * (1.0 - kink_env)
+                          + 0.22 * coll * kink_env * std::exp(-(dz_hit * dz_hit) / 1.4);
+    // Horizontal crumple-inward bend of front fascia beam where the vehicle struck it!
+    const double bend_z = 0.44 * coll * kink_env * std::exp(-std::pow((lz + hrd) / 0.85, 2.0));
+    const double bend_x = -0.14 * coll * std::sin((lz / std::max(0.4, hrd)) * 1.6) * (lx < 0.0 ? -1.0 : 1.0);
+
+    double px = lx + bend_x;
+    double py = ly + warp_y;
+    double pz = lz + bend_z;
+
+    // 2. Apply global roof pitch & roll collapse rotation
+    const double y1 = py * cp - pz * sp;
+    const double z1 = py * sp + pz * cp;
+    const double x2 = px * cr - y1 * sr;
+    const double y2 = px * sr + y1 * cr;
+
+    double wx = roof_.cx + x2;
+    double wy = base_y + y2;
+    double wz = roof_.cz + z1;
+
+    // 3. Real physical drape/bend over the vehicle's roof & hood so roof beams wrap around the car instead of clipping through!
+    const double dvx = wx - veh_x_;
+    const double dvz = wz - veh_z_;
+    const double dir_x = std::sin(veh_yaw_), dir_z = std::cos(veh_yaw_);
+    const double v_long = dvx * dir_x + dvz * dir_z;
+    const double v_lat  = -dvx * dir_z + dvz * dir_x;
+    double car_contact = 0.0;
+    if (std::abs(v_long) < veh_half_l_m_ + 0.18 && std::abs(v_lat) < veh_half_w_m_ + 0.22) {
+      const double min_y = veh_y_ + (v_long > 0.75 ? (car_roof_h * 0.68) : car_roof_h) + 0.04;
+      if (wy < min_y) {
+        car_contact = std::clamp((min_y - wy) * 2.5, 0.0, 1.0);
+        wy = min_y;
+      }
+    }
+    // Never sink below platform slab
+    if (wy < kh + 0.06) wy = kh + 0.06;
+
+    strain_out = static_cast<float>(std::clamp(coll * (0.45 * kink_env + 0.35 * std::exp(-d_hit * 0.7)) + 0.65 * car_contact, 0.0, 1.0));
+    return {wx, wy, wz};
+  };
+
+  // Helper to emit a 16-segment plastically deformable rectangular steel beam from (x0,y0,z0) to (x1,y1,z1)
+  auto emitBeam = [&](double x0, double y0, double z0, double x1, double y1, double z1,
+                      double bw, double bh, int segs, bool use_roof_deform,
+                      float base_r, float base_g, float base_b) {
+    const double dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+    const double len = std::max(1e-5, std::hypot(dx, std::hypot(dy, dz)));
+    const double tx = dx / len, ty = dy / len, tz = dz / len;
+    // Construct local cross-section axes (side U, up V)
+    double ux = -tz, uy = 0.0, uz = tx;
+    const double ul = std::hypot(ux, uz);
+    if (ul < 1e-4) { ux = 1.0; uy = 0.0; uz = 0.0; }
+    else { ux /= ul; uz /= ul; }
+    const double vx = uy * tz - uz * ty;
+    const double vy = uz * tx - ux * tz;
+    const double vz = ux * ty - uy * tx;
+
+    const std::array<std::array<double, 2>, 4> prof = {{{-0.5 * bw, -0.5 * bh}, {0.5 * bw, -0.5 * bh},
+                                                        {0.5 * bw,  0.5 * bh}, {-0.5 * bw,  0.5 * bh}}};
+    // Pre-compute deformed ring stations so every beam face gets razor-sharp unshared architectural edges & caps!
+    struct VPt { std::array<double, 3> p; float r, g, b; };
+    std::vector<std::array<VPt, 4>> rings(static_cast<std::size_t>(segs + 1));
+    for (int s = 0; s <= segs; ++s) {
+      const double f = static_cast<double>(s) / static_cast<double>(segs);
+      const double cx = x0 + dx * f, cy = y0 + dy * f, cz = z0 + dz * f;
+      for (int c = 0; c < 4; ++c) {
+        const double px = cx + ux * prof[static_cast<std::size_t>(c)][0] + vx * prof[static_cast<std::size_t>(c)][1];
+        const double py = cy + uy * prof[static_cast<std::size_t>(c)][0] + vy * prof[static_cast<std::size_t>(c)][1];
+        const double pz = cz + uz * prof[static_cast<std::size_t>(c)][0] + vz * prof[static_cast<std::size_t>(c)][1];
+        float strain = 0.0f;
+        std::array<double, 3> wp = {px, py, pz};
+        if (use_roof_deform) {
+          wp = deformRoofPt(px, py, pz, strain);
+        } else {
+          // Lower platform glazing sill rails deform plastically away from impacting car & buckled columns!
+          const double d_car = std::hypot(px - veh_x_, pz - veh_z_);
+          const double push = coll * 0.65 * std::exp(-(d_car * d_car) / 2.6);
+          wp[0] += std::sin(veh_yaw_) * push;
+          wp[1] += 0.20 * push * std::sin(f * 3.14159);
+          wp[2] += std::cos(veh_yaw_) * push;
+          strain = static_cast<float>(std::clamp(push * 1.4, 0.0, 0.9));
+        }
+        const float sc = strain * 0.72f;
+        rings[static_cast<std::size_t>(s)][static_cast<std::size_t>(c)] = {
+            wp, base_r + (0.76f - base_r) * sc, base_g + (0.79f - base_g) * sc, base_b + (0.83f - base_b) * sc};
+      }
+    }
+    auto emitFlatQuad = [&](const VPt& a, const VPt& b, const VPt& c, const VPt& d) {
+      const std::uint32_t bi = static_cast<std::uint32_t>(out.positions.size() / 3);
+      for (const auto& q : {a, b, c, d}) {
+        out.positions.push_back(static_cast<float>(q.p[0]));
+        out.positions.push_back(static_cast<float>(q.p[1]));
+        out.positions.push_back(static_cast<float>(q.p[2]));
+        out.colors.push_back(q.r); out.colors.push_back(q.g); out.colors.push_back(q.b);
+      }
+      out.indices.push_back(bi); out.indices.push_back(bi + 1); out.indices.push_back(bi + 2);
+      out.indices.push_back(bi); out.indices.push_back(bi + 2); out.indices.push_back(bi + 3);
+    };
+    for (int s = 0; s < segs; ++s) {
+      const auto& r0 = rings[static_cast<std::size_t>(s)];
+      const auto& r1 = rings[static_cast<std::size_t>(s + 1)];
+      for (int c = 0; c < 4; ++c) {
+        const std::size_t cn = static_cast<std::size_t>((c + 1) % 4);
+        emitFlatQuad(r0[static_cast<std::size_t>(c)], r1[static_cast<std::size_t>(c)], r1[cn], r0[cn]);
+      }
+    }
+    // Crisp closed end-caps at both beam tips
+    emitFlatQuad(rings.front()[0], rings.front()[3], rings.front()[2], rings.front()[1]);
+    emitFlatQuad(rings.back()[0], rings.back()[1], rings.back()[2], rings.back()[3]);
+  };
+
+  // Exact stopmodels.cpp roof fascia perimeter beams (height=0.12m, thickness=0.07m) — all 18-segment plastically deformable!
+  const float ar = 0.227f, ag = 0.247f, ab = 0.267f;  // ANTHRACITE 0x3a3f44
+  emitBeam(-hrw, 0.0, -hrd + 0.035,  hrw, 0.0, -hrd + 0.035, 0.07, 0.12, 18, true, ar, ag, ab);  // Front fascia
+  emitBeam(-hrw, 0.0,  hrd - 0.035,  hrw, 0.0,  hrd - 0.035, 0.07, 0.12, 18, true, ar, ag, ab);  // Rear fascia
+  emitBeam(-hrw + 0.035, 0.0, -hrd, -hrw + 0.035, 0.0,  hrd, 0.07, 0.12, 12, true, ar, ag, ab);  // Left end beam
+  emitBeam( hrw - 0.035, 0.0, -hrd,  hrw - 0.035, 0.0,  hrd, 0.07, 0.12, 12, true, ar, ag, ab);  // Right end beam
+  // 3 internal roof purlins at x = {-hw/2, 0, +hw/2} (stopmodels.cpp line 957)
+  for (double px : {-0.5 * hw, 0.0, 0.5 * hw}) {
+    emitBeam(px, 0.01, -hrd + 0.07, px, 0.01, hrd - 0.07, 0.05, 0.06, 12, true, ar, ag, ab);
+  }
+  // Upper rear & right glazing tie rails beneath roof frame
+  emitBeam(-hw + 0.035, -0.10, hd - 0.035 + 0.07, hw - 0.035, -0.10, hd - 0.035 + 0.07, 0.04, 0.055, 16, true, ar, ag, ab);
+  emitBeam( hw - 0.035, -0.10, -hd + 0.07,        hw - 0.035, -0.10, hd + 0.04,         0.04, 0.055, 10, true, ar, ag, ab);
+  // Bright linear white ceiling lamp bar under front roof overhang (bends with front beam!)
+  emitBeam(-(hw - 0.15), -0.075, -hrd + 0.255, (hw - 0.15), -0.075, -hrd + 0.255, 0.04, 0.026, 14, true, 0.96f, 0.98f, 1.00f);
+
+  // Lower platform glazing sill rails (bend & rip out plastically instead of staying rigidly glued to floor!)
+  emitBeam(-hw + 0.035, kh + 0.09, hd - 0.035, hw - 0.035, kh + 0.09, hd - 0.035, 0.04, 0.055, 16, false, ar, ag, ab);
+  emitBeam( hw - 0.035, kh + 0.09, -hd + 0.035, hw - 0.035, kh + 0.09, hd - 0.035, 0.04, 0.055, 10, false, ar, ag, ab);
+
+  // Bent steel bench brackets (fold over when shelter collapses!)
+  for (double bx : {-hw + 0.67, hw - 0.47}) {
+    const double b_push = coll * 0.48 * std::exp(-std::pow((bx - veh_x_) / 2.2, 2.0));
+    emitBeam(bx, kh, hd - 0.275, bx + std::sin(veh_yaw_) * b_push, kh + 0.41 * (1.0 - 0.45 * coll),
+             hd - 0.275 + std::cos(veh_yaw_) * b_push, 0.05, 0.05, 4, false, ar, ag, ab);
+  }
+  return out;
+}
+
+// Plastically warped, spiderweb-cracked VSG laminated roof glass canopy conforming 1-to-1 to the bent roof frame!
+FracturedGlassMeshData DriveSimTransitStop3DSolver::buildDeformedRoofGlassMesh() const {
+  FracturedGlassMeshData out{};
+  if (roof_.mass_kg < 1.0) return out;
+
+  const double W = summary_.shelter_width_m;
+  const double hw = 0.5 * (W + 0.04);
+  const double hd = 0.5 * (kShelterDepthM + 0.14);
+  const double kh = summary_.kerb_height_m;
+  const double hrw = 0.5 * (W + 0.20);
+  const double hrd = 0.5 * (kShelterDepthM + 0.30);
+  const double coll = std::clamp(roof_.drop_m / 1.15, 0.0, 1.15);
+  const double base_y = (roof_.drop_m > 0.001) ? roof_.cy : (kh + kRoofYM + 0.06);
+  const double cp = std::cos(roof_.pitch_rad), sp = std::sin(roof_.pitch_rad);
+  const double cr = std::cos(roof_.roll_rad),  sr = std::sin(roof_.roll_rad);
+  const double car_roof_h = (cfg_.vehicle == StopVehiclePreset::CitaroBus14000kg || cfg_.vehicle == StopVehiclePreset::ActrosTruck18000kg)
+                                ? 2.85 : (cfg_.vehicle == StopVehiclePreset::VwT4Van2400kg ? 1.94 : 1.48);
+
+  auto evalPt = [&](double lx, double lz) -> std::array<float, 3> {
+    const double dx_hit = lx - (veh_x_ - roof_.cx);
+    const double dz_hit = lz - (veh_z_ - roof_.cz);
+    const double kink_env = std::exp(-(dx_hit * dx_hit) / 1.15);
+    const double warp_y = -0.34 * coll * std::sin((lx / std::max(0.5, hrw)) * 1.4) * (lz / std::max(0.4, hrd))
+                          - 0.28 * coll * (1.0 - kink_env)
+                          + 0.22 * coll * kink_env * std::exp(-(dz_hit * dz_hit) / 1.4);
+    const double bend_z = 0.44 * coll * kink_env * std::exp(-std::pow((lz + hrd) / 0.85, 2.0));
+    const double bend_x = -0.14 * coll * std::sin((lz / std::max(0.4, hrd)) * 1.6) * (lx < 0.0 ? -1.0 : 1.0);
+    const double px = lx + bend_x, py = 0.015 + warp_y, pz = lz + bend_z;
+    const double y1 = py * cp - pz * sp, z1 = py * sp + pz * cp;
+    const double x2 = px * cr - y1 * sr, y2 = px * sr + y1 * cr;
+    double wx = roof_.cx + x2, wy = base_y + y2, wz = roof_.cz + z1;
+    const double dvx = wx - veh_x_, dvz = wz - veh_z_;
+    const double dir_x = std::sin(veh_yaw_), dir_z = std::cos(veh_yaw_);
+    const double v_long = dvx * dir_x + dvz * dir_z, v_lat = -dvx * dir_z + dvz * dir_x;
+    if (std::abs(v_long) < veh_half_l_m_ + 0.18 && std::abs(v_lat) < veh_half_w_m_ + 0.22) {
+      const double min_y = veh_y_ + (v_long > 0.75 ? (car_roof_h * 0.68) : car_roof_h) + 0.05;
+      if (wy < min_y) wy = min_y;
+    }
+    if (wy < kh + 0.07) wy = kh + 0.07;
+    return {static_cast<float>(wx), static_cast<float>(wy), static_cast<float>(wz)};
+  };
+
+  constexpr int kNx = 16, kNz = 8;
+  std::vector<std::array<float, 3>> grid(static_cast<std::size_t>((kNx + 1) * (kNz + 1)));
+  for (int iz = 0; iz <= kNz; ++iz) {
+    const double lz = -hd + (static_cast<double>(iz) / static_cast<double>(kNz)) * (2.0 * hd);
+    for (int ix = 0; ix <= kNx; ++ix) {
+      const double lx = -hw + (static_cast<double>(ix) / static_cast<double>(kNx)) * (2.0 * hw);
+      grid[static_cast<std::size_t>(iz * (kNx + 1) + ix)] = evalPt(lx, lz);
+    }
+  }
+  const float frost_roof = roof_.glass_cracked ? 0.42f : 0.18f;
+  for (int iz = 0; iz < kNz; ++iz) {
+    for (int ix = 0; ix < kNx; ++ix) {
+      const auto& p0 = grid[static_cast<std::size_t>(iz * (kNx + 1) + ix)];
+      const auto& p1 = grid[static_cast<std::size_t>(iz * (kNx + 1) + ix + 1)];
+      const auto& p2 = grid[static_cast<std::size_t>((iz + 1) * (kNx + 1) + ix)];
+      const auto& p3 = grid[static_cast<std::size_t>((iz + 1) * (kNx + 1) + ix + 1)];
+      auto pushT = [&](const std::array<float, 3>& a, const std::array<float, 3>& b, const std::array<float, 3>& c) {
+        float nx = 0.0f, ny = 1.0f, nz = 0.0f;
+        stopFaceNormal(a, b, c, nx, ny, nz);
+        const std::uint32_t base = static_cast<std::uint32_t>(out.positions.size() / 3);
+        for (const auto& q : {a, b, c}) {
+          out.positions.push_back(q[0]); out.positions.push_back(q[1]); out.positions.push_back(q[2]);
+          out.normals.push_back(nx); out.normals.push_back(ny); out.normals.push_back(nz);
+          out.colors.push_back(roof_.glass_cracked ? 0.35f : 0.0f);
+          out.colors.push_back(frost_roof);
+          out.colors.push_back(0.0f);
+        }
+        out.indices.push_back(base); out.indices.push_back(base + 1); out.indices.push_back(base + 2);
+      };
+      pushT(p0, p2, p1);
+      pushT(p1, p2, p3);
+      // Emit crisp laminated VSG spiderweb cracks across the bent roof canopy once roof cracks!
+      if (roof_.glass_cracked && ((ix + iz) % 2 == 0)) {
+        auto pushL = [&](const std::array<float, 3>& a, const std::array<float, 3>& b) {
+          out.crack_line_pos.push_back(a[0]); out.crack_line_pos.push_back(a[1] + 0.015f); out.crack_line_pos.push_back(a[2]);
+          out.crack_line_pos.push_back(b[0]); out.crack_line_pos.push_back(b[1] + 0.015f); out.crack_line_pos.push_back(b[2]);
+          for (int e = 0; e < 2; ++e) {
+            out.crack_line_col.push_back(0.95f); out.crack_line_col.push_back(0.98f); out.crack_line_col.push_back(1.0f);
+          }
+        };
+        pushL(p0, p3);
+        pushL(p1, p2);
+      }
+    }
+  }
+  return out;
 }
 
 FracturedGlassMeshData DriveSimTransitStop3DSolver::buildOpticalStopGlassMesh() const {

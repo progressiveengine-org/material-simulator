@@ -179,6 +179,8 @@ class DriveSimTransitStop3DSolver {
   void setConfig(const DriveSimTransitStopConfig& cfg);
   [[nodiscard]] DriveSimTransitStopSummary step(double dt_s);
   [[nodiscard]] TubeShellMeshData buildDeformedColumnMesh(std::size_t col_idx, int n_axial = 18, int n_circ = 12) const;
+  [[nodiscard]] TubeShellMeshData buildDeformedRoofFrameMesh() const;
+  [[nodiscard]] FracturedGlassMeshData buildDeformedRoofGlassMesh() const;
   [[nodiscard]] FracturedGlassMeshData buildOpticalStopGlassMesh() const;
   [[nodiscard]] std::string statusJson() const;
 
