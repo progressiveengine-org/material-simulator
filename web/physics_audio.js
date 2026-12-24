@@ -26,6 +26,11 @@
       if (this.enabled) this.ensureContext();
     }
 
+    toggle() {
+      this.setEnabled(!this.enabled);
+      return this.enabled;
+    }
+
     // Play damped sinusoidal bank computed by C++26 AcousticsModalNdtSolver::modalSpectrumJson()
     playModalSpectrum(spectrumJson, gainScale = 0.22) {
       if (!this.enabled) return;
