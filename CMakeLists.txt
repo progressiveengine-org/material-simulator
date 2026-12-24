@@ -31,6 +31,7 @@ set(MS_PHYSICS_SOURCES
   src/materials/material_registry.cpp
   src/physics/architecture_3d_solver.cpp
   src/physics/bending_crack_forecast.cpp
+  src/physics/blast_euler_fsi_solver.cpp
   src/physics/civil_asphalt_blast_solver.cpp
   src/physics/cnc_contour_3d_solver.cpp
   src/physics/progressive_fracture_solver.cpp
@@ -41,6 +42,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/hpdc_solidification_solver.cpp
   src/physics/implicit_fem_phase_field_3d.cpp
   src/physics/manufacturing_fibers_solver.cpp
+  src/physics/maxwell_3d_pic_induction_solver.cpp
   src/physics/continuum_fem_fracture_solver.cpp
   src/physics/multiphysics_continuum_extensions.cpp
   src/physics/multiscale_cpfem_md_dft_solver.cpp
@@ -141,7 +143,8 @@ if(MS_TESTS)
       mpm_metal_cutting_test
       mpm_ballistics_and_3d_scenes_test
       architecture_3d_and_cnc_contour_test
-      implicit_fem3d_and_mpm3d_test)
+      implicit_fem3d_and_mpm3d_test
+      blast_fsi_and_maxwell3d_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

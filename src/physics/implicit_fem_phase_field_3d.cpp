@@ -269,7 +269,7 @@ void ImplicitFemPhaseField3DSolver::buildMeshFromVoxelMask(
   auto getOrAddNode = [&](int ix, int iy, int iz) -> int {
     const std::size_t id = gidx(ix, iy, iz);
     if (grid_to_node[id] >= 0) return grid_to_node[id];
-    FemNode3D nd{};
+    ImplicitFemNode3D nd{};
     nd.x0 = x0 + static_cast<double>(ix) * hx_;
     nd.y0 = y0 + static_cast<double>(iy) * hy_;
     nd.z0 = z0 + static_cast<double>(iz) * hz_;

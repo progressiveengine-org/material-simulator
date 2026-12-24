@@ -38,6 +38,7 @@
     <button class="tab" data-tab="mpm" data-i18n="showcase.mpm_continuum">MLS-MPM Impact, Pavement &amp; JWL Blast</button>
     <button class="tab" data-tab="milling_em" data-i18n="showcase.milling_em_multiscale">Metal Milling, EM FDTD &amp; Atomic/DFT</button>
     <button class="tab" data-tab="fem3d_mpm3d" data-i18n="showcase.fem3d_mpm3d">3D Implicit FEM (STL/OBJ) &amp; 3D MPM</button>
+    <button class="tab" data-tab="blast_em3d" data-i18n="showcase.blast_em3d">Blast Euler FSI &amp; 3D Maxwell/PIC</button>
   </nav>
 
   <main class="workspace">
@@ -394,6 +395,36 @@
         <label class="field">
           <span data-i18n="ui.s1_stl_upload">Import Custom 3D CAD (.STL / .OBJ -> Hex8)</span>
           <input id="inp-stl-file" type="file" accept=".stl,.obj" />
+        </label>
+      </div>
+
+      <!-- Mega-Sprint 2: Compressible Blast Euler FSI & Full 3D Yee Maxwell/Induction/Railgun/PIC -->
+      <div id="panel-blast-em3d" class="control-panel hidden">
+        <label class="field">
+          <span data-i18n="ui.s2_submode">Field / Multiphysics Solver</span>
+          <select id="inp-s2-mode">
+            <option value="blast_fsi">Compressible Blast (MUSCL-HLLC Euler + 2-Way FSI)</option>
+            <option value="maxwell_3d">Full 3D Yee Maxwell FDTD (Induction / Railgun / PIC)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.s2_preset">Scenario Preset</span>
+          <select id="inp-s2-preset">
+            <option value="urban_blast">Blast: Urban Building Facade &amp; 2-Way Panel Blowout</option>
+            <option value="mach_stem">Blast: Elevated Height-of-Burst Mach Stem Reflection</option>
+            <option value="sod_shock">Blast: 1D Sod Shock Tube Riemann Benchmark</option>
+            <option value="induction">EM 3D: AC Induction Coil Eddy-Current Steel Melting</option>
+            <option value="railgun">EM 3D: Twin-Rail Electromagnetic Railgun (J x B)</option>
+            <option value="pic_beam">EM 3D: Relativistic Boris PIC Electron Beam</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.s2_p1">TNT Charge (kg) / Drive Current (kA)</span>: <strong id="val-s2-p1">85</strong></span>
+          <input id="inp-s2-p1" type="range" min="10" max="600" step="5" value="85" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.s2_p2">Wall Strength (x) / Coil Freq (kHz) / B_z (mT)</span>: <strong id="val-s2-p2">45</strong></span>
+          <input id="inp-s2-p2" type="range" min="5" max="200" step="5" value="45" />
         </label>
       </div>
 

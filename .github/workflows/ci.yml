@@ -87,6 +87,7 @@ jobs:
             src/materials/material_registry.cpp \
             src/physics/architecture_3d_solver.cpp \
             src/physics/bending_crack_forecast.cpp \
+            src/physics/blast_euler_fsi_solver.cpp \
             src/physics/civil_asphalt_blast_solver.cpp \
             src/physics/cnc_contour_3d_solver.cpp \
             src/physics/progressive_fracture_solver.cpp \
@@ -97,6 +98,7 @@ jobs:
             src/physics/hpdc_solidification_solver.cpp \
             src/physics/implicit_fem_phase_field_3d.cpp \
             src/physics/manufacturing_fibers_solver.cpp \
+            src/physics/maxwell_3d_pic_induction_solver.cpp \
             src/physics/continuum_fem_fracture_solver.cpp \
             src/physics/multiphysics_continuum_extensions.cpp \
             src/physics/multiscale_cpfem_md_dft_solver.cpp \
@@ -181,7 +183,18 @@ jobs:
             const mpm3dN = mod.ccall("ms_mpm3d_init", "number", ["string", "number", "number"], ["armor_3d", 1600.0, 20.0]);
             const mpm3dGpa = mod.ccall("ms_mpm3d_step_us", "number", ["number"], [140.0]);
             const mpm3dDmg = mod.ccall("ms_mpm3d_damaged_count", "number", [], []);
-            console.log({ beta, pen, sfWood, rubStress, femTip, laserT, tetT, mpmEp, rcSf, rutHot, jwlGpa, blastKpa, millFc, millT, sbDeg, shieldDb, jaLoss, debyeCu, cutCount, cutFc, cutT, cutCopied, millCount, millCutFc, millAngle, millRadMm, millChipV, balCount, balVx, balGpa, balFlags, balCopied, glassCount, glassShat, archN, archDet, cncGrid, cncVol, cncT, crtPure, crtMag, fem3dN, fem3dD, fem3dCracked, objElems, mpm3dN, mpm3dGpa, mpm3dDmg });
+            const blastCells = mod.ccall("ms_blast_fsi_init", "number", ["string", "number", "number"], ["urban_blast", 85.0, 0.75]);
+            for (let k = 0; k < 28; k++) mod.ccall("ms_blast_fsi_step_ms", "number", ["number"], [0.5]);
+            const blastRefKpa = mod.ccall("ms_blast_fsi_max_reflected_kpa", "number", [], []);
+            const blastBreached = mod.ccall("ms_blast_fsi_breached_panels", "number", [], []);
+            const emCells = mod.ccall("ms_maxwell3d_init", "number", ["string", "number", "number", "number"], ["induction", 160.0, 35.0, 45.0]);
+            let indT = 0;
+            for (let k = 0; k < 35; k++) indT = mod.ccall("ms_maxwell3d_step", "number", ["number", "number"], [4, 0.25]);
+            const indMolten = mod.ccall("ms_maxwell3d_molten_voxels", "number", [], []);
+            mod.ccall("ms_maxwell3d_init", "number", ["string", "number", "number", "number"], ["railgun", 450.0, 35.0, 45.0]);
+            for (let k = 0; k < 20; k++) mod.ccall("ms_maxwell3d_step", "number", ["number", "number"], [4, 0.05]);
+            const railV = mod.ccall("ms_maxwell3d_armature_v", "number", [], []);
+            console.log({ beta, pen, sfWood, rubStress, femTip, laserT, tetT, mpmEp, rcSf, rutHot, jwlGpa, blastKpa, millFc, millT, sbDeg, shieldDb, jaLoss, debyeCu, cutCount, cutFc, cutT, cutCopied, millCount, millCutFc, millAngle, millRadMm, millChipV, balCount, balVx, balGpa, balFlags, balCopied, glassCount, glassShat, archN, archDet, cncGrid, cncVol, cncT, crtPure, crtMag, fem3dN, fem3dD, fem3dCracked, objElems, mpm3dN, mpm3dGpa, mpm3dDmg, blastCells, blastRefKpa, blastBreached, emCells, indT, indMolten, railV });
             if (!(beta > 0.295 && beta < 0.310)) throw new Error("Bad CRT beta: " + beta);
             if (!(pen > 500 && pen < 900)) throw new Error("Bad APFSDS pen: " + pen);
             if (!(sfWood > 2.0 && sfWood < 10.0)) throw new Error("Bad timber SF: " + sfWood);
@@ -212,7 +225,10 @@ jobs:
             if (!(fem3dN >= 100 && fem3dD > 0.55 && fem3dCracked >= 2)) throw new Error("Bad 3D Implicit Phase-Field FEM: " + fem3dN + " / " + fem3dD);
             if (!(objElems >= 40)) throw new Error("Bad STL/OBJ voxelizer elem count: " + objElems);
             if (!(mpm3dN >= 500 && mpm3dGpa > 5.0 && mpm3dDmg >= 15)) throw new Error("Bad 3D MLS-MPM armor perforation: " + mpm3dN + " / " + mpm3dGpa + " / " + mpm3dDmg);
-            console.log("WASM smoke verification PASSED (32/32 C++26 physics bridges active)");
+            if (!(blastCells >= 1000 && blastRefKpa > 120.0 && blastBreached >= 1)) throw new Error("Bad Blast Euler FSI: " + blastRefKpa + " / " + blastBreached);
+            if (!(emCells >= 1000 && indT >= 1790.0 && indMolten >= 1)) throw new Error("Bad 3D Maxwell Induction melting: " + indT + " / " + indMolten);
+            if (!(railV > 200.0)) throw new Error("Bad 3D Railgun Lorentz velocity: " + railV);
+            console.log("WASM smoke verification PASSED (35/35 C++26 physics bridges active)");
           })();
           JS
 

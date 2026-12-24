@@ -11,6 +11,7 @@
 #include "physics/architecture_3d_solver.h"
 #include "physics/ballistics_armor_solver.h"
 #include "physics/bending_crack_forecast.h"
+#include "physics/blast_euler_fsi_solver.h"
 #include "physics/civil_asphalt_blast_solver.h"
 #include "physics/cnc_contour_3d_solver.h"
 #include "physics/continuum_fem_fracture_solver.h"
@@ -20,6 +21,7 @@
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/manufacturing_fibers_solver.h"
+#include "physics/maxwell_3d_pic_induction_solver.h"
 #include "physics/mpm_3d_continuum_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
 #include "physics/mpm_ballistics_impact_solver.h"
@@ -126,6 +128,18 @@ using ::ms::computeSvd3x3;
 using ::ms::parseImplicitFemPreset3D;
 using ::ms::parseMpm3DPreset;
 using ::ms::solveCsrPcg;
+using ::ms::BlastEulerFsiSolver;
+using ::ms::BlastFsiConfig;
+using ::ms::BlastFsiPanel;
+using ::ms::BlastFsiPreset;
+using ::ms::BlastFsiSummary;
+using ::ms::Maxwell3DConfig;
+using ::ms::Maxwell3DPicInductionSolver;
+using ::ms::Maxwell3DPreset;
+using ::ms::Maxwell3DSummary;
+using ::ms::PicParticle3D;
+using ::ms::parseBlastFsiPreset;
+using ::ms::parseMaxwell3DPreset;
 using ::ms::CuttingToolMode;
 using ::ms::MlsMpmMetalCuttingSolver;
 using ::ms::parseArchPreset3D;

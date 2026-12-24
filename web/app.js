@@ -58,6 +58,7 @@
     mpm: 6,
     milling_em: 7,
     fem3d_mpm3d: 14,
+    blast_em3d: 16,
   };
 
   let pe3dDebounceTimer = 0;
@@ -102,6 +103,9 @@
     if (activeTab === "milling_em" && document.getElementById("inp-mill-mode").value === "cnc_5axis") sc = 13;
     if (activeTab === "fem3d_mpm3d") {
       sc = (document.getElementById("inp-s1-mode").value === "mpm_3d") ? 15 : 14;
+    }
+    if (activeTab === "blast_em3d") {
+      sc = (document.getElementById("inp-s2-mode").value === "maxwell_3d") ? 17 : 16;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
   }
@@ -251,10 +255,28 @@
           ]);
         }
       }
+      if (scope === "all" || scope === "blast_em3d") {
+        const s2Mode = document.getElementById("inp-s2-mode").value;
+        const s2Preset = document.getElementById("inp-s2-preset").value;
+        const p1 = parseFloat(document.getElementById("inp-s2-p1").value);
+        const p2 = parseFloat(document.getElementById("inp-s2-p2").value);
+        if (s2Mode === "blast_fsi") {
+          const bPreset = (s2Preset === "mach_stem" || s2Preset === "sod_shock") ? s2Preset : "urban_blast";
+          const wallScale = Math.max(0.25, p2 / 45.0);
+          pe3dMod.ccall("pe3d_set_blast_fsi_params", null, ["string", "number", "number"], [
+            bPreset, p1, wallScale,
+          ]);
+        } else {
+          const ePreset = (s2Preset === "railgun" || s2Preset === "pic_beam") ? s2Preset : "induction";
+          pe3dMod.ccall("pe3d_set_maxwell3d_params", null, ["string", "number", "number", "number"], [
+            ePreset, p1, Math.max(5.0, p2), Math.max(5.0, p2),
+          ]);
+        }
+      }
     };
 
     applyFast();
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavy();
@@ -2893,6 +2915,196 @@
     }
   }
 
+  // --- Tab 12: Compressible Blast Gas Dynamics (MUSCL-HLLC + 2-Way FSI) & Full 3D Yee Maxwell/Induction/Railgun/PIC ---
+  let wasmBlastKey = "";
+  let wasmBlastPtr = 0;
+  let wasmBlastCells = 0;
+  let wasmBlastNx = 72;
+  let wasmBlastNy = 44;
+  let wasmBlastStats = { timeMs: 0, peakKpa: 0, refKpa: 0, mach: 0, impulse: 0, breached: 0 };
+
+  let wasmEm3dKey = "";
+  let wasmEm3dPtr = 0;
+  let wasmEm3dCount = 0;
+  let wasmEm3dStats = { peakT: AMBIENT_K, maxE: 0, maxB: 0, skinMm: 0, molten: 0, lorentzKn: 0, armV: 0, picDefl: 0 };
+
+  function renderBlastAndMaxwell3d() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const s2Mode = document.getElementById("inp-s2-mode").value;
+    const s2Preset = document.getElementById("inp-s2-preset").value;
+    const p1 = parseFloat(document.getElementById("inp-s2-p1").value);
+    const p2 = parseFloat(document.getElementById("inp-s2-p2").value);
+
+    if (s2Mode === "blast_fsi") {
+      const bPreset = (s2Preset === "mach_stem" || s2Preset === "sod_shock") ? s2Preset : "urban_blast";
+      const wallScale = Math.max(0.25, p2 / 45.0);
+      const key = `${bPreset}_${p1.toFixed(0)}_${wallScale.toFixed(2)}`;
+      if (wasmMod && typeof wasmMod._malloc === "function" && wasmMod.HEAPF32) {
+        if (wasmBlastKey !== key) {
+          wasmBlastCells = wasmMod.ccall("ms_blast_fsi_init", "number", ["string", "number", "number"], [
+            bPreset, p1, wallScale,
+          ]);
+          wasmBlastNx = wasmMod.ccall("ms_blast_fsi_nx", "number", [], []) || 72;
+          wasmBlastNy = wasmMod.ccall("ms_blast_fsi_ny", "number", [], []) || 44;
+          if (wasmBlastPtr) wasmMod._free(wasmBlastPtr);
+          wasmBlastPtr = wasmBlastCells > 0 ? wasmMod._malloc(wasmBlastCells * 3 * 4) : 0;
+          wasmBlastKey = key;
+        }
+        if (wasmBlastCells > 0 && wasmBlastPtr) {
+          if (running) {
+            if (wasmMod.ccall("ms_blast_fsi_time_ms", "number", [], []) > 22.0) {
+              wasmMod.ccall("ms_blast_fsi_init", "number", ["string", "number", "number"], [bPreset, p1, wallScale]);
+            }
+            wasmBlastStats.peakKpa = wasmMod.ccall("ms_blast_fsi_step_ms", "number", ["number"], [0.35]);
+            wasmBlastStats.timeMs = wasmMod.ccall("ms_blast_fsi_time_ms", "number", [], []);
+            wasmBlastStats.refKpa = wasmMod.ccall("ms_blast_fsi_max_reflected_kpa", "number", [], []);
+            wasmBlastStats.mach = wasmMod.ccall("ms_blast_fsi_max_mach", "number", [], []);
+            wasmBlastStats.impulse = wasmMod.ccall("ms_blast_fsi_peak_impulse", "number", [], []);
+            wasmBlastStats.breached = wasmMod.ccall("ms_blast_fsi_breached_panels", "number", [], []);
+          }
+          const nCopied = wasmMod.ccall("ms_blast_fsi_copy_field", "number", ["number", "number"], [
+            wasmBlastPtr, wasmBlastCells,
+          ]);
+          const base = wasmBlastPtr >> 2;
+          const heap = wasmMod.HEAPF32;
+          const ox = 55, oy = 62, pw = 790, ph = 450;
+          const cw = pw / wasmBlastNx;
+          const ch = ph / wasmBlastNy;
+
+          for (let iy = 0; iy < wasmBlastNy; iy++) {
+            for (let ix = 0; ix < wasmBlastNx; ix++) {
+              const id = iy * wasmBlastNx + ix;
+              if (id >= nCopied) continue;
+              const overKpa = heap[base + id * 3 + 0];
+              const vOrDmg = heap[base + id * 3 + 1];
+              const solidFlag = Math.round(heap[base + id * 3 + 2]);
+              if (solidFlag === 2) {
+                ctx.fillStyle = "#3b4552";
+              } else if (solidFlag === 1) {
+                ctx.fillStyle = `rgb(${Math.round(92 + 155 * vOrDmg)}, ${Math.round(108 - 45 * vOrDmg)}, ${Math.round(122 - 60 * vOrDmg)})`;
+              } else {
+                const u = Math.min(1, Math.log1p(Math.max(0, overKpa) / 30.0) / 3.8);
+                if (u < 0.04) ctx.fillStyle = "#0d131d";
+                else if (u < 0.45) {
+                  const f = (u - 0.04) / 0.41;
+                  ctx.fillStyle = `rgb(${Math.round(25 + 65 * f)}, ${Math.round(80 + 160 * f)}, ${Math.round(190 + 65 * f)})`;
+                } else if (u < 0.80) {
+                  const f = (u - 0.45) / 0.35;
+                  ctx.fillStyle = `rgb(${Math.round(90 + 165 * f)}, ${Math.round(240 - 90 * f)}, ${Math.round(255 - 190 * f)})`;
+                } else {
+                  const f = (u - 0.80) / 0.20;
+                  ctx.fillStyle = `rgb(255, ${Math.round(150 + 98 * f)}, ${Math.round(65 + 145 * f)})`;
+                }
+              }
+              ctx.fillRect(ox + ix * cw, oy + ph - (iy + 1) * ch, cw + 0.7, ch + 0.7);
+            }
+          }
+          ctx.strokeStyle = "#58a6ff";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(ox, oy, pw, ph);
+          ctx.fillStyle = "#8b949e"; ctx.font = "12px monospace";
+          ctx.fillText(`2D MUSCL-HLLC Compressible Euler Blast + 2-Way FSI (${bPreset}, ${p1.toFixed(0)} kg TNT, t=${wasmBlastStats.timeMs.toFixed(2)} ms)`, ox, 44);
+
+          const stKind = wasmBlastStats.breached > 0 ? "danger" : (wasmBlastStats.refKpa > 80 ? "warn" : "safe");
+          const stTxt = wasmBlastStats.breached > 0
+            ? t("ui.status_fsi_breach", "TWO-WAY FSI PANEL BREACHED — SHOCK INSIDE")
+            : t("ui.status_blast_wave", "SUPERSONIC MUSCL-HLLC SHOCK WAVE PROPAGATING");
+          updateTelemetry([
+            ["Reflected P (kPa)", wasmBlastStats.refKpa.toFixed(0)],
+            ["Peak Mach M", wasmBlastStats.mach.toFixed(2)],
+            ["Wall Impulse", `${wasmBlastStats.impulse.toFixed(0)} kPa*ms`],
+            ["Breached Panels", `${wasmBlastStats.breached}`],
+          ], stKind, stTxt);
+          return;
+        }
+      }
+      ctx.fillStyle = "#8b949e"; ctx.font = "14px monospace";
+      ctx.fillText("Loading MUSCL-HLLC Compressible Blast FSI WASM kernel...", 60, 260);
+    } else {
+      const ePreset = (s2Preset === "railgun" || s2Preset === "pic_beam") ? s2Preset : "induction";
+      const key = `${ePreset}_${p1.toFixed(0)}_${p2.toFixed(0)}`;
+      if (wasmMod && typeof wasmMod._malloc === "function" && wasmMod.HEAPF32) {
+        if (wasmEm3dKey !== key) {
+          wasmMod.ccall("ms_maxwell3d_init", "number", ["string", "number", "number", "number"], [
+            ePreset, p1, Math.max(5.0, p2), Math.max(5.0, p2),
+          ]);
+          if (wasmEm3dPtr) wasmMod._free(wasmEm3dPtr);
+          wasmEm3dCount = 2048;
+          wasmEm3dPtr = wasmMod._malloc(wasmEm3dCount * 5 * 4);
+          wasmEm3dKey = key;
+        }
+        if (wasmEm3dPtr) {
+          if (running) {
+            wasmEm3dStats.peakT = wasmMod.ccall("ms_maxwell3d_step", "number", ["number", "number"], [4, 0.12]);
+            wasmEm3dStats.maxE = wasmMod.ccall("ms_maxwell3d_max_e", "number", [], []);
+            wasmEm3dStats.maxB = wasmMod.ccall("ms_maxwell3d_max_b", "number", [], []);
+            wasmEm3dStats.skinMm = wasmMod.ccall("ms_maxwell3d_skin_depth_mm", "number", [], []);
+            wasmEm3dStats.molten = wasmMod.ccall("ms_maxwell3d_molten_voxels", "number", [], []);
+            wasmEm3dStats.lorentzKn = wasmMod.ccall("ms_maxwell3d_lorentz_kn", "number", [], []);
+            wasmEm3dStats.armV = wasmMod.ccall("ms_maxwell3d_armature_v", "number", [], []);
+            wasmEm3dStats.picDefl = wasmMod.ccall("ms_maxwell3d_pic_deflect_mm", "number", [], []);
+          }
+          const nCopied = wasmMod.ccall("ms_maxwell3d_copy_state", "number", ["number", "number"], [
+            wasmEm3dPtr, wasmEm3dCount,
+          ]);
+          const base = wasmEm3dPtr >> 2;
+          const heap = wasmMod.HEAPF32;
+          // 3D oblique projection of copper coil/rails + metal billet/armature + 3D PIC electrons
+          for (let i = 0; i < nCopied; i++) {
+            const x = heap[base + i * 5 + 0];
+            const y = heap[base + i * 5 + 1];
+            const z = heap[base + i * 5 + 2];
+            const sc = heap[base + i * 5 + 3];
+            const kind = Math.round(heap[base + i * 5 + 4]);
+            const px = 145 + x * 3900 + (z - 0.064) * 1450;
+            const py = 460 - y * 3100 - (z - 0.064) * 900;
+            if (kind === 1) {
+              ctx.fillStyle = "rgba(217, 122, 56, 0.72)";
+            } else if (kind === 2) {
+              ctx.fillStyle = "#58f0ff";
+            } else {
+              const u = Math.min(1, Math.max(0, sc));
+              ctx.fillStyle = u >= 1.0
+                ? "#fff9d6"
+                : `rgb(${Math.round(90 + 165 * u)}, ${Math.round(110 + 95 * u * (1 - 0.5 * u))}, ${Math.round(135 - 105 * u)})`;
+            }
+            ctx.beginPath(); ctx.arc(px, py, kind === 2 ? 5.0 : 4.2, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.fillStyle = "#8b949e"; ctx.font = "12px monospace";
+          ctx.fillText(`Full 3D Yee Maxwell FDTD + Mur ABC (${ePreset}, ${nCopied} active 3D voxels/PIC particles)`, 48, 42);
+
+          if (ePreset === "induction") {
+            const melting = wasmEm3dStats.molten > 0;
+            updateTelemetry([
+              ["Peak Billet T (K)", `${wasmEm3dStats.peakT.toFixed(0)} K`],
+              ["Molten Voxels", `${wasmEm3dStats.molten}`],
+              ["Skin Depth (mm)", `${wasmEm3dStats.skinMm.toFixed(2)} mm`],
+              ["3D Yee |E| (V/m)", wasmEm3dStats.maxE.toFixed(0)],
+            ], melting ? "danger" : "warn",
+            melting ? t("ui.status_em_melting", "3D EDDY-CURRENT INDUCTION MELTING ACTIVE") : t("ui.status_em3d_active", "3D YEE MAXWELL FDTD / LORENTZ / PIC ACTIVE"));
+          } else if (ePreset === "railgun") {
+            updateTelemetry([
+              ["Lorentz F (kN)", `${wasmEm3dStats.lorentzKn.toFixed(1)} kN`],
+              ["Armature v (m/s)", `${wasmEm3dStats.armV.toFixed(0)} m/s`],
+              ["Armature T (K)", `${wasmEm3dStats.peakT.toFixed(0)} K`],
+              ["3D Yee |B| (mT)", (wasmEm3dStats.maxB * 1e3).toFixed(2)],
+            ], "warn", t("ui.status_em3d_active", "3D YEE MAXWELL FDTD / LORENTZ / PIC ACTIVE"));
+          } else {
+            updateTelemetry([
+              ["PIC Deflect (mm)", `${wasmEm3dStats.picDefl.toFixed(2)} mm`],
+              ["Self |E| (V/m)", wasmEm3dStats.maxE.toFixed(1)],
+              ["Guide B_z (mT)", `${p2.toFixed(0)} mT`],
+              ["3D Yee |B| (mT)", (wasmEm3dStats.maxB * 1e3).toFixed(3)],
+            ], "safe", t("ui.status_em3d_active", "3D YEE MAXWELL FDTD / LORENTZ / PIC ACTIVE"));
+          }
+          return;
+        }
+      }
+      ctx.fillStyle = "#8b949e"; ctx.font = "14px monospace";
+      ctx.fillText("Loading Full 3D Yee Maxwell FDTD + PIC WASM kernel...", 60, 260);
+    }
+  }
+
   function updateTelemetry(pairs, statusKind, customText) {
     telemetryEl.innerHTML = pairs.map(([k, v]) =>
       `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`
@@ -2988,6 +3200,7 @@
       document.getElementById("panel-mpm").classList.toggle("hidden", activeTab !== "mpm");
       document.getElementById("panel-milling-em").classList.toggle("hidden", activeTab !== "milling_em");
       document.getElementById("panel-fem3d-mpm3d").classList.toggle("hidden", activeTab !== "fem3d_mpm3d");
+      document.getElementById("panel-blast-em3d").classList.toggle("hidden", activeTab !== "blast_em3d");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -3078,6 +3291,8 @@
     wasmBalReadyKey = "";
     wasmFem3dKey = "";
     wasmMpm3dKey = "";
+    wasmBlastKey = "";
+    wasmEm3dKey = "";
     showPe3DInspector("");
     resetMillingWorkpiece();
     resetThermalPlate();
@@ -3131,6 +3346,8 @@
   bindVal("inp-mill-p2", "val-mill-p2", 1, "milling_em");
   bindVal("inp-s1-load", "val-s1-load", 0, "fem3d_mpm3d");
   bindVal("inp-s1-aux", "val-s1-aux", 0, "fem3d_mpm3d");
+  bindVal("inp-s2-p1", "val-s2-p1", 0, "blast_em3d");
+  bindVal("inp-s2-p2", "val-s2-p2", 0, "blast_em3d");
 
   document.getElementById("inp-bend-mat").addEventListener("change", () => { pushSlidersToPe3D("bending", true); forceTelemetryRefresh = true; });
   document.getElementById("inp-bal-solver").addEventListener("change", () => { wasmBalReadyKey = ""; syncPe3DScene(); pushSlidersToPe3D("ballistics", true); forceTelemetryRefresh = true; });
@@ -3170,6 +3387,12 @@
     syncPe3DScene();
     pushSlidersToPe3D("fem3d_mpm3d", true);
     forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-s2-mode").addEventListener("change", () => {
+    wasmBlastKey = ""; wasmEm3dKey = ""; syncPe3DScene(); pushSlidersToPe3D("blast_em3d", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-s2-preset").addEventListener("change", () => {
+    wasmBlastKey = ""; wasmEm3dKey = ""; pushSlidersToPe3D("blast_em3d", true); forceTelemetryRefresh = true;
   });
 
   // --- Background High-Precision WASM Web Worker, CSV/JSON/VTK Export & 3,522-Material Literature Browser ---
@@ -3289,6 +3512,26 @@
           scalars.push(heap[base + i * 5 + 4]);
         }
       }
+    } else if (activeTab === "blast_em3d" && wasmMod) {
+      if (document.getElementById("inp-s2-mode").value === "blast_fsi" && wasmBlastPtr && wasmBlastCells > 0) {
+        const base = wasmBlastPtr >> 2;
+        const heap = wasmMod.HEAPF32;
+        for (let iy = 0; iy < wasmBlastNy; iy++) {
+          for (let ix = 0; ix < wasmBlastNx; ix++) {
+            const id = iy * wasmBlastNx + ix;
+            pts.push([ix * 0.2, iy * 0.2, 0.0]);
+            scalars.push(heap[base + id * 3 + 0]);
+          }
+        }
+      } else if (wasmEm3dPtr) {
+        const n = wasmMod.ccall("ms_maxwell3d_copy_state", "number", ["number", "number"], [wasmEm3dPtr, wasmEm3dCount]);
+        const base = wasmEm3dPtr >> 2;
+        const heap = wasmMod.HEAPF32;
+        for (let i = 0; i < n; i++) {
+          pts.push([heap[base + i * 5 + 0], heap[base + i * 5 + 1], heap[base + i * 5 + 2]]);
+          scalars.push(heap[base + i * 5 + 3]);
+        }
+      }
     } else {
       for (let i = 0; i < 25; i++) {
         pts.push([i * 0.05, 0.0, 0.0]);
@@ -3377,6 +3620,7 @@
     else if (activeTab === "multiphysics") renderMultiphysics();
     else if (activeTab === "mpm") renderMpmContinuum();
     else if (activeTab === "fem3d_mpm3d") renderFem3dAndMpm3d();
+    else if (activeTab === "blast_em3d") renderBlastAndMaxwell3d();
     else renderMillingEmMultiscale();
   }
 

@@ -50,6 +50,7 @@ jobs:
             src/materials/material_registry.cpp \
             src/physics/architecture_3d_solver.cpp \
             src/physics/bending_crack_forecast.cpp \
+            src/physics/blast_euler_fsi_solver.cpp \
             src/physics/civil_asphalt_blast_solver.cpp \
             src/physics/cnc_contour_3d_solver.cpp \
             src/physics/progressive_fracture_solver.cpp \
@@ -60,6 +61,7 @@ jobs:
             src/physics/hpdc_solidification_solver.cpp \
             src/physics/implicit_fem_phase_field_3d.cpp \
             src/physics/manufacturing_fibers_solver.cpp \
+            src/physics/maxwell_3d_pic_induction_solver.cpp \
             src/physics/continuum_fem_fracture_solver.cpp \
             src/physics/multiphysics_continuum_extensions.cpp \
             src/physics/multiscale_cpfem_md_dft_solver.cpp \

@@ -48,7 +48,7 @@ enum class ImplicitFemPreset3D : std::uint8_t {
   CustomStlObjMesh = 4,       // User-imported ASCII/Binary STL or Wavefront OBJ voxelized to Hex8
 };
 
-struct FemNode3D {
+struct ImplicitFemNode3D {
   double x0 = 0.0, y0 = 0.0, z0 = 0.0;
   double ux = 0.0, uy = 0.0, uz = 0.0;
   double phase_field_d = 0.0;  // Variational fracture phase-field d in [0=intact, 1=cracked]
@@ -119,7 +119,7 @@ class ImplicitFemPhaseField3DSolver {
 
   [[nodiscard]] const ImplicitFem3DConfig& config() const noexcept { return cfg_; }
   [[nodiscard]] const MaterialSpec& material() const noexcept { return mat_; }
-  [[nodiscard]] const std::vector<FemNode3D>& nodes() const noexcept { return nodes_; }
+  [[nodiscard]] const std::vector<ImplicitFemNode3D>& nodes() const noexcept { return nodes_; }
   [[nodiscard]] const std::vector<FemHex8Element>& elements() const noexcept { return elems_; }
   [[nodiscard]] double hx() const noexcept { return hx_; }
   [[nodiscard]] double hy() const noexcept { return hy_; }
@@ -155,7 +155,7 @@ class ImplicitFemPhaseField3DSolver {
   std::array<double, 8> dndy_c_{};
   std::array<double, 8> dndz_c_{};
 
-  std::vector<FemNode3D> nodes_;
+  std::vector<ImplicitFemNode3D> nodes_;
   std::vector<FemHex8Element> elems_;
   std::vector<int> loaded_nodes_;
   ImplicitFem3DSummary last_summary_{};

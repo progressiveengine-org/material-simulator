@@ -17,6 +17,7 @@
 #include "materials/material_spec.h"
 #include "physics/architecture_3d_solver.h"
 #include "physics/ballistics_armor_solver.h"
+#include "physics/blast_euler_fsi_solver.h"
 #include "physics/civil_asphalt_blast_solver.h"
 #include "physics/cnc_contour_3d_solver.h"
 #include "physics/continuum_fem_fracture_solver.h"
@@ -24,6 +25,7 @@
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
+#include "physics/maxwell_3d_pic_induction_solver.h"
 #include "physics/mpm_3d_continuum_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
 #include "physics/mpm_ballistics_impact_solver.h"
@@ -52,7 +54,7 @@ struct Pe3DViewportApp {
   bool ready = false;
   int width = 900;
   int height = 560;
-  int active_scene = 0;  // 0..13 + 14=implicit_fem3d, 15=mpm_3d_continuum
+  int active_scene = 0;  // 0..15 + 16=blast_euler_fsi, 17=maxwell_3d_pic_induction
   double anim_time = 0.0;
   OrbitCamState orbit{};
   std::string gpu_renderer = "WebGL2";
@@ -158,6 +160,21 @@ struct Pe3DViewportApp {
   double mpm3d_obliq_deg = 20.0;
   std::unique_ptr<ms::MlsMpm3DContinuumSolver> mpm3d_sim;
   ms::Mpm3DContinuumPeScene mpm3d_pe{};
+
+  // 16. Compressible Blast Gas Dynamics (MUSCL-HLLC Euler + JWL) + Two-Way FSI
+  std::string blast_preset = "urban_blast";
+  double blast_tnt_kg = 45.0;
+  double blast_wall_str = 1.0;
+  std::unique_ptr<ms::BlastEulerFsiSolver> blast_sim;
+  ms::BlastEulerFsiPeScene blast_pe{};
+
+  // 17. Full 3D Yee Maxwell FDTD + Induction Melting / Railgun / 3D Boris PIC
+  std::string maxwell_preset = "induction";
+  double maxwell_current_ka = 120.0;
+  double maxwell_freq_khz = 35.0;
+  double maxwell_bz_mt = 45.0;
+  std::unique_ptr<ms::Maxwell3DPicInductionSolver> maxwell_sim;
+  ms::Maxwell3DPeScene maxwell_pe{};
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -354,6 +371,25 @@ struct Pe3DViewportApp {
     mpm3d_pe = ms::buildMpm3DContinuumPEScene(*mpm3d_sim);
   }
 
+  void rebuildBlastFsi() {
+    ms::BlastFsiConfig cfg;
+    cfg.preset = ms::parseBlastFsiPreset(blast_preset);
+    cfg.charge_mass_tnt_kg = std::clamp(blast_tnt_kg, 0.5, 2000.0);
+    cfg.wall_strength_scale = std::clamp(blast_wall_str, 0.2, 5.0);
+    blast_sim = std::make_unique<ms::BlastEulerFsiSolver>(cfg);
+    blast_pe = ms::buildBlastEulerFsiPEScene(*blast_sim);
+  }
+
+  void rebuildMaxwell3D() {
+    ms::Maxwell3DConfig cfg;
+    cfg.preset = ms::parseMaxwell3DPreset(maxwell_preset);
+    cfg.drive_current_ka = std::clamp(maxwell_current_ka, 1.0, 2000.0);
+    cfg.frequency_khz = std::clamp(maxwell_freq_khz, 1.0, 400.0);
+    cfg.guide_bz_mt = std::clamp(maxwell_bz_mt, 0.0, 250.0);
+    maxwell_sim = std::make_unique<ms::Maxwell3DPicInductionSolver>(cfg);
+    maxwell_pe = ms::buildMaxwell3DPEScene(*maxwell_sim);
+  }
+
   void rebuildAllScenes() {
     rebuildMasonry();
     rebuildBallistics();
@@ -376,6 +412,8 @@ struct Pe3DViewportApp {
     rebuildCnc3D();
     rebuildFem3D();
     rebuildMpm3D();
+    rebuildBlastFsi();
+    rebuildMaxwell3D();
   }
 
   void rebuildMpmTaylor() {
@@ -602,7 +640,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 15:  // True 3D Multi-Material Continuum MLS-MPM
-      default:
         if (mpm3d_sim && mpm3d_pe.scene) {
           if (!paused) {
             if (mpm3d_sim->timeS() > 1.85e-4) rebuildMpm3D();
@@ -615,6 +652,36 @@ struct Pe3DViewportApp {
           ty = 0.5 * mpm3d_sim->domainY();
           tz = 0.5 * mpm3d_sim->domainZ();
           dist = 0.50;
+        }
+        break;
+      case 16:  // Compressible Blast Gas Dynamics (MUSCL-HLLC Euler + JWL) + Two-Way FSI
+        if (blast_sim && blast_pe.scene) {
+          if (!paused) {
+            if (blast_sim->timeS() > 0.022) rebuildBlastFsi();
+            blast_sim->step(0.00035);
+            ms::syncBlastEulerFsiPEScene(blast_pe, *blast_sim);
+          }
+          sc = blast_pe.scene.get();
+          cam = blast_pe.camera.get();
+          tx = 0.5 * blast_sim->config().domain_lx_m;
+          ty = 0.5 * blast_sim->config().domain_ly_m;
+          tz = 0.4;
+          dist = 15.0;
+        }
+        break;
+      case 17:  // Full 3D Yee Maxwell FDTD + Induction Melting / Railgun / 3D PIC
+      default:
+        if (maxwell_sim && maxwell_pe.scene) {
+          if (!paused) {
+            maxwell_sim->step(4, 0.08);
+            ms::syncMaxwell3DPEScene(maxwell_pe, *maxwell_sim);
+          }
+          sc = maxwell_pe.scene.get();
+          cam = maxwell_pe.camera.get();
+          tx = 0.5 * static_cast<double>(maxwell_sim->nx()) * maxwell_sim->dx();
+          ty = 0.5 * static_cast<double>(maxwell_sim->ny()) * maxwell_sim->dx();
+          tz = 0.5 * static_cast<double>(maxwell_sim->nz()) * maxwell_sim->dx();
+          dist = 0.28;
         }
         break;
     }
@@ -775,6 +842,14 @@ struct Pe3DViewportApp {
       rebuildMpm3D();
       last_inspect_info = "True 3D MLS-MPM Impact / Shatter / Crush restarted (3D SVD + Mie-Gruneisen)";
       return 1;
+    } else if (active_scene == 16 && blast_sim) {
+      rebuildBlastFsi();
+      last_inspect_info = "Compressible MUSCL-HLLC Euler Blast + 2-Way FSI detonation re-triggered";
+      return 1;
+    } else if (active_scene == 17 && maxwell_sim) {
+      rebuildMaxwell3D();
+      last_inspect_info = "3D Yee Maxwell FDTD + Induction / Railgun / PIC restarted";
+      return 1;
     } else if (active_scene == 13 && cnc3d_sim) {
       cnc3d_sim->reset();
       last_inspect_info = "5-Axis CNC / Laser carving toolpath restarted";
@@ -827,7 +902,26 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  g_app.active_scene = std::clamp(scene_index, 0, 15);
+  g_app.active_scene = std::clamp(scene_index, 0, 17);
+}
+
+PE3D_EXPORT void pe3d_set_blast_fsi_params(const char* preset_id, double tnt_kg, double wall_strength) {
+  if (preset_id != nullptr) g_app.blast_preset = preset_id;
+  g_app.blast_tnt_kg = std::clamp(tnt_kg, 0.5, 2000.0);
+  g_app.blast_wall_str = std::clamp(wall_strength, 0.2, 5.0);
+  if (g_app.ready) g_app.rebuildBlastFsi();
+}
+
+PE3D_EXPORT void pe3d_set_maxwell3d_params(
+    const char* preset_id,
+    double current_ka,
+    double freq_khz,
+    double guide_bz_mt) {
+  if (preset_id != nullptr) g_app.maxwell_preset = preset_id;
+  g_app.maxwell_current_ka = std::clamp(current_ka, 1.0, 2000.0);
+  g_app.maxwell_freq_khz = std::clamp(freq_khz, 1.0, 400.0);
+  g_app.maxwell_bz_mt = std::clamp(guide_bz_mt, 0.0, 250.0);
+  if (g_app.ready) g_app.rebuildMaxwell3D();
 }
 
 PE3D_EXPORT void pe3d_set_fem3d_params(

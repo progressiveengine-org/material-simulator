@@ -1893,6 +1893,221 @@ void syncMpm3DContinuumPEScene(Mpm3DContinuumPeScene& pe_scene, const MlsMpm3DCo
   }
 }
 
+BlastEulerFsiPeScene buildBlastEulerFsiPEScene(const BlastEulerFsiSolver& sim) {
+  BlastEulerFsiPeScene out{};
+  const auto& cfg = sim.config();
+  const double cx = 0.5 * cfg.domain_lx_m;
+  const double cy = 0.5 * cfg.domain_ly_m;
+
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_blast_fsi_scene";
+  out.scene->background = fs::Color(0x090d14);
+
+  out.scene->add(fs::hemisphereLight(fs::Color(0xe6f0ff), fs::Color(0x28323e), 0.90));
+  auto sun = fs::directionalLight(fs::Color(0xffffff), 1.10);
+  sun->position.set(cx, cfg.domain_ly_m * 1.4, 10.0);
+  out.scene->add(sun);
+
+  addEngineeringFloorGrid(*out.scene, cx, -0.02, 0.0, std::max(5.0, 0.65 * cfg.domain_lx_m), 14);
+
+  auto field_geo = fs::make<fs::BufferGeometry>();
+  auto field_mat = fs::basic({.vertexColors = true, .side = fs::Side::Double, .name = "blast_overpressure_surface"});
+  out.field_mesh = fs::make<fs::Mesh>(field_geo, field_mat);
+  out.field_mesh->name = "blast_overpressure_surface";
+  out.scene->add(out.field_mesh);
+
+  out.panel_group = fs::make<fs::Group>();
+  out.panel_group->name = "blast_fsi_panels";
+  for (const auto& pan : sim.panels()) {
+    const double pw = std::max(0.25, static_cast<double>(pan.ix1 - pan.ix0) * sim.dx());
+    const double ph = std::max(0.30, static_cast<double>(pan.iy1 - pan.iy0) * sim.dy());
+    auto pgeo = fs::boxGeometry(pw, ph, 1.4);
+    auto pmat = fs::lambert({.color = fs::Color(0x526273u)});
+    auto mesh = fs::make<fs::Mesh>(pgeo, pmat);
+    mesh->name = "fsi_panel_" + std::to_string(pan.id);
+    out.panel_group->add(mesh);
+    out.panel_meshes.push_back(std::move(mesh));
+  }
+  out.scene->add(out.panel_group);
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.1, 100.0);
+  out.camera->position.set(cx, cy + 1.8, std::max(12.0, cfg.domain_lx_m * 1.05));
+  out.camera->lookAt(cx, cy, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncBlastEulerFsiPEScene(out, sim);
+  return out;
+}
+
+void syncBlastEulerFsiPEScene(BlastEulerFsiPeScene& pe_scene, const BlastEulerFsiSolver& sim) {
+  if (!pe_scene.field_mesh || !pe_scene.field_mesh->geometry) return;
+  const int nx = sim.nx();
+  const int ny = sim.ny();
+  const double dx = sim.dx();
+  const double dy = sim.dy();
+
+  std::vector<float> pos;
+  std::vector<float> col;
+  pos.reserve(static_cast<std::size_t>(nx * ny) * 18);
+  col.reserve(static_cast<std::size_t>(nx * ny) * 18);
+
+  for (int iy = 0; iy < ny; ++iy) {
+    const double y0 = static_cast<double>(iy) * dy;
+    const double y1 = y0 + dy;
+    for (int ix = 0; ix < nx; ++ix) {
+      const double x0 = static_cast<double>(ix) * dx;
+      const double x1 = x0 + dx;
+      const bool is_solid = sim.isSolidCell(ix, iy);
+      double z_off = 0.0;
+      fs::Color c(0x111923u);
+      if (is_solid) {
+        c = fs::Color(0x3a4552u);
+        z_off = 0.25;
+      } else {
+        const double over_kpa = std::max(0.0, (sim.cellPressurePa(ix, iy) - 101325.0) * 1e-3);
+        const double u = std::clamp(std::log1p(over_kpa / 35.0) / 3.8, 0.0, 1.0);
+        z_off = u * 1.35;  // Relief height shows crisp 3D shock wave & Mach Stem ridge!
+        if (u < 0.05) {
+          c = fs::Color(0x0f1621u);
+        } else if (u < 0.45) {
+          c = fs::Color(0x1f6febu).lerp(fs::Color(0x58f0ffu), (u - 0.05) / 0.40);
+        } else if (u < 0.80) {
+          c = fs::Color(0x58f0ffu).lerp(fs::Color(0xff9f43u), (u - 0.45) / 0.35);
+        } else {
+          c = fs::Color(0xff7b72u).lerp(fs::Color(0xfff5c0u), (u - 0.80) / 0.20);
+        }
+      }
+      const float verts[6][3] = {
+          {static_cast<float>(x0), static_cast<float>(y0), static_cast<float>(z_off)},
+          {static_cast<float>(x1), static_cast<float>(y0), static_cast<float>(z_off)},
+          {static_cast<float>(x1), static_cast<float>(y1), static_cast<float>(z_off)},
+          {static_cast<float>(x0), static_cast<float>(y0), static_cast<float>(z_off)},
+          {static_cast<float>(x1), static_cast<float>(y1), static_cast<float>(z_off)},
+          {static_cast<float>(x0), static_cast<float>(y1), static_cast<float>(z_off)},
+      };
+      for (int k = 0; k < 6; ++k) {
+        pos.push_back(verts[k][0]);
+        pos.push_back(verts[k][1]);
+        pos.push_back(verts[k][2]);
+        col.push_back(static_cast<float>(c.r));
+        col.push_back(static_cast<float>(c.g));
+        col.push_back(static_cast<float>(c.b));
+      }
+    }
+  }
+
+  auto pos_attr = fs::attr(std::move(pos), 3);
+  pos_attr->setDynamic();
+  auto col_attr = fs::attr(std::move(col), 3);
+  col_attr->setDynamic();
+  pe_scene.field_mesh->geometry->setAttribute("position", std::move(pos_attr));
+  pe_scene.field_mesh->geometry->setAttribute("color", std::move(col_attr));
+
+  const auto& panels = sim.panels();
+  const std::size_t np = std::min(panels.size(), pe_scene.panel_meshes.size());
+  for (std::size_t i = 0; i < np; ++i) {
+    const auto& pan = panels[i];
+    auto& mesh = pe_scene.panel_meshes[i];
+    const double px = 0.5 * static_cast<double>(pan.ix0 + pan.ix1) * dx + pan.displacement_m * 12.0;
+    const double py = 0.5 * static_cast<double>(pan.iy0 + pan.iy1) * dy;
+    mesh->position.set(px, py, 0.72);
+    mesh->rotation.z = pan.breached ? -0.45 : (-pan.damage * 0.14);
+    mesh->visible = !pan.breached;
+    if (mesh->material) {
+      mesh->material->color = fs::Color(0x526273u).lerp(fs::Color(0xf85149u), pan.damage);
+    }
+    mesh->userData["panel_id"] = static_cast<double>(pan.id);
+    mesh->userData["peak_kpa"] = pan.peak_pressure_pa * 1e-3;
+    mesh->userData["impulse_kpa_ms"] = pan.impulse_pa_s;
+    mesh->userData["damage_pct"] = pan.damage * 100.0;
+  }
+
+  if (pe_scene.scene) {
+    pe_scene.scene->updateMatrixWorld(true);
+  }
+}
+
+Maxwell3DPeScene buildMaxwell3DPEScene(const Maxwell3DPicInductionSolver& sim) {
+  Maxwell3DPeScene out{};
+  const double lx = static_cast<double>(sim.nx()) * sim.dx();
+  const double ly = static_cast<double>(sim.ny()) * sim.dx();
+  const double lz = static_cast<double>(sim.nz()) * sim.dx();
+
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_maxwell3d_scene";
+  out.scene->background = fs::Color(0x090d14);
+  out.scene->add(fs::ambientLight(fs::Color(0xffffff), 1.0));
+
+  addEngineeringFloorGrid(*out.scene, 0.5 * lx, 0.005, 0.5 * lz, std::max(0.10, 0.75 * lx), 12);
+
+  auto pts_geo = fs::make<fs::BufferGeometry>();
+  auto pts_mat = fs::pointsMaterial({.vertexColors = true, .name = "maxwell3d_state_cloud"});
+  pts_mat->size = 8.0;
+  pts_mat->sizeAttenuation = false;
+  out.state_cloud = fs::make<fs::Points>(pts_geo, pts_mat);
+  out.state_cloud->name = "maxwell3d_state_cloud";
+  out.scene->add(out.state_cloud);
+
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.005, 10.0);
+  out.camera->position.set(0.5 * lx + 0.08, 0.5 * ly + 0.07, 0.5 * lz + 0.24);
+  out.camera->lookAt(0.5 * lx, 0.5 * ly, 0.5 * lz);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncMaxwell3DPEScene(out, sim);
+  return out;
+}
+
+void syncMaxwell3DPEScene(Maxwell3DPeScene& pe_scene, const Maxwell3DPicInductionSolver& sim) {
+  if (!pe_scene.state_cloud || !pe_scene.state_cloud->geometry) return;
+  const std::size_t max_items = 4096;
+  std::vector<float> buf(max_items * 5, 0.0f);
+  const std::size_t n = sim.packStateForRender(buf.data(), max_items);
+
+  std::vector<float> pos;
+  std::vector<float> col;
+  pos.reserve(n * 3);
+  col.reserve(n * 3);
+
+  for (std::size_t i = 0; i < n; ++i) {
+    const std::size_t o = i * 5;
+    pos.push_back(buf[o + 0]);
+    pos.push_back(buf[o + 1]);
+    pos.push_back(buf[o + 2]);
+
+    const double scalar = static_cast<double>(buf[o + 3]);
+    const int kind = static_cast<int>(std::round(buf[o + 4]));
+    fs::Color c(0x8b949eu);
+    if (kind == 0) {
+      // Conductive billet / railgun armature colored by thermal ramp up to molten white-yellow
+      const double tk = PhysicalInvariants::kDefaultAmbientK + scalar * (sim.config().billet_melt_k - PhysicalInvariants::kDefaultAmbientK);
+      c = thermalPaletteColor(tk, PhysicalInvariants::kDefaultAmbientK, sim.config().billet_melt_k);
+      if (scalar >= 1.0) c = fs::Color(0xfff9d6u);
+    } else if (kind == 1) {
+      // Copper induction coil turns / twin copper railgun rails
+      c = fs::Color(0xd97a38u);
+    } else {
+      // 3D relativistic PIC electron bunch (bright electric cyan)
+      c = fs::Color(0x58f0ffu);
+    }
+    col.push_back(static_cast<float>(c.r));
+    col.push_back(static_cast<float>(c.g));
+    col.push_back(static_cast<float>(c.b));
+  }
+
+  auto pos_attr = fs::attr(std::move(pos), 3);
+  pos_attr->setDynamic();
+  auto col_attr = fs::attr(std::move(col), 3);
+  col_attr->setDynamic();
+  pe_scene.state_cloud->geometry->setAttribute("position", std::move(pos_attr));
+  pe_scene.state_cloud->geometry->setAttribute("color", std::move(col_attr));
+
+  if (pe_scene.scene) {
+    pe_scene.scene->updateMatrixWorld(true);
+  }
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

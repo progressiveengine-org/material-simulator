@@ -14,6 +14,7 @@
 #include "physics/architecture_3d_solver.h"
 #include "physics/ballistics_armor_solver.h"
 #include "physics/bending_crack_forecast.h"
+#include "physics/blast_euler_fsi_solver.h"
 #include "physics/civil_asphalt_blast_solver.h"
 #include "physics/cnc_contour_3d_solver.h"
 #include "physics/continuum_fem_fracture_solver.h"
@@ -23,6 +24,7 @@
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/manufacturing_fibers_solver.h"
+#include "physics/maxwell_3d_pic_induction_solver.h"
 #include "physics/mpm_3d_continuum_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
 #include "physics/mpm_ballistics_impact_solver.h"
@@ -44,6 +46,10 @@ std::unique_ptr<ms::ImplicitFemPhaseField3DSolver> g_fem3d;
 ms::ImplicitFem3DSummary g_fem3d_sum{};
 std::unique_ptr<ms::MlsMpm3DContinuumSolver> g_mpm3d;
 ms::Mpm3DSummary g_mpm3d_sum{};
+std::unique_ptr<ms::BlastEulerFsiSolver> g_blast_fsi;
+ms::BlastFsiSummary g_blast_fsi_sum{};
+std::unique_ptr<ms::Maxwell3DPicInductionSolver> g_maxwell3d;
+ms::Maxwell3DSummary g_maxwell3d_sum{};
 }  // namespace
 
 #ifdef __EMSCRIPTEN__
@@ -712,6 +718,73 @@ MS_WASM_EXPORT int ms_mpm3d_spall_count() {
 MS_WASM_EXPORT int ms_mpm3d_copy_particles(float* out_buf, int max_particles) {
   if (!g_mpm3d || out_buf == nullptr || max_particles <= 0) return 0;
   return static_cast<int>(g_mpm3d->packParticlesForRender(out_buf, static_cast<std::size_t>(max_particles)));
+}
+
+MS_WASM_EXPORT int ms_blast_fsi_init(const char* preset_id, double tnt_kg, double wall_strength) {
+  ms::BlastFsiConfig cfg;
+  cfg.preset = (preset_id != nullptr)
+      ? ms::parseBlastFsiPreset(preset_id)
+      : ms::BlastFsiPreset::UrbanBuildingBlast;
+  cfg.charge_mass_tnt_kg = std::clamp(tnt_kg, 0.5, 2000.0);
+  cfg.wall_strength_scale = std::clamp(wall_strength, 0.2, 5.0);
+  g_blast_fsi = std::make_unique<ms::BlastEulerFsiSolver>(cfg);
+  g_blast_fsi_sum = g_blast_fsi->lastSummary();
+  return g_blast_fsi->nx() * g_blast_fsi->ny();
+}
+
+MS_WASM_EXPORT double ms_blast_fsi_step_ms(double dt_ms) {
+  if (!g_blast_fsi) return 0.0;
+  g_blast_fsi_sum = g_blast_fsi->step(std::max(0.02, dt_ms) * 1.0e-3);
+  return g_blast_fsi_sum.peak_overpressure_kpa;
+}
+
+MS_WASM_EXPORT double ms_blast_fsi_time_ms() { return g_blast_fsi ? g_blast_fsi_sum.time_ms : 0.0; }
+MS_WASM_EXPORT double ms_blast_fsi_max_reflected_kpa() { return g_blast_fsi ? g_blast_fsi_sum.max_reflected_kpa : 0.0; }
+MS_WASM_EXPORT double ms_blast_fsi_max_mach() { return g_blast_fsi ? g_blast_fsi_sum.max_mach_number : 0.0; }
+MS_WASM_EXPORT double ms_blast_fsi_peak_impulse() { return g_blast_fsi ? g_blast_fsi_sum.peak_impulse_kpa_ms : 0.0; }
+MS_WASM_EXPORT int ms_blast_fsi_breached_panels() { return g_blast_fsi ? static_cast<int>(g_blast_fsi_sum.breached_panels) : 0; }
+MS_WASM_EXPORT int ms_blast_fsi_nx() { return g_blast_fsi ? g_blast_fsi->nx() : 0; }
+MS_WASM_EXPORT int ms_blast_fsi_ny() { return g_blast_fsi ? g_blast_fsi->ny() : 0; }
+
+MS_WASM_EXPORT int ms_blast_fsi_copy_field(float* out_buf, int max_cells) {
+  if (!g_blast_fsi || out_buf == nullptr || max_cells <= 0) return 0;
+  return static_cast<int>(g_blast_fsi->packFieldForRender(out_buf, static_cast<std::size_t>(max_cells)));
+}
+
+MS_WASM_EXPORT int ms_maxwell3d_init(
+    const char* preset_id,
+    double current_ka,
+    double freq_khz,
+    double guide_bz_mt) {
+  ms::Maxwell3DConfig cfg;
+  cfg.preset = (preset_id != nullptr)
+      ? ms::parseMaxwell3DPreset(preset_id)
+      : ms::Maxwell3DPreset::InductionBilletHeating;
+  cfg.drive_current_ka = std::clamp(current_ka, 1.0, 2000.0);
+  cfg.frequency_khz = std::clamp(freq_khz, 1.0, 400.0);
+  cfg.guide_bz_mt = std::clamp(guide_bz_mt, 0.0, 250.0);
+  g_maxwell3d = std::make_unique<ms::Maxwell3DPicInductionSolver>(cfg);
+  g_maxwell3d_sum = g_maxwell3d->step(4, 0.02);
+  return g_maxwell3d->nx() * g_maxwell3d->ny() * g_maxwell3d->nz();
+}
+
+MS_WASM_EXPORT double ms_maxwell3d_step(int yee_steps, double macro_dt_s) {
+  if (!g_maxwell3d) return 0.0;
+  g_maxwell3d_sum = g_maxwell3d->step(yee_steps, macro_dt_s);
+  return g_maxwell3d_sum.peak_billet_temp_k;
+}
+
+MS_WASM_EXPORT double ms_maxwell3d_max_e() { return g_maxwell3d ? g_maxwell3d_sum.max_e_field_v_m : 0.0; }
+MS_WASM_EXPORT double ms_maxwell3d_max_b() { return g_maxwell3d ? g_maxwell3d_sum.max_b_field_t : 0.0; }
+MS_WASM_EXPORT double ms_maxwell3d_skin_depth_mm() { return g_maxwell3d ? g_maxwell3d_sum.skin_depth_mm : 0.0; }
+MS_WASM_EXPORT int ms_maxwell3d_molten_voxels() { return g_maxwell3d ? static_cast<int>(g_maxwell3d_sum.molten_voxels) : 0; }
+MS_WASM_EXPORT double ms_maxwell3d_lorentz_kn() { return g_maxwell3d ? g_maxwell3d_sum.lorentz_force_kn : 0.0; }
+MS_WASM_EXPORT double ms_maxwell3d_armature_v() { return g_maxwell3d ? g_maxwell3d_sum.armature_speed_m_s : 0.0; }
+MS_WASM_EXPORT double ms_maxwell3d_pic_deflect_mm() { return g_maxwell3d ? g_maxwell3d_sum.pic_beam_deflection_mm : 0.0; }
+
+MS_WASM_EXPORT int ms_maxwell3d_copy_state(float* out_buf, int max_items) {
+  if (!g_maxwell3d || out_buf == nullptr || max_items <= 0) return 0;
+  return static_cast<int>(g_maxwell3d->packStateForRender(out_buf, static_cast<std::size_t>(max_items)));
 }
 
 }  // extern "C"

@@ -17,6 +17,7 @@
   "showcase.mpm_continuum": "MLS-MPM Impact, Pavement & JWL Blast",
   "showcase.milling_em_multiscale": "Metal Milling, EM FDTD & Atomic/DFT",
   "showcase.fem3d_mpm3d": "3D Implicit FEM (STL/OBJ) & 3D MPM",
+  "showcase.blast_em3d": "Blast Euler FSI & 3D Maxwell/PIC",
   "showcase.quantum": "Multiscale Atomistic & Quantum Bridge",
   "ui.safety_factor": "Safety Factor",
   "ui.crack_risk": "Crack Initiation Risk",
@@ -113,5 +114,13 @@
   "ui.s1_phase_field": "Enable Variational 3D Phase-Field Fracture",
   "ui.s1_stl_upload": "Import Custom 3D CAD (.STL / .OBJ -> Hex8)",
   "ui.status_pf_crack": "3D PHASE-FIELD CRACK PROPAGATING (MIEHE AT2)",
-  "ui.status_mpm3d_active": "TRUE 3D MLS-MPM SHOCK & FRAGMENTATION ACTIVE"
+  "ui.status_mpm3d_active": "TRUE 3D MLS-MPM SHOCK & FRAGMENTATION ACTIVE",
+  "ui.s2_submode": "Field / Multiphysics Solver",
+  "ui.s2_preset": "Scenario Preset",
+  "ui.s2_p1": "TNT Charge (kg) / Drive Current (kA)",
+  "ui.s2_p2": "Wall Strength (x) / Coil Freq (kHz) / B_z (mT)",
+  "ui.status_fsi_breach": "TWO-WAY FSI PANEL BREACHED — SHOCK INSIDE",
+  "ui.status_blast_wave": "SUPERSONIC MUSCL-HLLC SHOCK WAVE PROPAGATING",
+  "ui.status_em_melting": "3D EDDY-CURRENT INDUCTION MELTING ACTIVE",
+  "ui.status_em3d_active": "3D YEE MAXWELL FDTD / LORENTZ / PIC ACTIVE"
 }

@@ -7,6 +7,7 @@
 
 #include "physics/architecture_3d_solver.h"
 #include "physics/ballistics_armor_solver.h"
+#include "physics/blast_euler_fsi_solver.h"
 #include "physics/civil_asphalt_blast_solver.h"
 #include "physics/cnc_contour_3d_solver.h"
 #include "physics/continuum_fem_fracture_solver.h"
@@ -15,6 +16,7 @@
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/manufacturing_fibers_solver.h"
+#include "physics/maxwell_3d_pic_induction_solver.h"
 #include "physics/mpm_3d_continuum_solver.h"
 #include "physics/mpm_and_3d_plasticity_solver.h"
 #include "physics/mpm_ballistics_impact_solver.h"
@@ -311,6 +313,29 @@ struct Mpm3DContinuumPeScene {
 
 [[nodiscard]] Mpm3DContinuumPeScene buildMpm3DContinuumPEScene(const MlsMpm3DContinuumSolver& sim);
 void syncMpm3DContinuumPEScene(Mpm3DContinuumPeScene& pe_scene, const MlsMpm3DContinuumSolver& sim);
+
+/// Live 3D Progressive Engine scene graph for Compressible Blast Gas Dynamics + Two-Way FSI
+/// (3D shockwave overpressure surface + solid/breaching building panels).
+struct BlastEulerFsiPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Mesh> field_mesh;
+  std::shared_ptr<fs::Group> panel_group;
+  std::vector<std::shared_ptr<fs::Mesh>> panel_meshes;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] BlastEulerFsiPeScene buildBlastEulerFsiPEScene(const BlastEulerFsiSolver& sim);
+void syncBlastEulerFsiPEScene(BlastEulerFsiPeScene& pe_scene, const BlastEulerFsiSolver& sim);
+
+/// Live 3D Progressive Engine scene graph for Full 3D Yee Maxwell FDTD + Induction Melting / Railgun / PIC.
+struct Maxwell3DPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Points> state_cloud;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] Maxwell3DPeScene buildMaxwell3DPEScene(const Maxwell3DPicInductionSolver& sim);
+void syncMaxwell3DPEScene(Maxwell3DPeScene& pe_scene, const Maxwell3DPicInductionSolver& sim);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

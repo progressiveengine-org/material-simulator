@@ -17,6 +17,7 @@
   "showcase.mpm_continuum": "MLS-MPM удар, асфальт и JWL-взрыв",
   "showcase.milling_em_multiscale": "Фрезеровка металла, FDTD и атомистика/DFT",
   "showcase.fem3d_mpm3d": "3D Неявный МКЭ (STL/OBJ) и 3D MPM",
+  "showcase.blast_em3d": "Газодинамика взрыва FSI и 3D Максвелл/PIC",
   "showcase.quantum": "Многомасштабный атомистический и квантовый мост",
   "ui.safety_factor": "Запас прочности",
   "ui.crack_risk": "Риск трещинообразования",
@@ -113,5 +114,13 @@
   "ui.s1_phase_field": "Вариационное фазовое поле трещины 3D (Miehe AT2)",
   "ui.s1_stl_upload": "Загрузить 3D-деталь (.STL / .OBJ -> Hex8)",
   "ui.status_pf_crack": "РАСПРОСТРАНЕНИЕ 3D-ТРЕЩИНЫ ФАЗОВОГО ПОЛЯ (MIEHE AT2)",
-  "ui.status_mpm3d_active": "ИСТИННЫЙ 3D MLS-MPM УДАР И ОСКОЛКИ АКТИВНЫ"
+  "ui.status_mpm3d_active": "ИСТИННЫЙ 3D MLS-MPM УДАР И ОСКОЛКИ АКТИВНЫ",
+  "ui.s2_submode": "Полевой / мультифизический солвер",
+  "ui.s2_preset": "Сценарий моделирования",
+  "ui.s2_p1": "Заряд ТНТ (кг) / Ток катушки-рельс (кА)",
+  "ui.s2_p2": "Прочность стены / Частота (кГц) / B_z (мТл)",
+  "ui.status_fsi_breach": "ПРОЛОМ СТЕНЫ (2-WAY FSI) — УДАРНАЯ ВОЛНА ВНУТРИ",
+  "ui.status_blast_wave": "СВЕРХЗВУКОВАЯ УДАРНАЯ ВОЛНА MUSCL-HLLC",
+  "ui.status_em_melting": "3D ИНДУКЦИОННОЕ ПЛАВЛЕНИЕ ВИХРЕВЫМИ ТОКАМИ",
+  "ui.status_em3d_active": "3D МАКСВЕЛЛ YEE FDTD / ЛОРЕНЦ / PIC АКТИВНЫ"
 }
