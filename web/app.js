@@ -5573,25 +5573,31 @@
     octx.strokeStyle = "#1e293b";
     octx.beginPath(); octx.moveTo(0, h * 0.5); octx.lineTo(w, h * 0.5); octx.stroke();
     let pts = [];
-    try { pts = JSON.parse(histJson || "[]"); } catch (_e) {}
+    try {
+      const parsed = JSON.parse(histJson || "[]");
+      pts = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.samples) ? parsed.samples : []);
+    } catch (_e) {}
     if (!pts.length) return;
     const maxS = Math.max(100, ...pts.map((p) => Math.max(p.sa || 0, p.sb || 0)));
-    const drawCurve = (key, color) => {
+    const maxT = Math.max(400, ...pts.map((p) => p.tk || 293));
+    const maxEp = Math.max(0.05, ...pts.map((p) => p.ep || 0));
+    const drawCurve = (fn, color, lw) => {
       octx.strokeStyle = color;
-      octx.lineWidth = 1.8;
+      octx.lineWidth = lw;
       octx.beginPath();
       pts.forEach((p, idx) => {
         const x = (idx / Math.max(1, pts.length - 1)) * (w - 8) + 4;
-        const y = h - 6 - Math.min(1, (p[key] || 0) / maxS) * (h - 14);
+        const y = h - 6 - Math.max(0, Math.min(1, fn(p))) * (h - 20);
         if (idx === 0) octx.moveTo(x, y); else octx.lineTo(x, y);
       });
       octx.stroke();
     };
-    drawCurve("sa", "#38bdf8");
-    drawCurve("sb", "#22c55e");
-    octx.fillStyle = "#94a3b8";
+    drawCurve((p) => (p.sa || 0) / maxS, "#38bdf8", 2.0);
+    drawCurve((p) => (p.ep || 0) / maxEp, "#22c55e", 1.5);
+    drawCurve((p) => ((p.tk || 293) - 280) / Math.max(120, maxT - 280), "#fb923c", 1.5);
+    octx.fillStyle = "#cbd5e1";
     octx.font = "10px monospace";
-    octx.fillText(`A(blue) vs B(green) | peak ${maxS.toFixed(0)} MPa (${pts.length} pts)`, 6, 12);
+    octx.fillText(`sigma(cyan) ${maxS.toFixed(0)}MPa | eps(grn) | T(org) | ${pts.length}pts`, 6, 12);
   }
 
   function renderTab21TankFormingMach() {
@@ -5755,10 +5761,10 @@
           }
           const d = lastParetoData || {};
           items = [
-            ["Evaluated / Pareto Front", `${d.evaluated ?? 0} designs | ${d.pareto_count ?? 0} Pareto optimal`],
+            ["Evaluated / Pareto Front", `${d.evaluated ?? 0} designs | ${d.pareto ?? d.pareto_count ?? 0} Pareto optimal`],
             ["Recommended Material", d.best_mat || "al_6061_t6"],
-            ["Optimal Mass / Saving", `${Number(d.best_mass ?? 0).toFixed(2)} kg (-${Number(d.saving_pct ?? 0).toFixed(1)}%)`],
-            ["Achieved SF / Cost", `SF ${Number(d.best_sf ?? 2).toFixed(2)} | $${Number(d.best_cost ?? 0).toFixed(0)} USD`],
+            ["Optimal Mass / Saving", `${Number(d.mass_kg ?? d.best_mass ?? 0).toFixed(2)} kg (-${Number(d.save_pct ?? d.saving_pct ?? 0).toFixed(1)}%)`],
+            ["Achieved SF / Cost", `SF ${Number(d.sf ?? d.best_sf ?? 2).toFixed(2)} | $${Number(d.cost ?? d.best_cost ?? 0).toFixed(0)} USD`],
           ];
           statusMsg = "GENERATIVE PARETO FRONT CONVERGED";
         } else {
