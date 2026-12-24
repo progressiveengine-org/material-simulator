@@ -2949,7 +2949,8 @@ AssemblyContactPeScene buildAssemblyContactPEScene(const AssemblyContactSolver& 
 
     fs::MaterialPtr mat;
     if (p.kind == "glass" || p.material_id.find("glass") != std::string::npos) {
-      mat = createRefractiveGlassWaterMaterial(false, 1.52, 0.55, 0.90, 1.0, "asm_glass_" + p.id);
+      const std::string gname = "asm_glass_" + p.id;
+      mat = createRefractiveGlassWaterMaterial(false, 1.52, 0.55, 0.90, 1.0, gname.c_str());
     } else {
       fs::MaterialParams mp{};
       mp.color = fs::Color(p.color_hex);
@@ -3115,7 +3116,8 @@ CohesiveFracture3DPeScene buildCohesiveFracture3DPEScene(const CohesiveFracture3
     auto fgeo = fs::boxGeometry(f.sx, f.sy, f.sz);
     fs::MaterialPtr mat;
     if (is_glass) {
-      mat = createRefractiveGlassWaterMaterial(false, 1.52, 0.62, 0.90, 1.0, "czm_glass_" + std::to_string(f.id));
+      const std::string gname = "czm_glass_" + std::to_string(f.id);
+      mat = createRefractiveGlassWaterMaterial(false, 1.52, 0.62, 0.90, 1.0, gname.c_str());
     } else {
       fs::MaterialParams mp{};
       mp.color = fs::Color(is_ceramic ? 0x3b495bu : (is_metal ? 0x6b7c8fu : 0x9ca3afu));
@@ -3184,12 +3186,12 @@ void syncCohesiveFracture3DPEScene(CohesiveFracture3DPeScene& pe_scene, const Co
       if (f.broken_face_count > 0) {
         // Freshly fractured shard shows distinct warm-amber/crimson exposed fracture highlight
         const double frac_u = std::clamp(static_cast<double>(f.broken_face_count) / 4.0, 0.25, 1.0);
-        m->material->color = intact_col.lerp(fs::Color(f.detached ? 0xf97316u : 0xef4444u), 0.55 * frac_u);
+        m->material->color = fs::Color(intact_col).lerp(fs::Color(f.detached ? 0xf97316u : 0xef4444u), 0.55 * frac_u);
         m->material->emissive = fs::Color(0xff5222u);
         m->material->emissiveIntensity = f.detached ? 0.18 : 0.42 * frac_u;
       } else if (f.damage_max > 0.08) {
         // Active cohesive process zone glowing ahead of crack tip
-        m->material->color = intact_col.lerp(fs::Color(0xfbbf24u), f.damage_max);
+        m->material->color = fs::Color(intact_col).lerp(fs::Color(0xfbbf24u), f.damage_max);
         m->material->emissive = fs::Color(0xf59e0bu);
         m->material->emissiveIntensity = 0.55 * f.damage_max;
       } else {
