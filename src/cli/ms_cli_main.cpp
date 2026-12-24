@@ -22,8 +22,10 @@
 
 #include "io/vtk_exporter.h"
 #include "materials/material_spec.h"
+#include "physics/assembly_contact_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/blast_3d_combustion_solver.h"
+#include "physics/cohesive_fracture_3d_solver.h"
 #include "physics/fluid_3d_phase_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/maxwell_3d_pic_induction_solver.h"
@@ -33,13 +35,14 @@
 namespace {
 
 struct CliOptions {
-  std::string solver = "fem3d";      // fem3d | mpm3d | water3d | blast3d | maxwell3d | atom3d | cpfem3d | builder
+  std::string solver = "fem3d";      // fem3d | mpm3d | water3d | blast3d | builder | assembly | cohesive3d
   std::string preset = "";
   std::string material = "steel_4340_drivetrain";
   std::string precision = "realtime"; // realtime | high | ultra
   int steps = 10;
   int threads = 0;
   double load_or_param = 24000.0;
+  std::string assembly_in = "";       // Optional *.msasm.json assembly file for --solver assembly
   std::string vtk_out = "";
   std::string csv_out = "";
   std::string checkpoint_out = "";
@@ -52,8 +55,9 @@ void printUsage() {
   std::printf(
       "Material Simulator High-Precision Native CLI (ms_cli)\n"
       "Usage: ms_cli [options]\n"
-      "  --solver <fem3d|mpm3d|water3d|blast3d|maxwell3d|atom3d|cpfem3d|builder>\n"
+      "  --solver <fem3d|mpm3d|water3d|blast3d|builder|assembly|cohesive3d>\n"
       "  --preset <preset_id>            Solver preset name\n"
+      "  --assembly <file.msasm.json>    Load exported multi-part 3D assembly for native FEM/MPM solve\n"
       "  --material <material_id>        Seed catalog material ID\n"
       "  --precision <realtime|high|ultra>  Mesh/particle resolution tier\n"
       "  --steps <N>                     Number of simulation steps\n"
@@ -189,6 +193,7 @@ int main(int argc, char** argv) {
     else if (arg == "--steps") opt.steps = std::max(1, std::atoi(nextVal().c_str()));
     else if (arg == "--threads") opt.threads = std::max(0, std::atoi(nextVal().c_str()));
     else if (arg == "--param") opt.load_or_param = std::atof(nextVal().c_str());
+    else if (arg == "--assembly") { opt.assembly_in = nextVal(); opt.solver = "assembly"; }
     else if (arg == "--vtk-out") opt.vtk_out = nextVal();
     else if (arg == "--csv-out") opt.csv_out = nextVal();
     else if (arg == "--checkpoint-out") opt.checkpoint_out = nextVal();
@@ -301,6 +306,50 @@ int main(int argc, char** argv) {
     csvData = ms::VtkExporter::exportBuilder3DCsv(builder);
     std::printf("[ms_cli] builder OK | elems=%d min_SF=%.2f failed=%d mass=%.1f kg\n",
                 res.element_count, res.min_safety_factor, res.failed_count, res.total_mass_kg);
+  } else if (opt.solver == "assembly") {
+    ms::AssemblyContactSolver asm_solver;
+    if (!opt.assembly_in.empty()) {
+      std::ifstream in(opt.assembly_in, std::ios::binary);
+      if (!in) {
+        std::fprintf(stderr, "[ms_cli] ERROR: failed to read assembly file '%s'\n", opt.assembly_in.c_str());
+        return 1;
+      }
+      std::ostringstream ss;
+      ss << in.rdbuf();
+      std::string err;
+      if (!asm_solver.importAssemblyJson(ss.str(), &err)) {
+        std::fprintf(stderr, "[ms_cli] ERROR: invalid assembly JSON: %s\n", err.c_str());
+        return 1;
+      }
+    } else if (!opt.preset.empty()) {
+      asm_solver.loadPreset(opt.preset);
+    }
+    const auto csum = asm_solver.evaluateContacts();
+    auto fem = asm_solver.compileAndSolveFem3D(precTier == 3 ? 16 : (precTier == 2 ? 14 : 11), true);
+    if (fem) {
+      vtkData = ms::VtkExporter::exportFem3D(*fem);
+      csvData = ms::VtkExporter::exportFem3DCsv(*fem);
+    } else {
+      vtkData = ms::VtkExporter::exportAssembly3D(asm_solver);
+    }
+    const auto fsum = asm_solver.lastSummary();
+    std::printf("[ms_cli] assembly OK | parts=%d joints=%d min_joint_SF=%.2f slipped=%d failed=%d fem_elems=%d max_vm=%.1f MPa\n",
+                csum.part_count, csum.joint_count, csum.min_joint_sf,
+                csum.slipped_joints, csum.failed_joints, fsum.fem_elements, fsum.fem_max_mises_mpa);
+  } else if (opt.solver == "cohesive3d") {
+    ms::CohesiveFracture3DConfig cfg;
+    cfg.preset = opt.preset.empty()
+        ? ms::CohesiveFracturePreset3D::NotchedConcreteBeam
+        : ms::parseCohesiveFracturePreset3D(opt.preset);
+    cfg.impact_energy_scale = std::clamp(opt.load_or_param / 20000.0, 0.3, 3.0);
+    ms::CohesiveFracture3DSolver solver(cfg);
+    ms::CohesiveFracture3DSummary res{};
+    for (int k = 0; k < opt.steps; ++k) res = solver.step(0.016);
+    finalTime += solver.timeS();
+    vtkData = ms::VtkExporter::exportCohesiveFracture3D(solver);
+    std::printf("[ms_cli] cohesive3d OK | frags=%d broken_ifaces=%d detached=%d clusters=%d crack_area=%.1f cm2\n",
+                res.fragment_count, res.broken_interfaces, res.detached_fragments,
+                res.connected_clusters, res.crack_area_cm2);
   } else {
     std::fprintf(stderr, "[ms_cli] Unknown solver '%s'\n", opt.solver.c_str());
     return 1;

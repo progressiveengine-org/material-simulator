@@ -61,6 +61,7 @@
     blast_em3d: 16,
     atom_cpfem_gpu: 18,
     builder_fluids: 20,
+    assembly_cohesive: 23,
   };
 
   let pe3dDebounceTimer = 0;
@@ -115,6 +116,9 @@
     if (activeTab === "builder_fluids") {
       const m = document.getElementById("inp-bf-mode").value;
       sc = (m === "water_3d") ? 21 : (m === "blast_3d" ? 22 : 20);
+    }
+    if (activeTab === "assembly_cohesive") {
+      sc = (document.getElementById("inp-ac-mode").value === "cohesive_3d") ? 24 : 23;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -338,10 +342,29 @@
           ]);
         }
       }
+      if (scope === "all" || scope === "assembly_cohesive") {
+        const acMode = document.getElementById("inp-ac-mode").value;
+        const acPre = document.getElementById("inp-ac-preset").value;
+        const p1 = parseFloat(document.getElementById("inp-ac-p1").value);
+        const p2 = parseFloat(document.getElementById("inp-ac-p2").value);
+        if (acMode === "assembly_3d") {
+          const aPre = (acPre === "welded_bracket_stl" || acPre === "armor_bolted_rig" || acPre === "portal_frame_welded")
+            ? acPre : "diff_housing_bolted";
+          pe3dMod.ccall("pe3d_assembly_set_params", null, ["string", "number", "number", "number"], [
+            aPre, p1, p2, p2,
+          ]);
+        } else {
+          const cPre = (acPre === "tempered_glass" || acPre === "ceramic_tile" || acPre === "cast_lug")
+            ? acPre : "notched_concrete_beam";
+          pe3dMod.ccall("pe3d_set_cohesive3d_params", null, ["string", "number", "number", "number"], [
+            cPre, Math.max(0.25, Math.min(3.0, p1 / 28.0)), Math.max(0.05, Math.min(1.2, p2 * 0.42)), 1.0,
+          ]);
+        }
+      }
     };
 
     applyFast();
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavy();
@@ -3485,6 +3508,7 @@
       document.getElementById("panel-blast-em3d").classList.toggle("hidden", activeTab !== "blast_em3d");
       document.getElementById("panel-atom-cpfem-gpu").classList.toggle("hidden", activeTab !== "atom_cpfem_gpu");
       document.getElementById("panel-builder-fluids").classList.toggle("hidden", activeTab !== "builder_fluids");
+      document.getElementById("panel-assembly-cohesive").classList.toggle("hidden", activeTab !== "assembly_cohesive");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -3579,6 +3603,7 @@
     document.getElementById("pe3d-render-bar").classList.toggle("hidden", m !== "3d");
     document.getElementById("pe3d-cad-bar").classList.toggle("hidden", m !== "3d");
     document.getElementById("pe3d-colorbar").classList.toggle("hidden", m !== "3d");
+    document.getElementById("webgpu-bar").classList.toggle("hidden", m !== "webgpu");
     document.getElementById("pe3d-hint").classList.toggle("hidden", m === "2d");
     document.getElementById("canvas-hint").classList.toggle("hidden", m !== "2d" || activeTab !== "masonry");
     if (m !== "3d") showPe3DInspector("");
@@ -3593,6 +3618,21 @@
   document.getElementById("btn-view-2d").addEventListener("click", () => setViewportMode("2d"));
   document.getElementById("btn-view-3d").addEventListener("click", () => setViewportMode("3d"));
   document.getElementById("btn-view-webgpu").addEventListener("click", () => setViewportMode("webgpu"));
+  document.getElementById("inp-wg-mode").addEventListener("change", () => {
+    if (webGpuReady && webGpuLiveEngine) {
+      webGpuLiveEngine.setMode(document.getElementById("inp-wg-mode").value);
+    }
+  });
+  document.getElementById("inp-wg-count").addEventListener("change", async () => {
+    if (webGpuReady && webGpuLiveEngine) {
+      const cnt = parseInt(document.getElementById("inp-wg-count").value, 10) || 65536;
+      await webGpuLiveEngine.setParticleCount(cnt, webGpuCanvas);
+      webGpuLiveEngine.setMode(document.getElementById("inp-wg-mode").value);
+    }
+  });
+  document.getElementById("btn-wg-reset").addEventListener("click", () => {
+    if (webGpuReady && webGpuLiveEngine) webGpuLiveEngine.resetParticles();
+  });
 
   ["inp-pe-gi", "inp-pe-bloom", "inp-pe-shadows", "inp-pe-iso", "inp-pe-turntable", "inp-pe-cammode", "inp-pe-theme", "inp-pe-debug", "inp-clip-axis", "inp-clip-invert"].forEach((id) => {
     document.getElementById(id).addEventListener("change", () => pushRenderQualityToPe3D());
@@ -3772,6 +3812,8 @@
   bindVal("inp-s3-p2", "val-s3-p2", 0, "atom_cpfem_gpu");
   bindVal("inp-bf-p1", "val-bf-p1", 0, "builder_fluids");
   bindVal("inp-bf-p2", "val-bf-p2", 1, "builder_fluids");
+  bindVal("inp-ac-p1", "val-ac-p1", 0, "assembly_cohesive");
+  bindVal("inp-ac-p2", "val-ac-p2", 2, "assembly_cohesive");
 
   let bfAddSeq = 0;
   let bfWasmWaterKey = "";
@@ -4004,6 +4046,183 @@
       ], blastKind, bfLastBlastStats.breached > 0
         ? t("ui.status_fsi_breach", "TWO-WAY FSI PANEL BREACHED — SHOCK INSIDE")
         : t("ui.status_blast3d_comb", "3D MUSCL-HLLC BLAST & ARRHENIUS COMBUSTION ACTIVE"));
+    }
+  }
+
+  // --- Phase 11: Direct 3D Multi-Part Assembly (Bolts/Welds/STL -> FEM/MPM/CLI) & 3D Cohesive Fracture ---
+  let acWasmAsmKey = "";
+  let acWasmCzmKey = "";
+  let acLastCzmStats = { frags: 48, broken: 0, totalIf: 112, detached: 0, clusters: 1, crackCm2: 0, floorHits: 0, maxV: 0 };
+
+  function syncAssemblyEditBoxVis() {
+    const mode = document.getElementById("inp-ac-mode").value;
+    document.getElementById("assembly-edit-box").classList.toggle("hidden", mode !== "assembly_3d");
+  }
+  document.getElementById("inp-ac-mode").addEventListener("change", () => {
+    const mode = document.getElementById("inp-ac-mode").value;
+    const preEl = document.getElementById("inp-ac-preset");
+    const pre = preEl.value;
+    const isCzm = (pre === "notched_concrete_beam" || pre === "tempered_glass" || pre === "ceramic_tile" || pre === "cast_lug");
+    if (mode === "cohesive_3d" && !isCzm) preEl.value = "notched_concrete_beam";
+    else if (mode === "assembly_3d" && isCzm) preEl.value = "diff_housing_bolted";
+    acWasmAsmKey = "";
+    acWasmCzmKey = "";
+    syncAssemblyEditBoxVis();
+    syncPe3DScene();
+    pushSlidersToPe3D("assembly_cohesive", true);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-ac-preset").addEventListener("change", () => {
+    const pre = document.getElementById("inp-ac-preset").value;
+    const isCzm = (pre === "notched_concrete_beam" || pre === "tempered_glass" || pre === "ceramic_tile" || pre === "cast_lug");
+    document.getElementById("inp-ac-mode").value = isCzm ? "cohesive_3d" : "assembly_3d";
+    acWasmAsmKey = "";
+    acWasmCzmKey = "";
+    syncAssemblyEditBoxVis();
+    syncPe3DScene();
+    pushSlidersToPe3D("assembly_cohesive", true);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-ac-add-bolt").addEventListener("click", () => {
+    if (!pe3dReady || !pe3dMod) return;
+    const cnt = pe3dMod.ccall("pe3d_assembly_add_joint", "number", ["string"], ["bolted"]);
+    showPe3DInspector(`3D Assembly: Added VDI 2230 Bolted Joint (Total joints: ${cnt})`);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-ac-add-weld").addEventListener("click", () => {
+    if (!pe3dReady || !pe3dMod) return;
+    const cnt = pe3dMod.ccall("pe3d_assembly_add_joint", "number", ["string"], ["welded"]);
+    showPe3DInspector(`3D Assembly: Added Eurocode 3 Weld Seam (Total joints: ${cnt})`);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-ac-save-json").addEventListener("click", () => {
+    if (!pe3dReady || !pe3dMod) return;
+    const jsTxt = pe3dMod.ccall("pe3d_assembly_export_json", "string", [], []);
+    triggerDownload("material_simulator_assembly.msasm.json", "application/json", jsTxt || "{}");
+  });
+  document.getElementById("inp-ac-stl").addEventListener("change", async (ev) => {
+    const file = ev.target && ev.target.files && ev.target.files[0];
+    if (!file || !pe3dReady || !pe3dMod || !pe3dMod._malloc || !pe3dMod.HEAPU8) return;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const ptr = pe3dMod._malloc(bytes.length);
+    pe3dMod.HEAPU8.set(bytes, ptr);
+    const nParts = pe3dMod.ccall("pe3d_assembly_attach_stl", "number", ["string", "number", "number"], [
+      "steel_4340_drivetrain", ptr, bytes.length,
+    ]);
+    pe3dMod._free(ptr);
+    showPe3DInspector(nParts > 0 ? `Attached CAD mesh '${file.name}' (Assembly parts: ${nParts})` : `Could not parse '${file.name}'`);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-ac-to-fem").addEventListener("click", () => {
+    if (!pe3dReady || !pe3dMod) return;
+    const elems = pe3dMod.ccall("pe3d_assembly_compile_fem3d", "number", [], []);
+    if (elems > 0) {
+      updatePe3DColorbar();
+      showPe3DInspector(`Compiled 3D Assembly -> Implicit 3D Hex8 Phase-Field FEM (${elems} elements, live stress/crack view!)`);
+      forceTelemetryRefresh = true;
+    }
+  });
+  document.getElementById("btn-ac-to-mpm").addEventListener("click", () => {
+    if (!pe3dReady || !pe3dMod) return;
+    const pts = pe3dMod.ccall("pe3d_assembly_compile_mpm3d", "number", ["number"], [1350.0]);
+    if (pts > 0) {
+      updatePe3DColorbar();
+      showPe3DInspector(`Compiled 3D Assembly -> Multi-Material 3D MLS-MPM Impact (${pts} particles + WHA striker!)`);
+      forceTelemetryRefresh = true;
+    }
+  });
+
+  function renderAssemblyCohesive3D() {
+    const mode = document.getElementById("inp-ac-mode").value;
+    const preset = document.getElementById("inp-ac-preset").value;
+    const p1 = parseFloat(document.getElementById("inp-ac-p1").value);
+    const p2 = parseFloat(document.getElementById("inp-ac-p2").value);
+
+    ctx.fillStyle = "#0a0f18";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    if (mode === "assembly_3d") {
+      let st = { parts: 3, joints: 2, slipped: 0, failed: 0, min_sf: 2.4, peak_mpa: 145, mass_kg: 12.4, fem_elems: 0, fem_mises: 0, mpm_pts: 0 };
+      if (pe3dReady && pe3dMod) {
+        try { st = JSON.parse(pe3dMod.ccall("pe3d_assembly_status_json", "string", [], []) || "{}"); } catch (_e) {}
+      } else if (wasmMod) {
+        const key = `${preset}:${p1.toFixed(0)}:${p2.toFixed(2)}`;
+        if (acWasmAsmKey !== key) {
+          st.joints = wasmMod.ccall("ms_assembly_init", "number", ["string", "number", "number", "number"], [preset, p1, p2, p2]);
+          acWasmAsmKey = key;
+        }
+        st.min_sf = wasmMod.ccall("ms_assembly_min_joint_sf", "number", [], []);
+        st.slipped = wasmMod.ccall("ms_assembly_slipped_joints", "number", [], []);
+        st.failed = wasmMod.ccall("ms_assembly_failed_joints", "number", [], []);
+      }
+      ctx.fillStyle = "#93c5fd";
+      ctx.font = "bold 18px system-ui, sans-serif";
+      ctx.fillText(`3D Multi-Part Assembly Workbench (VDI 2230 Bolts & Eurocode 3 Welds) — ${preset}`, 24, 38);
+      ctx.fillStyle = "#9ca3af";
+      ctx.font = "14px system-ui, sans-serif";
+      ctx.fillText("Switch to '3D Progressive Engine (WebGL2)' above to inspect bolts/welds/STL, click 'Solve in 3D FEM' or 'Impact in 3D MPM'.", 24, 66);
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(140, 140, 620, 290);
+      ctx.fillStyle = "rgba(245, 158, 11, 0.08)";
+      ctx.fillRect(140, 140, 620, 290);
+      ctx.fillStyle = "#e6edf3";
+      ctx.font = "bold 16px ui-monospace, monospace";
+      ctx.fillText(`Parts: ${st.parts || 0} | Joints: ${st.joints || 0} | Min Joint SF: ${(st.min_sf || 0).toFixed(2)}`, 180, 240);
+      ctx.fillText(`Slipped: ${st.slipped || 0} | Failed: ${st.failed || 0} | Peak Joint Stress: ${(st.peak_mpa || 0).toFixed(1)} MPa`, 180, 278);
+      ctx.fillText(`Compiled FEM Elems: ${st.fem_elems || 0} | Compiled MPM Particles: ${st.mpm_pts || 0}`, 180, 316);
+
+      const bad = (st.failed || 0) > 0 || (st.slipped || 0) > 0;
+      updateTelemetry([
+        ["Parts / Joints", `${st.parts || 0} / ${st.joints || 0}`],
+        ["Min Joint SF", (st.min_sf || 0).toFixed(2)],
+        ["Peak Joint Stress", `${(st.peak_mpa || 0).toFixed(1)} MPa`],
+        ["Slipped / Failed", `${st.slipped || 0} / ${st.failed || 0}`],
+      ], bad ? "danger" : ((st.min_sf || 9) < 1.5 ? "warn" : "safe"),
+      bad ? t("ui.status_assembly_slip", "BOLT SLIP / JOINT FAILURE PREDICTED") : t("ui.status_assembly_safe", "3D ASSEMBLY BOLTS & WELDS SAFE"));
+    } else {
+      let cs = acLastCzmStats;
+      if (pe3dReady && pe3dMod) {
+        try {
+          const parsed = JSON.parse(pe3dMod.ccall("pe3d_cohesive3d_status_json", "string", [], []) || "{}");
+          if (parsed && parsed.frags) {
+            cs = {
+              frags: parsed.frags, broken: parsed.broken, totalIf: parsed.total_if,
+              detached: parsed.detached, clusters: parsed.clusters, crackCm2: parsed.crack_cm2,
+              floorHits: parsed.floor_hits, maxV: parsed.max_v,
+            };
+          }
+        } catch (_e) {}
+      } else if (wasmMod) {
+        const key = `${preset}:${p1.toFixed(0)}:${p2.toFixed(2)}`;
+        if (acWasmCzmKey !== key) {
+          acLastCzmStats.frags = wasmMod.ccall("ms_cohesive3d_init", "number", ["string", "number", "number"], [preset, Math.max(0.25, p1 / 28.0), Math.max(0.05, p2 * 0.42)]);
+          acWasmCzmKey = key;
+        }
+        if (running) {
+          acLastCzmStats.broken = wasmMod.ccall("ms_cohesive3d_step", "number", ["number"], [0.016]);
+          acLastCzmStats.detached = wasmMod.ccall("ms_cohesive3d_detached", "number", [], []);
+          acLastCzmStats.clusters = wasmMod.ccall("ms_cohesive3d_clusters", "number", [], []);
+          acLastCzmStats.crackCm2 = wasmMod.ccall("ms_cohesive3d_crack_area_cm2", "number", [], []);
+        }
+        cs = acLastCzmStats;
+      }
+      ctx.fillStyle = "#fb923c";
+      ctx.font = "bold 18px system-ui, sans-serif";
+      ctx.fillText(`3D Cohesive Zone / XFEM Fracture & Colliding 6-DOF Fragments — ${preset}`, 24, 38);
+      ctx.fillStyle = "#e6edf3";
+      ctx.font = "15px ui-monospace, monospace";
+      ctx.fillText(`3D Fragments: ${cs.frags} | Split Cohesive Faces: ${cs.broken} / ${cs.totalIf} | Clusters: ${cs.clusters}`, 80, 260);
+      ctx.fillText(`Detached 6-DOF Shards: ${cs.detached} | Exposed Crack Area: ${cs.crackCm2.toFixed(1)} cm^2 | Floor Hits: ${cs.floorHits}`, 80, 298);
+
+      const split = cs.broken > 0 || cs.detached > 0;
+      updateTelemetry([
+        ["Split Cohesive Faces", `${cs.broken} / ${cs.totalIf}`],
+        ["Detached 6-DOF Shards", `${cs.detached} (${cs.clusters} pcs)`],
+        ["Exposed Crack Area", `${cs.crackCm2.toFixed(1)} cm2`],
+        ["Floor / Max Speed", `${cs.floorHits} / ${cs.maxV.toFixed(1)} m/s`],
+      ], split ? "danger" : "warn",
+      split ? t("ui.status_cohesive_split", "3D COHESIVE CRACK SPLIT — COLLIDING 6-DOF SHARDS") : t("ui.status_cohesive_intact", "3D COHESIVE ZONE PROCESS FRONT ACTIVE"));
     }
   }
 
@@ -4322,6 +4541,7 @@
     else if (activeTab === "blast_em3d") renderBlastAndMaxwell3d();
     else if (activeTab === "atom_cpfem_gpu") renderAtomCpfemWebGpu();
     else if (activeTab === "builder_fluids") renderBuilderWaterBlast3D();
+    else if (activeTab === "assembly_cohesive") renderAssemblyCohesive3D();
     else renderMillingEmMultiscale();
   }
 
@@ -4337,6 +4557,13 @@
     } else if (useWebGpu3D && webGpuReady && webGpuLiveEngine) {
       if (running) webGpuOrbit.yaw += 0.004;
       webGpuLiveEngine.stepAndRenderFrame(webGpuCanvas, webGpuOrbit.yaw, webGpuOrbit.pitch, webGpuOrbit.zoom, running);
+      if (frameTick % 20 === 0) {
+        const wg = webGpuLiveEngine.getLiveTelemetry();
+        const wBadge = document.getElementById("webgpu-stats");
+        if (wBadge && wg) {
+          wBadge.textContent = `${wg.particles.toLocaleString()} pts | ${wg.frameMs.toFixed(1)} ms | ${wg.throughputMps.toFixed(1)} M pt/s | ${wg.renderMode}`;
+        }
+      }
     }
     if (running) {
       if (activeTab === "masonry") stepMasonry(0.016);

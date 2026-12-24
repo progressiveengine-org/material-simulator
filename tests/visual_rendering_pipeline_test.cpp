@@ -84,6 +84,18 @@ int main() {
   auto builder_pe = ms::buildWorldBuilderPEScene(builder, builder.states().front().id);
   ms::attachUniversalCadClipPatch(*builder_pe.scene);
 
+  ms::AssemblyContactSolver assembly_s;
+  assembly_s.loadPreset("diff_housing_bolted");
+  auto assembly_pe = ms::buildAssemblyContactPEScene(assembly_s);
+  ms::attachUniversalCadClipPatch(*assembly_pe.scene);
+
+  ms::CohesiveFracture3DConfig czm_cfg;
+  czm_cfg.preset = ms::CohesiveFracturePreset3D::NotchedConcreteBeam;
+  ms::CohesiveFracture3DSolver czm_s(czm_cfg);
+  for (int k = 0; k < 15; ++k) (void)czm_s.step(0.016);
+  auto czm_pe = ms::buildCohesiveFracture3DPEScene(czm_s);
+  ms::attachUniversalCadClipPatch(*czm_pe.scene);
+
   // 3. Headless EGL/GLES3 full 4-pass HDR Bloom + PCF Shadow + Debug Shader render verification
   constexpr int kW = 512;
   constexpr int kH = 288;
@@ -131,6 +143,8 @@ int main() {
   runAndVerify(*water_pe.scene, *water_pe.camera, "Water3D_Refract_Iso_GI");
   runAndVerify(*blast3d_pe.scene, *blast3d_pe.camera, "Blast3D_Combust_Iso_GI");
   runAndVerify(*builder_pe.scene, *builder_pe.camera, "WorldBuilder_PE02_GI");
+  runAndVerify(*assembly_pe.scene, *assembly_pe.camera, "AssemblyContact_PE02_GI");
+  runAndVerify(*czm_pe.scene, *czm_pe.camera, "CohesiveFracture3D_PE02_GI");
 
   // 3D CAD Clipping Plane Slicer along X=0
   vis.clip_axis = 1;

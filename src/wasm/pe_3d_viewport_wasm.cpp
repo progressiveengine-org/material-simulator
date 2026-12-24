@@ -232,6 +232,24 @@ struct Pe3DViewportApp {
   std::unique_ptr<ms::Blast3DCombustionSolver> blast3d_sim;
   ms::Blast3DCombustionPeScene blast3d_pe{};
 
+  // 23. Direct 3D Multi-Part Assembly, Bolt/Weld Contacts & STL/OBJ Workbench
+  std::string assembly_preset = "diff_housing_bolted";
+  double assembly_load_kn = 28.0;
+  double assembly_bolt_scale = 1.0;
+  double assembly_weld_scale = 1.0;
+  std::unique_ptr<ms::AssemblyContactSolver> assembly_sim;
+  ms::AssemblyContactPeScene assembly_pe{};
+  std::string last_assembly_status_json = "{}";
+
+  // 24. Interactive 3D Cohesive Zone / XFEM Fracture & Colliding 6-DOF Rigid Fragments
+  std::string cohesive_preset = "notched_concrete_beam";
+  double cohesive_energy_scale = 1.0;
+  double cohesive_friction_mu = 0.42;
+  double cohesive_tough_scale = 1.0;
+  std::unique_ptr<ms::CohesiveFracture3DSolver> cohesive_sim;
+  ms::CohesiveFracture3DPeScene cohesive_pe{};
+  std::string last_cohesive_status_json = "{}";
+
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
       return {{"RHA 400mm", 0.40, 7850.0, 950.0e6, false, false, false, 0.0}};
@@ -515,6 +533,36 @@ struct Pe3DViewportApp {
     if (blast3d_pe.scene) ms::attachUniversalCadClipPatch(*blast3d_pe.scene);
   }
 
+  void rebuildAssemblyPeOnly() {
+    if (!assembly_sim) return;
+    assembly_pe = ms::buildAssemblyContactPEScene(*assembly_sim);
+    if (assembly_pe.scene) ms::attachUniversalCadClipPatch(*assembly_pe.scene);
+  }
+
+  void rebuildAssembly() {
+    assembly_sim = std::make_unique<ms::AssemblyContactSolver>();
+    assembly_sim->loadPreset(assembly_preset);
+    assembly_sim->setBoltPreloadScale(assembly_bolt_scale);
+    assembly_sim->setWeldThroatScale(assembly_weld_scale);
+    if (assembly_preset == "armor_bolted_rig") {
+      assembly_sim->setPrimaryLoad(assembly_load_kn * 1000.0, -4000.0, 0.0);
+    } else {
+      assembly_sim->setPrimaryLoad(0.0, -assembly_load_kn * 1000.0, 0.25 * assembly_load_kn * 1000.0);
+    }
+    rebuildAssemblyPeOnly();
+  }
+
+  void rebuildCohesive3D() {
+    ms::CohesiveFracture3DConfig cfg;
+    cfg.preset = ms::parseCohesiveFracturePreset3D(cohesive_preset);
+    cfg.impact_energy_scale = std::clamp(cohesive_energy_scale, 0.2, 3.0);
+    cfg.friction_mu = std::clamp(cohesive_friction_mu, 0.05, 1.2);
+    cfg.fracture_toughness_scale = std::clamp(cohesive_tough_scale, 0.25, 3.0);
+    cohesive_sim = std::make_unique<ms::CohesiveFracture3DSolver>(cfg);
+    cohesive_pe = ms::buildCohesiveFracture3DPEScene(*cohesive_sim);
+    if (cohesive_pe.scene) ms::attachUniversalCadClipPatch(*cohesive_pe.scene);
+  }
+
   void rebuildAllScenes() {
     if (!clip_gizmo) clip_gizmo = ms::createClipPlaneGizmo();
     rebuildMasonry();
@@ -545,6 +593,8 @@ struct Pe3DViewportApp {
     rebuildBuilder();
     rebuildWater3D();
     rebuildBlast3D();
+    rebuildAssembly();
+    rebuildCohesive3D();
   }
 
   void rebuildMpmTaylor() {
@@ -874,7 +924,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 22:  // Full 3D MUSCL-HLLC Compressible Blast + Arrhenius Combustion Fireball
-      default:
         if (blast3d_sim && blast3d_pe.scene) {
           if (!paused) {
             if (blast3d_sim->timeS() > 0.022) rebuildBlast3D();
@@ -887,6 +936,27 @@ struct Pe3DViewportApp {
           ty = 0.35 * blast3d_sim->config().domain_ly_m;
           tz = 0.5 * blast3d_sim->config().domain_lz_m;
           dist = 28.0;
+        }
+        break;
+      case 23:  // Direct 3D Multi-Part Assembly, Bolt/Weld Contacts & STL/OBJ Workbench
+        if (assembly_sim && assembly_pe.scene) {
+          ms::syncAssemblyContactPEScene(assembly_pe, *assembly_sim);
+          sc = assembly_pe.scene.get();
+          cam = assembly_pe.camera.get();
+          tx = 0.14; ty = 0.13; tz = 0.10; dist = 0.62;
+        }
+        break;
+      case 24:  // 3D Cohesive Zone / XFEM Fracture & Colliding 6-DOF Rigid Fragments
+      default:
+        if (cohesive_sim && cohesive_pe.scene) {
+          if (!paused) {
+            if (cohesive_sim->timeS() > 2.2) rebuildCohesive3D();
+            (void)cohesive_sim->step(0.016);
+            ms::syncCohesiveFracture3DPEScene(cohesive_pe, *cohesive_sim);
+          }
+          sc = cohesive_pe.scene.get();
+          cam = cohesive_pe.camera.get();
+          tx = 0.0; ty = 0.24; tz = 0.0; dist = 1.05;
         }
         break;
     }
@@ -1173,6 +1243,49 @@ struct Pe3DViewportApp {
           s.peak_overpressure_kpa, s.peak_temp_k, s.combustion_energy_mj, s.breached_panels, s.total_panels);
       last_inspect_info = buf;
       return 1;
+    } else if (active_scene == 23 && assembly_sim && assembly_pe.scene && assembly_pe.camera) {
+      fs::Raycaster rc;
+      rc.setFromCamera(fs::Vector2(ndc_x, ndc_y), *assembly_pe.camera);
+      auto hits = rc.intersectObject(*assembly_pe.scene, true);
+      char buf[240];
+      for (const auto& hit : hits) {
+        if (!hit.object) continue;
+        const auto& ud = hit.object->userData;
+        if (ud.count("joint_sf")) {
+          std::snprintf(buf, sizeof(buf),
+              "Joint %s | SF: %.2f | Equiv Stress: %.1f MPa | Slipped: %s | Failed: %s",
+              hit.object->name.c_str(), ud.at("joint_sf"), ud.at("joint_stress_mpa"),
+              ud.at("joint_slipped") > 0.5 ? "YES" : "NO", ud.at("joint_failed") > 0.5 ? "YES" : "NO");
+          last_inspect_info = buf;
+          return 1;
+        }
+        if (ud.count("part_id")) {
+          std::snprintf(buf, sizeof(buf),
+              "Assembly Part %s | Mass: %.2f kg | Est Stress: %.1f MPa | SF: %.2f",
+              hit.object->name.c_str(), ud.at("mass_kg"), ud.at("stress_mpa"), ud.at("safety_factor"));
+          last_inspect_info = buf;
+          return 1;
+        }
+      }
+      return 0;
+    } else if (active_scene == 24 && cohesive_sim && cohesive_pe.scene && cohesive_pe.camera) {
+      fs::Raycaster rc;
+      rc.setFromCamera(fs::Vector2(ndc_x, ndc_y), *cohesive_pe.camera);
+      auto hits = rc.intersectObject(*cohesive_pe.scene, true);
+      char buf[240];
+      for (const auto& hit : hits) {
+        if (!hit.object || !hit.object->userData.count("frag_id")) continue;
+        const auto& ud = hit.object->userData;
+        std::snprintf(buf, sizeof(buf),
+            "3D Shard #%.0f | Cluster: %.0f | Detached: %s | Exposed Faces: %.0f | Damage: %.2f",
+            ud.at("frag_id"), ud.at("cluster_id"), ud.at("detached") > 0.5 ? "FREE 6-DOF" : "ANCHORED",
+            ud.at("broken_faces"), ud.at("damage_max"));
+        last_inspect_info = buf;
+        return 1;
+      }
+      rebuildCohesive3D();
+      last_inspect_info = "3D Cohesive Fracture & Fragmentation impact replayed";
+      return 1;
     } else if (active_scene == 6) {
       rebuildMpmTaylor();
       last_inspect_info = "MLS-MPM Taylor Anvil impact restarted";
@@ -1187,8 +1300,8 @@ struct Pe3DViewportApp {
     double lo = 0.0, mid = 2.0, hi = 5.0;
     const char* grad = "linear-gradient(90deg,#f85149,#d29922,#3fb950,#238636)";
     switch (active_scene) {
-      case 0: case 8: case 12: case 20:
-        title = "Safety Factor"; unit = "SF"; lo = 0.5; mid = 2.0; hi = 5.0;
+      case 0: case 8: case 12: case 20: case 23:
+        title = "Joint / Part Safety Factor"; unit = "SF"; lo = 0.5; mid = 2.0; hi = 5.0;
         grad = "linear-gradient(90deg,#f85149,#d29922,#3fb950,#238636)";
         break;
       case 1: case 11: case 15:
@@ -1222,6 +1335,10 @@ struct Pe3DViewportApp {
       case 21:
         title = "H2O Enthalpy Phase"; unit = "K"; lo = 250.0; mid = 310.0; hi = 420.0;
         grad = "linear-gradient(90deg,#d2f4ff,#1d7ee8,#58f0ff,#ff9f43,#fff1d6)";
+        break;
+      case 24:
+        title = "Cohesive Crack Damage D"; unit = "D"; lo = 0.0; mid = 0.5; hi = 1.0;
+        grad = "linear-gradient(90deg,#64748b,#fbbf24,#f97316,#ef4444)";
         break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
@@ -1268,7 +1385,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  g_app.active_scene = std::clamp(scene_index, 0, 22);
+  g_app.active_scene = std::clamp(scene_index, 0, 24);
 }
 
 PE3D_EXPORT void pe3d_set_camera_mode(int mode) {
@@ -1324,6 +1441,10 @@ PE3D_EXPORT const char* pe3d_export_vtk() {
     g_app.last_export_buf = ms::VtkExporter::exportFluid3D(*g_app.water3d_sim);
   } else if (g_app.active_scene == 22 && g_app.blast3d_sim) {
     g_app.last_export_buf = ms::VtkExporter::exportBlast3D(*g_app.blast3d_sim);
+  } else if (g_app.active_scene == 23 && g_app.assembly_sim) {
+    g_app.last_export_buf = ms::VtkExporter::exportAssembly3D(*g_app.assembly_sim);
+  } else if (g_app.active_scene == 24 && g_app.cohesive_sim) {
+    g_app.last_export_buf = ms::VtkExporter::exportCohesiveFracture3D(*g_app.cohesive_sim);
   } else if (g_app.fem3d_sim) {
     g_app.last_export_buf = ms::VtkExporter::exportFem3D(*g_app.fem3d_sim);
   }
@@ -1723,6 +1844,128 @@ PE3D_EXPORT void pe3d_tick(double dt_s) {
 
 PE3D_EXPORT const char* pe3d_renderer_name() {
   return g_app.gpu_renderer.c_str();
+}
+
+// --- Scene 23: Multi-Part 3D Assembly, Bolt/Weld Contacts & Solver Compiler ---
+PE3D_EXPORT void pe3d_assembly_set_params(
+    const char* preset_id,
+    double load_kn,
+    double bolt_scale,
+    double weld_scale) {
+  const std::string prev = g_app.assembly_preset;
+  if (preset_id != nullptr && preset_id[0] != '\0') g_app.assembly_preset = preset_id;
+  g_app.assembly_load_kn = std::clamp(load_kn, 1.0, 400.0);
+  g_app.assembly_bolt_scale = std::clamp(bolt_scale, 0.1, 3.0);
+  g_app.assembly_weld_scale = std::clamp(weld_scale, 0.25, 3.0);
+  if (!g_app.ready) return;
+  if (!g_app.assembly_sim || prev != g_app.assembly_preset) {
+    g_app.rebuildAssembly();
+  } else {
+    g_app.assembly_sim->setBoltPreloadScale(g_app.assembly_bolt_scale);
+    g_app.assembly_sim->setWeldThroatScale(g_app.assembly_weld_scale);
+    if (g_app.assembly_preset == "armor_bolted_rig") {
+      g_app.assembly_sim->setPrimaryLoad(g_app.assembly_load_kn * 1000.0, -4000.0, 0.0);
+    } else {
+      g_app.assembly_sim->setPrimaryLoad(0.0, -g_app.assembly_load_kn * 1000.0, 0.25 * g_app.assembly_load_kn * 1000.0);
+    }
+    g_app.rebuildAssemblyPeOnly();
+  }
+}
+
+PE3D_EXPORT int pe3d_assembly_add_joint(const char* joint_kind) {
+  if (!g_app.assembly_sim || g_app.assembly_sim->parts().size() < 2) return 0;
+  const auto& pts = g_app.assembly_sim->parts();
+  const auto kind = ms::parseAssemblyJointKind(joint_kind ? joint_kind : "bolted");
+  const std::size_t n = pts.size();
+  (void)g_app.assembly_sim->addJoint(
+      pts[n - 2].id, pts[n - 1].id, kind,
+      kind == ms::AssemblyJointKind::Bolted ? 4 : 0, 12.0,
+      kind == ms::AssemblyJointKind::Welded ? 6.0 : 42000.0);
+  (void)g_app.assembly_sim->evaluateContacts();
+  if (g_app.ready) g_app.rebuildAssemblyPeOnly();
+  return static_cast<int>(g_app.assembly_sim->joints().size());
+}
+
+PE3D_EXPORT int pe3d_assembly_attach_stl(const char* mat_id, const char* raw_bytes, int byte_len) {
+  if (!g_app.assembly_sim || !raw_bytes || byte_len < 16) return 0;
+  const auto& pts = g_app.assembly_sim->parts();
+  const double ax = pts.empty() ? 0.14 : (pts.back().x + 0.08);
+  const double ay = pts.empty() ? 0.14 : (pts.back().y + 0.05);
+  const double az = pts.empty() ? 0.10 : pts.back().z;
+  const std::string pid = g_app.assembly_sim->attachStlOrObjPart(
+      "Custom CAD Part", mat_id ? mat_id : "steel_4340_drivetrain",
+      std::string_view(raw_bytes, static_cast<std::size_t>(byte_len)), ax, ay, az, 0.12);
+  if (pid.empty()) return 0;
+  if (g_app.ready) g_app.rebuildAssemblyPeOnly();
+  return static_cast<int>(g_app.assembly_sim->parts().size());
+}
+
+PE3D_EXPORT int pe3d_assembly_compile_fem3d() {
+  if (!g_app.assembly_sim) return 0;
+  auto fem = g_app.assembly_sim->compileAndSolveFem3D(11, true);
+  if (!fem) return 0;
+  g_app.fem3d_sim = std::move(fem);
+  g_app.fem3d_pe = ms::buildImplicitFem3DPEScene(*g_app.fem3d_sim, g_app.fem3d_disp_exag);
+  if (g_app.fem3d_pe.scene) ms::attachUniversalCadClipPatch(*g_app.fem3d_pe.scene);
+  g_app.active_scene = 14;
+  return static_cast<int>(g_app.fem3d_sim->elements().size());
+}
+
+PE3D_EXPORT int pe3d_assembly_compile_mpm3d(double impact_vel_m_s) {
+  if (!g_app.assembly_sim) return 0;
+  auto mpm = g_app.assembly_sim->compileToMpm3D(impact_vel_m_s, 0);
+  if (!mpm) return 0;
+  g_app.mpm3d_sim = std::move(mpm);
+  g_app.mpm3d_pe = ms::buildMpm3DContinuumPEScene(*g_app.mpm3d_sim);
+  if (g_app.mpm3d_pe.scene) ms::attachUniversalCadClipPatch(*g_app.mpm3d_pe.scene);
+  g_app.active_scene = 15;
+  return static_cast<int>(g_app.mpm3d_sim->particles().size());
+}
+
+PE3D_EXPORT const char* pe3d_assembly_export_json() {
+  g_app.last_export_buf = g_app.assembly_sim ? g_app.assembly_sim->exportAssemblyJson() : "{}";
+  return g_app.last_export_buf.c_str();
+}
+
+PE3D_EXPORT const char* pe3d_assembly_status_json() {
+  if (!g_app.assembly_sim) return "{}";
+  const auto& s = g_app.assembly_sim->lastSummary();
+  char buf[360];
+  std::snprintf(
+      buf, sizeof(buf),
+      "{\"parts\":%d,\"joints\":%d,\"slipped\":%d,\"failed\":%d,\"min_sf\":%.2f,\"peak_mpa\":%.1f,\"mass_kg\":%.2f,\"fem_elems\":%d,\"fem_mises\":%.1f,\"mpm_pts\":%d}",
+      s.part_count, s.joint_count, s.slipped_joints, s.failed_joints,
+      s.min_joint_sf, s.peak_joint_stress_mpa, s.total_mass_kg,
+      s.fem_elements, s.fem_max_mises_mpa, s.mpm_particles);
+  g_app.last_assembly_status_json = buf;
+  return g_app.last_assembly_status_json.c_str();
+}
+
+// --- Scene 24: 3D Cohesive Zone / XFEM Fracture & Colliding 6-DOF Fragments ---
+PE3D_EXPORT void pe3d_set_cohesive3d_params(
+    const char* preset_id,
+    double energy_scale,
+    double friction_mu,
+    double tough_scale) {
+  if (preset_id != nullptr && preset_id[0] != '\0') g_app.cohesive_preset = preset_id;
+  g_app.cohesive_energy_scale = std::clamp(energy_scale, 0.2, 3.0);
+  g_app.cohesive_friction_mu = std::clamp(friction_mu, 0.05, 1.2);
+  g_app.cohesive_tough_scale = std::clamp(tough_scale, 0.25, 3.0);
+  if (g_app.ready) g_app.rebuildCohesive3D();
+}
+
+PE3D_EXPORT const char* pe3d_cohesive3d_status_json() {
+  if (!g_app.cohesive_sim) return "{}";
+  const auto& s = g_app.cohesive_sim->lastSummary();
+  char buf[360];
+  std::snprintf(
+      buf, sizeof(buf),
+      "{\"frags\":%d,\"broken\":%d,\"total_if\":%d,\"softening\":%d,\"detached\":%d,\"clusters\":%d,\"crack_cm2\":%.1f,\"floor_hits\":%d,\"shard_hits\":%d,\"max_v\":%.2f}",
+      s.fragment_count, s.broken_interfaces, s.total_interfaces, s.softening_interfaces,
+      s.detached_fragments, s.connected_clusters, s.crack_area_cm2,
+      s.floor_contacts, s.shard_contacts, s.max_fragment_speed_m_s);
+  g_app.last_cohesive_status_json = buf;
+  return g_app.last_cohesive_status_json.c_str();
 }
 
 }  // extern "C"

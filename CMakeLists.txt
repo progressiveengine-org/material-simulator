@@ -31,12 +31,14 @@ set(MS_PHYSICS_SOURCES
   src/materials/constitutive_models.cpp
   src/materials/material_registry.cpp
   src/physics/architecture_3d_solver.cpp
+  src/physics/assembly_contact_solver.cpp
   src/physics/atomistic_eam_tersoff_cpfem_solver.cpp
   src/physics/bending_crack_forecast.cpp
   src/physics/blast_3d_combustion_solver.cpp
   src/physics/blast_euler_fsi_solver.cpp
   src/physics/civil_asphalt_blast_solver.cpp
   src/physics/cnc_contour_3d_solver.cpp
+  src/physics/cohesive_fracture_3d_solver.cpp
   src/physics/progressive_fracture_solver.cpp
   src/physics/ballistics_armor_solver.cpp
   src/physics/drivetrain_gear_solver.cpp
@@ -164,7 +166,8 @@ if(MS_TESTS)
       blast_fsi_and_maxwell3d_test
       atomistic_cpfem_multiphysics_test
       visual_rendering_pipeline_test
-      world_builder_water3d_blast3d_cli_test)
+      world_builder_water3d_blast3d_cli_test
+      assembly_and_cohesive3d_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

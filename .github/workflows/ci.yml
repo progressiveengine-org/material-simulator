@@ -45,10 +45,15 @@ jobs:
           ./build/ms_cli --benchmark --threads 2
           ./build/ms_cli --solver blast3d --preset thermobaric --steps 8 --vtk-out /tmp/blast3d_ci.vtk --checkpoint-out /tmp/blast3d_ci.mschk
           ./build/ms_cli --checkpoint-in /tmp/blast3d_ci.mschk --steps 4 --vtk-out /tmp/blast3d_ci_resumed.vtk
+          ./build/ms_cli --solver assembly --preset diff_housing_bolted --vtk-out /tmp/assembly_ci.vtk
+          ./build/ms_cli --solver cohesive3d --preset notched_concrete_beam --steps 20 --vtk-out /tmp/cohesive_ci.vtk
           test -s /tmp/blast3d_ci.vtk
           test -s /tmp/blast3d_ci_resumed.vtk
+          test -s /tmp/assembly_ci.vtk
+          test -s /tmp/cohesive_ci.vtk
           grep -q "vtk DataFile Version 4.2" /tmp/blast3d_ci_resumed.vtk
-          echo "Native ms_cli benchmark, ParaView VTK export, and checkpoint resume PASSED."
+          grep -q "vtk DataFile Version 4.2" /tmp/cohesive_ci.vtk
+          echo "Native ms_cli benchmark, Assembly/Cohesive3D VTK export, and checkpoint resume PASSED."
 
   web-wasm:
     name: Web Lab audit & Emscripten WebAssembly build
@@ -98,12 +103,14 @@ jobs:
             src/materials/constitutive_models.cpp \
             src/materials/material_registry.cpp \
             src/physics/architecture_3d_solver.cpp \
+            src/physics/assembly_contact_solver.cpp \
             src/physics/atomistic_eam_tersoff_cpfem_solver.cpp \
             src/physics/bending_crack_forecast.cpp \
             src/physics/blast_3d_combustion_solver.cpp \
             src/physics/blast_euler_fsi_solver.cpp \
             src/physics/civil_asphalt_blast_solver.cpp \
             src/physics/cnc_contour_3d_solver.cpp \
+            src/physics/cohesive_fracture_3d_solver.cpp \
             src/physics/progressive_fracture_solver.cpp \
             src/physics/ballistics_armor_solver.cpp \
             src/physics/drivetrain_gear_solver.cpp \
@@ -273,7 +280,17 @@ jobs:
             if (!(wPts >= 250 && wV > 0.5)) throw new Error("Bad 3D Water Hydrodynamics: " + wPts + " / " + wV);
             if (!(b3Cells === 18 * 12 * 18 && b3Dp > 80.0 && b3Comb > 0.1)) throw new Error("Bad Full 3D Blast Combustion: " + b3Dp + " / " + b3Comb);
             if (!(bldN === 10 && bldSf > 1.0 && vtkTxt.includes("vtk DataFile Version 4.2"))) throw new Error("Bad Builder / VTK export: " + bldN + " / " + bldSf);
-            console.log("WASM smoke verification PASSED (45/45 C++26 physics & VTK bridges active)");
+            const asmJ = mod.ccall("ms_assembly_init", "number", ["string", "number", "number", "number"], ["diff_housing_bolted", 28.0, 1.0, 1.0]);
+            const asmSf = mod.ccall("ms_assembly_min_joint_sf", "number", [], []);
+            const asmFemVm = mod.ccall("ms_assembly_compile_fem3d_mises", "number", [], []);
+            const czmN = mod.ccall("ms_cohesive3d_init", "number", ["string", "number", "number"], ["notched_concrete_beam", 1.4, 0.42]);
+            let czmBrk = 0;
+            for (let k = 0; k < 35; k++) czmBrk = mod.ccall("ms_cohesive3d_step", "number", ["number"], [0.016]);
+            const czmDet = mod.ccall("ms_cohesive3d_detached", "number", [], []);
+            const czmVtk = mod.ccall("ms_export_vtk_solver", "string", ["string"], ["cohesive3d"]);
+            if (!(asmJ === 2 && asmSf > 0.5 && asmFemVm > 0.5)) throw new Error("Bad 3D Assembly Contacts/FEM bridge: " + asmJ + " / " + asmSf + " / " + asmFemVm);
+            if (!(czmN === 48 && czmBrk >= 4 && czmDet >= 2 && czmVtk.includes("SCALARS broken_faces"))) throw new Error("Bad 3D Cohesive Fracture bridge: " + czmBrk + " / " + czmDet);
+            console.log("WASM smoke verification PASSED (50/50 C++26 physics, Assembly, Cohesive3D & VTK bridges active)");
           })();
           JS
 

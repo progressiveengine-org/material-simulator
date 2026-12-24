@@ -60,6 +60,7 @@ struct ImplicitFemNode3D {
 struct FemHex8Element {
   std::array<int, 8> nodes{};  // Local Hex8 ordering: bottom (-z) CCW, then top (+z) CCW
   int gx = 0, gy = 0, gz = 0;
+  double stiffness_scale = 1.0;      // Per-element E / E_ref ratio for multi-material assemblies
   double history_psi_plus_pa = 0.0;  // Irreversible Miehe/Amor tensile crack driving energy H [J/m^3]
   double phase_field_d = 0.0;        // Element mean phase-field damage [0, 1]
   double von_mises_pa = 0.0;         // Element centroid von Mises equivalent stress [Pa]
@@ -106,6 +107,18 @@ class ImplicitFemPhaseField3DSolver {
   /// Parses an ASCII/Binary `.STL` or Wavefront `.OBJ` string and voxelizes it into a
   /// connected 3D `Hex8` finite element mesh, clamping `-X` and loading `+X`.
   bool loadCustomStlOrObj(std::string_view raw_mesh_data, int target_nx = 12);
+
+  /// Loads a multi-material 3D assembly voxel grid with per-voxel stiffness ratios,
+  /// explicit fixed support nodes, and an arbitrary 3D force vector `(fx, fy, fz)`.
+  bool loadFromAssemblyVoxels(
+      const std::vector<std::uint8_t>& active_mask,
+      const std::vector<double>& stiffness_scale_mask,
+      int nx, int ny, int nz,
+      double x0, double y0, double z0,
+      double lx, double ly, double lz,
+      const std::vector<std::array<double, 6>>& support_aabbs,
+      const std::vector<std::array<double, 6>>& load_aabbs,
+      const std::array<double, 3>& total_force_n);
 
   /// Runs staggered implicit elasticity + Miehe AT2 phase-field fracture load stepping.
   ImplicitFem3DSummary solveIncremental(double load_scale = 1.0);
@@ -158,6 +171,8 @@ class ImplicitFemPhaseField3DSolver {
   std::vector<ImplicitFemNode3D> nodes_;
   std::vector<FemHex8Element> elems_;
   std::vector<int> loaded_nodes_;
+  std::array<double, 3> custom_force_n_{0.0, 0.0, 0.0};
+  bool use_custom_force_vec_ = false;
   ImplicitFem3DSummary last_summary_{};
 };
 

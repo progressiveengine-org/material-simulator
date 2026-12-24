@@ -3,7 +3,9 @@
 
 #include <string>
 
+#include "physics/assembly_contact_solver.h"
 #include "physics/blast_3d_combustion_solver.h"
+#include "physics/cohesive_fracture_3d_solver.h"
 #include "physics/fluid_3d_phase_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/mpm_3d_continuum_solver.h"
@@ -29,6 +31,12 @@ class VtkExporter {
 
   /// Exports custom 3D World Builder elements (`DATASET UNSTRUCTURED_GRID` boxes + SF/stress).
   [[nodiscard]] static std::string exportBuilder3D(const SceneBuilderPhysics& builder);
+
+  /// Exports Multi-Part 3D Assembly & Bolt/Weld Contact model (`DATASET UNSTRUCTURED_GRID`).
+  [[nodiscard]] static std::string exportAssembly3D(const AssemblyContactSolver& assembly);
+
+  /// Exports 3D Cohesive Fracture & Colliding 6-DOF Rigid Fragments (`DATASET UNSTRUCTURED_GRID`).
+  [[nodiscard]] static std::string exportCohesiveFracture3D(const CohesiveFracture3DSolver& solver);
 
   /// Exports tabular CSV telemetry summary for spreadsheets / Python post-processing.
   [[nodiscard]] static std::string exportFem3DCsv(const ImplicitFemPhaseField3DSolver& solver);

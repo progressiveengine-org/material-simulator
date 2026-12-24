@@ -82,6 +82,8 @@ class MlsMpm3DContinuumSolver {
 
   void configure(const Mpm3DConfig& cfg);
   void reset();
+  /// Replaces particle set with custom multi-material particles compiled from a 3D assembly.
+  void loadCustomParticles(std::vector<Mpm3DParticle> custom_particles, double domain_x_m);
   Mpm3DSummary step(double dt_s);
 
   /// Packs up to `max_particles` into `[x, y, z, phase_f, dmg_or_heat]` (5 floats/particle).

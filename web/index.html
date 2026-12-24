@@ -41,6 +41,7 @@
     <button class="tab" data-tab="blast_em3d" data-i18n="showcase.blast_em3d">Blast Euler FSI &amp; 3D Maxwell/PIC</button>
     <button class="tab" data-tab="atom_cpfem_gpu" data-i18n="showcase.atom_cpfem_gpu">Atoms EAM/Tersoff, 3D CPFEM &amp; WebGPU</button>
     <button class="tab" data-tab="builder_fluids" data-i18n="showcase.builder_fluids">3D Builder (pe_worldedit), Water 3D &amp; 3D Blast</button>
+    <button class="tab" data-tab="assembly_cohesive" data-i18n="showcase.assembly_cohesive">3D Assembly Contacts &amp; Cohesive 3D Fracture</button>
   </nav>
 
   <main class="workspace">
@@ -49,7 +50,7 @@
         <div class="pill-group" role="group" aria-label="Viewport renderer">
           <button id="btn-view-2d" class="pill active" data-i18n="ui.view_2d">2D Engineering View</button>
           <button id="btn-view-3d" class="pill" data-i18n="ui.view_3d_pe">3D Progressive Engine (WebGL2)</button>
-          <button id="btn-view-webgpu" class="pill" data-i18n="ui.view_webgpu">WebGPU 65k 3D</button>
+          <button id="btn-view-webgpu" class="pill" data-i18n="ui.view_webgpu">WebGPU 65k-262k 3D</button>
         </div>
         <span id="pe3d-status" class="engine-badge" data-i18n="ui.pe3d_loading">Loading PE WebGL2...</span>
       </div>
@@ -110,6 +111,20 @@
         </label>
         <button id="btn-pe-snapshot" type="button" data-i18n="ui.cad_snapshot">PNG Snapshot</button>
         <button id="btn-pe-vtk" type="button" data-i18n="ui.cad_vtk">Export 3D VTK</button>
+      </div>
+      <div id="webgpu-bar" class="render-bar cad-bar hidden">
+        <select id="inp-wg-mode" aria-label="WebGPU 3D physics kernel">
+          <option value="mpm_impact">GPU Kernel: 3D MLS-MPM Impact</option>
+          <option value="water_iso">GPU Kernel: 3D Water Surface (2-Pass SSF)</option>
+          <option value="blast_vol">GPU Kernel: 3D Blast Fireball &amp; Wall</option>
+        </select>
+        <select id="inp-wg-count" aria-label="WebGPU particle budget">
+          <option value="65536">65,536 Particles</option>
+          <option value="131072">131,072 Particles</option>
+          <option value="262144">262,144 Particles</option>
+        </select>
+        <button id="btn-wg-reset" type="button" data-i18n="ui.wg_reset">Reset GPU</button>
+        <span id="webgpu-stats" class="engine-badge">WebGPU Direct GPU Pipeline</span>
       </div>
       <canvas id="sim-canvas" width="900" height="560" aria-label="Interactive materials physics canvas"></canvas>
       <canvas id="pe-gl-canvas" width="900" height="560" class="hidden" aria-label="Progressive Engine 3D WebGL2 viewport"></canvas>
@@ -596,6 +611,53 @@
         <label class="field">
           <span><span data-i18n="ui.bf_p2">Seismic (m/s^2) / Wall Strength (x)</span>: <strong id="val-bf-p2">1.0</strong></span>
           <input id="inp-bf-p2" type="range" min="0" max="18" step="0.5" value="1.0" />
+        </label>
+      </div>
+
+      <!-- Phase 11: Direct 3D Multi-Part Assembly (Bolts/Welds/STL -> FEM/MPM/CLI) & 3D Cohesive Fracture / Colliding Shards -->
+      <div id="panel-assembly-cohesive" class="control-panel hidden">
+        <label class="field">
+          <span data-i18n="ui.ac_submode">3D Assembly / Cohesive Fracture Module</span>
+          <select id="inp-ac-mode">
+            <option value="assembly_3d">3D Multi-Part Assembly (Bolts, Welds &amp; STL/OBJ -> FEM/MPM)</option>
+            <option value="cohesive_3d">3D Cohesive Zone / XFEM Fracture &amp; Colliding 6-DOF Shards</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.ac_preset">Assembly / Fracture Scenario</span>
+          <select id="inp-ac-preset">
+            <option value="diff_housing_bolted">Assembly: Differential Housing + M12 10.9 Bolted Cover</option>
+            <option value="welded_bracket_stl">Assembly: Welded Steel Cantilever Bracket + Gusset (EC3)</option>
+            <option value="armor_bolted_rig">Assembly: Bolted SiC + RHA + Glass Composite Armor Rig</option>
+            <option value="portal_frame_welded">Assembly: Bolted &amp; Welded 3D Portal Frame</option>
+            <option value="notched_concrete_beam">Cohesive 3D: Notched Concrete Beam Drop-Weight Split</option>
+            <option value="tempered_glass">Cohesive 3D: Tempered Glass Pane Shatter into Shards</option>
+            <option value="ceramic_tile">Cohesive 3D: SiC Ceramic Armor Tile Flexural Spall</option>
+            <option value="cast_lug">Cohesive 3D: Cast Steel Mounting Lug Overload Snap</option>
+          </select>
+        </label>
+        <div id="assembly-edit-box" class="builder-edit-box">
+          <div class="action-row builder-actions">
+            <button id="btn-ac-add-bolt" type="button" data-i18n="ui.ac_add_bolt">+ Bolt Joint</button>
+            <button id="btn-ac-add-weld" type="button" data-i18n="ui.ac_add_weld">+ Weld Seam</button>
+            <button id="btn-ac-save-json" type="button" data-i18n="ui.ac_save_json">Save .msasm</button>
+          </div>
+          <div class="action-row builder-actions">
+            <button id="btn-ac-to-fem" type="button" class="primary" data-i18n="ui.ac_to_fem">Solve in 3D FEM</button>
+            <button id="btn-ac-to-mpm" type="button" data-i18n="ui.ac_to_mpm">Impact in 3D MPM</button>
+          </div>
+          <label class="field">
+            <span data-i18n="ui.ac_attach_stl">Attach Custom Part (.STL / .OBJ)</span>
+            <input id="inp-ac-stl" type="file" accept=".stl,.obj" />
+          </label>
+        </div>
+        <label class="field">
+          <span><span data-i18n="ui.ac_p1">Assembly Load (kN) / Impact Energy (x10%)</span>: <strong id="val-ac-p1">28</strong></span>
+          <input id="inp-ac-p1" type="range" min="4" max="180" step="2" value="28" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.ac_p2">Bolt/Weld Scale (x) / Shard Friction (mu)</span>: <strong id="val-ac-p2">1.00</strong></span>
+          <input id="inp-ac-p2" type="range" min="0.15" max="2.5" step="0.05" value="1.0" />
         </label>
       </div>
 

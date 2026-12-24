@@ -188,4 +188,84 @@ std::string VtkExporter::exportBuilder3DCsv(const SceneBuilderPhysics& builder) 
   return os.str();
 }
 
+std::string VtkExporter::exportAssembly3D(const AssemblyContactSolver& assembly) {
+  std::ostringstream os;
+  os << std::fixed << std::setprecision(5);
+  const auto& parts = assembly.parts();
+  os << "# vtk DataFile Version 4.2\n"
+     << "Material Simulator 3D Multi-Part Assembly & Contacts\n"
+     << "ASCII\n"
+     << "DATASET UNSTRUCTURED_GRID\n"
+     << "POINTS " << (parts.size() * 8u) << " double\n";
+  for (const auto& p : parts) {
+    const double hx = 0.5 * p.sx, hy = 0.5 * p.sy, hz = 0.5 * p.sz;
+    const double lx[8] = {-hx, +hx, +hx, -hx, -hx, +hx, +hx, -hx};
+    const double ly[8] = {-hy, -hy, +hy, +hy, -hy, -hy, +hy, +hy};
+    const double lz[8] = {-hz, -hz, -hz, -hz, +hz, +hz, +hz, +hz};
+    for (int k = 0; k < 8; ++k) {
+      os << (p.x + lx[k]) << ' ' << (p.y + ly[k]) << ' ' << (p.z + lz[k]) << '\n';
+    }
+  }
+  os << "CELLS " << parts.size() << ' ' << (parts.size() * 9u) << '\n';
+  for (std::size_t i = 0; i < parts.size(); ++i) {
+    const std::size_t b = i * 8u;
+    os << "8 " << b << ' ' << (b + 1) << ' ' << (b + 2) << ' ' << (b + 3) << ' '
+       << (b + 4) << ' ' << (b + 5) << ' ' << (b + 6) << ' ' << (b + 7) << '\n';
+  }
+  os << "CELL_TYPES " << parts.size() << '\n';
+  for (std::size_t i = 0; i < parts.size(); ++i) os << "12\n";
+  os << "CELL_DATA " << parts.size() << '\n'
+     << "SCALARS safety_factor double 1\nLOOKUP_TABLE default\n";
+  for (const auto& p : parts) os << p.safety_factor << '\n';
+  os << "SCALARS peak_stress_mpa double 1\nLOOKUP_TABLE default\n";
+  for (const auto& p : parts) os << p.peak_stress_mpa << '\n';
+  return os.str();
+}
+
+std::string VtkExporter::exportCohesiveFracture3D(const CohesiveFracture3DSolver& solver) {
+  std::ostringstream os;
+  os << std::fixed << std::setprecision(5);
+  const auto& frags = solver.fragments();
+  os << "# vtk DataFile Version 4.2\n"
+     << "Material Simulator 3D Cohesive Fracture & Colliding 6-DOF Fragments\n"
+     << "ASCII\n"
+     << "DATASET UNSTRUCTURED_GRID\n"
+     << "POINTS " << (frags.size() * 8u) << " double\n";
+  for (const auto& f : frags) {
+    const double hx = 0.5 * f.sx, hy = 0.5 * f.sy, hz = 0.5 * f.sz;
+    const double lx[8] = {-hx, +hx, +hx, -hx, -hx, +hx, +hx, -hx};
+    const double ly[8] = {-hy, -hy, +hy, +hy, -hy, -hy, +hy, +hy};
+    const double lz[8] = {-hz, -hz, -hz, -hz, +hz, +hz, +hz, +hz};
+    const double qx = f.quat[0], qy = f.quat[1], qz = f.quat[2], qw = f.quat[3];
+    for (int k = 0; k < 8; ++k) {
+      // Rotate local corner by fragment quaternion
+      const double tx = 2.0 * (qy * lz[k] - qz * ly[k]);
+      const double ty = 2.0 * (qz * lx[k] - qx * lz[k]);
+      const double tz = 2.0 * (qx * ly[k] - qy * lx[k]);
+      const double rx = lx[k] + qw * tx + (qy * tz - qz * ty);
+      const double ry = ly[k] + qw * ty + (qz * tx - qx * tz);
+      const double rz = lz[k] + qw * tz + (qx * ty - qy * tx);
+      os << (f.x + rx) << ' ' << (f.y + ry) << ' ' << (f.z + rz) << '\n';
+    }
+  }
+  os << "CELLS " << frags.size() << ' ' << (frags.size() * 9u) << '\n';
+  for (std::size_t i = 0; i < frags.size(); ++i) {
+    const std::size_t b = i * 8u;
+    os << "8 " << b << ' ' << (b + 1) << ' ' << (b + 2) << ' ' << (b + 3) << ' '
+       << (b + 4) << ' ' << (b + 5) << ' ' << (b + 6) << ' ' << (b + 7) << '\n';
+  }
+  os << "CELL_TYPES " << frags.size() << '\n';
+  for (std::size_t i = 0; i < frags.size(); ++i) os << "12\n";
+  os << "CELL_DATA " << frags.size() << '\n'
+     << "SCALARS cluster_id int 1\nLOOKUP_TABLE default\n";
+  for (const auto& f : frags) os << f.cluster_id << '\n';
+  os << "SCALARS detached int 1\nLOOKUP_TABLE default\n";
+  for (const auto& f : frags) os << (f.detached ? 1 : 0) << '\n';
+  os << "SCALARS broken_faces int 1\nLOOKUP_TABLE default\n";
+  for (const auto& f : frags) os << f.broken_face_count << '\n';
+  os << "SCALARS damage_max double 1\nLOOKUP_TABLE default\n";
+  for (const auto& f : frags) os << f.damage_max << '\n';
+  return os.str();
+}
+
 }  // namespace ms

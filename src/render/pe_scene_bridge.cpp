@@ -2878,6 +2878,353 @@ void syncBlast3DCombustionPEScene(Blast3DCombustionPeScene& pe_scene, const Blas
   }
 }
 
+AssemblyContactPeScene buildAssemblyContactPEScene(const AssemblyContactSolver& sim) {
+  AssemblyContactPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_assembly_contact_scene";
+  out.scene->background = fs::Color(0x0b1018);
+
+  double cx = 0.14, cy = 0.12, cz = 0.10;
+  double span = 0.34;
+  if (!sim.parts().empty()) {
+    double minx = 1e30, miny = 1e30, minz = 1e30;
+    double maxx = -1e30, maxy = -1e30, maxz = -1e30;
+    for (const auto& p : sim.parts()) {
+      minx = std::min(minx, p.x - 0.5 * p.sx);
+      miny = std::min(miny, p.y - 0.5 * p.sy);
+      minz = std::min(minz, p.z - 0.5 * p.sz);
+      maxx = std::max(maxx, p.x + 0.5 * p.sx);
+      maxy = std::max(maxy, p.y + 0.5 * p.sy);
+      maxz = std::max(maxz, p.z + 0.5 * p.sz);
+    }
+    cx = 0.5 * (minx + maxx);
+    cy = 0.5 * (miny + maxy);
+    cz = 0.5 * (minz + maxz);
+    span = std::max({0.25, maxx - minx, maxy - miny, maxz - minz});
+  }
+
+  setupStudioLightingRig(*out.scene, cx, cy, cz, span * 1.4, true);
+  addEngineeringFloorGrid(*out.scene, cx, -0.01, cz, span * 0.95, 12);
+
+  out.parts_group = fs::make<fs::Group>();
+  out.parts_group->name = "assembly_parts_group";
+  out.joints_group = fs::make<fs::Group>();
+  out.joints_group->name = "assembly_joints_group";
+  out.loads_group = fs::make<fs::Group>();
+  out.loads_group->name = "assembly_loads_group";
+
+  auto metal_tex = proceduralBrushedMetalTexture();
+  auto conc_tex = proceduralConcreteMasonryTexture();
+
+  for (const auto& p : sim.parts()) {
+    std::shared_ptr<fs::BufferGeometry> geo;
+    if (p.is_custom_mesh && !p.custom_tris.empty()) {
+      geo = fs::make<fs::BufferGeometry>();
+      std::vector<float> pos;
+      std::vector<float> nrm;
+      pos.reserve(p.custom_tris.size() * 9u);
+      nrm.reserve(p.custom_tris.size() * 9u);
+      for (const auto& t : p.custom_tris) {
+        const double ux = t[3] - t[0], uy = t[4] - t[1], uz = t[5] - t[2];
+        const double vx = t[6] - t[0], vy = t[7] - t[1], vz = t[8] - t[2];
+        double nx = uy * vz - uz * vy;
+        double ny = uz * vx - ux * vz;
+        double nz = ux * vy - uy * vx;
+        const double nl = std::max(1e-9, std::sqrt(nx * nx + ny * ny + nz * nz));
+        nx /= nl; ny /= nl; nz /= nl;
+        for (int k = 0; k < 3; ++k) {
+          pos.push_back(static_cast<float>(t[static_cast<std::size_t>(k * 3 + 0)] - p.x));
+          pos.push_back(static_cast<float>(t[static_cast<std::size_t>(k * 3 + 1)] - p.y));
+          pos.push_back(static_cast<float>(t[static_cast<std::size_t>(k * 3 + 2)] - p.z));
+          nrm.push_back(static_cast<float>(nx));
+          nrm.push_back(static_cast<float>(ny));
+          nrm.push_back(static_cast<float>(nz));
+        }
+      }
+      geo->setAttribute("position", fs::attr(std::move(pos), 3));
+      geo->setAttribute("normal", fs::attr(std::move(nrm), 3));
+    } else {
+      geo = fs::boxGeometry(p.sx, p.sy, p.sz);
+    }
+
+    fs::MaterialPtr mat;
+    if (p.kind == "glass" || p.material_id.find("glass") != std::string::npos) {
+      mat = createRefractiveGlassWaterMaterial(false, 1.52, 0.55, 0.90, 1.0, "asm_glass_" + p.id);
+    } else {
+      fs::MaterialParams mp{};
+      mp.color = fs::Color(p.color_hex);
+      const bool is_metal = (p.material_id.find("steel") != std::string::npos ||
+                             p.material_id.find("al_") != std::string::npos);
+      mp.map = is_metal ? metal_tex : conc_tex;
+      mp.shininess = is_metal ? 92.0 : 28.0;
+      mp.specular = fs::Color(is_metal ? 0xb8d4f0u : 0x475569u);
+      mp.name = "asm_part_" + p.id;
+      mat = fs::phong(mp);
+      if (is_metal) {
+        mat->patch = createMetallicIblBumpPatch(0.75, 0.28, 0.25);
+      }
+    }
+
+    auto mesh = fs::make<fs::Mesh>(geo, mat);
+    mesh->name = "asm_part_" + p.id;
+    mesh->position.set(p.x, p.y, p.z);
+    mesh->rotation.y = p.yaw_deg * (3.14159265358979323846 / 180.0);
+    mesh->castShadow = true;
+    mesh->receiveShadow = true;
+    out.parts_group->add(mesh);
+    out.part_meshes.push_back(std::move(mesh));
+  }
+
+  // Visual Bolt Clusters, Glowing Weld Seams, and Contact Pads
+  for (const auto& j : sim.joints()) {
+    std::shared_ptr<fs::BufferGeometry> jgeo;
+    if (j.kind == AssemblyJointKind::Bolted) {
+      const double r = std::clamp(j.bolt_diameter_mm * 0.0008, 0.006, 0.022);
+      jgeo = fs::cylinderGeometry(r, r, std::max(0.03, r * 3.5), 10);
+    } else if (j.kind == AssemblyJointKind::Welded) {
+      const double t = std::clamp(j.weld_throat_mm * 0.0014, 0.008, 0.024);
+      jgeo = fs::boxGeometry(t, t, std::max(0.05, j.weld_length_m * 0.85));
+    } else {
+      jgeo = fs::boxGeometry(0.012, 0.08, 0.08);
+    }
+    fs::MaterialParams jmp{};
+    jmp.color = fs::Color(j.kind == AssemblyJointKind::Bolted ? 0xf59e0bu : 0xf97316u);
+    jmp.emissive = fs::Color(0xff7b29u);
+    jmp.emissiveIntensity = (j.kind == AssemblyJointKind::Welded) ? 0.45 : 0.18;
+    jmp.shininess = 110.0;
+    jmp.name = "asm_joint_" + j.id;
+    auto jmesh = fs::make<fs::Mesh>(jgeo, fs::phong(jmp));
+    jmesh->name = "asm_joint_" + j.id;
+    jmesh->position.set(j.cx, j.cy, j.cz);
+    if (j.kind == AssemblyJointKind::Bolted) {
+      jmesh->rotation.z = 1.5707963;
+    }
+    out.joints_group->add(jmesh);
+    out.joint_meshes.push_back(std::move(jmesh));
+  }
+
+  // Visual Cyan Support Anchors & Red 3D Load Force Arrows
+  for (const auto& s : sim.supports()) {
+    for (const auto& p : sim.parts()) {
+      if (p.id != s.part_id) continue;
+      auto sgeo = fs::boxGeometry(0.016, p.sy * 0.85, p.sz * 0.85);
+      fs::MaterialParams smp{};
+      smp.color = fs::Color(0x38bdf8u);
+      smp.emissive = fs::Color(0x0284c7u);
+      smp.emissiveIntensity = 0.40;
+      auto smesh = fs::make<fs::Mesh>(sgeo, fs::phong(smp));
+      double sx = p.x, sy = p.y, sz = p.z;
+      if (s.face == "-x") sx = p.x - 0.5 * p.sx - 0.009;
+      else if (s.face == "+x") sx = p.x + 0.5 * p.sx + 0.009;
+      else if (s.face == "-y") { sy = p.y - 0.5 * p.sy - 0.009; smesh->geometry = fs::boxGeometry(p.sx * 0.9, 0.014, p.sz * 0.9); }
+      smesh->position.set(sx, sy, sz);
+      out.loads_group->add(smesh);
+    }
+  }
+  for (const auto& ld : sim.loads()) {
+    const double fm = std::sqrt(ld.fx_n * ld.fx_n + ld.fy_n * ld.fy_n + ld.fz_n * ld.fz_n);
+    if (fm < 1.0) continue;
+    const double len = std::clamp(0.07 + fm * 1.2e-6, 0.07, 0.16);
+    fs::MaterialParams amp{};
+    amp.color = fs::Color(0xf85149u);
+    amp.emissive = fs::Color(0xf85149u);
+    amp.emissiveIntensity = 0.65;
+    auto shaft = fs::make<fs::Mesh>(fs::cylinderGeometry(0.006, 0.006, len, 8), fs::phong(amp));
+    const double dx = ld.fx_n / fm, dy = ld.fy_n / fm, dz = ld.fz_n / fm;
+    shaft->position.set(ld.px - dx * 0.55 * len, ld.py - dy * 0.55 * len, ld.pz - dz * 0.55 * len);
+    if (std::abs(dx) > std::abs(dy)) shaft->rotation.z = 1.5707963;
+    out.loads_group->add(shaft);
+  }
+
+  out.scene->add(out.parts_group);
+  out.scene->add(out.joints_group);
+  out.scene->add(out.loads_group);
+
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.005, 20.0);
+  out.camera->position.set(cx + span * 0.85, cy + span * 0.68, cz + span * 1.55);
+  out.camera->lookAt(cx, cy, cz);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncAssemblyContactPEScene(out, sim);
+  return out;
+}
+
+void syncAssemblyContactPEScene(AssemblyContactPeScene& pe_scene, const AssemblyContactSolver& sim) {
+  const auto& parts = sim.parts();
+  const std::size_t np = std::min(parts.size(), pe_scene.part_meshes.size());
+  for (std::size_t i = 0; i < np; ++i) {
+    const auto& p = parts[i];
+    auto& m = pe_scene.part_meshes[i];
+    m->userData["part_id"] = static_cast<double>(i + 1);
+    m->userData["safety_factor"] = p.safety_factor;
+    m->userData["stress_mpa"] = p.peak_stress_mpa;
+    m->userData["mass_kg"] = p.mass_kg;
+  }
+
+  const auto& joints = sim.joints();
+  const std::size_t nj = std::min(joints.size(), pe_scene.joint_meshes.size());
+  for (std::size_t i = 0; i < nj; ++i) {
+    const auto& j = joints[i];
+    auto& jm = pe_scene.joint_meshes[i];
+    const double eff_sf = std::min(j.slip_safety_factor, j.strength_safety_factor);
+    if (jm->material) {
+      if (j.failed) {
+        jm->material->color = fs::Color(0xf85149u);
+        jm->material->emissive = fs::Color(0xff2d20u);
+        jm->material->emissiveIntensity = 0.95;
+      } else if (j.slipped || eff_sf < 1.35) {
+        jm->material->color = fs::Color(0xf59e0bu);
+        jm->material->emissive = fs::Color(0xd97706u);
+        jm->material->emissiveIntensity = 0.65;
+      } else {
+        jm->material->color = fs::Color(j.kind == AssemblyJointKind::Bolted ? 0x3fb950u : 0xfb923cu);
+        jm->material->emissive = fs::Color(j.kind == AssemblyJointKind::Bolted ? 0x16a34au : 0xea580cu);
+        jm->material->emissiveIntensity = 0.35;
+      }
+    }
+    jm->userData["joint_sf"] = eff_sf;
+    jm->userData["joint_stress_mpa"] = j.equiv_stress_mpa;
+    jm->userData["joint_slipped"] = j.slipped ? 1.0 : 0.0;
+    jm->userData["joint_failed"] = j.failed ? 1.0 : 0.0;
+  }
+
+  if (pe_scene.scene) {
+    pe_scene.scene->updateMatrixWorld(true);
+  }
+}
+
+CohesiveFracture3DPeScene buildCohesiveFracture3DPEScene(const CohesiveFracture3DSolver& sim) {
+  CohesiveFracture3DPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_cohesive_fracture3d_scene";
+  out.scene->background = fs::Color(0x0b1018);
+
+  setupStudioLightingRig(*out.scene, 0.0, 0.32, 0.0, 1.0, true);
+  addEngineeringFloorGrid(*out.scene, 0.0, sim.floorY() - 0.002, 0.0, 0.65, 14);
+
+  out.frags_group = fs::make<fs::Group>();
+  out.frags_group->name = "cohesive_fragments_group";
+
+  const bool is_glass = (sim.config().preset == CohesiveFracturePreset3D::TemperedGlassShatter);
+  const bool is_ceramic = (sim.config().preset == CohesiveFracturePreset3D::CeramicTileSpall);
+  const bool is_metal = (sim.config().preset == CohesiveFracturePreset3D::CastLugOverloadSnap);
+  auto tex = is_metal ? proceduralBrushedMetalTexture() : proceduralConcreteMasonryTexture();
+
+  for (const auto& f : sim.fragments()) {
+    auto fgeo = fs::boxGeometry(f.sx, f.sy, f.sz);
+    fs::MaterialPtr mat;
+    if (is_glass) {
+      mat = createRefractiveGlassWaterMaterial(false, 1.52, 0.62, 0.90, 1.0, "czm_glass_" + std::to_string(f.id));
+    } else {
+      fs::MaterialParams mp{};
+      mp.color = fs::Color(is_ceramic ? 0x3b495bu : (is_metal ? 0x6b7c8fu : 0x9ca3afu));
+      mp.map = tex;
+      mp.shininess = is_metal ? 84.0 : 24.0;
+      mp.name = "czm_frag_" + std::to_string(f.id);
+      mat = fs::phong(mp);
+      if (is_metal) {
+        mat->patch = createMetallicIblBumpPatch(0.75, 0.25, 0.30);
+      }
+    }
+    auto mesh = fs::make<fs::Mesh>(fgeo, mat);
+    mesh->name = "czm_frag_" + std::to_string(f.id);
+    mesh->castShadow = true;
+    mesh->receiveShadow = true;
+    out.frags_group->add(mesh);
+    out.frag_meshes.push_back(std::move(mesh));
+  }
+  out.scene->add(out.frags_group);
+
+  // Rigid metallic steel impactor sphere
+  auto imp_geo = fs::sphereGeometry(sim.impactor().radius, 20, 14);
+  fs::MaterialParams imp_mp{};
+  imp_mp.color = fs::Color(0xd97706u);
+  imp_mp.specular = fs::Color(0xfff3d1u);
+  imp_mp.shininess = 120.0;
+  imp_mp.name = "czm_steel_impactor";
+  auto imp_mat = fs::phong(imp_mp);
+  imp_mat->patch = createMetallicIblBumpPatch(0.95, 0.16, 0.12);
+  out.impactor_mesh = fs::make<fs::Mesh>(imp_geo, imp_mat);
+  out.impactor_mesh->name = "czm_impactor";
+  out.impactor_mesh->castShadow = true;
+  out.scene->add(out.impactor_mesh);
+
+  // Velocity-stretched 3D fracture crack-tip sparks
+  auto spk_geo = fs::make<fs::BufferGeometry>();
+  out.spark_ribbons = fs::make<fs::Mesh>(spk_geo, createSparkRibbonMaterial("czm_crack_sparks"));
+  out.spark_ribbons->name = "czm_crack_sparks";
+  out.scene->add(out.spark_ribbons);
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.01, 20.0);
+  out.camera->position.set(0.55, 0.56, 0.88);
+  out.camera->lookAt(0.0, 0.24, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncCohesiveFracture3DPEScene(out, sim);
+  return out;
+}
+
+void syncCohesiveFracture3DPEScene(CohesiveFracture3DPeScene& pe_scene, const CohesiveFracture3DSolver& sim) {
+  const auto& frags = sim.fragments();
+  const std::size_t n = std::min(frags.size(), pe_scene.frag_meshes.size());
+  const bool is_glass = (sim.config().preset == CohesiveFracturePreset3D::TemperedGlassShatter);
+  const bool is_ceramic = (sim.config().preset == CohesiveFracturePreset3D::CeramicTileSpall);
+  const bool is_metal = (sim.config().preset == CohesiveFracturePreset3D::CastLugOverloadSnap);
+  const fs::Color intact_col(is_glass ? 0x9be7ffu : (is_ceramic ? 0x475569u : (is_metal ? 0x73859au : 0x9ba3afu)));
+
+  for (std::size_t i = 0; i < n; ++i) {
+    const auto& f = frags[i];
+    auto& m = pe_scene.frag_meshes[i];
+    m->position.set(f.x, f.y, f.z);
+    m->quaternion = fs::Quaternion(f.quat[0], f.quat[1], f.quat[2], f.quat[3]);
+
+    if (m->material) {
+      if (f.broken_face_count > 0) {
+        // Freshly fractured shard shows distinct warm-amber/crimson exposed fracture highlight
+        const double frac_u = std::clamp(static_cast<double>(f.broken_face_count) / 4.0, 0.25, 1.0);
+        m->material->color = intact_col.lerp(fs::Color(f.detached ? 0xf97316u : 0xef4444u), 0.55 * frac_u);
+        m->material->emissive = fs::Color(0xff5222u);
+        m->material->emissiveIntensity = f.detached ? 0.18 : 0.42 * frac_u;
+      } else if (f.damage_max > 0.08) {
+        // Active cohesive process zone glowing ahead of crack tip
+        m->material->color = intact_col.lerp(fs::Color(0xfbbf24u), f.damage_max);
+        m->material->emissive = fs::Color(0xf59e0bu);
+        m->material->emissiveIntensity = 0.55 * f.damage_max;
+      } else {
+        m->material->color = f.anchored ? fs::Color(0x38bdf8u).lerp(intact_col, 0.55) : intact_col;
+        m->material->emissive.setHex(0x000000u);
+        m->material->emissiveIntensity = 0.0;
+      }
+    }
+    m->userData["frag_id"] = static_cast<double>(f.id);
+    m->userData["cluster_id"] = static_cast<double>(f.cluster_id);
+    m->userData["detached"] = f.detached ? 1.0 : 0.0;
+    m->userData["broken_faces"] = static_cast<double>(f.broken_face_count);
+    m->userData["damage_max"] = f.damage_max;
+  }
+
+  if (pe_scene.impactor_mesh) {
+    pe_scene.impactor_mesh->position.set(sim.impactor().x, sim.impactor().y, sim.impactor().z);
+  }
+
+  if (pe_scene.spark_ribbons) {
+    std::vector<std::array<double, 3>> rpos, rvel, rcol;
+    for (const auto& sp : sim.sparks()) {
+      if (sp.life <= 0.02) continue;
+      rpos.push_back({sp.x, sp.y, sp.z});
+      rvel.push_back({sp.vx, sp.vy, sp.vz});
+      rcol.push_back({1.0, 0.65 + 0.30 * sp.life, 0.25 + 0.55 * sp.life});
+    }
+    pe_scene.spark_ribbons->geometry = buildMotionSparkRibbonGeometry(rpos, rvel, rcol, 0.008, 0.015);
+  }
+
+  if (pe_scene.scene) {
+    pe_scene.scene->updateMatrixWorld(true);
+  }
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

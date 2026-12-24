@@ -551,8 +551,94 @@ bool ImplicitFemPhaseField3DSolver::loadCustomStlOrObj(std::string_view raw_mesh
   cfg_.preset = ImplicitFemPreset3D::CustomStlObjMesh;
   cfg_.nx = nx; cfg_.ny = ny; cfg_.nz = nz;
   cfg_.domain_lx_m = lx; cfg_.domain_ly_m = ly; cfg_.domain_lz_m = lz;
+  use_custom_force_vec_ = false;
   buildMeshFromVoxelMask(mask, nx, ny, nz, 0.0, 0.0, 0.0, lx, ly, lz);
   return !elems_.empty();
+}
+
+bool ImplicitFemPhaseField3DSolver::loadFromAssemblyVoxels(
+    const std::vector<std::uint8_t>& active_mask,
+    const std::vector<double>& stiffness_scale_mask,
+    int nx, int ny, int nz,
+    double x0, double y0, double z0,
+    double lx, double ly, double lz,
+    const std::vector<std::array<double, 6>>& support_aabbs,
+    const std::vector<std::array<double, 6>>& load_aabbs,
+    const std::array<double, 3>& total_force_n) {
+  if (nx < 2 || ny < 2 || nz < 2) return false;
+  const std::size_t expected = static_cast<std::size_t>(nx * ny * nz);
+  if (active_mask.size() != expected) return false;
+
+  cfg_.preset = ImplicitFemPreset3D::CustomStlObjMesh;
+  cfg_.nx = nx; cfg_.ny = ny; cfg_.nz = nz;
+  cfg_.domain_lx_m = std::max(1e-3, lx);
+  cfg_.domain_ly_m = std::max(1e-3, ly);
+  cfg_.domain_lz_m = std::max(1e-3, lz);
+  buildMeshFromVoxelMask(active_mask, nx, ny, nz, x0, y0, z0, cfg_.domain_lx_m, cfg_.domain_ly_m, cfg_.domain_lz_m);
+  if (elems_.empty()) return false;
+
+  // Assign per-element stiffness ratio E_part / E_ref from multi-material assembly
+  if (stiffness_scale_mask.size() == expected) {
+    for (auto& el : elems_) {
+      const std::size_t vid = static_cast<std::size_t>((el.gz * ny + el.gy) * nx + el.gx);
+      el.stiffness_scale = std::clamp(stiffness_scale_mask[vid], 0.02, 12.0);
+    }
+  }
+
+  // Override default supports when custom assembly support boxes are provided
+  if (!support_aabbs.empty()) {
+    int custom_fixed = 0;
+    for (auto& nd : nodes_) {
+      nd.fixed_x = nd.fixed_y = nd.fixed_z = false;
+      for (const auto& box : support_aabbs) {
+        if (nd.x0 >= box[0] && nd.x0 <= box[3] &&
+            nd.y0 >= box[1] && nd.y0 <= box[4] &&
+            nd.z0 >= box[2] && nd.z0 <= box[5]) {
+          nd.fixed_x = nd.fixed_y = nd.fixed_z = true;
+          ++custom_fixed;
+          break;
+        }
+      }
+    }
+    if (custom_fixed < 3) {
+      // Fallback: anchor minimum-Y base layer so linear system stays strictly SPD
+      double min_y = nodes_[0].y0;
+      for (const auto& nd : nodes_) min_y = std::min(min_y, nd.y0);
+      for (auto& nd : nodes_) {
+        if (nd.y0 <= min_y + 0.25 * hy_) {
+          nd.fixed_x = nd.fixed_y = nd.fixed_z = true;
+        }
+      }
+    }
+  }
+
+  // Override loaded nodes when custom assembly load regions are provided
+  if (!load_aabbs.empty()) {
+    std::vector<int> custom_loaded;
+    for (std::size_t i = 0; i < nodes_.size(); ++i) {
+      const auto& nd = nodes_[i];
+      if (nd.fixed_x && nd.fixed_y && nd.fixed_z) continue;
+      for (const auto& box : load_aabbs) {
+        if (nd.x0 >= box[0] && nd.x0 <= box[3] &&
+            nd.y0 >= box[1] && nd.y0 <= box[4] &&
+            nd.z0 >= box[2] && nd.z0 <= box[5]) {
+          custom_loaded.push_back(static_cast<int>(i));
+          break;
+        }
+      }
+    }
+    if (!custom_loaded.empty()) {
+      loaded_nodes_ = std::move(custom_loaded);
+    }
+  }
+
+  custom_force_n_ = total_force_n;
+  use_custom_force_vec_ = true;
+  cfg_.applied_load_n = std::sqrt(
+      total_force_n[0] * total_force_n[0] +
+      total_force_n[1] * total_force_n[1] +
+      total_force_n[2] * total_force_n[2]);
+  return true;
 }
 
 void ImplicitFemPhaseField3DSolver::assembleAndSolveElasticity(
@@ -565,10 +651,10 @@ void ImplicitFemPhaseField3DSolver::assembleAndSolveElasticity(
   std::vector<std::map<int, double>> rows(static_cast<std::size_t>(ndof));
   std::vector<double> rhs(static_cast<std::size_t>(ndof), 0.0);
 
-  // Assemble global degraded stiffness K(d) = sum_e ((1 - d_e)^2 + k_res) * Ke_ref
+  // Assemble global degraded stiffness K(d) = sum_e scale_e * ((1 - d_e)^2 + k_res) * Ke_ref
   for (const auto& el : elems_) {
     const double one_minus_d = std::clamp(1.0 - el.phase_field_d, 0.0, 1.0);
-    const double g_deg = one_minus_d * one_minus_d + 1.0e-4;
+    const double g_deg = el.stiffness_scale * (one_minus_d * one_minus_d + 1.0e-4);
     for (int a = 0; a < 8; ++a) {
       const int na = el.nodes[static_cast<std::size_t>(a)];
       for (int b = 0; b < 8; ++b) {
@@ -585,11 +671,23 @@ void ImplicitFemPhaseField3DSolver::assembleAndSolveElasticity(
     }
   }
 
-  // Distribute total applied downward (-Y) force evenly across loaded face nodes
+  // Distribute applied force vector evenly across loaded face nodes
   if (!loaded_nodes_.empty()) {
-    const double f_per_node = -(cfg_.applied_load_n * load_factor) / static_cast<double>(loaded_nodes_.size());
-    for (int nid : loaded_nodes_) {
-      rhs[static_cast<std::size_t>(nid * 3 + 1)] += f_per_node;
+    const double inv_n = 1.0 / static_cast<double>(loaded_nodes_.size());
+    if (use_custom_force_vec_) {
+      const double fx = custom_force_n_[0] * load_factor * inv_n;
+      const double fy = custom_force_n_[1] * load_factor * inv_n;
+      const double fz = custom_force_n_[2] * load_factor * inv_n;
+      for (int nid : loaded_nodes_) {
+        rhs[static_cast<std::size_t>(nid * 3 + 0)] += fx;
+        rhs[static_cast<std::size_t>(nid * 3 + 1)] += fy;
+        rhs[static_cast<std::size_t>(nid * 3 + 2)] += fz;
+      }
+    } else {
+      const double f_per_node = -(cfg_.applied_load_n * load_factor) * inv_n;
+      for (int nid : loaded_nodes_) {
+        rhs[static_cast<std::size_t>(nid * 3 + 1)] += f_per_node;
+      }
     }
   }
 

@@ -6,12 +6,14 @@
 #include <vector>
 
 #include "physics/architecture_3d_solver.h"
+#include "physics/assembly_contact_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/ballistics_armor_solver.h"
 #include "physics/blast_3d_combustion_solver.h"
 #include "physics/blast_euler_fsi_solver.h"
 #include "physics/civil_asphalt_blast_solver.h"
 #include "physics/cnc_contour_3d_solver.h"
+#include "physics/cohesive_fracture_3d_solver.h"
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
@@ -415,6 +417,35 @@ struct Blast3DCombustionPeScene {
 
 [[nodiscard]] Blast3DCombustionPeScene buildBlast3DCombustionPEScene(const Blast3DCombustionSolver& sim);
 void syncBlast3DCombustionPEScene(Blast3DCombustionPeScene& pe_scene, const Blast3DCombustionSolver& sim);
+
+/// Live 3D Progressive Engine scene graph for Direct Multi-Part Assembly, Bolt/Weld Contact
+/// & STL/OBJ Workbench (Scene 23) with glowing bolts, weld beads, supports & 3D load arrows.
+struct AssemblyContactPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Group> parts_group;
+  std::shared_ptr<fs::Group> joints_group;
+  std::shared_ptr<fs::Group> loads_group;
+  std::vector<std::shared_ptr<fs::Mesh>> part_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> joint_meshes;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] AssemblyContactPeScene buildAssemblyContactPEScene(const AssemblyContactSolver& sim);
+void syncAssemblyContactPEScene(AssemblyContactPeScene& pe_scene, const AssemblyContactSolver& sim);
+
+/// Live 3D Progressive Engine scene graph for 3D Cohesive Zone / XFEM Fracture & Colliding
+/// 6-DOF Rigid Fragments (Scene 24) with exposed glowing crack surfaces, rigid impactor, and spark ribbons.
+struct CohesiveFracture3DPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Group> frags_group;
+  std::vector<std::shared_ptr<fs::Mesh>> frag_meshes;
+  std::shared_ptr<fs::Mesh> impactor_mesh;
+  std::shared_ptr<fs::Mesh> spark_ribbons;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] CohesiveFracture3DPeScene buildCohesiveFracture3DPEScene(const CohesiveFracture3DSolver& sim);
+void syncCohesiveFracture3DPEScene(CohesiveFracture3DPeScene& pe_scene, const CohesiveFracture3DSolver& sim);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

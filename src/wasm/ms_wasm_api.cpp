@@ -13,6 +13,7 @@
 #include "materials/constitutive_models.h"
 #include "materials/material_spec.h"
 #include "physics/architecture_3d_solver.h"
+#include "physics/assembly_contact_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
 #include "physics/ballistics_armor_solver.h"
 #include "physics/bending_crack_forecast.h"
@@ -20,6 +21,7 @@
 #include "physics/blast_euler_fsi_solver.h"
 #include "physics/civil_asphalt_blast_solver.h"
 #include "physics/cnc_contour_3d_solver.h"
+#include "physics/cohesive_fracture_3d_solver.h"
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
 #include "physics/drivetrain_gear_solver.h"
@@ -68,6 +70,10 @@ std::unique_ptr<ms::Blast3DCombustionSolver> g_blast3d;
 ms::Blast3DSummary g_blast3d_sum{};
 std::unique_ptr<ms::SceneBuilderPhysics> g_builder;
 ms::BuilderStructuralSummary g_builder_sum{};
+std::unique_ptr<ms::AssemblyContactSolver> g_assembly;
+ms::AssemblySolveSummary g_assembly_sum{};
+std::unique_ptr<ms::CohesiveFracture3DSolver> g_cohesive3d;
+ms::CohesiveFracture3DSummary g_cohesive3d_sum{};
 std::string g_last_vtk_export;
 }  // namespace
 
@@ -943,8 +949,50 @@ MS_WASM_EXPORT const char* ms_export_vtk_solver(const char* solver_id) {
   else if (sid == "water3d" && g_water3d) g_last_vtk_export = ms::VtkExporter::exportFluid3D(*g_water3d);
   else if (sid == "blast3d" && g_blast3d) g_last_vtk_export = ms::VtkExporter::exportBlast3D(*g_blast3d);
   else if (sid == "builder" && g_builder) g_last_vtk_export = ms::VtkExporter::exportBuilder3D(*g_builder);
+  else if (sid == "assembly" && g_assembly) g_last_vtk_export = ms::VtkExporter::exportAssembly3D(*g_assembly);
+  else if (sid == "cohesive3d" && g_cohesive3d) g_last_vtk_export = ms::VtkExporter::exportCohesiveFracture3D(*g_cohesive3d);
   else g_last_vtk_export.clear();
   return g_last_vtk_export.c_str();
 }
+
+// --- Multi-Part 3D Assembly & Bolt/Weld Contact Bridge ---
+MS_WASM_EXPORT int ms_assembly_init(const char* preset_id, double load_kn, double bolt_scale, double weld_scale) {
+  g_assembly = std::make_unique<ms::AssemblyContactSolver>();
+  if (preset_id != nullptr) g_assembly->loadPreset(preset_id);
+  g_assembly->setBoltPreloadScale(bolt_scale);
+  g_assembly->setWeldThroatScale(weld_scale);
+  g_assembly->setPrimaryLoad(0.0, -std::clamp(load_kn, 1.0, 400.0) * 1000.0, 0.2 * load_kn * 1000.0);
+  g_assembly_sum = g_assembly->evaluateContacts();
+  return g_assembly_sum.joint_count;
+}
+MS_WASM_EXPORT double ms_assembly_min_joint_sf() { return g_assembly ? g_assembly_sum.min_joint_sf : 100.0; }
+MS_WASM_EXPORT int ms_assembly_slipped_joints() { return g_assembly ? g_assembly_sum.slipped_joints : 0; }
+MS_WASM_EXPORT int ms_assembly_failed_joints() { return g_assembly ? g_assembly_sum.failed_joints : 0; }
+MS_WASM_EXPORT double ms_assembly_compile_fem3d_mises() {
+  if (!g_assembly) return 0.0;
+  auto fem = g_assembly->compileAndSolveFem3D(10, true);
+  g_assembly_sum = g_assembly->lastSummary();
+  if (fem) g_fem3d = std::move(fem);
+  return g_assembly_sum.fem_max_mises_mpa;
+}
+
+// --- 3D Cohesive Zone / XFEM Fracture & Colliding Fragments Bridge ---
+MS_WASM_EXPORT int ms_cohesive3d_init(const char* preset_id, double energy_scale, double friction_mu) {
+  ms::CohesiveFracture3DConfig cfg;
+  cfg.preset = (preset_id != nullptr) ? ms::parseCohesiveFracturePreset3D(preset_id) : ms::CohesiveFracturePreset3D::NotchedConcreteBeam;
+  cfg.impact_energy_scale = std::clamp(energy_scale, 0.2, 3.0);
+  cfg.friction_mu = std::clamp(friction_mu, 0.05, 1.2);
+  g_cohesive3d = std::make_unique<ms::CohesiveFracture3DSolver>(cfg);
+  g_cohesive3d_sum = g_cohesive3d->lastSummary();
+  return g_cohesive3d_sum.fragment_count;
+}
+MS_WASM_EXPORT int ms_cohesive3d_step(double dt_s) {
+  if (!g_cohesive3d) return 0;
+  g_cohesive3d_sum = g_cohesive3d->step(dt_s);
+  return g_cohesive3d_sum.broken_interfaces;
+}
+MS_WASM_EXPORT int ms_cohesive3d_detached() { return g_cohesive3d ? g_cohesive3d_sum.detached_fragments : 0; }
+MS_WASM_EXPORT int ms_cohesive3d_clusters() { return g_cohesive3d ? g_cohesive3d_sum.connected_clusters : 1; }
+MS_WASM_EXPORT double ms_cohesive3d_crack_area_cm2() { return g_cohesive3d ? g_cohesive3d_sum.crack_area_cm2 : 0.0; }
 
 }  // extern "C"

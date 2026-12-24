@@ -213,6 +213,24 @@ void MlsMpm3DContinuumSolver::configure(const Mpm3DConfig& cfg) {
   reset();
 }
 
+void MlsMpm3DContinuumSolver::loadCustomParticles(std::vector<Mpm3DParticle> custom_particles, double domain_x_m) {
+  cfg_.domain_x_m = std::clamp(domain_x_m, 0.15, 20.0);
+  dx_m_ = cfg_.domain_x_m / static_cast<double>(cfg_.grid_nx);
+  inv_dx_ = 1.0 / dx_m_;
+  domain_y_m_ = dx_m_ * static_cast<double>(cfg_.grid_ny);
+  domain_z_m_ = dx_m_ * static_cast<double>(cfg_.grid_nz);
+  const std::size_t gsize = static_cast<std::size_t>(cfg_.grid_nx * cfg_.grid_ny * cfg_.grid_nz);
+  grid_mass_.assign(gsize, 0.0);
+  grid_vx_.assign(gsize, 0.0);
+  grid_vy_.assign(gsize, 0.0);
+  grid_vz_.assign(gsize, 0.0);
+  particles_ = std::move(custom_particles);
+  time_s_ = 0.0;
+  peak_pressure_gpa_ = 0.0;
+  target_back_x_ = 0.65 * cfg_.domain_x_m;
+  init_v0_ = std::max(100.0, cfg_.impact_velocity_m_s);
+}
+
 void MlsMpm3DContinuumSolver::reset() {
   particles_.clear();
   time_s_ = 0.0;
