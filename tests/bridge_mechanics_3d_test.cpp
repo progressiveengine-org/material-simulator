@@ -91,6 +91,39 @@ int main() {
     assert(s.broken_members >= 1);
   }
 
+  // 3b. REGRESSION: Full demolition of Box-Girder Bridge -> ZERO phantom floating deck/vehicles, SF == 0.0!
+  {
+    ms::BridgeMechanicsConfig cfg{};
+    cfg.type = ms::BridgeArchType::BeamBoxGirder;
+    cfg.material = ms::BridgeMaterialKind::StructuralSteel;
+    cfg.scenario = ms::BridgeLoadScenario::MovingConvoy;
+    cfg.span_m = 24.0;
+    cfg.live_load_tons = 65.0;
+    ms::BridgeMechanics3DSolver sol(cfg);
+    // Sever EVERY single member (100% demolition!)
+    int cuts = 0;
+    while (sol.severCriticalMember() >= 0) ++cuts;
+    assert(cuts == static_cast<int>(sol.members().size()));
+    ms::BridgeMechanicsSummary s{};
+    for (int k = 0; k < 120; ++k) s = sol.step(0.03);  // 3.6 s of free fall into river
+    assert(s.collapsed);
+    assert(s.broken_members == s.member_count);
+    assert(s.min_safety_factor == 0.0);
+    assert(s.total_mass_tons < 0.01);
+    assert(s.fundamental_freq_hz == 0.0);
+    // Interior deck nodes MUST drop all the way to canyon floor (no phantom Laplacian levitation!)
+    assert(s.max_deflection_mm > 8000.0);
+    // Every vehicle over the destroyed span MUST fall into the river (no flying trucks!)
+    int fallen_trucks = 0;
+    for (const auto& v : sol.vehicles()) {
+      if (v.fallen && v.y < -5.5) ++fallen_trucks;
+    }
+    assert(fallen_trucks >= 1);
+    std::printf("[REGRESSION] Full Box-Girder Demolition OK | cuts=%d/%d defl=%.0fmm SF=%.2f fallen=%d (%s)\n",
+                s.broken_members, s.member_count, s.max_deflection_mm, s.min_safety_factor,
+                fallen_trucks, s.failure_mode.c_str());
+  }
+
   // 4. Verify 53/53 Experimental & Analytical V&V 3.0+ benchmarks (including VV-51..VV-53)
   {
     const auto vv = ms::runExperimentalVvSuite();

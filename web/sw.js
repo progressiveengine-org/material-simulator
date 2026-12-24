@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Material Simulator 5.0 Offline-First PWA Service Worker
-const CACHE_NAME = "material-simulator-v5-offline-19";
+const CACHE_NAME = "material-simulator-v5-offline-20";
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./styles.css?v=18",
-  "./app.js?v=19",
-  "./webgpu_mpm_compute.js?v=19",
-  "./physics_audio.js?v=19",
+  "./app.js?v=20",
+  "./webgpu_mpm_compute.js?v=20",
+  "./physics_audio.js?v=20",
   "./hp_worker.js",
   "./manifest.webmanifest",
   "./l10n/ui/en.json",

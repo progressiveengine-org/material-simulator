@@ -100,7 +100,7 @@
   "ui.status_md_crack": "原子键断裂 — 纳米裂纹扩展",
   "ui.view_2d": "2D 工程视图",
   "ui.view_3d_pe": "3D Progressive Engine (WebGL2)",
-  "ui.view_webgpu": "WebGPU 65k-262k 3D",
+  "ui.view_webgpu": "WebGPU 65k-4M 3D",
   "ui.wg_reset": "重置 GPU",
   "ui.render_gi": "PE 0.2 GI+FXAA",
   "ui.render_bloom": "HDR 泛光",

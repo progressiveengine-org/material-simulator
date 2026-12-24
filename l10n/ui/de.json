@@ -100,7 +100,7 @@
   "ui.status_md_crack": "ATOMARE BINDUNGSSPALUNG — NANORISS",
   "ui.view_2d": "2D-Ingenieuransicht",
   "ui.view_3d_pe": "3D Progressive Engine (WebGL2)",
-  "ui.view_webgpu": "WebGPU 65k-262k 3D",
+  "ui.view_webgpu": "WebGPU 65k-4M 3D",
   "ui.wg_reset": "GPU Reset",
   "ui.render_gi": "PE 0.2 GI+FXAA",
   "ui.render_bloom": "HDR Bloom",

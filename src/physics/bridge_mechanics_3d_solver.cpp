@@ -690,18 +690,21 @@ bool BridgeMechanics3DSolver::severMember(int member_idx) {
 int BridgeMechanics3DSolver::severCriticalMember() {
   int best = -1;
   double best_score = -1.0;
-  for (int i = 0; i < static_cast<int>(members_.size()); ++i) {
-    const auto& m = members_[static_cast<std::size_t>(i)];
-    if (m.broken || m.role == BridgeMemberRole::LateralBrace) continue;
-    const double role_bonus =
-        (m.role == BridgeMemberRole::TensionCable || m.role == BridgeMemberRole::HangerStay ||
-         m.role == BridgeMemberRole::PylonPier || m.role == BridgeMemberRole::ArchRib)
-            ? 2.2
-            : 1.0;
-    const double sc = (0.05 + m.utilization) * role_bonus;
-    if (sc > best_score) {
-      best_score = sc;
-      best = i;
+  for (int pass = 0; pass < 2 && best < 0; ++pass) {
+    for (int i = 0; i < static_cast<int>(members_.size()); ++i) {
+      const auto& m = members_[static_cast<std::size_t>(i)];
+      if (m.broken) continue;
+      if (pass == 0 && m.role == BridgeMemberRole::LateralBrace) continue;
+      const double role_bonus =
+          (m.role == BridgeMemberRole::TensionCable || m.role == BridgeMemberRole::HangerStay ||
+           m.role == BridgeMemberRole::PylonPier || m.role == BridgeMemberRole::ArchRib)
+              ? 2.2
+              : 1.0;
+      const double sc = (0.05 + m.utilization) * role_bonus;
+      if (sc > best_score) {
+        best_score = sc;
+        best = i;
+      }
     }
   }
   if (best >= 0) severMember(best);
@@ -788,53 +791,102 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
       }
     }
 
-    // 2. Live Moving Vehicles rolling along the deformed 3D bridge deck!
+    // 2. Live Moving Vehicles: ONLY supported by INTACT DeckGirder members or solid riverbank abutments!
     for (auto& v : vehicles_) {
       if (!v.fallen) {
         v.x += v.speed_m_s * dt;
-        if (v.x > halfL + 4.0) v.x = -halfL - 2.0;
+        if (v.x > halfL + 4.5) v.x = -halfL - 3.5;
 
-        // Find nearest deck station pair around v.x to transfer wheel load and sample deck elevation/slope
-        double y_sum = 0.0, w_sum = 0.0, slope_num = 0.0;
-        int near_count = 0;
-        const double wheel_f = v.mass_tons * 1000.0 * kGravity * overload_mult;
-        for (std::size_t i = 0; i < nodes_.size(); ++i) {
-          const auto& n = nodes_[i];
-          if (!n.is_deck) continue;
-          const double d = std::abs(n.x - v.x);
-          const double rad = (L / 8.0) * 1.25;
-          if (d < rad) {
-            const double w = 1.0 - d / rad;
-            y_sum += w * n.y;
-            w_sum += w;
-            slope_num += w * ((n.x >= v.x) ? 1.0 : -1.0) * n.y;
-            ++near_count;
+        // Solid concrete approach banks outside the clear span
+        if (v.x <= -halfL || v.x >= halfL) {
+          v.y = 0.72;
+          v.pitch_rad = 0.0;
+          v.vy = 0.0;
+          continue;
+        }
+
+        // Query ONLY intact DeckGirder segments spanning v.x (zero phantom support over broken bays!)
+        double y_sum = 0.0, slope_sum = 0.0;
+        int support_count = 0;
+        int sup_a[4] = {-1, -1, -1, -1};
+        int sup_b[4] = {-1, -1, -1, -1};
+        double sup_t[4] = {0.5, 0.5, 0.5, 0.5};
+
+        for (const auto& m : members_) {
+          if (m.broken || m.role != BridgeMemberRole::DeckGirder) continue;
+          const auto& na = nodes_[static_cast<std::size_t>(m.node_a)];
+          const auto& nb = nodes_[static_cast<std::size_t>(m.node_b)];
+          const double x_lo = std::min(na.x, nb.x) - 0.12;
+          const double x_hi = std::max(na.x, nb.x) + 0.12;
+          if (v.x >= x_lo && v.x <= x_hi) {
+            const double span_x = nb.x - na.x;
+            if (std::abs(span_x) < 0.25) continue;
+            const double t = clampV((v.x - na.x) / span_x, 0.0, 1.0);
+            const double y_seg = na.y + t * (nb.y - na.y);
+            const double slope = (nb.y - na.y) / span_x;
+            y_sum += y_seg;
+            slope_sum += slope;
+            if (support_count < 4) {
+              sup_a[support_count] = m.node_a;
+              sup_b[support_count] = m.node_b;
+              sup_t[support_count] = t;
+            }
+            ++support_count;
           }
         }
-        if (w_sum > 1.0e-4) {
-          const double deck_y = y_sum / w_sum;
-          v.y = deck_y + 0.72;
-          v.pitch_rad = clampV(slope_num / (w_sum * 4.0), -0.55, 0.55);
-          if (deck_y < water_level_y_ + 0.2 && cfg_.type != BridgeArchType::FloatingPontoon) {
+
+        if (support_count > 0) {
+          const double deck_y = y_sum / static_cast<double>(support_count);
+          const double avg_slope = slope_sum / static_cast<double>(support_count);
+          const bool submerged = (deck_y < water_level_y_ + 0.15 && cfg_.type != BridgeArchType::FloatingPontoon);
+          const bool too_steep = (std::abs(avg_slope) > 0.72);
+          const bool dropped_away = (v.y - (deck_y + 0.72) > 1.35);
+
+          if (submerged || too_steep || dropped_away) {
             v.fallen = true;
+            v.vy = std::min(0.0, v.vy - 1.2);
           } else {
-            for (std::size_t i = 0; i < nodes_.size(); ++i) {
-              const auto& n = nodes_[i];
-              if (!n.is_deck || n.fixed) continue;
-              const double d = std::abs(n.x - v.x);
-              const double rad = (L / 8.0) * 1.25;
-              if (d < rad) {
-                const double w = (1.0 - d / rad) / w_sum;
-                fy[i] -= wheel_f * w;
+            v.y = deck_y + 0.72;
+            v.pitch_rad = clampV(std::atan(avg_slope), -0.60, 0.60);
+            v.vy = 0.0;
+            const double wheel_f = v.mass_tons * 1000.0 * kGravity * overload_mult;
+            const int n_apply = std::min(support_count, 4);
+            const double per_seg = wheel_f / static_cast<double>(n_apply);
+            for (int k = 0; k < n_apply; ++k) {
+              const int ia = sup_a[k];
+              const int ib = sup_b[k];
+              if (ia >= 0 && !nodes_[static_cast<std::size_t>(ia)].fixed) {
+                fy[static_cast<std::size_t>(ia)] -= per_seg * (1.0 - sup_t[k]);
+              }
+              if (ib >= 0 && !nodes_[static_cast<std::size_t>(ib)].fixed) {
+                fy[static_cast<std::size_t>(ib)] -= per_seg * sup_t[k];
               }
             }
           }
-        } else if (near_count == 0 && std::abs(v.x) < halfL) {
+        } else {
+          // No intact deck beneath vehicle -> plunges off broken bridge into canyon/river!
           v.fallen = true;
+          v.vy = std::min(0.0, v.vy - 0.5);
         }
       } else {
-        v.vy -= kGravity * dt;
-        v.y = std::max(canyon_floor_y_ + 0.6, v.y + v.vy * dt);
+        // Real projectile fall, nose-down pitch & water splashdown drag into the river!
+        const bool in_water = (v.y < water_level_y_);
+        const double g_eff = in_water ? (kGravity * 0.45) : kGravity;
+        v.vy -= g_eff * dt;
+        if (in_water) {
+          v.vy *= (1.0 - 2.8 * dt);
+          v.speed_m_s *= (1.0 - 4.0 * dt);
+        }
+        v.x = clampV(v.x + v.speed_m_s * dt, -halfL + 0.5, halfL - 0.5);
+        v.y += v.vy * dt;
+        if (v.y <= canyon_floor_y_ + 0.6) {
+          v.y = canyon_floor_y_ + 0.6;
+          v.vy = 0.0;
+          v.speed_m_s *= 0.85;
+          v.pitch_rad *= 0.96;
+        } else {
+          v.pitch_rad = clampV(v.pitch_rad - 1.35 * dt, -0.85, 0.45);
+        }
       }
     }
 
@@ -934,22 +986,31 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
       }
     }
 
-    // 4. Mild flexural deck stiffness & transverse stability for open deck spans (Suspension / Cable-Stayed / Pontoon)
+    // 4. Physical flexural deck continuity ONLY across INTACT adjacent DeckGirder members (ZERO phantom forces over cuts!)
     if (cfg_.type == BridgeArchType::SuspensionCatenary || cfg_.type == BridgeArchType::CableStayedFan ||
         cfg_.type == BridgeArchType::FloatingPontoon || cfg_.type == BridgeArchType::BeamBoxGirder) {
       const double k_bend = (cfg_.type == BridgeArchType::BeamBoxGirder) ? 4.8e6 : 1.6e6;
+      std::vector<int> intact_left(nodes_.size(), -1);
+      std::vector<int> intact_right(nodes_.size(), -1);
+      for (const auto& m : members_) {
+        if (m.broken || m.role != BridgeMemberRole::DeckGirder) continue;
+        const auto& na = nodes_[static_cast<std::size_t>(m.node_a)];
+        const auto& nb = nodes_[static_cast<std::size_t>(m.node_b)];
+        if (na.span_col < nb.span_col) {
+          intact_right[static_cast<std::size_t>(m.node_a)] = m.node_b;
+          intact_left[static_cast<std::size_t>(m.node_b)] = m.node_a;
+        } else if (nb.span_col < na.span_col) {
+          intact_right[static_cast<std::size_t>(m.node_b)] = m.node_a;
+          intact_left[static_cast<std::size_t>(m.node_a)] = m.node_b;
+        }
+      }
       for (std::size_t i = 0; i < nodes_.size(); ++i) {
         if (!nodes_[i].is_deck || nodes_[i].fixed) continue;
-        // Discrete Laplacian bending resistance across adjacent deck nodes on the same rail
-        int left_i = -1, right_i = -1;
-        for (std::size_t j = 0; j < nodes_.size(); ++j) {
-          if (!nodes_[j].is_deck || std::abs(nodes_[j].z0 - nodes_[i].z0) > 0.2) continue;
-          if (nodes_[j].span_col == nodes_[i].span_col - 1) left_i = static_cast<int>(j);
-          if (nodes_[j].span_col == nodes_[i].span_col + 1) right_i = static_cast<int>(j);
-        }
-        if (left_i >= 0 && right_i >= 0) {
-          const double y_avg = 0.5 * (nodes_[static_cast<std::size_t>(left_i)].y +
-                                      nodes_[static_cast<std::size_t>(right_i)].y);
+        const int li = intact_left[i];
+        const int ri = intact_right[i];
+        if (li >= 0 && ri >= 0) {
+          const double y_avg = 0.5 * (nodes_[static_cast<std::size_t>(li)].y +
+                                      nodes_[static_cast<std::size_t>(ri)].y);
           fy[i] += k_bend * (y_avg - nodes_[i].y);
         }
       }
@@ -975,16 +1036,18 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
     }
   }
 
-  // Compute summary engineering telemetry
-  int n_broken = 0, n_buckled = 0, n_tens = 0, n_comp = 0;
+  // Compute summary engineering telemetry + real BFS roadway continuity check!
+  int n_broken = 0, n_buckled = 0, n_tens = 0, n_comp = 0, n_intact_cables = 0;
   double max_t = 0.0, max_c = 0.0, max_util = 0.0, max_defl_m = 0.0, max_draft_m = 0.0;
   double cable_h = 0.0;
+  double intact_mass_kg = 0.0;
 
   for (const auto& m : members_) {
     if (m.broken) {
       ++n_broken;
       continue;
     }
+    intact_mass_kg += mp.rho_kg_m3 * m.area_m2 * m.rest_len_m;
     if (m.buckled) ++n_buckled;
     if (m.stress_mpa > 0.5) {
       ++n_tens;
@@ -995,9 +1058,45 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
     }
     max_util = std::max(max_util, m.utilization);
     if (m.role == BridgeMemberRole::TensionCable) {
+      ++n_intact_cables;
       cable_h = std::max(cable_h, std::abs(m.axial_force_kn));
     }
   }
+
+  // BFS graph check: is there still an unbroken DeckGirder path from left bank (col=0) to right bank (col=max_col)?
+  int max_col = 0;
+  for (const auto& n : nodes_) {
+    if (n.is_deck) max_col = std::max(max_col, n.span_col);
+  }
+  std::vector<bool> vis(nodes_.size(), false);
+  std::vector<int> q;
+  for (std::size_t i = 0; i < nodes_.size(); ++i) {
+    if (nodes_[i].is_deck && nodes_[i].span_col == 0) {
+      vis[i] = true;
+      q.push_back(static_cast<int>(i));
+    }
+  }
+  for (std::size_t qi = 0; qi < q.size(); ++qi) {
+    const int u = q[qi];
+    for (const auto& m : members_) {
+      if (m.broken || m.role != BridgeMemberRole::DeckGirder) continue;
+      int nxt = -1;
+      if (m.node_a == u) nxt = m.node_b;
+      else if (m.node_b == u) nxt = m.node_a;
+      if (nxt >= 0 && !vis[static_cast<std::size_t>(nxt)]) {
+        vis[static_cast<std::size_t>(nxt)] = true;
+        q.push_back(nxt);
+      }
+    }
+  }
+  bool deck_continuous = false;
+  for (std::size_t i = 0; i < nodes_.size(); ++i) {
+    if (nodes_[i].is_deck && nodes_[i].span_col == max_col && vis[i]) {
+      deck_continuous = true;
+      break;
+    }
+  }
+
   for (const auto& n : nodes_) {
     if (n.is_deck && !n.fixed) {
       max_defl_m = std::max(max_defl_m, std::abs(n.y - n.y0));
@@ -1007,13 +1106,20 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
     }
   }
 
+  const int intact_members = static_cast<int>(members_.size()) - n_broken;
+  const bool collapsed = (intact_members <= 0 || !deck_continuous || n_broken >= 4 || max_defl_m > L * 0.09);
+
   // Analytical fundamental vertical vibration frequency f1 ~ (pi / 2 L^2) * sqrt(EI / m)
-  const double f1 = clampV(14.0 * std::sqrt(mp.e_pa / (210.0e9 * (mp.rho_kg_m3 / 7850.0))) / std::max(20.0, L) * 3.8,
-                           0.18, 8.5);
-  const bool collapsed = (n_broken >= 4 || max_defl_m > L * 0.09);
+  const double f1 = collapsed ? 0.0
+      : clampV(14.0 * std::sqrt(mp.e_pa / (210.0e9 * (mp.rho_kg_m3 / 7850.0))) / std::max(20.0, L) * 3.8,
+               0.18, 8.5);
 
   std::string mode = "INTACT";
-  if (collapsed) {
+  if (intact_members <= 0) {
+    mode = "BRIDGE COMPLETELY DESTROYED (0 INTACT)";
+  } else if (!deck_continuous) {
+    mode = "SPAN SEVERED — DECK COLLAPSED INTO RIVER";
+  } else if (collapsed) {
     if (impact_triggered_) mode = "SHIP PIER IMPACT COLLAPSE";
     else if (cfg_.scenario == BridgeLoadScenario::WindFlutter) mode = "AEROELASTIC FLUTTER COLLAPSE";
     else if (n_buckled > 0) mode = "EULER BUCKLING PROGRESSIVE COLLAPSE";
@@ -1035,10 +1141,11 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
   summary_.max_tension_mpa = max_t;
   summary_.max_compression_mpa = max_c;
   summary_.max_deflection_mm = max_defl_m * 1000.0;
-  summary_.min_safety_factor = (max_util > 1.0e-3) ? std::min(12.0, 1.0 / max_util) : 12.0;
+  summary_.min_safety_factor = collapsed ? 0.0 : ((max_util > 1.0e-3) ? std::min(12.0, 1.0 / max_util) : 12.0);
   summary_.fundamental_freq_hz = f1;
+  summary_.total_mass_tons = intact_mass_kg * 0.001;
   summary_.cable_horiz_tension_kn =
-      (cfg_.type == BridgeArchType::SuspensionCatenary)
+      (cfg_.type == BridgeArchType::SuspensionCatenary && n_intact_cables > 0 && !collapsed)
           ? analyticalParabolicCableTensionKn(L, sag_or_rise_m_, (summary_.total_mass_tons * kGravity) / L)
           : cable_h;
   summary_.pontoon_draft_mm = max_draft_m * 1000.0;

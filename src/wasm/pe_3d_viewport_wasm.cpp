@@ -2257,10 +2257,11 @@ struct Pe3DViewportApp {
       fs::Raycaster ray;
       ray.setFromCamera(fs::Vector2(ndc_x, ndc_y), *br3_pe.camera);
       const auto hits = ray.intersectObjects(br3_pe.member_group->children, false);
-      if (!hits.empty()) {
+      for (const auto& hit : hits) {
         for (std::size_t i = 0; i < br3_pe.member_meshes.size(); ++i) {
-          if (br3_pe.member_meshes[i].get() == hits.front().object) {
+          if (br3_pe.member_meshes[i].get() == hit.object) {
             const auto& mem = br3_sim->members()[i];
+            if (mem.broken) break;  // Skip already-severed invisible members!
             std::snprintf(
                 buf, sizeof(buf),
                 "Severed Bridge Member #%d | %s %.1f MPa (F=%.0f kN, Util=%.0f%%)",
