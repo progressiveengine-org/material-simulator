@@ -96,7 +96,7 @@ void printUsage() {
       "  --material <material_id>        Seed catalog material ID\n"
       "  --precision <realtime|high|ultra>  Mesh/particle resolution tier\n"
       "  --backend <auto|cpu|openmp|vulkan|cuda>  Compute hardware backend selector\n"
-      "  --target-error <pct>            Adaptive Richardson convergence target error [%] (e.g. 0.5)\n"
+      "  --target-error <pct>            Adaptive Richardson convergence target error [pct] (e.g. 0.5)\n"
       "  --steps <N>                     Number of simulation steps\n"
       "  --threads <T>                   Worker threads (0 = hardware concurrency)\n"
       "  --param <value>                 Primary load/velocity/TNT/temperature parameter\n"
@@ -726,8 +726,8 @@ int main(int argc, char** argv) {
     ms::AlloyDesignerChemV2Solver sol(cfg);
     const auto res = sol.lastSummary();
     const auto spec = sol.exportCustomMaterialSpec();
-    std::printf("[ms_cli] alloy_design OK | spec=%s HRC=%.1f Sy=%.0f MPa Kic_H=%.1f coreT=%.1f C\n",
-                spec.id.c_str(), res.hardness_hrc, res.yield_mpa, res.kic_degraded_mpa_rtm, res.core_temp_c);
+    std::printf("[ms_cli] alloy_design OK | spec=%.*s HRC=%.1f Sy=%.0f MPa Kic_H=%.1f coreT=%.1f C\n",
+                static_cast<int>(spec.id.size()), spec.id.data(), res.hardness_hrc, res.yield_mpa, res.kic_degraded_mpa_rtm, res.core_temp_c);
   } else if (opt.solver == "quantum3") {
     ms::QuantumV3Config cfg{};
     if (!opt.preset.empty()) cfg.mode = ms::parseQuantumV3Mode(opt.preset);

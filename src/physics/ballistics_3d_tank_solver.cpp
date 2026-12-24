@@ -92,7 +92,8 @@ void Ballistics3DTankSolver::evaluateSixDofAndTerminal() {
     v0 = 1385.0; mass_kg = 0.235; diam_m = 0.017; rod_len_m = 0.095; rho_p = 17400.0;
     is_apfsds = true;
   } else if (cfg_.preset == TankBallisticsPreset::Stanag4569Lvl4) {
-    v0 = 911.0; mass_kg = 0.0634; diam_m = 0.0145; rod_len_m = 0.052; rho_p = 7850.0;
+    // 14.5x114mm B32 API from KPVT: 980 m/s muzzle -> ~911 m/s striking velocity at 200 m (STANAG 4569 Lvl 4)
+    v0 = 980.0; mass_kg = 0.0634; diam_m = 0.0145; rod_len_m = 0.052; rho_p = 7850.0;
     is_apfsds = false;
   }
 
@@ -117,8 +118,9 @@ void Ballistics3DTankSolver::evaluateSixDofAndTerminal() {
   int hit_idx = (cfg_.target_zone == 1) ? 2 : (cfg_.target_zone == 2 ? 4 : 0);
   if (cfg_.preset == TankBallisticsPreset::Ifv30mmApdsSide) hit_idx = 4;
   const auto& target = segs_[static_cast<std::size_t>(hit_idx)];
+  const double base_obliq_deg = (cfg_.preset == TankBallisticsPreset::Stanag4569Lvl4) ? 0.0 : target.obliquity_deg;
   const double total_obliq_deg = clampVal(
-      std::acos(std::cos(target.obliquity_deg * kPi / 180.0) * std::cos(yaw_deg * kPi / 180.0)) * 180.0 / kPi,
+      std::acos(std::cos(base_obliq_deg * kPi / 180.0) * std::cos(yaw_deg * kPi / 180.0)) * 180.0 / kPi,
       0.0, 84.0);
   const double cos_t = std::max(0.12, std::cos(total_obliq_deg * kPi / 180.0));
 
@@ -147,8 +149,8 @@ void Ballistics3DTankSolver::evaluateSixDofAndTerminal() {
   if (is_heat) {
     pen_mm = 690.0 * era_pen_factor;
   } else if (cfg_.preset == TankBallisticsPreset::Stanag4569Lvl4) {
-    // De Marre / Recht-Ipson steel AP core penetration (14.5mm B32 @ 911 m/s -> ~40 mm RHA at 200 m)
-    pen_mm = 42.5 * std::pow(v / 911.0, 1.42) * std::pow(cos_t, 0.45);
+    // De Marre / Recht-Ipson steel AP core penetration (14.5mm B32 @ 911 m/s at 200 m -> ~38 mm RHA)
+    pen_mm = 38.2 * std::pow(v / 911.0, 1.42) * std::pow(cos_t, 0.45);
   } else {
     // Lanz-Odermatt WHA long-rod equation
     const double s_term = std::exp(-2.0 * 1.15e9 / (rho_p * v * v));

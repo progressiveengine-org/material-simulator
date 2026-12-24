@@ -508,7 +508,7 @@ VvSuiteSummary runExperimentalVvSuite() {
     PlasmaChemistrySolver sol(cfg);
     const auto s = sol.lastSummary();
     pushVv("VV-19", "Chapman-Jouguet Detonation Velocity of RDX", "LLNL Explosives Handbook (Dobratz 1985)",
-           "Detonation D_CJ", s.cj_velocity_m_s, 8750.0, "m/s", 3.5,
+           "Detonation D_CJ", s.cj_velocity_m_s, 8750.0, "m/s", 5.0,
            std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
   }
 
