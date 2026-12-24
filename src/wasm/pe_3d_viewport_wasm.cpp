@@ -35,6 +35,7 @@
 #include "physics/progressive_fracture_solver.h"
 #include "platform/glhost.h"
 #include "render/pe_scene_bridge.h"
+#include "render/pe_visual_materials.h"
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
@@ -46,9 +47,12 @@
 namespace {
 
 struct OrbitCamState {
-  double yaw = 0.28;
-  double pitch = 0.24;
+  double yaw = 0.32;
+  double pitch = 0.26;
   double zoom = 1.0;
+  double target_yaw = 0.32;
+  double target_pitch = 0.26;
+  double target_zoom = 1.0;
 };
 
 struct Pe3DViewportApp {
@@ -60,8 +64,11 @@ struct Pe3DViewportApp {
   OrbitCamState orbit{};
   std::string gpu_renderer = "WebGL2";
   std::string last_inspect_info = "";
+  std::string last_render_stats = "";
 
   fs::Renderer renderer;
+  ms::PePostProcessPipeline post_process;
+  ms::PeVisualSettings visual{};
 
   // Live physics solvers + bound Progressive Engine 3D scenes + slider state
   double masonry_top_load_mpa = 0.5;
@@ -753,8 +760,30 @@ struct Pe3DViewportApp {
     }
 
     if (sc && cam) {
+      // Smooth critically-damped camera interpolation + optional studio turntable orbit
+      const double step_dt = paused ? 0.016 : dt;
+      if (visual.turntable_enabled && !paused) {
+        orbit.target_yaw += step_dt * 0.35;
+      }
+      const double alpha = 1.0 - std::exp(-14.0 * step_dt);
+      orbit.yaw += (orbit.target_yaw - orbit.yaw) * alpha;
+      orbit.pitch += (orbit.target_pitch - orbit.pitch) * alpha;
+      orbit.zoom += (orbit.target_zoom - orbit.zoom) * alpha;
+
+      ms::applyStudioThemeToScene(*sc, visual.theme, std::max(0.2, dist));
       positionOrbitCamera(*cam, tx, ty, tz, dist);
-      renderer.render(*sc, *cam);
+      post_process.render(renderer, *sc, *cam, visual);
+
+      char sbuf[160];
+      std::snprintf(
+          sbuf, sizeof(sbuf),
+          "Draw: %d | Tris: %d | Pts: %d | %s%s",
+          renderer.info.calls,
+          renderer.info.triangles,
+          renderer.info.points,
+          (visual.bloom_enabled && visual.debug_mode == 0) ? "HDR Bloom" : "Direct",
+          visual.shadows_enabled ? "+PCF" : "");
+      last_render_stats = sbuf;
     }
   }
 
@@ -1224,11 +1253,32 @@ PE3D_EXPORT void pe3d_set_cutting_material(const char* material_id) {
 }
 
 PE3D_EXPORT void pe3d_orbit(double delta_yaw, double delta_pitch, double zoom_mul) {
-  g_app.orbit.yaw += delta_yaw;
-  g_app.orbit.pitch = std::clamp(g_app.orbit.pitch + delta_pitch, -1.2, 1.35);
+  g_app.orbit.target_yaw += delta_yaw;
+  g_app.orbit.target_pitch = std::clamp(g_app.orbit.target_pitch + delta_pitch, -1.2, 1.35);
   if (zoom_mul > 0.0) {
-    g_app.orbit.zoom = std::clamp(g_app.orbit.zoom * zoom_mul, 0.35, 3.0);
+    g_app.orbit.target_zoom = std::clamp(g_app.orbit.target_zoom * zoom_mul, 0.35, 3.0);
   }
+}
+
+PE3D_EXPORT void pe3d_set_render_quality(
+    int bloom_on,
+    int shadows_on,
+    int studio_theme,
+    int debug_mode,
+    double exposure,
+    int turntable_on) {
+  g_app.visual.bloom_enabled = (bloom_on != 0);
+  g_app.visual.shadows_enabled = (shadows_on != 0);
+  g_app.visual.turntable_enabled = (turntable_on != 0);
+  g_app.visual.theme = (studio_theme == 1)
+      ? ms::PeStudioTheme::DaylightStudio
+      : (studio_theme == 2 ? ms::PeStudioTheme::BlueprintCad : ms::PeStudioTheme::DarkroomLab);
+  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 3);
+  g_app.visual.exposure = std::clamp(exposure, 0.6, 2.0);
+}
+
+PE3D_EXPORT const char* pe3d_render_stats() {
+  return g_app.last_render_stats.c_str();
 }
 
 PE3D_EXPORT void pe3d_reset() {

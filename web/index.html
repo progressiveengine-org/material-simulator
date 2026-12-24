@@ -48,11 +48,39 @@
         <div class="pill-group" role="group" aria-label="Viewport renderer">
           <button id="btn-view-2d" class="pill active" data-i18n="ui.view_2d">2D Engineering View</button>
           <button id="btn-view-3d" class="pill" data-i18n="ui.view_3d_pe">3D Progressive Engine (WebGL2)</button>
+          <button id="btn-view-webgpu" class="pill" data-i18n="ui.view_webgpu">WebGPU 65k 3D</button>
         </div>
         <span id="pe3d-status" class="engine-badge" data-i18n="ui.pe3d_loading">Loading PE WebGL2...</span>
       </div>
+      <div id="pe3d-render-bar" class="render-bar hidden">
+        <label class="field-inline">
+          <input id="inp-pe-bloom" type="checkbox" checked />
+          <span data-i18n="ui.render_bloom">HDR Bloom</span>
+        </label>
+        <label class="field-inline">
+          <input id="inp-pe-shadows" type="checkbox" checked />
+          <span data-i18n="ui.render_shadows">PCF Shadows</span>
+        </label>
+        <label class="field-inline">
+          <input id="inp-pe-turntable" type="checkbox" />
+          <span data-i18n="ui.render_turntable">Turntable</span>
+        </label>
+        <select id="inp-pe-theme" aria-label="Studio theme">
+          <option value="0">Darkroom Lab</option>
+          <option value="1">Daylight Studio</option>
+          <option value="2">Blueprint CAD</option>
+        </select>
+        <select id="inp-pe-debug" aria-label="Shader diagnostic mode">
+          <option value="0">PBR Shaded</option>
+          <option value="1">Wireframe</option>
+          <option value="2">Normals</option>
+          <option value="3">Depth</option>
+        </select>
+        <span id="pe3d-stats" class="engine-badge">HDR + PCF</span>
+      </div>
       <canvas id="sim-canvas" width="900" height="560" aria-label="Interactive materials physics canvas"></canvas>
       <canvas id="pe-gl-canvas" width="900" height="560" class="hidden" aria-label="Progressive Engine 3D WebGL2 viewport"></canvas>
+      <canvas id="webgpu-canvas" width="900" height="560" class="hidden" aria-label="WebGPU 65,536-particle 3D MLS-MPM viewport"></canvas>
       <div id="pe3d-inspector" class="pe3d-inspector hidden"></div>
       <div id="canvas-hint" class="hint" data-i18n="ui.click_brick_hint">
         Click or tap any brick to remove support and observe load redistribution and progressive collapse.

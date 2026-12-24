@@ -8,6 +8,7 @@
 
 #if MS_HAS_PROGRESSIVE_ENGINE
 #include "engine/geometries.h"
+#include "render/pe_visual_materials.h"
 #endif
 
 namespace ms {
@@ -78,6 +79,21 @@ void addEngineeringFloorGrid(
   auto lines = fs::make<fs::LineSegments>(geo, mat);
   lines->name = "engineering_floor_grid";
   scene.add(lines);
+
+  // Subtle dark anodized laboratory bench floor beneath grid to catch real-time PCF shadows
+  auto floor_geo = fs::planeGeometry(2.0 * ext, 2.0 * ext);
+  fs::MaterialParams fmp{};
+  fmp.color = fs::Color(0x161d27u);
+  fmp.map = proceduralLabFloorTexture();
+  fmp.shininess = 28.0;
+  fmp.specular = fs::Color(0x283648u);
+  fmp.name = "studio_lab_floor";
+  auto floor_mesh = fs::make<fs::Mesh>(floor_geo, fs::phong(fmp));
+  floor_mesh->name = "studio_lab_floor";
+  floor_mesh->rotation.x = -1.5707963267948966;
+  floor_mesh->position.set(cx, y_level - std::max(0.0005, ext * 0.002), cz);
+  floor_mesh->receiveShadow = true;
+  scene.add(floor_mesh);
 }
 
 MasonryWallPeScene buildMasonryWallPEScene(const MasonryWallSimulator& sim) {
@@ -89,22 +105,21 @@ MasonryWallPeScene buildMasonryWallPEScene(const MasonryWallSimulator& sim) {
   out.scene->name = "material_simulator_masonry_scene";
   out.scene->background = fs::Color(0x0d1117);
 
-  // Studio-style dual lighting for crisp stress-color readability
-  auto hemi = fs::hemisphereLight(fs::Color(0xdbe8ff), fs::Color(0x28303b), 0.75);
-  auto sun = fs::directionalLight(fs::Color(0xffffff), 1.10);
-  sun->position.set(3.5, 5.5, 4.0);
-  sun->castShadow = true;
-  out.scene->add(hemi);
-  out.scene->add(sun);
-
   const double wall_w = static_cast<double>(cfg.cols) * cfg.brick_length_m;
   const double wall_h = static_cast<double>(cfg.rows) * cfg.brick_height_m;
   const double wall_cx = 0.5 * wall_w + 0.25 * cfg.brick_length_m;
   const double wall_cy = 0.5 * wall_h;
 
+  // 3-point engineering studio lighting with fitted PCF shadow frustum
+  setupStudioLightingRig(*out.scene, wall_cx, wall_cy, 0.0, std::max(wall_w, wall_h) * 0.85, true);
+
   // Ground foundation slab directly beneath y = 0
   auto ground_geo = fs::boxGeometry(wall_w + 1.5, 0.12, cfg.brick_depth_m + 1.2);
-  auto ground_mat = fs::lambert({.color = fs::Color(0x21262d), .name = "foundation_slab"});
+  fs::MaterialParams gmp{};
+  gmp.color = fs::Color(0x2c3440u);
+  gmp.map = proceduralConcreteMasonryTexture();
+  gmp.name = "foundation_slab";
+  auto ground_mat = fs::lambert(gmp);
   out.ground_slab = fs::make<fs::Mesh>(ground_geo, ground_mat);
   out.ground_slab->name = "foundation_slab";
   out.ground_slab->position.set(wall_cx, -0.06, 0.0);
@@ -122,9 +137,14 @@ MasonryWallPeScene buildMasonryWallPEScene(const MasonryWallSimulator& sim) {
   out.wall_group->name = "masonry_wall_group";
   out.brick_meshes.reserve(bricks.size());
 
+  auto brick_tex = proceduralConcreteMasonryTexture();
   for (const auto& b : bricks) {
     const auto hex = safetyFactorToHexColor(b.safety_factor, b.crushed);
-    auto mat = fs::lambert({.color = fs::Color(hex)});
+    fs::MaterialParams bmp{};
+    bmp.color = fs::Color(hex);
+    bmp.map = brick_tex;
+    bmp.shininess = 18.0;
+    auto mat = fs::phong(bmp);
     auto mesh = fs::make<fs::Mesh>(brick_geo, mat);
     mesh->name = "brick_r" + std::to_string(b.row) + "_c" + std::to_string(b.col);
     mesh->castShadow = true;
@@ -315,10 +335,7 @@ BallisticsPeScene buildBallisticsPEScene(
   out.scene->name = "material_simulator_ballistics_scene";
   out.scene->background = fs::Color(0x0b1018);
 
-  out.scene->add(fs::hemisphereLight(fs::Color(0xdbe8ff), fs::Color(0x202830), 0.75));
-  auto key = fs::directionalLight(fs::Color(0xffffff), 1.15);
-  key->position.set(1.2, 2.0, 2.5);
-  out.scene->add(key);
+  setupStudioLightingRig(*out.scene, 0.0, 0.0, 0.0, 0.95, true);
 
   // Sloped multi-layer armor stack rotated by obliquity_deg around Z
   out.armor_stack_group = fs::make<fs::Group>();
@@ -331,21 +348,30 @@ BallisticsPeScene buildBallisticsPEScene(
   double x_cursor = -0.5 * total_thick;
   const double plate_h = 0.65;
   const double plate_d = 0.65;
+  auto metal_tex = proceduralBrushedMetalTexture();
 
   for (std::size_t i = 0; i < stack.size(); ++i) {
     const auto& ly = stack[i];
     const double t = std::max(0.005, ly.thickness_m);
-    std::uint32_t hex = 0x4e5d6cu;  // RHA steel default
-    if (ly.is_era) hex = 0x9e6a03u;
+    std::uint32_t hex = 0x526476u;  // Brushed RHA steel default
+    if (ly.is_era) hex = 0xb57b14u;
     else if (ly.is_ceramic) hex = 0x388bfdu;
     else if (ly.is_air_gap) hex = 0x1b222cu;
     else if (ly.density_kg_m3 < 2000.0) hex = 0x2ea043u;
 
     auto geo = fs::boxGeometry(t * 0.96, plate_h, plate_d);
-    auto mat = fs::lambert({.color = fs::Color(hex), .name = std::string(ly.name)});
+    fs::MaterialParams amp{};
+    amp.color = fs::Color(hex);
+    amp.map = metal_tex;
+    amp.specular = fs::Color(0x8fa8c2u);
+    amp.shininess = ly.is_ceramic ? 95.0 : 58.0;
+    amp.name = std::string(ly.name);
+    auto mat = fs::phong(amp);
     auto mesh = fs::make<fs::Mesh>(geo, mat);
     mesh->name = "armor_layer_" + std::to_string(i);
     mesh->position.set(x_cursor + 0.5 * t, 0.0, 0.0);
+    mesh->castShadow = true;
+    mesh->receiveShadow = true;
     mesh->userData["thickness_m"] = ly.thickness_m;
     mesh->userData["density_kg_m3"] = ly.density_kg_m3;
     out.armor_stack_group->add(mesh);
@@ -436,11 +462,6 @@ DrivetrainGearPeScene buildDrivetrainGearPEScene(
   out.scene->name = "material_simulator_drivetrain_scene";
   out.scene->background = fs::Color(0x0c1118);
 
-  out.scene->add(fs::hemisphereLight(fs::Color(0xe6f0ff), fs::Color(0x1f2630), 0.75));
-  auto sun = fs::directionalLight(fs::Color(0xffffff), 1.2);
-  sun->position.set(0.5, 0.8, 1.0);
-  out.scene->add(sun);
-
   constexpr double kPi = 3.14159265358979323846;
   const double cos_beta = std::cos(gear.helix_angle_deg * kPi / 180.0);
   const double m_t = gear.module_m / std::max(0.5, cos_beta);
@@ -448,13 +469,23 @@ DrivetrainGearPeScene buildDrivetrainGearPEScene(
   const double r2 = 0.5 * m_t * static_cast<double>(std::max(6, gear.teeth_gear));
   const double face_w = std::max(0.01, gear.face_width_m);
 
+  setupStudioLightingRig(*out.scene, 0.5 * (r2 - r1), 0.0, 0.0, std::max(0.24, (r1 + r2) * 1.4), true);
+  auto steel_tex = proceduralBrushedMetalTexture();
+
   auto buildGearWheel = [&](int teeth, double pitch_r, std::uint32_t hex, const std::string& label) {
     auto grp = fs::make<fs::Group>();
     grp->name = label;
     auto body_geo = fs::cylinderGeometry(pitch_r * 0.90, pitch_r * 0.90, face_w, 28);
-    auto body_mat = fs::phong({.color = fs::Color(hex), .shininess = 55.0});
+    fs::MaterialParams gmp{};
+    gmp.color = fs::Color(hex);
+    gmp.map = steel_tex;
+    gmp.specular = fs::Color(0xaec4dcu);
+    gmp.shininess = 96.0;
+    auto body_mat = fs::phong(gmp);
     auto body = fs::make<fs::Mesh>(body_geo, body_mat);
     body->rotation.x = 0.5 * kPi;
+    body->castShadow = true;
+    body->receiveShadow = true;
     grp->add(body);
 
     const int n_teeth = std::clamp(teeth, 6, 80);
@@ -464,6 +495,7 @@ DrivetrainGearPeScene buildDrivetrainGearPEScene(
       auto tooth = fs::make<fs::Mesh>(tooth_geo, body_mat);
       tooth->position.set(pitch_r * std::cos(a), pitch_r * std::sin(a), 0.0);
       tooth->rotation.z = a;
+      tooth->castShadow = true;
       grp->add(tooth);
     }
     return grp;
@@ -744,17 +776,21 @@ MpmParticlesPeScene buildMpmParticlePEScene(const MlsMpm2DSolver& sim) {
   out.scene->background = fs::Color(0x090d14);
   out.scene->add(fs::ambientLight(fs::Color(0xffffff), 1.0));
 
-  // Rigid anvil floor plate at domain bottom
+  // Rigid brushed-steel anvil floor plate at domain bottom
   auto anvil_geo = fs::boxGeometry(dom, 0.008, 0.06);
-  auto anvil_mat = fs::lambert({.color = fs::Color(0x30363d), .name = "mpm_rigid_anvil"});
+  fs::MaterialParams amp{};
+  amp.color = fs::Color(0x3a4350u);
+  amp.map = proceduralBrushedMetalTexture();
+  amp.shininess = 70.0;
+  amp.name = "mpm_rigid_anvil";
+  auto anvil_mat = fs::phong(amp);
   out.anvil_plate = fs::make<fs::Mesh>(anvil_geo, anvil_mat);
   out.anvil_plate->position.set(0.5 * dom, 0.006, 0.0);
+  out.anvil_plate->receiveShadow = true;
   out.scene->add(out.anvil_plate);
 
   auto pts_geo = fs::make<fs::BufferGeometry>();
-  auto pts_mat = fs::pointsMaterial({.vertexColors = true, .name = "mpm_plastic_particles"});
-  pts_mat->size = 5.0;
-  pts_mat->sizeAttenuation = false;
+  auto pts_mat = createLitSphereParticlesMaterial(9.5, 1.35, "mpm_plastic_particles");
   out.particle_cloud = fs::make<fs::Points>(pts_geo, pts_mat);
   out.particle_cloud->name = "mpm_particle_cloud";
   out.scene->add(out.particle_cloud);
@@ -1041,9 +1077,7 @@ MpmMetalCuttingPeScene buildMpmMetalCuttingPEScene(const MlsMpmMetalCuttingSolve
   out.scene->add(out.phantom_tool_group);
 
   auto pts_geo = fs::make<fs::BufferGeometry>();
-  auto pts_mat = fs::pointsMaterial({.vertexColors = true, .name = "mpm_cutting_chips"});
-  pts_mat->size = 7.0;
-  pts_mat->sizeAttenuation = false;
+  auto pts_mat = createLitSphereParticlesMaterial(10.5, 1.85, "mpm_cutting_chips");
   out.particle_cloud = fs::make<fs::Points>(pts_geo, pts_mat);
   out.scene->add(out.particle_cloud);
 
@@ -1109,39 +1143,68 @@ HydraulicPressPeScene buildHydraulicPressPEScene(
   out.scene->name = "material_simulator_press_scene";
   out.scene->background = fs::Color(0x0b1018);
 
-  out.scene->add(fs::hemisphereLight(fs::Color(0xe6f0ff), fs::Color(0x202832), 0.85));
-  auto sun = fs::directionalLight(fs::Color(0xffffff), 1.15);
-  sun->position.set(0.35, 0.55, 0.45);
-  out.scene->add(sun);
+  setupStudioLightingRig(*out.scene, 0.0, 0.06, 0.0, 0.28, true);
 
   addEngineeringFloorGrid(*out.scene, 0.0, -0.028, 0.0, 0.24, 12);
 
-  // Heavy lower anvil block resting below y = 0
+  // Heavy lower brushed-steel anvil block resting below y = 0
+  auto metal_tex = proceduralBrushedMetalTexture();
   auto anvil_geo = fs::boxGeometry(0.18, 0.028, 0.18);
-  auto anvil_mat = fs::phong({.color = fs::Color(0x30363du), .shininess = 45.0, .name = "press_lower_anvil"});
+  fs::MaterialParams avp{};
+  avp.color = fs::Color(0x3b4450u);
+  avp.map = metal_tex;
+  avp.specular = fs::Color(0x90a8c0u);
+  avp.shininess = 72.0;
+  avp.name = "press_lower_anvil";
+  auto anvil_mat = fs::phong(avp);
   out.lower_anvil = fs::make<fs::Mesh>(anvil_geo, anvil_mat);
   out.lower_anvil->name = "press_lower_anvil";
   out.lower_anvil->position.set(0.0, -0.014, 0.0);
+  out.lower_anvil->castShadow = true;
+  out.lower_anvil->receiveShadow = true;
   out.scene->add(out.lower_anvil);
 
   // Upper moving hydraulic platen + cylinder ram
   auto platen_geo = fs::boxGeometry(0.18, 0.026, 0.18);
-  auto platen_mat = fs::phong({.color = fs::Color(0x484f58u), .shininess = 55.0, .name = "press_upper_platen"});
+  fs::MaterialParams plp{};
+  plp.color = fs::Color(0x525c68u);
+  plp.map = metal_tex;
+  plp.specular = fs::Color(0xa0b6ccu);
+  plp.shininess = 80.0;
+  plp.name = "press_upper_platen";
+  auto platen_mat = fs::phong(plp);
   out.upper_platen = fs::make<fs::Mesh>(platen_geo, platen_mat);
   out.upper_platen->name = "press_upper_platen";
+  out.upper_platen->castShadow = true;
+  out.upper_platen->receiveShadow = true;
   out.scene->add(out.upper_platen);
 
-  auto ram_geo = fs::cylinderGeometry(0.036, 0.036, 0.16, 20);
-  auto ram_mat = fs::phong({.color = fs::Color(0x7d8590u), .shininess = 90.0, .name = "press_hydraulic_ram"});
+  auto ram_geo = fs::cylinderGeometry(0.036, 0.036, 0.16, 24);
+  fs::MaterialParams rmp{};
+  rmp.color = fs::Color(0x96a4b4u);
+  rmp.map = metal_tex;
+  rmp.specular = fs::Color(0xe6f0ffu);
+  rmp.shininess = 120.0;
+  rmp.name = "press_hydraulic_ram";
+  auto ram_mat = fs::phong(rmp);
   out.upper_ram = fs::make<fs::Mesh>(ram_geo, ram_mat);
   out.upper_ram->name = "press_hydraulic_ram";
+  out.upper_ram->castShadow = true;
   out.scene->add(out.upper_ram);
 
   // Cylindrical material specimen scaled dynamically in syncHydraulicPressPEScene
-  auto spec_geo = fs::cylinderGeometry(cfg.specimen_radius_m, cfg.specimen_radius_m, cfg.specimen_height_m, 28);
-  auto spec_mat = fs::phong({.color = fs::Color(0x6ea8feu), .shininess = 70.0, .name = "press_specimen"});
+  auto spec_geo = fs::cylinderGeometry(cfg.specimen_radius_m, cfg.specimen_radius_m, cfg.specimen_height_m, 32);
+  fs::MaterialParams spp{};
+  spp.color = fs::Color(0x6ea8feu);
+  spp.map = metal_tex;
+  spp.specular = fs::Color(0xc8dcf0u);
+  spp.shininess = 90.0;
+  spp.name = "press_specimen";
+  auto spec_mat = fs::phong(spp);
   out.specimen_mesh = fs::make<fs::Mesh>(spec_geo, spec_mat);
   out.specimen_mesh->name = "press_specimen";
+  out.specimen_mesh->castShadow = true;
+  out.specimen_mesh->receiveShadow = true;
   out.scene->add(out.specimen_mesh);
 
   // Brittle shatter fragments group (visible when specimen fractures/shatters)
@@ -1231,18 +1294,21 @@ HpdcDieCastingPeScene buildHpdcDieCastingPEScene(
   out.scene->name = "material_simulator_hpdc_scene";
   out.scene->background = fs::Color(0x0b1018);
 
-  out.scene->add(fs::hemisphereLight(fs::Color(0xe6f0ff), fs::Color(0x202832), 0.85));
-  auto sun = fs::directionalLight(fs::Color(0xffffff), 1.15);
-  sun->position.set(0.30, 0.45, 0.40);
-  out.scene->add(sun);
+  setupStudioLightingRig(*out.scene, 0.0, 0.085, 0.0, 0.25, true);
 
   addEngineeringFloorGrid(*out.scene, 0.0, -0.005, 0.0, 0.22, 12);
 
-  // Cutaway H13 steel mold cavity (left, right, back, bottom walls)
+  // Cutaway brushed H13 steel mold cavity (left, right, back, bottom walls)
   out.die_mold_group = fs::make<fs::Group>();
   out.die_mold_group->name = "h13_steel_die";
-  const std::uint32_t die_hex = (res.h13_mold_thermal_shock_mpa > 900.0) ? 0x6e3a3au : 0x3b444eu;
-  auto die_mat = fs::phong({.color = fs::Color(die_hex), .shininess = 50.0, .name = "h13_die_mat"});
+  const std::uint32_t die_hex = (res.h13_mold_thermal_shock_mpa > 900.0) ? 0x7c3e3eu : 0x45505cu;
+  fs::MaterialParams dmp{};
+  dmp.color = fs::Color(die_hex);
+  dmp.map = proceduralBrushedMetalTexture();
+  dmp.specular = fs::Color(0x9cb4ccu);
+  dmp.shininess = 78.0;
+  dmp.name = "h13_die_mat";
+  auto die_mat = fs::phong(dmp);
 
   const double cw = 0.11;
   const double ch = 0.14;
@@ -1253,6 +1319,8 @@ HpdcDieCastingPeScene buildHpdcDieCastingPEScene(
     auto m = fs::make<fs::Mesh>(fs::boxGeometry(sx, sy, sz), die_mat);
     m->name = nm;
     m->position.set(px, py, pz);
+    m->castShadow = true;
+    m->receiveShadow = true;
     m->userData["h13_thermal_shock_mpa"] = res.h13_mold_thermal_shock_mpa;
     m->userData["porosity_pct"] = res.predicted_porosity_pct;
     out.die_mold_group->add(m);
@@ -1263,9 +1331,15 @@ HpdcDieCastingPeScene buildHpdcDieCastingPEScene(
   addWall("die_back", cw, ch, wt, 0.0, wt + 0.5 * ch, -0.5 * cd);
   out.scene->add(out.die_mold_group);
 
-  // Molten AlSi9Cu3 liquid metal core inside cavity
+  // Glowing HDR molten AlSi9Cu3 liquid metal core inside cavity (triggers real optical HDR Bloom!)
   auto melt_geo = fs::boxGeometry(cw * 0.96, ch * 0.96, cd * 0.85);
-  auto melt_mat = fs::phong({.color = fs::Color(0xff8429u), .shininess = 80.0, .name = "alsi9cu3_melt"});
+  fs::MaterialParams mmp{};
+  mmp.color = fs::Color(0xff9838u);
+  mmp.emissive = fs::Color(0xff5e14u);
+  mmp.emissiveIntensity = 1.15;
+  mmp.shininess = 90.0;
+  mmp.name = "alsi9cu3_melt";
+  auto melt_mat = fs::phong(mmp);
   out.molten_core_mesh = fs::make<fs::Mesh>(melt_geo, melt_mat);
   out.molten_core_mesh->name = "alsi9cu3_molten_core";
   out.scene->add(out.molten_core_mesh);
@@ -1372,9 +1446,7 @@ MpmBallisticsPeScene buildMpmBallisticsPEScene(const MlsMpmBallisticsImpactSolve
   out.scene->add(out.fixture_group);
 
   auto pts_geo = fs::make<fs::BufferGeometry>();
-  auto pts_mat = fs::pointsMaterial({.vertexColors = true, .name = "mpm_ballistics_particles"});
-  pts_mat->size = 6.5;
-  pts_mat->sizeAttenuation = false;
+  auto pts_mat = createLitSphereParticlesMaterial(9.5, 1.80, "mpm_ballistics_particles");
   out.particle_cloud = fs::make<fs::Points>(pts_geo, pts_mat);
   out.particle_cloud->name = "mpm_ballistics_cloud";
   out.scene->add(out.particle_cloud);
@@ -1449,12 +1521,8 @@ Architecture3DPeScene buildArchitecture3DPEScene(const Architecture3DSolver& sim
   out.scene->name = "material_simulator_arch3d_scene";
   out.scene->background = fs::Color(0x0b1018);
 
-  out.scene->add(fs::hemisphereLight(fs::Color(0xe6f0ff), fs::Color(0x28323e), 0.85));
-  auto sun = fs::directionalLight(fs::Color(0xffffff), 1.15);
-  sun->position.set(10.0, 16.0, 12.0);
-  out.scene->add(sun);
-
   const double grid_ext = (sim.config().preset == ArchPreset3D::BridgeOnPiles) ? 9.5 : 5.5;
+  setupStudioLightingRig(*out.scene, 0.0, 2.8, 0.0, grid_ext * 1.15, true);
   addEngineeringFloorGrid(*out.scene, 0.0, 0.002, 0.0, grid_ext, 14);
 
   // Translucent ground/soil datum plane at y = 0 so underground foundation piles stay visible!
@@ -1462,24 +1530,34 @@ Architecture3DPeScene buildArchitecture3DPEScene(const Architecture3DSolver& sim
   auto soil_mat = fs::lambert({
       .color = fs::Color(0x22303cu),
       .transparent = true,
-      .opacity = 0.28,
+      .opacity = 0.26,
       .name = "soil_datum_plane",
   });
   out.soil_plane = fs::make<fs::Mesh>(soil_geo, soil_mat);
   out.soil_plane->name = "soil_datum_plane";
   out.soil_plane->position.set(0.0, -0.02, 0.0);
+  out.soil_plane->receiveShadow = true;
   out.scene->add(out.soil_plane);
 
   out.structure_group = fs::make<fs::Group>();
   out.structure_group->name = "architecture_3d_group";
   const auto& elems = sim.elements();
   out.element_meshes.reserve(elems.size());
+  auto conc_tex = proceduralConcreteMasonryTexture();
+  auto wood_tex = proceduralTimberGrainTexture();
 
   for (const auto& e : elems) {
     auto geo = fs::boxGeometry(std::max(0.05, e.sx), std::max(0.05, e.sy), std::max(0.05, e.sz));
-    auto mat = fs::lambert({.color = fs::Color(0x3fb950u)});
+    const bool is_wood = (e.kind == ArchElementKind::TimberLogWall || e.kind == ArchElementKind::RoofRafter);
+    fs::MaterialParams emp{};
+    emp.color = fs::Color(0x3fb950u);
+    emp.map = is_wood ? wood_tex : conc_tex;
+    emp.shininess = is_wood ? 16.0 : 24.0;
+    auto mat = fs::phong(emp);
     auto mesh = fs::make<fs::Mesh>(geo, mat);
     mesh->name = "arch_elem_" + std::to_string(e.id);
+    mesh->castShadow = true;
+    mesh->receiveShadow = true;
     out.structure_group->add(mesh);
     out.element_meshes.push_back(std::move(mesh));
   }
@@ -1535,17 +1613,22 @@ CncContour3DPeScene buildCncContour3DPEScene(const CncContour3DSolver& sim) {
   out.scene->name = "material_simulator_cnc_contour_scene";
   out.scene->background = fs::Color(0x090d14);
 
-  out.scene->add(fs::hemisphereLight(fs::Color(0xe6f0ff), fs::Color(0x222a34), 0.90));
-  auto sun = fs::directionalLight(fs::Color(0xffffff), 1.15);
-  sun->position.set(0.16, 0.22, 0.18);
-  out.scene->add(sun);
+  setupStudioLightingRig(*out.scene, 0.0, 0.015, 0.0, 0.14, true);
 
   addEngineeringFloorGrid(*out.scene, 0.0, -0.001, 0.0, 0.095, 12);
 
   auto wp_geo = fs::make<fs::BufferGeometry>();
-  auto wp_mat = fs::basic({.vertexColors = true, .side = fs::Side::Double, .name = "cnc_workpiece_heightfield"});
+  fs::MaterialParams wmp{};
+  wmp.vertexColors = true;
+  wmp.side = fs::Side::Double;
+  wmp.specular = fs::Color(0x90aecau);
+  wmp.shininess = 85.0;
+  wmp.name = "cnc_workpiece_heightfield";
+  auto wp_mat = fs::phong(wmp);
   out.workpiece_mesh = fs::make<fs::Mesh>(wp_geo, wp_mat);
   out.workpiece_mesh->name = "cnc_carved_billet";
+  out.workpiece_mesh->castShadow = true;
+  out.workpiece_mesh->receiveShadow = true;
   out.scene->add(out.workpiece_mesh);
 
   // Minimal 5-axis translucent phantom tool (4-flute end-mill OR focused fiber laser — ZERO CNC frame!)
@@ -1597,9 +1680,7 @@ CncContour3DPeScene buildCncContour3DPEScene(const CncContour3DSolver& sim) {
   out.scene->add(out.phantom_tool_group);
 
   auto sp_geo = fs::make<fs::BufferGeometry>();
-  auto sp_mat = fs::pointsMaterial({.vertexColors = true, .name = "cnc_sparks"});
-  sp_mat->size = 6.0;
-  sp_mat->sizeAttenuation = false;
+  auto sp_mat = createLitSphereParticlesMaterial(8.5, 2.2, "cnc_sparks");
   out.spark_cloud = fs::make<fs::Points>(sp_geo, sp_mat);
   out.spark_cloud->name = "cnc_sparks_cloud";
   out.scene->add(out.spark_cloud);
@@ -1685,6 +1766,7 @@ void syncCncContour3DPEScene(CncContour3DPeScene& pe_scene, const CncContour3DSo
   col_attr->setDynamic();
   pe_scene.workpiece_mesh->geometry->setAttribute("position", std::move(pos_attr));
   pe_scene.workpiece_mesh->geometry->setAttribute("color", std::move(col_attr));
+  pe_scene.workpiece_mesh->geometry->computeVertexNormals();
 
   const auto& sum = sim.lastSummary();
   if (pe_scene.phantom_tool_group) {
@@ -1731,14 +1813,10 @@ ImplicitFem3DPeScene buildImplicitFem3DPEScene(
   out.scene->name = "material_simulator_implicit_fem3d_scene";
   out.scene->background = fs::Color(0x0b1018);
 
-  out.scene->add(fs::hemisphereLight(fs::Color(0xe6f0ff), fs::Color(0x28323e), 0.85));
-  auto sun = fs::directionalLight(fs::Color(0xffffff), 1.15);
-  sun->position.set(0.35, 0.45, 0.50);
-  out.scene->add(sun);
-
   const double cx = 0.5 * cfg.domain_lx_m;
   const double cy = 0.5 * cfg.domain_ly_m;
   const double cz = 0.5 * cfg.domain_lz_m;
+  setupStudioLightingRig(*out.scene, cx, cy, cz, std::max(0.22, cfg.domain_lx_m), true);
   addEngineeringFloorGrid(*out.scene, cx, -0.02, cz, std::max(0.18, 0.85 * cfg.domain_lx_m), 12);
 
   out.hex_group = fs::make<fs::Group>();
@@ -1750,11 +1828,20 @@ ImplicitFem3DPeScene buildImplicitFem3DPEScene(
       std::max(0.002, sim.hx() * 0.94),
       std::max(0.002, sim.hy() * 0.94),
       std::max(0.002, sim.hz() * 0.94));
+  auto hex_tex = (sim.material().material_class == MaterialClass::MetalAlloy)
+      ? proceduralBrushedMetalTexture()
+      : proceduralConcreteMasonryTexture();
 
   for (std::size_t i = 0; i < elems.size(); ++i) {
-    auto mat = fs::lambert({.color = fs::Color(0x2ea043u)});
+    fs::MaterialParams hmp{};
+    hmp.color = fs::Color(0x2ea043u);
+    hmp.map = hex_tex;
+    hmp.shininess = 46.0;
+    auto mat = fs::phong(hmp);
     auto mesh = fs::make<fs::Mesh>(hex_geo, mat);
     mesh->name = "hex8_" + std::to_string(i);
+    mesh->castShadow = true;
+    mesh->receiveShadow = true;
     out.hex_group->add(mesh);
     out.hex_meshes.push_back(std::move(mesh));
   }
@@ -1798,6 +1885,13 @@ void syncImplicitFem3DPEScene(
     }
     if (mesh->material) {
       mesh->material->color = c;
+      if (el.phase_field_d > 0.25) {
+        mesh->material->emissive = fs::Color(0xff453au).lerp(fs::Color(0xfff5c0u), std::clamp((el.phase_field_d - 0.25) / 0.70, 0.0, 1.0));
+        mesh->material->emissiveIntensity = 0.85 * el.phase_field_d;
+      } else {
+        mesh->material->emissive.setHex(0x000000u);
+        mesh->material->emissiveIntensity = 0.0;
+      }
     }
     mesh->userData["von_mises_mpa"] = el.von_mises_pa * 1e-6;
     mesh->userData["phase_field_d"] = el.phase_field_d;
@@ -1825,9 +1919,7 @@ Mpm3DContinuumPeScene buildMpm3DContinuumPEScene(const MlsMpm3DContinuumSolver& 
   addEngineeringFloorGrid(*out.scene, cx, 0.02, cz, std::max(0.20, 0.65 * sim.config().domain_x_m), 12);
 
   auto pts_geo = fs::make<fs::BufferGeometry>();
-  auto pts_mat = fs::pointsMaterial({.vertexColors = true, .name = "mpm3d_particles"});
-  pts_mat->size = 6.5;
-  pts_mat->sizeAttenuation = false;
+  auto pts_mat = createLitSphereParticlesMaterial(9.5, 1.85, "mpm3d_particles");
   out.particle_cloud = fs::make<fs::Points>(pts_geo, pts_mat);
   out.particle_cloud->name = "mpm3d_particle_cloud";
   out.scene->add(out.particle_cloud);
@@ -1903,28 +1995,38 @@ BlastEulerFsiPeScene buildBlastEulerFsiPEScene(const BlastEulerFsiSolver& sim) {
   out.scene->name = "material_simulator_blast_fsi_scene";
   out.scene->background = fs::Color(0x090d14);
 
-  out.scene->add(fs::hemisphereLight(fs::Color(0xe6f0ff), fs::Color(0x28323e), 0.90));
-  auto sun = fs::directionalLight(fs::Color(0xffffff), 1.10);
-  sun->position.set(cx, cfg.domain_ly_m * 1.4, 10.0);
-  out.scene->add(sun);
+  setupStudioLightingRig(*out.scene, cx, cy, 0.5, std::max(6.0, 0.75 * cfg.domain_lx_m), true);
 
   addEngineeringFloorGrid(*out.scene, cx, -0.02, 0.0, std::max(5.0, 0.65 * cfg.domain_lx_m), 14);
 
   auto field_geo = fs::make<fs::BufferGeometry>();
-  auto field_mat = fs::basic({.vertexColors = true, .side = fs::Side::Double, .name = "blast_overpressure_surface"});
+  fs::MaterialParams fmp{};
+  fmp.vertexColors = true;
+  fmp.side = fs::Side::Double;
+  fmp.specular = fs::Color(0x88c8ffu);
+  fmp.shininess = 62.0;
+  fmp.name = "blast_overpressure_surface";
+  auto field_mat = fs::phong(fmp);
   out.field_mesh = fs::make<fs::Mesh>(field_geo, field_mat);
   out.field_mesh->name = "blast_overpressure_surface";
   out.scene->add(out.field_mesh);
 
   out.panel_group = fs::make<fs::Group>();
   out.panel_group->name = "blast_fsi_panels";
+  auto panel_tex = proceduralConcreteMasonryTexture();
   for (const auto& pan : sim.panels()) {
     const double pw = std::max(0.25, static_cast<double>(pan.ix1 - pan.ix0) * sim.dx());
     const double ph = std::max(0.30, static_cast<double>(pan.iy1 - pan.iy0) * sim.dy());
     auto pgeo = fs::boxGeometry(pw, ph, 1.4);
-    auto pmat = fs::lambert({.color = fs::Color(0x526273u)});
+    fs::MaterialParams pmp{};
+    pmp.color = fs::Color(0x526273u);
+    pmp.map = panel_tex;
+    pmp.shininess = 24.0;
+    auto pmat = fs::phong(pmp);
     auto mesh = fs::make<fs::Mesh>(pgeo, pmat);
     mesh->name = "fsi_panel_" + std::to_string(pan.id);
+    mesh->castShadow = true;
+    mesh->receiveShadow = true;
     out.panel_group->add(mesh);
     out.panel_meshes.push_back(std::move(mesh));
   }
@@ -2003,6 +2105,7 @@ void syncBlastEulerFsiPEScene(BlastEulerFsiPeScene& pe_scene, const BlastEulerFs
   col_attr->setDynamic();
   pe_scene.field_mesh->geometry->setAttribute("position", std::move(pos_attr));
   pe_scene.field_mesh->geometry->setAttribute("color", std::move(col_attr));
+  pe_scene.field_mesh->geometry->computeVertexNormals();
 
   const auto& panels = sim.panels();
   const std::size_t np = std::min(panels.size(), pe_scene.panel_meshes.size());
@@ -2042,9 +2145,7 @@ Maxwell3DPeScene buildMaxwell3DPEScene(const Maxwell3DPicInductionSolver& sim) {
   addEngineeringFloorGrid(*out.scene, 0.5 * lx, 0.005, 0.5 * lz, std::max(0.10, 0.75 * lx), 12);
 
   auto pts_geo = fs::make<fs::BufferGeometry>();
-  auto pts_mat = fs::pointsMaterial({.vertexColors = true, .name = "maxwell3d_state_cloud"});
-  pts_mat->size = 8.0;
-  pts_mat->sizeAttenuation = false;
+  auto pts_mat = createLitSphereParticlesMaterial(11.0, 2.0, "maxwell3d_state_cloud");
   out.state_cloud = fs::make<fs::Points>(pts_geo, pts_mat);
   out.state_cloud->name = "maxwell3d_state_cloud";
   out.scene->add(out.state_cloud);
@@ -2122,9 +2223,7 @@ AtomisticMd3DPeScene buildAtomisticMd3DPEScene(const AtomisticMd3DSolver& sim) {
   addEngineeringFloorGrid(*out.scene, 0.5 * lx, -0.05, 0.5 * lz, std::max(0.8, 0.85 * lx), 10);
 
   auto pts_geo = fs::make<fs::BufferGeometry>();
-  auto pts_mat = fs::pointsMaterial({.vertexColors = true, .name = "atomistic_eam_tersoff_cloud"});
-  pts_mat->size = 9.5;
-  pts_mat->sizeAttenuation = false;
+  auto pts_mat = createLitSphereParticlesMaterial(13.0, 1.55, "atomistic_eam_tersoff_cloud");
   out.atom_cloud = fs::make<fs::Points>(pts_geo, pts_mat);
   out.atom_cloud->name = "atomistic_md3d_cloud";
   out.scene->add(out.atom_cloud);
@@ -2183,16 +2282,14 @@ FftCpfem3DPeScene buildFftCpfem3DPEScene(const FftCpfemPolycrystal3DSolver& sim)
   out.scene->name = "material_simulator_fft_cpfem3d_scene";
   out.scene->background = fs::Color(0x0b1018);
 
-  out.scene->add(fs::hemisphereLight(fs::Color(0xe6f0ff), fs::Color(0x28323e), 0.85));
-  auto sun = fs::directionalLight(fs::Color(0xffffff), 1.15);
-  sun->position.set(0.30, 0.40, 0.45);
-  out.scene->add(sun);
+  setupStudioLightingRig(*out.scene, 0.0, 0.0, 0.0, 0.24, true);
 
   addEngineeringFloorGrid(*out.scene, 0.0, -0.09, 0.0, 0.22, 10);
 
   out.grain_group = fs::make<fs::Group>();
   out.grain_group->name = "fft_cpfem_voronoi_rve";
   auto vox_geo = fs::boxGeometry(pitch * 0.94, pitch * 0.94, pitch * 0.94);
+  auto grain_tex = proceduralBrushedMetalTexture();
 
   const auto& gids = sim.grainIds();
   const auto& mises = sim.voxelMisesMpa();
@@ -2220,9 +2317,16 @@ FftCpfem3DPeScene buildFftCpfem3DPEScene(const FftCpfemPolycrystal3DSolver& sim)
         fs::Color base_c(grain_pal[static_cast<std::size_t>(g % 6)]);
         const fs::Color c = base_c.lerp(fs::Color(0xff7b72u), hot * 0.80);
 
-        auto mat = fs::lambert({.color = c});
+        fs::MaterialParams gmp{};
+        gmp.color = c;
+        gmp.map = grain_tex;
+        gmp.specular = fs::Color(0x98b4d0u);
+        gmp.shininess = 74.0;
+        auto mat = fs::phong(gmp);
         auto mesh = fs::make<fs::Mesh>(vox_geo, mat);
         mesh->name = "cpfem_grain_" + std::to_string(g);
+        mesh->castShadow = true;
+        mesh->receiveShadow = true;
         mesh->position.set(
             (static_cast<double>(x) + 0.5 - 0.5 * n) * pitch,
             (static_cast<double>(y) + 0.5 - 0.5 * n) * pitch,

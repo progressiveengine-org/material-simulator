@@ -3444,25 +3444,105 @@
     });
   });
 
-  // 2D Engineering Canvas vs Real Progressive Engine 3D WebGL2 Viewport toggle
-  function setViewportMode(is3d) {
-    usePe3D = is3d;
-    document.getElementById("btn-view-2d").classList.toggle("active", !is3d);
-    document.getElementById("btn-view-3d").classList.toggle("active", is3d);
-    canvas.classList.toggle("hidden", is3d);
-    peCanvas.classList.toggle("hidden", !is3d);
-    document.getElementById("pe3d-hint").classList.toggle("hidden", !is3d);
-    document.getElementById("canvas-hint").classList.toggle("hidden", is3d || activeTab !== "masonry");
-    if (!is3d) showPe3DInspector("");
-    if (is3d) {
+  // 2D Engineering Canvas vs Real Progressive Engine 3D WebGL2 vs Live WebGPU 65k 3D Viewport toggle
+  const webGpuCanvas = document.getElementById("webgpu-canvas");
+  let useWebGpu3D = false;
+  let webGpuLiveEngine = null;
+  let webGpuReady = false;
+  let webGpuOrbit = { yaw: 0.45, pitch: 0.34, zoom: 1.0 };
+  let webGpuDrag = null;
+
+  function pushRenderQualityToPe3D() {
+    if (!pe3dReady || !pe3dMod) return;
+    pe3dMod.ccall(
+      "pe3d_set_render_quality",
+      null,
+      ["number", "number", "number", "number", "number", "number"],
+      [
+        document.getElementById("inp-pe-bloom").checked ? 1 : 0,
+        document.getElementById("inp-pe-shadows").checked ? 1 : 0,
+        parseInt(document.getElementById("inp-pe-theme").value, 10) || 0,
+        parseInt(document.getElementById("inp-pe-debug").value, 10) || 0,
+        1.12,
+        document.getElementById("inp-pe-turntable").checked ? 1 : 0,
+      ]
+    );
+  }
+
+  async function ensureWebGpuLiveViewport() {
+    if (webGpuReady && webGpuLiveEngine) return true;
+    const badge = document.getElementById("pe3d-status");
+    if (typeof window.WebGpuMpm3DComputeEngine !== "function") {
+      if (badge) badge.textContent = "WebGPU unavailable -> PE WebGL2";
+      return false;
+    }
+    const eng = new window.WebGpuMpm3DComputeEngine();
+    const ok = await eng.init(65536);
+    if (ok && eng.initLiveCanvas(webGpuCanvas)) {
+      webGpuLiveEngine = eng;
+      webGpuReady = true;
+      if (badge) {
+        badge.classList.add("wasm-live");
+        badge.textContent = `${eng.adapterName} (65,536 3D MPM)`;
+      }
+      return true;
+    }
+    if (badge) badge.textContent = "WebGPU unavailable -> Auto PE WebGL2";
+    return false;
+  }
+
+  async function setViewportMode(mode) {
+    const m = (mode === true) ? "3d" : (mode === false ? "2d" : mode);
+    if (m === "webgpu") {
+      const ok = await ensureWebGpuLiveViewport();
+      if (!ok) {
+        setViewportMode("3d");
+        return;
+      }
+    }
+    usePe3D = (m === "3d");
+    useWebGpu3D = (m === "webgpu");
+    document.getElementById("btn-view-2d").classList.toggle("active", m === "2d");
+    document.getElementById("btn-view-3d").classList.toggle("active", m === "3d");
+    document.getElementById("btn-view-webgpu").classList.toggle("active", m === "webgpu");
+    canvas.classList.toggle("hidden", m !== "2d");
+    peCanvas.classList.toggle("hidden", m !== "3d");
+    webGpuCanvas.classList.toggle("hidden", m !== "webgpu");
+    document.getElementById("pe3d-render-bar").classList.toggle("hidden", m !== "3d");
+    document.getElementById("pe3d-hint").classList.toggle("hidden", m === "2d");
+    document.getElementById("canvas-hint").classList.toggle("hidden", m !== "2d" || activeTab !== "masonry");
+    if (m !== "3d") showPe3DInspector("");
+    if (m === "3d") {
       syncPe3DScene();
+      pushRenderQualityToPe3D();
       pushSlidersToPe3D(activeTab, true);
       requestAnimationFrame(syncPe3DCanvasSize);
     }
     forceTelemetryRefresh = true;
   }
-  document.getElementById("btn-view-2d").addEventListener("click", () => setViewportMode(false));
-  document.getElementById("btn-view-3d").addEventListener("click", () => setViewportMode(true));
+  document.getElementById("btn-view-2d").addEventListener("click", () => setViewportMode("2d"));
+  document.getElementById("btn-view-3d").addEventListener("click", () => setViewportMode("3d"));
+  document.getElementById("btn-view-webgpu").addEventListener("click", () => setViewportMode("webgpu"));
+
+  ["inp-pe-bloom", "inp-pe-shadows", "inp-pe-turntable", "inp-pe-theme", "inp-pe-debug"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => pushRenderQualityToPe3D());
+  });
+
+  webGpuCanvas.addEventListener("pointerdown", (ev) => {
+    webGpuDrag = { x: ev.clientX, y: ev.clientY };
+    webGpuCanvas.setPointerCapture(ev.pointerId);
+  });
+  webGpuCanvas.addEventListener("pointermove", (ev) => {
+    if (!webGpuDrag) return;
+    webGpuOrbit.yaw -= (ev.clientX - webGpuDrag.x) * 0.008;
+    webGpuOrbit.pitch = Math.max(-1.1, Math.min(1.25, webGpuOrbit.pitch + (ev.clientY - webGpuDrag.y) * 0.008));
+    webGpuDrag = { x: ev.clientX, y: ev.clientY };
+  });
+  webGpuCanvas.addEventListener("pointerup", () => { webGpuDrag = null; });
+  webGpuCanvas.addEventListener("wheel", (ev) => {
+    ev.preventDefault();
+    webGpuOrbit.zoom = Math.max(0.4, Math.min(2.6, webGpuOrbit.zoom * (ev.deltaY > 0 ? 1.08 : 0.92)));
+  }, { passive: false });
 
   if (typeof ResizeObserver === "function") {
     new ResizeObserver(() => syncPe3DCanvasSize()).observe(peCanvas);
@@ -3536,7 +3616,11 @@
     resetThermalPlate();
     if (pe3dReady && pe3dMod) {
       pe3dMod.ccall("pe3d_reset", null, [], []);
+      pushRenderQualityToPe3D();
       pushSlidersToPe3D("all", true);
+    }
+    if (webGpuReady && webGpuLiveEngine) {
+      webGpuLiveEngine.resetParticles();
     }
     forceTelemetryRefresh = true;
   });
@@ -3910,12 +3994,20 @@
     frameTick++;
     if (usePe3D && pe3dReady && pe3dMod) {
       pe3dMod.ccall("pe3d_tick", null, ["number"], [running ? 0.016 : 0.0]);
+      if (frameTick % 20 === 0) {
+        const st = pe3dMod.ccall("pe3d_render_stats", "string", [], []);
+        const badge = document.getElementById("pe3d-stats");
+        if (badge && st) badge.textContent = st;
+      }
+    } else if (useWebGpu3D && webGpuReady && webGpuLiveEngine) {
+      if (running) webGpuOrbit.yaw += 0.004;
+      webGpuLiveEngine.stepAndRenderFrame(webGpuCanvas, webGpuOrbit.yaw, webGpuOrbit.pitch, webGpuOrbit.zoom, running);
     }
     if (running) {
       if (activeTab === "masonry") stepMasonry(0.016);
       else if (activeTab === "press") stepPress(0.016);
     }
-    if (!usePe3D || forceTelemetryRefresh || (frameTick % 10 === 0)) {
+    if ((!usePe3D && !useWebGpu3D) || forceTelemetryRefresh || (frameTick % 10 === 0)) {
       forceTelemetryRefresh = false;
       renderActiveTab2D();
     }

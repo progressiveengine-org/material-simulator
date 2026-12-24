@@ -155,7 +155,26 @@ button:hover, select:hover {
   margin-bottom: 0.6rem;
 }
 
-#sim-canvas, #pe-gl-canvas {
+.render-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.45rem 0.6rem;
+  margin-bottom: 0.6rem;
+  background: #0f151e;
+  border: 1px solid var(--border);
+  border-radius: 0.45rem;
+  font-size: 0.8rem;
+}
+
+.render-bar select {
+  min-height: 1.9rem;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.8rem;
+}
+
+#sim-canvas, #pe-gl-canvas, #webgpu-canvas {
   display: block;
   width: 100%;
   height: auto;
@@ -166,12 +185,12 @@ button:hover, select:hover {
   touch-action: manipulation;
 }
 
-#pe-gl-canvas {
+#pe-gl-canvas, #webgpu-canvas {
   touch-action: none;
   cursor: grab;
 }
 
-#pe-gl-canvas:active {
+#pe-gl-canvas:active, #webgpu-canvas:active {
   cursor: grabbing;
 }
 
