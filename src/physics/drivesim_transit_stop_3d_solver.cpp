@@ -845,9 +845,9 @@ TubeShellMeshData DriveSimTransitStop3DSolver::buildDeformedColumnMesh(std::size
   const double oy = summary_.kerb_height_m;
   const double oz = col.base_z + col.shift_z;
   const bool is_galv = (col.label == "zeichen_224_pole");
-  const float br = is_galv ? 0.64f : 0.23f;
-  const float bg = is_galv ? 0.66f : 0.25f;
-  const float bb = is_galv ? 0.68f : 0.27f;
+  const float br = is_galv ? 0.64f : 0.14f;
+  const float bg = is_galv ? 0.66f : 0.16f;
+  const float bb = is_galv ? 0.68f : 0.18f;
   const double kink_y = std::clamp(veh_bumper_h_m_, 0.25, 1.0);
   const double kink_fac = std::clamp(col.kink_deg / 50.0, 0.0, 1.0);
 
@@ -1015,7 +1015,7 @@ TubeShellMeshData DriveSimTransitStop3DSolver::buildDeformedRoofFrameMesh() cons
   };
 
   // Exact stopmodels.cpp roof fascia perimeter beams (height=0.12m, thickness=0.07m) — all 18-segment plastically deformable!
-  const float ar = 0.227f, ag = 0.247f, ab = 0.267f;  // ANTHRACITE 0x3a3f44
+  const float ar = 0.14f, ag = 0.16f, ab = 0.18f;  // Deep painted ANTHRACITE steel (contrasts sharply with bright bare-metal hinge scrapes!)
   emitBeam(-hrw, 0.0, -hrd + 0.035,  hrw, 0.0, -hrd + 0.035, 0.07, 0.12, 18, true, ar, ag, ab);  // Front fascia
   emitBeam(-hrw, 0.0,  hrd - 0.035,  hrw, 0.0,  hrd - 0.035, 0.07, 0.12, 18, true, ar, ag, ab);  // Rear fascia
   emitBeam(-hrw + 0.035, 0.0, -hrd, -hrw + 0.035, 0.0,  hrd, 0.07, 0.12, 12, true, ar, ag, ab);  // Left end beam
@@ -1094,7 +1094,7 @@ FracturedGlassMeshData DriveSimTransitStop3DSolver::buildDeformedRoofGlassMesh()
       grid[static_cast<std::size_t>(iz * (kNx + 1) + ix)] = evalPt(lx, lz);
     }
   }
-  const float frost_roof = roof_.glass_cracked ? 0.42f : 0.18f;
+  const float frost_roof = roof_.glass_cracked ? 0.24f : 0.12f;
   for (int iz = 0; iz < kNz; ++iz) {
     for (int ix = 0; ix < kNx; ++ix) {
       const auto& p0 = grid[static_cast<std::size_t>(iz * (kNx + 1) + ix)];

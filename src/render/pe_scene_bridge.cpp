@@ -8361,11 +8361,11 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
   const double kh = sum.kerb_height_m;
   const bool has_shelter = (cfg.variant != TransitStopVariant::SimplePoleBenchStop);
 
-  // Rotate DriveSim world so the default +Z camera gets a DRAMATIC FRONT-3/4 CRASH-TEST ANGLE:
-  // viewing the car's sculpted front nose, headlamps, V-crumpled hood, bent steel column,
-  // shattering refractive ESG glass & full Kassel stop face-on (never looking into the car's rear trunk!).
+  // Rotate DriveSim world so the default +Z camera sits on the front-right sidewalk at a HERO FRONT-3/4 CRASH ANGLE:
+  // viewing the car's sculpted front nose, glowing headlamps, V-crumpled hood, detached bumper, rising white radiator steam,
+  // plastically bent/twisted steel roof frame draped over the car, all 5 buckled columns & 384 sparkling ESG shards face-on!
   out.world_root = fs::make<fs::Group>();
-  out.world_root->rotation.y = 2.42;
+  out.world_root->rotation.y = -0.48;
   out.scene->add(out.world_root);
 
   auto metal_anthracite = []() {
@@ -8378,15 +8378,16 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
     return m;
   }();
 
-  // 1. REAL 3D GERMAN URBAN STREET ARCHITECTURE (Kassel apartment facades, recessed windows, pitched roofs, 3D trees!)
-  // Zero flat pixelated backdrop planes — genuine 3D geometry visible & refracted through every clear glass shard!
+  // 1. REAL 3D GERMAN URBAN STREET ARCHITECTURE across the tram street (z = -12.4 m, facing +Z toward the stop & camera!)
+  // Placed cleanly across the carriageway so 360-deg camera orbiting NEVER clips into a building wall, while sunlit
+  // European facades & recessed windows refract vividly behind the tram rails & shattered glass!
   out.street_3d_group = fs::make<fs::Group>();
   {
     struct BldgSpec { double x, z, w, h, d; std::uint32_t wall_hex, roof_hex; };
     const BldgSpec bldgs[] = {
-        {-5.4, 6.2, 5.2, 7.2, 4.2, 0xd8cbb8u, 0x9b4d3au},
-        { 0.2, 6.6, 5.6, 8.4, 4.4, 0xcbd3dcu, 0x4b5563u},
-        { 6.0, 6.0, 5.4, 6.8, 4.2, 0xd2b6a4u, 0x8f4635u},
+        {-7.6, -12.6, 5.8, 7.6, 4.4, 0xd8cbb8u, 0x9b4d3au},
+        {-1.4, -13.0, 6.2, 8.8, 4.6, 0xcbd3dcu, 0x4b5563u},
+        { 5.2, -12.4, 5.8, 7.2, 4.4, 0xd2b6a4u, 0x8f4635u},
     };
     fs::MaterialParams win_glass{};
     win_glass.color = fs::Color(0x24364au);
@@ -8420,21 +8421,29 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
       roof->position.set(b.x, b.h + 0.30, b.z);
       out.street_3d_group->add(roof);
 
-      // Real 3D framed windows on front facade (-Z side facing the stop!)
-      const double fz = b.z - 0.5 * b.d - 0.03;
+      // Real 3D framed windows on front facade (+Z side facing the tram street & shelter!)
+      const double fz = b.z + 0.5 * b.d + 0.03;
       for (double wy = 1.8; wy < b.h - 0.8; wy += 1.65) {
         for (double wx = b.x - 0.36 * b.w; wx <= b.x + 0.36 * b.w + 0.01; wx += 1.25) {
           auto frame = fs::make<fs::Mesh>(fs::boxGeometry(0.86, 1.12, 0.08), tmat);
           frame->position.set(wx, wy, fz);
           out.street_3d_group->add(frame);
           auto pane = fs::make<fs::Mesh>(fs::boxGeometry(0.74, 1.00, 0.095), wmat);
-          pane->position.set(wx, wy, fz - 0.008);
+          pane->position.set(wx, wy, fz + 0.008);
           out.street_3d_group->add(pane);
         }
       }
     }
 
-    // 4 natural multi-cluster European urban street trees with angled branches & irregular faceted crowns!
+    // Far-side concrete sidewalk strip along the opposite building fronts
+    fs::MaterialParams far_sw{};
+    far_sw.color = fs::Color(0xb6b4acu);
+    auto fsw = fs::make<fs::Mesh>(fs::boxGeometry(26.0, 0.16, 4.2), fs::phong(far_sw));
+    fsw->position.set(0.0, 0.08, -9.8);
+    fsw->receiveShadow = true;
+    out.street_3d_group->add(fsw);
+
+    // 4 natural multi-cluster European urban street trees flanking the far sidewalk & stop edges!
     fs::MaterialParams trunk_p{};
     trunk_p.color = fs::Color(0x523c2eu);
     trunk_p.shininess = 8.0;
@@ -8443,7 +8452,7 @@ DriveSimTransitStopPeScene buildDriveSimTransitStopPEScene(const DriveSimTransit
     fs::MaterialParams leaf_mid{};  leaf_mid.color  = fs::Color(0x3f6936u); leaf_mid.shininess = 10.0;
     fs::MaterialParams leaf_lit{};  leaf_lit.color  = fs::Color(0x527f42u); leaf_lit.shininess = 10.0;
     auto ld_mat = fs::phong(leaf_dark), lm_mat = fs::phong(leaf_mid), ll_mat = fs::phong(leaf_lit);
-    const std::array<std::array<double, 2>, 4> tree_pts = {{{-4.4, 2.9}, {-1.8, 3.3}, {3.4, 3.0}, {5.6, 3.2}}};
+    const std::array<std::array<double, 2>, 4> tree_pts = {{{-6.2, -8.2}, {-0.6, -8.6}, {4.8, -8.2}, {-5.8, 2.8}}};
     for (std::size_t ti = 0; ti < tree_pts.size(); ++ti) {
       const double tx = tree_pts[ti][0], tz = tree_pts[ti][1];
       auto trunk = fs::make<fs::Mesh>(fs::cylinderGeometry(0.10, 0.16, 2.55, 8), trunk_mat);
