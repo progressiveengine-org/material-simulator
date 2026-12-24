@@ -43,7 +43,7 @@ UnifiedMultiphysicsState UnifiedMultiphysicsKernel::step(double dt_s) {
   const int n_sub = std::clamp(static_cast<int>(std::ceil(dt_target / dt_diff)) * sub_mult, 1, 240);
   const double dt = dt_target / static_cast<double>(n_sub);
 
-  const double t_melt = std::max(500.0, mat_.melting_point_k);
+  const double t_melt = std::max(500.0, mat_.melting_or_decomp_k);
   const double t_amb = PhysicalInvariants::kDefaultAmbientK;
   const double e0_pa = std::max(1.0e8, mat_.youngs_modulus_pa);
   const double sy0_pa = std::max(1.0e6, mat_.yield_strength_pa);

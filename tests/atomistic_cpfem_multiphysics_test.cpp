@@ -99,6 +99,7 @@ int main() {
               << " GPa, sy=" << up.spec.yield_strength_pa * 1e-6
               << " MPa, Gc=" << up.spec.fracture_energy_j_m2
               << " J/m^2, conf=" << up.upscaling_confidence_pct << "%\n";
+    assert(up.spec.validateInvariants());
     assert(up.spec.youngs_modulus_pa > 50.0e9 && up.spec.youngs_modulus_pa < 95.0e9);
     assert(up.spec.yield_strength_pa > 150.0e6);
     assert(up.upscaling_confidence_pct > 75.0);

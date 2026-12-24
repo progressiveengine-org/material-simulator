@@ -950,27 +950,39 @@ UpscaledMaterialResult runFullMultiscaleUpscaling(AtomisticPotentialKind potenti
   if (potential == AtomisticPotentialKind::EamFinnisSinclairAl) {
     cp_cfg.c11_gpa = 107.3; cp_cfg.c12_gpa = 60.8; cp_cfg.c44_gpa = 28.3;
     cp_cfg.crss_tau0_mpa = 108.0; cp_cfg.hardening_h0_mpa = 210.0;
-    res.spec.id = "upscaled_eam_al"; res.spec.name = "Upscaled EAM+CPFEM Al Polycrystal";
-    res.spec.density_kg_m3 = 2700.0; res.spec.material_class = MaterialClass::MetalDuctile;
-    res.spec.melting_point_k = 933.5; res.spec.thermal_conductivity_w_mk = 205.0; res.spec.specific_heat_j_kgk = 897.0;
+    res.spec.id = "upscaled_eam_al"; res.spec.display_name = "Upscaled EAM+CPFEM Al Polycrystal";
+    res.spec.density_kg_m3 = 2700.0; res.spec.material_class = MaterialClass::MetalAlloy;
+    res.spec.melting_or_decomp_k = 933.5; res.spec.thermal_conductivity_w_mk = 205.0; res.spec.specific_heat_j_kgk = 897.0;
+    res.spec.thermal_expansion_1_k = 23.1e-6; res.spec.electrical_conductivity_s_m = 3.5e7;
+    res.spec.relative_permeability = 1.0; res.spec.relative_permittivity = 1.0;
+    res.spec.provenance_ref = "MS-EAM-FFT-CPFEM-Al";
   } else if (potential == AtomisticPotentialKind::EamFinnisSinclairCu) {
     cp_cfg.c11_gpa = 168.4; cp_cfg.c12_gpa = 121.4; cp_cfg.c44_gpa = 75.4;
     cp_cfg.crss_tau0_mpa = 78.0; cp_cfg.hardening_h0_mpa = 240.0;
-    res.spec.id = "upscaled_eam_cu"; res.spec.name = "Upscaled EAM+CPFEM Cu Polycrystal";
-    res.spec.density_kg_m3 = 8960.0; res.spec.material_class = MaterialClass::MetalDuctile;
-    res.spec.melting_point_k = 1357.8; res.spec.thermal_conductivity_w_mk = 398.0; res.spec.specific_heat_j_kgk = 385.0;
+    res.spec.id = "upscaled_eam_cu"; res.spec.display_name = "Upscaled EAM+CPFEM Cu Polycrystal";
+    res.spec.density_kg_m3 = 8960.0; res.spec.material_class = MaterialClass::MetalAlloy;
+    res.spec.melting_or_decomp_k = 1357.8; res.spec.thermal_conductivity_w_mk = 398.0; res.spec.specific_heat_j_kgk = 385.0;
+    res.spec.thermal_expansion_1_k = 16.5e-6; res.spec.electrical_conductivity_s_m = 5.8e7;
+    res.spec.relative_permeability = 1.0; res.spec.relative_permittivity = 1.0;
+    res.spec.provenance_ref = "MS-EAM-FFT-CPFEM-Cu";
   } else if (potential == AtomisticPotentialKind::TersoffCovalentSiC) {
     cp_cfg.c11_gpa = 390.0; cp_cfg.c12_gpa = 142.0; cp_cfg.c44_gpa = 256.0;
     cp_cfg.crss_tau0_mpa = 1250.0; cp_cfg.hardening_h0_mpa = 50.0;
-    res.spec.id = "upscaled_tersoff_sic"; res.spec.name = "Upscaled Tersoff+CPFEM 3C-SiC Ceramic";
+    res.spec.id = "upscaled_tersoff_sic"; res.spec.display_name = "Upscaled Tersoff+CPFEM 3C-SiC Ceramic";
     res.spec.density_kg_m3 = 3210.0; res.spec.material_class = MaterialClass::CeramicGlass;
-    res.spec.melting_point_k = 3003.0; res.spec.thermal_conductivity_w_mk = 120.0; res.spec.specific_heat_j_kgk = 750.0;
+    res.spec.melting_or_decomp_k = 3003.0; res.spec.thermal_conductivity_w_mk = 120.0; res.spec.specific_heat_j_kgk = 750.0;
+    res.spec.thermal_expansion_1_k = 4.0e-6; res.spec.electrical_conductivity_s_m = 1.0e-3;
+    res.spec.relative_permeability = 1.0; res.spec.relative_permittivity = 9.7;
+    res.spec.provenance_ref = "MS-TERSOFF-FFT-CPFEM-SiC";
   } else {
     cp_cfg.c11_gpa = 231.4; cp_cfg.c12_gpa = 134.7; cp_cfg.c44_gpa = 116.4;
     cp_cfg.crss_tau0_mpa = 145.0; cp_cfg.hardening_h0_mpa = 340.0;
-    res.spec.id = "upscaled_eam_fe"; res.spec.name = "Upscaled Finnis-Sinclair EAM+CPFEM Fe";
-    res.spec.density_kg_m3 = 7874.0; res.spec.material_class = MaterialClass::MetalDuctile;
-    res.spec.melting_point_k = 1811.0; res.spec.thermal_conductivity_w_mk = 80.2; res.spec.specific_heat_j_kgk = 449.0;
+    res.spec.id = "upscaled_eam_fe"; res.spec.display_name = "Upscaled Finnis-Sinclair EAM+CPFEM Fe";
+    res.spec.density_kg_m3 = 7874.0; res.spec.material_class = MaterialClass::MetalAlloy;
+    res.spec.melting_or_decomp_k = 1811.0; res.spec.thermal_conductivity_w_mk = 80.2; res.spec.specific_heat_j_kgk = 449.0;
+    res.spec.thermal_expansion_1_k = 11.8e-6; res.spec.electrical_conductivity_s_m = 1.0e7;
+    res.spec.relative_permeability = 100.0; res.spec.relative_permittivity = 1.0;
+    res.spec.provenance_ref = "MS-EAM-FFT-CPFEM-Fe";
   }
 
   FftCpfemPolycrystal3DSolver cpfem(cp_cfg);
