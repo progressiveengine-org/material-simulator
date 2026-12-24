@@ -111,24 +111,29 @@ int main() {
     cfg.test_type = ms::VirtualTestType::CharpyImpact;
     cfg.test_temp_c = -100.0;
     sol.configure(cfg);
-    const auto cold = sol.step(2.0);
+    ms::VirtualTestSummary cold{};
+    for (int k = 0; k < 20; ++k) cold = sol.step(0.15);
     cfg.test_temp_c = 120.0;
     sol.configure(cfg);
-    const auto warm = sol.step(2.0);
+    ms::VirtualTestSummary warm{};
+    for (int k = 0; k < 20; ++k) warm = sol.step(0.15);
     assert(warm.absorbed_energy_j > cold.absorbed_energy_j * 4.0);
 
-    // 3-Point Bending + Vickers Diamond Indenter
+    // 3-Point Bending + Vickers Diamond Indenter (room temperature ASTM C293 / E92)
+    cfg.test_temp_c = 20.0;
     cfg.test_type = ms::VirtualTestType::ThreePointBend;
     cfg.material_name = "SiC Ceramic";
     sol.configure(cfg);
-    const auto bend = sol.step(2.0);
+    ms::VirtualTestSummary bend{};
+    for (int k = 0; k < 20; ++k) bend = sol.step(0.15);
     assert(bend.fractured);
 
     cfg.test_type = ms::VirtualTestType::VickersIndenter;
     cfg.material_name = "AISI 4340";
     cfg.load_param = 30.0;
     sol.configure(cfg);
-    const auto vick = sol.step(2.8);
+    ms::VirtualTestSummary vick{};
+    for (int k = 0; k < 22; ++k) vick = sol.step(0.15);
     assert(vick.vickers_hv > 300.0 && vick.vickers_diag_um > 200.0);
     std::printf("[6.0 VIRTUAL LAB] OK | Charpy cold=%.1fJ warm=%.1fJ Vickers=%.0f HV (d=%.0f um)\n",
                 cold.absorbed_energy_j, warm.absorbed_energy_j, vick.vickers_hv, vick.vickers_diag_um);
