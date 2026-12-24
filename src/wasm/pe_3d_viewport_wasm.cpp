@@ -2663,16 +2663,16 @@ struct Pe3DViewportApp {
           tx = 0.45; ty = 1.45; tz = 0.0; dist = 5.8;
         }
         break;
-      case 88:  // Full Procedural DriveSim Bus/Tram Transit Stop Destruction (stopmodels.cpp parity!)
+      case 88:  // Full Procedural DriveSim Bus/Tram Transit Stop Destruction (1-to-1 stopmodels.cpp + Optical Glass 2.0!)
         if (!stop9_sim) rebuildStop9();
         if (stop9_sim && stop9_pe.scene) {
           if (!paused) {
-            if (stop9_sim->summary().sim_time_s > 2.8) stop9_sim->reset();
+            if (stop9_sim->summary().sim_time_s > 3.4) stop9_sim->reset();
             (void)stop9_sim->step(dt);
             ms::syncDriveSimTransitStopPEScene(stop9_pe, *stop9_sim);
           }
           sc = stop9_pe.scene.get(); cam = stop9_pe.camera.get();
-          tx = 0.0; ty = 1.25; tz = 0.15; dist = 7.4;
+          tx = 0.0; ty = 1.25; tz = 0.0; dist = 6.1;
         }
         break;
       case 89:  // Realistic Multi-Type Polygonal Glass Fracture & Interactive Click-to-Shatter

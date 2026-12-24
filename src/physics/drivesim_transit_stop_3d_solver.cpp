@@ -2,6 +2,7 @@
 #include "physics/drivesim_transit_stop_3d_solver.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iomanip>
 #include <sstream>
@@ -14,6 +15,65 @@ constexpr double kShelterDepthM = 1.55;  // Exact stopmodels.cpp SHELTER_DEPTH
 constexpr double kRoofYM = 2.40;         // Exact stopmodels.cpp ROOF_Y
 constexpr double kPostHalfM = 0.035;     // Exact stopmodels.cpp p = 0.035 (70x70 mm SHS)
 constexpr double kSeatYM = 0.45;         // Exact stopmodels.cpp SEAT_HEIGHT
+
+inline double stopHash(int a, int b, int seed) noexcept {
+  std::uint32_t h = (static_cast<std::uint32_t>(a) * 374761393u +
+                     static_cast<std::uint32_t>(b) * 668265263u +
+                     static_cast<std::uint32_t>(seed) * 1442695041u);
+  h = (h ^ (h >> 13)) * 1274126177u;
+  return static_cast<double>((h ^ (h >> 16)) & 0x00ffffffu) / static_cast<double>(0x01000000u);
+}
+
+std::vector<GlassPoly2D> clipStopPolyHalfPlane(const std::vector<GlassPoly2D>& poly,
+                                               double mx, double my, double nx, double ny) {
+  std::vector<GlassPoly2D> out;
+  if (poly.size() < 3) return out;
+  out.reserve(poly.size() + 2);
+  auto dist = [&](const GlassPoly2D& p) { return (p.x - mx) * nx + (p.y - my) * ny; };
+  for (std::size_t i = 0; i < poly.size(); ++i) {
+    const auto& cur = poly[i];
+    const auto& nxt = poly[(i + 1) % poly.size()];
+    const double dc = dist(cur), dn = dist(nxt);
+    const bool in_c = (dc <= 1e-9), in_n = (dn <= 1e-9);
+    if (in_c && in_n) {
+      out.push_back(nxt);
+    } else if (in_c && !in_n) {
+      const double t = dc / (dc - dn);
+      out.push_back({cur.x + t * (nxt.x - cur.x), cur.y + t * (nxt.y - cur.y)});
+    } else if (!in_c && in_n) {
+      const double t = dc / (dc - dn);
+      out.push_back({cur.x + t * (nxt.x - cur.x), cur.y + t * (nxt.y - cur.y)});
+      out.push_back(nxt);
+    }
+  }
+  return out;
+}
+
+void rotateStopEulerXYZ(double rx, double ry, double rz, double x, double y, double z,
+                        double& ox, double& oy, double& oz) noexcept {
+  const double cx = std::cos(rx), sx = std::sin(rx);
+  const double cy = std::cos(ry), sy = std::sin(ry);
+  const double cz = std::cos(rz), sz = std::sin(rz);
+  const double y1 = y * cx - z * sx;
+  const double z1 = y * sx + z * cx;
+  const double x2 = x * cy + z1 * sy;
+  const double z2 = -x * sy + z1 * cy;
+  ox = x2 * cz - y1 * sz;
+  oy = x2 * sz + y1 * cz;
+  oz = z2;
+}
+
+void stopFaceNormal(const std::array<float, 3>& p0, const std::array<float, 3>& p1, const std::array<float, 3>& p2,
+                    float& nx, float& ny, float& nz) noexcept {
+  const float ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+  const float vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+  nx = uy * vz - uz * vy;
+  ny = uz * vx - ux * vz;
+  nz = ux * vy - uy * vx;
+  const float len = std::sqrt(nx * nx + ny * ny + nz * nz);
+  if (len > 1e-9f) { const float inv = 1.0f / len; nx *= inv; ny *= inv; nz *= inv; }
+  else { nx = 0.0f; ny = 0.0f; nz = 1.0f; }
+}
 }  // namespace
 
 TransitStopVariant parseTransitStopVariant(std::string_view name) noexcept {
@@ -79,6 +139,8 @@ void DriveSimTransitStop3DSolver::setConfig(const DriveSimTransitStopConfig& cfg
 void DriveSimTransitStop3DSolver::buildProceduralStopAssembly() {
   columns_.clear();
   panes_.clear();
+  voronoi_shards_.clear();
+  glass_spall_.clear();
   debris_.clear();
   next_debris_id_ = 100;
 
@@ -190,18 +252,113 @@ void DriveSimTransitStop3DSolver::buildProceduralStopAssembly() {
   summary_.shelter_width_m = w;
   summary_.total_columns = static_cast<int>(columns_.size());
   summary_.total_glass_panes = static_cast<int>(panes_.size());
+
+  // Pre-tessellate every vertical shelter ESG glass wall into real Sutherland-Hodgman Voronoi 3D prisms
+  // (~54 polygonal shards per pane -> ~216 genuine 3D prisms across the DriveSim shelter!)
+  for (const auto& pane : panes_) {
+    if (pane.is_laminated_roof) continue;
+    const int cols = 6;
+    const int rows = 9;
+    const double hw_p = 0.5 * pane.w;
+    const double hh_p = 0.5 * pane.h;
+    const double dx = pane.w / static_cast<double>(cols);
+    const double dy = pane.h / static_cast<double>(rows);
+    struct Seed { double u, v; };
+    std::vector<Seed> seeds;
+    seeds.reserve(static_cast<std::size_t>(cols * rows));
+    for (int r = 0; r < rows; ++r) {
+      for (int c = 0; c < cols; ++c) {
+        const double ju = (stopHash(c + pane.id * 17, r, 31) - 0.5) * 0.72 * dx;
+        const double jv = (stopHash(c + pane.id * 17, r, 73) - 0.5) * 0.72 * dy;
+        seeds.push_back({-hw_p + (static_cast<double>(c) + 0.5) * dx + ju,
+                         -hh_p + (static_cast<double>(r) + 0.5) * dy + jv});
+      }
+    }
+    const std::vector<GlassPoly2D> rect = {{-hw_p, -hh_p}, {hw_p, -hh_p}, {hw_p, hh_p}, {-hw_p, hh_p}};
+    const double nr2 = 4.6 * (dx * dx + dy * dy);
+    const double cyaw = std::cos(pane.yaw), syaw = std::sin(pane.yaw);
+    for (std::size_t i = 0; i < seeds.size(); ++i) {
+      auto cell = rect;
+      for (std::size_t j = 0; j < seeds.size(); ++j) {
+        if (i == j) continue;
+        const double vx = seeds[j].u - seeds[i].u;
+        const double vy = seeds[j].v - seeds[i].v;
+        const double d2 = vx * vx + vy * vy;
+        if (d2 > nr2 || d2 < 1e-9) continue;
+        cell = clipStopPolyHalfPlane(cell, 0.5 * (seeds[i].u + seeds[j].u), 0.5 * (seeds[i].v + seeds[j].v), vx, vy);
+        if (cell.size() < 3) break;
+      }
+      if (cell.size() < 3) continue;
+      double su = 0.0, sv = 0.0;
+      for (const auto& pt : cell) { su += pt.x; sv += pt.y; }
+      const double cu = su / static_cast<double>(cell.size());
+      const double cv = sv / static_cast<double>(cell.size());
+
+      StopVoronoiGlassShard sh{};
+      sh.pane_id = pane.id;
+      sh.cx = pane.cx + cyaw * cu;
+      sh.cy = pane.cy + cv;
+      sh.cz = pane.cz - syaw * cu;
+      sh.px = sh.cx;
+      sh.py = kerb_h + sh.cy;
+      sh.pz = sh.cz;
+      sh.base_yaw = pane.yaw;
+      sh.ry = pane.yaw;
+      // stopmodels.cpp line 1017: frosted eye-level safety band at y = 1.50 m, height = 0.09 m!
+      sh.frosted_band_01 = (pane.label != "esg_citylight_vitrine" && std::abs(sh.cy - 1.50) < 0.075) ? 0.65 : 0.0;
+      sh.local_poly.reserve(cell.size());
+      for (const auto& pt : cell) sh.local_poly.push_back({pt.x - cu, pt.y - cv});
+      voronoi_shards_.push_back(std::move(sh));
+    }
+  }
 }
 
 void DriveSimTransitStop3DSolver::shatterPaneIntoVoronoiShards(StopGlassPaneState& pane, double imp_vx, double imp_vz) {
   if (pane.shattered) return;
   pane.shattered = true;
   pane.crack_01 = 1.0;
+  pane.shatter_time_s = time_s_;
   if (pane.is_laminated_roof) {
     roof_.glass_cracked = true;
     return;  // VSG laminated roof cracks in spiderweb but stays bonded to PVB interlayer!
   }
-  // Spawn 9 Voronoi ESG tempered glass dice shards per shattered wall pane!
   const double kh = summary_.kerb_height_m;
+  // Launch all ~54 true Sutherland-Hodgman Voronoi 3D glass prisms belonging to this wall pane!
+  int idx = 0;
+  for (auto& sh : voronoi_shards_) {
+    if (sh.pane_id != pane.id) continue;
+    ++idx;
+    const double dist = std::hypot(sh.cx - veh_x_, sh.cz - veh_z_);
+    sh.arrival_s = time_s_ + std::clamp(dist * 0.025, 0.0, 0.06);
+    sh.detached = true;
+    const double spread = 0.42 + 0.58 * stopHash(idx, pane.id, 107);
+    const double jitter_x = (stopHash(idx, pane.id, 113) - 0.5) * 4.4;
+    const double jitter_z = (stopHash(idx, pane.id, 127) - 0.5) * 3.8;
+    sh.vx = imp_vx * (0.48 * spread) + jitter_x;
+    sh.vy = 1.0 + 3.2 * stopHash(idx, pane.id, 137) + 0.5 * sh.cy;
+    sh.vz = imp_vz * (0.52 * spread) + 1.8 + jitter_z;
+    sh.wx = (stopHash(idx, pane.id, 149) - 0.5) * 18.0;
+    sh.wy = (stopHash(idx, pane.id, 157) - 0.5) * 18.0;
+    sh.wz = (stopHash(idx, pane.id, 163) - 0.5) * 16.0;
+  }
+  // Emit 75 shimmering high-speed glass powder & micro-splinter spall particles per shattered pane!
+  for (int k = 0; k < 75; ++k) {
+    if (glass_spall_.size() >= 340) break;
+    const double u = (stopHash(k, pane.id, 211) - 0.5) * pane.w;
+    const double v = (stopHash(k, pane.id, 223) - 0.5) * pane.h;
+    GlassSpallParticle3D pt{};
+    pt.x = pane.cx + std::cos(pane.yaw) * u;
+    pt.y = kh + pane.cy + v;
+    pt.z = pane.cz - std::sin(pane.yaw) * u;
+    pt.vx = imp_vx * 0.55 + (stopHash(k, pane.id, 229) - 0.5) * 6.0;
+    pt.vy = 1.2 + 3.8 * stopHash(k, pane.id, 233);
+    pt.vz = imp_vz * 0.55 + 1.5 + (stopHash(k, pane.id, 239) - 0.5) * 5.2;
+    pt.sparkle = static_cast<float>(0.70 + 0.30 * stopHash(k, pane.id, 241));
+    pt.age_s = 0.0;
+    pt.active = true;
+    glass_spall_.push_back(pt);
+  }
+  // Keep 9 legacy summary debris markers so V&V 7.0 flying_glass_shards counts stay strictly continuous
   for (int r = 0; r < 3; ++r) {
     for (int c = 0; c < 3; ++c) {
       const double u = (static_cast<double>(c) - 1.0) * 0.30 * pane.w;
@@ -504,6 +661,50 @@ DriveSimTransitStopSummary DriveSimTransitStop3DSolver::step(double dt_s) {
     }
   }
 
+  // 4b. Step 216+ true 3D Voronoi glass prisms & shimmering glass-powder spall cloud!
+  int voronoi_flying = 0;
+  for (auto& sh : voronoi_shards_) {
+    if (!sh.detached || time_s_ < sh.arrival_s) continue;
+    sh.vy -= 9.81 * dt;
+    sh.px += sh.vx * dt;
+    sh.py += sh.vy * dt;
+    sh.pz += sh.vz * dt;
+    sh.rx += sh.wx * dt;
+    sh.ry += sh.wy * dt;
+    sh.rz += sh.wz * dt;
+    const double fy = (sh.pz > kerb_z) ? (summary_.kerb_height_m + 0.015) : 0.015;
+    if (sh.py < fy) {
+      sh.py = fy;
+      sh.vy = -sh.vy * 0.20;
+      sh.vx *= 0.72;
+      sh.vz *= 0.72;
+      sh.wx *= 0.50; sh.wy *= 0.50; sh.wz *= 0.50;
+    }
+    ++voronoi_flying;
+  }
+  int active_spall = 0;
+  for (auto& pt : glass_spall_) {
+    if (!pt.active) continue;
+    pt.age_s += dt;
+    pt.vy -= 9.81 * dt;
+    const double drag = std::exp(-1.7 * dt);
+    pt.vx *= drag; pt.vy *= drag; pt.vz *= drag;
+    pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.z += pt.vz * dt;
+    const double fy = (pt.z > kerb_z) ? (summary_.kerb_height_m + 0.012) : 0.012;
+    if (pt.y < fy) {
+      pt.y = fy;
+      pt.vy = -pt.vy * 0.24;
+      pt.vx *= 0.66; pt.vz *= 0.66;
+    }
+    if (pt.age_s < 4.0) ++active_spall;
+    else pt.active = false;
+  }
+
+  // Update vehicle front hood crumple & windshield fracture from column / roof impact!
+  summary_.hood_crush_01 = std::clamp(summary_.energy_absorbed_kj / 95.0, 0.0, 0.78);
+  summary_.windshield_cracked = (buckled_cnt >= 1 && v0_ms_ * 3.6 >= 28.0) || roof_.collapsed_pancake;
+  summary_.active_glass_spall = active_spall;
+
   // Update occupant severity & outcome classification
   if (step_ax_g > 0.0) {
     summary_.peak_decel_g = std::max(summary_.peak_decel_g, step_ax_g);
@@ -529,10 +730,10 @@ DriveSimTransitStopSummary DriveSimTransitStop3DSolver::step(double dt_s) {
   summary_.buckled_columns = buckled_cnt;
   summary_.sheared_columns = sheared_cnt;
   summary_.shattered_glass_panes = shat_panes;
-  summary_.flying_glass_shards = shards_flying;
+  summary_.flying_glass_shards = std::max(shards_flying, voronoi_flying);
   summary_.broken_bench_slats = broken_slats;
   summary_.roof_collapsed = roof_.collapsed_pancake;
-  summary_.active_sparks = (summary_.dfi_board_knocked && time_s_ < 1.8) ? 16 : 0;
+  summary_.active_sparks = ((summary_.dfi_board_knocked || buckled_cnt > 0) && time_s_ < 2.2) ? 28 : 0;
 
   if (!summary_.kerb_climbed && buckled_cnt == 0) {
     summary_.outcome_regime = (time_s_ > 0.25 && v_now_kmh < 4.0) ? "KERB_DEFLECTED_OR_DENTED" : "APPROACHING";
@@ -586,6 +787,101 @@ TubeShellMeshData DriveSimTransitStop3DSolver::buildDeformedColumnMesh(std::size
     mesh.positions[i + 2] = static_cast<float>(oz + px * sa + pz * ca);
   }
   return mesh;
+}
+
+FracturedGlassMeshData DriveSimTransitStop3DSolver::buildOpticalStopGlassMesh() const {
+  FracturedGlassMeshData out{};
+  const double half_t = 0.0055;  // 10-11 mm tempered ESG architectural shelter glazing
+  out.positions.reserve(voronoi_shards_.size() * 48);
+  out.normals.reserve(voronoi_shards_.size() * 48);
+  out.colors.reserve(voronoi_shards_.size() * 48);
+  out.indices.reserve(voronoi_shards_.size() * 30);
+
+  auto pushTri = [&](const std::array<float, 3>& p0, const std::array<float, 3>& p1, const std::array<float, 3>& p2,
+                     float r, float g, float b) {
+    float nx = 0.0f, ny = 0.0f, nz = 1.0f;
+    stopFaceNormal(p0, p1, p2, nx, ny, nz);
+    const std::uint32_t base = static_cast<std::uint32_t>(out.positions.size() / 3);
+    const std::array<std::array<float, 3>, 3> pts = {p0, p1, p2};
+    for (int k = 0; k < 3; ++k) {
+      out.positions.push_back(pts[static_cast<std::size_t>(k)][0]);
+      out.positions.push_back(pts[static_cast<std::size_t>(k)][1]);
+      out.positions.push_back(pts[static_cast<std::size_t>(k)][2]);
+      out.normals.push_back(nx); out.normals.push_back(ny); out.normals.push_back(nz);
+      out.colors.push_back(r); out.colors.push_back(g); out.colors.push_back(b);
+    }
+    out.indices.push_back(base); out.indices.push_back(base + 1); out.indices.push_back(base + 2);
+  };
+
+  for (const auto& sh : voronoi_shards_) {
+    const std::size_t nv = sh.local_poly.size();
+    if (nv < 3) continue;
+    const bool wave_passed = sh.detached && (time_s_ >= sh.arrival_s);
+    const double poly_scale = wave_passed ? 0.96 : 1.0;
+
+    // G channel: stopmodels.cpp frosted eye-level band (y=1.50m) + milky stress whitening on shatter!
+    float frost = static_cast<float>(sh.frosted_band_01);
+    if (wave_passed) {
+      const double since = std::max(0.0, time_s_ - sh.arrival_s);
+      frost = std::max(frost, static_cast<float>(0.24 + 0.45 * std::exp(-since * 2.8)));
+    }
+
+    std::vector<std::array<float, 3>> fv(nv), bv(nv);
+    for (std::size_t k = 0; k < nv; ++k) {
+      const double lu = sh.local_poly[k].x * poly_scale;
+      const double lv = sh.local_poly[k].y * poly_scale;
+      double fx = 0.0, fy = 0.0, fz = 0.0;
+      double bx = 0.0, by = 0.0, bz = 0.0;
+      rotateStopEulerXYZ(sh.rx, sh.ry, sh.rz, lu, lv, half_t, fx, fy, fz);
+      rotateStopEulerXYZ(sh.rx, sh.ry, sh.rz, lu, lv, -half_t, bx, by, bz);
+      fv[k] = {static_cast<float>(sh.px + fx), static_cast<float>(sh.py + fy), static_cast<float>(sh.pz + fz)};
+      bv[k] = {static_cast<float>(sh.px + bx), static_cast<float>(sh.py + by), static_cast<float>(sh.pz + bz)};
+    }
+
+    // Front & back dielectric optical faces (R=0 clear glass, G=frosted eye-band / shatter frost)
+    for (std::size_t k = 1; k + 1 < nv; ++k) {
+      pushTri(fv[0], fv[k], fv[k + 1], 0.0f, frost, 0.0f);
+      pushTri(bv[0], bv[k + 1], bv[k], 0.0f, frost, 0.0f);
+    }
+
+    // Sparkling silver-green TIR fracture side bevels on shattered flying 3D Voronoi dice!
+    if (wave_passed) {
+      for (std::size_t k = 0; k < nv; ++k) {
+        const std::size_t kn = (k + 1) % nv;
+        pushTri(fv[k], bv[k], fv[kn], 1.0f, frost * 0.4f, 0.0f);
+        pushTri(fv[kn], bv[k], bv[kn], 1.0f, frost * 0.4f, 0.0f);
+      }
+    } else {
+      // Subtle crisp crack web lines when frame racking stresses an intact pane prior to burst
+      for (const auto& pane : panes_) {
+        if (pane.id == sh.pane_id && pane.crack_01 > 0.35) {
+          for (std::size_t k = 0; k < nv; ++k) {
+            const std::size_t kn = (k + 1) % nv;
+            out.crack_line_pos.push_back(fv[k][0]); out.crack_line_pos.push_back(fv[k][1]); out.crack_line_pos.push_back(fv[k][2]);
+            out.crack_line_pos.push_back(fv[kn][0]); out.crack_line_pos.push_back(fv[kn][1]); out.crack_line_pos.push_back(fv[kn][2]);
+            for (int e = 0; e < 2; ++e) {
+              out.crack_line_col.push_back(0.92f); out.crack_line_col.push_back(0.97f); out.crack_line_col.push_back(1.0f);
+            }
+          }
+          break;
+        }
+      }
+    }
+  }
+
+  // Shimmering ballistic glass-powder spall mist cloud
+  out.spall_positions.reserve(glass_spall_.size() * 3);
+  out.spall_colors.reserve(glass_spall_.size() * 3);
+  for (const auto& pt : glass_spall_) {
+    if (!pt.active) continue;
+    out.spall_positions.push_back(static_cast<float>(pt.x));
+    out.spall_positions.push_back(static_cast<float>(pt.y));
+    out.spall_positions.push_back(static_cast<float>(pt.z));
+    out.spall_colors.push_back(0.84f * pt.sparkle);
+    out.spall_colors.push_back(0.96f * pt.sparkle);
+    out.spall_colors.push_back(1.00f * pt.sparkle);
+  }
+  return out;
 }
 
 std::string DriveSimTransitStop3DSolver::statusJson() const {

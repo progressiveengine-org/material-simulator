@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 
+#include "physics/glass_fracture_3d_solver.h"
 #include "physics/metal_tube_shell_3d_solver.h"
 
 #include <cstdint>
@@ -76,6 +77,21 @@ struct StopGlassPaneState {
   bool is_laminated_roof = false;
   bool shattered = false;
   double crack_01 = 0.0;
+  double shatter_time_s = -1.0;
+};
+
+struct StopVoronoiGlassShard {
+  int pane_id = 0;
+  double cx = 0.0, cy = 0.0, cz = 0.0;        // Rest world center on the glass pane (y relative to kerb)
+  double px = 0.0, py = 0.0, pz = 0.0;        // Live 3D world center (including kerb height!)
+  double vx = 0.0, vy = 0.0, vz = 0.0;
+  double rx = 0.0, ry = 0.0, rz = 0.0;
+  double wx = 0.0, wy = 0.0, wz = 0.0;
+  double base_yaw = 0.0;                      // Pane orientation (0 = rear wall, pi/2 = side wall)
+  double frosted_band_01 = 0.0;               // stopmodels.cpp eye-level frosted safety stripe at y = 1.50 m!
+  double arrival_s = 0.0;
+  bool detached = false;
+  std::vector<GlassPoly2D> local_poly;        // Exact convex 2D polygon in pane local (u, v) plane
 };
 
 struct StopDebrisObject {
@@ -134,6 +150,9 @@ struct DriveSimTransitStopSummary {
   bool sign_224_knocked = false;
   bool dfi_board_knocked = false;
   bool roof_collapsed = false;
+  bool windshield_cracked = false;
+  double hood_crush_01 = 0.0;
+  int active_glass_spall = 0;
   std::string outcome_regime = "APPROACHING";
   std::string status = "READY";
 };
@@ -156,6 +175,7 @@ class DriveSimTransitStop3DSolver {
   void setConfig(const DriveSimTransitStopConfig& cfg);
   [[nodiscard]] DriveSimTransitStopSummary step(double dt_s);
   [[nodiscard]] TubeShellMeshData buildDeformedColumnMesh(std::size_t col_idx, int n_axial = 18, int n_circ = 12) const;
+  [[nodiscard]] FracturedGlassMeshData buildOpticalStopGlassMesh() const;
   [[nodiscard]] std::string statusJson() const;
 
   // Analytical reference solutions for Experimental V&V 7.0 (VV-166 .. VV-175)
@@ -179,6 +199,8 @@ class DriveSimTransitStop3DSolver {
   DriveSimTransitStopSummary summary_{};
   std::vector<StopColumnState> columns_;
   std::vector<StopGlassPaneState> panes_;
+  std::vector<StopVoronoiGlassShard> voronoi_shards_;
+  std::vector<GlassSpallParticle3D> glass_spall_;
   std::vector<StopDebrisObject> debris_;
   StopRoofKinematics roof_{};
 

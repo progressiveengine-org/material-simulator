@@ -941,17 +941,29 @@ struct DriveSimRoadsidePeScene {
 [[nodiscard]] DriveSimRoadsidePeScene buildDriveSimRoadsideImpactPEScene(const DriveSimRoadsideImpact3DSolver& sim);
 void syncDriveSimRoadsideImpactPEScene(DriveSimRoadsidePeScene& pe_scene, const DriveSimRoadsideImpact3DSolver& sim);
 
-// Scene 88: Full Procedural DriveSim Bus/Tram Transit Stop Destruction (89 Total Live PE 3D Scenes!)
+// Scene 88: Full Procedural DriveSim Bus/Tram Transit Stop Destruction (1-to-1 stopmodels.cpp + Optical Glass 2.0!)
 struct DriveSimTransitStopPeScene {
   std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Group> world_root;
   std::shared_ptr<fs::Mesh> platform_mesh;
-  std::shared_ptr<fs::Mesh> tactile_strip_mesh;
+  std::shared_ptr<fs::Group> tactile_group;
+  std::shared_ptr<fs::Mesh> street_backdrop;
+  std::shared_ptr<fs::Group> stop_lamp_group;
   std::vector<std::shared_ptr<fs::Mesh>> column_shell_meshes;
   std::shared_ptr<fs::Group> roof_group;
   std::shared_ptr<fs::Mesh> roof_glass_mesh;
-  std::vector<std::shared_ptr<fs::Mesh>> glass_pane_meshes;
-  std::vector<std::shared_ptr<fs::Mesh>> debris_meshes;
+  std::shared_ptr<fs::Mesh> optical_glass_mesh;
+  std::shared_ptr<fs::LineSegments> glass_crack_lines;
+  std::shared_ptr<fs::Points> glass_spall_points;
+  std::shared_ptr<fs::Group> citylight_group;
+  std::shared_ptr<fs::Group> zeichen224_group;
+  std::shared_ptr<fs::Group> timetable_group;
+  std::shared_ptr<fs::Group> dfi_board_group;
+  std::shared_ptr<fs::Group> litter_bin_group;
+  std::vector<std::shared_ptr<fs::Mesh>> bench_slat_meshes;
   std::shared_ptr<fs::Group> vehicle_group;
+  std::shared_ptr<fs::Mesh> vehicle_hood_mesh;
+  std::shared_ptr<fs::Mesh> vehicle_windshield_mesh;
   std::shared_ptr<fs::Points> spark_cloud;
   std::shared_ptr<fs::Camera> camera;
 };

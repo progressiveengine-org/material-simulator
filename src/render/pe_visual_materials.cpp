@@ -388,6 +388,251 @@ fs::TexturePtr proceduralCrashTestWallTexture() {
   return cached;
 }
 
+namespace {
+inline void putPx(std::vector<std::uint8_t>& px, int w, int h, int x, int y,
+                  std::uint8_t r, std::uint8_t g, std::uint8_t b) noexcept {
+  if (x < 0 || x >= w || y < 0 || y >= h) return;
+  const std::size_t i = static_cast<std::size_t>((y * w + x) * 4);
+  px[i + 0] = r; px[i + 1] = g; px[i + 2] = b; px[i + 3] = 255;
+}
+
+inline void fillRectPx(std::vector<std::uint8_t>& px, int w, int h, int x0, int y0, int x1, int y1,
+                       std::uint8_t r, std::uint8_t g, std::uint8_t b) noexcept {
+  for (int y = std::max(0, y0); y < std::min(h, y1); ++y) {
+    for (int x = std::max(0, x0); x < std::min(w, x1); ++x) putPx(px, w, h, x, y, r, g, b);
+  }
+}
+
+inline void drawThickLinePx(std::vector<std::uint8_t>& px, int w, int h, double x0, double y0, double x1, double y1,
+                            double radius, std::uint8_t r, std::uint8_t g, std::uint8_t b) noexcept {
+  const int steps = std::max(4, static_cast<int>(std::hypot(x1 - x0, y1 - y0) * 1.6));
+  const int ir = std::max(1, static_cast<int>(std::ceil(radius)));
+  for (int s = 0; s <= steps; ++s) {
+    const double t = static_cast<double>(s) / static_cast<double>(steps);
+    const int cx = static_cast<int>(std::round(x0 + (x1 - x0) * t));
+    const int cy = static_cast<int>(std::round(y0 + (y1 - y0) * t));
+    for (int dy = -ir; dy <= ir; ++dy) {
+      for (int dx = -ir; dx <= ir; ++dx) {
+        if (dx * dx + dy * dy <= static_cast<int>(radius * radius + 0.5)) {
+          putPx(px, w, h, cx + dx, cy + dy, r, g, b);
+        }
+      }
+    }
+  }
+}
+
+inline void drawCirclePx(std::vector<std::uint8_t>& px, int w, int h, int cx, int cy, int rad,
+                         std::uint8_t r, std::uint8_t g, std::uint8_t b) noexcept {
+  for (int dy = -rad; dy <= rad; ++dy) {
+    for (int dx = -rad; dx <= rad; ++dx) {
+      if (dx * dx + dy * dy <= rad * rad) putPx(px, w, h, cx + dx, cy + dy, r, g, b);
+    }
+  }
+}
+}  // namespace
+
+// 1-to-1 procedural port of DriveSim stopmodels.cpp `drawNetworkMap()` (KVG Kassel / Baunatal transit map poster!)
+fs::TexturePtr proceduralKasselTransitPosterTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kW = 192;
+    constexpr int kH = 384;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kW * kH * 4), 255);
+    // Warm map parchment background (#f3f2ec)
+    fillRectPx(px, kW, kH, 0, 0, kW, kH, 243, 242, 236);
+    // Fulda river ribbon (#a9cbe0) & Karlsaue green park (#cfe3c0)
+    for (int x = 0; x < kW; ++x) {
+      const double y_riv = 258.0 + 18.0 * std::sin(static_cast<double>(x) * 0.036);
+      fillRectPx(px, kW, kH, x, static_cast<int>(y_riv) - 6, x + 1, static_cast<int>(y_riv) + 6, 169, 203, 224);
+    }
+    fillRectPx(px, kW, kH, 122, 295, 174, 338, 207, 227, 192);
+
+    // KVG Kassel tram & RegioTram network spine (exact colors from stopmodels.cpp lines 783-795!)
+    struct LineSpec { std::uint8_t r, g, b; std::array<std::array<int, 2>, 4> pts; };
+    const LineSpec lines[] = {
+        {0, 149, 75, {{{34, 340}, {46, 260}, {94, 152}, {94, 72}}}},      // Line 1 green
+        {0, 105, 180, {{{94, 152}, {116, 105}, {140, 72}, {162, 42}}}},   // Line 2 blue
+        {149, 193, 31, {{{94, 316}, {94, 218}, {94, 152}, {126, 76}}}},   // Line 3 lime
+        {240, 129, 0, {{{158, 340}, {112, 256}, {94, 152}, {34, 34}}}},   // Line 4 orange
+        {127, 92, 163, {{{94, 316}, {94, 218}, {126, 76}, {172, 24}}}},   // Line 5 violet
+        {251, 186, 0, {{{24, 316}, {94, 218}, {132, 180}, {172, 112}}}},  // Line 7 amber
+        {0, 165, 223, {{{148, 340}, {124, 264}, {94, 218}, {44, 130}}}},  // Line 8 cyan
+        {227, 0, 15, {{{158, 340}, {120, 264}, {94, 218}, {62, 62}}}},    // RT1 red
+    };
+    for (const auto& ln : lines) {
+      for (int k = 0; k < 3; ++k) {
+        drawThickLinePx(px, kW, kH, ln.pts[static_cast<std::size_t>(k)][0], ln.pts[static_cast<std::size_t>(k)][1],
+                        ln.pts[static_cast<std::size_t>(k + 1)][0], ln.pts[static_cast<std::size_t>(k + 1)][1],
+                        2.3, ln.r, ln.g, ln.b);
+      }
+    }
+    // White circular interchange stations with dark border (Koenigsplatz, Rathaus, Auestadion, VW-Werk)
+    const int stops[][2] = {{94, 316}, {94, 218}, {126, 184}, {154, 152}, {94, 152}, {126, 76}, {156, 48}, {34, 340}, {158, 340}, {34, 34}};
+    for (const auto& st : stops) {
+      drawCirclePx(px, kW, kH, st[0], st[1], 5, 34, 34, 34);
+      drawCirclePx(px, kW, kH, st[0], st[1], 3, 255, 255, 255);
+    }
+    // Dark navy header bar (#2c3e57) at top (y near kH in OpenGL texture coords) + white title strip
+    fillRectPx(px, kW, kH, 0, kH - 28, kW, kH, 44, 62, 87);
+    fillRectPx(px, kW, kH, 10, kH - 18, 134, kH - 11, 245, 248, 252);
+    // Colored KVG line number badges along bottom legend
+    const std::uint8_t badge_cols[6][3] = {{0, 149, 75}, {0, 105, 180}, {149, 193, 31}, {240, 129, 0}, {127, 92, 163}, {227, 0, 15}};
+    for (int i = 0; i < 6; ++i) {
+      fillRectPx(px, kW, kH, 8 + i * 30, 8, 32 + i * 30, 20, badge_cols[i][0], badge_cols[i][1], badge_cols[i][2]);
+    }
+    auto tex = makeRepeatSrgbTexture(std::move(px), kW, kH, "proc_kassel_transit_poster");
+    tex->wrapS = fs::Wrapping::ClampToEdge;
+    tex->wrapT = fs::Wrapping::ClampToEdge;
+    tex->repeat.set(1.0, 1.0);
+    return tex;
+  }();
+  return cached;
+}
+
+// 1-to-1 procedural port of DriveSim stopmodels.cpp `drawLandscape()` (outer side of Citylight vitrine!)
+fs::TexturePtr proceduralKasselLandscapePosterTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kW = 192;
+    constexpr int kH = 384;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kW * kH * 4), 255);
+    for (int y = 0; y < kH; ++y) {
+      const double v = static_cast<double>(y) / static_cast<double>(kH - 1);
+      // Sky gradient (#5d97d0 top -> #e6eef2 horizon)
+      const double sky_t = std::clamp((v - 0.42) / 0.58, 0.0, 1.0);
+      const std::uint8_t sr = static_cast<std::uint8_t>(230.0 + (93.0 - 230.0) * sky_t);
+      const std::uint8_t sg = static_cast<std::uint8_t>(238.0 + (151.0 - 238.0) * sky_t);
+      const std::uint8_t sb = static_cast<std::uint8_t>(242.0 + (208.0 - 242.0) * sky_t);
+      for (int x = 0; x < kW; ++x) {
+        const double u = static_cast<double>(x) / static_cast<double>(kW - 1);
+        const double h1 = 0.48 + 0.055 * std::sin(u * 5.2 + 0.5) + 0.025 * std::sin(u * 12.0 + 1.0);
+        const double h2 = 0.39 + 0.045 * std::sin(u * 4.8 + 2.1);
+        const double trees = 0.30 + 0.045 * std::abs(std::sin(u * 26.0));
+        const double h3 = 0.25 + 0.030 * std::sin(u * 5.5 + 4.0);
+        std::uint8_t r = sr, g = sg, b = sb;
+        if (v < h1) { r = 166; g = 192; b = 142; }
+        if (v < h2) { r = 125; g = 163; b = 94; }
+        if (v < trees) { r = 63; g = 107; b = 58; }
+        if (v < h3) { r = 110; g = 154; b = 85; }
+        // Winding meadow path (#ddd2ab)
+        if (v < 0.26) {
+          const double path_u = 0.52 + 0.08 * std::sin(v * 14.0);
+          if (std::abs(u - path_u) < (0.04 + 0.14 * (1.0 - v / 0.26))) {
+            r = 221; g = 210; b = 171;
+          }
+        }
+        putPx(px, kW, kH, x, y, r, g, b);
+      }
+    }
+    // Warm morning sun (#fff3c4)
+    drawCirclePx(px, kW, kH, 138, 294, 22, 255, 243, 196);
+    auto tex = makeRepeatSrgbTexture(std::move(px), kW, kH, "proc_kassel_landscape_poster");
+    tex->wrapS = fs::Wrapping::ClampToEdge;
+    tex->wrapT = fs::Wrapping::ClampToEdge;
+    tex->repeat.set(1.0, 1.0);
+    return tex;
+  }();
+  return cached;
+}
+
+// Authentic German KVG Kassel amber dot-matrix LED departure board texture (3 real lines!)
+fs::TexturePtr proceduralDfiDepartureLedTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kW = 256;
+    constexpr int kH = 96;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kW * kH * 4), 255);
+    fillRectPx(px, kW, kH, 0, 0, kW, kH, 9, 11, 13);
+    // Subtle dark bezel & row dividers
+    fillRectPx(px, kW, kH, 0, 31, kW, 33, 24, 27, 30);
+    fillRectPx(px, kW, kH, 0, 63, kW, 65, 24, 27, 30);
+    // 3 glowing amber LED departure rows (line number box + destination glyphs + arrival minutes)
+    const int rows[3] = {72, 41, 11};
+    const int dest_len[3] = {112, 128, 96};
+    for (int r = 0; r < 3; ++r) {
+      const int y0 = rows[r];
+      // Amber LED line number badge on left
+      fillRectPx(px, kW, kH, 10, y0, 34, y0 + 15, 255, 191, 36);
+      fillRectPx(px, kW, kH, 16, y0 + 3, 28, y0 + 12, 14, 16, 18);
+      // Dot-matrix amber text blocks for destination name
+      for (int x = 44; x < 44 + dest_len[r]; x += 8) {
+        const bool tall = ((x + r * 11) % 24 != 0);
+        fillRectPx(px, kW, kH, x, y0 + 2, x + 5, y0 + (tall ? 14 : 11), 252, 184, 30);
+        if ((x / 8 + r) % 2 == 0) fillRectPx(px, kW, kH, x + 1, y0 + 5, x + 4, y0 + 9, 16, 14, 10);
+      }
+      // Right-aligned live arrival countdown ("2 min", "5 min", "8 min")
+      fillRectPx(px, kW, kH, 202, y0 + 1, 214, y0 + 14, 255, 206, 62);
+      fillRectPx(px, kW, kH, 220, y0 + 4, 244, y0 + 12, 245, 168, 24);
+    }
+    auto tex = makeRepeatSrgbTexture(std::move(px), kW, kH, "proc_dfi_led_screen");
+    tex->wrapS = fs::Wrapping::ClampToEdge;
+    tex->wrapT = fs::Wrapping::ClampToEdge;
+    tex->repeat.set(1.0, 1.0);
+    return tex;
+  }();
+  return cached;
+}
+
+// German urban street facade & daylight sky backdrop behind the transit shelter (gives crisp glass refraction!)
+fs::TexturePtr proceduralKasselStreetBackdropTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kW = 256;
+    constexpr int kH = 256;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kW * kH * 4), 255);
+    for (int y = 0; y < kH; ++y) {
+      const double v = static_cast<double>(y) / static_cast<double>(kH - 1);
+      for (int x = 0; x < kW; ++x) {
+        const double u = static_cast<double>(x) / static_cast<double>(kW - 1);
+        double r = 138.0 + 78.0 * (1.0 - v);
+        double g = 178.0 + 56.0 * (1.0 - v);
+        double b = 224.0 + 26.0 * (1.0 - v);
+        // Three German city apartment facades across the street (ochre, warm grey, terracotta)
+        const int bldg = (u < 0.34) ? 0 : (u < 0.68 ? 1 : 2);
+        const double roof_v = (bldg == 0) ? 0.72 : (bldg == 1 ? 0.80 : 0.68);
+        if (v < roof_v) {
+          if (bldg == 0) { r = 218.0; g = 202.0; b = 176.0; }
+          else if (bldg == 1) { r = 196.0; g = 202.0; b = 210.0; }
+          else { r = 208.0; g = 180.0; b = 162.0; }
+          // Terracotta roof band
+          if (v > roof_v - 0.09) {
+            r = 152.0; g = 68.0; b = 52.0;
+          } else if (v > 0.16) {
+            // Crisp architectural window grid (unmistakable optical distortion through shattering ESG glass!)
+            const int wx = x % 22;
+            const int wy = y % 26;
+            if (wx >= 5 && wx <= 16 && wy >= 6 && wy <= 20) {
+              r = 46.0; g = 64.0; b = 86.0;
+              if (wx == 10 || wy == 13) { r = 228.0; g = 232.0; b = 236.0; }  // White window mullion cross!
+            }
+          } else {
+            // Ground-floor storefront glass & stone plinth
+            r = 86.0; g = 92.0; b = 100.0;
+            if ((x % 32) > 4 && (x % 32) < 28 && y > 8 && y < 34) {
+              r = 182.0; g = 214.0; b = 232.0;
+            }
+          }
+        }
+        // Green street trees lining the promenade behind the stop
+        for (const double tx : {0.14, 0.50, 0.86}) {
+          const double d = std::hypot((u - tx) * 1.15, (v - 0.28) * 1.45);
+          if (d < 0.13) {
+            r = 68.0 + 28.0 * std::sin(x * 0.4 + y * 0.3);
+            g = 122.0 + 30.0 * std::cos(x * 0.3 - y * 0.4);
+            b = 58.0;
+          }
+        }
+        putPx(px, kW, kH, x, y,
+              static_cast<std::uint8_t>(std::clamp(r, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(g, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(b, 0.0, 255.0)));
+      }
+    }
+    auto tex = makeRepeatSrgbTexture(std::move(px), kW, kH, "proc_kassel_street_backdrop");
+    tex->wrapS = fs::Wrapping::ClampToEdge;
+    tex->wrapT = fs::Wrapping::ClampToEdge;
+    tex->repeat.set(1.0, 1.0);
+    return tex;
+  }();
+  return cached;
+}
+
 fs::ShaderPatchPtr createPbr4DamageDecalPatch(
     double crack_damage,
     double scorch_heat,
