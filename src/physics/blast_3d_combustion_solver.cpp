@@ -53,7 +53,12 @@ inline Cons5 eulerFlux1D(const Prim5& w, double gamma) noexcept {
   };
 }
 
-// Toro HLLC 3D Riemann flux along the active sweep axis
+inline double signedSafeDenom(double v) noexcept {
+  if (std::abs(v) < 1e-9) return (v < 0.0) ? -1e-9 : 1e-9;
+  return v;
+}
+
+// Toro HLLC 3D Riemann flux along the active sweep axis (exact signed wave denominators)
 inline Cons5 hllcFlux(const Prim5& L, const Prim5& R, double gamma) noexcept {
   const double aL = std::sqrt(gamma * L.p / std::max(0.05, L.rho));
   const double aR = std::sqrt(gamma * R.p / std::max(0.05, R.rho));
@@ -64,14 +69,15 @@ inline Cons5 hllcFlux(const Prim5& L, const Prim5& R, double gamma) noexcept {
   if (SR <= 0.0) return eulerFlux1D(R, gamma);
 
   const double num = R.p - L.p + L.rho * L.u1 * (SL - L.u1) - R.rho * R.u1 * (SR - R.u1);
-  const double den = L.rho * (SL - L.u1) - R.rho * (SR - R.u1);
-  const double Sstar = (std::abs(den) > 1e-9) ? (num / den) : 0.5 * (L.u1 + R.u1);
+  const double den = signedSafeDenom(L.rho * (SL - L.u1) - R.rho * (SR - R.u1));
+  const double Sstar = num / den;
 
   auto starFlux = [&](const Prim5& W, double S) -> Cons5 {
     const Cons5 U = toCons(W, gamma);
     const Cons5 F = eulerFlux1D(W, gamma);
-    const double fac = W.rho * (S - W.u1) / std::max(1e-9, std::abs(S - Sstar)) * ((S - Sstar >= 0.0) ? 1.0 : -1.0);
-    const double eStar = U.E / W.rho + (Sstar - W.u1) * (Sstar + W.p / std::max(1e-6, W.rho * (S - W.u1)));
+    const double rhoSmU = signedSafeDenom(W.rho * (S - W.u1));
+    const double fac = W.rho * (S - W.u1) / signedSafeDenom(S - Sstar);
+    const double eStar = U.E / W.rho + (Sstar - W.u1) * (Sstar + W.p / rhoSmU);
     const Cons5 Ustar{
         fac,
         fac * Sstar,
@@ -212,7 +218,7 @@ void Blast3DCombustionSolver::reset() {
           c.rho += 3.8 * std::exp(-2.0 * (d / rCore) * (d / rCore));
         }
         if (cfg_.preset == Blast3DPreset::ThermobaricCombustion && d < rFuel) {
-          const double yFuel = 0.22 * std::exp(-1.5 * (d / rFuel) * (d / rFuel));
+          const double yFuel = 0.06 * std::exp(-1.8 * (d / rFuel) * (d / rFuel));
           c.fuel_y = yFuel;
           initial_fuel_mass_ += c.rho * yFuel * cellVol;
         }
