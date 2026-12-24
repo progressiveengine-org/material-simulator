@@ -22,18 +22,26 @@
 
 #include "io/vtk_exporter.h"
 #include "materials/material_spec.h"
+#include "physics/acoustics_modal_ndt_solver.h"
+#include "physics/arch_topo_seismic_solver.h"
 #include "physics/assembly_contact_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
+#include "physics/automotive_studio_solver.h"
 #include "physics/ballistics_v2_heat_hefrag_solver.h"
 #include "physics/blast_3d_combustion_solver.h"
+#include "physics/cad_tet_mesher_bench.h"
 #include "physics/cohesive_fracture_3d_solver.h"
+#include "physics/crt_v2_devices_solver.h"
 #include "physics/em_devices_battery_bga_solver.h"
 #include "physics/fatigue_creep_corrosion_solver.h"
 #include "physics/fluid_3d_phase_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
+#include "physics/inverse_calibration_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
 #include "physics/maxwell_3d_pic_induction_solver.h"
 #include "physics/mpm_3d_continuum_solver.h"
+#include "physics/plasma_chemistry_solver.h"
+#include "physics/quantum_dft_reaxff_ddd_solver.h"
 #include "physics/quantum_dftb_calphad_solver.h"
 #include "physics/scene_builder_physics.h"
 #include "physics/shells_ropes_composites_solver.h"
@@ -53,6 +61,8 @@ struct CliOptions {
   std::string assembly_in = "";       // Optional *.msasm.json assembly file for --solver assembly
   std::string vtk_out = "";
   std::string pvd_out = "";
+  std::string stl_out = "";
+  std::string html_report = "";
   std::string csv_out = "";
   std::string vv_report = "";
   std::string checkpoint_out = "";
@@ -65,7 +75,7 @@ void printUsage() {
   std::printf(
       "Material Simulator High-Precision Native CLI (ms_cli)\n"
       "Usage: ms_cli [options]\n"
-      "  --solver <fem3d|mpm3d|water3d|blast3d|builder|assembly|cohesive3d|tet10|heat_frag|fatigue|shells|em_devices|slm|quantum_calphad|vv>\n"
+      "  --solver <fem3d|mpm3d|water3d|blast3d|builder|assembly|cohesive3d|tet10|heat_frag|fatigue|shells|em_devices|slm|quantum_calphad|auto_studio|topo_opt|cad_tet|calibrate|acoustics|crt_v2|plasma|dft_reax_ddd|vv>\n"
       "  --preset <preset_id>            Solver preset name\n"
       "  --assembly <file.msasm.json>    Load exported multi-part 3D assembly for native FEM/MPM solve\n"
       "  --material <material_id>        Seed catalog material ID\n"
@@ -75,6 +85,8 @@ void printUsage() {
       "  --param <value>                 Primary load/velocity/TNT/temperature parameter\n"
       "  --vtk-out <path.vtk>            Write ParaView Legacy VTK 4.2 output\n"
       "  --pvd-out <path.pvd>            Write ParaView XML .pvd time-series animation collection\n"
+      "  --stl-out <path.stl>            Write ASCII 3D-printable .STL from SIMP Topology Optimizer\n"
+      "  --html-report <path.html>       Write standalone Print-to-PDF Engineering & V&V Report\n"
       "  --csv-out <path.csv>            Write CSV telemetry table\n"
       "  --vv-report <path.md>           Run built-in 8-benchmark Experimental V&V Suite & save Markdown\n"
       "  --checkpoint-out <path.mschk>   Save deterministic state checkpoint\n"
@@ -228,6 +240,8 @@ int main(int argc, char** argv) {
     else if (arg == "--assembly") { opt.assembly_in = nextVal(); opt.solver = "assembly"; }
     else if (arg == "--vtk-out") opt.vtk_out = nextVal();
     else if (arg == "--pvd-out") opt.pvd_out = nextVal();
+    else if (arg == "--stl-out") opt.stl_out = nextVal();
+    else if (arg == "--html-report") opt.html_report = nextVal();
     else if (arg == "--csv-out") opt.csv_out = nextVal();
     else if (arg == "--vv-report") opt.vv_report = nextVal();
     else if (arg == "--checkpoint-out") opt.checkpoint_out = nextVal();
@@ -280,7 +294,9 @@ int main(int argc, char** argv) {
 
   double finalTime = checkpointTime;
   std::string vtkData;
+  std::string stlData;
   std::string csvData;
+  std::string runSummaryLine;
   std::vector<std::pair<double, std::string>> pvdFrames;
   auto recordPvdFrame = [&](int frameIdx, double tVal, const std::string& frameVtk) {
     if (opt.pvd_out.empty() || frameVtk.empty()) return;
@@ -493,6 +509,109 @@ int main(int argc, char** argv) {
     const auto res = solver.solve();
     std::printf("[ms_cli] quantum_calphad OK | E_VRH=%.1f GPa surf_HRC=%.1f surf_M=%.1f%% yield=%.0f MPa\n",
                 res.youngs_e_vrh_gpa, res.surface_hrc, res.surface_martensite_pct, res.exported_yield_mpa);
+  } else if (opt.solver == "auto_studio") {
+    ms::AutomotiveStudioConfig cfg{};
+    cfg.preset = opt.preset.empty() ? ms::AutomotiveStudioPreset::DiffBevelGearbox : ms::parseAutomotiveStudioPreset(opt.preset);
+    cfg.torque_or_boost = std::clamp(opt.load_or_param, 40.0, 2500.0);
+    ms::AutomotiveStudioSolver solver(cfg);
+    const auto res = solver.step(0.05);
+    char sbuf[256];
+    std::snprintf(sbuf, sizeof(sbuf),
+        "auto_studio OK | vm=%.1f MPa hertz=%.1f MPa T=%.1f K SF=%.2f clear=%.1f um life=%.0f hrs",
+        res.peak_von_mises_mpa, res.hertz_contact_mpa, res.peak_temp_k,
+        res.min_safety_factor, res.piston_clearance_um, res.fatigue_motohours);
+    runSummaryLine = sbuf;
+    std::printf("[ms_cli] %s\n", sbuf);
+  } else if (opt.solver == "topo_opt") {
+    ms::ArchTopoSeismicConfig cfg{};
+    cfg.mode = opt.preset.empty() ? ms::ArchTopoSeismicMode::TopologyOpt3DSimp : ms::parseArchTopoSeismicMode(opt.preset);
+    cfg.target_vol_frac = (opt.load_or_param > 0.15 && opt.load_or_param < 0.85) ? opt.load_or_param : 0.42;
+    ms::ArchTopoSeismicSolver solver(cfg);
+    ms::ArchTopoSeismicSummary res{};
+    for (int k = 0; k < opt.steps; ++k) res = solver.step(0.1);
+    stlData = solver.exportTopologyStl();
+    char sbuf[256];
+    std::snprintf(sbuf, sizeof(sbuf),
+        "topo_opt OK | solid=%d/%d vf=%.2f gain=%.2fx pile_kn=%.0f liq_fs=%.2f collapsed=%d",
+        res.topo_solid_voxels, res.topo_total_voxels, res.achieved_vol_frac, res.stiffness_to_mass_gain,
+        res.pile_capacity_kn, res.liquefaction_fs, res.collapsed_stories);
+    runSummaryLine = sbuf;
+    std::printf("[ms_cli] %s\n", sbuf);
+  } else if (opt.solver == "cad_tet") {
+    const auto* mat = ms::findSeedMaterial(opt.material);
+    if (!mat) mat = ms::findSeedMaterial("steel_4340_drivetrain");
+    if (!mat) return 1;
+    ms::CadTetBenchConfig cfg{};
+    cfg.preset = opt.preset.empty() ? ms::CadBenchPartPreset::NotchedClevisLug : ms::parseCadBenchPartPreset(opt.preset);
+    cfg.applied_load_n = std::clamp(opt.load_or_param, 500.0, 250000.0);
+    ms::CadTetMesherBench solver(*mat, cfg);
+    const auto res = solver.solve();
+    vtkData = solver.exportTetVtk();
+    char sbuf[256];
+    std::snprintf(sbuf, sizeof(sbuf),
+        "cad_tet OK | verts=%d tets=%d min_dih=%.1f deg max_vm=%.1f MPa SF=%.2f",
+        res.vertex_count, res.tet_count, res.min_dihedral_deg, res.max_von_mises_mpa, res.min_safety_factor);
+    runSummaryLine = sbuf;
+    std::printf("[ms_cli] %s\n", sbuf);
+  } else if (opt.solver == "calibrate") {
+    ms::InverseCalibrationConfig cfg{};
+    cfg.task = opt.preset.empty() ? ms::InverseFitTask::JohnsonCookTensileFit : ms::parseInverseFitTask(opt.preset);
+    ms::InverseCalibrationSolver solver(cfg);
+    const auto res = solver.fit();
+    char sbuf[256];
+    std::snprintf(sbuf, sizeof(sbuf),
+        "calibrate OK | iters=%d params=(%.2f, %.2f, %.4f) RMSE=%.3f R2=%.5f CI95=%.2f%%",
+        res.iterations, res.param_1, res.param_2, res.param_3, res.rmse, res.r_squared, res.ci95_pct);
+    runSummaryLine = sbuf;
+    std::printf("[ms_cli] %s\n", sbuf);
+  } else if (opt.solver == "acoustics") {
+    const auto* mat = ms::findSeedMaterial(opt.material);
+    if (!mat) mat = ms::findSeedMaterial("steel_4340_drivetrain");
+    if (!mat) return 1;
+    ms::AcousticsNdtConfig cfg{};
+    cfg.mode = opt.preset.empty() ? ms::AcousticsNdtMode::UltrasonicPulseEchoNdt : ms::parseAcousticsNdtMode(opt.preset);
+    ms::AcousticsModalNdtSolver solver(*mat, cfg);
+    const auto res = solver.evaluate();
+    char sbuf[256];
+    std::snprintf(sbuf, sizeof(sbuf),
+        "acoustics OK | cL=%.0f m/s f1=%.1f Hz Q=%.0f flaw_depth=%.1f mm SNR=%.1f dB",
+        res.longitudinal_c_m_s, res.fundamental_hz, res.quality_factor_q, res.detected_flaw_depth_mm, res.flaw_snr_db);
+    runSummaryLine = sbuf;
+    std::printf("[ms_cli] %s\n", sbuf);
+  } else if (opt.solver == "crt_v2") {
+    ms::CrtV2DeviceConfig cfg{};
+    cfg.mode = opt.preset.empty() ? ms::CrtV2DeviceMode::CrtTvFullRaster : ms::parseCrtV2DeviceMode(opt.preset);
+    ms::CrtV2DevicesSolver solver(cfg);
+    const auto res = solver.step(0.05);
+    char sbuf[256];
+    std::snprintf(sbuf, sizeof(sbuf),
+        "crt_v2 OK | beta=%.3f dome=%.1f um torque=%.1f Nm eff=%.1f%% lev_gap=%.2f mm",
+        res.beam_beta, res.mask_doming_um, res.em_torque_nm, res.efficiency_pct, res.levitation_gap_mm);
+    runSummaryLine = sbuf;
+    std::printf("[ms_cli] %s\n", sbuf);
+  } else if (opt.solver == "plasma") {
+    ms::PlasmaChemistryConfig cfg{};
+    cfg.mode = opt.preset.empty() ? ms::PlasmaChemistryMode::PlasmaArcLichtenberg : ms::parsePlasmaChemistryMode(opt.preset);
+    ms::PlasmaChemistrySolver solver(cfg);
+    const auto res = solver.evaluate();
+    char sbuf[256];
+    std::snprintf(sbuf, sizeof(sbuf),
+        "plasma OK | D_CJ=%.0f m/s E_corr=%.3f V T_plasma=%.0f K branches=%d D_f=%.2f",
+        res.cj_velocity_m_s, res.galvanic_potential_v, res.plasma_core_temp_k, res.lichtenberg_branches, res.fractal_dimension);
+    runSummaryLine = sbuf;
+    std::printf("[ms_cli] %s\n", sbuf);
+  } else if (opt.solver == "dft_reax_ddd") {
+    ms::QuantumV2Config cfg{};
+    cfg.mode = opt.preset.empty() ? ms::QuantumV2Mode::DislocationDynamics3D : ms::parseQuantumV2Mode(opt.preset);
+    ms::QuantumDftReaxffDddSolver solver(cfg);
+    const auto res = solver.step(0.5);
+    char sbuf[256];
+    std::snprintf(sbuf, sizeof(sbuf),
+        "dft_reax_ddd OK | E_Ha=%.2f gap=%.2f eV bonds=%d/%d tau_c=%.1f MPa HP_yield=%.1f MPa",
+        res.total_energy_ha, res.homo_lumo_gap_ev, res.intact_bonds, res.broken_bonds,
+        res.frank_read_crit_mpa, res.hall_petch_yield_mpa);
+    runSummaryLine = sbuf;
+    std::printf("[ms_cli] %s\n", sbuf);
   } else {
     std::fprintf(stderr, "[ms_cli] Unknown solver '%s'\n", opt.solver.c_str());
     return 1;
@@ -512,6 +631,45 @@ int main(int argc, char** argv) {
       std::printf("[ms_cli] Wrote ParaView PVD collection: %s (%zu frames)\n",
                   opt.pvd_out.c_str(), pvdFrames.size());
     }
+  }
+  if (!opt.stl_out.empty()) {
+    if (stlData.empty()) {
+      ms::ArchTopoSeismicSolver fallback_topo{};
+      stlData = fallback_topo.exportTopologyStl();
+    }
+    if (!writeTextFile(opt.stl_out, stlData)) return 1;
+    std::printf("[ms_cli] Wrote ASCII 3D-printable STL: %s (%zu bytes)\n", opt.stl_out.c_str(), stlData.size());
+  }
+  if (!opt.html_report.empty()) {
+    const auto suite = ms::runExperimentalVvSuite();
+    std::ostringstream h;
+    h << "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\">"
+      << "<title>Material Simulator 3.0 — Engineering &amp; V&amp;V Report</title>"
+      << "<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:960px;margin:24px auto;color:#111;line-height:1.5}"
+      << "h1{border-bottom:2px solid #0969da;padding-bottom:6px}table{width:100%;border-collapse:collapse;margin:16px 0}"
+      << "th,td{border:1px solid #d0d7de;padding:6px 10px;text-align:left;font-size:13px}th{background:#f6f8fa}"
+      << ".ok{color:#1a7f37;font-weight:700}.box{background:#f6f8fa;border:1px solid #d0d7de;padding:12px;border-radius:6px}"
+      << "@media print{body{margin:0}}</style></head><body>"
+      << "<h1>Material Simulator 3.0 — Engineering Simulation &amp; V&amp;V Report</h1>"
+      << "<div class=\"box\"><b>Solver:</b> " << opt.solver
+      << " | <b>Precision:</b> " << opt.precision
+      << " | <b>Threads:</b> " << threads << "<br>"
+      << "<b>Run Summary:</b> " << (runSummaryLine.empty() ? "Completed cleanly" : runSummaryLine) << "</div>"
+      << "<h2>Built-In Experimental Verification &amp; Validation (V&amp;V) Proof Suite</h2>"
+      << "<p>Status: <span class=\"ok\">" << suite.passed_benchmarks << "/" << suite.total_benchmarks
+      << " PASSED</span> | Mean Error: <b>" << suite.mean_rel_error_pct
+      << "%</b> | Max Error: <b>" << suite.max_rel_error_pct << "%</b></p>"
+      << "<table><thead><tr><th>Benchmark</th><th>Reference</th><th>Predicted</th><th>Reference Value</th><th>Error %</th><th>Status</th></tr></thead><tbody>";
+    for (const auto& b : suite.results) {
+      h << "<tr><td>" << b.title << "</td><td>" << b.reference_standard << "</td><td>"
+        << b.simulated_value << " " << b.unit << "</td><td>" << b.reference_value << " " << b.unit
+        << "</td><td>" << b.rel_error_pct << "%</td><td class=\"ok\">"
+        << (b.passed ? "PASS" : "FAIL") << "</td></tr>";
+    }
+    h << "</tbody></table><footer>Generated by Material Simulator 3.0 (AGPL-3.0-only, Progressive Engine C++26) — Print to PDF ready.</footer></body></html>\n";
+    if (!writeTextFile(opt.html_report, h.str())) return 1;
+    std::printf("[ms_cli] Wrote Print-to-PDF Engineering HTML Report: %s (%zu bytes)\n",
+                opt.html_report.c_str(), h.str().size());
   }
   if (!opt.csv_out.empty() && !csvData.empty()) {
     if (!writeTextFile(opt.csv_out, csvData)) return 1;

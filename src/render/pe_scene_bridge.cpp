@@ -4178,6 +4178,647 @@ void syncQuantumCalphadMultiscalePEScene(
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 32: Automotive Engineering Studio (Diff / 4-Cyl Block / Conrod / Arm)
+// ============================================================================
+AutomotiveStudioPeScene buildAutomotiveStudioPEScene(const AutomotiveStudioSolver& sim) {
+  AutomotiveStudioPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_automotive_studio_scene";
+  out.scene->background = fs::Color(0x0b1018);
+
+  setupStudioLightingRig(*out.scene, 0.0, 0.04, 0.0, 0.65, true);
+  addEngineeringFloorGrid(*out.scene, 0.0, -0.18, 0.0, 0.45, 14);
+  auto pbr_steel = createPbrClearcoatSssPatch(0.65, 0.85, 0.0, 0.20);
+  auto tex = proceduralBrushedMetalTexture();
+
+  for (const auto& c : sim.components()) {
+    fs::GeometryPtr geo;
+    if (c.role == 1 && sim.config().preset == AutomotiveStudioPreset::DiffBevelGearbox) {
+      geo = fs::cylinderGeometry(c.sx * 0.52, c.sx * 0.68, c.sz, 16);
+    } else if (c.role == 1 && sim.config().preset == AutomotiveStudioPreset::EngineBlockCombustion) {
+      geo = fs::cylinderGeometry(c.sx * 0.5, c.sx * 0.5, c.sy, 18);
+    } else if (c.role == 2) {
+      geo = fs::cylinderGeometry(c.sx * 0.5, c.sx * 0.5, c.sy, 12);
+    } else {
+      geo = fs::boxGeometry(c.sx, c.sy, c.sz);
+    }
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(0x64748bu);
+    mp.map = tex;
+    mp.shininess = 105.0;
+    if (c.role == 0 && sim.config().preset == AutomotiveStudioPreset::EngineBlockCombustion) {
+      mp.transparent = true;
+      mp.opacity = 0.45;
+    }
+    mp.name = "auto_comp_" + std::to_string(c.id);
+    auto mat = fs::phong(mp);
+    mat->patch = pbr_steel;
+    auto m = fs::make<fs::Mesh>(geo, mat);
+    m->castShadow = true;
+    m->receiveShadow = true;
+    out.scene->add(m);
+    out.comp_meshes.push_back(std::move(m));
+  }
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.005, 15.0);
+  out.camera->position.set(0.36, 0.28, 0.48);
+  out.camera->lookAt(0.0, 0.02, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncAutomotiveStudioPEScene(out, sim);
+  return out;
+}
+
+void syncAutomotiveStudioPEScene(AutomotiveStudioPeScene& pe_scene, const AutomotiveStudioSolver& sim) {
+  const auto& comps = sim.components();
+  const std::size_t n = std::min(comps.size(), pe_scene.comp_meshes.size());
+  for (std::size_t i = 0; i < n; ++i) {
+    const auto& c = comps[i];
+    auto& m = pe_scene.comp_meshes[i];
+    m->position.set(c.x, c.y, c.z);
+    if (c.role == 1 && sim.config().preset == AutomotiveStudioPreset::DiffBevelGearbox) {
+      m->rotation.set(0.0, sim.crankAngleRad() * (i % 2 == 0 ? 1.0 : -1.0), (i % 2 == 0) ? 0.0 : 1.5707963);
+    }
+    const double t_u = std::clamp((c.temp_k - 360.0) / 380.0, 0.0, 1.0);
+    const double s_u = std::clamp(c.stress_mpa / 750.0, 0.0, 1.0);
+    if (m->material) {
+      const fs::Color base(c.role == 2 ? 0x38bdf8u : 0x7c8da1u);
+      m->material->color = fs::Color(base).lerp(fs::Color(c.critical ? 0xef4444u : 0xf59e0bu), std::max(t_u, s_u));
+      m->material->emissive = fs::Color(0xff4d18u);
+      m->material->emissiveIntensity = c.critical ? 1.35 : (t_u * 0.9);
+    }
+    m->userData["stress_mpa"] = c.stress_mpa;
+    m->userData["temp_k"] = c.temp_k;
+    m->userData["safety_factor"] = c.safety_factor;
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 33: Architecture 2.0 (3D SIMP Topology / Pile Liquefaction / Seismic)
+// ============================================================================
+ArchTopoSeismicPeScene buildArchTopoSeismicPEScene(const ArchTopoSeismicSolver& sim) {
+  ArchTopoSeismicPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_arch_topo_seismic_scene";
+  out.scene->background = fs::Color(0x0b1018);
+
+  const bool is_seismic = (sim.config().mode == ArchTopoSeismicMode::SeismicPancakeCollapse);
+  const bool is_pile = (sim.config().mode == ArchTopoSeismicMode::PileSoilLiquefaction);
+  setupStudioLightingRig(*out.scene, 0.0, is_seismic ? 8.0 : 0.12, 0.0, is_seismic ? 22.0 : 0.85, true);
+  addEngineeringFloorGrid(*out.scene, 0.0, is_seismic ? 0.0 : -0.18, 0.0, is_seismic ? 14.0 : 0.55, 16);
+  auto pbr_struct = createPbrClearcoatSssPatch(0.45, 0.65, 0.08, 0.26);
+
+  if (sim.config().mode == ArchTopoSeismicMode::TopologyOpt3DSimp) {
+    for (std::size_t i = 0; i < sim.topoVoxels().size(); ++i) {
+      auto geo = fs::boxGeometry(0.038, 0.042, 0.042);
+      fs::MaterialParams mp{};
+      mp.color = fs::Color(0x38bdf8u);
+      mp.shininess = 90.0;
+      mp.name = "topo_vox_" + std::to_string(i);
+      auto mat = fs::phong(mp);
+      mat->patch = pbr_struct;
+      auto m = fs::make<fs::Mesh>(geo, mat);
+      m->castShadow = true;
+      out.scene->add(m);
+      out.meshes.push_back(std::move(m));
+    }
+  } else if (is_pile) {
+    // 3 translucent layered soil strata (clay, liquefiable sand, dense rock) + reinforced concrete pile
+    const std::uint32_t cols[3] = {0x78350fu, 0xca8a04u, 0x475569u};
+    for (int s = 0; s < 3; ++s) {
+      fs::MaterialParams mp{};
+      mp.color = fs::Color(cols[s]);
+      mp.transparent = true;
+      mp.opacity = 0.42;
+      mp.shininess = 24.0;
+      auto m = fs::make<fs::Mesh>(fs::boxGeometry(0.54, 0.14, 0.42), fs::phong(mp));
+      m->position.set(0.0, 0.14 - s * 0.145, 0.0);
+      out.scene->add(m);
+      out.meshes.push_back(std::move(m));
+    }
+    fs::MaterialParams pmp{};
+    pmp.color = fs::Color(0x94a3b8u);
+    pmp.shininess = 60.0;
+    auto pile = fs::make<fs::Mesh>(fs::cylinderGeometry(0.042, 0.042, 0.44, 18), fs::phong(pmp));
+    pile->position.set(0.0, 0.02, 0.0);
+    out.scene->add(pile);
+    out.meshes.push_back(std::move(pile));
+  } else {
+    // 6-story RC building slabs for El Centro / Kobe seismic pancake collapse
+    auto conc_tex = proceduralConcreteMasonryTexture();
+    for (std::size_t i = 0; i < sim.slabs().size(); ++i) {
+      fs::MaterialParams mp{};
+      mp.color = fs::Color(0x94a3b8u);
+      mp.map = conc_tex;
+      mp.shininess = 32.0;
+      auto m = fs::make<fs::Mesh>(fs::boxGeometry(6.8, 0.42, 5.2), fs::phong(mp));
+      m->castShadow = true;
+      m->receiveShadow = true;
+      out.scene->add(m);
+      out.meshes.push_back(std::move(m));
+    }
+  }
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.01, 120.0);
+  if (is_seismic) {
+    out.camera->position.set(16.0, 12.0, 22.0);
+    out.camera->lookAt(0.0, 8.0, 0.0);
+  } else {
+    out.camera->position.set(0.45, 0.34, 0.62);
+    out.camera->lookAt(0.0, 0.08, 0.0);
+  }
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncArchTopoSeismicPEScene(out, sim);
+  return out;
+}
+
+void syncArchTopoSeismicPEScene(ArchTopoSeismicPeScene& pe_scene, const ArchTopoSeismicSolver& sim) {
+  if (sim.config().mode == ArchTopoSeismicMode::TopologyOpt3DSimp) {
+    const auto& vox = sim.topoVoxels();
+    const std::size_t n = std::min(vox.size(), pe_scene.meshes.size());
+    for (std::size_t i = 0; i < n; ++i) {
+      const auto& vx = vox[i];
+      auto& m = pe_scene.meshes[i];
+      m->visible = (vx.density >= 0.45);
+      m->position.set(vx.x, vx.y, vx.z);
+      const double sc = std::clamp(vx.density, 0.5, 1.0);
+      m->scale.set(sc, sc, sc);
+      if (m->material) {
+        const double u = std::clamp((vx.density - 0.45) / 0.55, 0.0, 1.0);
+        m->material->color = fs::Color(0x0ea5e9u).lerp(fs::Color(0xf97316u), std::clamp(vx.strain_energy * 0.25, 0.0, 1.0));
+        m->material->emissive = fs::Color(0x0284c7u).lerp(fs::Color(0xf97316u), u);
+        m->material->emissiveIntensity = 0.25 + 0.45 * u;
+      }
+    }
+  } else if (sim.config().mode == ArchTopoSeismicMode::PileSoilLiquefaction && pe_scene.meshes.size() >= 4) {
+    // Highlight liquefied middle sand stratum in glowing cyan-amber & drop pile by settlement
+    const bool liq = sim.lastSummary().soil_liquefied;
+    if (pe_scene.meshes[1]->material) {
+      pe_scene.meshes[1]->material->color = fs::Color(liq ? 0x06b6d4u : 0xca8a04u);
+      pe_scene.meshes[1]->material->emissive = fs::Color(liq ? 0x0891b2u : 0x000000u);
+      pe_scene.meshes[1]->material->emissiveIntensity = liq ? 0.85 : 0.0;
+    }
+    const double settle = std::clamp(sim.lastSummary().pile_settlement_mm * 0.0005, 0.0, 0.14);
+    pe_scene.meshes[3]->position.set(0.0, 0.02 - settle, 0.0);
+  } else {
+    const auto& slabs = sim.slabs();
+    const std::size_t n = std::min(slabs.size(), pe_scene.meshes.size());
+    for (std::size_t i = 0; i < n; ++i) {
+      const auto& sl = slabs[i];
+      auto& m = pe_scene.meshes[i];
+      m->position.set(sl.x, sl.y, sl.z);
+      m->rotation.set(0.0, 0.0, sl.tilt_rad);
+      if (m->material) {
+        m->material->color = fs::Color(sl.collapsed ? 0xef4444u : 0x94a3b8u);
+        m->material->emissive = fs::Color(0xdc2626u);
+        m->material->emissiveIntensity = sl.collapsed ? 0.65 : 0.0;
+      }
+    }
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 34: 3D Unstructured Tetrahedral Mesher & Custom CAD Test Bench
+// ============================================================================
+CadTetBenchPeScene buildCadTetBenchPEScene(const CadTetMesherBench& sim) {
+  CadTetBenchPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_cad_tet_bench_scene";
+  out.scene->background = fs::Color(0x0b1018);
+
+  setupStudioLightingRig(*out.scene, 0.0, 0.0, 0.0, 0.35, true);
+  addEngineeringFloorGrid(*out.scene, 0.0, -0.07, 0.0, 0.25, 14);
+  auto pbr = createPbrClearcoatSssPatch(0.55, 0.72, 0.0, 0.22);
+
+  const auto& verts = sim.vertices();
+  const auto& tets = sim.tets();
+  const std::size_t stride = std::max<std::size_t>(1, tets.size() / 220);
+  for (std::size_t i = 0; i < tets.size(); i += stride) {
+    const auto& el = tets[i];
+    double cx = 0, cy = 0, cz = 0;
+    for (int k = 0; k < 4; ++k) {
+      const auto& v = verts[static_cast<std::size_t>(el.nodes[static_cast<std::size_t>(k)])];
+      cx += v.x; cy += v.y; cz += v.z;
+    }
+    const double sz = std::clamp(std::cbrt(el.volume_m3 * 6.0) * 0.85, 0.008, 0.030);
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(0x38bdf8u);
+    mp.shininess = 90.0;
+    mp.name = "cad_tet_" + std::to_string(i);
+    auto mat = fs::phong(mp);
+    mat->patch = pbr;
+    auto m = fs::make<fs::Mesh>(fs::boxGeometry(sz, sz, sz), mat);
+    m->position.set(0.25 * cx, 0.25 * cy, 0.25 * cz);
+    m->castShadow = true;
+    out.scene->add(m);
+    out.tet_meshes.push_back(std::move(m));
+  }
+
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.005, 10.0);
+  out.camera->position.set(0.18, 0.14, 0.26);
+  out.camera->lookAt(0.0, 0.0, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncCadTetBenchPEScene(out, sim);
+  return out;
+}
+
+void syncCadTetBenchPEScene(CadTetBenchPeScene& pe_scene, const CadTetMesherBench& sim) {
+  const auto& tets = sim.tets();
+  const double max_vm = std::max(5.0, sim.lastSummary().max_von_mises_mpa);
+  const std::size_t stride = std::max<std::size_t>(1, tets.size() / 220);
+  std::size_t mi = 0;
+  for (std::size_t i = 0; i < tets.size() && mi < pe_scene.tet_meshes.size(); i += stride, ++mi) {
+    const auto& el = tets[i];
+    auto& m = pe_scene.tet_meshes[mi];
+    const double u = std::clamp(el.von_mises_mpa / max_vm, 0.0, 1.0);
+    if (m->material) {
+      m->material->color = fs::Color(0x3b82f6u).lerp(fs::Color(u > 0.65 ? 0xef4444u : 0xf59e0bu), u);
+      m->material->emissive = fs::Color(0xf97316u);
+      m->material->emissiveIntensity = (u > 0.55) ? (u - 0.55) * 1.1 : 0.0;
+    }
+    m->userData["von_mises_mpa"] = el.von_mises_mpa;
+    m->userData["safety_factor"] = el.safety_factor;
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 35: Modal Vibroacoustics & 3D Ultrasonic Pulse-Echo NDT Flaw Detector
+// ============================================================================
+AcousticsNdtPeScene buildAcousticsNdtPEScene(const AcousticsModalNdtSolver& sim) {
+  AcousticsNdtPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_acoustics_ndt_scene";
+  out.scene->background = fs::Color(0x090d16);
+
+  setupStudioLightingRig(*out.scene, 0.0, 0.04, 0.0, 0.65, true);
+  addEngineeringFloorGrid(*out.scene, 0.0, -0.14, 0.0, 0.45, 14);
+
+  // Translucent inspected steel weld block so internal flaw & ultrasonic wavefront shine clearly
+  fs::MaterialParams bmp{};
+  bmp.color = fs::Color(0x475569u);
+  bmp.transparent = true;
+  bmp.opacity = 0.38;
+  bmp.shininess = 96.0;
+  auto bmat = fs::phong(bmp);
+  bmat->patch = createPbrClearcoatSssPatch(0.65, 0.40, 0.25, 0.20);
+  out.block_mesh = fs::make<fs::Mesh>(fs::boxGeometry(0.32, 0.14, 0.16), bmat);
+  out.block_mesh->position.set(0.0, 0.02, 0.0);
+  out.scene->add(out.block_mesh);
+
+  // Glowing hidden internal crack/void flaw inside weld block
+  fs::MaterialParams fmp{};
+  fmp.color = fs::Color(0xef4444u);
+  fmp.emissive = fs::Color(0xff2d20u);
+  fmp.emissiveIntensity = 1.6;
+  out.flaw_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(0.022, 16, 12), fs::phong(fmp));
+  out.scene->add(out.flaw_mesh);
+
+  // Pulsing cyan ultrasonic compressional wavefront disk propagating vertically through block
+  fs::MaterialParams wmp{};
+  wmp.color = fs::Color(0x38bdf8u);
+  wmp.emissive = fs::Color(0x0ea5e9u);
+  wmp.emissiveIntensity = 1.8;
+  wmp.transparent = true;
+  wmp.opacity = 0.72;
+  out.wave_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.055, 0.055, 0.008, 22), fs::phong(wmp));
+  out.scene->add(out.wave_mesh);
+
+  // 8 modal harmonic spectrum bars behind the block
+  for (int i = 0; i < 8; ++i) {
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(0x22d3eeu);
+    mp.emissive = fs::Color(0x06b6d4u);
+    mp.emissiveIntensity = 0.85;
+    auto bar = fs::make<fs::Mesh>(fs::boxGeometry(0.022, 0.08, 0.022), fs::phong(mp));
+    bar->position.set((static_cast<double>(i) - 3.5) * 0.036, 0.0, -0.14);
+    out.scene->add(bar);
+    out.bar_meshes.push_back(std::move(bar));
+  }
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.005, 12.0);
+  out.camera->position.set(0.28, 0.22, 0.42);
+  out.camera->lookAt(0.0, 0.02, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncAcousticsNdtPEScene(out, sim, 0.0);
+  return out;
+}
+
+void syncAcousticsNdtPEScene(AcousticsNdtPeScene& pe_scene, const AcousticsModalNdtSolver& sim, double anim_t) {
+  const double thick_mm = std::max(10.0, sim.config().specimen_thick_m * 1000.0);
+  const double frac = std::clamp(sim.config().flaw_depth_mm / thick_mm, 0.1, 0.9);
+  if (pe_scene.flaw_mesh) {
+    pe_scene.flaw_mesh->visible = sim.lastSummary().flaw_detected;
+    pe_scene.flaw_mesh->position.set(0.0, 0.09 - 0.14 * frac, 0.0);
+    const double s = std::clamp(sim.config().flaw_size_mm / 6.0, 0.35, 2.2);
+    pe_scene.flaw_mesh->scale.set(s * 1.4, s * 0.55, s * 1.2);
+  }
+  if (pe_scene.wave_mesh) {
+    // Ping-pong pulse-echo wave bouncing off the hidden flaw!
+    const double cycle = std::fmod(anim_t * 1.25, 2.0);
+    const double u = (cycle < 1.0) ? cycle : (2.0 - cycle);
+    pe_scene.wave_mesh->position.set(0.0, 0.09 - 0.14 * frac * u, 0.0);
+  }
+  const auto& modes = sim.modes();
+  for (std::size_t i = 0; i < std::min(modes.size(), pe_scene.bar_meshes.size()); ++i) {
+    const double osc = 0.55 + 0.45 * std::abs(std::sin(anim_t * (2.5 + 1.2 * static_cast<double>(i))));
+    const double h = std::max(0.15, modes[i].amplitude * 1.8 * osc);
+    pe_scene.bar_meshes[i]->scale.set(1.0, h, 1.0);
+    pe_scene.bar_meshes[i]->position.set((static_cast<double>(i) - 3.5) * 0.036, -0.05 + 0.04 * h, -0.14);
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 36: Working CRT Television 2.0 + BLDC Motor + Meissner Superconductor
+// ============================================================================
+CrtV2DevicesPeScene buildCrtV2DevicesPEScene(const CrtV2DevicesSolver& sim) {
+  CrtV2DevicesPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_crt_v2_devices_scene";
+  out.scene->background = fs::Color(0x080b12);
+
+  setupStudioLightingRig(*out.scene, 0.0, 0.06, 0.0, 0.85, true);
+  addEngineeringFloorGrid(*out.scene, 0.0, -0.20, 0.0, 0.60, 14);
+  auto pbr = createPbrClearcoatSssPatch(0.75, 0.45, 0.20, 0.18);
+
+  if (sim.config().mode == CrtV2DeviceMode::CrtTvFullRaster) {
+    // CRT glass funnel & bezel behind the live 16x12 P22 phosphor pixel matrix
+    fs::MaterialParams gmp{};
+    gmp.color = fs::Color(0x1e293bu);
+    gmp.shininess = 110.0;
+    gmp.transparent = true;
+    gmp.opacity = 0.55;
+    auto funnel = fs::make<fs::Mesh>(fs::cylinderGeometry(0.05, 0.24, 0.34, 24), fs::phong(gmp));
+    funnel->rotation.set(1.5707963, 0.0, 0.0);
+    funnel->position.set(0.0, 0.08, -0.20);
+    out.scene->add(funnel);
+
+    // 16 x 12 live glowing P22 phosphor raster screen
+    const int sw = sim.screenW(), sh = sim.screenH();
+    for (int iy = 0; iy < sh; ++iy) {
+      for (int ix = 0; ix < sw; ++ix) {
+        fs::MaterialParams pmp{};
+        pmp.color = fs::Color(0xffffffu);
+        pmp.emissive = fs::Color(0xffffffu);
+        pmp.emissiveIntensity = 1.25;
+        auto px = fs::make<fs::Mesh>(fs::boxGeometry(0.025, 0.022, 0.008), fs::phong(pmp));
+        const double x = (static_cast<double>(ix) / (sw - 1) - 0.5) * 0.42;
+        const double y = (static_cast<double>(iy) / (sh - 1) - 0.5) * 0.28 + 0.08;
+        px->position.set(x, y, -0.02);
+        out.scene->add(px);
+        out.pixel_meshes.push_back(std::move(px));
+      }
+    }
+    // Interactive 3D Neodymium Magnet hovering in front of CRT screen!
+    fs::MaterialParams mmp{};
+    mmp.color = fs::Color(0xef4444u);
+    mmp.emissive = fs::Color(0xdc2626u);
+    mmp.emissiveIntensity = 0.55;
+    mmp.shininess = 120.0;
+    auto mmat = fs::phong(mmp);
+    mmat->patch = pbr;
+    out.magnet_or_rotor = fs::make<fs::Mesh>(fs::cylinderGeometry(0.032, 0.032, 0.045, 20), mmat);
+    out.magnet_or_rotor->rotation.set(1.5707963, 0.0, 0.0);
+    out.scene->add(out.magnet_or_rotor);
+  } else if (sim.config().mode == CrtV2DeviceMode::BldcMotorElectromag) {
+    // 8 stator coils + spinning permanent-magnet rotor
+    for (int k = 0; k < 8; ++k) {
+      const double a = static_cast<double>(k) * (3.14159265358979323846 / 4.0);
+      fs::MaterialParams cmp{};
+      cmp.color = fs::Color(0xd97706u);
+      cmp.emissive = fs::Color(0xb45309u);
+      cmp.emissiveIntensity = 0.45;
+      auto cm = fs::make<fs::Mesh>(fs::boxGeometry(0.048, 0.048, 0.14), fs::phong(cmp));
+      cm->position.set(0.16 * std::cos(a), 0.16 * std::sin(a) + 0.06, 0.0);
+      out.scene->add(cm);
+      out.pixel_meshes.push_back(std::move(cm));
+    }
+    fs::MaterialParams rmp{};
+    rmp.color = fs::Color(0x38bdf8u);
+    rmp.shininess = 120.0;
+    auto rmat = fs::phong(rmp);
+    rmat->patch = pbr;
+    out.magnet_or_rotor = fs::make<fs::Mesh>(fs::boxGeometry(0.18, 0.07, 0.16), rmat);
+    out.magnet_or_rotor->position.set(0.0, 0.06, 0.0);
+    out.scene->add(out.magnet_or_rotor);
+  } else {
+    // Halbach NdFeB magnetic track + levitating cryo YBCO superconductor puck!
+    fs::MaterialParams tmp{};
+    tmp.color = fs::Color(0xef4444u);
+    tmp.shininess = 90.0;
+    auto track = fs::make<fs::Mesh>(fs::boxGeometry(0.42, 0.036, 0.20), fs::phong(tmp));
+    track->position.set(0.0, -0.04, 0.0);
+    out.scene->add(track);
+    fs::MaterialParams smp{};
+    smp.color = fs::Color(0x38bdf8u);
+    smp.emissive = fs::Color(0x0284c7u);
+    smp.emissiveIntensity = 0.95;
+    smp.shininess = 125.0;
+    auto smat = fs::phong(smp);
+    smat->patch = pbr;
+    out.magnet_or_rotor = fs::make<fs::Mesh>(fs::cylinderGeometry(0.075, 0.075, 0.036, 24), smat);
+    out.scene->add(out.magnet_or_rotor);
+  }
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.01, 15.0);
+  out.camera->position.set(0.26, 0.22, 0.62);
+  out.camera->lookAt(0.0, 0.06, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncCrtV2DevicesPEScene(out, sim);
+  return out;
+}
+
+void syncCrtV2DevicesPEScene(CrtV2DevicesPeScene& pe_scene, const CrtV2DevicesSolver& sim) {
+  if (sim.config().mode == CrtV2DeviceMode::CrtTvFullRaster) {
+    const auto& scr = sim.screen();
+    const std::size_t n = std::min(scr.size(), pe_scene.pixel_meshes.size());
+    for (std::size_t i = 0; i < n; ++i) {
+      const auto& p = scr[i];
+      auto& m = pe_scene.pixel_meshes[i];
+      if (m->material) {
+        m->material->color.setRGB(p.r, p.g, p.b);
+        m->material->emissive.setRGB(p.r, p.g, p.b);
+        m->material->emissiveIntensity = 1.25;
+      }
+    }
+    if (pe_scene.magnet_or_rotor) {
+      pe_scene.magnet_or_rotor->visible = (sim.config().magnet_moment_am2 > 0.25);
+      pe_scene.magnet_or_rotor->position.set(sim.config().magnet_x_norm * 0.18, 0.08, 0.09);
+    }
+  } else if (sim.config().mode == CrtV2DeviceMode::BldcMotorElectromag) {
+    if (pe_scene.magnet_or_rotor) {
+      pe_scene.magnet_or_rotor->rotation.set(0.0, 0.0, sim.rotorAngleRad());
+    }
+  } else if (pe_scene.magnet_or_rotor) {
+    const double gap = sim.lastSummary().levitation_gap_mm * 0.004;
+    pe_scene.magnet_or_rotor->position.set(0.0, -0.002 + gap, 0.0);
+    if (pe_scene.magnet_or_rotor->material) {
+      const double sc = sim.lastSummary().superconducting_frac;
+      pe_scene.magnet_or_rotor->material->emissiveIntensity = 0.2 + 1.1 * sc;
+    }
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 37: Plasma Arc, Galvanic Corrosion & 3D Lichtenberg Lightning Tree
+// ============================================================================
+PlasmaChemistryPeScene buildPlasmaChemistryPEScene(const PlasmaChemistrySolver& sim) {
+  PlasmaChemistryPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_plasma_chemistry_scene";
+  out.scene->background = fs::Color(0x070a12);
+
+  setupStudioLightingRig(*out.scene, 0.0, 0.02, 0.0, 0.72, true);
+  addEngineeringFloorGrid(*out.scene, 0.0, -0.22, 0.0, 0.50, 14);
+
+  // Translucent refractive PMMA acrylic dielectric block enclosing the 3D Lichtenberg fractal lightning tree!
+  fs::MaterialParams amp{};
+  amp.color = fs::Color(0x1e3a5fu);
+  amp.transparent = true;
+  amp.opacity = 0.26;
+  amp.shininess = 128.0;
+  auto block = fs::make<fs::Mesh>(fs::boxGeometry(0.36, 0.30, 0.36), fs::phong(amp));
+  block->position.set(0.0, 0.0, 0.0);
+  out.scene->add(block);
+
+  for (std::size_t i = 0; i < sim.branches().size(); ++i) {
+    const auto& br = sim.branches()[i];
+    const double dx = br.x1 - br.x0, dy = br.y1 - br.y0, dz = br.z1 - br.z0;
+    const double len = std::max(0.004, std::sqrt(dx * dx + dy * dy + dz * dz));
+    fs::MaterialParams bmp{};
+    bmp.color = fs::Color(br.generation == 0 ? 0xffffffu : 0x38bdf8u);
+    bmp.emissive = fs::Color(br.generation <= 1 ? 0x7dd3fcu : 0x818cf8u);
+    bmp.emissiveIntensity = 2.1 - 0.22 * static_cast<double>(br.generation);
+    auto m = fs::make<fs::Mesh>(fs::cylinderGeometry(br.radius * 0.75, br.radius, len, 8), fs::phong(bmp));
+    m->position.set(0.5 * (br.x0 + br.x1), 0.5 * (br.y0 + br.y1), 0.5 * (br.z0 + br.z1));
+    m->rotation.set(std::atan2(dz, -dy) * 0.65, 0.0, std::atan2(dx, -dy) * 0.65);
+    out.scene->add(m);
+    out.branch_meshes.push_back(std::move(m));
+  }
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.01, 15.0);
+  out.camera->position.set(0.34, 0.24, 0.52);
+  out.camera->lookAt(0.0, 0.0, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+  return out;
+}
+
+void syncPlasmaChemistryPEScene(PlasmaChemistryPeScene& pe_scene, const PlasmaChemistrySolver& sim) {
+  const bool trig = sim.lastSummary().breakdown_triggered;
+  for (auto& m : pe_scene.branch_meshes) {
+    if (m->material) {
+      m->material->emissiveIntensity = trig ? 2.0 : 0.45;
+    }
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 38: Quantum 2.0 (Kohn-Sham DFT / ReaxFF Reactive MD / 3D Frank-Read DDD)
+// ============================================================================
+QuantumDftReaxDddPeScene buildQuantumDftReaxDddPEScene(const QuantumDftReaxffDddSolver& sim) {
+  QuantumDftReaxDddPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "material_simulator_quantum_v2_scene";
+  out.scene->background = fs::Color(0x070b14);
+
+  setupStudioLightingRig(*out.scene, 0.0, 0.04, 0.0, 0.78, true);
+  addEngineeringFloorGrid(*out.scene, 0.0, -0.20, 0.0, 0.55, 14);
+  auto pbr = createPbrClearcoatSssPatch(0.85, 0.25, 0.55, 0.14);
+
+  if (sim.config().mode == QuantumV2Mode::DislocationDynamics3D) {
+    // Translucent crystal slip plane & grain-boundary barrier wall
+    fs::MaterialParams gb_mp{};
+    gb_mp.color = fs::Color(0x818cf8u);
+    gb_mp.transparent = true;
+    gb_mp.opacity = 0.28;
+    auto gb = fs::make<fs::Mesh>(fs::boxGeometry(0.56, 0.24, 0.012), fs::phong(gb_mp));
+    gb->position.set(0.0, 0.05, -0.22);
+    out.scene->add(gb);
+
+    for (std::size_t i = 0; i < sim.dislocationLine().size(); ++i) {
+      fs::MaterialParams dmp{};
+      const bool pin = sim.dislocationLine()[i].pinned;
+      dmp.color = fs::Color(pin ? 0xf59e0bu : 0x38bdf8u);
+      dmp.emissive = fs::Color(pin ? 0xd97706u : 0x0ea5e9u);
+      dmp.emissiveIntensity = pin ? 1.4 : 1.9;
+      auto m = fs::make<fs::Mesh>(fs::sphereGeometry(pin ? 0.022 : 0.016, 14, 10), fs::phong(dmp));
+      out.scene->add(m);
+      out.node_meshes.push_back(std::move(m));
+    }
+  } else if (sim.config().mode == QuantumV2Mode::ReaxFfReactiveMd) {
+    for (std::size_t i = 0; i < sim.reaxAtoms().size(); ++i) {
+      const int el = sim.reaxAtoms()[i].element;
+      fs::MaterialParams amp{};
+      amp.color = fs::Color(el == 1 ? 0xef4444u : (el == 2 ? 0xe2e8f0u : 0x38bdf8u));
+      amp.emissive = fs::Color(el == 1 ? 0xdc2626u : 0x0284c7u);
+      amp.emissiveIntensity = 0.75;
+      amp.shininess = 125.0;
+      auto mat = fs::phong(amp);
+      mat->patch = pbr;
+      auto m = fs::make<fs::Mesh>(fs::sphereGeometry(el == 2 ? 0.020 : 0.030, 14, 10), mat);
+      out.scene->add(m);
+      out.node_meshes.push_back(std::move(m));
+    }
+  } else {
+    // Real-Space Kohn-Sham DFT concentric electron-density probability shells rho(r)
+    for (int s = 0; s < 10; ++s) {
+      const double r = 0.03 + static_cast<double>(s) * 0.026;
+      fs::MaterialParams omp{};
+      omp.color = fs::Color(s < 3 ? 0xfbbf24u : 0x38bdf8u);
+      omp.emissive = fs::Color(s < 3 ? 0xf59e0bu : 0x0ea5e9u);
+      omp.emissiveIntensity = 1.4 - 0.10 * s;
+      omp.transparent = true;
+      omp.opacity = std::max(0.14, 0.75 - 0.065 * s);
+      auto m = fs::make<fs::Mesh>(fs::sphereGeometry(r, 20, 14), fs::phong(omp));
+      m->position.set(0.0, 0.06, 0.0);
+      out.scene->add(m);
+      out.node_meshes.push_back(std::move(m));
+    }
+  }
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.01, 15.0);
+  out.camera->position.set(0.32, 0.34, 0.56);
+  out.camera->lookAt(0.0, 0.04, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  syncQuantumDftReaxDddPEScene(out, sim);
+  return out;
+}
+
+void syncQuantumDftReaxDddPEScene(QuantumDftReaxDddPeScene& pe_scene, const QuantumDftReaxffDddSolver& sim) {
+  if (sim.config().mode == QuantumV2Mode::DislocationDynamics3D) {
+    const auto& line = sim.dislocationLine();
+    const std::size_t n = std::min(line.size(), pe_scene.node_meshes.size());
+    for (std::size_t i = 0; i < n; ++i) {
+      pe_scene.node_meshes[i]->position.set(line[i].x * 0.0022, 0.04, -line[i].y * 0.0018);
+    }
+  } else if (sim.config().mode == QuantumV2Mode::ReaxFfReactiveMd) {
+    const auto& atoms = sim.reaxAtoms();
+    const std::size_t n = std::min(atoms.size(), pe_scene.node_meshes.size());
+    for (std::size_t i = 0; i < n; ++i) {
+      pe_scene.node_meshes[i]->position.set(atoms[i].x * 0.065, atoms[i].y * 0.065 + 0.05, atoms[i].z * 0.065);
+    }
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

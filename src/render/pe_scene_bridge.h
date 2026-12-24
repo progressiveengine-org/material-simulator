@@ -5,18 +5,23 @@
 #include <memory>
 #include <vector>
 
+#include "physics/acoustics_modal_ndt_solver.h"
+#include "physics/arch_topo_seismic_solver.h"
 #include "physics/architecture_3d_solver.h"
 #include "physics/assembly_contact_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
+#include "physics/automotive_studio_solver.h"
 #include "physics/ballistics_armor_solver.h"
 #include "physics/ballistics_v2_heat_hefrag_solver.h"
 #include "physics/blast_3d_combustion_solver.h"
 #include "physics/blast_euler_fsi_solver.h"
+#include "physics/cad_tet_mesher_bench.h"
 #include "physics/civil_asphalt_blast_solver.h"
 #include "physics/cnc_contour_3d_solver.h"
 #include "physics/cohesive_fracture_3d_solver.h"
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
+#include "physics/crt_v2_devices_solver.h"
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/em_devices_battery_bga_solver.h"
 #include "physics/fatigue_creep_corrosion_solver.h"
@@ -31,7 +36,9 @@
 #include "physics/mpm_ballistics_impact_solver.h"
 #include "physics/mpm_metal_cutting_solver.h"
 #include "physics/multiphysics_continuum_extensions.h"
+#include "physics/plasma_chemistry_solver.h"
 #include "physics/progressive_fracture_solver.h"
+#include "physics/quantum_dft_reaxff_ddd_solver.h"
 #include "physics/quantum_dftb_calphad_solver.h"
 #include "physics/scene_builder_physics.h"
 #include "physics/shells_ropes_composites_solver.h"
@@ -542,6 +549,73 @@ void syncQuantumCalphadMultiscalePEScene(
     QuantumCalphadMultiscalePeScene& pe_scene,
     const QuantumDftbCalphadSolver& sim,
     double zoom_level);
+
+/// Scene 32: Automotive Engineering Studio (Bevel Differential / 4-Cyl Engine Block / Conrod / Control Arm).
+struct AutomotiveStudioPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::vector<std::shared_ptr<fs::Mesh>> comp_meshes;
+  std::shared_ptr<fs::Camera> camera;
+};
+[[nodiscard]] AutomotiveStudioPeScene buildAutomotiveStudioPEScene(const AutomotiveStudioSolver& sim);
+void syncAutomotiveStudioPEScene(AutomotiveStudioPeScene& pe_scene, const AutomotiveStudioSolver& sim);
+
+/// Scene 33: Architecture 2.0 (3D SIMP Topology Optimizer / Pile Liquefaction / Seismic Pancake Collapse).
+struct ArchTopoSeismicPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::vector<std::shared_ptr<fs::Mesh>> meshes;
+  std::shared_ptr<fs::Camera> camera;
+};
+[[nodiscard]] ArchTopoSeismicPeScene buildArchTopoSeismicPEScene(const ArchTopoSeismicSolver& sim);
+void syncArchTopoSeismicPEScene(ArchTopoSeismicPeScene& pe_scene, const ArchTopoSeismicSolver& sim);
+
+/// Scene 34: 3D Unstructured Tetrahedral Mesher & Custom CAD Test Bench.
+struct CadTetBenchPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::vector<std::shared_ptr<fs::Mesh>> tet_meshes;
+  std::shared_ptr<fs::Camera> camera;
+};
+[[nodiscard]] CadTetBenchPeScene buildCadTetBenchPEScene(const CadTetMesherBench& sim);
+void syncCadTetBenchPEScene(CadTetBenchPeScene& pe_scene, const CadTetMesherBench& sim);
+
+/// Scene 35: Modal Vibroacoustics & 3D Ultrasonic NDT Pulse-Echo Flaw Detector.
+struct AcousticsNdtPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Mesh> block_mesh;
+  std::shared_ptr<fs::Mesh> flaw_mesh;
+  std::shared_ptr<fs::Mesh> wave_mesh;
+  std::vector<std::shared_ptr<fs::Mesh>> bar_meshes;
+  std::shared_ptr<fs::Camera> camera;
+};
+[[nodiscard]] AcousticsNdtPeScene buildAcousticsNdtPEScene(const AcousticsModalNdtSolver& sim);
+void syncAcousticsNdtPEScene(AcousticsNdtPeScene& pe_scene, const AcousticsModalNdtSolver& sim, double anim_t);
+
+/// Scene 36: Working CRT Television 2.0 (Live P22 Phosphor Screen + 3D Magnet + Degauss) & BLDC / Meissner.
+struct CrtV2DevicesPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::vector<std::shared_ptr<fs::Mesh>> pixel_meshes;
+  std::shared_ptr<fs::Mesh> magnet_or_rotor;
+  std::shared_ptr<fs::Camera> camera;
+};
+[[nodiscard]] CrtV2DevicesPeScene buildCrtV2DevicesPEScene(const CrtV2DevicesSolver& sim);
+void syncCrtV2DevicesPEScene(CrtV2DevicesPeScene& pe_scene, const CrtV2DevicesSolver& sim);
+
+/// Scene 37: Plasma Arc, Galvanic Corrosion & 3D Dielectric Breakdown Lichtenberg Fractal Tree.
+struct PlasmaChemistryPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::vector<std::shared_ptr<fs::Mesh>> branch_meshes;
+  std::shared_ptr<fs::Camera> camera;
+};
+[[nodiscard]] PlasmaChemistryPeScene buildPlasmaChemistryPEScene(const PlasmaChemistrySolver& sim);
+void syncPlasmaChemistryPEScene(PlasmaChemistryPeScene& pe_scene, const PlasmaChemistrySolver& sim);
+
+/// Scene 38: Quantum 2.0 (Real-Space Kohn-Sham DFT / ReaxFF Reactive MD / 3D Frank-Read Dislocations).
+struct QuantumDftReaxDddPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::vector<std::shared_ptr<fs::Mesh>> node_meshes;
+  std::shared_ptr<fs::Camera> camera;
+};
+[[nodiscard]] QuantumDftReaxDddPeScene buildQuantumDftReaxDddPEScene(const QuantumDftReaxffDddSolver& sim);
+void syncQuantumDftReaxDddPEScene(QuantumDftReaxDddPeScene& pe_scene, const QuantumDftReaxffDddSolver& sim);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

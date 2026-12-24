@@ -50,6 +50,12 @@ jobs:
           ./build/ms_cli --solver tet10 --preset gear_mesh --vtk-out /tmp/tet10_ci.vtk
           ./build/ms_cli --solver heat_frag --preset he_frag --steps 8 --vtk-out /tmp/hefrag_ci.vtk
           ./build/ms_cli --vv-report /tmp/vv_report_ci.md --csv-out /tmp/vv_report_ci.csv
+          ./build/ms_cli --solver topo_opt --steps 5 --stl-out /tmp/simp_topo_ci.stl --html-report /tmp/report_3_0_ci.html
+          ./build/ms_cli --solver cad_tet --preset clevis --vtk-out /tmp/cad_tet_ci.vtk
+          ./build/ms_cli --solver calibrate --preset johnson_cook
+          ./build/ms_cli --solver auto_studio --preset engine_block
+          ./build/ms_cli --solver plasma --preset plasma
+          ./build/ms_cli --solver dft_reax_ddd --preset dislocation
           test -s /tmp/blast3d_ci.vtk
           test -s /tmp/blast3d_ci_resumed.vtk
           test -s /tmp/assembly_ci.vtk
@@ -58,11 +64,16 @@ jobs:
           test -s /tmp/tet10_ci.vtk
           test -s /tmp/hefrag_ci.vtk
           test -s /tmp/vv_report_ci.md
+          test -s /tmp/simp_topo_ci.stl
+          test -s /tmp/report_3_0_ci.html
+          test -s /tmp/cad_tet_ci.vtk
           grep -q "vtk DataFile Version 4.2" /tmp/blast3d_ci_resumed.vtk
           grep -q "vtk DataFile Version 4.2" /tmp/cohesive_ci.vtk
           grep -q "VTKFile type=\"Collection\"" /tmp/cohesive_ci.pvd
           grep -q "ALL PASSED" /tmp/vv_report_ci.md
-          echo "Native ms_cli 2.0 benchmark, Tet10/HE-FRAG/PVD export, V&V report, and checkpoint resume PASSED."
+          grep -q "solid simp_topology" /tmp/simp_topo_ci.stl
+          grep -q "Material Simulator 3.0" /tmp/report_3_0_ci.html
+          echo "Native ms_cli 3.0 benchmark, STL/HTML/VTK/PVD export, V&V report, and checkpoint resume PASSED."
 
   web-wasm:
     name: Web Lab audit & Emscripten WebAssembly build
@@ -72,17 +83,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Audit Web Lab JS, DOM IDs, and EN/RU l10n parity
+      - name: Audit Web Lab JS, DOM IDs, and 5-language l10n parity
         run: |
           node --check web/app.js
           node --check web/hp_worker.js
           node --check web/webgpu_mpm_compute.js
+          node --check web/physics_audio.js
           python3 - <<'PY'
           import json, re
           html = open("web/index.html", encoding="utf-8").read()
           js = open("web/app.js", encoding="utf-8").read()
-          en = json.load(open("l10n/ui/en.json", encoding="utf-8"))
-          ru = json.load(open("l10n/ui/ru.json", encoding="utf-8"))
+          locales = {c: json.load(open(f"l10n/ui/{c}.json", encoding="utf-8")) for c in ("en", "ru", "de", "zh", "es")}
           mdb = json.load(open("web/data/materials_index.json", encoding="utf-8"))
           assert mdb["total"] >= 3500 and len(mdb["rows"]) == mdb["total"], "Bad web materials index"
           html_ids = set(re.findall(r'id="([^"]+)"', html))
@@ -90,10 +101,12 @@ jobs:
           missing_ids = js_ids - html_ids
           assert not missing_ids, f"Missing DOM IDs: {missing_ids}"
           keys = set(re.findall(r'data-i18n="([^"]+)"', html))
-          assert not (keys - set(en)), f"Missing EN keys: {keys - set(en)}"
-          assert not (keys - set(ru)), f"Missing RU keys: {keys - set(ru)}"
+          for code, data in locales.items():
+              assert not (keys - set(data)), f"Missing {code.upper()} keys: {keys - set(data)}"
+              assert set(data.keys()) == set(locales["en"].keys()), f"Key parity mismatch in {code}"
           tabs = re.findall(r'data-tab="([^"]+)"', html)
-          print(f"Web Lab audit passed: {len(tabs)} tabs, {len(js_ids)} DOM refs, {len(keys)} EN/RU keys, {mdb['total']} indexed materials")
+          assert len(tabs) == 20, f"Expected 20 tabs, got {len(tabs)}"
+          print(f"Web Lab 3.0 audit passed: {len(tabs)} tabs, {len(js_ids)} DOM refs, {len(keys)} keys x 5 locales, {mdb['total']} indexed materials")
           PY
 
       - name: Setup Emscripten SDK
@@ -111,13 +124,17 @@ jobs:
             src/materials/material_catalog.cpp \
             src/materials/constitutive_models.cpp \
             src/materials/material_registry.cpp \
+            src/physics/acoustics_modal_ndt_solver.cpp \
+            src/physics/arch_topo_seismic_solver.cpp \
             src/physics/architecture_3d_solver.cpp \
             src/physics/assembly_contact_solver.cpp \
             src/physics/atomistic_eam_tersoff_cpfem_solver.cpp \
+            src/physics/automotive_studio_solver.cpp \
             src/physics/ballistics_v2_heat_hefrag_solver.cpp \
             src/physics/bending_crack_forecast.cpp \
             src/physics/blast_3d_combustion_solver.cpp \
             src/physics/blast_euler_fsi_solver.cpp \
+            src/physics/cad_tet_mesher_bench.cpp \
             src/physics/civil_asphalt_blast_solver.cpp \
             src/physics/cnc_contour_3d_solver.cpp \
             src/physics/cohesive_fracture_3d_solver.cpp \
@@ -125,12 +142,14 @@ jobs:
             src/physics/ballistics_armor_solver.cpp \
             src/physics/drivetrain_gear_solver.cpp \
             src/physics/crt_electron_optics_solver.cpp \
+            src/physics/crt_v2_devices_solver.cpp \
             src/physics/electromagnetics_fdtd_solver.cpp \
             src/physics/em_devices_battery_bga_solver.cpp \
             src/physics/fatigue_creep_corrosion_solver.cpp \
             src/physics/fluid_3d_phase_solver.cpp \
             src/physics/hpdc_solidification_solver.cpp \
             src/physics/implicit_fem_phase_field_3d.cpp \
+            src/physics/inverse_calibration_solver.cpp \
             src/physics/manufacturing_fibers_solver.cpp \
             src/physics/manufacturing_slm_forming_solver.cpp \
             src/physics/maxwell_3d_pic_induction_solver.cpp \
@@ -141,6 +160,8 @@ jobs:
             src/physics/mpm_and_3d_plasticity_solver.cpp \
             src/physics/mpm_ballistics_impact_solver.cpp \
             src/physics/mpm_metal_cutting_solver.cpp \
+            src/physics/plasma_chemistry_solver.cpp \
+            src/physics/quantum_dft_reaxff_ddd_solver.cpp \
             src/physics/quantum_dftb_calphad_solver.cpp \
             src/physics/scene_builder_physics.cpp \
             src/physics/shells_ropes_composites_solver.cpp \
@@ -322,7 +343,20 @@ jobs:
             if (!(fatN > 100.0 && cfrpHf > 0.05 && cycMev > 0.05 && slmKh > 20.0)) throw new Error("Bad Wave #4-#7 bridges");
             if (!(qHrc > 45.0 && qHrc < 65.0)) throw new Error("Bad CALPHAD quench HRC: " + qHrc);
             if (!(vvOk === 1 && vvJson.includes("VV-08"))) throw new Error("Bad V&V Suite WASM bridge: " + vvJson);
-            console.log("WASM smoke verification PASSED (59/59 C++26 physics, Tet10, HEAT/HE-FRAG, Fatigue, CFRP, Devices, SLM, Quantum/CALPHAD & V&V bridges active)");
+            const autoVm = mod.ccall("ms_auto_studio_eval", "number", ["string", "number", "number", "number"], ["diff_bevel", 480.0, 4200.0, 1.0]);
+            const topoGain = mod.ccall("ms_topo_simp_eval", "number", ["number", "number"], [0.42, 65.0]);
+            const topoStl = mod.ccall("ms_topo_export_stl", "string", ["number"], [0.42]);
+            const cadVm = mod.ccall("ms_cad_tet_solve", "number", ["string", "number"], ["clevis", 28000.0]);
+            const invR2 = mod.ccall("ms_inverse_fit_r2", "number", ["string", "number"], ["johnson_cook", 1.5]);
+            const ndtMm = mod.ccall("ms_acoustics_ndt_eval", "number", ["string", "number", "number"], ["steel_4340_drivetrain", 19.5, 6.5]);
+            const modalJs = mod.ccall("ms_acoustics_modal_json", "string", ["string"], ["steel_4340_drivetrain"]);
+            const crtGap = mod.ccall("ms_crt_v2_eval", "number", ["string", "number", "number"], ["superconductor", 77.0, 0.55]);
+            const plasBr = mod.ccall("ms_plasma_chem_eval", "number", ["string", "number", "number"], ["plasma", 60.0, 180.0]);
+            const q2Hp = mod.ccall("ms_quantum_v2_eval", "number", ["string", "number", "number"], ["dislocation", 220.0, 12.0]);
+            if (!(autoVm > 100.0 && topoGain > 1.0 && topoStl.includes("solid simp_topology"))) throw new Error("Bad 3.0 Auto/SIMP bridges");
+            if (!(cadVm > 1.0 && invR2 > 0.95 && ndtMm > 15.0 && modalJs.includes("modes"))) throw new Error("Bad 3.0 CAD/Calib/NDT bridges");
+            if (!(crtGap > 4.0 && plasBr >= 20.0 && q2Hp > 150.0)) throw new Error("Bad 3.0 CRT2/Plasma/Quantum2 bridges");
+            console.log("WASM smoke verification PASSED (67/67 C++26 physics 3.0 bridges active)");
           })();
           JS
 

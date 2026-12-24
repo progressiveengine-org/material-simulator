@@ -33,7 +33,7 @@ items below require institutional access, authorized preprints, or individual pu
 | `P1` | M13, M09 | 2022 | textbook | Atkins' Physical Chemistry (12th Edition) | Peter Atkins; Julio de Paula; James Keeler | Oxford University Press (978-0-19-884781-6) | Thermochemistry, phase equilibria, electrochemistry, corrosion kinetics, and reaction dynamics. |
 | `P2` | M01, M16 | 2016 | textbook | Materials Selection in Mechanical Design (5th Edition) | Michael F. Ashby | Butterworth-Heinemann (978-0-08-100599-6) | Cross-family material property charts (Ashby plots) spanning metals, ceramics, polymers, elastomers, foams, woods, and composites. |
 
-## 2. Harvested Closed-Access Journal Articles (26 total, Top 120 by Citations)
+## 2. Harvested Closed-Access Journal Articles (27 total, Top 120 by Citations)
 
 | Priority | Domains | Year | Citations | Title | Authors | Venue | DOI / Link |
 |---|---|---:|---:|---|---|---|---|
@@ -83,7 +83,7 @@ items below require institutional access, authorized preprints, or individual pu
 | `P1` | M06 | 2007 | 0 | Investigation of Low-Cycle Bending Fatigue of AISI 9310 Steel Spur Gears | Handschuh, Robert F.; Krantz, Timothy L.; Lerch, Bradley A.; Burke, Christopher S. | Conference Paper | https://ntrs.nasa.gov/citations/20070022441 |
 > **Abstract (ntrs:20070022441)**: An investigation of the low-cycle bending fatigue of spur gears made from AISI 9310 gear steel was completed. Tests were conducted using the single-tooth bending method to achieve crack initiation and propagation. Tests were conducted on spur gears in a fatigue test machine using a dedicated gear test fixture. Test loads were applied at the highest point of single tooth contact. Gear bending stresses for a given testing load were calculated using
 
-| `P1` | M09 | 2003 | 0 | Lunar and Planetary Science XXXIV | Lunar and Planetary Institute | Conference Proceedings | https://ntrs.nasa.gov/citations/20030110578 |
+| `P1` | M07, M09 | 2003 | 0 | Lunar and Planetary Science XXXIV | Lunar and Planetary Institute | Conference Proceedings | https://ntrs.nasa.gov/citations/20030110578 |
 > **Abstract (ntrs:20030110578)**: The 34th Lunar and Planetary Science Conference was held March 17-21, 2003. Topics included planetary exploration, crater research on Mars, Earth, Moon, and other planets or satellites, imaging techniques and image analysis, age determination, albedo studies, petrographic studies, isotope composition studies, instrument design, sampling methods, landform analysis, asteroids, impact analysis, impact melts, and related research.
 
 | `P1` | M09, M11 | 2001 | 0 | Lunar and Planetary Science XXXII |  | Conference Proceedings | https://ntrs.nasa.gov/citations/20010044353 |
@@ -92,7 +92,7 @@ items below require institutional access, authorized preprints, or individual pu
 | `P1` | M09, M15 | 2001 | 0 | Eleventh Annual V. M. Goldschmidt Conference |  | Conference Proceedings | https://ntrs.nasa.gov/citations/20010052985 |
 > **Abstract (ntrs:20010052985)**: This CD-ROM contains the abstracts and associated files for the Eleventh Annual V.M Goldschmidt Conference. Topics include: Organic Geochemistry; Metamorphic Processes; Igneous Processes; Stable and Radiogenic Isotopes; Planetary Geochemistry and Mineralogy; Mineralogy and Crystallography; Ore Deposits; and Aqueous Geochemistry.
 
-| `P1` | M09 | 2000 | 0 | Lunar and Planetary Science XXXI |  | Conference Proceedings | https://ntrs.nasa.gov/citations/20000080557 |
+| `P1` | M07, M09 | 2000 | 0 | Lunar and Planetary Science XXXI |  | Conference Proceedings | https://ntrs.nasa.gov/citations/20000080557 |
 > **Abstract (ntrs:20000080557)**: This CD-ROM presents papers presented to the Thirty-first Lunar and Planetary Science Conference, March 13-17, 2000, Houston, Texas. Eighty-one conference sessions, and over one thousand extended abstracts are included. Abstracts cover topics such as Martian surface properties and geology, meteoritic composition, Martian landing sites and roving vehicles, planned Mars Sample Return Missions, and general astrobiology.
 
 | `P1` | M02 | 2000 | 0 | Modeling of Ternary Element Site Substitution in NiAl | Bozzolo, Guillermo; Noebe, Ronald D.; Honecy, Frank | Reprint (Version printed in journal) | https://ntrs.nasa.gov/citations/20010017222 |
@@ -100,6 +100,9 @@ items below require institutional access, authorized preprints, or individual pu
 
 | `P1` | M02, M03 | 1993 | 0 | 34th AIAA/ASME/ASCE/AHS/ASC Structures, Structural Dynamics, and Materials Conference, and AIAA/ASME Adaptive Structures Forum, La Jolla, CA, Apr. 19-22, 1993, Technical Papers. Pts. 1-6 | American Institute of Aeronautics and Astronautics | Conference Proceedings | https://ntrs.nasa.gov/citations/19930049879 |
 > **Abstract (ntrs:19930049879)**: Topics addressed include the prediction of helicopter component loads using neural networks, spacecraft on-orbit coupled loads analysis, hypersonic flutter of a curved shallow panel with aerodynamic heating, thermal-acoustic fatigue of ceramic matrix composite materials, transition elements based on transfinite interpolation, damage progression in stiffened composite panels, a direct treatment of min-max dynamic response optimization problems, an
+
+| `P1` | M12 | 1992 | 0 | International Congress on Recent Developments in Air- and Structure-Borne Sound and Vibration, 2nd, Auburn Univ., AL, Mar. 4-6, 1992, Proceedings. Vols. 1-3 | Crocker, Malcolm J.; Raju, P. K. | Conference Proceedings | https://ntrs.nasa.gov/citations/19930071854 |
+> **Abstract (ntrs:19930071854)**: The papers presented in this volume cover a variety of topics, including sound intensity, structural intensity, modal analysis and synthesis, statistical energy analysis and energy methods, passive and active damping, and boundary element methods. Attention is also given to diagnostics and condition monitoring, material characterization and nondestructive evaluation, active noise and vibration control, sound radiation and scattering, and finite e
 
 | `P2` | M11 | 2002 | 0 | Lunar and Planetary Science XXXIII |  | Conference Proceedings | https://ntrs.nasa.gov/citations/20020045549 |
 > **Abstract (ntrs:20020045549)**: This CD-ROM publication contains the extended abstracts that were accepted for presentation at the 33rd Lunar and Planetary Science Conference held in Houston, TX, March 11-15, 2002. The papers are presented in PDF format and are indexed by author, keyword, meteorite, program and samples for quick reference.

@@ -11,10 +11,17 @@
 #include <vector>
 
 #include "pe_physics_mat/pe_physics_mat.h"
+#include "physics/acoustics_modal_ndt_solver.h"
+#include "physics/arch_topo_seismic_solver.h"
+#include "physics/automotive_studio_solver.h"
 #include "physics/ballistics_v2_heat_hefrag_solver.h"
+#include "physics/cad_tet_mesher_bench.h"
+#include "physics/crt_v2_devices_solver.h"
 #include "physics/em_devices_battery_bga_solver.h"
 #include "physics/fatigue_creep_corrosion_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
+#include "physics/plasma_chemistry_solver.h"
+#include "physics/quantum_dft_reaxff_ddd_solver.h"
 #include "physics/quantum_dftb_calphad_solver.h"
 #include "physics/shells_ropes_composites_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
@@ -189,6 +196,36 @@ int main() {
   auto qcal_pe = ms::buildQuantumCalphadMultiscalePEScene(qcal_sim, 0.5);
   runAndVerify(*qcal_pe.scene, *qcal_pe.camera, "QuantumMultiscale_GI");
 
+  // Material Simulator 3.0 Scenes 32..38
+  ms::AutomotiveStudioSolver auto_sim(ms::AutomotiveStudioConfig{});
+  auto auto_pe = ms::buildAutomotiveStudioPEScene(auto_sim);
+  runAndVerify(*auto_pe.scene, *auto_pe.camera, "AutoStudio_32_GI");
+
+  ms::ArchTopoSeismicSolver topo_sim(ms::ArchTopoSeismicConfig{});
+  auto topo_pe = ms::buildArchTopoSeismicPEScene(topo_sim);
+  runAndVerify(*topo_pe.scene, *topo_pe.camera, "ArchTopo_33_GI");
+
+  ms::CadTetMesherBench cad_sim(*steel4340, ms::CadTetBenchConfig{});
+  (void)cad_sim.solve();
+  auto cad_pe = ms::buildCadTetBenchPEScene(cad_sim);
+  runAndVerify(*cad_pe.scene, *cad_pe.camera, "CadTetBench_34_GI");
+
+  ms::AcousticsModalNdtSolver aco_sim(*steel4340, ms::AcousticsNdtConfig{});
+  auto aco_pe = ms::buildAcousticsNdtPEScene(aco_sim);
+  runAndVerify(*aco_pe.scene, *aco_pe.camera, "AcousticsNDT_35_GI");
+
+  ms::CrtV2DevicesSolver crt2_sim(ms::CrtV2DeviceConfig{});
+  auto crt2_pe = ms::buildCrtV2DevicesPEScene(crt2_sim);
+  runAndVerify(*crt2_pe.scene, *crt2_pe.camera, "CrtV2_P22_36_GI");
+
+  ms::PlasmaChemistrySolver plas_sim(ms::PlasmaChemistryConfig{});
+  auto plas_pe = ms::buildPlasmaChemistryPEScene(plas_sim);
+  runAndVerify(*plas_pe.scene, *plas_pe.camera, "Lichtenberg_37_GI");
+
+  ms::QuantumDftReaxffDddSolver q2_sim(ms::QuantumV2Config{});
+  auto q2_pe = ms::buildQuantumDftReaxDddPEScene(q2_sim);
+  runAndVerify(*q2_pe.scene, *q2_pe.camera, "Quantum2_DDD_38_GI");
+
   // 3D CAD Clipping Plane Slicer along X=0
   vis.clip_axis = 1;
   vis.clip_pos = 0.0;
@@ -212,7 +249,13 @@ int main() {
   vis.debug_mode = 2;  // Normals
   runAndVerify(*fem_pe.scene, *fem_pe.camera, "Debug_Normals");
 
-  std::printf("ALL Progressive Engine Visuals v2 (PE 0.2.0 GI + Refraction + IBL + Marching Isosurface + CAD Clip) tests PASSED.\n");
+  vis.debug_mode = 4;  // X-Ray Internal Cracks Optical Pass
+  runAndVerify(*fem_pe.scene, *fem_pe.camera, "Optics_XRay_Mode4");
+
+  vis.debug_mode = 5;  // Schlieren Optical Gradient Pass
+  runAndVerify(*blast3d_pe.scene, *blast3d_pe.camera, "Optics_Schlieren_Mode5");
+
+  std::printf("ALL Progressive Engine Visuals v3 (39 Scenes + PE 0.2.0 GI + X-Ray + Schlieren + CAD Clip) tests PASSED.\n");
 #else
   std::printf("[SKIP] Built without Progressive Engine\n");
 #endif

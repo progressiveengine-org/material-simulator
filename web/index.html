@@ -4,8 +4,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Material Simulator — Progressive Engine Physics Lab</title>
-  <link rel="stylesheet" href="styles.css?v=13" />
+  <title>Material Simulator 3.0 — Progressive Engine Physics Lab</title>
+  <link rel="stylesheet" href="styles.css?v=14" />
 </head>
 <body>
   <header class="topbar">
@@ -22,28 +22,45 @@
       <select id="locale-select" aria-label="Language">
         <option value="en">EN</option>
         <option value="ru">RU</option>
+        <option value="de">DE</option>
+        <option value="zh">ZH</option>
+        <option value="es">ES</option>
       </select>
     </div>
   </header>
 
+  <div class="lab-nav-bar">
+    <div id="cat-pills" class="pill-group" role="group" aria-label="Lab category filter">
+      <button type="button" class="pill active" data-cat-filter="all" data-i18n="cat.all">All 20 Labs</button>
+      <button type="button" class="pill" data-cat-filter="structures" data-i18n="cat.structures">Structures &amp; Civil</button>
+      <button type="button" class="pill" data-cat-filter="ballistics" data-i18n="cat.ballistics">Ballistics &amp; Fracture</button>
+      <button type="button" class="pill" data-cat-filter="automotive" data-i18n="cat.automotive">Auto, CNC &amp; CAD</button>
+      <button type="button" class="pill" data-cat-filter="quantum" data-i18n="cat.quantum">EM, Plasma &amp; Quantum</button>
+    </div>
+    <input id="inp-lab-search" type="search" placeholder="Search 20 physics labs (CRT, armor, topology, DFT, NDT...)" aria-label="Search physics labs" />
+  </div>
+
   <nav class="tabs" role="tablist">
-    <button class="tab active" data-tab="masonry" data-i18n="showcase.architecture">Architecture &amp; Progressive Collapse</button>
-    <button class="tab" data-tab="press" data-i18n="showcase.press_machines">Hydraulic Press &amp; Fracture Lab</button>
-    <button class="tab" data-tab="bending" data-i18n="showcase.bending">Bending, Balcony Slab &amp; Crack Forecast</button>
-    <button class="tab" data-tab="ballistics" data-i18n="showcase.ballistics">Armor &amp; Ballistics Lab</button>
-    <button class="tab" data-tab="drivetrain" data-i18n="showcase.automotive">Automotive Drivetrain &amp; Wear</button>
-    <button class="tab" data-tab="crt" data-i18n="showcase.multiphysics_crt">Working CRT Television &amp; Electron Optics</button>
-    <button class="tab" data-tab="hpdc" data-i18n="showcase.hpdc">HPDC Die Casting &amp; Solidification</button>
-    <button class="tab" data-tab="multiphysics" data-i18n="showcase.multiphysics_lab">Laser/Solder, Timber &amp; Mullins Rubber</button>
-    <button class="tab" data-tab="mpm" data-i18n="showcase.mpm_continuum">MLS-MPM Impact, Pavement &amp; JWL Blast</button>
-    <button class="tab" data-tab="milling_em" data-i18n="showcase.milling_em_multiscale">Metal Milling, EM FDTD &amp; Atomic/DFT</button>
-    <button class="tab" data-tab="fem3d_mpm3d" data-i18n="showcase.fem3d_mpm3d">3D Implicit FEM (STL/OBJ) &amp; 3D MPM</button>
-    <button class="tab" data-tab="blast_em3d" data-i18n="showcase.blast_em3d">Blast Euler FSI &amp; 3D Maxwell/PIC</button>
-    <button class="tab" data-tab="atom_cpfem_gpu" data-i18n="showcase.atom_cpfem_gpu">Atoms EAM/Tersoff, 3D CPFEM &amp; WebGPU</button>
-    <button class="tab" data-tab="builder_fluids" data-i18n="showcase.builder_fluids">3D Builder (pe_worldedit), Water 3D &amp; 3D Blast</button>
-    <button class="tab" data-tab="assembly_cohesive" data-i18n="showcase.assembly_cohesive">3D Assembly Contacts &amp; Cohesive 3D Fracture</button>
-    <button class="tab" data-tab="tet10_heat_fatigue_shells" data-i18n="showcase.tet10_heat_fatigue_shells">Tet10 Contact, HEAT/HE-FRAG, Fatigue &amp; CFRP</button>
-    <button class="tab" data-tab="devices_slm_quantum_vv" data-i18n="showcase.devices_slm_quantum_vv">Devices/Li-Ion, SLM, Quantum/CALPHAD &amp; V&amp;V</button>
+    <button class="tab active" data-tab="masonry" data-cat="structures" data-i18n="showcase.architecture">Architecture &amp; Progressive Collapse</button>
+    <button class="tab" data-tab="press" data-cat="ballistics" data-i18n="showcase.press_machines">Hydraulic Press &amp; Fracture Lab</button>
+    <button class="tab" data-tab="bending" data-cat="structures" data-i18n="showcase.bending">Bending, Balcony Slab &amp; Crack Forecast</button>
+    <button class="tab" data-tab="ballistics" data-cat="ballistics" data-i18n="showcase.ballistics">Armor &amp; Ballistics Lab</button>
+    <button class="tab" data-tab="drivetrain" data-cat="automotive" data-i18n="showcase.automotive">Automotive Drivetrain &amp; Wear</button>
+    <button class="tab" data-tab="crt" data-cat="quantum" data-i18n="showcase.multiphysics_crt">Working CRT Television &amp; Electron Optics</button>
+    <button class="tab" data-tab="hpdc" data-cat="automotive" data-i18n="showcase.hpdc">HPDC Die Casting &amp; Solidification</button>
+    <button class="tab" data-tab="multiphysics" data-cat="automotive" data-i18n="showcase.multiphysics_lab">Laser/Solder, Timber &amp; Mullins Rubber</button>
+    <button class="tab" data-tab="mpm" data-cat="ballistics" data-i18n="showcase.mpm_continuum">MLS-MPM Impact, Pavement &amp; JWL Blast</button>
+    <button class="tab" data-tab="milling_em" data-cat="automotive" data-i18n="showcase.milling_em_multiscale">Metal Milling, EM FDTD &amp; Atomic/DFT</button>
+    <button class="tab" data-tab="fem3d_mpm3d" data-cat="structures" data-i18n="showcase.fem3d_mpm3d">3D Implicit FEM (STL/OBJ) &amp; 3D MPM</button>
+    <button class="tab" data-tab="blast_em3d" data-cat="ballistics" data-i18n="showcase.blast_em3d">Blast Euler FSI &amp; 3D Maxwell/PIC</button>
+    <button class="tab" data-tab="atom_cpfem_gpu" data-cat="quantum" data-i18n="showcase.atom_cpfem_gpu">Atoms EAM/Tersoff, 3D CPFEM &amp; WebGPU</button>
+    <button class="tab" data-tab="builder_fluids" data-cat="structures" data-i18n="showcase.builder_fluids">3D Builder (pe_worldedit), Water 3D &amp; 3D Blast</button>
+    <button class="tab" data-tab="assembly_cohesive" data-cat="ballistics" data-i18n="showcase.assembly_cohesive">3D Assembly Contacts &amp; Cohesive 3D Fracture</button>
+    <button class="tab" data-tab="tet10_heat_fatigue_shells" data-cat="ballistics" data-i18n="showcase.tet10_heat_fatigue_shells">Tet10 Contact, HEAT/HE-FRAG, Fatigue &amp; CFRP</button>
+    <button class="tab" data-tab="devices_slm_quantum_vv" data-cat="quantum" data-i18n="showcase.devices_slm_quantum_vv">Devices/Li-Ion, SLM, Quantum/CALPHAD &amp; V&amp;V</button>
+    <button class="tab" data-tab="auto_arch_cad_cal" data-cat="automotive" data-i18n="showcase.auto_arch_cad_cal">Auto Studio, SIMP Topo/Seismic, CAD Tet &amp; Calib</button>
+    <button class="tab" data-tab="acoustics_crt2_devices" data-cat="quantum" data-i18n="showcase.acoustics_crt2_devices">Modal Audio/NDT, CRT TV 2.0, BLDC &amp; Meissner</button>
+    <button class="tab" data-tab="plasma_chem_quantum2" data-cat="quantum" data-i18n="showcase.plasma_chem_quantum2">Detonation/Galvanic, Lichtenberg &amp; DFT/ReaxFF/DDD</button>
   </nav>
 
   <main class="workspace">
@@ -93,6 +110,8 @@
           <option value="1">Wireframe</option>
           <option value="2">Normals</option>
           <option value="3">Depth</option>
+          <option value="4">X-Ray Internal Cracks</option>
+          <option value="5">Schlieren Optical</option>
         </select>
         <span id="pe3d-stats" class="engine-badge">PE0.2 GI+PCF</span>
       </div>
@@ -114,12 +133,27 @@
         <button id="btn-pe-snapshot" type="button" data-i18n="ui.cad_snapshot">PNG Snapshot</button>
         <button id="btn-pe-vtk" type="button" data-i18n="ui.cad_vtk">Export 3D VTK</button>
       </div>
+      <div class="render-bar cine-bar">
+        <select id="inp-sim-timescale" aria-label="Simulation slow-motion time scale">
+          <option value="1.0">Time: 1.0x Real-Time</option>
+          <option value="0.25">Slow-Mo: 0.25x</option>
+          <option value="0.05">Ultra Slow-Mo: 0.05x</option>
+          <option value="0.01">Bullet-Time: 0.01x</option>
+        </select>
+        <span id="sim-clock-badge" class="engine-badge">t = 0.000 s</span>
+        <button id="btn-audio-toggle" type="button" data-i18n="ui.audio_off">Sound: Off</button>
+        <button id="btn-record-webm" type="button" data-i18n="ui.record_webm">Rec .webm</button>
+        <button id="btn-share-url" type="button" data-i18n="ui.share_url">Share Preset</button>
+      </div>
       <div id="webgpu-bar" class="render-bar cad-bar hidden">
         <select id="inp-wg-mode" aria-label="WebGPU 3D physics kernel">
           <option value="mpm_impact">GPU Kernel: 3D MLS-MPM Impact</option>
           <option value="water_iso">GPU Kernel: 3D Water Surface (2-Pass SSF)</option>
           <option value="blast_vol">GPU Kernel: 3D Blast Fireball &amp; Wall</option>
           <option value="cohesive_gpu">GPU Kernel: 3D Cohesive Shatter (65k-262k Shards)</option>
+          <option value="lbm_wind_tunnel">GPU Kernel: 3D LBM Wind Tunnel &amp; von Karman Vortex</option>
+          <option value="gpu_fem_pcg">GPU Kernel: 3D Matrix-Free Stress Wave &amp; Crack Bar</option>
+          <option value="gpu_fdtd_em">GPU Kernel: 3D Maxwell EM Waveguide &amp; Dielectric Lens</option>
         </select>
         <select id="inp-wg-count" aria-label="WebGPU particle budget">
           <option value="65536">65,536 Particles</option>
@@ -751,6 +785,128 @@
         </div>
       </div>
 
+      <!-- Phase 13 (3.0): Tab #18 — Automotive Studio, Architecture 2.0 (SIMP Topology / Seismic), 3D CAD Tet Bench & Inverse Calibration -->
+      <div id="panel-auto-arch-cad" class="control-panel hidden">
+        <label class="field">
+          <span data-i18n="ui.m18_mode">Engineering Studio 3.0 Module</span>
+          <select id="inp-m18-mode">
+            <option value="auto_studio">Automotive Studio (Diff Bevel / 4-Cyl Engine / Conrod / Arm)</option>
+            <option value="arch_topo">Architecture 2.0 (3D SIMP Topology .STL / Pile / Seismic Pancake)</option>
+            <option value="cad_tet">3D Unstructured Tet4 Mesher &amp; Custom CAD Test Bench</option>
+            <option value="inverse_cal">Inverse Material Calibration (Nelder-Mead Simplex Optimizer)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m18_preset">Engineering Preset / Task</span>
+          <select id="inp-m18-preset">
+            <option value="diff_bevel">Auto: Bevel Differential &amp; Spider Gears (ISO 6336)</option>
+            <option value="engine_block">Auto: 4-Cyl Engine Block 12 MPa + Piston Clearance + VDI 2230</option>
+            <option value="conrod_crank">Auto: Forged 4340 Conrod &amp; Crank S-N Motohours</option>
+            <option value="control_arm">Auto: Forged Al 6061 Wishbone 3g Brake + 2g Corner</option>
+            <option value="topology">Arch 2.0: 3D SIMP Topology Optimizer (Balcony/Bridge + .STL)</option>
+            <option value="pile_liq">Arch 2.0: Eurocode 7 Pile &amp; Seed-Idriss Soil Liquefaction</option>
+            <option value="seismic_pancake">Arch 2.0: 6-Story RC El Centro/Kobe Pancake Collapse</option>
+            <option value="clevis">CAD Tet: Notched Clevis Lug (Bore &amp; Fillet Grading)</option>
+            <option value="hook">CAD Tet: Curved Crane Hoist Hook Intrados Tension</option>
+            <option value="bearing">CAD Tet: Flanged Pillow Block Bearing Housing</option>
+            <option value="turbine">CAD Tet: High-RPM Centrifugal Turbine Rotor Disk</option>
+            <option value="johnson_cook">Calib: Johnson-Cook Plasticity (A, B, n) Nelder-Mead Fit</option>
+            <option value="ballistic_video">Calib: High-Speed Ballistic Video Recht-Ipson Fit</option>
+            <option value="ogden">Calib: Ogden Hyperelastic Elastomer Uniaxial Fit</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m18_p1">Torque/Load (Nm/kN) / Mass Frac (%) / Noise (%)</span>: <strong id="val-m18-p1">480</strong></span>
+          <input id="inp-m18-p1" type="range" min="20" max="1500" step="10" value="480" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m18_p2">RPM / Seismic PGA (0.01g) / Delta-T (K)</span>: <strong id="val-m18-p2">4200</strong></span>
+          <input id="inp-m18-p2" type="range" min="10" max="9000" step="10" value="4200" />
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m18-stl" type="button" class="primary" data-i18n="ui.m18_stl">Download SIMP .STL</button>
+          <button id="btn-m18-fit" type="button" data-i18n="ui.m18_fit">Run Nelder-Mead Fit</button>
+        </div>
+        <label class="field">
+          <span data-i18n="ui.m18_cad_upload">Upload Custom .STL / .OBJ into 3D Tet4 Mesher</span>
+          <input id="inp-m18-cad-stl" type="file" accept=".stl,.obj" />
+        </label>
+      </div>
+
+      <!-- Phase 13 (3.0): Tab #19 — Modal Vibroacoustics + WebAudio, Ultrasonic NDT & Working CRT TV 2.0 / BLDC / Meissner -->
+      <div id="panel-acoustics-crt2" class="control-panel hidden">
+        <label class="field">
+          <span data-i18n="ui.m19_mode">Acoustics NDT / Working CRT 2.0 / Devices Module</span>
+          <select id="inp-m19-mode">
+            <option value="crt_v2_devices">Working CRT TV 2.0 (P22 RGB + Magnet + Degauss), BLDC &amp; Meissner</option>
+            <option value="acoustics_ndt">Modal Vibroacoustics (WebAudio) &amp; 2.5 MHz Ultrasonic NDT</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m19_preset">Device / Material Preset</span>
+          <select id="inp-m19-preset">
+            <option value="crt_tv">CRT TV 2.0: Live P22 RGB Raster + Shadow Mask + Degauss</option>
+            <option value="bldc">3-Phase BLDC Motor: Maxwell Torque + Steinmetz Iron Loss</option>
+            <option value="superconductor">YBCO High-Tc (92 K) Superconductor Meissner Levitation</option>
+            <option value="ndt_steel">Ultrasonic NDT (2.5 MHz) &amp; Modal Audio: AISI 4340 Steel</option>
+            <option value="modal_glass">Modal Shatter Audio &amp; NDT: Soda-Lime Glass</option>
+            <option value="modal_brick">Modal Crunch Audio &amp; NDT: Fired Clay Brick</option>
+            <option value="modal_al">Modal Ring Audio &amp; NDT: Al 6061-T6 Alloy</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m19_p1">Anode kV / Stator A / Cryo K / Flaw Depth (mm)</span>: <strong id="val-m19-p1">25</strong></span>
+          <input id="inp-m19-p1" type="range" min="5" max="140" step="1" value="25" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m19_p2">Neodymium Magnet (A*m^2) / Flaw Size (mm)</span>: <strong id="val-m19-p2">6.0</strong></span>
+          <input id="inp-m19-p2" type="range" min="0" max="18" step="0.5" value="6.0" />
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m19-degauss" type="button" class="primary" data-i18n="ui.m19_degauss">CRT Degauss Coil (60 Hz)</button>
+          <button id="btn-m19-strike" type="button" data-i18n="ui.m19_strike">Strike Material Audio</button>
+        </div>
+      </div>
+
+      <!-- Phase 13 (3.0): Tab #20 — Deep Chemistry, Galvanic Corrosion, Plasma/Lichtenberg & Kohn-Sham DFT / ReaxFF / 3D DDD -->
+      <div id="panel-plasma-quantum2" class="control-panel hidden">
+        <label class="field">
+          <span data-i18n="ui.m20_mode">Deep Chemistry / Plasma / Quantum 2.0 Module</span>
+          <select id="inp-m20-mode">
+            <option value="plasma_chem">Detonation Thermochemistry, Galvanic Steel-in-Al &amp; Lichtenberg</option>
+            <option value="quantum_v2">Quantum 2.0: Real-Space Kohn-Sham DFT, ReaxFF MD &amp; 3D DDD</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m20_preset">Chemistry / Plasma / Quantum Scenario</span>
+          <select id="inp-m20-preset">
+            <option value="plasma">TIG Plasma Arc (Saha) &amp; 3D PMMA Lichtenberg Fractal Tree</option>
+            <option value="detonation">Chapman-Jouguet Detonation &amp; Thermite Thermochemistry</option>
+            <option value="galvanic">Butler-Volmer Galvanic Corrosion (Steel Bolt in Al 6061)</option>
+            <option value="dislocation">3D Frank-Read Dislocation Dynamics &amp; Hall-Petch Pileup</option>
+            <option value="dft">Real-Space SCF Kohn-Sham DFT (LDA) + Birch-Murnaghan EOS</option>
+            <option value="reaxff">ReaxFF Continuous Bond-Order Reactive Pyrolysis MD</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m20_sub">Energetic Compound / DFT Element</span>
+          <select id="inp-m20-sub">
+            <option value="0">TNT (C7H5N3O6) / Carbon (Z=6)</option>
+            <option value="1" selected>RDX (C3H6N6O6) / Silicon (Z=14)</option>
+            <option value="2">HMX (C4H8N8O8) / Iron (Z=26)</option>
+            <option value="3">Thermite (Fe2O3 + 2Al) / Aluminum (Z=13)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m20_p1">Voltage (kV) / Shear (MPa) / Pyrolysis T (K)</span>: <strong id="val-m20-p1">48</strong></span>
+          <input id="inp-m20-p1" type="range" min="10" max="600" step="2" value="48" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m20_p2">TIG Arc (A) / Grain Size (um) / EOS V/V0 (%)</span>: <strong id="val-m20-p2">180</strong></span>
+          <input id="inp-m20-p2" type="range" min="10" max="400" step="5" value="180" />
+        </label>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -854,7 +1010,8 @@
     </div>
   </section>
 
-  <script src="webgpu_mpm_compute.js?v=13"></script>
-  <script src="app.js?v=13"></script>
+  <script src="webgpu_mpm_compute.js?v=14"></script>
+  <script src="physics_audio.js?v=14"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>

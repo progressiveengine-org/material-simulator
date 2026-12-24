@@ -12,19 +12,24 @@
 #include "io/vtk_exporter.h"
 #include "materials/constitutive_models.h"
 #include "materials/material_spec.h"
+#include "physics/acoustics_modal_ndt_solver.h"
+#include "physics/arch_topo_seismic_solver.h"
 #include "physics/architecture_3d_solver.h"
 #include "physics/assembly_contact_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
+#include "physics/automotive_studio_solver.h"
 #include "physics/ballistics_armor_solver.h"
 #include "physics/ballistics_v2_heat_hefrag_solver.h"
 #include "physics/bending_crack_forecast.h"
 #include "physics/blast_3d_combustion_solver.h"
 #include "physics/blast_euler_fsi_solver.h"
+#include "physics/cad_tet_mesher_bench.h"
 #include "physics/civil_asphalt_blast_solver.h"
 #include "physics/cnc_contour_3d_solver.h"
 #include "physics/cohesive_fracture_3d_solver.h"
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
+#include "physics/crt_v2_devices_solver.h"
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/electromagnetics_fdtd_solver.h"
 #include "physics/em_devices_battery_bga_solver.h"
@@ -32,6 +37,7 @@
 #include "physics/fluid_3d_phase_solver.h"
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
+#include "physics/inverse_calibration_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
 #include "physics/maxwell_3d_pic_induction_solver.h"
@@ -41,7 +47,9 @@
 #include "physics/mpm_metal_cutting_solver.h"
 #include "physics/multiphysics_continuum_extensions.h"
 #include "physics/multiscale_cpfem_md_dft_solver.h"
+#include "physics/plasma_chemistry_solver.h"
 #include "physics/progressive_fracture_solver.h"
+#include "physics/quantum_dft_reaxff_ddd_solver.h"
 #include "physics/quantum_dftb_calphad_solver.h"
 #include "physics/scene_builder_physics.h"
 #include "physics/shells_ropes_composites_solver.h"
@@ -93,6 +101,8 @@ ms::ManufacturingV2Summary g_slm_sum{};
 ms::QuantumCalphadSummary g_qcal_sum{};
 std::string g_last_vv_json;
 std::string g_last_vv_md;
+std::string g_last_stl_export;
+std::string g_last_modal_json;
 std::string g_last_vtk_export;
 }  // namespace
 
@@ -1143,6 +1153,118 @@ MS_WASM_EXPORT int ms_vv_all_passed() {
   g_last_vv_json = ms::formatVvReportJson(suite);
   g_last_vv_md = ms::formatVvReportMarkdown(suite);
   return suite.all_passed ? 1 : 0;
+}
+
+// --- Material Simulator 3.0 Bridges (#2..#10) ---
+MS_WASM_EXPORT double ms_auto_studio_eval(const char* preset_id, double torque_or_boost, double rpm, double oil) {
+  ms::AutomotiveStudioConfig cfg{};
+  cfg.preset = preset_id ? ms::parseAutomotiveStudioPreset(preset_id) : ms::AutomotiveStudioPreset::DiffBevelGearbox;
+  cfg.torque_or_boost = torque_or_boost;
+  cfg.rpm = rpm;
+  cfg.oil_health = oil;
+  ms::AutomotiveStudioSolver sol(cfg);
+  return sol.step(0.02).min_safety_factor;
+}
+
+MS_WASM_EXPORT double ms_topo_simp_eval(const char* mode_id, double vol_frac, double pga_g) {
+  ms::ArchTopoSeismicConfig cfg{};
+  cfg.mode = mode_id ? ms::parseArchTopoSeismicMode(mode_id) : ms::ArchTopoSeismicMode::TopologyOpt3DSimp;
+  cfg.target_vol_frac = vol_frac;
+  cfg.seismic_pga_g = pga_g;
+  ms::ArchTopoSeismicSolver sol(cfg);
+  const auto s = sol.step(0.05);
+  if (cfg.mode == ms::ArchTopoSeismicMode::TopologyOpt3DSimp) {
+    g_last_stl_export = sol.exportTopologyStl();
+    return s.stiffness_to_mass_gain;
+  }
+  if (cfg.mode == ms::ArchTopoSeismicMode::PileSoilLiquefaction) return s.liquefaction_fs;
+  return s.max_drift_pct;
+}
+MS_WASM_EXPORT const char* ms_topo_export_stl() { return g_last_stl_export.c_str(); }
+
+MS_WASM_EXPORT double ms_cad_tet_solve(const char* preset_id, double load_n, double delta_t_k) {
+  const auto* mat = ms::findSeedMaterial("steel_4340_drivetrain");
+  if (!mat) return 0.0;
+  ms::CadTetBenchConfig cfg{};
+  cfg.preset = preset_id ? ms::parseCadBenchPartPreset(preset_id) : ms::CadBenchPartPreset::NotchedClevisLug;
+  cfg.applied_load_n = load_n;
+  cfg.delta_temp_k = delta_t_k;
+  ms::CadTetMesherBench bench(*mat, cfg);
+  const auto s = bench.solve();
+  return s.converged ? s.max_von_mises_mpa : -1.0;
+}
+
+MS_WASM_EXPORT double ms_inverse_fit_r2(const char* task_id, double noise_pct) {
+  ms::InverseCalibrationConfig cfg{};
+  cfg.task = task_id ? ms::parseInverseFitTask(task_id) : ms::InverseFitTask::JohnsonCookTensileFit;
+  cfg.measurement_noise_pct = noise_pct;
+  ms::InverseCalibrationSolver sol(cfg);
+  return sol.lastSummary().r_squared;
+}
+
+MS_WASM_EXPORT double ms_acoustics_ndt_eval(const char* mat_id, double flaw_depth_mm, double flaw_size_mm) {
+  const auto* mat = ms::findSeedMaterial(mat_id ? mat_id : "steel_4340_drivetrain");
+  if (!mat) mat = ms::findSeedMaterial("steel_4340_drivetrain");
+  if (!mat) return 0.0;
+  ms::AcousticsNdtConfig cfg{};
+  cfg.flaw_depth_mm = flaw_depth_mm;
+  cfg.flaw_size_mm = flaw_size_mm;
+  ms::AcousticsModalNdtSolver sol(*mat, cfg);
+  g_last_modal_json = sol.modalSpectrumJson();
+  return sol.lastSummary().detected_flaw_depth_mm;
+}
+MS_WASM_EXPORT const char* ms_acoustics_modal_json() { return g_last_modal_json.c_str(); }
+
+MS_WASM_EXPORT double ms_crt_v2_eval(const char* mode_id, double p1, double p2) {
+  ms::CrtV2DeviceConfig cfg{};
+  cfg.mode = mode_id ? ms::parseCrtV2DeviceMode(mode_id) : ms::CrtV2DeviceMode::CrtTvFullRaster;
+  if (cfg.mode == ms::CrtV2DeviceMode::CrtTvFullRaster) {
+    cfg.anode_kv = p1;
+    cfg.magnet_moment_am2 = p2;
+  } else if (cfg.mode == ms::CrtV2DeviceMode::BldcMotorElectromag) {
+    cfg.stator_current_a = p1;
+    cfg.motor_rpm = p2;
+  } else {
+    cfg.cryo_temp_k = p1;
+    cfg.track_field_t = p2;
+  }
+  ms::CrtV2DevicesSolver sol(cfg);
+  const auto s = sol.step(0.02);
+  if (cfg.mode == ms::CrtV2DeviceMode::BldcMotorElectromag) return s.em_torque_nm;
+  if (cfg.mode == ms::CrtV2DeviceMode::SuperconductorMeissner) return s.levitation_gap_mm;
+  return s.rgb_misconvergence_mm;
+}
+
+MS_WASM_EXPORT double ms_plasma_chem_eval(const char* mode_id, double p1) {
+  ms::PlasmaChemistryConfig cfg{};
+  cfg.mode = mode_id ? ms::parsePlasmaChemistryMode(mode_id) : ms::PlasmaChemistryMode::PlasmaArcLichtenberg;
+  cfg.voltage_kv = p1;
+  cfg.arc_current_a = p1 * 3.5;
+  cfg.salinity_mol_l = std::clamp(p1 * 0.02, 0.05, 2.5);
+  ms::PlasmaChemistrySolver sol(cfg);
+  const auto s = sol.lastSummary();
+  if (cfg.mode == ms::PlasmaChemistryMode::DetonationThermochemistry) return s.cj_velocity_m_s;
+  if (cfg.mode == ms::PlasmaChemistryMode::GalvanicElectrochemistry) return s.anode_loss_mm_yr;
+  return static_cast<double>(s.lichtenberg_branches);
+}
+
+MS_WASM_EXPORT double ms_quantum_v2_eval(const char* mode_id, double p1, double p2) {
+  ms::QuantumV2Config cfg{};
+  cfg.mode = mode_id ? ms::parseQuantumV2Mode(mode_id) : ms::QuantumV2Mode::DislocationDynamics3D;
+  if (cfg.mode == ms::QuantumV2Mode::KohnShamDftScf) {
+    cfg.atomic_z = static_cast<int>(std::clamp(p1, 2.0, 26.0));
+    cfg.compression_ratio = std::clamp(p2, 0.75, 1.20);
+  } else if (cfg.mode == ms::QuantumV2Mode::ReaxFfReactiveMd) {
+    cfg.temperature_k = std::clamp(p1, 300.0, 3000.0);
+  } else {
+    cfg.applied_shear_mpa = std::clamp(p1, 20.0, 600.0);
+    cfg.grain_size_um = std::clamp(p2, 1.0, 400.0);
+  }
+  ms::QuantumDftReaxffDddSolver sol(cfg);
+  const auto s = sol.step(0.12);
+  if (cfg.mode == ms::QuantumV2Mode::KohnShamDftScf) return s.total_energy_ha;
+  if (cfg.mode == ms::QuantumV2Mode::ReaxFfReactiveMd) return static_cast<double>(s.intact_bonds);
+  return s.hall_petch_yield_mpa;
 }
 
 }  // extern "C"

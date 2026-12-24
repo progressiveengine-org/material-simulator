@@ -64,6 +64,9 @@
     assembly_cohesive: 23,
     tet10_heat_fatigue_shells: 25,
     devices_slm_quantum_vv: 31,
+    auto_arch_cad_cal: 32,
+    acoustics_crt2_devices: 36,
+    plasma_chem_quantum2: 37,
   };
 
   let pe3dDebounceTimer = 0;
@@ -129,6 +132,18 @@
     if (activeTab === "devices_slm_quantum_vv") {
       const m17 = document.getElementById("inp-m17-mode").value;
       sc = (m17 === "em_devices") ? 29 : (m17 === "slm_forming" ? 30 : 31);
+    }
+    if (activeTab === "auto_arch_cad_cal") {
+      const m18 = document.getElementById("inp-m18-mode").value;
+      sc = (m18 === "arch_topo") ? 33 : (m18 === "cad_tet" ? 34 : 32);
+    }
+    if (activeTab === "acoustics_crt2_devices") {
+      const m19 = document.getElementById("inp-m19-mode").value;
+      sc = (m19 === "acoustics_ndt") ? 35 : 36;
+    }
+    if (activeTab === "plasma_chem_quantum2") {
+      const m20 = document.getElementById("inp-m20-mode").value;
+      sc = (m20 === "quantum_v2") ? 38 : 37;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -426,10 +441,79 @@
           ]);
         }
       }
+      if (scope === "all" || scope === "auto_arch_cad_cal") {
+        const m18 = document.getElementById("inp-m18-mode").value;
+        const pre = document.getElementById("inp-m18-preset").value;
+        const p1 = parseFloat(document.getElementById("inp-m18-p1").value);
+        const p2 = parseFloat(document.getElementById("inp-m18-p2").value);
+        if (m18 === "auto_studio") {
+          const aPre = ["diff_bevel", "engine_block", "conrod_crank", "control_arm"].includes(pre) ? pre : "diff_bevel";
+          pe3dMod.ccall("pe3d_set_auto_studio_params", null, ["string", "number", "number", "number"], [
+            aPre, Math.max(60.0, p1), Math.max(800.0, p2), 1.0,
+          ]);
+        } else if (m18 === "arch_topo") {
+          const tMode = ["topology", "pile_liq", "seismic_pancake"].includes(pre) ? pre : "topology";
+          const vf = Math.max(0.22, Math.min(0.72, 0.25 + (p1 / 1500.0) * 0.45));
+          const pga = Math.max(0.10, Math.min(1.30, (p2 / 9000.0) * 1.15));
+          pe3dMod.ccall("pe3d_set_arch_topo_params", null, ["string", "number", "number", "number", "number"], [
+            tMode, vf, Math.max(20.0, p1 * 0.2), pga, p2 > 4500 ? 1 : 0,
+          ]);
+        } else if (m18 === "cad_tet") {
+          const cPre = ["clevis", "hook", "bearing", "turbine"].includes(pre) ? pre : "clevis";
+          pe3dMod.ccall("pe3d_set_cad_tet_params", null, ["string", "string", "number", "number", "number"], [
+            "steel_4340_drivetrain", cPre, Math.max(2000.0, p1 * 80.0), Math.max(10.0, p1 * 0.3), Math.min(280.0, p2 * 0.03),
+          ]);
+        }
+      }
+      if (scope === "all" || scope === "acoustics_crt2_devices") {
+        const m19 = document.getElementById("inp-m19-mode").value;
+        const pre = document.getElementById("inp-m19-preset").value;
+        const p1 = parseFloat(document.getElementById("inp-m19-p1").value);
+        const p2 = parseFloat(document.getElementById("inp-m19-p2").value);
+        if (m19 === "acoustics_ndt") {
+          const matId = (pre === "modal_glass") ? "glass_soda_lime"
+            : (pre === "modal_brick" ? "clay_brick_common" : (pre === "modal_al" ? "al_6061_t6" : "steel_4340_drivetrain"));
+          const aMode = (pre === "ndt_steel") ? "ndt" : "modal";
+          pe3dMod.ccall("pe3d_set_acoustics_params", null, ["string", "string", "number", "number"], [
+            matId, aMode, Math.max(6.0, Math.min(38.0, p1 * 0.32)), Math.max(0.0, Math.min(16.0, p2)),
+          ]);
+        } else {
+          const cMode = ["crt_tv", "bldc", "superconductor"].includes(pre) ? pre : "crt_tv";
+          const arg1 = (cMode === "crt_tv") ? Math.max(12.0, Math.min(34.0, p1))
+            : (cMode === "bldc" ? Math.max(10.0, p1) : Math.max(50.0, Math.min(130.0, 55.0 + p1 * 0.55)));
+          const arg2 = (cMode === "crt_tv") ? p2 : (cMode === "bldc" ? (1200.0 + p2 * 420.0) : Math.max(0.15, 0.25 + p2 * 0.06));
+          pe3dMod.ccall("pe3d_set_crt_v2_params", null, ["string", "number", "number", "number"], [
+            cMode, arg1, arg2, 0,
+          ]);
+        }
+      }
+      if (scope === "all" || scope === "plasma_chem_quantum2") {
+        const m20 = document.getElementById("inp-m20-mode").value;
+        const pre = document.getElementById("inp-m20-preset").value;
+        const sub = parseInt(document.getElementById("inp-m20-sub").value, 10) || 1;
+        const p1 = parseFloat(document.getElementById("inp-m20-p1").value);
+        const p2 = parseFloat(document.getElementById("inp-m20-p2").value);
+        if (m20 === "plasma_chem") {
+          const pm = ["plasma", "detonation", "galvanic"].includes(pre) ? pre : "plasma";
+          const arg1 = (pm === "galvanic") ? Math.max(0.05, p1 * 0.012) : Math.max(12.0, Math.min(115.0, p1));
+          const arg2 = (pm === "galvanic") ? Math.max(0.5, p2 * 0.04) : Math.max(40.0, p2);
+          pe3dMod.ccall("pe3d_set_plasma_chem_params", null, ["string", "number", "number", "number"], [
+            pm, sub, arg1, arg2,
+          ]);
+        } else {
+          const qm = ["dislocation", "dft", "reaxff"].includes(pre) ? pre : "dislocation";
+          const zMap = [6, 14, 26, 13];
+          const arg1 = (qm === "dft") ? (zMap[sub] || 14) : (qm === "reaxff" ? (400.0 + p1 * 3.6) : Math.max(30.0, p1));
+          const arg2 = (qm === "dft") ? Math.max(0.82, Math.min(1.12, 0.85 + (p2 / 400.0) * 0.25)) : Math.max(2.0, p2 * 0.25);
+          pe3dMod.ccall("pe3d_set_quantum_v2_params", null, ["string", "number", "number"], [
+            qm, arg1, arg2,
+          ]);
+        }
+      }
     };
 
     applyFast();
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavy();
@@ -519,8 +603,10 @@
     return i18n[key] || fallback || key;
   }
 
+  const SUPPORTED_LOCALES = ["en", "ru", "de", "zh", "es"];
+
   async function loadLocale(lang) {
-    const safeLang = (lang === "ru") ? "ru" : "en";
+    const safeLang = SUPPORTED_LOCALES.includes(lang) ? lang : "en";
     i18n = {};
     for (const url of [`l10n/ui/${safeLang}.json`, `../l10n/ui/${safeLang}.json`]) {
       try {
@@ -3579,6 +3665,9 @@
       document.getElementById("panel-assembly-cohesive").classList.toggle("hidden", activeTab !== "assembly_cohesive");
       document.getElementById("panel-tet10-heat").classList.toggle("hidden", activeTab !== "tet10_heat_fatigue_shells");
       document.getElementById("panel-devices-quantum").classList.toggle("hidden", activeTab !== "devices_slm_quantum_vv");
+      document.getElementById("panel-auto-arch-cad").classList.toggle("hidden", activeTab !== "auto_arch_cad_cal");
+      document.getElementById("panel-acoustics-crt2").classList.toggle("hidden", activeTab !== "acoustics_crt2_devices");
+      document.getElementById("panel-plasma-quantum2").classList.toggle("hidden", activeTab !== "plasma_chem_quantum2");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -3893,6 +3982,12 @@
   bindVal("inp-m16-p2", "val-m16-p2", 0, "tet10_heat_fatigue_shells");
   bindVal("inp-m17-p1", "val-m17-p1", 0, "devices_slm_quantum_vv");
   bindVal("inp-m17-p2", "val-m17-p2", 0, "devices_slm_quantum_vv");
+  bindVal("inp-m18-p1", "val-m18-p1", 0, "auto_arch_cad_cal");
+  bindVal("inp-m18-p2", "val-m18-p2", 0, "auto_arch_cad_cal");
+  bindVal("inp-m19-p1", "val-m19-p1", 0, "acoustics_crt2_devices");
+  bindVal("inp-m19-p2", "val-m19-p2", 1, "acoustics_crt2_devices");
+  bindVal("inp-m20-p1", "val-m20-p1", 0, "plasma_chem_quantum2");
+  bindVal("inp-m20-p2", "val-m20-p2", 0, "plasma_chem_quantum2");
   document.getElementById("inp-m17-zoom").addEventListener("input", () => {
     const z = parseFloat(document.getElementById("inp-m17-zoom").value);
     document.getElementById("val-m17-zoom").textContent = z.toFixed(2);
@@ -4606,7 +4701,7 @@
     let rawJson = "";
     if (pe3dReady && pe3dMod) {
       rawJson = pe3dMod.ccall("pe3d_run_vv_benchmarks_json", "string", [], []) || "";
-    } else if (wasmReady && wasmMod) {
+    } else if (wasmMod) {
       rawJson = wasmMod.ccall("ms_run_vv_benchmarks_json", "string", [], []) || "";
     }
     const tbody = document.getElementById("vv-table-body");
@@ -4680,7 +4775,7 @@
   document.getElementById("btn-m17-vv-md").addEventListener("click", () => {
     let md = "";
     if (pe3dReady && pe3dMod) md = pe3dMod.ccall("pe3d_export_vv_markdown", "string", [], []) || "";
-    else if (wasmReady && wasmMod) md = wasmMod.ccall("ms_export_vv_markdown", "string", [], []) || "";
+    else if (wasmMod) md = wasmMod.ccall("ms_export_vv_markdown", "string", [], []) || "";
     if (md) triggerDownload("material_simulator_vv_report.md", "text/markdown;charset=utf-8", md);
   });
 
@@ -4822,13 +4917,457 @@
     updateTelemetry(items, statusKind, statusMsg);
   }
 
-  // Detect browser locale automatically
+  // --- UX 2.0: Category Navigation Filter, Lab Search, Slow-Mo, WebAudio, WebM Recorder & URL Share ---
+  let simTimeScale = 1.0;
+  let simClockS = 0.0;
+  let activeCatFilter = "all";
+  let audioEngine = (typeof window.ModalPhysicsAudioEngine === "function") ? new window.ModalPhysicsAudioEngine() : null;
+  let webmRecorder = null;
+  let webmChunks = [];
+
+  function filterLabTabs() {
+    const q = (document.getElementById("inp-lab-search").value || "").trim().toLowerCase();
+    document.querySelectorAll(".tabs .tab").forEach((btn) => {
+      const cat = btn.dataset.cat || "all";
+      const txt = (btn.textContent || "").toLowerCase();
+      const catMatch = (activeCatFilter === "all" || cat === activeCatFilter);
+      const qMatch = (!q || txt.includes(q) || (btn.dataset.tab || "").includes(q));
+      btn.classList.toggle("hidden", !(catMatch && qMatch));
+    });
+  }
+  document.querySelectorAll("#cat-pills [data-cat-filter]").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      document.querySelectorAll("#cat-pills [data-cat-filter]").forEach((p) => p.classList.remove("active"));
+      pill.classList.add("active");
+      activeCatFilter = pill.dataset.catFilter || "all";
+      filterLabTabs();
+    });
+  });
+  document.getElementById("inp-lab-search").addEventListener("input", filterLabTabs);
+
+  document.getElementById("inp-sim-timescale").addEventListener("change", (ev) => {
+    simTimeScale = Math.max(0.005, Math.min(2.0, parseFloat(ev.target.value) || 1.0));
+  });
+
+  document.getElementById("btn-audio-toggle").addEventListener("click", () => {
+    const btn = document.getElementById("btn-audio-toggle");
+    if (!audioEngine) return;
+    const on = audioEngine.toggle();
+    btn.classList.toggle("audio-on", on);
+    btn.textContent = on ? t("ui.audio_on", "Sound: On") : t("ui.audio_off", "Sound: Off");
+  });
+
+  document.getElementById("btn-record-webm").addEventListener("click", () => {
+    const btn = document.getElementById("btn-record-webm");
+    if (webmRecorder && webmRecorder.state === "recording") {
+      webmRecorder.stop();
+      btn.classList.remove("rec-active");
+      btn.textContent = t("ui.record_webm", "Rec .webm");
+      return;
+    }
+    const targetCanvas = useWebGpu3D ? webGpuCanvas : (usePe3D ? peCanvas : canvas);
+    if (!targetCanvas || typeof targetCanvas.captureStream !== "function" || typeof MediaRecorder !== "function") {
+      showPe3DInspector("WebM MediaRecorder is not supported in this browser");
+      return;
+    }
+    try {
+      const stream = targetCanvas.captureStream(30);
+      webmChunks = [];
+      const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm";
+      webmRecorder = new MediaRecorder(stream, { mimeType: mime });
+      webmRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) webmChunks.push(e.data); };
+      webmRecorder.onstop = () => {
+        const blob = new Blob(webmChunks, { type: "video/webm" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `material_simulator_${activeTab}.webm`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      };
+      webmRecorder.start();
+      btn.classList.add("rec-active");
+      btn.textContent = t("ui.stop_webm", "Stop Rec");
+    } catch (_err) {
+      showPe3DInspector("Could not start WebM capture stream");
+    }
+  });
+
+  document.getElementById("btn-share-url").addEventListener("click", async () => {
+    const params = new URLSearchParams();
+    params.set("tab", activeTab);
+    params.set("view", useWebGpu3D ? "webgpu" : (usePe3D ? "3d" : "2d"));
+    params.set("lang", document.getElementById("locale-select").value);
+    params.set("debug", document.getElementById("inp-pe-debug").value);
+    const shareUrl = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
+    try {
+      window.history.replaceState(null, "", `?${params.toString()}`);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      }
+      showPe3DInspector(`Preset URL copied: ${shareUrl}`);
+    } catch (_e) {
+      showPe3DInspector(`Preset URL updated: ?${params.toString()}`);
+    }
+  });
+
+  // --- Material Simulator 3.0: Tabs #18, #19 & #20 Listeners & Renderers ---
+  let lastInverseFitData = null;
+
+  document.getElementById("inp-m18-mode").addEventListener("change", () => {
+    const m = document.getElementById("inp-m18-mode").value;
+    const preEl = document.getElementById("inp-m18-preset");
+    if (m === "auto_studio") preEl.value = "diff_bevel";
+    else if (m === "arch_topo") preEl.value = "topology";
+    else if (m === "cad_tet") preEl.value = "clevis";
+    else preEl.value = "johnson_cook";
+    syncPe3DScene();
+    pushSlidersToPe3D("auto_arch_cad_cal", true);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m18-preset").addEventListener("change", () => {
+    const p = document.getElementById("inp-m18-preset").value;
+    const mEl = document.getElementById("inp-m18-mode");
+    if (["diff_bevel", "engine_block", "conrod_crank", "control_arm"].includes(p)) mEl.value = "auto_studio";
+    else if (["topology", "pile_liq", "seismic_pancake"].includes(p)) mEl.value = "arch_topo";
+    else if (["clevis", "hook", "bearing", "turbine"].includes(p)) mEl.value = "cad_tet";
+    else mEl.value = "inverse_cal";
+    syncPe3DScene();
+    pushSlidersToPe3D("auto_arch_cad_cal", true);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m18-stl").addEventListener("click", () => {
+    let stl = "";
+    if (pe3dReady && pe3dMod) stl = pe3dMod.ccall("pe3d_arch_topo_export_stl", "string", [], []) || "";
+    else if (wasmMod) stl = wasmMod.ccall("ms_topo_export_stl", "string", ["number"], [0.42]) || "";
+    if (stl && stl.includes("solid")) {
+      triggerDownload("simp_topology_optimized_part.stl", "model/stl", stl);
+      showPe3DInspector(`Exported 3D-printable SIMP Topology .STL (${(stl.length / 1024).toFixed(1)} KB)`);
+    }
+  });
+  document.getElementById("btn-m18-fit").addEventListener("click", () => {
+    const pre = document.getElementById("inp-m18-preset").value;
+    const task = ["johnson_cook", "ballistic_video", "ogden"].includes(pre) ? pre : "johnson_cook";
+    const noise = Math.max(0.5, Math.min(8.0, parseFloat(document.getElementById("inp-m18-p1").value) * 0.005));
+    if (pe3dReady && pe3dMod) {
+      try {
+        lastInverseFitData = JSON.parse(pe3dMod.ccall("pe3d_run_inverse_fit_json", "string", ["string", "number"], [task, noise]) || "{}");
+        showPe3DInspector(`Nelder-Mead Fit (${task}): R^2=${Number(lastInverseFitData.r2 || 0).toFixed(5)} | RMSE=${Number(lastInverseFitData.rmse || 0).toFixed(2)}`);
+      } catch (_e) {}
+    }
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m18-cad-stl").addEventListener("change", async (ev) => {
+    const file = ev.target && ev.target.files && ev.target.files[0];
+    if (!file || !pe3dReady || !pe3dMod || !pe3dMod._malloc || !pe3dMod.HEAPU8) return;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const ptr = pe3dMod._malloc(bytes.length);
+    pe3dMod.HEAPU8.set(bytes, ptr);
+    const nTets = pe3dMod.ccall("pe3d_cad_tet_import_mesh", "number", ["string", "number", "number"], [
+      "steel_4340_drivetrain", ptr, bytes.length,
+    ]);
+    pe3dMod._free(ptr);
+    document.getElementById("inp-m18-mode").value = "cad_tet";
+    syncPe3DScene();
+    showPe3DInspector(nTets > 0 ? `Tetrahedralized '${file.name}' -> ${nTets} Tet4 elements!` : `Could not mesh '${file.name}'`);
+    forceTelemetryRefresh = true;
+  });
+
+  document.getElementById("inp-m19-mode").addEventListener("change", () => {
+    const m = document.getElementById("inp-m19-mode").value;
+    document.getElementById("inp-m19-preset").value = (m === "acoustics_ndt") ? "ndt_steel" : "crt_tv";
+    syncPe3DScene();
+    pushSlidersToPe3D("acoustics_crt2_devices", true);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m19-preset").addEventListener("change", () => {
+    const p = document.getElementById("inp-m19-preset").value;
+    document.getElementById("inp-m19-mode").value = ["crt_tv", "bldc", "superconductor"].includes(p) ? "crt_v2_devices" : "acoustics_ndt";
+    syncPe3DScene();
+    pushSlidersToPe3D("acoustics_crt2_devices", true);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m19-degauss").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_crt_v2_degauss", null, [], []);
+    if (audioEngine) {
+      if (!audioEngine.enabled) {
+        audioEngine.toggle();
+        const btn = document.getElementById("btn-audio-toggle");
+        if (btn) { btn.classList.add("audio-on"); btn.textContent = t("ui.audio_on", "Sound: On"); }
+      }
+      audioEngine.playCrtDegauss();
+    }
+    showPe3DInspector("CRT 60 Hz AC Degauss Coil Fired — Demagnetizing Invar Shadow Mask!");
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m19-strike").addEventListener("click", () => {
+    let modalJson = "";
+    if (pe3dReady && pe3dMod) modalJson = pe3dMod.ccall("pe3d_acoustics_modal_json", "string", [], []) || "";
+    else if (wasmMod) modalJson = wasmMod.ccall("ms_acoustics_modal_json", "string", ["string"], ["steel_4340_drivetrain"]) || "";
+    if (audioEngine) {
+      if (!audioEngine.enabled) {
+        audioEngine.toggle();
+        const btn = document.getElementById("btn-audio-toggle");
+        if (btn) { btn.classList.add("audio-on"); btn.textContent = t("ui.audio_on", "Sound: On"); }
+      }
+      audioEngine.playModalSpectrum(modalJson || '{"modes":[{"f":620,"z":0.002,"a":1.0},{"f":1710,"z":0.003,"a":0.6}]}', 1.0);
+    }
+    showPe3DInspector("WebAudio Procedural Modal Strike Synthesized from C++26 Eigenmodes!");
+  });
+
+  document.getElementById("inp-m20-mode").addEventListener("change", () => {
+    const m = document.getElementById("inp-m20-mode").value;
+    document.getElementById("inp-m20-preset").value = (m === "quantum_v2") ? "dislocation" : "plasma";
+    syncPe3DScene();
+    pushSlidersToPe3D("plasma_chem_quantum2", true);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m20-preset").addEventListener("change", () => {
+    const p = document.getElementById("inp-m20-preset").value;
+    document.getElementById("inp-m20-mode").value = ["dislocation", "dft", "reaxff"].includes(p) ? "quantum_v2" : "plasma_chem";
+    syncPe3DScene();
+    pushSlidersToPe3D("plasma_chem_quantum2", true);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m20-sub").addEventListener("change", () => {
+    pushSlidersToPe3D("plasma_chem_quantum2", true);
+    forceTelemetryRefresh = true;
+  });
+
+  function renderAutoArchCadCal() {
+    const m18 = document.getElementById("inp-m18-mode").value;
+    const pre = document.getElementById("inp-m18-preset").value;
+    ctx.fillStyle = "#090e16";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText(`Material Simulator 3.0 Studio: ${m18.toUpperCase()} (${pre})`, 24, 34);
+    ctx.fillStyle = "#38bdf8";
+    ctx.font = "13px system-ui, sans-serif";
+    ctx.fillText("Switch to '3D Progressive Engine (WebGL2)' for live 3D SIMP Topology, Automotive Studio, Tet4 CAD Bench & X-Ray / Schlieren optics.", 24, 58);
+
+    let items = [];
+    let statusKind = "safe";
+    let statusMsg = "ENGINEERING STUDIO 3.0 ACTIVE";
+    if (pe3dReady && pe3dMod) {
+      try {
+        if (m18 === "auto_studio") {
+          const s = JSON.parse(pe3dMod.ccall("pe3d_auto_studio_status_json", "string", [], []) || "{}");
+          items = [
+            ["Peak von Mises / Hertz", `${Number(s.vm ?? 0).toFixed(0)} / ${Number(s.hertz ?? 0).toFixed(0)} MPa`],
+            ["Peak Thermal Temp", `${Number(s.temp_k ?? 363).toFixed(1)} K`],
+            ["Min Safety Factor", `${Number(s.sf ?? 2).toFixed(2)}`],
+            ["Piston Bore Clearance", `${Number(s.clear_um ?? 45).toFixed(1)} um`],
+            ["VDI 2230 Bolt Margin", `${Number(s.bolt_m ?? 2).toFixed(2)}x`],
+            ["Predicted S-N Life", `${Number(s.hrs ?? 0).toFixed(0)} hrs (${Number(s.loss_kw ?? 0).toFixed(1)} kW)`],
+          ];
+          if (s.seize || s.fail) { statusKind = "danger"; statusMsg = s.seize ? "PISTON SEIZURE / GEAR SCUFFING PREDICTED" : "AUTOMOTIVE STRUCTURAL FAILURE"; }
+        } else if (m18 === "arch_topo") {
+          const s = JSON.parse(pe3dMod.ccall("pe3d_arch_topo_status_json", "string", [], []) || "{}");
+          items = [
+            ["SIMP Solid Voxels", `${s.solid ?? 0} / ${s.total ?? 336} (vf=${Number(s.vf ?? 0.42).toFixed(2)})`],
+            ["Stiffness/Mass Gain", `${Number(s.gain ?? 1).toFixed(2)}x (STL ready)`],
+            ["EC7 Pile Capacity", `${Number(s.pile_kn ?? 0).toFixed(0)} kN | Settle ${Number(s.sett_mm ?? 0).toFixed(1)} mm`],
+            ["Liquefaction FS_L", `${Number(s.liq_fs ?? 2).toFixed(2)} (${s.liq ? "LIQUEFIED" : "STABLE"})`],
+            ["Seismic Max Drift", `${Number(s.drift ?? 0).toFixed(2)} %`],
+            ["Collapsed Stories", `${s.col ?? 0} / 6`],
+          ];
+          if (s.pancake || s.liq) { statusKind = "danger"; statusMsg = s.pancake ? "SEISMIC PANCAKE COLLAPSE IN PROGRESS" : "SOIL LIQUEFACTION TRIGGERED (FS_L < 1)"; }
+        } else if (m18 === "cad_tet") {
+          const s = JSON.parse(pe3dMod.ccall("pe3d_cad_tet_status_json", "string", [], []) || "{}");
+          items = [
+            ["Unstructured Tet4 Mesh", `${s.tets ?? 0} tets / ${s.verts ?? 0} verts`],
+            ["Min Dihedral Quality", `${Number(s.min_dih ?? 0).toFixed(1)} deg (${s.valid ? "VALID" : "CHECK"})`],
+            ["Part Volume", `${Number(s.vol_cm3 ?? 0).toFixed(1)} cm^3`],
+            ["Max von Mises Stress", `${Number(s.vm ?? 0).toFixed(1)} MPa`],
+            ["Max Displacement", `${Number(s.disp_mm ?? 0).toFixed(3)} mm`],
+            ["Min Safety Factor", `${Number(s.sf ?? 10).toFixed(2)}`],
+          ];
+          if ((s.sf ?? 10) < 1.2) { statusKind = "danger"; statusMsg = "CAD PART YIELD EXCEEDED AT FILLET / BORE"; }
+        } else {
+          if (!lastInverseFitData) {
+            const task = ["johnson_cook", "ballistic_video", "ogden"].includes(pre) ? pre : "johnson_cook";
+            lastInverseFitData = JSON.parse(pe3dMod.ccall("pe3d_run_inverse_fit_json", "string", ["string", "number"], [task, 2.0]) || "{}");
+          }
+          const d = lastInverseFitData || {};
+          items = [
+            ["Nelder-Mead Params", d.labels || "(A, B, n)"],
+            ["Recovered Values", `${Number(d.p1 ?? 0).toFixed(2)}, ${Number(d.p2 ?? 0).toFixed(2)}, ${Number(d.p3 ?? 0).toFixed(3)}`],
+            ["Fit R^2 / RMSE", `${Number(d.r2 ?? 0).toFixed(5)} | ${Number(d.rmse ?? 0).toFixed(2)}`],
+            ["95% Confidence Int", `+/- ${Number(d.ci95 ?? 0).toFixed(2)} % (${d.iters ?? 0} iters)`],
+          ];
+          statusMsg = "NELDER-MEAD INVERSE PARAMETER CALIBRATION CONVERGED";
+        }
+      } catch (_e) {}
+    }
+    updateTelemetry(items, statusKind, statusMsg);
+  }
+
+  function renderAcousticsCrt2Devices() {
+    const m19 = document.getElementById("inp-m19-mode").value;
+    const pre = document.getElementById("inp-m19-preset").value;
+    ctx.fillStyle = "#080d14";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText(`Material Simulator 3.0 Devices & NDT: ${m19.toUpperCase()} (${pre})`, 24, 34);
+    ctx.fillStyle = "#38bdf8";
+    ctx.font = "13px system-ui, sans-serif";
+    ctx.fillText("Switch to '3D Progressive Engine (WebGL2)' for live P22 RGB CRT screen + Degauss, BLDC motor, YBCO Meissner levitation & 3D NDT echo!", 24, 58);
+
+    let items = [];
+    let statusKind = "safe";
+    let statusMsg = "ACOUSTICS / CRT 2.0 TELEMETRY LIVE";
+    if (pe3dReady && pe3dMod) {
+      try {
+        if (m19 === "acoustics_ndt") {
+          const s = JSON.parse(pe3dMod.ccall("pe3d_acoustics_status_json", "string", [], []) || "{}");
+          items = [
+            ["Wave Speed c_L / c_S", `${Number(s.cl ?? 0).toFixed(0)} / ${Number(s.cs ?? 0).toFixed(0)} m/s`],
+            ["Fundamental Mode f_1", `${Number(s.f1 ?? 0).toFixed(1)} Hz (Q = ${Number(s.q ?? 0).toFixed(0)})`],
+            ["Detected Flaw Depth", `${Number(s.det_mm ?? 0).toFixed(1)} mm`],
+            ["Flaw / Backwall Echo", `${Number(s.flaw_us ?? 0).toFixed(2)} / ${Number(s.bw_us ?? 0).toFixed(2)} us`],
+            ["Pulse-Echo SNR", `${Number(s.snr ?? 0).toFixed(1)} dB`],
+          ];
+          if (s.found) { statusKind = "warn"; statusMsg = "INTERNAL WELD / CASTING FLAW DETECTED BY 2.5 MHz NDT"; }
+        } else {
+          const s = JSON.parse(pe3dMod.ccall("pe3d_crt_v2_status_json", "string", [], []) || "{}");
+          if (pre === "bldc") {
+            items = [
+              ["Maxwell EM Torque", `${Number(s.trq ?? 0).toFixed(1)} Nm`],
+              ["Mechanical Power", `${Number(s.kw ?? 0).toFixed(2)} kW`],
+              ["Motor Efficiency", `${Number(s.eff ?? 0).toFixed(1)} %`],
+              ["Copper Winding Temp", `${Number(s.wt_c ?? 0).toFixed(1)} C`],
+            ];
+            statusMsg = "3-PHASE BLDC ELECTROMAGNETIC DRIVE ACTIVE";
+          } else if (pre === "superconductor") {
+            items = [
+              ["Meissner Levitation Gap", `${Number(s.lev_mm ?? 0).toFixed(2)} mm`],
+              ["YBCO Critical T_c", "92.0 K (Liquid N2 = 77 K)"],
+              ["Superconducting State", s.meiss ? "MEISSNER LOCK ACTIVE" : "NORMAL RESISTIVE (T > Tc)"],
+            ];
+            if (!s.meiss) { statusKind = "danger"; statusMsg = "QUENCHED ABOVE T_c = 92 K — LEVITATION LOST"; }
+          } else {
+            items = [
+              ["Relativistic Beam v/c", `${Number(s.beta ?? 0).toFixed(3)} c`],
+              ["Invar Shadow Mask T", `${Number(s.mask_c ?? 0).toFixed(1)} C (Doming ${Number(s.dome_um ?? 0).toFixed(1)} um)`],
+              ["RGB Misconvergence", `${Number(s.misc_mm ?? 0).toFixed(2)} mm`],
+              ["Residual Magnetization", `${Number(s.rmag ?? 0).toFixed(2)} | Degauss: ${s.deg ? "ACTIVE 60Hz" : "IDLE"}`],
+            ];
+            if (s.deg) { statusKind = "warn"; statusMsg = "60 Hz AC DEGAUSS COIL DEMAGNETIZING SHADOW MASK"; }
+            else if ((s.misc_mm ?? 0) > 1.2) { statusKind = "danger"; statusMsg = "NEODYMIUM MAGNET COLOR PURITY DISTORTION"; }
+          }
+        }
+      } catch (_e) {}
+    }
+    updateTelemetry(items, statusKind, statusMsg);
+  }
+
+  function renderPlasmaChemQuantum2() {
+    const m20 = document.getElementById("inp-m20-mode").value;
+    const pre = document.getElementById("inp-m20-preset").value;
+    ctx.fillStyle = "#080b14";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText(`Material Simulator 3.0 Deep Chemistry & Quantum 2.0: ${m20.toUpperCase()} (${pre})`, 24, 34);
+    ctx.fillStyle = "#38bdf8";
+    ctx.font = "13px system-ui, sans-serif";
+    ctx.fillText("Switch to '3D Progressive Engine (WebGL2)' for 3D PMMA Lichtenberg lightning tree, TIG arc, Kohn-Sham orbitals & Frank-Read dislocations!", 24, 58);
+
+    let items = [];
+    let statusKind = "safe";
+    let statusMsg = "CHEMISTRY / QUANTUM 2.0 ACTIVE";
+    if (pe3dReady && pe3dMod) {
+      try {
+        if (m20 === "plasma_chem") {
+          const s = JSON.parse(pe3dMod.ccall("pe3d_plasma_chem_status_json", "string", [], []) || "{}");
+          if (pre === "detonation") {
+            items = [
+              ["Chapman-Jouguet D_CJ", `${Number(s.dcj ?? 0).toFixed(0)} m/s`],
+              ["Detonation P_CJ", `${Number(s.pcj ?? 0).toFixed(2)} GPa`],
+              ["Adiabatic Flame Temp", `${Number(s.tf ?? 0).toFixed(0)} K`],
+              ["Reaction Energy Q", `${Number(s.q_mj ?? 0).toFixed(2)} MJ/kg`],
+            ];
+            statusKind = "warn"; statusMsg = "CHAPMAN-JOUGUET THERMOCHEMICAL EQUILIBRIUM";
+          } else if (pre === "galvanic") {
+            items = [
+              ["Mixed Potential E_corr", `${Number(s.ecorr ?? 0).toFixed(3)} V vs SHE`],
+              ["Galvanic Current i_corr", `${Number(s.icorr ?? 0).toFixed(3)} mA/cm^2`],
+              ["Al 6061 Anode Loss", `${Number(s.loss_yr ?? 0).toFixed(2)} mm/yr (Steel Bolt Couple)`],
+              ["Faraday Plating Thick", `${Number(s.plate_um ?? 0).toFixed(1)} um`],
+            ];
+            if ((s.loss_yr ?? 0) > 1.5) { statusKind = "danger"; statusMsg = "SEVERE BIMETALLIC GALVANIC CORROSION (Al ANODE)"; }
+          } else {
+            items = [
+              ["TIG Plasma Core Temp", `${Number(s.tp ?? 0).toFixed(0)} K (Saha ${Number(s.saha ?? 0).toFixed(1)}%)`],
+              ["Weld Pool Penetration", `${Number(s.pen_mm ?? 0).toFixed(2)} mm`],
+              ["Lichtenberg 3D Branches", `${s.br ?? 0} (Fractal D_f = ${Number(s.fd ?? 1.72).toFixed(2)})`],
+              ["Dielectric Breakdown", s.brk ? "PMMA BREAKDOWN TREE FIRED" : "BELOW BREAKDOWN THRESHOLD"],
+            ];
+            if (s.brk) { statusKind = "warn"; statusMsg = "3D LICHTENBERG DIELECTRIC BREAKDOWN TREE & TIG ARC"; }
+          }
+        } else {
+          const s = JSON.parse(pe3dMod.ccall("pe3d_quantum_v2_status_json", "string", [], []) || "{}");
+          if (pre === "dft") {
+            items = [
+              ["Kohn-Sham SCF Iters", `${s.scf ?? 0} (LDA Slater + PZ)`],
+              ["Total Energy E_KS", `${Number(s.e_ha ?? 0).toFixed(2)} Ha`],
+              ["HOMO-LUMO / Band Gap", `${Number(s.gap ?? 0).toFixed(2)} eV`],
+              ["Birch-Murnaghan EOS P", `${Number(s.eos_gpa ?? 0).toFixed(2)} GPa`],
+            ];
+            statusMsg = "SELF-CONSISTENT FIELD KOHN-SHAM DFT CONVERGED";
+          } else if (pre === "reaxff") {
+            items = [
+              ["Intact Reactive Bonds", `${s.intact ?? 0}`],
+              ["Ruptured / Cross-Linked", `${s.broken ?? 0} broken | ${s.formed ?? 0} formed`],
+              ["Mean Bond Order", `${Number(s.mbo ?? 0).toFixed(2)}`],
+            ];
+            if ((s.broken ?? 0) > 0) { statusKind = "warn"; statusMsg = "REAXFF THERMAL PYROLYSIS & BOND REORGANIZATION"; }
+          } else {
+            items = [
+              ["Frank-Read Critical tau_c", `${Number(s.tau_c ?? 0).toFixed(1)} MPa`],
+              ["Dislocation Max Bow", `${Number(s.bow_nm ?? 0).toFixed(1)} nm`],
+              ["Emitted Glide Loops", `${s.loops ?? 0}`],
+              ["Hall-Petch Yield sigma_y", `${Number(s.hp_mpa ?? 0).toFixed(1)} MPa`],
+            ];
+            if ((s.loops ?? 0) > 0) { statusKind = "warn"; statusMsg = "FRANK-READ DISLOCATION SOURCE MULTIPLICATION ACTIVE"; }
+          }
+        }
+      } catch (_e) {}
+    }
+    updateTelemetry(items, statusKind, statusMsg);
+  }
+
+  // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
+  const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
-  const autoLocale = langs.some((l) => String(l).toLowerCase().startsWith("ru")) ? "ru" : "en";
-  loadLocale(autoLocale);
+  let autoLocale = "en";
+  for (const l of langs) {
+    const code = String(l).toLowerCase().slice(0, 2);
+    if (SUPPORTED_LOCALES.includes(code)) { autoLocale = code; break; }
+  }
+  const reqLang = urlParams.get("lang");
+  loadLocale(SUPPORTED_LOCALES.includes(reqLang) ? reqLang : autoLocale);
   initWasmBridge();
   initPe3DBridge();
   loadMaterialsDatabase();
+
+  const reqTab = urlParams.get("tab");
+  if (reqTab) {
+    const btn = document.querySelector(`.tabs .tab[data-tab="${reqTab}"]`);
+    if (btn) btn.click();
+  }
+  const reqDebug = urlParams.get("debug");
+  if (reqDebug && document.getElementById("inp-pe-debug")) {
+    document.getElementById("inp-pe-debug").value = reqDebug;
+  }
+  const reqView = urlParams.get("view");
+  if (reqView === "3d" || reqView === "webgpu") {
+    setTimeout(() => setViewportMode(reqView), 450);
+  }
 
   resetMasonry();
   resetPress();
@@ -4852,20 +5391,29 @@
     else if (activeTab === "assembly_cohesive") renderAssemblyCohesive3D();
     else if (activeTab === "tet10_heat_fatigue_shells") renderTet10HeatFatigueShells();
     else if (activeTab === "devices_slm_quantum_vv") renderDevicesSlmQuantumVv();
+    else if (activeTab === "auto_arch_cad_cal") renderAutoArchCadCal();
+    else if (activeTab === "acoustics_crt2_devices") renderAcousticsCrt2Devices();
+    else if (activeTab === "plasma_chem_quantum2") renderPlasmaChemQuantum2();
     else renderMillingEmMultiscale();
   }
 
   function tick() {
     frameTick++;
+    const dtScaled = running ? (0.016 * simTimeScale) : 0.0;
+    if (running) simClockS += dtScaled;
+    if (frameTick % 12 === 0) {
+      const clk = document.getElementById("sim-clock-badge");
+      if (clk) clk.textContent = `t = ${simClockS.toFixed(3)} s`;
+    }
     if (usePe3D && pe3dReady && pe3dMod) {
-      pe3dMod.ccall("pe3d_tick", null, ["number"], [running ? 0.016 : 0.0]);
+      pe3dMod.ccall("pe3d_tick", null, ["number"], [dtScaled]);
       if (frameTick % 20 === 0) {
         const st = pe3dMod.ccall("pe3d_render_stats", "string", [], []);
         const badge = document.getElementById("pe3d-stats");
         if (badge && st) badge.textContent = st;
       }
     } else if (useWebGpu3D && webGpuReady && webGpuLiveEngine) {
-      if (running) webGpuOrbit.yaw += 0.004;
+      if (running) webGpuOrbit.yaw += 0.004 * simTimeScale;
       webGpuLiveEngine.stepAndRenderFrame(webGpuCanvas, webGpuOrbit.yaw, webGpuOrbit.pitch, webGpuOrbit.zoom, running);
       if (frameTick % 20 === 0) {
         const wg = webGpuLiveEngine.getLiveTelemetry();
@@ -4876,8 +5424,8 @@
       }
     }
     if (running) {
-      if (activeTab === "masonry") stepMasonry(0.016);
-      else if (activeTab === "press") stepPress(0.016);
+      if (activeTab === "masonry") stepMasonry(dtScaled);
+      else if (activeTab === "press") stepPress(dtScaled);
     }
     if ((!usePe3D && !useWebGpu3D) || forceTelemetryRefresh || (frameTick % 10 === 0)) {
       forceTelemetryRefresh = false;

@@ -16,22 +16,28 @@
 #include "io/vtk_exporter.h"
 #include "materials/constitutive_models.h"
 #include "materials/material_spec.h"
+#include "physics/acoustics_modal_ndt_solver.h"
+#include "physics/arch_topo_seismic_solver.h"
 #include "physics/architecture_3d_solver.h"
 #include "physics/atomistic_eam_tersoff_cpfem_solver.h"
+#include "physics/automotive_studio_solver.h"
 #include "physics/ballistics_armor_solver.h"
 #include "physics/ballistics_v2_heat_hefrag_solver.h"
 #include "physics/blast_3d_combustion_solver.h"
 #include "physics/blast_euler_fsi_solver.h"
+#include "physics/cad_tet_mesher_bench.h"
 #include "physics/civil_asphalt_blast_solver.h"
 #include "physics/cnc_contour_3d_solver.h"
 #include "physics/continuum_fem_fracture_solver.h"
 #include "physics/crt_electron_optics_solver.h"
+#include "physics/crt_v2_devices_solver.h"
 #include "physics/drivetrain_gear_solver.h"
 #include "physics/em_devices_battery_bga_solver.h"
 #include "physics/fatigue_creep_corrosion_solver.h"
 #include "physics/fluid_3d_phase_solver.h"
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
+#include "physics/inverse_calibration_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
 #include "physics/maxwell_3d_pic_induction_solver.h"
 #include "physics/mpm_3d_continuum_solver.h"
@@ -39,7 +45,9 @@
 #include "physics/mpm_ballistics_impact_solver.h"
 #include "physics/mpm_metal_cutting_solver.h"
 #include "physics/multiphysics_continuum_extensions.h"
+#include "physics/plasma_chemistry_solver.h"
 #include "physics/progressive_fracture_solver.h"
+#include "physics/quantum_dft_reaxff_ddd_solver.h"
 #include "physics/quantum_dftb_calphad_solver.h"
 #include "physics/scene_builder_physics.h"
 #include "physics/shells_ropes_composites_solver.h"
@@ -330,6 +338,74 @@ struct Pe3DViewportApp {
   // Built-in Experimental V&V Suite cache
   std::string last_vv_json = "{}";
   std::string last_vv_md = "";
+
+  // 32. Automotive Engineering Studio (Diff Bevel / 4-Cyl Engine Block / Conrod / Control Arm)
+  std::string auto_preset = "diff_bevel";
+  double auto_torque = 480.0;
+  double auto_rpm = 4200.0;
+  double auto_oil = 1.0;
+  std::unique_ptr<ms::AutomotiveStudioSolver> auto_sim;
+  ms::AutomotiveStudioPeScene auto_pe{};
+  std::string last_auto_status_json = "{}";
+
+  // 33. Architecture 2.0 (3D SIMP Topology + STL / Pile Liquefaction / Seismic Pancake Collapse)
+  std::string arch_topo_mode = "topology";
+  double arch_topo_vf = 0.42;
+  double arch_topo_load_kn = 65.0;
+  double arch_topo_pga = 0.55;
+  int arch_topo_sub = 0;
+  std::unique_ptr<ms::ArchTopoSeismicSolver> arch_topo_sim;
+  ms::ArchTopoSeismicPeScene arch_topo_pe{};
+  std::string last_arch_topo_status_json = "{}";
+
+  // 34. 3D Unstructured Tetrahedral Mesher & Interactive Custom CAD Test Bench
+  std::string cad_tet_mat_id = "steel_4340_drivetrain";
+  std::string cad_tet_preset = "clevis";
+  double cad_tet_load_n = 28000.0;
+  double cad_tet_torque_nm = 120.0;
+  double cad_tet_dt_k = 45.0;
+  std::unique_ptr<ms::CadTetMesherBench> cad_tet_sim;
+  ms::CadTetBenchPeScene cad_tet_pe{};
+  std::string last_cad_tet_status_json = "{}";
+
+  // Inverse Material Parameter Identification cache
+  std::string last_inverse_json = "{}";
+
+  // 35. Modal Vibroacoustics & 3D Ultrasonic NDT Flaw Detector
+  std::string acoustics_mat_id = "steel_4340_drivetrain";
+  std::string acoustics_mode = "ndt";
+  double acoustics_flaw_depth = 19.5;
+  double acoustics_flaw_size = 6.5;
+  std::unique_ptr<ms::AcousticsModalNdtSolver> acoustics_sim;
+  ms::AcousticsNdtPeScene acoustics_pe{};
+  std::string last_acoustics_status_json = "{}";
+  std::string last_acoustics_modal_json = "{}";
+
+  // 36. Working CRT Television 2.0 (Live P22 Phosphor + Magnet + Degauss) & BLDC / Meissner
+  std::string crt2_mode = "crt_tv";
+  double crt2_p1 = 25.0;
+  double crt2_p2 = 0.0;
+  int crt2_pattern = 0;
+  std::unique_ptr<ms::CrtV2DevicesSolver> crt2_sim;
+  ms::CrtV2DevicesPeScene crt2_pe{};
+  std::string last_crt2_status_json = "{}";
+
+  // 37. Deep Chemistry, Galvanic Corrosion, TIG Plasma Arc & 3D Lichtenberg Breakdown Tree
+  std::string plasma_mode = "plasma";
+  int plasma_preset = 1;
+  double plasma_p1 = 48.0;
+  double plasma_p2 = 180.0;
+  std::unique_ptr<ms::PlasmaChemistrySolver> plasma_sim;
+  ms::PlasmaChemistryPeScene plasma_pe{};
+  std::string last_plasma_status_json = "{}";
+
+  // 38. Quantum & Atomistic 2.0 (Real-Space Kohn-Sham DFT / ReaxFF MD / 3D Frank-Read DDD)
+  std::string q2_mode = "dislocation";
+  double q2_p1 = 180.0;
+  double q2_p2 = 25.0;
+  std::unique_ptr<ms::QuantumDftReaxffDddSolver> q2_sim;
+  ms::QuantumDftReaxDddPeScene q2_pe{};
+  std::string last_q2_status_json = "{}";
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -747,6 +823,111 @@ struct Pe3DViewportApp {
     if (qcal_pe.scene) ms::attachUniversalCadClipPatch(*qcal_pe.scene);
   }
 
+  void rebuildAutoStudio() {
+    ms::AutomotiveStudioConfig cfg{};
+    cfg.preset = ms::parseAutomotiveStudioPreset(auto_preset);
+    cfg.torque_or_boost = std::clamp(auto_torque, 40.0, 2500.0);
+    cfg.rpm = std::clamp(auto_rpm, 500.0, 12000.0);
+    cfg.oil_health = std::clamp(auto_oil, 0.1, 1.0);
+    auto_sim = std::make_unique<ms::AutomotiveStudioSolver>(cfg);
+    auto_pe = ms::buildAutomotiveStudioPEScene(*auto_sim);
+    if (auto_pe.scene) ms::attachUniversalCadClipPatch(*auto_pe.scene);
+  }
+
+  void rebuildArchTopo() {
+    ms::ArchTopoSeismicConfig cfg{};
+    cfg.mode = ms::parseArchTopoSeismicMode(arch_topo_mode);
+    cfg.target_vol_frac = std::clamp(arch_topo_vf, 0.20, 0.75);
+    cfg.load_kn = std::clamp(arch_topo_load_kn, 10.0, 500.0);
+    cfg.seismic_pga_g = std::clamp(arch_topo_pga, 0.05, 1.50);
+    cfg.topo_preset = std::clamp(arch_topo_sub, 0, 1);
+    cfg.quake_record = std::clamp(arch_topo_sub, 0, 1);
+    arch_topo_sim = std::make_unique<ms::ArchTopoSeismicSolver>(cfg);
+    arch_topo_pe = ms::buildArchTopoSeismicPEScene(*arch_topo_sim);
+    if (arch_topo_pe.scene) ms::attachUniversalCadClipPatch(*arch_topo_pe.scene);
+  }
+
+  void rebuildCadTet() {
+    const auto* mat = ms::findSeedMaterial(cad_tet_mat_id);
+    if (!mat) mat = ms::findSeedMaterial("steel_4340_drivetrain");
+    if (!mat) return;
+    ms::CadTetBenchConfig cfg{};
+    cfg.preset = ms::parseCadBenchPartPreset(cad_tet_preset);
+    cfg.applied_load_n = std::clamp(cad_tet_load_n, 500.0, 250000.0);
+    cfg.torque_nm = std::clamp(cad_tet_torque_nm, 0.0, 3000.0);
+    cfg.delta_temp_k = std::clamp(cad_tet_dt_k, 0.0, 400.0);
+    cfg.mesh_density = 2;
+    cad_tet_sim = std::make_unique<ms::CadTetMesherBench>(*mat, cfg);
+    (void)cad_tet_sim->solve();
+    cad_tet_pe = ms::buildCadTetBenchPEScene(*cad_tet_sim);
+    if (cad_tet_pe.scene) ms::attachUniversalCadClipPatch(*cad_tet_pe.scene);
+  }
+
+  void rebuildAcoustics() {
+    const auto* mat = ms::findSeedMaterial(acoustics_mat_id);
+    if (!mat) mat = ms::findSeedMaterial("steel_4340_drivetrain");
+    if (!mat) return;
+    ms::AcousticsNdtConfig cfg{};
+    cfg.mode = ms::parseAcousticsNdtMode(acoustics_mode);
+    cfg.flaw_depth_mm = std::clamp(acoustics_flaw_depth, 4.0, 40.0);
+    cfg.flaw_size_mm = std::clamp(acoustics_flaw_size, 0.0, 20.0);
+    acoustics_sim = std::make_unique<ms::AcousticsModalNdtSolver>(*mat, cfg);
+    acoustics_pe = ms::buildAcousticsNdtPEScene(*acoustics_sim);
+    if (acoustics_pe.scene) ms::attachUniversalCadClipPatch(*acoustics_pe.scene);
+  }
+
+  void rebuildCrtV2() {
+    ms::CrtV2DeviceConfig cfg{};
+    cfg.mode = ms::parseCrtV2DeviceMode(crt2_mode);
+    if (cfg.mode == ms::CrtV2DeviceMode::CrtTvFullRaster) {
+      cfg.anode_kv = std::clamp(crt2_p1, 10.0, 35.0);
+      cfg.magnet_moment_am2 = std::clamp(crt2_p2, 0.0, 18.0);
+      cfg.test_pattern = std::clamp(crt2_pattern, 0, 2);
+    } else if (cfg.mode == ms::CrtV2DeviceMode::BldcMotorElectromag) {
+      cfg.stator_current_a = std::clamp(crt2_p1, 5.0, 200.0);
+      cfg.motor_rpm = std::clamp(crt2_p2 > 50.0 ? crt2_p2 : 3600.0, 200.0, 14000.0);
+    } else {
+      cfg.cryo_temp_k = std::clamp(crt2_p1, 40.0, 140.0);
+      cfg.track_field_t = std::clamp(crt2_p2 > 0.05 ? crt2_p2 : 0.55, 0.1, 1.5);
+    }
+    crt2_sim = std::make_unique<ms::CrtV2DevicesSolver>(cfg);
+    crt2_pe = ms::buildCrtV2DevicesPEScene(*crt2_sim);
+    if (crt2_pe.scene) ms::attachUniversalCadClipPatch(*crt2_pe.scene);
+  }
+
+  void rebuildPlasmaChem() {
+    ms::PlasmaChemistryConfig cfg{};
+    cfg.mode = ms::parsePlasmaChemistryMode(plasma_mode);
+    cfg.energetic_preset = std::clamp(plasma_preset, 0, 3);
+    if (cfg.mode == ms::PlasmaChemistryMode::GalvanicElectrochemistry) {
+      cfg.salinity_mol_l = std::clamp(plasma_p1, 0.02, 5.0);
+      cfg.plating_current_a_dm2 = std::clamp(plasma_p2, 0.5, 25.0);
+    } else {
+      cfg.voltage_kv = std::clamp(plasma_p1, 5.0, 120.0);
+      cfg.arc_current_a = std::clamp(plasma_p2, 30.0, 450.0);
+    }
+    plasma_sim = std::make_unique<ms::PlasmaChemistrySolver>(cfg);
+    plasma_pe = ms::buildPlasmaChemistryPEScene(*plasma_sim);
+    if (plasma_pe.scene) ms::attachUniversalCadClipPatch(*plasma_pe.scene);
+  }
+
+  void rebuildQuantumV2() {
+    ms::QuantumV2Config cfg{};
+    cfg.mode = ms::parseQuantumV2Mode(q2_mode);
+    if (cfg.mode == ms::QuantumV2Mode::KohnShamDftScf) {
+      cfg.atomic_z = std::clamp(static_cast<int>(std::round(q2_p1)), 2, 26);
+      cfg.compression_ratio = std::clamp(q2_p2, 0.80, 1.15);
+    } else if (cfg.mode == ms::QuantumV2Mode::ReaxFfReactiveMd) {
+      cfg.temperature_k = std::clamp(q2_p1, 300.0, 2600.0);
+    } else {
+      cfg.applied_shear_mpa = std::clamp(q2_p1, 20.0, 600.0);
+      cfg.grain_size_um = std::clamp(q2_p2, 1.0, 200.0);
+    }
+    q2_sim = std::make_unique<ms::QuantumDftReaxffDddSolver>(cfg);
+    q2_pe = ms::buildQuantumDftReaxDddPEScene(*q2_sim);
+    if (q2_pe.scene) ms::attachUniversalCadClipPatch(*q2_pe.scene);
+  }
+
   void rebuildAllScenes() {
     if (!clip_gizmo) clip_gizmo = ms::createClipPlaneGizmo();
     rebuildMasonry();
@@ -785,6 +966,14 @@ struct Pe3DViewportApp {
     rebuildEmDevices();
     rebuildSlmForming();
     rebuildQuantumCalphad();
+    // Reset lazy 3.0 solvers so they rebuild cleanly on demand or immediately if active
+    auto_sim.reset();
+    arch_topo_sim.reset();
+    cad_tet_sim.reset();
+    acoustics_sim.reset();
+    crt2_sim.reset();
+    plasma_sim.reset();
+    q2_sim.reset();
   }
 
   void rebuildMpmTaylor() {
@@ -1216,14 +1405,95 @@ struct Pe3DViewportApp {
         }
         break;
       case 31:  // Quantum Slater-Koster / CALPHAD Quench + Seamless Multiscale Zoom Rig
-      default:
         if (qcal_sim && qcal_pe.scene) {
           ms::syncQuantumCalphadMultiscalePEScene(qcal_pe, *qcal_sim, multiscale_zoom);
           sc = qcal_pe.scene.get();
           cam = qcal_pe.camera.get();
           tx = 0.0; ty = 0.0; tz = 0.0;
-          // Seamless camera zoom glide: Macro (0.92) -> CPFEM Grains (0.58) -> Quantum Lattice (0.42)
           dist = 0.92 - 0.50 * multiscale_zoom;
+        }
+        break;
+      case 32:  // Automotive Engineering Studio
+        if (!auto_sim) rebuildAutoStudio();
+        if (auto_sim && auto_pe.scene) {
+          if (!paused) {
+            (void)auto_sim->step(dt);
+            ms::syncAutomotiveStudioPEScene(auto_pe, *auto_sim);
+          }
+          sc = auto_pe.scene.get();
+          cam = auto_pe.camera.get();
+          tx = 0.0; ty = 0.04; tz = 0.0; dist = 0.62;
+        }
+        break;
+      case 33:  // Architecture 2.0 (3D SIMP Topology / Pile Liquefaction / Seismic Pancake)
+        if (!arch_topo_sim) rebuildArchTopo();
+        if (arch_topo_sim && arch_topo_pe.scene) {
+          if (!paused) {
+            if (arch_topo_sim->config().mode == ms::ArchTopoSeismicMode::SeismicPancakeCollapse &&
+                arch_topo_sim->lastSummary().sim_time_s > 9.5) {
+              arch_topo_sim->reset();
+            }
+            (void)arch_topo_sim->step(dt);
+            ms::syncArchTopoSeismicPEScene(arch_topo_pe, *arch_topo_sim);
+          }
+          sc = arch_topo_pe.scene.get();
+          cam = arch_topo_pe.camera.get();
+          tx = 0.0;
+          ty = (arch_topo_sim->config().mode == ms::ArchTopoSeismicMode::SeismicPancakeCollapse) ? 1.0 : 0.15;
+          tz = 0.0;
+          dist = (arch_topo_sim->config().mode == ms::ArchTopoSeismicMode::SeismicPancakeCollapse) ? 3.8 : 1.35;
+        }
+        break;
+      case 34:  // 3D Unstructured Tetrahedral Mesher & Custom CAD Test Bench
+        if (!cad_tet_sim) rebuildCadTet();
+        if (cad_tet_sim && cad_tet_pe.scene) {
+          ms::syncCadTetBenchPEScene(cad_tet_pe, *cad_tet_sim);
+          sc = cad_tet_pe.scene.get();
+          cam = cad_tet_pe.camera.get();
+          tx = 0.0; ty = 0.01; tz = 0.0; dist = 0.24;
+        }
+        break;
+      case 35:  // Modal Vibroacoustics & 3D Ultrasonic NDT Flaw Detector
+        if (!acoustics_sim) rebuildAcoustics();
+        if (acoustics_sim && acoustics_pe.scene) {
+          ms::syncAcousticsNdtPEScene(acoustics_pe, *acoustics_sim, anim_time);
+          sc = acoustics_pe.scene.get();
+          cam = acoustics_pe.camera.get();
+          tx = 0.0; ty = 0.02; tz = 0.0; dist = 0.56;
+        }
+        break;
+      case 36:  // Working CRT Television 2.0 + BLDC Motor + Meissner Superconductor
+        if (!crt2_sim) rebuildCrtV2();
+        if (crt2_sim && crt2_pe.scene) {
+          if (!paused) {
+            (void)crt2_sim->step(dt);
+            ms::syncCrtV2DevicesPEScene(crt2_pe, *crt2_sim);
+          }
+          sc = crt2_pe.scene.get();
+          cam = crt2_pe.camera.get();
+          tx = 0.0; ty = 0.0; tz = 0.0; dist = 0.72;
+        }
+        break;
+      case 37:  // Plasma Arc, Galvanic Corrosion & 3D Dielectric Breakdown Lichtenberg Tree
+        if (!plasma_sim) rebuildPlasmaChem();
+        if (plasma_sim && plasma_pe.scene) {
+          ms::syncPlasmaChemistryPEScene(plasma_pe, *plasma_sim);
+          sc = plasma_pe.scene.get();
+          cam = plasma_pe.camera.get();
+          tx = 0.0; ty = 0.04; tz = 0.0; dist = 0.58;
+        }
+        break;
+      case 38:  // Quantum 2.0 (Kohn-Sham DFT / ReaxFF Reactive MD / 3D Frank-Read Dislocations)
+      default:
+        if (!q2_sim) rebuildQuantumV2();
+        if (q2_sim && q2_pe.scene) {
+          if (!paused) {
+            (void)q2_sim->step(0.08);
+            ms::syncQuantumDftReaxDddPEScene(q2_pe, *q2_sim);
+          }
+          sc = q2_pe.scene.get();
+          cam = q2_pe.camera.get();
+          tx = 0.0; ty = 0.0; tz = 0.0; dist = 0.65;
         }
         break;
     }
@@ -1251,9 +1521,13 @@ struct Pe3DViewportApp {
       positionOrbitCamera(*cam, tx, ty, tz, dist);
       post_process.render(renderer, *sc, *cam, visual);
 
-      const char* pipe_tag = (visual.debug_mode != 0)
-          ? "Diagnostic"
-          : (visual.gi_ultra_enabled ? "PE0.2 GI+FXAA" : (visual.bloom_enabled ? "HDR Bloom" : "Direct"));
+      const char* pipe_tag = (visual.debug_mode == 4)
+          ? "X-Ray Optics"
+          : (visual.debug_mode == 5)
+              ? "Schlieren"
+              : (visual.debug_mode != 0)
+                  ? "Diagnostic"
+                  : (visual.gi_ultra_enabled ? "PE0.2 GI+FXAA" : (visual.bloom_enabled ? "HDR Bloom" : "Direct"));
       char sbuf[180];
       std::snprintf(
           sbuf, sizeof(sbuf),
@@ -1635,6 +1909,34 @@ struct Pe3DViewportApp {
         title = "CALPHAD Hardness / Bond"; unit = "HRC"; lo = 20.0; mid = 42.0; hi = 65.0;
         grad = "linear-gradient(90deg,#38bdf8,#818cf8,#ef4444)";
         break;
+      case 32:
+        title = "Automotive Thermal / Stress"; unit = "MPa"; lo = 0.0; mid = 420.0; hi = 950.0;
+        grad = "linear-gradient(90deg,#38bdf8,#f59e0b,#ef4444,#fffbeb)";
+        break;
+      case 33:
+        title = "SIMP Density / Drift"; unit = "rho"; lo = 0.0; mid = 0.5; hi = 1.0;
+        grad = "linear-gradient(90deg,#1e3a8a,#38bdf8,#22c55e,#ef4444)";
+        break;
+      case 34:
+        title = "Tet4 CAD von Mises"; unit = "MPa"; lo = 0.0; mid = 350.0; hi = 800.0;
+        grad = "linear-gradient(90deg,#2563eb,#22c55e,#f59e0b,#ef4444)";
+        break;
+      case 35:
+        title = "Ultrasonic NDT Echo / Modal"; unit = "dB"; lo = 0.0; mid = 18.0; hi = 36.0;
+        grad = "linear-gradient(90deg,#0ea5e9,#22c55e,#f59e0b,#ef4444)";
+        break;
+      case 36:
+        title = "P22 RGB / Flux / Cryo"; unit = "K/T"; lo = 77.0; mid = 295.0; hi = 420.0;
+        grad = "linear-gradient(90deg,#38bdf8,#4ade80,#facc15,#ef4444)";
+        break;
+      case 37:
+        title = "Plasma Saha / Breakdown"; unit = "kK"; lo = 0.3; mid = 8.0; hi = 18.0;
+        grad = "linear-gradient(90deg,#1d4ed8,#7c3aed,#38bdf8,#ffffff)";
+        break;
+      case 38:
+        title = "DFT Density / DDD Shear"; unit = "MPa"; lo = 0.0; mid = 180.0; hi = 450.0;
+        grad = "linear-gradient(90deg,#6366f1,#06b6d4,#f59e0b,#ef4444)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -1680,7 +1982,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  g_app.active_scene = std::clamp(scene_index, 0, 31);
+  g_app.active_scene = std::clamp(scene_index, 0, 38);
 }
 
 PE3D_EXPORT void pe3d_set_camera_mode(int mode) {
@@ -1715,7 +2017,7 @@ PE3D_EXPORT void pe3d_set_render_quality_v2(
   g_app.visual.theme = (studio_theme == 1)
       ? ms::PeStudioTheme::DaylightStudio
       : (studio_theme == 2 ? ms::PeStudioTheme::BlueprintCad : ms::PeStudioTheme::DarkroomLab);
-  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 3);
+  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 5);
   g_app.visual.exposure = std::clamp(exposure, 0.6, 2.0);
 }
 
@@ -1744,6 +2046,9 @@ PE3D_EXPORT const char* pe3d_export_vtk() {
     g_app.last_export_buf = ms::VtkExporter::exportTet10Contact3D(*g_app.tet10_sim);
   } else if (g_app.active_scene == 26 && g_app.bal2_sim) {
     g_app.last_export_buf = ms::VtkExporter::exportHeFrag3D(*g_app.bal2_sim);
+  } else if (g_app.active_scene == 34) {
+    if (!g_app.cad_tet_sim) g_app.rebuildCadTet();
+    if (g_app.cad_tet_sim) g_app.last_export_buf = g_app.cad_tet_sim->exportTetVtk();
   } else if (g_app.fem3d_sim) {
     g_app.last_export_buf = ms::VtkExporter::exportFem3D(*g_app.fem3d_sim);
   }
@@ -2119,7 +2424,7 @@ PE3D_EXPORT void pe3d_set_render_quality(
   g_app.visual.theme = (studio_theme == 1)
       ? ms::PeStudioTheme::DaylightStudio
       : (studio_theme == 2 ? ms::PeStudioTheme::BlueprintCad : ms::PeStudioTheme::DarkroomLab);
-  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 3);
+  g_app.visual.debug_mode = std::clamp(debug_mode, 0, 5);
   g_app.visual.exposure = std::clamp(exposure, 0.6, 2.0);
 }
 
@@ -2439,6 +2744,213 @@ PE3D_EXPORT const char* pe3d_export_vv_markdown() {
     g_app.last_vv_md = ms::formatVvReportMarkdown(suite);
   }
   return g_app.last_vv_md.c_str();
+}
+
+// --- Scene 32: Automotive Engineering Studio ---
+PE3D_EXPORT void pe3d_set_auto_studio_params(
+    const char* preset_id, double torque_or_boost, double rpm, double oil_health) {
+  if (preset_id && preset_id[0]) g_app.auto_preset = preset_id;
+  g_app.auto_torque = torque_or_boost;
+  g_app.auto_rpm = rpm;
+  g_app.auto_oil = oil_health;
+  if (g_app.ready) g_app.rebuildAutoStudio();
+}
+PE3D_EXPORT const char* pe3d_auto_studio_status_json() {
+  if (!g_app.auto_sim) g_app.rebuildAutoStudio();
+  if (!g_app.auto_sim) return "{}";
+  const auto& s = g_app.auto_sim->lastSummary();
+  char buf[384];
+  std::snprintf(buf, sizeof(buf),
+      "{\"vm\":%.1f,\"hertz\":%.1f,\"temp_k\":%.1f,\"sf\":%.2f,\"clear_um\":%.1f,\"bolt_m\":%.2f,\"hrs\":%.0f,\"loss_kw\":%.2f,\"fail\":%d,\"seize\":%d}",
+      s.peak_von_mises_mpa, s.hertz_contact_mpa, s.peak_temp_k, s.min_safety_factor,
+      s.piston_clearance_um, s.head_bolt_margin, s.fatigue_motohours, s.power_loss_kw,
+      s.failure_predicted ? 1 : 0, s.scuffing_or_seizure ? 1 : 0);
+  g_app.last_auto_status_json = buf;
+  return g_app.last_auto_status_json.c_str();
+}
+
+// --- Scene 33: Architecture 2.0 (3D SIMP Topology + STL / Pile Liquefaction / Seismic Pancake) ---
+PE3D_EXPORT void pe3d_set_arch_topo_params(
+    const char* mode_id, double vol_frac, double load_kn, double pga_g, int sub_preset) {
+  if (mode_id && mode_id[0]) g_app.arch_topo_mode = mode_id;
+  g_app.arch_topo_vf = vol_frac;
+  g_app.arch_topo_load_kn = load_kn;
+  g_app.arch_topo_pga = pga_g;
+  g_app.arch_topo_sub = sub_preset;
+  if (g_app.ready) g_app.rebuildArchTopo();
+}
+PE3D_EXPORT const char* pe3d_arch_topo_status_json() {
+  if (!g_app.arch_topo_sim) g_app.rebuildArchTopo();
+  if (!g_app.arch_topo_sim) return "{}";
+  const auto& s = g_app.arch_topo_sim->lastSummary();
+  char buf[384];
+  std::snprintf(buf, sizeof(buf),
+      "{\"solid\":%d,\"total\":%d,\"vf\":%.2f,\"gain\":%.2f,\"pile_kn\":%.0f,\"sett_mm\":%.1f,\"liq_fs\":%.2f,\"liq\":%d,\"drift\":%.2f,\"col\":%d,\"pancake\":%d}",
+      s.topo_solid_voxels, s.topo_total_voxels, s.achieved_vol_frac, s.stiffness_to_mass_gain,
+      s.pile_capacity_kn, s.pile_settlement_mm, s.liquefaction_fs, s.soil_liquefied ? 1 : 0,
+      s.max_drift_pct, s.collapsed_stories, s.pancake_collapse ? 1 : 0);
+  g_app.last_arch_topo_status_json = buf;
+  return g_app.last_arch_topo_status_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_arch_topo_export_stl() {
+  if (!g_app.arch_topo_sim) g_app.rebuildArchTopo();
+  g_app.last_export_buf = g_app.arch_topo_sim ? g_app.arch_topo_sim->exportTopologyStl() : "";
+  return g_app.last_export_buf.c_str();
+}
+
+// --- Scene 34: 3D Unstructured Tetrahedral Mesher & Custom CAD Test Bench ---
+PE3D_EXPORT void pe3d_set_cad_tet_params(
+    const char* mat_id, const char* preset_id, double load_n, double torque_nm, double delta_t_k) {
+  if (mat_id && mat_id[0]) g_app.cad_tet_mat_id = mat_id;
+  if (preset_id && preset_id[0]) g_app.cad_tet_preset = preset_id;
+  g_app.cad_tet_load_n = load_n;
+  g_app.cad_tet_torque_nm = torque_nm;
+  g_app.cad_tet_dt_k = delta_t_k;
+  if (g_app.ready) g_app.rebuildCadTet();
+}
+PE3D_EXPORT int pe3d_cad_tet_import_mesh(const char* mat_id, const char* raw_bytes, int byte_len) {
+  if (!raw_bytes || byte_len < 16) return 0;
+  if (mat_id && mat_id[0]) g_app.cad_tet_mat_id = mat_id;
+  if (!g_app.cad_tet_sim) g_app.rebuildCadTet();
+  if (!g_app.cad_tet_sim) return 0;
+  if (!g_app.cad_tet_sim->importStlOrObjAndMesh(std::string_view(raw_bytes, static_cast<std::size_t>(byte_len)))) {
+    return 0;
+  }
+  (void)g_app.cad_tet_sim->solve();
+  if (g_app.ready) {
+    g_app.cad_tet_pe = ms::buildCadTetBenchPEScene(*g_app.cad_tet_sim);
+    if (g_app.cad_tet_pe.scene) ms::attachUniversalCadClipPatch(*g_app.cad_tet_pe.scene);
+  }
+  return g_app.cad_tet_sim->lastSummary().tet_count;
+}
+PE3D_EXPORT const char* pe3d_cad_tet_status_json() {
+  if (!g_app.cad_tet_sim) g_app.rebuildCadTet();
+  if (!g_app.cad_tet_sim) return "{}";
+  const auto& s = g_app.cad_tet_sim->lastSummary();
+  char buf[384];
+  std::snprintf(buf, sizeof(buf),
+      "{\"verts\":%d,\"tets\":%d,\"vol_cm3\":%.1f,\"min_dih\":%.1f,\"vm\":%.1f,\"disp_mm\":%.3f,\"sf\":%.2f,\"valid\":%d,\"conv\":%d}",
+      s.vertex_count, s.tet_count, s.total_volume_cm3, s.min_dihedral_deg,
+      s.max_von_mises_mpa, s.max_disp_mm, s.min_safety_factor,
+      s.mesh_valid ? 1 : 0, s.converged ? 1 : 0);
+  g_app.last_cad_tet_status_json = buf;
+  return g_app.last_cad_tet_status_json.c_str();
+}
+
+// --- Inverse Material Parameter Identification (Nelder-Mead Simplex) ---
+PE3D_EXPORT const char* pe3d_run_inverse_fit_json(const char* task_id, double noise_pct) {
+  ms::InverseCalibrationConfig cfg{};
+  cfg.task = ms::parseInverseFitTask(task_id ? task_id : "johnson_cook");
+  cfg.measurement_noise_pct = std::clamp(noise_pct, 0.0, 15.0);
+  ms::InverseCalibrationSolver solver(cfg);
+  const auto s = solver.fit();
+  char buf[420];
+  std::snprintf(buf, sizeof(buf),
+      "{\"iters\":%d,\"p1\":%.3f,\"p2\":%.3f,\"p3\":%.4f,\"rmse\":%.3f,\"r2\":%.5f,\"ci95\":%.2f,\"conv\":%d,\"labels\":\"%s\"}",
+      s.iterations, s.param_1, s.param_2, s.param_3, s.rmse, s.r_squared,
+      s.ci95_pct, s.converged ? 1 : 0, s.param_labels.c_str());
+  g_app.last_inverse_json = buf;
+  return g_app.last_inverse_json.c_str();
+}
+
+// --- Scene 35: Modal Vibroacoustics & 3D Ultrasonic NDT ---
+PE3D_EXPORT void pe3d_set_acoustics_params(
+    const char* mat_id, const char* mode_id, double flaw_depth_mm, double flaw_size_mm) {
+  if (mat_id && mat_id[0]) g_app.acoustics_mat_id = mat_id;
+  if (mode_id && mode_id[0]) g_app.acoustics_mode = mode_id;
+  g_app.acoustics_flaw_depth = flaw_depth_mm;
+  g_app.acoustics_flaw_size = flaw_size_mm;
+  if (g_app.ready) g_app.rebuildAcoustics();
+}
+PE3D_EXPORT const char* pe3d_acoustics_status_json() {
+  if (!g_app.acoustics_sim) g_app.rebuildAcoustics();
+  if (!g_app.acoustics_sim) return "{}";
+  const auto& s = g_app.acoustics_sim->lastSummary();
+  char buf[360];
+  std::snprintf(buf, sizeof(buf),
+      "{\"cl\":%.0f,\"cs\":%.0f,\"f1\":%.1f,\"q\":%.0f,\"det_mm\":%.1f,\"bw_us\":%.2f,\"flaw_us\":%.2f,\"snr\":%.1f,\"found\":%d}",
+      s.longitudinal_c_m_s, s.shear_c_m_s, s.fundamental_hz, s.quality_factor_q,
+      s.detected_flaw_depth_mm, s.backwall_echo_us, s.flaw_echo_us, s.flaw_snr_db,
+      s.flaw_detected ? 1 : 0);
+  g_app.last_acoustics_status_json = buf;
+  return g_app.last_acoustics_status_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_acoustics_modal_json() {
+  if (!g_app.acoustics_sim) g_app.rebuildAcoustics();
+  g_app.last_acoustics_modal_json = g_app.acoustics_sim ? g_app.acoustics_sim->modalSpectrumJson() : "{}";
+  return g_app.last_acoustics_modal_json.c_str();
+}
+
+// --- Scene 36: Working CRT Television 2.0 + BLDC Motor + Meissner Superconductor ---
+PE3D_EXPORT void pe3d_set_crt_v2_params(const char* mode_id, double p1, double p2, int pattern) {
+  if (mode_id && mode_id[0]) g_app.crt2_mode = mode_id;
+  g_app.crt2_p1 = p1;
+  g_app.crt2_p2 = p2;
+  g_app.crt2_pattern = pattern;
+  if (g_app.ready) g_app.rebuildCrtV2();
+}
+PE3D_EXPORT void pe3d_crt_v2_degauss() {
+  if (!g_app.crt2_sim) g_app.rebuildCrtV2();
+  if (g_app.crt2_sim) g_app.crt2_sim->triggerDegauss();
+}
+PE3D_EXPORT const char* pe3d_crt_v2_status_json() {
+  if (!g_app.crt2_sim) g_app.rebuildCrtV2();
+  if (!g_app.crt2_sim) return "{}";
+  const auto& s = g_app.crt2_sim->lastSummary();
+  char buf[384];
+  std::snprintf(buf, sizeof(buf),
+      "{\"beta\":%.3f,\"mask_c\":%.1f,\"dome_um\":%.1f,\"misc_mm\":%.2f,\"rmag\":%.2f,\"deg\":%d,\"trq\":%.1f,\"kw\":%.2f,\"eff\":%.1f,\"wt_c\":%.1f,\"lev_mm\":%.2f,\"meiss\":%d}",
+      s.beam_beta, s.mask_temp_c, s.mask_doming_um, s.rgb_misconvergence_mm,
+      s.residual_magnetization, s.degaussing_active ? 1 : 0,
+      s.em_torque_nm, s.mech_power_kw, s.efficiency_pct, s.winding_temp_c,
+      s.levitation_gap_mm, s.meissner_active ? 1 : 0);
+  g_app.last_crt2_status_json = buf;
+  return g_app.last_crt2_status_json.c_str();
+}
+
+// --- Scene 37: Deep Chemistry, Galvanic Corrosion, TIG Plasma & Lichtenberg Tree ---
+PE3D_EXPORT void pe3d_set_plasma_chem_params(
+    const char* mode_id, int energetic_preset, double p1, double p2) {
+  if (mode_id && mode_id[0]) g_app.plasma_mode = mode_id;
+  g_app.plasma_preset = energetic_preset;
+  g_app.plasma_p1 = p1;
+  g_app.plasma_p2 = p2;
+  if (g_app.ready) g_app.rebuildPlasmaChem();
+}
+PE3D_EXPORT const char* pe3d_plasma_chem_status_json() {
+  if (!g_app.plasma_sim) g_app.rebuildPlasmaChem();
+  if (!g_app.plasma_sim) return "{}";
+  const auto& s = g_app.plasma_sim->lastSummary();
+  char buf[400];
+  std::snprintf(buf, sizeof(buf),
+      "{\"dcj\":%.0f,\"pcj\":%.2f,\"tf\":%.0f,\"q_mj\":%.2f,\"ecorr\":%.3f,\"icorr\":%.3f,\"loss_yr\":%.2f,\"plate_um\":%.1f,\"tp\":%.0f,\"saha\":%.1f,\"pen_mm\":%.2f,\"br\":%d,\"fd\":%.2f,\"brk\":%d}",
+      s.cj_velocity_m_s, s.cj_pressure_gpa, s.flame_temp_k, s.reaction_energy_mj_kg,
+      s.galvanic_potential_v, s.galvanic_current_ma_cm2, s.anode_loss_mm_yr, s.plating_thick_um,
+      s.plasma_core_temp_k, s.saha_ionization_pct, s.weld_penetration_mm,
+      s.lichtenberg_branches, s.fractal_dimension, s.breakdown_triggered ? 1 : 0);
+  g_app.last_plasma_status_json = buf;
+  return g_app.last_plasma_status_json.c_str();
+}
+
+// --- Scene 38: Quantum 2.0 (Kohn-Sham DFT / ReaxFF MD / 3D Frank-Read DDD) ---
+PE3D_EXPORT void pe3d_set_quantum_v2_params(const char* mode_id, double p1, double p2) {
+  if (mode_id && mode_id[0]) g_app.q2_mode = mode_id;
+  g_app.q2_p1 = p1;
+  g_app.q2_p2 = p2;
+  if (g_app.ready) g_app.rebuildQuantumV2();
+}
+PE3D_EXPORT const char* pe3d_quantum_v2_status_json() {
+  if (!g_app.q2_sim) g_app.rebuildQuantumV2();
+  if (!g_app.q2_sim) return "{}";
+  const auto& s = g_app.q2_sim->lastSummary();
+  char buf[384];
+  std::snprintf(buf, sizeof(buf),
+      "{\"scf\":%d,\"e_ha\":%.2f,\"gap\":%.2f,\"eos_gpa\":%.2f,\"intact\":%d,\"broken\":%d,\"formed\":%d,\"mbo\":%.2f,\"tau_c\":%.1f,\"bow_nm\":%.1f,\"loops\":%d,\"hp_mpa\":%.1f}",
+      s.scf_iterations, s.total_energy_ha, s.homo_lumo_gap_ev, s.eos_pressure_gpa,
+      s.intact_bonds, s.broken_bonds, s.formed_bonds, s.mean_bond_order,
+      s.frank_read_crit_mpa, s.max_bow_nm, s.loops_emitted, s.hall_petch_yield_mpa);
+  g_app.last_q2_status_json = buf;
+  return g_app.last_q2_status_json.c_str();
 }
 
 }  // extern "C"

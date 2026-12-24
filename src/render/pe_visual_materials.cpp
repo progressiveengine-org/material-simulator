@@ -880,6 +880,7 @@ void PePostProcessPipeline::initMaterials() {
   u_bloom_strength_ = fs::uniform(0.42);
   u_exposure_ = fs::uniform(1.12);
   u_vignette_ = fs::uniform(0.22);
+  u_optics_mode_ = fs::uniform(0.0);
 
   static const char* kBrightHFs = R"GLSL(
 in vec2 vUv;
@@ -937,9 +938,11 @@ void main() {
 in vec2 vUv;
 uniform sampler2D tScene;
 uniform sampler2D tBloomB;
+uniform vec2 uTexelSize;
 uniform float uBloomStrength;
 uniform float uExposure;
 uniform float uVignette;
+uniform float uOpticsMode;
 
 vec3 acesFilmic(vec3 x) {
   const float a = 2.51;
@@ -957,6 +960,38 @@ vec3 linearToSrgb(vec3 c) {
 }
 
 void main() {
+  if (uOpticsMode > 1.5) {
+    // Schlieren Optical Knife-Edge Interferometry (directional refractive gradient dI/dx + dI/dy)
+    vec2 dx = vec2(uTexelSize.x * 0.8, 0.0);
+    vec2 dy = vec2(0.0, uTexelSize.y * 0.8);
+    float lL = dot(texture(tScene, vUv - dx).rgb, vec3(0.299, 0.587, 0.114));
+    float lR = dot(texture(tScene, vUv + dx).rgb, vec3(0.299, 0.587, 0.114));
+    float lD = dot(texture(tScene, vUv - dy).rgb, vec3(0.299, 0.587, 0.114));
+    float lU = dot(texture(tScene, vUv + dy).rgb, vec3(0.299, 0.587, 0.114));
+    float gx = (lR - lL) * 4.5;
+    float gy = (lU - lD) * 4.5;
+    float sch = clamp(0.42 + gx * 0.85 + gy * 0.45, 0.0, 1.0);
+    float shock = clamp(length(vec2(gx, gy)) * 1.4, 0.0, 1.0);
+    vec3 col = mix(vec3(0.06, 0.10, 0.16), vec3(0.95, 0.90, 0.72), sch) + vec3(0.35, 0.75, 1.0) * shock * 0.45;
+    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    return;
+  }
+  if (uOpticsMode > 0.5) {
+    // X-Ray Radiograph Mode: edge-enhanced cyan absorption + hot orange/white internal crack highlights
+    vec2 dx = vec2(uTexelSize.x * 0.75, 0.0);
+    vec2 dy = vec2(0.0, uTexelSize.y * 0.75);
+    vec3 c0 = texture(tScene, vUv).rgb;
+    float edge = length(texture(tScene, vUv + dx).rgb - texture(tScene, vUv - dx).rgb)
+               + length(texture(tScene, vUv + dy).rgb - texture(tScene, vUv - dy).rgb);
+    float luma = dot(c0, vec3(0.2126, 0.7152, 0.0722));
+    float hot = max(0.0, c0.r - c0.b * 0.75);
+    vec3 xray = vec3(0.02, 0.07, 0.13)
+              + vec3(0.18, 0.72, 0.96) * clamp(edge * 2.2 + luma * 0.42, 0.0, 1.0)
+              + vec3(1.0, 0.42, 0.12) * clamp(hot * 2.4, 0.0, 1.0);
+    gl_FragColor = vec4(clamp(xray, 0.0, 1.0), 1.0);
+    return;
+  }
+
   vec3 hdr = texture(tScene, vUv).rgb + uBloomStrength * texture(tBloomB, vUv).rgb;
   hdr *= uExposure;
 
@@ -996,9 +1031,11 @@ void main() {
   composite_mat_ = fs::shaderMaterial("", kCompositeFs, {
       {"tScene", u_scene_tex_},
       {"tBloomB", u_bloom_b_tex_},
+      {"uTexelSize", u_texel_size_},
       {"uBloomStrength", u_bloom_strength_},
       {"uExposure", u_exposure_},
       {"uVignette", u_vignette_},
+      {"uOpticsMode", u_optics_mode_},
   }, mp);
 
   initialized_ = true;
@@ -1051,8 +1088,9 @@ void PePostProcessPipeline::render(
     default: renderer.debug.mode = fs::RenderDebugMode::Off; break;
   }
 
-  // Diagnostic shader modes bypass GI/bloom so wireframe/normals/depth stay razor-sharp
-  if (settings.debug_mode != 0) {
+  // Diagnostic shader modes (Wireframe=1, Normals=2, Depth=3) bypass GI/bloom directly;
+  // Optical modes (X-Ray=4, Schlieren=5) route through HDR scene_rt_ + optical composite pass!
+  if (settings.debug_mode >= 1 && settings.debug_mode <= 3) {
     renderer.lighting.tier = fs::LightingTier::Classic;
     renderer.toneMapping = false;
     renderer.setRenderTarget(nullptr);
@@ -1060,8 +1098,8 @@ void PePostProcessPipeline::render(
     return;
   }
 
-  // Path 1: Progressive Engine 0.2.0 Real-Time GI Pipeline (GTAO + SSGI + Contact Shadows + FXAA + HDR Bloom)
-  if (settings.gi_ultra_enabled) {
+  // Path 1: Progressive Engine 0.2.0 Real-Time GI Pipeline (when debug_mode == 0)
+  if (settings.debug_mode == 0 && settings.gi_ultra_enabled) {
     renderer.lighting.tier = fs::LightingTier::Ultra;
     renderer.lighting.giStrength = 0.85f;
     renderer.lighting.aoStrength = 0.78f;
@@ -1080,15 +1118,15 @@ void PePostProcessPipeline::render(
 
   renderer.lighting.tier = fs::LightingTier::Classic;
 
-  // Path 2: Direct ACES Filmic render without bloom
-  if (!settings.bloom_enabled) {
+  // Path 2: Direct ACES Filmic render without bloom (only when debug_mode == 0)
+  if (settings.debug_mode == 0 && !settings.bloom_enabled) {
     renderer.toneMapping = true;
     renderer.setRenderTarget(nullptr);
     renderer.render(scene, camera);
     return;
   }
 
-  // Path 3: 4-Pass HDR Separable Gaussian Bloom + ACES Filmic + Vignette
+  // Path 3: 4-Pass HDR Separable Gaussian Bloom + ACES Filmic + X-Ray / Schlieren Optics
   ensureSize(renderer.bufferWidth(), renderer.bufferHeight());
 
   renderer.toneMapping = false;
@@ -1099,6 +1137,7 @@ void PePostProcessPipeline::render(
   u_bloom_strength_->value = std::clamp(settings.bloom_strength, 0.0, 1.2);
   u_exposure_->value = std::clamp(settings.exposure, 0.5, 2.2);
   u_vignette_->value = (settings.theme == PeStudioTheme::DaylightStudio) ? 0.08 : 0.24;
+  u_optics_mode_->value = (settings.debug_mode == 4) ? 1.0 : (settings.debug_mode == 5 ? 2.0 : 0.0);
 
   renderer.renderFullscreen(bright_h_mat_, bloom_a_);
   renderer.renderFullscreen(blur_v_mat_, bloom_b_);

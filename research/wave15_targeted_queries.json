@@ -1,0 +1,122 @@
+{
+  "schema_version": "1.0.0",
+  "wave": "wave15_mega_studio_gpu_quantum",
+  "description": "Wave 15 targeted open-access literature harvest for Material Simulator 3.0: 3D SIMP topology optimization, Delaunay tet meshing, Nelder-Mead inverse calibration, LBM GPU aerodynamics, ultrasonic NDT acoustics, galvanic corrosion, plasma arc / Lichtenberg breakdown, Kohn-Sham DFT, ReaxFF reactive MD, and 3D Discrete Dislocation Dynamics.",
+  "domains": [
+    {
+      "id": "M16",
+      "key": "3d_simp_topology_optimization_tet_meshing_inverse_fem",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"topology optimization\" AND all:\"SIMP\" AND (all:\"3D\" OR all:\"compliance\" OR all:\"finite element\")",
+          "all:\"inverse identification\" AND (all:\"constitutive\" OR all:\"Johnson-Cook\" OR all:\"hyperelastic\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"topology optimization\" AND \"SIMP\" AND \"finite element\" AND \"3D\"",
+          "\"inverse\" AND \"Johnson-Cook\" AND \"parameter identification\""
+        ],
+        "osti": [
+          "3D topology optimization SIMP finite element compliance structural",
+          "inverse constitutive parameter identification Nelder-Mead Johnson-Cook"
+        ],
+        "ntrs": [
+          "topology optimization structural finite element 3D aerospace"
+        ]
+      }
+    },
+    {
+      "id": "M07",
+      "key": "seismic_liquefaction_pile_foundation_pancake_collapse",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"progressive collapse\" AND (all:\"seismic\" OR all:\"reinforced concrete\" OR all:\"building\")",
+          "all:\"soil liquefaction\" AND (all:\"pile\" OR all:\"seismic\" OR all:\"Seed\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"progressive collapse\" AND \"reinforced concrete\" AND \"seismic\"",
+          "\"soil liquefaction\" AND \"pile\" AND \"settlement\""
+        ],
+        "osti": [
+          "seismic progressive collapse reinforced concrete structure simulation",
+          "soil liquefaction pile foundation seismic cyclic stress"
+        ],
+        "ntrs": [
+          "seismic structural collapse dynamic finite element"
+        ]
+      }
+    },
+    {
+      "id": "M12",
+      "key": "lbm_gpu_aerodynamics_ultrasonic_ndt_modal_audio",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"lattice Boltzmann\" AND all:\"3D\" AND (all:\"GPU\" OR all:\"aerodynamics\" OR all:\"vortex\")",
+          "all:\"ultrasonic\" AND (all:\"nondestructive\" OR all:\"flaw\" OR all:\"pulse-echo\") AND all:\"steel\""
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"lattice Boltzmann\" AND \"GPU\" AND \"3D\" AND \"flow\"",
+          "\"ultrasonic\" AND \"pulse-echo\" AND \"crack\" AND \"weld\""
+        ],
+        "osti": [
+          "lattice Boltzmann GPU 3D aerodynamics drag lift vortex",
+          "ultrasonic pulse-echo nondestructive testing weld flaw"
+        ],
+        "ntrs": [
+          "ultrasonic nondestructive evaluation flaw detection aerospace"
+        ]
+      }
+    },
+    {
+      "id": "M14",
+      "key": "galvanic_corrosion_plasma_arc_lichtenberg_detonation_chemistry",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"galvanic corrosion\" AND (all:\"Butler-Volmer\" OR all:\"aluminum\" OR all:\"steel\")",
+          "all:\"dielectric breakdown\" AND (all:\"Lichtenberg\" OR all:\"fractal\" OR all:\"streamer\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"galvanic corrosion\" AND \"aluminum\" AND \"steel\" AND \"potential\"",
+          "\"Chapman-Jouguet\" AND \"detonation\" AND \"explosive\" AND \"pressure\""
+        ],
+        "osti": [
+          "galvanic corrosion Butler-Volmer aluminum steel electrochemistry",
+          "plasma arc welding TIG heat transfer detonation Chapman-Jouguet"
+        ],
+        "ntrs": [
+          "galvanic corrosion plasma arc dielectric breakdown"
+        ]
+      }
+    },
+    {
+      "id": "M15",
+      "key": "kohn_sham_dft_reaxff_reactive_md_3d_dislocation_dynamics",
+      "tier": 1,
+      "queries": {
+        "arxiv": [
+          "all:\"ReaxFF\" AND (all:\"reactive molecular dynamics\" OR all:\"bond order\" OR all:\"pyrolysis\")",
+          "all:\"discrete dislocation dynamics\" AND (all:\"Frank-Read\" OR all:\"Hall-Petch\" OR all:\"3D\")"
+        ],
+        "openalex": [],
+        "europepmc": [
+          "\"ReaxFF\" AND \"molecular dynamics\" AND \"bond\" AND \"oxidation\"",
+          "\"discrete dislocation dynamics\" AND \"Frank-Read\" AND \"yield\""
+        ],
+        "osti": [
+          "Kohn-Sham DFT LDA self-consistent electron density equation of state",
+          "ReaxFF reactive molecular dynamics discrete dislocation dynamics Frank-Read"
+        ],
+        "ntrs": [
+          "ReaxFF reactive molecular dynamics polymer pyrolysis dislocation dynamics"
+        ]
+      }
+    }
+  ]
+}

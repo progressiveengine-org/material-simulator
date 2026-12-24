@@ -29,7 +29,7 @@ struct PeVisualSettings {
   bool turntable_enabled = false;
   bool smooth_isosurface = false; // Toggle 3D Marching Isosurface surface mesh on fluid/MPM clouds
   PeStudioTheme theme = PeStudioTheme::DarkroomLab;
-  int debug_mode = 0;             // 0=Shaded PBR, 1=Wireframe, 2=Normals, 3=Depth
+  int debug_mode = 0;             // 0=Shaded PBR, 1=Wireframe, 2=Normals, 3=Depth, 4=X-Ray, 5=Schlieren
   double exposure = 1.12;
   double bloom_strength = 0.42;
   double bloom_threshold = 0.78;
@@ -181,6 +181,7 @@ class PePostProcessPipeline {
   fs::UniformPtr u_bloom_strength_;
   fs::UniformPtr u_exposure_;
   fs::UniformPtr u_vignette_;
+  fs::UniformPtr u_optics_mode_;
 };
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
