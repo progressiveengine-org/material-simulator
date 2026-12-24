@@ -1142,6 +1142,7 @@ struct Pe3DViewportApp {
     q3_sim.reset();
     pareto_ready = false;
     sbx_sim.reset();
+    br3_sim.reset();
   }
 
   void rebuildTank3() {
@@ -4100,12 +4101,27 @@ PE3D_EXPORT const char* pe3d_qb4_status_json() {
 PE3D_EXPORT void pe3d_set_bridge_params(
     const char* type_id, const char* mat_id, const char* scen_id,
     double span_m, double load_tons, double hazard) {
+  const std::string prev_type = g_app.br3_type;
+  const std::string prev_mat = g_app.br3_mat;
+  const double prev_span = g_app.br3_span;
   if (type_id && type_id[0]) g_app.br3_type = type_id;
   if (mat_id && mat_id[0]) g_app.br3_mat = mat_id;
   if (scen_id && scen_id[0]) g_app.br3_scen = scen_id;
   g_app.br3_span = std::clamp(span_m, 24.0, 120.0);
   g_app.br3_load = std::clamp(load_tons, 10.0, 320.0);
   g_app.br3_haz = std::clamp(hazard, 0.0, 1.8);
+  if (!g_app.ready) return;
+  const bool geom_changed =
+      (!g_app.br3_sim || prev_type != g_app.br3_type || prev_mat != g_app.br3_mat ||
+       std::abs(prev_span - g_app.br3_span) > 0.01);
+  if (geom_changed) {
+    g_app.rebuildBridge3D();
+  } else {
+    g_app.br3_sim->setLiveLoads(
+        ms::parseBridgeLoadScenario(g_app.br3_scen), g_app.br3_load, g_app.br3_haz);
+  }
+}
+PE3D_EXPORT void pe3d_bridge_rebuild() {
   if (g_app.ready) g_app.rebuildBridge3D();
 }
 PE3D_EXPORT int pe3d_bridge_cut_critical() {

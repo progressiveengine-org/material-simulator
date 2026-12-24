@@ -6231,6 +6231,9 @@
     forceTelemetryRefresh = true;
   });
   document.getElementById("btn-br-reset").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_bridge_rebuild", null, [], []);
+    }
     pushSlidersToPe3D("bridges_3d", true);
     showPe3DInspector("Bridge rebuilt intact");
     forceTelemetryRefresh = true;

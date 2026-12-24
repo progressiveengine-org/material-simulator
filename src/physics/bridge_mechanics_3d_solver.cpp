@@ -114,6 +114,20 @@ void BridgeMechanics3DSolver::configure(const BridgeMechanicsConfig& cfg) {
   reset();
 }
 
+void BridgeMechanics3DSolver::setLiveLoads(
+    BridgeLoadScenario scenario, double live_load_tons, double hazard_intensity) {
+  const double clamped_load = clampV(live_load_tons, 5.0, 400.0);
+  cfg_.scenario = scenario;
+  cfg_.live_load_tons = clamped_load;
+  cfg_.hazard_intensity = clampV(hazard_intensity, 0.0, 2.0);
+  // Update live mass of all active vehicles currently on the bridge without resetting bridge damage!
+  for (std::size_t i = 0; i < vehicles_.size(); ++i) {
+    if (!vehicles_[i].fallen) {
+      vehicles_[i].mass_tons = (i == 1) ? (clamped_load * 0.75) : clamped_load;
+    }
+  }
+}
+
 int BridgeMechanics3DSolver::addNode(double x, double y, double z, bool fixed, bool is_deck,
                                      bool is_pontoon, int col) {
   const int id = static_cast<int>(nodes_.size());

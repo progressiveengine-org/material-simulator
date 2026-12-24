@@ -141,6 +141,8 @@ class BridgeMechanics3DSolver {
   explicit BridgeMechanics3DSolver(const BridgeMechanicsConfig& cfg = {});
 
   void configure(const BridgeMechanicsConfig& cfg);
+  /// Update dynamic loads (vehicle mass, hazard intensity, scenario) live WITHOUT resetting existing damage!
+  void setLiveLoads(BridgeLoadScenario scenario, double live_load_tons, double hazard_intensity);
   void reset();
   [[nodiscard]] BridgeMechanicsSummary step(double dt_s);
 

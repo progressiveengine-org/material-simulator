@@ -124,6 +124,24 @@ int main() {
                 fallen_trucks, s.failure_mode.c_str());
   }
 
+  // 3c. REGRESSION: Changing live vehicle weight / hazard MUST NOT reset bridge damage!
+  {
+    ms::BridgeMechanicsConfig cfg{};
+    cfg.type = ms::BridgeArchType::WarrenTruss;
+    cfg.material = ms::BridgeMaterialKind::StructuralSteel;
+    cfg.scenario = ms::BridgeLoadScenario::MovingConvoy;
+    cfg.live_load_tons = 40.0;
+    ms::BridgeMechanics3DSolver sol(cfg);
+    (void)sol.severCriticalMember();
+    (void)sol.severCriticalMember();
+    const auto before = sol.step(0.02);
+    assert(before.broken_members >= 2);
+    sol.setLiveLoads(ms::BridgeLoadScenario::MovingConvoy, 240.0, 0.9);
+    const auto after = sol.step(0.02);
+    assert(after.broken_members >= before.broken_members);
+    assert(!sol.vehicles().empty() && std::abs(sol.vehicles()[0].mass_tons - 240.0) < 0.01);
+  }
+
   // 4. Verify 53/53 Experimental & Analytical V&V 3.0+ benchmarks (including VV-51..VV-53)
   {
     const auto vv = ms::runExperimentalVvSuite();
