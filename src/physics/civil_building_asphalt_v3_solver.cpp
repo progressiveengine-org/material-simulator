@@ -160,8 +160,9 @@ void CivilBuildingAsphaltV3Solver::evaluate() {
     // WLF viscoelastic asphalt stiffness drops dramatically above 35 C; freezes brittle below -10 C!
     const double e_asph_mpa = clampVal(6200.0 * std::exp(-0.068 * (temp_c - 15.0)), 220.0, 22000.0);
     const double eps_t = (axle_kn / 100.0) * (1600.0 / std::max(250.0, e_asph_mpa)) * 2.2e-4;
-    // Asphalt Institute fatigue law N_f = 0.0796 * eps_t^(-3.291) * E^(-0.854) -> Miner damage after 50k heavy passes
-    const double n_allow = std::max(800.0, 0.0796 * std::pow(std::max(1.0e-5, eps_t), -3.291) * std::pow(e_asph_mpa, -0.854) * 1.0e5);
+    // Asphalt Institute MS-1 fatigue law: N_f = 0.0796 * eps_t^(-3.291) * |E*_psi|^(-0.854)
+    const double e_asph_psi = e_asph_mpa * 145.0377;
+    const double n_allow = std::max(800.0, 0.0796 * std::pow(std::max(1.0e-5, eps_t), -3.291) * std::pow(e_asph_psi, -0.854));
     const double miner_d = clampVal(50000.0 / n_allow, 0.02, 2.5);
     const double alligator_pct = clampVal((miner_d - 0.35) * 65.0, 0.0, 98.0);
     const double rut_mm = clampVal(1.8 * std::pow(axle_kn / 80.0, 1.55) * std::exp(0.055 * (temp_c - 20.0)), 0.4, 48.0);
