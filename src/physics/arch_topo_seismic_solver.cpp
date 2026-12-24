@@ -274,13 +274,14 @@ void ArchTopoSeismicSolver::stepSeismicCollapse(double dt_s) {
         sl.vy = -0.12 * sl.vy;
         sl.vx *= 0.65;
       }
+      max_drift = std::max(max_drift, sl.drift_ratio * 100.0);
       ++collapsed;
     }
   }
 
   summary_.sim_time_s = time_s_;
   summary_.ground_accel_g = ag_g;
-  summary_.max_drift_pct = max_drift;
+  summary_.max_drift_pct = std::max(summary_.max_drift_pct, max_drift);
   summary_.collapsed_stories = collapsed;
   summary_.total_stories = static_cast<int>(slabs_.size());
   summary_.pancake_collapse = (collapsed > 0);
