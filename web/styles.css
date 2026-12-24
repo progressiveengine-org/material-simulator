@@ -151,16 +151,19 @@ button:hover, select:hover {
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
-  padding: 0.35rem 1rem 0.5rem;
+  gap: 0.3rem;
+  padding: 0.3rem 1rem 0.4rem;
+  max-height: 5.4rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
   border-bottom: 1px solid var(--border);
   background: #11161d;
 }
 
 .tab {
-  font-size: 0.76rem;
-  padding: 0.26rem 0.48rem;
-  min-height: 1.8rem;
+  font-size: 0.74rem;
+  padding: 0.22rem 0.46rem;
+  min-height: 1.7rem;
   flex: 1 1 8.5rem;
 }
 
