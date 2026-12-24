@@ -242,10 +242,10 @@ ShellRopeCompositeSummary ShellsRopesCompositesSolver::step(double dt_s) {
             n.plastic_crease = std::min(1.55, std::max(n.plastic_crease, fold * 1.4));
           }
 
-          // Paper pyrolysis / scorching when T > 495 K
+          // Paper cellulose pyrolysis / scorching above auto-ignition onset T > 495 K
           if (heat_k > 495.0 && cfg_.material_variant == 0) {
             const double r2 = n.x * n.x + n.z * n.z;
-            const double rate = 0.45 * std::exp(-r2 / 0.015) * ((heat_k - 495.0) / 300.0);
+            const double rate = 1.35 * std::exp(-r2 / 0.045) * ((heat_k - 495.0) / 260.0);
             n.char_fraction = std::min(1.0, n.char_fraction + rate * sdt);
           }
 

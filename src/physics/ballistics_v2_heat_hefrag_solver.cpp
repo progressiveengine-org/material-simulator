@@ -47,10 +47,10 @@ void BallisticsV2HeatHeFragSolver::evaluateAnalyticalModels() {
   const double cos_ob = std::max(0.25, std::cos(obliq));
 
   // 1. Birkhoff-Pugh-Eichelberger-Rostoker (PER) Shaped-Charge Hydrodynamic Jet Theory
-  // Detonation speed D (RDX/Octol ~ 8500 m/s), Gurney sqrt(2E) ~ 2750 m/s
-  constexpr double kDetVel = 8500.0;
-  constexpr double kGurney2E = 2750.0;
-  const double v_collapse = kGurney2E * 0.78;  // Liner wall collapse speed V0 (~2145 m/s)
+  // Detonation speed D (Octol/Comp-B ~ 8650 m/s), Gurney sqrt(2E) ~ 2850 m/s, thin Cu liner C/M ~ 3.2
+  constexpr double kDetVel = 8650.0;
+  constexpr double kGurney2E = 2850.0;
+  const double v_collapse = kGurney2E * 0.95;  // Thin copper liner wall collapse speed V0 (~2707 m/s)
   const double delta_rad = 2.0 * std::asin(std::clamp(v_collapse / (2.0 * kDetVel), 0.02, 0.45));
   const double beta = alpha + delta_rad;
   // Classic Birkhoff-PER jet tip & slug velocities:
