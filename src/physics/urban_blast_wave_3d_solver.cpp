@@ -527,16 +527,16 @@ UrbanBlastWaveSummary UrbanBlastWave3DSolver::step(double dt_s) {
       const double p_eff = std::max(0.0, p_kpa) * pan.reflected_mul + 0.55 * std::max(0.0, q_kpa);
       if (p_eff >= pan.fail_p_kpa) {
         pan.detached = true;
-        const double v_west = clampV(wx * 0.22 - 6.0, -34.0, -5.0);
+        const double v_west = clampV(wx * 0.28 - 7.5, -40.0, -7.0);
         const bool is_roof = (pan.group == 1 || pan.group == 2 || pan.group == 4 || pan.group == 5);
         pan.vx = v_west;
-        pan.vy = is_roof ? (5.5 + 3.8 * std::abs(hashDet(pan.id * 17 + 1)))
-                         : (1.8 + 2.8 * std::abs(hashDet(pan.id * 17 + 3)));
-        pan.vz = 4.5 * hashDet(pan.id * 29 + 5);
-        pan.wx = 3.8 * hashDet(pan.id * 31 + 7);
-        pan.wy = 4.2 * hashDet(pan.id * 37 + 11);
-        pan.wz = 3.5 * hashDet(pan.id * 41 + 13);
-        spawnParticle(pan.x, pan.y, pan.z, v_west * 0.6, 2.2, 0.0, 2.2, 2.8, 0.2, 2, 3, pan.id + 400);
+        pan.vy = is_roof ? (2.8 + 2.6 * std::abs(hashDet(pan.id * 17 + 1)))
+                         : (0.8 + 1.8 * std::abs(hashDet(pan.id * 17 + 3)));
+        pan.vz = 3.8 * hashDet(pan.id * 29 + 5);
+        pan.wx = 3.4 * hashDet(pan.id * 31 + 7);
+        pan.wy = 3.8 * hashDet(pan.id * 37 + 11);
+        pan.wz = 3.2 * hashDet(pan.id * 41 + 13);
+        spawnParticle(pan.x, pan.y, pan.z, v_west * 0.55, 1.8, 0.0, 2.8, 3.2, 0.2, 2, 5, pan.id + 400);
         if (pan.group == 3 || pan.group == 4) {
           // Timber house sheds bright wooden splinters & planks when ripped apart!
           spawnParticle(pan.x, pan.y, pan.z, v_west * 0.9, 3.2, 0.0, 0.72, 4.4, pan.scorch, 1, 5, pan.id + 900);
@@ -604,15 +604,16 @@ UrbanBlastWaveSummary UrbanBlastWave3DSolver::step(double dt_s) {
       if (p_eff >= blk.fail_p_kpa || support_lost) {
         blk.failed = true;
         if (blk.kind == 0 && blk.section >= 2) chimney_snapped_ = true;
-        const double lever = (blk.kind == 0) ? (0.45 + 0.22 * (blk.section - 1)) : 0.70;
-        blk.vx = clampV(wx * 0.085 * lever - 3.2, -18.0, -1.8);
-        blk.vy = (blk.kind == 0) ? (0.8 + 0.55 * blk.section) : 0.4;
-        blk.vz = 1.6 * hashDet(blk.id * 23 + 3);
-        blk.wx = 0.8 * hashDet(blk.id * 19 + 5);
-        blk.wy = 0.9 * hashDet(blk.id * 29 + 7);
-        blk.wz = (blk.kind == 0 ? 1.55 : 0.95) * (0.7 + 0.4 * std::abs(hashDet(blk.id * 31)));
+        // Authentic cohesive toppling chimney arc (upper rings swing Westward under gravity instead of popping upward!)
+        const double lever = (blk.kind == 0) ? (0.35 + 0.16 * std::max(0, blk.section - 2)) : 0.70;
+        blk.vx = clampV(wx * 0.065 * lever - 2.4 * lever, -14.0, -1.6);
+        blk.vy = (blk.kind == 0) ? (-0.35 - 0.12 * std::max(0, blk.section - 2)) : 0.2;
+        blk.vz = (blk.kind == 0 ? 0.45 : 1.5) * hashDet(blk.id * 23 + 3);
+        blk.wx = (blk.kind == 0 ? 0.18 : 0.8) * hashDet(blk.id * 19 + 5);
+        blk.wy = (blk.kind == 0 ? 0.25 : 0.9) * hashDet(blk.id * 29 + 7);
+        blk.wz = (blk.kind == 0 ? (0.85 + 0.12 * blk.section) : 0.95);
         // Massive brick/concrete pulverization dust cloud!
-        spawnParticle(blk.x, blk.y, blk.z, blk.vx * 0.7, 3.0, 0.0, 2.8, 3.8, 0.1, 2, 7, blk.id + 1200);
+        spawnParticle(blk.x, blk.y, blk.z, blk.vx * 0.65, 2.4, 0.0, 3.4, 4.4, 0.1, 2, 10, blk.id + 1200);
       }
     } else if (!blk.grounded) {
       blk.vy -= kGravity * dt;

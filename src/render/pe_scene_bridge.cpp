@@ -14717,20 +14717,50 @@ UrbanBlastWavePeScene buildUrbanBlastWave3DPEScene(const UrbanBlastWave3DSolver&
     out.silo_groups.push_back(std::move(sg));
   }
 
-  // 6. HV LATTICE POWER PYLON & 8 STREETLAMPS
+  // 6. OPEN 4-LEG STEEL LATTICE HV TRANSMISSION PYLON & 8 STREETLAMPS
+  fs::MaterialParams ins_p{};
+  ins_p.color = fs::Color(0xdce6f0u);
+  ins_p.shininess = 60.0;
+  auto ins_mat = fs::phong(ins_p);
   for (const auto& pl : sim.poles()) {
     auto pg = fs::make<fs::Group>();
     pg->position.set(pl.x, 0.0, pl.z);
     if (pl.kind == 0) {
-      auto mast = fs::make<fs::Mesh>(fs::cylinderGeometry(0.32, 1.65, pl.height_m, 4), steel_mat);
-      mast->position.set(0.0, pl.height_m * 0.5, 0.0);
-      mast->castShadow = true;
-      pg->add(mast);
+      // Genuine open 4-leg tapered steel lattice HV transmission tower + cross-arms + ceramic insulators!
+      const double h = pl.height_m;
+      const double leg_dx[4] = {-1.0, 1.0, -1.0, 1.0};
+      const double leg_dz[4] = {-1.0, -1.0, 1.0, 1.0};
+      for (int li = 0; li < 4; ++li) {
+        auto leg = fs::make<fs::Mesh>(fs::boxGeometry(0.18, h * 1.01, 0.18), steel_mat);
+        leg->position.set(leg_dx[li] * 0.95, h * 0.5, leg_dz[li] * 0.95);
+        leg->rotation.set(-leg_dz[li] * 0.075, 0.0, leg_dx[li] * 0.075);
+        leg->castShadow = true;
+        pg->add(leg);
+      }
+      for (int tier = 1; tier <= 5; ++tier) {
+        const double ty = h * (0.16 * tier);
+        const double w = 2.9 - 0.38 * tier;
+        auto h1 = fs::make<fs::Mesh>(fs::boxGeometry(w, 0.12, 0.12), steel_mat);
+        h1->position.set(0.0, ty,  w * 0.5); pg->add(h1);
+        auto h2 = fs::make<fs::Mesh>(fs::boxGeometry(w, 0.12, 0.12), steel_mat);
+        h2->position.set(0.0, ty, -w * 0.5); pg->add(h2);
+        auto h3 = fs::make<fs::Mesh>(fs::boxGeometry(0.12, 0.12, w), steel_mat);
+        h3->position.set( w * 0.5, ty, 0.0); pg->add(h3);
+        auto h4 = fs::make<fs::Mesh>(fs::boxGeometry(0.12, 0.12, w), steel_mat);
+        h4->position.set(-w * 0.5, ty, 0.0); pg->add(h4);
+      }
       for (int ca = 0; ca < 2; ++ca) {
-        auto arm = fs::make<fs::Mesh>(fs::boxGeometry(0.45, 0.45, 8.2 - ca * 1.8), steel_mat);
-        arm->position.set(0.0, pl.height_m * (0.70 + ca * 0.19), 0.0);
+        const double arm_len = 8.4 - ca * 1.8;
+        const double arm_y = h * (0.72 + ca * 0.18);
+        auto arm = fs::make<fs::Mesh>(fs::boxGeometry(0.32, 0.34, arm_len), steel_mat);
+        arm->position.set(0.0, arm_y, 0.0);
         arm->castShadow = true;
         pg->add(arm);
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+          auto ins = fs::make<fs::Mesh>(fs::cylinderGeometry(0.14, 0.14, 1.05, 6), ins_mat);
+          ins->position.set(0.0, arm_y - 0.65, sgn * (arm_len * 0.46));
+          pg->add(ins);
+        }
       }
     } else {
       auto shaft = fs::make<fs::Mesh>(fs::cylinderGeometry(0.06, 0.11, pl.height_m, 6), steel_mat);
@@ -14760,9 +14790,9 @@ UrbanBlastWavePeScene buildUrbanBlastWave3DPEScene(const UrbanBlastWave3DSolver&
   out.scene->add(out.east_mach_wall_mesh);
 
   out.east_horizon_glow_mesh = fs::make<fs::Mesh>(
-      fs::sphereGeometry(26.0, 28, 18),
+      fs::sphereGeometry(20.0, 28, 18),
       createVolumetricBlastFireballMaterial(out.horizon_glow_time, out.horizon_glow_heat, "urban_east_horizon_fireball"));
-  out.east_horizon_glow_mesh->position.set(112.0, 14.0, 0.0);
+  out.east_horizon_glow_mesh->position.set(82.0, 15.0, -14.0);
   out.east_horizon_glow_mesh->visible = false;
   out.scene->add(out.east_horizon_glow_mesh);
 
@@ -14831,7 +14861,7 @@ UrbanBlastWavePeScene buildUrbanBlastWave3DPEScene(const UrbanBlastWave3DSolver&
   auto d_geo = fs::make<fs::BufferGeometry>();
   d_geo->setAttribute("position", fs::attr(std::vector<float>{0.0f, -50.0f, 0.0f}, 3));
   d_geo->setAttribute("color", fs::attr(std::vector<float>{0.65f, 0.58f, 0.48f}, 3));
-  out.dust_cloud = fs::make<fs::Points>(d_geo, createVolumetricPlumeMaterial(34.0, false, "urban_blast_dust"));
+  out.dust_cloud = fs::make<fs::Points>(d_geo, createVolumetricPlumeMaterial(54.0, false, "urban_blast_dust"));
   out.dust_cloud->visible = false;
   out.scene->add(out.dust_cloud);
 
@@ -14871,8 +14901,8 @@ void syncUrbanBlastWave3DPEScene(UrbanBlastWavePeScene& pe_scene, const UrbanBla
     const bool glow_vis = (sum.blast_phase >= 1 && sum.blast_age_s < 5.5);
     pe_scene.east_horizon_glow_mesh->visible = glow_vis;
     if (glow_vis) {
-      const double sc = 0.85 + 0.55 * std::min(1.6, sum.blast_age_s * 0.45);
-      pe_scene.east_horizon_glow_mesh->position.set(112.0, 12.0 + 4.5 * std::min(2.5, sum.blast_age_s), 0.0);
+      const double sc = 0.85 + 0.50 * std::min(1.5, sum.blast_age_s * 0.42);
+      pe_scene.east_horizon_glow_mesh->position.set(82.0, 13.0 + 3.8 * std::min(2.5, sum.blast_age_s), -14.0);
       pe_scene.east_horizon_glow_mesh->scale.set(sc, sc * 1.08, sc * 1.15);
       if (pe_scene.horizon_glow_time) pe_scene.horizon_glow_time->value = sum.sim_time_s;
       if (pe_scene.horizon_glow_heat) {
