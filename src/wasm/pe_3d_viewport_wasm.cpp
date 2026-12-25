@@ -77,12 +77,14 @@
 #include "physics/quantum_dftb_calphad_solver.h"
 #include "physics/quantum_tdse_fdtd_battery_3d_solver.h"
 #include "physics/quantum_v3_radiation_solver.h"
+#include "physics/renault_ft_ballistics_5_solver.h"
 #include "physics/scene_builder_physics.h"
 #include "physics/shells_ropes_composites_solver.h"
 #include "physics/soft_fiber_rope_paper_3d_solver.h"
 #include "physics/soft_paper_textile_dem_solver.h"
 #include "physics/sparse_fem_modal_3d_solver.h"
 #include "physics/structural_codecheck_cad_3d_solver.h"
+#include "physics/structural_collapse_rebar_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/unified_destruction_sandbox_3d_solver.h"
@@ -688,10 +690,20 @@ struct Pe3DViewportApp {
   double glass9_energy = 1.0, glass9_temp = 20.0, glass9_thick = 5.0; bool glass9_tint = false;
   std::unique_ptr<ms::GlassFracture3DSolver> glass9_sim; ms::GlassFracturePeScene glass9_pe{}; std::string last_glass9_json = "{}";
 
-  // Scene 90: SOTA 9.0 500-Ton Industrial Hydraulic Press Multi-Material Lab (91 Total Live PE 3D Scenes!)
+  // Scene 90: SOTA 9.0 500-Ton Industrial Hydraulic Press Multi-Material Lab
   std::string press9_spec = "glass_esg";
   double press9_tonnage = 300.0, press9_speed = 16.0; bool press9_retract = true;
   std::unique_ptr<ms::HydraulicPressSota9Solver> press9_sim; ms::HydraulicPressSota9PeScene press9_pe{}; std::string last_press9_json = "{}";
+
+  // Scene 91: Museum-Scale Renault FT-17 (alexeyw/renault-ft-by-code No. 73523) 3D Armor & Ballistics 5.0
+  std::string ft10_proj = "37mm_aphe", ft10_armor = "ft17_riveted", ft10_zone = "hull_side";
+  double ft10_obliq = 15.0, ft10_range = 150.0; bool ft10_xray = true;
+  std::unique_ptr<ms::RenaultFtBallistics5Solver> ft10_sim; ms::RenaultFtBallistics5PeScene ft10_pe{}; std::string last_ft10_json = "{}";
+
+  // Scene 92: Brick-by-Brick 3D Structural Collapse & Reinforced Concrete Exposed Rebar 2.0 (93 Total Live PE 3D Scenes!)
+  std::string rebar10_preset = "rc_frame_4f";
+  double rebar10_load = 12.0, rebar10_ratio = 0.85, rebar10_grade = 7.5; bool rebar10_auto = true;
+  std::unique_ptr<ms::StructuralCollapseRebar3DSolver> rebar10_sim; ms::StructuralCollapseRebarPeScene rebar10_pe{}; std::string last_rebar10_json = "{}";
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -1278,6 +1290,8 @@ struct Pe3DViewportApp {
     stop9_sim.reset();
     glass9_sim.reset();
     press9_sim.reset();
+    ft10_sim.reset();
+    rebar10_sim.reset();
   }
 
   void rebuildTank3() {
@@ -1651,6 +1665,27 @@ struct Pe3DViewportApp {
     c.cycle_retract = press9_retract;
     press9_sim = std::make_unique<ms::HydraulicPressSota9Solver>(c);
     press9_pe = ms::buildHydraulicPressSota9PEScene(*press9_sim);
+  }
+  void rebuildFt10() {
+    ms::RenaultFtBallisticsConfig c{};
+    c.projectile = ms::parseFtProjectileKind(ft10_proj);
+    c.armor = ms::parseFtArmorPackage(ft10_armor);
+    c.zone = ms::parseFtTargetZone(ft10_zone);
+    c.obliquity_deg = std::clamp(ft10_obliq, 0.0, 78.0);
+    c.range_m = std::clamp(ft10_range, 50.0, 1500.0);
+    c.xray_cutaway = ft10_xray;
+    ft10_sim = std::make_unique<ms::RenaultFtBallistics5Solver>(c);
+    ft10_pe = ms::buildRenaultFtBallistics5PEScene(*ft10_sim);
+  }
+  void rebuildRebar10() {
+    ms::StructuralCollapseRebarConfig c{};
+    c.preset = ms::parseCollapseStructurePreset(rebar10_preset);
+    c.live_load_kpa = std::clamp(rebar10_load, 1.0, 60.0);
+    c.rebar_ratio_pct = std::clamp(rebar10_ratio, 0.0, 2.5);
+    c.mortar_grade_mpa = std::clamp(rebar10_grade, 1.5, 30.0);
+    c.auto_knockout_corner = rebar10_auto;
+    rebar10_sim = std::make_unique<ms::StructuralCollapseRebar3DSolver>(c);
+    rebar10_pe = ms::buildStructuralCollapseRebarPEScene(*rebar10_sim);
   }
 
   void rebuildMpmTaylor() {
@@ -2704,7 +2739,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 90:  // SOTA 9.0 500-Ton Industrial Hydraulic Press & Multi-Material Progressive Fracture Lab
-      default:
         if (!press9_sim) rebuildPress9();
         if (press9_sim && press9_pe.scene) {
           if (!paused) {
@@ -2714,6 +2748,31 @@ struct Pe3DViewportApp {
           }
           sc = press9_pe.scene.get(); cam = press9_pe.camera.get();
           tx = 0.0; ty = 0.22; tz = 0.0; dist = 0.94;
+        }
+        break;
+      case 91:  // Museum-Scale Renault FT-17 (alexeyw/renault-ft-by-code No. 73523) 3D Armor & Ballistics 5.0
+        if (!ft10_sim) rebuildFt10();
+        if (ft10_sim && ft10_pe.scene) {
+          if (!paused) {
+            if (ft10_sim->summary().sim_time_s > 4.6) ft10_sim->reset();
+            (void)ft10_sim->step(dt);
+            ms::syncRenaultFtBallistics5PEScene(ft10_pe, *ft10_sim);
+          }
+          sc = ft10_pe.scene.get(); cam = ft10_pe.camera.get();
+          tx = 0.0; ty = 1.05; tz = 0.0; dist = 4.55;
+        }
+        break;
+      case 92:  // Brick-by-Brick 3D Structural Collapse & Reinforced Concrete Exposed Rebar 2.0
+      default:
+        if (!rebar10_sim) rebuildRebar10();
+        if (rebar10_sim && rebar10_pe.scene) {
+          if (!paused) {
+            if (rebar10_sim->summary().sim_time_s > 7.5 && rebar10_auto) rebar10_sim->reset();
+            (void)rebar10_sim->step(dt);
+            ms::syncStructuralCollapseRebarPEScene(rebar10_pe, *rebar10_sim);
+          }
+          sc = rebar10_pe.scene.get(); cam = rebar10_pe.camera.get();
+          tx = 0.0; ty = 2.05; tz = 0.0; dist = 9.2;
         }
         break;
     }
@@ -2737,9 +2796,10 @@ struct Pe3DViewportApp {
       orbit.pitch += (orbit.target_pitch - orbit.pitch) * alpha;
       orbit.zoom += (orbit.target_zoom - orbit.zoom) * alpha;
 
-      // Outdoor urban crash-test Scene 88 & Bright Testing Lab Scene 90 preserve natural daylight lighting when user hasn't picked Blueprint CAD!
+      // Outdoor crash/proving-ground Scenes 88, 90, 91, 92 preserve natural daylight studio when user hasn't picked Blueprint CAD!
       const ms::PeStudioTheme eff_theme =
-          ((active_scene == 88 || active_scene == 90) && visual.theme == ms::PeStudioTheme::DarkroomLab)
+          ((active_scene == 88 || active_scene == 90 || active_scene == 91 || active_scene == 92) &&
+           visual.theme == ms::PeStudioTheme::DarkroomLab)
               ? ms::PeStudioTheme::DaylightStudio
               : visual.theme;
       ms::applyStudioThemeToScene(*sc, eff_theme, std::max(0.2, dist));
@@ -2792,6 +2852,27 @@ struct Pe3DViewportApp {
   int handleClick(double ndc_x, double ndc_y) {
     if (!ready) return 0;
     char buf[256];
+    if (active_scene == 92 && rebar10_sim && rebar10_pe.structure_group && rebar10_pe.camera) {
+      fs::Raycaster ray;
+      ray.setFromCamera(fs::Vector2(ndc_x, ndc_y), *rebar10_pe.camera);
+      const auto hits = ray.intersectObjects(rebar10_pe.structure_group->children, false);
+      if (!hits.empty()) {
+        for (std::size_t i = 0; i < rebar10_pe.block_meshes.size(); ++i) {
+          if (rebar10_pe.block_meshes[i].get() == hits.front().object) {
+            const auto& bk = rebar10_sim->blocks()[i];
+            std::snprintf(buf, sizeof(buf),
+                          "Block #%d (Floor %d) knocked out! | Stress: %.2f MPa | SF: %.2f | Rebars yielded: %d",
+                          bk.id, bk.floor_idx + 1, bk.axial_stress_mpa, bk.safety_factor,
+                          rebar10_sim->summary().yielded_rebars);
+            last_inspect_info = buf;
+            rebar10_sim->knockoutBlock(bk.id);
+            (void)rebar10_sim->step(0.016);
+            ms::syncStructuralCollapseRebarPEScene(rebar10_pe, *rebar10_sim);
+            return 1;
+          }
+        }
+      }
+    }
     if (active_scene == 89 && glass9_sim) {
       const double u = std::clamp(0.5 + ndc_x * 0.55, 0.10, 0.90);
       const double v = std::clamp(0.5 + ndc_y * 0.55, 0.10, 0.90);
@@ -3392,7 +3473,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  g_app.active_scene = std::clamp(scene_index, 0, 90);
+  g_app.active_scene = std::clamp(scene_index, 0, 92);
 }
 
 PE3D_EXPORT void pe3d_set_quad_view(int enabled) {
@@ -5407,6 +5488,45 @@ PE3D_EXPORT const char* pe3d_press9_status_json() {
   if (!g_app.press9_sim) g_app.rebuildPress9();
   g_app.last_press9_json = g_app.press9_sim ? g_app.press9_sim->statusJson() : "{}";
   return g_app.last_press9_json.c_str();
+}
+
+// --- Material Simulator 10.1 Wave A C-APIs: Renault FT-17 Ballistics 5.0 (Scene 91) & Brick/Rebar Collapse 2.0 (Scene 92) ---
+PE3D_EXPORT void pe3d_set_ft10_params(const char* proj, const char* armor, const char* zone,
+                                      double obliq_deg, double range_m, int xray_on) {
+  if (proj && proj[0]) g_app.ft10_proj = proj;
+  if (armor && armor[0]) g_app.ft10_armor = armor;
+  if (zone && zone[0]) g_app.ft10_zone = zone;
+  g_app.ft10_obliq = obliq_deg;
+  g_app.ft10_range = range_m;
+  g_app.ft10_xray = (xray_on != 0);
+  if (g_app.ready) g_app.rebuildFt10();
+}
+PE3D_EXPORT const char* pe3d_ft10_status_json() {
+  if (!g_app.ft10_sim) g_app.rebuildFt10();
+  g_app.last_ft10_json = g_app.ft10_sim ? g_app.ft10_sim->statusJson() : "{}";
+  return g_app.last_ft10_json.c_str();
+}
+PE3D_EXPORT void pe3d_set_rebar10_params(const char* preset, double live_kpa, double rebar_pct,
+                                         double mortar_mpa, int auto_knockout) {
+  if (preset && preset[0]) g_app.rebar10_preset = preset;
+  g_app.rebar10_load = live_kpa;
+  g_app.rebar10_ratio = rebar_pct;
+  g_app.rebar10_grade = mortar_mpa;
+  g_app.rebar10_auto = (auto_knockout != 0);
+  if (g_app.ready) g_app.rebuildRebar10();
+}
+PE3D_EXPORT int pe3d_rebar10_knockout(int block_id) {
+  if (!g_app.rebar10_sim) g_app.rebuildRebar10();
+  if (!g_app.rebar10_sim) return 0;
+  const bool ok = g_app.rebar10_sim->knockoutBlock(block_id);
+  (void)g_app.rebar10_sim->step(0.016);
+  if (g_app.rebar10_pe.scene) ms::syncStructuralCollapseRebarPEScene(g_app.rebar10_pe, *g_app.rebar10_sim);
+  return ok ? 1 : 0;
+}
+PE3D_EXPORT const char* pe3d_rebar10_status_json() {
+  if (!g_app.rebar10_sim) g_app.rebuildRebar10();
+  g_app.last_rebar10_json = g_app.rebar10_sim ? g_app.rebar10_sim->statusJson() : "{}";
+  return g_app.last_rebar10_json.c_str();
 }
 
 }  // extern "C"

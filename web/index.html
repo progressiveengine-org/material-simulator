@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Material Simulator 9.0 — Progressive Engine Multiphysics Lab</title>
+  <title>Material Simulator 10.1 — Progressive Engine Multiphysics Lab</title>
   <meta name="theme-color" content="#1f6feb" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="styles.css?v=28" />
@@ -33,13 +33,13 @@
 
   <div class="lab-nav-bar">
     <div id="cat-pills" class="pill-group" role="group" aria-label="Lab category filter">
-      <button type="button" class="pill active" data-cat-filter="all" data-i18n="cat.all">All 46 Labs</button>
+      <button type="button" class="pill active" data-cat-filter="all" data-i18n="cat.all">All 48 Labs</button>
       <button type="button" class="pill" data-cat-filter="structures" data-i18n="cat.structures">Structures &amp; Civil</button>
       <button type="button" class="pill" data-cat-filter="ballistics" data-i18n="cat.ballistics">Ballistics &amp; Fracture</button>
       <button type="button" class="pill" data-cat-filter="automotive" data-i18n="cat.automotive">Auto, CNC &amp; CAD</button>
       <button type="button" class="pill" data-cat-filter="quantum" data-i18n="cat.quantum">EM, Plasma &amp; Quantum</button>
     </div>
-    <input id="inp-lab-search" type="search" placeholder="Search 46 physics labs (500t Multi-Material Press, Windshield VSG / ESG Glass, DriveSim Bus Stop, 200 V&amp;V 8.0...)" aria-label="Search physics labs" />
+    <input id="inp-lab-search" type="search" placeholder="Search 48 physics labs (Renault FT-17 Ballistics 5.0, Brick/Rebar 3D Collapse, 500t Press, 215 V&amp;V 8.5...)" aria-label="Search physics labs" />
   </div>
   <div id="showcase-quickbar" class="showcase-quickbar" aria-label="One-click interactive demo presets">
     <button type="button" class="quick-pill" data-quick="bridge_pier" data-i18n="ui.quick_bridge_pier">Demolish Bridge Pier</button>
@@ -57,6 +57,8 @@
     <button type="button" class="quick-pill" data-quick="drivesim_stop_hit9" data-i18n="ui.quick_stop9">Smash DriveSim Bus/Tram Stop</button>
     <button type="button" class="quick-pill" data-quick="glass_shatter9" data-i18n="ui.quick_glass9">Shatter Windshield / ESG Glass</button>
     <button type="button" class="quick-pill" data-quick="press_sota9" data-i18n="ui.quick_press9">500t Press: 7-Material Fracture</button>
+    <button type="button" class="quick-pill" data-quick="renault_ft10" data-i18n="ui.quick_ft10">Renault FT-17 Armor &amp; Turret Pop</button>
+    <button type="button" class="quick-pill" data-quick="rebar_collapse10" data-i18n="ui.quick_rebar10">Knock Out Brick / RC Rebar Collapse</button>
   </div>
 
   <nav class="tabs" role="tablist">
@@ -106,6 +108,8 @@
     <button class="tab" data-tab="drivesim_stop_9" data-cat="structures" data-i18n="showcase.drivesim_stop_9">DriveSim Procedural Bus/Tram Stop Destruction (stopmodels.cpp)</button>
     <button class="tab" data-tab="glass_fracture_9" data-cat="ballistics" data-i18n="showcase.glass_fracture_9">Polygonal Glass Fracture Lab (Windshield VSG / ESG / Float / BR7)</button>
     <button class="tab" data-tab="hydraulic_press_9" data-cat="ballistics" data-i18n="showcase.hydraulic_press_9">500t Industrial Hydraulic Press 2.0 (7 Real Materials + Live F-d)</button>
+    <button class="tab" data-tab="renault_ft_10" data-cat="ballistics" data-i18n="showcase.renault_ft_10">Renault FT-17 Museum Armor &amp; Ballistics 5.0 (Crater / ERA / Cook-Off)</button>
+    <button class="tab" data-tab="rebar_collapse_10" data-cat="structures" data-i18n="showcase.rebar_collapse_10">Brick-by-Brick &amp; RC Exposed Rebar 3D Collapse 2.0 (Click to Knock Out)</button>
   </nav>
 
   <main class="workspace">
@@ -2149,6 +2153,81 @@ G01 X-110 Y20 Z-24</textarea>
         </label>
       </div>
 
+      <!-- Tab #47: Museum-Scale Renault FT-17 (alexeyw/renault-ft-by-code No. 73523) 3D Armor & Ballistics 5.0 -->
+      <div id="panel-m47" class="control-group hidden">
+        <label class="field">
+          <span data-i18n="ui.m47_proj">Anti-Armor Projectile &amp; Calibre</span>
+          <select id="inp-m47-proj">
+            <option value="37mm_aphe">37 mm Pak 36 / Puteaux APHE (760 m/s, ~48 mm RHA — Cook-Off!)</option>
+            <option value="792_smk">7.92x57 mm SmK AP Rifle (785 m/s, ~11 mm RHA — Arrested)</option>
+            <option value="132_tuf">13.2x92 mm Tankgewehr M1918 (785 m/s, ~22 mm RHA — Spall)</option>
+            <option value="75mm_apcbc">75 mm KwK 40 APCBC (750 m/s, ~135 mm RHA — Overmatch)</option>
+            <option value="105mm_heat">105 mm HEAT-FS Shaped Charge (8200 m/s Jet, ~400 mm RHA)</option>
+            <option value="120mm_dm53">120 mm DM53 Tungsten APFSDS (1750 m/s, ~680 mm RHA)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m47_armor">Armor Package on Renault FT-17 Hull</span>
+          <select id="inp-m47-armor">
+            <option value="ft17_riveted">1918 Historical Riveted Steel (16 mm Hull / 22 mm Cast Berliet Turret)</option>
+            <option value="composite_sic">Modern Composite SiC Voronoi Ceramic + Aramid Spall Liner</option>
+            <option value="era_nera">Kontakt-5 ERA Explosive Bricks + NERA Sandwich (Disrupts HEAT!)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="ui.m47_zone">Target Impact Zone</span>
+          <select id="inp-m47-zone">
+            <option value="hull_side">Vertical 16 mm Riveted Hull Side Wall (Ammo Rack Behind!)</option>
+            <option value="front_glacis">Sloped 42 deg Front Nose Glacis (High Ricochet Deflection)</option>
+            <option value="cast_turret">Curved 22 mm Cast Berliet/Girod Turret Wall</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m47_obliq">Horizontal Obliquity Angle (deg)</span>: <strong id="val-m47-obliq">15</strong></span>
+          <input id="inp-m47-obliq" type="range" min="0" max="75" step="3" value="15" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m47_range">Engagement Distance (m)</span>: <strong id="val-m47-range">150</strong></span>
+          <input id="inp-m47-range" type="range" min="50" max="1500" step="50" value="150" />
+        </label>
+        <label class="field-inline">
+          <input id="inp-m47-xray" type="checkbox" checked />
+          <span data-i18n="ui.m47_xray">X-Ray Translucent Hull (Show Engine, Fuel, 37mm Ammo Rack &amp; Spall)</span>
+        </label>
+      </div>
+
+      <!-- Tab #48: Brick-by-Brick 3D Structural Collapse & Reinforced Concrete Exposed Rebar 2.0 -->
+      <div id="panel-m48" class="control-group hidden">
+        <label class="field">
+          <span data-i18n="ui.m48_preset">Structure Archetype</span>
+          <select id="inp-m48-preset">
+            <option value="rc_frame_4f">4-Story C30/37 RC Frame (Exposed Bending B500B Steel Rebar!)</option>
+            <option value="brick_4f">4-Story Red-Clay Brick Masonry Apartment (Brick-by-Brick Collapse)</option>
+            <option value="balcony_slab">Cantilever Reinforced-Concrete Balcony Slab (Root Hinge Break-Off)</option>
+            <option value="timber_izba">Traditional Russian Notched-Log Timber Izba (Snow Overload)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m48_load">Floor / Balcony / Snow Live Load (kPa)</span>: <strong id="val-m48-load">12</strong></span>
+          <input id="inp-m48-load" type="range" min="1" max="60" step="1" value="12" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m48_rebar">B500B Steel Rebar Reinforcement Ratio (%)</span>: <strong id="val-m48-rebar">0.85</strong></span>
+          <input id="inp-m48-rebar" type="range" min="0.0" max="2.5" step="0.05" value="0.85" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m48_grade">Mortar / Concrete Strength Grade (MPa)</span>: <strong id="val-m48-grade">7.5</strong></span>
+          <input id="inp-m48-grade" type="range" min="1.5" max="30.0" step="0.5" value="7.5" />
+        </label>
+        <label class="field-inline">
+          <input id="inp-m48-auto" type="checkbox" checked />
+          <span data-i18n="ui.m48_auto">Auto-Trigger Corner Pier Knockout (t = 0.45 s)</span>
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m48-knockout" type="button" class="primary" data-i18n="ui.m48_knockout">+ Knock Out Next Column (or Click Any 3D Block!)</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -2233,7 +2312,7 @@ G01 X-110 Y20 Z-24</textarea>
 
     <div class="tool-card">
       <div class="tool-header">
-        <h2><span data-i18n="ui.vv_card_title">Built-In Experimental Verification &amp; Validation (V&amp;V 8.0) Suite</span> <span id="vv-summary-badge" class="engine-badge">200 Published Benchmarks</span></h2>
+        <h2><span data-i18n="ui.vv_card_title">Built-In Experimental Verification &amp; Validation (V&amp;V 8.5) Suite</span> <span id="vv-summary-badge" class="engine-badge">215 Published Benchmarks</span></h2>
       </div>
       <div class="table-scroll">
         <table class="data-table">
@@ -2255,6 +2334,6 @@ G01 X-110 Y20 Z-24</textarea>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=31"></script>
+  <script src="app.js?v=32"></script>
 </body>
 </html>

@@ -100,7 +100,9 @@
 #include "physics/quantum_dft_reaxff_ddd_solver.h"
 #include "physics/quantum_dftb_calphad_solver.h"
 #include "physics/quantum_v3_radiation_solver.h"
+#include "physics/renault_ft_ballistics_5_solver.h"
 #include "physics/road_pavement_v3_solver.h"
+#include "physics/structural_collapse_rebar_3d_solver.h"
 #include "physics/scene_builder_physics.h"
 #include "physics/shells_ropes_composites_solver.h"
 #include "physics/soft_paper_textile_dem_solver.h"
@@ -2013,5 +2015,39 @@ MS_WASM_EXPORT double ms_press9_eval(const char* specimen, double tonnage_t, dou
   return s.peak_force_kn + static_cast<double>(s.active_glass_shards + s.active_fragments);
 }
 MS_WASM_EXPORT const char* ms_press9_json() { return g_last_v5_buf.c_str(); }
+
+// --- SOTA 10.1 Wave A: Museum-Scale Renault FT-17 Ballistics 5.0 & Brick/Rebar Collapse 2.0 (+4 -> 154 WASM bridges!) ---
+MS_WASM_EXPORT double ms_ft10_eval(const char* proj, const char* armor, const char* zone,
+                                   double obliq_deg, double range_m, int xray_on) {
+  ms::RenaultFtBallisticsConfig c{};
+  c.projectile = proj ? ms::parseFtProjectileKind(proj) : ms::FtProjectileKind::Pak37mmAphe;
+  c.armor = armor ? ms::parseFtArmorPackage(armor) : ms::FtArmorPackage::HistoricalRivetedFt17;
+  c.zone = zone ? ms::parseFtTargetZone(zone) : ms::FtTargetZone::HullSide16mm;
+  c.obliquity_deg = obliq_deg;
+  c.range_m = range_m;
+  c.xray_cutaway = (xray_on != 0);
+  ms::RenaultFtBallistics5Solver sol(c);
+  ms::RenaultFtBallisticsSummary s{};
+  for (int k = 0; k < 120; ++k) s = sol.step(1.0 / 60.0);
+  g_last_v5_buf = sol.statusJson();
+  return s.rha_penetration_mm + s.residual_velocity_ms * 0.01;
+}
+MS_WASM_EXPORT const char* ms_ft10_json() { return g_last_v5_buf.c_str(); }
+
+MS_WASM_EXPORT double ms_rebar10_eval(const char* preset, double live_kpa, double rebar_pct,
+                                      double mortar_mpa, int auto_knockout) {
+  ms::StructuralCollapseRebarConfig c{};
+  c.preset = preset ? ms::parseCollapseStructurePreset(preset) : ms::CollapseStructurePreset::ReinforcedConcreteFrame4F;
+  c.live_load_kpa = live_kpa;
+  c.rebar_ratio_pct = rebar_pct;
+  c.mortar_grade_mpa = mortar_mpa;
+  c.auto_knockout_corner = (auto_knockout != 0);
+  ms::StructuralCollapseRebar3DSolver sol(c);
+  ms::StructuralCollapseRebarSummary s{};
+  for (int k = 0; k < 150; ++k) s = sol.step(1.0 / 60.0);
+  g_last_v5_buf = sol.statusJson();
+  return static_cast<double>(s.failed_blocks + s.yielded_rebars) + s.collapsed_fraction_01 * 100.0;
+}
+MS_WASM_EXPORT const char* ms_rebar10_json() { return g_last_v5_buf.c_str(); }
 
 }  // extern "C"

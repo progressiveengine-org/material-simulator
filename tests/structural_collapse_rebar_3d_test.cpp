@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "physics/structural_collapse_rebar_3d_solver.h"
+#include "physics/vv_benchmark_suite.h"
+
+#include <cassert>
+#include <cmath>
+#include <iostream>
+
+int main() {
+  using namespace ms;
+
+  // 1. All 4 structural collapse presets: chain-reaction collapse, exposed B500B rebar & ZERO floor clipping!
+  for (int pr = 0; pr < 4; ++pr) {
+    StructuralCollapseRebarConfig c{};
+    c.preset = static_cast<CollapseStructurePreset>(pr);
+    c.live_load_kpa = (pr == 2) ? 28.0 : ((pr == 3) ? 18.0 : 12.0);
+    c.rebar_ratio_pct = 0.85;
+    c.auto_knockout_corner = true;
+    StructuralCollapseRebar3DSolver sol(c);
+    for (int k = 0; k < 170; ++k) (void)sol.step(1.0 / 60.0);
+    const auto& s = sol.summary();
+    assert(s.total_blocks >= 40);
+    assert(s.progressive_collapse_active);
+    assert(s.failed_blocks > s.knocked_blocks + 4);
+    for (const auto& b : sol.blocks()) {
+      if (!b.knocked_out) {
+        assert(std::isfinite(b.y) && (b.y - 0.5 * b.sy) >= -1e-4);
+      }
+    }
+    if (pr <= 2) {
+      const auto rmesh = sol.buildExposedRebarMesh();
+      assert(!rmesh.positions.empty() && !rmesh.indices.empty());
+    }
+  }
+
+  // 2. Interactive manual click-to-knockout removes specific block & redistributes load paths
+  {
+    StructuralCollapseRebarConfig c{};
+    c.preset = CollapseStructurePreset::BrickMasonryApartment4F;
+    c.auto_knockout_corner = false;
+    StructuralCollapseRebar3DSolver sol(c);
+    assert(sol.knockoutBlock(0));
+    assert(sol.knockoutBlock(1));
+    assert(sol.knockoutBlock(2));
+    assert(sol.knockoutBlock(3));
+    for (int k = 0; k < 120; ++k) (void)sol.step(1.0 / 60.0);
+    assert(sol.summary().knocked_blocks == 4);
+    assert(sol.summary().failed_blocks > 8);
+  }
+
+  // 3. Full Experimental V&V 8.5 Suite Gate (>= 215/215 benchmarks, mean error < 0.55%)
+  {
+    const auto vv = ms::runExperimentalVvSuite();
+    std::cout << "[V&V 8.5] Passed " << vv.passed_benchmarks << " / " << vv.total_benchmarks
+              << " | Mean Err = " << vv.mean_rel_error_pct << "%\n";
+    assert(vv.total_benchmarks >= 215);
+    assert(vv.passed_benchmarks == vv.total_benchmarks);
+    assert(vv.all_passed);
+    assert(vv.mean_rel_error_pct < 0.55);
+  }
+
+  std::cout << "[PASS] Brick-by-Brick & RC Exposed Rebar 3D Collapse 2.0 + V&V 8.5 verified!\n";
+  return 0;
+}

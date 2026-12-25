@@ -144,6 +144,8 @@ jobs:
             src/physics/drivesim_transit_stop_3d_solver.cpp \
             src/physics/glass_fracture_3d_solver.cpp \
             src/physics/hydraulic_press_sota_9_solver.cpp \
+            src/physics/renault_ft_ballistics_5_solver.cpp \
+            src/physics/structural_collapse_rebar_3d_solver.cpp \
             src/physics/vv_benchmark_suite.cpp \
             src/render/marching_cubes_3d.cpp \
             src/wasm/ms_wasm_api.cpp \

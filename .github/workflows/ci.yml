@@ -179,7 +179,7 @@ jobs:
               assert not (keys - set(data)), f"Missing {code.upper()} keys: {keys - set(data)}"
               assert set(data.keys()) == set(locales["en"].keys()), f"Key parity mismatch in {code}"
           tabs = re.findall(r'data-tab="([^"]+)"', html)
-          assert len(tabs) == 46, f"Expected 46 tabs, got {len(tabs)}"
+          assert len(tabs) == 48, f"Expected 48 tabs, got {len(tabs)}"
           print(f"Web Lab 9.0 audit passed: {len(tabs)} tabs, {len(js_ids)} DOM refs, {len(keys)} keys x 5 locales, {mdb['total']} indexed materials")
           PY
 
@@ -293,6 +293,8 @@ jobs:
             src/physics/drivesim_transit_stop_3d_solver.cpp \
             src/physics/glass_fracture_3d_solver.cpp \
             src/physics/hydraulic_press_sota_9_solver.cpp \
+            src/physics/renault_ft_ballistics_5_solver.cpp \
+            src/physics/structural_collapse_rebar_3d_solver.cpp \
             src/physics/vv_benchmark_suite.cpp \
             src/render/marching_cubes_3d.cpp \
             src/wasm/ms_wasm_api.cpp \
@@ -588,9 +590,11 @@ jobs:
             const stop9 = mod.ccall("ms_stop9_eval", "number", ["string", "string", "string", "string", "number", "number", "number"], ["standard_38m", "oblique_35", "passat_1500", "bolts_4m12", 55.0, 3.8, 1]);
             const glass9 = mod.ccall("ms_glass9_eval", "number", ["string", "string", "number", "number", "number", "number"], ["laminated_windshield", "headform_40kmh", 1.0, 20.0, 5.0, 0]);
             const press9 = mod.ccall("ms_press9_eval", "number", ["string", "number", "number", "number"], ["glass_esg", 300.0, 20.0, 1]);
+            const ft10 = mod.ccall("ms_ft10_eval", "number", ["string", "string", "string", "number", "number", "number"], ["37mm_aphe", "ft17_riveted", "hull_side", 10.0, 150.0, 1]);
+            const reb10 = mod.ccall("ms_rebar10_eval", "number", ["string", "number", "number", "number", "number"], ["rc_frame_4f", 12.0, 0.85, 7.5, 1]);
             if (!(sfDisp8 > 0.01 && sfVtu8.includes("Mode1_Eigen") && dst8 >= 20 && ccSf8 > 0.5 && ccHtml8.includes("Dossier"))) throw new Error("Bad 8.0 SparseFEM/Destruction/CodeCheck bridges");
-            if (!(vehCr8 > 50 && mgSf8 > 0.3 && naSf8 > 0.5 && Math.abs(qNorm8 - 1.0) < 0.01 && fitR28 > 0.99 && fitDyna8.includes("*MAT_JOHNSON_COOK") && fitAbq8.includes("*PLASTIC") && hc8 >= 1 && tube9 > 40 && road9 > 25 && stop9 > 80 && glass9 > 50 && press9 > 1500 && vvJson.includes("VV-200"))) throw new Error("Bad 9.0 Tube/Roadside/Stop/Glass/Press/VV200 bridges");
-            console.log("WASM SIMD128 + pthreads smoke verification PASSED (150/150 C++26 physics bridges active, 200/200 V&V 8.0)");
+            if (!(vehCr8 > 50 && mgSf8 > 0.3 && naSf8 > 0.5 && Math.abs(qNorm8 - 1.0) < 0.01 && fitR28 > 0.99 && fitDyna8.includes("*MAT_JOHNSON_COOK") && fitAbq8.includes("*PLASTIC") && hc8 >= 1 && tube9 > 40 && road9 > 25 && stop9 > 80 && glass9 > 50 && press9 > 1500 && ft10 > 40 && reb10 > 20 && vvJson.includes("VV-215"))) throw new Error("Bad 10.1 Wave A FT17/Rebar/VV215 bridges");
+            console.log("WASM SIMD128 + pthreads smoke verification PASSED (154/154 C++26 physics bridges active, 215/215 V&V 8.5)");
           })();
           JS
 

@@ -93,6 +93,8 @@
     drivesim_stop_9: 88,
     glass_fracture_9: 89,
     hydraulic_press_9: 90,
+    renault_ft_10: 91,
+    rebar_collapse_10: 92,
   };
 
   let pe3dDebounceTimer = 0;
@@ -260,6 +262,12 @@
     }
     if (activeTab === "hydraulic_press_9") {
       sc = 90;
+    }
+    if (activeTab === "renault_ft_10") {
+      sc = 91;
+    }
+    if (activeTab === "rebar_collapse_10") {
+      sc = 92;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -986,10 +994,27 @@
         const rt = document.getElementById("inp-m46-retract").checked ? 1 : 0;
         pe3dMod.ccall("pe3d_set_press9_params", null, ["string", "number", "number", "number"], [sp, tn, vd, rt]);
       }
+      if (scope === "all" || scope === "renault_ft_10") {
+        const pr = document.getElementById("inp-m47-proj").value;
+        const ar = document.getElementById("inp-m47-armor").value;
+        const zn = document.getElementById("inp-m47-zone").value;
+        const ob = parseFloat(document.getElementById("inp-m47-obliq").value) || 15.0;
+        const rg = parseFloat(document.getElementById("inp-m47-range").value) || 150.0;
+        const xr = document.getElementById("inp-m47-xray").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_ft10_params", null, ["string", "string", "string", "number", "number", "number"], [pr, ar, zn, ob, rg, xr]);
+      }
+      if (scope === "all" || scope === "rebar_collapse_10") {
+        const ps = document.getElementById("inp-m48-preset").value;
+        const ld = parseFloat(document.getElementById("inp-m48-load").value) || 12.0;
+        const rb = parseFloat(document.getElementById("inp-m48-rebar").value) || 0.85;
+        const gr = parseFloat(document.getElementById("inp-m48-grade").value) || 7.5;
+        const ak = document.getElementById("inp-m48-auto").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_rebar10_params", null, ["string", "number", "number", "number", "number"], [ps, ld, rb, gr, ak]);
+      }
     };
 
     applyFast();
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavy();
@@ -4196,6 +4221,8 @@
       document.getElementById("panel-m44").classList.toggle("hidden", activeTab !== "drivesim_stop_9");
       document.getElementById("panel-m45").classList.toggle("hidden", activeTab !== "glass_fracture_9");
       document.getElementById("panel-m46").classList.toggle("hidden", activeTab !== "hydraulic_press_9");
+      document.getElementById("panel-m47").classList.toggle("hidden", activeTab !== "renault_ft_10");
+      document.getElementById("panel-m48").classList.toggle("hidden", activeTab !== "rebar_collapse_10");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -7218,6 +7245,20 @@
         document.getElementById("inp-m46-speed").value = "16";
         document.getElementById("val-m46-speed").textContent = "16";
         clickTab("hydraulic_press_9");
+      } else if (preset === "renault_ft10") {
+        document.getElementById("inp-m47-proj").value = "37mm_aphe";
+        document.getElementById("inp-m47-armor").value = "ft17_riveted";
+        document.getElementById("inp-m47-zone").value = "hull_side";
+        document.getElementById("inp-m47-obliq").value = "15";
+        document.getElementById("val-m47-obliq").textContent = "15";
+        document.getElementById("inp-m47-xray").checked = true;
+        clickTab("renault_ft_10");
+      } else if (preset === "rebar_collapse10") {
+        document.getElementById("inp-m48-preset").value = "rc_frame_4f";
+        document.getElementById("inp-m48-load").value = "14";
+        document.getElementById("val-m48-load").textContent = "14";
+        document.getElementById("inp-m48-auto").checked = true;
+        clickTab("rebar_collapse_10");
       }
     });
   });
@@ -7409,6 +7450,40 @@
       document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
       pushSlidersToPe3D("hydraulic_press_9", false); forceTelemetryRefresh = true;
     });
+  });
+
+  // Tab #47: Museum-Scale Renault FT-17 (alexeyw/renault-ft-by-code No. 73523) Ballistics 5.0 Controls
+  ["inp-m47-proj", "inp-m47-armor", "inp-m47-zone", "inp-m47-xray"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      syncPe3DScene(); pushSlidersToPe3D("renault_ft_10", true); forceTelemetryRefresh = true;
+    });
+  });
+  ["inp-m47-obliq", "inp-m47-range"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("renault_ft_10", false); forceTelemetryRefresh = true;
+    });
+  });
+
+  // Tab #48: Brick-by-Brick 3D Structural Collapse & Reinforced Concrete Exposed Rebar 2.0 Controls
+  ["inp-m48-preset", "inp-m48-auto"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      syncPe3DScene(); pushSlidersToPe3D("rebar_collapse_10", true); forceTelemetryRefresh = true;
+    });
+  });
+  ["inp-m48-load", "inp-m48-rebar", "inp-m48-grade"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("rebar_collapse_10", false); forceTelemetryRefresh = true;
+    });
+  });
+  let rebarKnockSeq = 0;
+  document.getElementById("btn-m48-knockout").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_rebar10_knockout", "number", ["number"], [rebarKnockSeq]);
+      rebarKnockSeq = (rebarKnockSeq + 1) % 32;
+    }
+    forceTelemetryRefresh = true;
   });
 
   function renderTab39SparseFemDestruct8() {
@@ -7948,6 +8023,102 @@
     updateTelemetry(items, s.fractured ? "danger" : (s.stalled ? "warn" : "safe"), `${s.failure_mode || "INTACT"} | ${s.phase || "READY"}`);
   }
 
+  function renderTab47RenaultFt10() {
+    const pr = document.getElementById("inp-m47-proj").value;
+    const ar = document.getElementById("inp-m47-armor").value;
+    const zn = document.getElementById("inp-m47-zone").value;
+    const ob = parseFloat(document.getElementById("inp-m47-obliq").value) || 15.0;
+    const rg = parseFloat(document.getElementById("inp-m47-range").value) || 150.0;
+    const xr = document.getElementById("inp-m47-xray").checked ? 1 : 0;
+    let s = {};
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_ft10_status_json", "string", [], []) || "{}");
+      } else if (wasmMod) {
+        wasmMod.ccall("ms_ft10_eval", "number", ["string", "string", "string", "number", "number", "number"], [pr, ar, zn, ob, rg, xr]);
+        s = JSON.parse(wasmMod.ccall("ms_ft10_json", "string", [], []) || "{}");
+      }
+    } catch (_e) {}
+
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText(`Renault FT-17 No. 73523 Ballistics 5.0 — ${s.outcome || "INCOMING"}`, 22, 32);
+
+    // 2D Armor Penetration vs Line-Of-Sight Comparison Bar + Spall Diagram
+    const maxMm = Math.max(80, Number(s.los_mm || 20), Number(s.pen_mm || 20)) * 1.15;
+    const bx = 56, bw = W - 112;
+    ctx.fillStyle = "#1e293b"; ctx.fillRect(bx, 74, bw, 30);
+    ctx.fillStyle = "#38bdf8"; ctx.fillRect(bx, 74, (Number(s.los_mm || 0) / maxMm) * bw, 30);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "13px system-ui, sans-serif";
+    ctx.fillText(`Effective LOS Armor: ${Number(s.los_mm || 0).toFixed(1)} mm RHAeq (Base ${Number(s.base_mm || 16).toFixed(0)} mm @ ${Number(s.obliquity_deg || 0).toFixed(0)} deg)`, bx, 66);
+
+    ctx.fillStyle = "#1e293b"; ctx.fillRect(bx, 144, bw, 30);
+    ctx.fillStyle = s.perforated ? "#ef4444" : (s.ricocheted ? "#f59e0b" : "#22c55e");
+    ctx.fillRect(bx, 144, (Number(s.pen_mm || 0) / maxMm) * bw, 30);
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillText(`Projectile RHA Penetration: ${Number(s.pen_mm || 0).toFixed(1)} mm (V_imp ${Number(s.impact_v_ms || 0).toFixed(0)} -> V_res ${Number(s.residual_v_ms || 0).toFixed(0)} m/s)`, bx, 136);
+
+    ctx.fillStyle = "#94a3b8"; ctx.font = "12px system-ui, sans-serif";
+    ctx.fillText("Switch to 3D Progressive Engine view for museum-scale Renault FT-17 (alexeyw/renault-ft-by-code), live 24x24 crater, ERA blast & turret pop-off!", bx, H - 24);
+
+    const items = [
+      ["RHA Pen / Effective LOS", `${Number(s.pen_mm || 0).toFixed(1)} mm vs ${Number(s.los_mm || 0).toFixed(1)} mm (${Number(s.obliquity_deg || 0).toFixed(0)} deg)`],
+      ["Velocity / KE", `${Number(s.impact_v_ms || 0).toFixed(0)} -> ${Number(s.residual_v_ms || 0).toFixed(0)} m/s | ${Number(s.ke_kj || 0).toFixed(1)} kJ`],
+      ["Crater / Temp / Rivets", `d=${Number(s.crater_depth_mm || 0).toFixed(1)} mm, D=${Number(s.crater_diam_mm || 0).toFixed(0)} mm | ${Number(s.peak_temp_c || 20).toFixed(0)} C | ${s.rivets_popped || 0} rivets`],
+      ["Spall / Ceramic / Cook-Off", `${s.spall_count || 0} spall | ${s.ceramic_shattered || 0} SiC tiles | ${s.ammo_cookoff ? "AMMO COOK-OFF + TURRET POP!" : (s.era_detonated ? "ERA DETONATED" : "NO COOK-OFF")}`],
+    ];
+    updateTelemetry(items, s.perforated ? "danger" : (s.ricocheted ? "warn" : "safe"), `${s.outcome || "INCOMING"}`);
+  }
+
+  function renderTab48RebarCollapse10() {
+    const ps = document.getElementById("inp-m48-preset").value;
+    const ld = parseFloat(document.getElementById("inp-m48-load").value) || 12.0;
+    const rb = parseFloat(document.getElementById("inp-m48-rebar").value) || 0.85;
+    const gr = parseFloat(document.getElementById("inp-m48-grade").value) || 7.5;
+    const ak = document.getElementById("inp-m48-auto").checked ? 1 : 0;
+    let s = {};
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_rebar10_status_json", "string", [], []) || "{}");
+      } else if (wasmMod) {
+        wasmMod.ccall("ms_rebar10_eval", "number", ["string", "number", "number", "number", "number"], [ps, ld, rb, gr, ak]);
+        s = JSON.parse(wasmMod.ccall("ms_rebar10_json", "string", [], []) || "{}");
+      }
+    } catch (_e) {}
+
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText(`Brick-by-Brick & RC Exposed Rebar Collapse 2.0 — ${s.regime || "STABLE"}`, 22, 32);
+
+    const bx = 56, bw = W - 112;
+    const colFrac = Math.min(1, Number(s.collapsed_pct || 0) / 100);
+    ctx.fillStyle = "#1e293b"; ctx.fillRect(bx, 78, bw, 32);
+    ctx.fillStyle = colFrac > 0.35 ? "#ef4444" : (colFrac > 0.05 ? "#f59e0b" : "#22c55e");
+    ctx.fillRect(bx, 78, colFrac * bw, 32);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "13px system-ui, sans-serif";
+    ctx.fillText(`Progressive Collapse Fraction: ${Number(s.collapsed_pct || 0).toFixed(1)}% (${s.failed_blocks || 0} / ${s.total_blocks || 0} blocks failed, ${s.knocked_blocks || 0} knocked out)`, bx, 70);
+
+    const rebTotal = Math.max(1, Number(s.total_rebars || 0));
+    const rebFrac = Math.min(1, (Number(s.yielded_rebars || 0) + Number(s.snapped_rebars || 0)) / rebTotal);
+    ctx.fillStyle = "#1e293b"; ctx.fillRect(bx, 148, bw, 32);
+    ctx.fillStyle = "#fb923c"; ctx.fillRect(bx, 148, rebFrac * bw, 32);
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillText(`B500B Steel Rebar Cage: ${s.yielded_rebars || 0} yielded, ${s.snapped_rebars || 0} snapped / ${s.total_rebars || 0} total rods`, bx, 140);
+
+    ctx.fillStyle = "#94a3b8"; ctx.font = "12px system-ui, sans-serif";
+    ctx.fillText("Click ANY brick, column, or slab directly in the 3D Progressive Engine viewport to knock it out and watch chain-reaction collapse!", bx, H - 24);
+
+    const items = [
+      ["Blocks Intact / Failed", `${s.intact_blocks || 0} intact | ${s.failed_blocks || 0} failed / ${s.total_blocks || 0} (${Number(s.collapsed_pct || 0).toFixed(1)}%)`],
+      ["Min Safety Factor / Stress", `SF_min = ${Number(s.min_sf || 0).toFixed(2)} | Peak ${Number(s.max_stress_mpa || 0).toFixed(2)} MPa`],
+      ["Exposed B500B Rebar Rods", `${s.yielded_rebars || 0} yielded | ${s.snapped_rebars || 0} snapped / ${s.total_rebars || 0}`],
+      ["Weight / Deflection / Dust", `${Number(s.total_weight_kn || 0).toFixed(0)} kN | ${Number(s.max_defl_mm || 0).toFixed(0)} mm | ${s.active_dust || 0} dust plumes`],
+    ];
+    updateTelemetry(items, colFrac > 0.15 ? "danger" : (colFrac > 0.01 ? "warn" : "safe"), `${s.regime || "STABLE"}`);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -8027,6 +8198,8 @@
     else if (activeTab === "drivesim_stop_9") renderTab44DriveSimStop9();
     else if (activeTab === "glass_fracture_9") renderTab45GlassFracture9();
     else if (activeTab === "hydraulic_press_9") renderTab46HydraulicPress9();
+    else if (activeTab === "renault_ft_10") renderTab47RenaultFt10();
+    else if (activeTab === "rebar_collapse_10") renderTab48RebarCollapse10();
     else renderMillingEmMultiscale();
   }
 

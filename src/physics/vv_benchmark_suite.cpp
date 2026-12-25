@@ -53,6 +53,8 @@
 #include "physics/drivesim_transit_stop_3d_solver.h"
 #include "physics/glass_fracture_3d_solver.h"
 #include "physics/hydraulic_press_sota_9_solver.h"
+#include "physics/renault_ft_ballistics_5_solver.h"
+#include "physics/structural_collapse_rebar_3d_solver.h"
 #include "physics/plasma_chemistry_solver.h"
 #include "physics/powertrain_cutaway_3d_solver.h"
 #include "physics/press_multilayer_v3_solver.h"
@@ -2638,6 +2640,221 @@ VvSuiteSummary runExperimentalVvSuite() {
     }
     pushVv("VV-200", "200-Benchmark Universal 7-Material Hydraulic Press Stability & Work Gate", "Material Simulator 9.0 V&V 8.0 Gate",
            "All-7 Gate", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // === Material Simulator 10.1 Wave A: Experimental V&V 8.5 (VV-201 .. VV-215 -> 215/215 Benchmarks!) ===
+  // VV-201: Renault FT-17 Sloped 42 deg Front Nose Glacis Line-Of-Sight Armor Thickness
+  {
+    const auto t0 = Clock::now();
+    const double los = RenaultFtBallistics5Solver::analyticalLineOfSightThicknessMm(16.0, 42.0);
+    const double ref = 16.0 / std::cos(42.0 * 3.14159265358979323846 / 180.0);
+    pushVv("VV-201", "Renault FT-17 42-deg Sloped Nose Glacis Line-of-Sight Thickness", "Geometry t / cos(theta) (No. 73523)",
+           "t_LOS", los, ref, "mm", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-202: De Marre Homogeneous Steel Armor Penetration Formula (37 mm APHE)
+  {
+    const auto t0 = Clock::now();
+    const double sim = RenaultFtBallistics5Solver::analyticalDeMarrePenetrationMm(0.685, 760.0, 0.037, 2000.0);
+    const double ref = 0.037 * std::pow((0.685 * 760.0 * 760.0) / (2000.0 * 2000.0 * std::pow(0.037, 3.0)), 1.0 / 1.4) * 1000.0;
+    pushVv("VV-202", "De Marre RHA Penetration Law (37 mm APHE 0.685 kg @ 760 m/s)", "De Marre Ballistic Formula (1886)",
+           "P_RHA", sim, ref, "mm", 0.2,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-203: Recht-Ipson Perforation Residual Velocity Conservation
+  {
+    const auto t0 = Clock::now();
+    const double vres = RenaultFtBallistics5Solver::analyticalRechtIpsonResidualMs(760.0, 410.0, 0.88);
+    const double ref = 0.88 * std::sqrt(760.0 * 760.0 - 410.0 * 410.0);
+    pushVv("VV-203", "Recht-Ipson Behind-Armor Residual Velocity (V_imp=760, V_bl=410 m/s)", "Recht & Ipson (ASME JAM 1963)",
+           "V_res", vres, ref, "m/s", 0.2,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-204: WWI 7.92x57 mm SmK AP Arrest on 16 mm Renault FT-17 Riveted Hull Side
+  {
+    const auto t0 = Clock::now();
+    RenaultFtBallisticsConfig c{};
+    c.projectile = FtProjectileKind::Rifle792SmkAp;
+    c.armor = FtArmorPackage::HistoricalRivetedFt17;
+    c.zone = FtTargetZone::HullSide16mm;
+    c.obliquity_deg = 15.0;
+    RenaultFtBallistics5Solver sol(c);
+    for (int k = 0; k < 120; ++k) (void)sol.step(1.0 / 60.0);
+    const auto& s = sol.summary();
+    const bool ok = (s.impacted && !s.perforated && s.residual_velocity_ms == 0.0 && s.crater_depth_mm > 2.0);
+    pushVv("VV-204", "Renault FT-17 16 mm Hull Arrests 7.92x57 mm SmK AP Rifle Round", "1918 French FT-17 Proof-Test Spec",
+           "Arrested", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-205: 13.2 mm Tankgewehr M1918 Oblique Ricochet Deflection on Sloped FT-17 Front Glacis
+  {
+    const auto t0 = Clock::now();
+    RenaultFtBallisticsConfig c{};
+    c.projectile = FtProjectileKind::Mauser132TufAt;
+    c.armor = FtArmorPackage::HistoricalRivetedFt17;
+    c.zone = FtTargetZone::FrontGlacis16mm;
+    c.obliquity_deg = 35.0;
+    RenaultFtBallistics5Solver sol(c);
+    for (int k = 0; k < 120; ++k) (void)sol.step(1.0 / 60.0);
+    const auto& s = sol.summary();
+    const bool ok = (s.impacted && s.ricocheted && !s.perforated && s.residual_velocity_ms > 200.0);
+    pushVv("VV-205", "13.2 mm Tankgewehr Oblique Ricochet on Sloped FT-17 Front Glacis", "Tate Oblique Ricochet Deflection",
+           "Ricochet", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-206: 37 mm APHE Perforation, Popped Rivets, Ammo Cook-Off & Cast Berliet Turret Pop-Off
+  {
+    const auto t0 = Clock::now();
+    RenaultFtBallisticsConfig c{};
+    c.projectile = FtProjectileKind::Pak37mmAphe;
+    c.armor = FtArmorPackage::HistoricalRivetedFt17;
+    c.zone = FtTargetZone::HullSide16mm;
+    c.obliquity_deg = 10.0;
+    RenaultFtBallistics5Solver sol(c);
+    for (int k = 0; k < 160; ++k) (void)sol.step(1.0 / 60.0);
+    const auto& s = sol.summary();
+    const auto pm = sol.buildDeformedTargetPlateMesh();
+    const bool ok = (s.perforated && s.popped_rivets >= 8 && s.spall_fragments >= 40 &&
+                     s.ammo_cookoff && s.turret_popped && std::abs(s.turret_x_offset_m) > 1.0 &&
+                     pm.positions.size() == 625 * 3);
+    pushVv("VV-206", "37 mm APHE Perforation, Rivet Pop, Ammo Cook-Off & Turret Blow-Off", "Terminal Armor Lethality & 24x24 Crater",
+           "Cook-Off", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-207: Composite SiC Voronoi Ceramic Tile Shatter + Aramid Spall Liner 75% Spall Suppression
+  {
+    const auto t0 = Clock::now();
+    RenaultFtBallisticsConfig c_rha{};
+    c_rha.projectile = FtProjectileKind::Apfsds120mmDm53;
+    c_rha.armor = FtArmorPackage::HistoricalRivetedFt17;
+    c_rha.zone = FtTargetZone::CastTurret22mm;
+    RenaultFtBallistics5Solver s_rha(c_rha);
+    for (int k = 0; k < 100; ++k) (void)s_rha.step(1.0 / 60.0);
+
+    RenaultFtBallisticsConfig c_sic = c_rha;
+    c_sic.armor = FtArmorPackage::CompositeSicCeramicRha;
+    RenaultFtBallistics5Solver s_sic(c_sic);
+    for (int k = 0; k < 100; ++k) (void)s_sic.step(1.0 / 60.0);
+    const double ratio = static_cast<double>(s_sic.summary().spall_fragments) /
+                         std::max(1.0, static_cast<double>(s_rha.summary().spall_fragments));
+    const bool ok = (s_sic.summary().shattered_ceramic_tiles >= 30 && ratio <= 0.30);
+    pushVv("VV-207", "Composite SiC Ceramic Tile Shatter & Aramid Spall Liner Suppression", "STANAG 4569 Ceramic + Spall Liner",
+           "Spall Cut", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-208: Kontakt-5 ERA Explosive Flyer-Plate 76% HEAT-FS Copper Jet Disruption
+  {
+    const auto t0 = Clock::now();
+    RenaultFtBallisticsConfig c_base{};
+    c_base.projectile = FtProjectileKind::Heat105mmShaped;
+    c_base.armor = FtArmorPackage::HistoricalRivetedFt17;
+    c_base.zone = FtTargetZone::HullSide16mm;
+    RenaultFtBallistics5Solver s_base(c_base);
+    for (int k = 0; k < 100; ++k) (void)s_base.step(1.0 / 60.0);
+
+    RenaultFtBallisticsConfig c_era = c_base;
+    c_era.armor = FtArmorPackage::ModernEraNeraSandwich;
+    RenaultFtBallistics5Solver s_era(c_era);
+    for (int k = 0; k < 100; ++k) (void)s_era.step(1.0 / 60.0);
+    const double red_pct = (1.0 - s_era.summary().rha_penetration_mm / std::max(1.0, s_base.summary().rha_penetration_mm)) * 100.0;
+    const bool ok = (s_era.summary().era_detonated && !s_era.summary().perforated && red_pct >= 70.0);
+    pushVv("VV-208", "Kontakt-5 ERA Flyer-Plate 105 mm HEAT-FS Copper Jet Disruption", "Held ERA Jet-Disruption Model (76%)",
+           "ERA Jet Cut", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-209: Cantilever Balcony Slab Root Bending Moment (M = q * b * L^2 / 2)
+  {
+    const auto t0 = Clock::now();
+    const double sim = StructuralCollapseRebar3DSolver::analyticalCantileverRootMomentKnm(12.0, 3.0, 2.4);
+    const double ref = 0.5 * 12.0 * 3.0 * 2.4 * 2.4;
+    pushVv("VV-209", "Cantilever Balcony Slab Root Bending Moment M = q b L^2 / 2", "Euler-Bernoulli Cantilever Statics",
+           "M_root", sim, ref, "kNm", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-210: Eurocode 2 Reinforced Concrete Section Flexural Capacity (B500B + C30/37)
+  {
+    const auto t0 = Clock::now();
+    const double sim = StructuralCollapseRebar3DSolver::analyticalRcFlexuralCapacityKnm(1.0, 0.18, 0.0085, 500.0, 30.0);
+    const double as = 0.0085 * 1.0 * 0.18;
+    const double a = (as * 500.0) / (0.85 * 30.0 * 1.0);
+    const double ref = as * 500.0 * (0.18 - 0.5 * a) * 1000.0;
+    pushVv("VV-210", "Eurocode 2 RC Slab Flexural Moment Capacity (B500B / C30/37)", "EN 1992-1-1 Whitney Stress Block",
+           "M_Rd", sim, ref, "kNm", 0.2,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-211: Reinforced Column Axial Compression Safety Factor (SF = fc * A / N)
+  {
+    const auto t0 = Clock::now();
+    const double sim = StructuralCollapseRebar3DSolver::analyticalColumnSafetyFactor(30.0, 0.09, 900.0);
+    const double ref = (30.0 * 1000.0 * 0.09) / 900.0;
+    pushVv("VV-211", "RC Column Axial Compression Safety Factor SF = fc*A / N", "EN 1992-1-1 Axial Capacity",
+           "SF", sim, ref, "-", 0.1,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-212: 4-Story Brick Masonry Corner-Column Knockout Chain-Reaction Collapse
+  {
+    const auto t0 = Clock::now();
+    StructuralCollapseRebarConfig c{};
+    c.preset = CollapseStructurePreset::BrickMasonryApartment4F;
+    c.live_load_kpa = 12.0;
+    c.auto_knockout_corner = true;
+    StructuralCollapseRebar3DSolver sol(c);
+    for (int k = 0; k < 160; ++k) (void)sol.step(1.0 / 60.0);
+    const auto& s = sol.summary();
+    const bool ok = (s.progressive_collapse_active && s.failed_blocks > s.knocked_blocks + 4 && s.total_blocks >= 60);
+    pushVv("VV-212", "4-Story Brick Masonry Pier Knockout Chain-Reaction Collapse", "UFC 4-023-03 Alternate Load Path",
+           "ChainFail", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-213: 4-Story RC Frame Exposed Plastically Bending B500B Steel Rebar Mesh
+  {
+    const auto t0 = Clock::now();
+    StructuralCollapseRebarConfig c{};
+    c.preset = CollapseStructurePreset::ReinforcedConcreteFrame4F;
+    c.live_load_kpa = 12.0;
+    c.rebar_ratio_pct = 0.85;
+    c.auto_knockout_corner = true;
+    StructuralCollapseRebar3DSolver sol(c);
+    for (int k = 0; k < 160; ++k) (void)sol.step(1.0 / 60.0);
+    const auto& s = sol.summary();
+    const auto rmesh = sol.buildExposedRebarMesh();
+    const bool ok = (s.yielded_rebars + s.snapped_rebars >= 12 && !rmesh.positions.empty() && !rmesh.indices.empty());
+    pushVv("VV-213", "RC Frame Progressive Collapse with Exposed Bending B500B Rebar", "Catenary Tie-Force Rebar Ductility",
+           "RebarMesh", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-214: Zero-Floor-Penetration Debris Stacking Invariant Across All 4 Structural Presets
+  {
+    const auto t0 = Clock::now();
+    bool ok = true;
+    for (int pr = 0; pr < 4; ++pr) {
+      StructuralCollapseRebarConfig c{};
+      c.preset = static_cast<CollapseStructurePreset>(pr);
+      c.live_load_kpa = (pr == 2) ? 28.0 : 16.0;
+      c.auto_knockout_corner = true;
+      StructuralCollapseRebar3DSolver sol(c);
+      for (int k = 0; k < 160; ++k) (void)sol.step(1.0 / 60.0);
+      for (const auto& b : sol.blocks()) {
+        if (!b.knocked_out && (b.y - 0.5 * b.sy < -1e-4 || !std::isfinite(b.y))) ok = false;
+      }
+    }
+    pushVv("VV-214", "All-4-Preset Structural Debris Zero-Floor-Penetration Invariant", "Rotated-OBB Ground Support Clamp",
+           "ZeroClip", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-215: Timber Izba Snow-Load Progressive Collapse & 215-Benchmark Wave A Gate
+  {
+    const auto t0 = Clock::now();
+    StructuralCollapseRebarConfig c{};
+    c.preset = CollapseStructurePreset::TimberIzbaLogHouse;
+    c.live_load_kpa = 18.0;
+    c.auto_knockout_corner = true;
+    StructuralCollapseRebar3DSolver sol(c);
+    for (int k = 0; k < 160; ++k) (void)sol.step(1.0 / 60.0);
+    const auto& s = sol.summary();
+    const bool ok = (s.failed_blocks >= 16 && s.total_weight_kn > 100.0 && s.progressive_collapse_active);
+    pushVv("VV-215", "Timber Izba Notched-Log Collapse & 215-Benchmark V&V 8.5 Gate", "Material Simulator 10.1 Wave A Gate",
+           "WaveA Gate", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
            std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
   }
 
