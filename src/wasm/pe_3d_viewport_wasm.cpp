@@ -2780,7 +2780,8 @@ struct Pe3DViewportApp {
           }
           sc = rebar10_pe.scene.get(); cam = rebar10_pe.camera.get();
           if (is_wbs70) {
-            tx = 0.0; ty = 3.05; tz = 0.0; dist = 17.6;
+            // Heroic 1:1 metric 11-story WBS 70/11 framing (43.2 m wide x 35.8 m tall + rooftop Yagi masts!)
+            tx = 0.0; ty = 17.2; tz = 0.0; dist = 63.0;
           } else if (is_p9) {
             tx = -0.25; ty = 4.15; tz = 0.0; dist = 14.2;
           } else {
@@ -2822,7 +2823,7 @@ struct Pe3DViewportApp {
           eff_theme == ms::PeStudioTheme::DaylightStudio) {
         // Atmospheric aerial-perspective urban horizon haze (sky dome has fog=false so sunlit clouds shine cleanly!)
         const bool is_wbs = (rebar10_sim->config().preset == ms::CollapseStructurePreset::PlattenbauWbs70);
-        sc->fog = std::make_shared<fs::Fog>(fs::Color(0xcadbecu), is_wbs ? 28.0 : 24.0, is_wbs ? 95.0 : 82.0);
+        sc->fog = std::make_shared<fs::Fog>(fs::Color(0xcadbecu), is_wbs ? 105.0 : 24.0, is_wbs ? 290.0 : 82.0);
       }
       positionOrbitCamera(*cam, tx, ty, tz, dist);
       if (visual.cad_quad_view) {

@@ -17,10 +17,10 @@ int main() {
     c.rebar_ratio_pct = 0.85;
     c.auto_knockout_corner = true;
     StructuralCollapseRebar3DSolver sol(c);
-    const int n_steps = (pr >= 4) ? 260 : 170;
+    const int n_steps = (pr == 5) ? 280 : ((pr == 4) ? 260 : 170);
     for (int k = 0; k < n_steps; ++k) (void)sol.step(1.0 / 60.0);
     const auto& s = sol.summary();
-    assert(s.total_blocks >= (pr == 5 ? 250 : (pr == 4 ? 160 : 40)));
+    assert(s.total_blocks >= (pr == 5 ? 400 : (pr == 4 ? 160 : 40)));
     assert(s.progressive_collapse_active);
     assert(s.failed_blocks > s.knocked_blocks + 4);
     for (const auto& b : sol.blocks()) {
@@ -46,11 +46,11 @@ int main() {
       assert(s.max_deflection_mm >= 3500.0);
     }
     if (pr == 5) {
-      // Long 4-Entrance GDR WBS 70 Plattenbau: 68 windows, V-shaped center collapse of Entrances 2 & 3 leaving flanks standing!
-      assert(s.total_windows == 68);
-      assert(s.shattered_windows >= 24 && s.active_glass_shards >= 100);
+      // True 1:1 Metric 11-Story 4-Entrance GDR WBS 70/11 Plattenbau (43.2m x 35.8m, 467 precast panels, 128 windows!):
+      assert(s.total_windows == 128);
+      assert(s.shattered_windows >= 50 && s.active_glass_shards >= 100);
       assert(s.active_rubble >= 60 && s.active_dust >= 200);
-      assert(s.max_deflection_mm >= 3000.0);
+      assert(s.max_deflection_mm >= 12000.0);
     }
   }
 

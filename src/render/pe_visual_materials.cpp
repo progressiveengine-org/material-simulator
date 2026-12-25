@@ -1079,33 +1079,33 @@ fs::TexturePtr proceduralGdrPlattenbauTexture() {
     std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
     for (int y = 0; y < kS; ++y) {
       for (int x = 0; x < kS; ++x) {
-        // Classic horizontal & vertical WBS 70 prefabricated concrete slab joints (Fugen)
-        const bool is_seam = (x < 5 || x >= kS - 5 || y < 5 || y >= kS - 5 || (y >= 126 && y <= 130));
-        const bool is_bevel = (!is_seam) && (x < 9 || x >= kS - 9 || y < 9 || y >= kS - 9 || (y >= 123 && y <= 133));
+        // Authentic monolithic 3.60 m x 2.80 m WBS 70 outer expansion joint (Fuge) strictly on slab perimeter!
+        const bool is_seam = (x < 3 || x >= kS - 3 || y < 3 || y >= kS - 3);
+        const bool is_bevel = (!is_seam) && (x < 7 || x >= kS - 7 || y < 7 || y >= kS - 7);
         // Exposed-pebble Waschbeton fine gravel aggregate (signature East German facade texture!)
         const double peb1 = hash01(x / 2, y / 2, 0x3b17u);
         const double peb2 = hash01(x, y, 0x92a5u);
-        const double macro = hash01((x / 12) & 31, (y / 12) & 31, 0x51e3u);
+        const double macro = hash01((x / 14) & 31, (y / 14) & 31, 0x51e3u);
         const double streak_col = hash01((x / 5) & 63, 19, 0x77c1u);
-        const double rain = std::max(0.0, 1.0 - static_cast<double>(y) / static_cast<double>(kS)) *
-                            (streak_col > 0.60 ? (streak_col - 0.60) * 0.60 : 0.0);
+        const double rain = std::max(0.0, static_cast<double>(y) / static_cast<double>(kS) - 0.15) *
+                            (streak_col > 0.62 ? (streak_col - 0.62) * 0.48 : 0.0);
 
-        // Pale cool-warm washed limestone concrete base with mineral pebble contrast
-        double base = 196.0 + 14.0 * macro + 16.0 * (peb1 - 0.5) + 18.0 * (peb2 - 0.5);
+        // Pale cool-warm washed limestone concrete base with subtle mineral pebble contrast
+        double base = 200.0 + 11.0 * macro + 14.0 * (peb1 - 0.5) + 15.0 * (peb2 - 0.5);
         double r = base * 1.01;
         double g = base * 1.00;
         double b = base * 0.97;
-        if (peb2 > 0.86) { r += 14.0; g += 13.0; b += 11.0; }       // Quartz pebble glints
-        else if (peb2 < 0.14) { r -= 22.0; g -= 21.0; b -= 19.0; }  // Dark basalt aggregate pits
+        if (peb2 > 0.87) { r += 12.0; g += 11.0; b += 10.0; }       // Quartz pebble glints
+        else if (peb2 < 0.13) { r -= 18.0; g -= 17.0; b -= 16.0; }  // Dark basalt aggregate pits
 
         if (is_seam) {
-          r = 52.0 + 12.0 * peb1;
-          g = 54.0 + 12.0 * peb1;
-          b = 58.0 + 12.0 * peb1;
+          r = 56.0 + 10.0 * peb1;
+          g = 58.0 + 10.0 * peb1;
+          b = 62.0 + 10.0 * peb1;
         } else if (is_bevel) {
-          r *= 0.85; g *= 0.85; b *= 0.86;
+          r *= 0.87; g *= 0.87; b *= 0.88;
         }
-        const double w_dark = 1.0 - std::clamp(rain, 0.0, 0.22);
+        const double w_dark = 1.0 - std::clamp(rain, 0.0, 0.16);
         r *= w_dark; g *= w_dark; b *= w_dark;
 
         putPx(px, kS, kS, x, y,
@@ -1122,10 +1122,10 @@ fs::TexturePtr proceduralGdrPlattenbauTexture() {
 }
 
 // Architectural window glazing texture with realistic upper-pane cloud sky reflection, deep dark apartment interior
-// depth below, subtle sheer curtain folds, warm golden interior lighting, or classic GDR stairwell glass-blocks!
+// depth below, crisp baked white WBS 70 3-pane PVC window mullions, sheer net curtains, or ribbed Glasbaustein!
 fs::TexturePtr proceduralWindowSkyReflectionTexture(bool warm_lit, bool glass_block) {
   auto makeTex = [](bool lit, bool block, const char* name) -> fs::TexturePtr {
-    constexpr int kS = 128;
+    constexpr int kS = 256;
     std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
     for (int y = 0; y < kS; ++y) {
       const double v = static_cast<double>(y) / static_cast<double>(kS - 1);  // 0=bottom, 1=top
@@ -1133,47 +1133,59 @@ fs::TexturePtr proceduralWindowSkyReflectionTexture(bool warm_lit, bool glass_bl
         const double u = static_cast<double>(x) / static_cast<double>(kS - 1);
         double r = 0.0, g = 0.0, b = 0.0;
         if (block) {
-          // Iconic East German WBS 70 stairwell Glasbaustein (translucent ribbed glass bricks!)
-          const int gx = x % 16;
-          const int gy = y % 16;
-          const bool mortar = (gx < 2 || gy < 2);
-          const double rib = 0.88 + 0.12 * std::sin(static_cast<double>(gx) * 1.1) * std::sin(static_cast<double>(gy) * 1.1);
-          const double sky = 0.35 + 0.45 * v;
+          // Iconic East German WBS 70 stairwell Glasbaustein (translucent ribbed glass bricks in concrete grid!)
+          const int gx = x % 32;
+          const int gy = y % 32;
+          const bool mortar = (gx < 3 || gy < 3);
+          const double rib = 0.86 + 0.14 * std::sin(static_cast<double>(gx) * 0.58) * std::sin(static_cast<double>(gy) * 0.58);
+          const double sky = 0.28 + 0.52 * v;
           if (mortar) {
-            r = 162.0; g = 168.0; b = 172.0;
+            r = 152.0; g = 158.0; b = 162.0;
           } else {
-            r = (118.0 + 78.0 * sky) * rib;
-            g = (154.0 + 68.0 * sky) * rib;
-            b = (170.0 + 62.0 * sky) * rib;
+            r = (92.0 + 82.0 * sky) * rib;
+            g = (126.0 + 76.0 * sky) * rib;
+            b = (142.0 + 70.0 * sky) * rib;
           }
         } else {
-          // Deep shadowed apartment interior vs warm sunlit golden interior + sheer curtain hint
-          const double curtain = (u < 0.22 || u > 0.78) ? (0.45 + 0.20 * std::sin(u * 48.0)) : 0.0;
-          if (lit) {
-            // Warm cozy amber interior lamp glow strongest in upper-center of room
-            const double glow = 0.65 + 0.35 * std::exp(-((u - 0.5) * (u - 0.5) * 4.0 + (v - 0.55) * (v - 0.55) * 4.0));
-            r = 236.0 * glow;
-            g = 178.0 * glow;
-            b = 88.0 * glow;
+          // Baked crisp white WBS 70 PVC/wood outer perimeter frame + classic 3-pane mullions & transom!
+          const bool outer_fr = (x < 9 || x >= kS - 9 || y < 9 || y >= kS - 9);
+          const bool vm1 = (std::abs(x - 86) <= 4);
+          const bool vm2 = (std::abs(x - 172) <= 4);
+          const bool transom = (x > 172 && std::abs(y - 176) <= 3);
+          const bool shadow_lip = (!outer_fr) && (x < 14 || y > kS - 16);
+          if (outer_fr || vm1 || vm2 || transom) {
+            // Subtle sunlit shading on white PVC window frame
+            const double shade = (y < 12 || x > kS - 12) ? 0.90 : 1.0;
+            r = 236.0 * shade; g = 238.0 * shade; b = 236.0 * shade;
           } else {
-            // Deep realistic dark navy-charcoal apartment depth
-            r = 22.0 + 18.0 * (1.0 - v);
-            g = 32.0 + 22.0 * (1.0 - v);
-            b = 46.0 + 28.0 * (1.0 - v);
-            // Subtle pale sheer net curtain near left/right window edges
-            r = r * (1.0 - curtain * 0.45) + 168.0 * (curtain * 0.45);
-            g = g * (1.0 - curtain * 0.45) + 178.0 * (curtain * 0.45);
-            b = b * (1.0 - curtain * 0.45) + 190.0 * (curtain * 0.45);
+            // Deep realistic daytime dark interior with subtle sheer white net curtain folds
+            const double curtain = (u < 0.24 || u > 0.76) ? (0.40 + 0.18 * std::sin(u * 62.0)) : 0.0;
+            if (lit) {
+              // Subtle realistic daytime indoor lamp warmth (NOT flat neon yellow!)
+              const double glow = 0.55 + 0.45 * std::exp(-((u - 0.5) * (u - 0.5) * 4.5 + (v - 0.52) * (v - 0.52) * 4.5));
+              r = 198.0 * glow;
+              g = 154.0 * glow;
+              b = 92.0 * glow;
+            } else {
+              // Deep charcoal-navy shadowed room interior
+              r = 18.0 + 16.0 * (1.0 - v);
+              g = 26.0 + 20.0 * (1.0 - v);
+              b = 38.0 + 26.0 * (1.0 - v);
+              r = r * (1.0 - curtain * 0.42) + 162.0 * (curtain * 0.42);
+              g = g * (1.0 - curtain * 0.42) + 170.0 * (curtain * 0.42);
+              b = b * (1.0 - curtain * 0.42) + 180.0 * (curtain * 0.42);
+            }
+            // Crisp diagonal Fresnel sky & sunlit cloud reflection across glass pane
+            const double cloud = 0.5 + 0.5 * std::sin(u * 6.5 + v * 5.0 + std::cos(u * 12.0));
+            const double refl = std::clamp((v - 0.18) * 0.78, 0.0, 0.68) * (lit ? 0.30 : (0.42 + 0.34 * cloud));
+            const double sky_r = 138.0 + 104.0 * cloud;
+            const double sky_g = 178.0 + 68.0 * cloud;
+            const double sky_b = 222.0 + 30.0 * cloud;
+            r = r * (1.0 - refl) + sky_r * refl;
+            g = g * (1.0 - refl) + sky_g * refl;
+            b = b * (1.0 - refl) + sky_b * refl;
+            if (shadow_lip) { r *= 0.62; g *= 0.62; b *= 0.66; }  // Top/left recessed concrete lintel shadow!
           }
-          // Crisp Fresnel daylight sky & drifting cloud reflection streak across upper diagonal glass!
-          const double cloud = 0.5 + 0.5 * std::sin(u * 7.5 + v * 5.2 + std::cos(u * 13.0));
-          const double refl = std::clamp((v - 0.25) * 0.85, 0.0, 0.72) * (lit ? 0.28 : (0.48 + 0.34 * cloud));
-          const double sky_r = 148.0 + 96.0 * cloud;
-          const double sky_g = 186.0 + 64.0 * cloud;
-          const double sky_b = 226.0 + 28.0 * cloud;
-          r = r * (1.0 - refl) + sky_r * refl;
-          g = g * (1.0 - refl) + sky_g * refl;
-          b = b * (1.0 - refl) + sky_b * refl;
         }
         putPx(px, kS, kS, x, y,
               static_cast<std::uint8_t>(std::clamp(r, 0.0, 255.0)),
