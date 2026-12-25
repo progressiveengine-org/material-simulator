@@ -1030,7 +1030,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=42";
+  const WASM_VER = "v=43";
   function initPe3DBridge() {
     const statusBadge = document.getElementById("pe3d-status");
     const script = document.createElement("script");
@@ -8124,7 +8124,7 @@
 
     const items = [
       ["Blocks Intact / Failed", `${s.intact_blocks || 0} intact | ${s.failed_blocks || 0} failed / ${s.total_blocks || 0} (${Number(s.collapsed_pct || 0).toFixed(1)}%)`],
-      ["Windows / Glass Shards", `${s.shattered_windows || 0} / ${s.total_windows || 0} shattered | ${s.glass_shards || 0} glass shards | ${s.rubble_chunks || 0} rubble`],
+      ["Windows / Glass Shards", `${s.shattered_windows || 0} / ${s.total_windows || 0} shattered | ${s.glass_shards || 0} glass shards | ${s.fractured_pieces || 0} fractured slabs | ${s.rubble_chunks || 0} rubble`],
       ["Exposed B500B Rebar Rods", `${s.yielded_rebars || 0} yielded | ${s.snapped_rebars || 0} snapped / ${s.total_rebars || 0}`],
       ["SF / Deflection / Dust", `SF_min=${Number(s.min_sf || 0).toFixed(2)} | ${Number(s.max_defl_mm || 0).toFixed(0)} mm | ${s.active_dust || 0} dust plumes`],
     ];

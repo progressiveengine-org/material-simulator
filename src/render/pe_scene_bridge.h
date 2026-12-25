@@ -1052,6 +1052,11 @@ struct StructuralCollapseRebarPeScene {
   std::vector<std::shared_ptr<fs::Group>> window_frame_groups;
   std::vector<std::shared_ptr<fs::Mesh>> glass_shard_meshes;
   std::vector<std::shared_ptr<fs::Mesh>> rubble_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> fractured_piece_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> ground_fallout_decals;
+  std::vector<std::shared_ptr<fs::Mesh>> flank_scorch_decals;
+  fs::ShaderPatchPtr concrete_intact_pbr_patch;
+  fs::ShaderPatchPtr concrete_cracked_pbr_patch;
   std::shared_ptr<fs::Mesh> blast_flash_mesh;
   std::shared_ptr<fs::Mesh> rebar_mesh;
   std::shared_ptr<fs::Points> dust_cloud;

@@ -73,6 +73,7 @@ void StructuralCollapseRebar3DSolver::buildStructure() {
   rebars_.clear();
   dust_.clear();
   rubble_.clear();
+  fractured_pieces_.clear();
   windows_.clear();
   glass_shards_.clear();
   int next_id = 0;
@@ -803,6 +804,53 @@ void StructuralCollapseRebar3DSolver::emitRubbleSpall(double x, double y, double
   }
 }
 
+void StructuralCollapseRebar3DSolver::shatterSlabOnImpact(StructuralBlock3D& blk, double impact_y) {
+  if (blk.shattered_on_impact) return;
+  const bool is_wbs = (cfg_.preset == CollapseStructurePreset::PlattenbauWbs70);
+  const std::size_t max_pieces = is_wbs ? 192u : 96u;
+  if (fractured_pieces_.size() + 3u > max_pieces) return;
+  blk.shattered_on_impact = true;
+
+  // Split high-energy impacting concrete slab into 3 jagged polygonal chunks with exposed rebar wires!
+  const double base_spd = std::clamp(std::abs(blk.vy) * 0.24, 1.2, is_wbs ? 5.2 : 2.6);
+  const bool is_flat = (blk.is_slab || blk.role == StructuralBlockRole::RoofParapet);
+  for (int k = 0; k < 3; ++k) {
+    FracturedSlabPiece3D fp{};
+    const int seed = blk.id * 7 + k * 13;
+    const double ang = (static_cast<double>(k) * 2.094395 + scHash(seed, 5, 11) * 0.9);
+    const double spread = (is_wbs ? 1.15 : 0.42) * (0.55 + 0.55 * scHash(seed, 17, 19));
+    fp.x = blk.x + std::cos(ang) * spread;
+    fp.z = blk.z + std::sin(ang) * spread;
+    if (is_flat) {
+      fp.sx = std::clamp(blk.sx * (0.42 + 0.22 * scHash(seed, 23, 29)), is_wbs ? 1.2 : 0.45, is_wbs ? 2.6 : 1.0);
+      fp.sy = std::max(is_wbs ? 0.24 : 0.12, blk.sy * (0.95 + 0.35 * scHash(seed, 31, 37)));
+      fp.sz = std::clamp(blk.sz * (0.24 + 0.14 * scHash(seed, 41, 43)), is_wbs ? 1.4 : 0.50, is_wbs ? 3.2 : 1.1);
+    } else {
+      fp.sx = std::clamp(blk.sx * (0.40 + 0.24 * scHash(seed, 23, 29)), is_wbs ? 1.1 : 0.42, is_wbs ? 2.4 : 0.95);
+      fp.sy = std::clamp(blk.sy * (0.42 + 0.26 * scHash(seed, 31, 37)), is_wbs ? 0.95 : 0.36, is_wbs ? 2.1 : 0.85);
+      fp.sz = std::clamp(blk.sz * (0.85 + 0.25 * scHash(seed, 41, 43)), is_wbs ? 0.26 : 0.12, is_wbs ? 0.65 : 0.32);
+    }
+    const double min_y = std::max(0.5 * fp.sy, 0.5 * std::max({fp.sx, fp.sy, fp.sz}) * 0.65) + 0.12;
+    fp.y = std::max(min_y, impact_y + 0.35 * static_cast<double>(k) * (is_wbs ? 1.0 : 0.35));
+    fp.vx = blk.vx * 0.45 + std::cos(ang) * base_spd * (0.65 + 0.65 * scHash(seed, 47, 53));
+    fp.vy = (0.45 + 0.85 * scHash(seed, 59, 61)) * base_spd * 0.55;
+    fp.vz = blk.vz * 0.45 + std::sin(ang) * base_spd * (0.75 + 0.65 * scHash(seed, 67, 71)) + (is_wbs ? 0.8 : 0.25);
+    fp.rx = blk.rx + (scHash(seed, 73, 79) - 0.5) * 1.4;
+    fp.ry = blk.ry + (scHash(seed, 83, 89) - 0.5) * 2.2;
+    fp.rz = blk.rz + (scHash(seed, 97, 101) - 0.5) * 1.4;
+    fp.wx = (scHash(seed, 103, 107) - 0.5) * 4.5;
+    fp.wy = (scHash(seed, 109, 113) - 0.5) * 3.8;
+    fp.wz = (scHash(seed, 127, 131) - 0.5) * 4.5;
+    fp.floor_idx = blk.floor_idx;
+    fp.color_hex = (blk.tint_hex != 0) ? blk.tint_hex : 0xbab5acu;
+    fp.variant = static_cast<std::uint8_t>((blk.id + k) % 4);
+    fp.active = true;
+    fractured_pieces_.push_back(fp);
+  }
+  emitDustBurst(blk.x, impact_y + 0.3, blk.z, 14);
+  emitRubbleSpall(blk.x, impact_y + 0.2, blk.z, 0x9fa3a8u, 4);
+}
+
 void StructuralCollapseRebar3DSolver::shatterWindow(BuildingWindowPane3D& win) {
   if (win.shattered) return;
   win.shattered = true;
@@ -1052,7 +1100,15 @@ StructuralCollapseRebarSummary StructuralCollapseRebar3DSolver::step(double dt_s
       floor_y = std::max(0.5 * b.sy, obb_half_h) + std::max(pile_lift, stack_base_y);
     }
     if (b.y < floor_y) {
-      if (b.vy < -1.8) {
+      const bool can_shatter_slab =
+          (cfg_.preset == CollapseStructurePreset::PlattenbauWbs70 ||
+           cfg_.preset == CollapseStructurePreset::PanelHighrise9F) &&
+          !b.is_column && !b.shattered_on_impact &&
+          b.vy < ((cfg_.preset == CollapseStructurePreset::PlattenbauWbs70) ? -5.0 : -2.8) &&
+          scHash(b.id, 19, 37) < 0.68;
+      if (can_shatter_slab) {
+        shatterSlabOnImpact(b, floor_y);
+      } else if (b.vy < -1.8) {
         emitDustBurst(b.x, floor_y + 0.15, b.z, 12);
         emitRubbleSpall(b.x, floor_y + 0.10, b.z, b.is_timber ? 0x8b5a2bu : (cfg_.preset == CollapseStructurePreset::BrickMasonryApartment4F && !b.is_slab ? 0xa3432fu : 0x88919cu), 3);
       }
@@ -1062,6 +1118,37 @@ StructuralCollapseRebarSummary StructuralCollapseRebar3DSolver::step(double dt_s
       b.wx *= 0.42; b.wy *= 0.42; b.wz *= 0.42;
     }
     max_defl_mm = std::max(max_defl_mm, std::abs(b.y0 - b.y) * 1e3);
+  }
+
+  // Step 6-DOF Secondary Fractured Jagged Concrete Slab Pieces (strict zero-floor-penetration conical valley stacking!)
+  int act_frac = 0;
+  for (auto& fp : fractured_pieces_) {
+    if (!fp.active) continue;
+    ++act_frac;
+    fp.vy -= kGravityS * dt;
+    fp.x += fp.vx * dt; fp.y += fp.vy * dt; fp.z += fp.vz * dt;
+    fp.rx += fp.wx * dt; fp.ry += fp.wy * dt; fp.rz += fp.wz * dt;
+    const double cx = std::cos(fp.rx), sx_r = std::sin(fp.rx);
+    const double cz = std::cos(fp.rz), sz_r = std::sin(fp.rz);
+    const double obb_h = 0.5 * (std::abs(sz_r) * fp.sx + std::abs(cx * cz) * fp.sy + std::abs(sx_r) * fp.sz);
+    double fy = std::max(0.5 * fp.sy, obb_h * 0.85);
+    if (cfg_.preset == CollapseStructurePreset::PlattenbauWbs70) {
+      const double rx_n = fp.x * 0.105;
+      const double rz_n = (fp.z - 1.5) * 0.145;
+      const double mh = 0.58 * static_cast<double>(fp.floor_idx) * std::exp(-0.34 * (rx_n * rx_n + rz_n * rz_n)) +
+                        0.32 * scHash(static_cast<int>(fp.variant) + act_frac, 11, 23);
+      fy = std::max(0.5 * fp.sy, std::min(obb_h, 1.35)) + mh;
+    } else if (cfg_.preset == CollapseStructurePreset::PanelHighrise9F) {
+      const double r2 = (fp.x + 1.95) * (fp.x + 1.95) + (fp.z - 0.25) * (fp.z - 0.25);
+      const double mh = 0.21 * static_cast<double>(fp.floor_idx) * std::exp(-0.15 * r2) + 0.08;
+      fy = std::max(0.5 * fp.sy, std::min(obb_h, 0.36)) + mh;
+    }
+    if (fp.y < fy) {
+      fp.y = fy;
+      fp.vy = -fp.vy * 0.15;
+      fp.vx *= 0.62; fp.vz *= 0.62;
+      fp.wx *= 0.40; fp.wy *= 0.40; fp.wz *= 0.40;
+    }
   }
 
   // Evaluate Facade Window Frame Racking Drift & Shatter Glass Panes into Flying 6-DOF Shards!
@@ -1145,6 +1232,7 @@ StructuralCollapseRebarSummary StructuralCollapseRebar3DSolver::step(double dt_s
   summary_.shattered_windows = shat_win;
   summary_.active_glass_shards = act_shards;
   summary_.active_rubble = act_rubble;
+  summary_.fractured_slab_pieces = act_frac;
   summary_.active_dust = act_dust;
   summary_.max_deflection_mm = max_defl_mm;
   summary_.collapsed_fraction_01 = static_cast<double>(failed_cnt) / std::max(1.0, static_cast<double>(summary_.total_blocks));
@@ -1234,6 +1322,7 @@ std::string StructuralCollapseRebar3DSolver::statusJson() const {
     << ",\"shattered_windows\":" << summary_.shattered_windows
     << ",\"glass_shards\":" << summary_.active_glass_shards
     << ",\"rubble_chunks\":" << summary_.active_rubble
+    << ",\"fractured_pieces\":" << summary_.fractured_slab_pieces
     << ",\"active_dust\":" << summary_.active_dust
     << ",\"min_sf\":" << summary_.min_safety_factor
     << ",\"max_stress_mpa\":" << summary_.max_stress_mpa

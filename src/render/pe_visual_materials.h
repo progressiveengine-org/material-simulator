@@ -73,8 +73,19 @@ struct PeVisualSettings {
 [[nodiscard]] fs::TexturePtr proceduralDaylightCloudSkyTexture();
 [[nodiscard]] fs::TexturePtr proceduralDistantBlockFacadeTexture();
 [[nodiscard]] fs::TexturePtr proceduralGdrPlattenbauTexture();
+[[nodiscard]] fs::TexturePtr proceduralGdrInteriorRoomTexture();
+[[nodiscard]] fs::TexturePtr proceduralDemolitionFalloutDecalTexture();
 [[nodiscard]] fs::TexturePtr proceduralWindowSkyReflectionTexture(bool warm_lit = false, bool glass_block = false);
 [[nodiscard]] fs::TexturePtr proceduralTreeFoliageCardTexture();
+
+/// Architectural Per-Pixel PBR Micro-Relief (Mikkelsen Surface-Gradient Normal Bump + Contact Crevice AO +
+/// Weathering / Dynamic Concrete Fracture Cracks + Daylight Cook-Torrance Fresnel Sky Reflection + CAD Clip).
+[[nodiscard]] fs::ShaderPatchPtr createArchitecturalPbrPatch(
+    double bump_strength = 0.55,
+    double roughness = 0.82,
+    double ao_crevice = 0.45,
+    double sky_refl = 0.14,
+    double fracture_damage = 0.0);
 
 /// PBR 4.0 Multi-Channel Surface Damage, Scorch/Burn & Wet/Ice Fresnel Decal ShaderPatch.
 [[nodiscard]] fs::ShaderPatchPtr createPbr4DamageDecalPatch(

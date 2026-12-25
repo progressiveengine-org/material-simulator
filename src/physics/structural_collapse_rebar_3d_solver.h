@@ -63,6 +63,7 @@ struct StructuralBlock3D {
   bool pending_collapse = false;
   bool knocked_out = false;
   bool collapsed = false;
+  bool shattered_on_impact = false;
   bool rebar_tethered = false;
 };
 
@@ -91,6 +92,19 @@ struct CollapseRubbleChunk3D {
   double wx = 0.0, wy = 0.0, wz = 0.0;
   double sx = 0.14, sy = 0.11, sz = 0.13;
   std::uint32_t color_hex = 0x8b929au;
+  bool active = false;
+};
+
+/// Secondary jagged polygonal fractured concrete slab fragment spawned when falling panels shatter on impact!
+struct FracturedSlabPiece3D {
+  double x = 0.0, y = 0.0, z = 0.0;
+  double vx = 0.0, vy = 0.0, vz = 0.0;
+  double rx = 0.0, ry = 0.0, rz = 0.0;
+  double wx = 0.0, wy = 0.0, wz = 0.0;
+  double sx = 1.4, sy = 1.2, sz = 0.28;
+  int floor_idx = 0;
+  std::uint32_t color_hex = 0xb8b3aau;
+  std::uint8_t variant = 0;  // 0..3 irregular jagged fracture slab geometry variants with exposed rebar wires
   bool active = false;
 };
 
@@ -132,6 +146,7 @@ struct StructuralCollapseRebarSummary {
   int shattered_windows = 0;
   int active_glass_shards = 0;
   int active_rubble = 0;
+  int fractured_slab_pieces = 0;
   int active_dust = 0;
   double min_safety_factor = 4.0;
   double max_stress_mpa = 0.0;
@@ -177,6 +192,7 @@ class StructuralCollapseRebar3DSolver {
   [[nodiscard]] const std::vector<RebarRod3D>& rebars() const noexcept { return rebars_; }
   [[nodiscard]] const std::vector<CollapseDustParticle3D>& dust() const noexcept { return dust_; }
   [[nodiscard]] const std::vector<CollapseRubbleChunk3D>& rubble() const noexcept { return rubble_; }
+  [[nodiscard]] const std::vector<FracturedSlabPiece3D>& fracturedPieces() const noexcept { return fractured_pieces_; }
   [[nodiscard]] const std::vector<BuildingWindowPane3D>& windows() const noexcept { return windows_; }
   [[nodiscard]] const std::vector<WindowGlassShard3D>& glassShards() const noexcept { return glass_shards_; }
 
@@ -185,6 +201,7 @@ class StructuralCollapseRebar3DSolver {
   void solveLoadPaths();
   void emitDustBurst(double x, double y, double z, int count);
   void emitRubbleSpall(double x, double y, double z, std::uint32_t color_hex, int count);
+  void shatterSlabOnImpact(StructuralBlock3D& blk, double impact_y);
   void shatterWindow(BuildingWindowPane3D& win);
 
   StructuralCollapseRebarConfig cfg_{};
@@ -193,6 +210,7 @@ class StructuralCollapseRebar3DSolver {
   std::vector<RebarRod3D> rebars_;
   std::vector<CollapseDustParticle3D> dust_;
   std::vector<CollapseRubbleChunk3D> rubble_;
+  std::vector<FracturedSlabPiece3D> fractured_pieces_;
   std::vector<BuildingWindowPane3D> windows_;
   std::vector<WindowGlassShard3D> glass_shards_;
 

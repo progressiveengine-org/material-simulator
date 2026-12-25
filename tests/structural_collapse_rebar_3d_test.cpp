@@ -28,6 +28,11 @@ int main() {
         assert(std::isfinite(b.y) && (b.y - 0.5 * b.sy) >= -1e-4);
       }
     }
+    for (const auto& fp : sol.fracturedPieces()) {
+      if (fp.active) {
+        assert(std::isfinite(fp.y) && (fp.y - 0.5 * fp.sy) >= -1e-4);
+      }
+    }
     if (pr <= 2 || pr >= 4) {
       const auto rmesh = sol.buildExposedRebarMesh();
       assert(!rmesh.positions.empty() && !rmesh.indices.empty());
@@ -39,17 +44,20 @@ int main() {
       assert(s.active_rubble > 0);
     }
     if (pr == 4) {
-      // 9-Story Precast Large-Panel High-Rise: 35 front windows, staggered story-by-story cascade & full ~6 m drop!
+      // 9-Story Precast Large-Panel High-Rise: 35 front windows, secondary impact slab fracture & full ~6 m drop!
       assert(s.total_windows == 35);
       assert(s.shattered_windows >= 14 && s.active_glass_shards >= 60);
       assert(s.active_rubble >= 40 && s.active_dust >= 100);
+      assert(s.fractured_slab_pieces >= 12);
       assert(s.max_deflection_mm >= 3500.0);
     }
     if (pr == 5) {
       // True 1:1 Metric 11-Story 4-Entrance GDR WBS 70/11 Plattenbau (43.2m x 35.8m, 467 precast panels, 128 windows!):
+      // High-energy falling panels shatter on impact into jagged polygonal fractured concrete slab chunks!
       assert(s.total_windows == 128);
       assert(s.shattered_windows >= 50 && s.active_glass_shards >= 100);
       assert(s.active_rubble >= 60 && s.active_dust >= 200);
+      assert(s.fractured_slab_pieces >= 30);
       assert(s.max_deflection_mm >= 12000.0);
     }
   }

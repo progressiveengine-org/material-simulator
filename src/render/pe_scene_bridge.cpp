@@ -10951,6 +10951,91 @@ std::shared_ptr<fs::BufferGeometry> buildWbs70GableWallGeometry(double t, double
   return geo;
 }
 
+// 4 Distinct Irregular Jagged Polygonal Fractured Concrete Slab VBOs (normalized [-0.5, +0.5])
+// with rough zig-zag broken edges & protruding bent steel rebar stub fins along the fracture line!
+std::shared_ptr<fs::BufferGeometry> buildJaggedConcreteFractureGeometry(int variant) {
+  std::vector<float> pos, nrm, uvs;
+  std::vector<std::uint32_t> idx;
+
+  // Convex/star-shaped jagged 2D concrete fracture silhouettes (CCW in XY, extruded across Z in [-0.5, +0.5])
+  std::vector<std::array<double, 2>> poly;
+  if (variant == 0) {
+    // Diagonal cracked triangular concrete slab chunk with zig-zag split edge
+    poly = {{-0.50, -0.48}, {0.48, -0.48}, {0.50, -0.10}, {0.18, 0.08}, {-0.08, 0.34}, {-0.38, 0.48}, {-0.50, 0.22}};
+  } else if (variant == 1) {
+    // Torn concrete window-corner pier chunk (ragged L-break silhouette)
+    poly = {{-0.48, -0.50}, {0.46, -0.44}, {0.44, -0.02}, {0.06, 0.04}, {0.02, 0.48}, {-0.38, 0.50}, {-0.50, 0.14}};
+  } else if (variant == 2) {
+    // Stepped cracked floor-slab wedge with jagged fracture teeth
+    poly = {{-0.50, -0.36}, {-0.06, -0.50}, {0.48, -0.30}, {0.50, 0.18}, {0.16, 0.46}, {-0.26, 0.44}, {-0.48, 0.12}};
+  } else {
+    // Asymmetric shattered concrete corner block
+    poly = {{-0.46, -0.48}, {0.34, -0.50}, {0.50, -0.04}, {0.28, 0.44}, {-0.18, 0.50}, {-0.50, 0.18}};
+  }
+
+  const std::size_t nv = poly.size();
+  double cx = 0.0, cy = 0.0;
+  for (const auto& pt : poly) { cx += pt[0]; cy += pt[1]; }
+  cx /= static_cast<double>(nv);
+  cy /= static_cast<double>(nv);
+
+  auto pushV = [&](double x, double y, double z, double nx, double ny, double nz, double u, double v) {
+    pos.push_back(static_cast<float>(x)); pos.push_back(static_cast<float>(y)); pos.push_back(static_cast<float>(z));
+    nrm.push_back(static_cast<float>(nx)); nrm.push_back(static_cast<float>(ny)); nrm.push_back(static_cast<float>(nz));
+    uvs.push_back(static_cast<float>(u)); uvs.push_back(static_cast<float>(v));
+  };
+
+  // Front (+Z) & Back (-Z) ragged fractured faces (interior concrete UV band 0.16..0.84)
+  const std::uint32_t cf = static_cast<std::uint32_t>(pos.size() / 3);
+  pushV(cx, cy, 0.5, 0.0, 0.0, 1.0, 0.5, 0.5);
+  for (std::size_t i = 0; i < nv; ++i) {
+    pushV(poly[i][0], poly[i][1], 0.5, 0.0, 0.0, 1.0, 0.5 + poly[i][0] * 0.68, 0.5 + poly[i][1] * 0.68);
+  }
+  for (std::size_t i = 0; i < nv; ++i) {
+    const std::size_t ni = (i + 1) % nv;
+    idx.push_back(cf); idx.push_back(cf + 1u + static_cast<std::uint32_t>(i)); idx.push_back(cf + 1u + static_cast<std::uint32_t>(ni));
+  }
+
+  const std::uint32_t cb = static_cast<std::uint32_t>(pos.size() / 3);
+  pushV(cx, cy, -0.5, 0.0, 0.0, -1.0, 0.5, 0.5);
+  for (std::size_t i = 0; i < nv; ++i) {
+    pushV(poly[i][0], poly[i][1], -0.5, 0.0, 0.0, -1.0, 0.5 + poly[i][0] * 0.68, 0.5 + poly[i][1] * 0.68);
+  }
+  for (std::size_t i = 0; i < nv; ++i) {
+    const std::size_t ni = (i + 1) % nv;
+    idx.push_back(cb); idx.push_back(cb + 1u + static_cast<std::uint32_t>(ni)); idx.push_back(cb + 1u + static_cast<std::uint32_t>(i));
+  }
+
+  // Rough fractured perimeter side walls
+  for (std::size_t i = 0; i < nv; ++i) {
+    const std::size_t ni = (i + 1) % nv;
+    const double x0 = poly[i][0], y0 = poly[i][1];
+    const double x1 = poly[ni][0], y1 = poly[ni][1];
+    double nx = y1 - y0, ny = -(x1 - x0);
+    const double nl = std::max(1e-6, std::hypot(nx, ny));
+    nx /= nl; ny /= nl;
+    const std::uint32_t b = static_cast<std::uint32_t>(pos.size() / 3);
+    pushV(x0, y0, -0.5, nx, ny, 0.0, 0.22, 0.22);
+    pushV(x1, y1, -0.5, nx, ny, 0.0, 0.78, 0.22);
+    pushV(x1, y1,  0.5, nx, ny, 0.0, 0.78, 0.78);
+    pushV(x0, y0,  0.5, nx, ny, 0.0, 0.22, 0.78);
+    idx.push_back(b + 0); idx.push_back(b + 1); idx.push_back(b + 2);
+    idx.push_back(b + 0); idx.push_back(b + 2); idx.push_back(b + 3);
+  }
+
+  // Two protruding torn steel rebar stubs sticking cleanly out of the jagged fracture face!
+  appendTexturedSubBox(pos, nrm, uvs, idx, 0.16, 0.02, -0.06, 0.62, 0.08, 0.06);
+  appendTexturedSubBox(pos, nrm, uvs, idx, -0.05, 0.24, -0.06, 0.36, 0.30, 0.06);
+
+  auto geo = fs::make<fs::BufferGeometry>();
+  geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  geo->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo->setAttribute("uv", fs::attr(std::move(uvs), 2));
+  geo->setIndex(idx);
+  geo->computeBoundingSphere();
+  return geo;
+}
+
 // Composite Precast Concrete Balcony / Loggia Geometry (for 9-story P-44 preset)
 // Built into ONE single BufferGeometry so all 16 high-rise balconies share 1 GPU VBO with crisp recessed depth!
 std::shared_ptr<fs::BufferGeometry> buildPrecastBalconyGeometry(double sx, double sy, double sz) {
@@ -11121,12 +11206,14 @@ std::shared_ptr<fs::Group> buildParkedCourtyardCarGroup(
   body_p.specular = fs::Color(0xf8fafcu);
   body_p.shininess = 135.0;
   auto body_mat = fs::phong(body_p);
+  body_mat->patch = createArchitecturalPbrPatch(0.0, 0.12, 0.08, 0.88, 0.0);
 
   fs::MaterialParams glass_p{};
   glass_p.color = fs::Color(0x162230u);
   glass_p.specular = fs::Color(0xe2f1ffu);
   glass_p.shininess = 210.0;
   auto glass_mat = fs::phong(glass_p);
+  glass_mat->patch = createArchitecturalPbrPatch(0.0, 0.06, 0.05, 0.92, 0.0);
 
   fs::MaterialParams tire_p{};
   tire_p.color = fs::Color(0x1e2228u);
@@ -11246,12 +11333,15 @@ StructuralCollapseRebarPeScene buildStructuralCollapseRebarPEScene(const Structu
 
   // 1. Urban Courtyard / True 1:1 Metric GDR Boulevard Environment OR Engineering Testing Yard Pad
   if (is_wbs70) {
+    auto asphalt_pbr_patch = createArchitecturalPbrPatch(0.48, 0.86, 0.20, 0.16, 0.0);
     // True 1:1 Metric 480x480 m East German Urban Boulevard (43.2 m x 35.8 m 11-Story WBS 70/11 Plattenbau!)
     fs::MaterialParams asph_p{};
     asph_p.color = fs::Color(0x9ca4aeu);
     asph_p.map = proceduralCourtyardAsphaltTexture();
-    asph_p.shininess = 10.0;
-    auto road = fs::make<fs::Mesh>(fs::boxGeometry(480.0, 0.20, 480.0), fs::phong(asph_p));
+    asph_p.shininess = 12.0;
+    auto road_mat = fs::phong(asph_p);
+    road_mat->patch = asphalt_pbr_patch;
+    auto road = fs::make<fs::Mesh>(fs::boxGeometry(480.0, 0.20, 480.0), road_mat);
     road->position.set(0.0, -0.09, 0.0);
     road->receiveShadow = true;
     out.scene->add(road);
@@ -11260,8 +11350,10 @@ StructuralCollapseRebarPeScene buildStructuralCollapseRebarPEScene(const Structu
     fs::MaterialParams sw_p{};
     sw_p.color = fs::Color(0xc2c8d0u);
     sw_p.map = proceduralConcreteMasonryTexture();
-    sw_p.shininess = 14.0;
-    auto sidewalk = fs::make<fs::Mesh>(fs::boxGeometry(54.0, 0.16, 17.5), fs::phong(sw_p));
+    sw_p.shininess = 16.0;
+    auto sw_mat = fs::phong(sw_p);
+    sw_mat->patch = asphalt_pbr_patch;
+    auto sidewalk = fs::make<fs::Mesh>(fs::boxGeometry(54.0, 0.16, 17.5), sw_mat);
     sidewalk->position.set(0.0, 0.08, 2.2);
     sidewalk->receiveShadow = true;
     out.scene->add(sidewalk);
@@ -11641,7 +11733,14 @@ StructuralCollapseRebarPeScene buildStructuralCollapseRebarPEScene(const Structu
   auto wood_tex = proceduralTimberGrainTexture();
   auto panel_tex = proceduralPrecastPanelTexture();
   auto gdr_tex = proceduralGdrPlattenbauTexture();
-  auto room_tex = proceduralInteriorRoomWallTexture();
+  auto room_tex = is_wbs70 ? proceduralGdrInteriorRoomTexture() : proceduralInteriorRoomWallTexture();
+  // Shared Per-Pixel Architectural PBR Micro-Relief & Crevice AO ShaderPatches (1 compiled GPU program!)
+  if (is_urban_panel) {
+    out.concrete_intact_pbr_patch = createArchitecturalPbrPatch(0.68, 0.84, 0.50, 0.12, 0.0);
+    out.concrete_cracked_pbr_patch = createArchitecturalPbrPatch(0.86, 0.88, 0.58, 0.08, 0.92);
+  }
+  auto interior_pbr_patch = is_urban_panel ? createArchitecturalPbrPatch(0.28, 0.90, 0.42, 0.04, 0.16)
+                                           : fs::ShaderPatchPtr{};
   // Real 1:1 metric 3D punched-opening WBS 70/11 precast concrete panels (shared GPU VBOs!)
   auto wbs_punched_apt_geo = is_wbs70 ? buildPunchedWbs70FacadePanelGeometry(3.56, 2.76, 0.28, 2.08, 1.38, 0.91, true)
                                       : std::shared_ptr<fs::BufferGeometry>{};
@@ -11701,7 +11800,11 @@ StructuralCollapseRebarPeScene buildStructuralCollapseRebarPEScene(const Structu
     } else {
       geo = fs::boxGeometry(b.sx, b.sy, b.sz);
     }
-    auto m = fs::make<fs::Mesh>(std::move(geo), fs::phong(mp));
+    auto bmat = fs::phong(mp);
+    if (is_urban_panel) {
+      bmat->patch = (b.role == StructuralBlockRole::InteriorWall) ? interior_pbr_patch : out.concrete_intact_pbr_patch;
+    }
+    auto m = fs::make<fs::Mesh>(std::move(geo), bmat);
     m->castShadow = true;
     m->receiveShadow = true;
     out.structure_group->add(m);
@@ -11712,14 +11815,15 @@ StructuralCollapseRebarPeScene buildStructuralCollapseRebarPEScene(const Structu
   // 2b. Architectural Multi-Pane Facade Windows (128 Deeply Recessed 1-Draw-Call Glazing Units Inside Punched Panels!)
   {
     if (is_wbs70) {
-      // Crisp 1-draw-call glazing units with baked white 3-pane WBS 70 PVC mullions sitting 0.18 m recessed inside
-      // real punched concrete wall openings (hiding cleanly on shatter to expose genuine hollow concrete window holes!)
+      // Crisp 1-draw-call glazing units with baked white 3-pane WBS 70 PVC mullions + real physical sky Fresnel PBR!
+      auto win_pbr_patch = createArchitecturalPbrPatch(0.0, 0.08, 0.22, 0.78, 0.0);
       fs::MaterialParams wd_p{};
       wd_p.color = fs::Color(0xffffffu);
       wd_p.map = proceduralWindowSkyReflectionTexture(false, false);
       wd_p.specular = fs::Color(0xffffffu);
       wd_p.shininess = 240.0;
       auto win_dark_mat = fs::phong(wd_p);
+      win_dark_mat->patch = win_pbr_patch;
 
       fs::MaterialParams wl_p{};
       wl_p.color = fs::Color(0xffffffu);
@@ -11729,6 +11833,7 @@ StructuralCollapseRebarPeScene buildStructuralCollapseRebarPEScene(const Structu
       wl_p.specular = fs::Color(0xffffffu);
       wl_p.shininess = 220.0;
       auto win_lit_mat = fs::phong(wl_p);
+      win_lit_mat->patch = win_pbr_patch;
 
       fs::MaterialParams gb_p{};
       gb_p.color = fs::Color(0xffffffu);
@@ -11736,6 +11841,7 @@ StructuralCollapseRebarPeScene buildStructuralCollapseRebarPEScene(const Structu
       gb_p.specular = fs::Color(0xe2f1ffu);
       gb_p.shininess = 180.0;
       auto win_gb_mat = fs::phong(gb_p);
+      win_gb_mat->patch = createArchitecturalPbrPatch(0.35, 0.24, 0.25, 0.45, 0.0);
 
       auto apt_pane_geo = fs::boxGeometry(2.08, 1.38, 0.05);
       auto stw_pane_geo = fs::boxGeometry(1.28, 2.24, 0.05);
@@ -11835,10 +11941,99 @@ StructuralCollapseRebarPeScene buildStructuralCollapseRebarPEScene(const Structu
     rm.color = fs::Color(0x88919cu);
     rm.flatShading = true;
     rm.shininess = 18.0;
-    auto m = fs::make<fs::Mesh>(shared_rubble_geo, fs::phong(rm));
+    auto rmat = fs::phong(rm);
+    if (is_urban_panel) rmat->patch = out.concrete_cracked_pbr_patch;
+    auto m = fs::make<fs::Mesh>(shared_rubble_geo, rmat);
     m->visible = false;
     out.scene->add(m);
     out.rubble_meshes.push_back(std::move(m));
+  }
+
+  // 3a. Pool of 192 Jagged Polygonal Fractured Concrete Slab Pieces (with protruding bent rebar wires!)
+  if (is_urban_panel) {
+    std::array<std::shared_ptr<fs::BufferGeometry>, 4> jagged_geos = {
+        buildJaggedConcreteFractureGeometry(0),
+        buildJaggedConcreteFractureGeometry(1),
+        buildJaggedConcreteFractureGeometry(2),
+        buildJaggedConcreteFractureGeometry(3),
+    };
+    const int n_frac_pool = is_wbs70 ? 192 : 96;
+    out.fractured_piece_meshes.reserve(static_cast<std::size_t>(n_frac_pool));
+    for (int i = 0; i < n_frac_pool; ++i) {
+      fs::MaterialParams fm{};
+      fm.color = fs::Color(0xbab5acu);
+      fm.map = is_wbs70 ? gdr_tex : panel_tex;
+      fm.shininess = 16.0;
+      auto fmat = fs::phong(fm);
+      fmat->patch = out.concrete_cracked_pbr_patch;
+      auto m = fs::make<fs::Mesh>(jagged_geos[static_cast<std::size_t>(i % 4)], fmat);
+      m->castShadow = true;
+      m->receiveShadow = true;
+      m->visible = false;
+      out.scene->add(m);
+      out.fractured_piece_meshes.push_back(std::move(m));
+    }
+
+    // Persistent Flush Ground Demolition Fallout, Concrete Dust Apron, Blast Scorch & Cracked Asphalt Decals!
+    fs::MaterialParams dec_p{};
+    dec_p.color = fs::Color(0xffffffu);
+    dec_p.map = proceduralDemolitionFalloutDecalTexture();
+    dec_p.transparent = true;
+    dec_p.opacity = 0.0;
+    dec_p.depthWrite = false;
+    dec_p.polygonOffset = true;
+    dec_p.polygonOffsetFactor = -2.0;
+    dec_p.polygonOffsetUnits = -2.0;
+    dec_p.shininess = 6.0;
+    if (is_wbs70) {
+      // Flush promenade concrete fallout decal (y = 0.172) + flush asphalt boulevard dust/crack decal (y = 0.025)!
+      auto d_sw = fs::make<fs::Mesh>(fs::planeGeometry(34.0, 9.6), fs::phong(dec_p));
+      d_sw->rotation.x = -1.5707963267948966;
+      d_sw->position.set(0.0, 0.172, 6.1);
+      d_sw->receiveShadow = true;
+      d_sw->visible = false;
+      out.scene->add(d_sw);
+      out.ground_fallout_decals.push_back(std::move(d_sw));
+
+      auto d_rd = fs::make<fs::Mesh>(fs::planeGeometry(36.0, 9.2), fs::phong(dec_p));
+      d_rd->rotation.x = -1.5707963267948966;
+      d_rd->position.set(0.0, 0.026, 15.2);
+      d_rd->receiveShadow = true;
+      d_rd->visible = false;
+      out.scene->add(d_rd);
+      out.ground_fallout_decals.push_back(std::move(d_rd));
+    } else {
+      auto d_p9 = fs::make<fs::Mesh>(fs::planeGeometry(7.2, 5.8), fs::phong(dec_p));
+      d_p9->rotation.x = -1.5707963267948966;
+      d_p9->position.set(-1.9, 0.072, 1.4);
+      d_p9->receiveShadow = true;
+      d_p9->visible = false;
+      out.scene->add(d_p9);
+      out.ground_fallout_decals.push_back(std::move(d_p9));
+    }
+
+    // Persistent Lower-Flank Blast Soot & Dust-Wash Decals on Surviving WBS 70/11 Entrance 1 & 4 Cut Walls!
+    if (is_wbs70) {
+      fs::MaterialParams sc_p{};
+      sc_p.color = fs::Color(0xffffffu);
+      sc_p.map = proceduralScorchSootDecalTexture();
+      sc_p.transparent = true;
+      sc_p.opacity = 0.0;
+      sc_p.depthWrite = false;
+      sc_p.side = fs::Side::Double;
+      sc_p.polygonOffset = true;
+      sc_p.polygonOffsetFactor = -2.0;
+      sc_p.polygonOffsetUnits = -2.0;
+      auto sc_geo = fs::planeGeometry(9.6, 8.8);
+      for (double sx_pos : {-10.66, 10.66}) {
+        auto sm = fs::make<fs::Mesh>(sc_geo, fs::phong(sc_p));
+        sm->rotation.y = (sx_pos < 0.0) ? 1.5707963267948966 : -1.5707963267948966;
+        sm->position.set(sx_pos, 5.4, 0.4);
+        sm->visible = false;
+        out.scene->add(sm);
+        out.flank_scorch_decals.push_back(std::move(sm));
+      }
+    }
   }
 
   // 3b. Localized Gas-Blast / Demolition Flash Sphere (1:1 metric blast radius on WBS 70/11!)
@@ -11890,7 +12085,7 @@ void syncStructuralCollapseRebarPEScene(StructuralCollapseRebarPeScene& pe_scene
     const auto& b = blks[i];
     auto& m = pe_scene.block_meshes[i];
     if (!m) continue;
-    if (b.knocked_out) {
+    if (b.knocked_out || b.shattered_on_impact) {
       m->visible = false;
       continue;
     }
@@ -11907,12 +12102,21 @@ void syncStructuralCollapseRebarPEScene(StructuralCollapseRebarPeScene& pe_scene
       if (is_urban_p) {
         const std::uint32_t base_col = (b.tint_hex != 0) ? b.tint_hex : 0xe2ddd4u;
         if (b.collapsed) {
-          // Keep warm sunlit fractured concrete contrast rather than flat dark grey!
+          // Keep warm sunlit fractured concrete contrast & switch to live cracked-concrete PBR relief!
           col = (b.role == StructuralBlockRole::InteriorWall) ? 0xc2b9acu : 0xbab5acu;
+          if (b.role != StructuralBlockRole::InteriorWall && pe_scene.concrete_cracked_pbr_patch) {
+            m->material->patch = pe_scene.concrete_cracked_pbr_patch;
+          }
         } else if (b.pending_collapse) {
-          col = 0xebb34cu;  // Subtle warm stress crack flash right before joint shear
+          col = 0xe8ba62u;  // Subtle warm stress crack flash right before joint shear
+          if (b.role != StructuralBlockRole::InteriorWall && pe_scene.concrete_cracked_pbr_patch) {
+            m->material->patch = pe_scene.concrete_cracked_pbr_patch;
+          }
         } else {
           col = base_col;
+          if (b.role != StructuralBlockRole::InteriorWall && pe_scene.concrete_intact_pbr_patch) {
+            m->material->patch = pe_scene.concrete_intact_pbr_patch;
+          }
         }
       } else if (b.is_timber) {
         if (b.is_slab) col = b.collapsed ? 0xc2ccd6u : 0xe5eef8u;  // Snow-covered roof rafters
@@ -11992,6 +12196,49 @@ void syncStructuralCollapseRebarPEScene(StructuralCollapseRebarPeScene& pe_scene
   }
   for (; ridx < pe_scene.rubble_meshes.size(); ++ridx) {
     if (pe_scene.rubble_meshes[ridx]) pe_scene.rubble_meshes[ridx]->visible = false;
+  }
+
+  // Sync Secondary Jagged Polygonal Fractured Concrete Slab Pieces (with protruding bent rebar wires!)
+  std::size_t fidx = 0;
+  for (const auto& fp : sim.fracturedPieces()) {
+    if (!fp.active || fidx >= pe_scene.fractured_piece_meshes.size()) continue;
+    auto& fm = pe_scene.fractured_piece_meshes[fidx++];
+    if (fm) {
+      fm->visible = true;
+      fm->position.set(fp.x, fp.y, fp.z);
+      fm->rotation.set(fp.rx, fp.ry, fp.rz);
+      fm->scale.set(fp.sx, fp.sy, fp.sz);
+      if (fm->material) fm->material->color = fs::Color(fp.color_hex);
+    }
+  }
+  for (; fidx < pe_scene.fractured_piece_meshes.size(); ++fidx) {
+    if (pe_scene.fractured_piece_meshes[fidx]) pe_scene.fractured_piece_meshes[fidx]->visible = false;
+  }
+
+  // Sync Persistent Ground Demolition Fallout, Blast Scorch & Cracked-Sidewalk Decals!
+  {
+    const auto& sum = sim.summary();
+    const double dmg_prog = std::clamp(sum.collapsed_fraction_01 * 2.8, 0.0, 1.0);
+    for (auto& dm : pe_scene.ground_fallout_decals) {
+      if (!dm || !dm->material) continue;
+      if (dmg_prog > 0.02) {
+        dm->visible = true;
+        const double dsc = 0.56 + 0.48 * dmg_prog;
+        dm->scale.set(dsc, dsc, 1.0);
+        dm->material->opacity = std::clamp(0.18 + 0.70 * dmg_prog, 0.0, 0.86);
+      } else {
+        dm->visible = false;
+      }
+    }
+    for (auto& sm : pe_scene.flank_scorch_decals) {
+      if (!sm || !sm->material) continue;
+      if (dmg_prog > 0.08) {
+        sm->visible = true;
+        sm->material->opacity = std::clamp(0.68 * dmg_prog, 0.0, 0.68);
+      } else {
+        sm->visible = false;
+      }
+    }
   }
 
   // Sync Exposed Bent 3-Bar B500B Steel Rebar Cage Mesh

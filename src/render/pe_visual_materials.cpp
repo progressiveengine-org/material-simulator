@@ -1290,6 +1290,320 @@ fs::ShaderPatchPtr createPbr4DamageDecalPatch(
   return patch;
 }
 
+// Rich 256x256 East German GDR WBS 70 Apartment Interior Cross-Section Wall Texture:
+// Whitewashed ceiling frieze, 1970s textured wallpaper, painted wooden interior door (Zimmertuer) with frame & handle,
+// ribbed cast-iron radiator (Heizkoerper), framed wall print, dark wood baseboard & rough broken concrete joint scars!
+fs::TexturePtr proceduralGdrInteriorRoomTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 256;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    for (int y = 0; y < kS; ++y) {
+      for (int x = 0; x < kS; ++x) {
+        const double u = static_cast<double>(x) / static_cast<double>(kS);
+        const double v = static_cast<double>(y) / static_cast<double>(kS);
+        const double grain = hash01(x / 2, y / 2, 0x7a41u);
+        const double fine = hash01(x, y, 0x3c91u);
+        // Subtle 1970s GDR vertical geometric wallpaper pattern
+        const double stripe = ((x % 16) < 3) ? 0.94 : (((x % 16) == 8) ? 1.03 : 1.0);
+        const double motif = ((((x / 8) + (y / 12)) & 1) == 0 && (x % 8) >= 3 && (x % 8) <= 4 && (y % 12) >= 5 && (y % 12) <= 6) ? 0.92 : 1.0;
+        double r = (212.0 + 10.0 * grain) * stripe * motif;
+        double g = (204.0 + 10.0 * grain) * stripe * motif;
+        double b = (188.0 + 8.0 * grain) * stripe * motif;
+
+        // Top & bottom torn dark-grey concrete joint scar + whitewashed ceiling frieze
+        if (y < 7 || y >= kS - 8) {
+          // Rough fractured concrete floor/ceiling joint line visible at slab slice edges
+          const double chip = 84.0 + 48.0 * grain + 26.0 * fine;
+          r = chip; g = chip * 0.99; b = chip * 0.96;
+        } else if (y < 18) {
+          // Dark varnished wood floor baseboard (Fussleiste)
+          r = 92.0 + 12.0 * grain; g = 64.0 + 10.0 * grain; b = 46.0 + 8.0 * grain;
+        } else if (y > kS - 28) {
+          // Crisp whitewashed ceiling plaster frieze band
+          r = 232.0 + 8.0 * grain; g = 230.0 + 8.0 * grain; b = 224.0 + 8.0 * grain;
+        }
+
+        // Interior painted wooden apartment door (Zimmertuer) at u in [0.18..0.38], v in [0.06..0.76]
+        if (u > 0.17 && u < 0.39 && v > 0.05 && v < 0.78) {
+          const bool jamb = (u < 0.195 || u > 0.365 || v > 0.745);
+          const bool inset = (u > 0.22 && u < 0.34 && ((v > 0.14 && v < 0.38) || (v > 0.44 && v < 0.68)));
+          const bool handle = (std::hypot((u - 0.345) * 1.4, v - 0.40) < 0.015);
+          if (handle) {
+            r = 198.0; g = 172.0; b = 96.0;  // Brass door handle
+          } else if (jamb) {
+            r = 148.0 + 10.0 * grain; g = 136.0 + 10.0 * grain; b = 120.0 + 8.0 * grain;
+          } else {
+            const double panel_s = inset ? 0.91 : 1.0;
+            r = (198.0 + 8.0 * grain) * panel_s;
+            g = (188.0 + 8.0 * grain) * panel_s;
+            b = (168.0 + 8.0 * grain) * panel_s;
+          }
+        }
+
+        // Classic white ribbed cast-iron radiator (Heizkoerper) near front window side u in [0.68..0.88], v in [0.10..0.32]
+        if (u > 0.68 && u < 0.88 && v > 0.10 && v < 0.32) {
+          const double rib = 0.68 + 0.32 * std::sin(u * 210.0);
+          const double rim = (v < 0.125 || v > 0.295) ? 0.85 : 1.0;
+          r = 228.0 * rib * rim;
+          g = 228.0 * rib * rim;
+          b = 224.0 * rib * rim;
+        }
+
+        // Subtle framed living-room picture on center wall u in [0.46..0.60], v in [0.50..0.68]
+        if (u > 0.46 && u < 0.60 && v > 0.50 && v < 0.68) {
+          const bool frame = (u < 0.475 || u > 0.585 || v < 0.515 || v > 0.665);
+          if (frame) {
+            r = 88.0; g = 62.0; b = 42.0;
+          } else {
+            const double sky_p = std::clamp((v - 0.52) / 0.14, 0.0, 1.0);
+            r = 128.0 + 62.0 * sky_p; g = 148.0 + 48.0 * sky_p; b = 132.0 + 52.0 * sky_p;
+          }
+        }
+
+        // Vertical room-corner shadow AO & dust grime near ceiling/floor corners
+        const double edge_ao = std::min({1.0, u * 9.0 + 0.55, (1.0 - u) * 9.0 + 0.55});
+        const double dust_wash = 0.86 + 0.14 * v;
+        r *= edge_ao * dust_wash;
+        g *= edge_ao * dust_wash;
+        b *= edge_ao * dust_wash;
+
+        putPx(px, kS, kS, x, y,
+              static_cast<std::uint8_t>(std::clamp(r, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(g, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(b, 0.0, 255.0)));
+      }
+    }
+    auto tex = makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_gdr_interior_room");
+    tex->repeat.set(1.0, 1.0);
+    return tex;
+  }();
+  return cached;
+}
+
+// Persistent Radial Demolition Ground Fallout, Concrete Dust Blanket, Blast Soot & Asphalt Crack Decal (alpha-feathered!)
+fs::TexturePtr proceduralDemolitionFalloutDecalTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 256;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 0);
+    auto smoothstepD = [](double e0, double e1, double xv) -> double {
+      const double t = std::clamp((xv - e0) / std::max(1e-9, e1 - e0), 0.0, 1.0);
+      return t * t * (3.0 - 2.0 * t);
+    };
+    for (int y = 0; y < kS; ++y) {
+      for (int x = 0; x < kS; ++x) {
+        const double nx = (static_cast<double>(x) / static_cast<double>(kS - 1)) * 2.0 - 1.0;
+        const double ny = (static_cast<double>(y) / static_cast<double>(kS - 1)) * 2.0 - 1.0;
+        const double r = std::hypot(nx, ny);
+        const double ang = std::atan2(ny, nx);
+        const double ray = 0.5 + 0.30 * std::sin(ang * 9.0 + 0.4) + 0.20 * std::cos(ang * 17.0 - 1.1);
+        const double n1 = hash01(x / 4, y / 4, 0x61b3u);
+        const double n2 = hash01(x, y, 0x93d7u);
+        const double eff_r = r / (0.82 + 0.24 * ray);
+        // Smooth organic outer dust apron falloff (ZERO hard rectangle edge!)
+        const double dust_a = std::clamp(1.0 - smoothstepD(0.18, 0.96, eff_r), 0.0, 1.0);
+        // Inner dark blast scorch + cracked asphalt spiderweb near detonation epicenter
+        const double scorch = std::clamp(1.0 - smoothstepD(0.06, 0.52, r * (0.9 + 0.25 * n1)), 0.0, 1.0);
+        const double crack_ang = std::abs(std::sin(ang * 7.0 + r * 5.2 + n1 * 1.4));
+        const double crack = (r > 0.08 && r < 0.72 && crack_ang < 0.045) ? (1.0 - r / 0.72) : 0.0;
+
+        // Pale crushed-concrete lime dust outside transitioning to charcoal blast soot inside
+        double cr = 186.0 + 28.0 * n1 + 14.0 * (n2 - 0.5);
+        double cg = 182.0 + 26.0 * n1 + 14.0 * (n2 - 0.5);
+        double cb = 172.0 + 24.0 * n1 + 12.0 * (n2 - 0.5);
+        cr = cr * (1.0 - 0.68 * scorch) + 34.0 * (0.68 * scorch);
+        cg = cg * (1.0 - 0.68 * scorch) + 32.0 * (0.68 * scorch);
+        cb = cb * (1.0 - 0.68 * scorch) + 30.0 * (0.68 * scorch);
+        if (crack > 0.15) {
+          cr *= (1.0 - 0.70 * crack);
+          cg *= (1.0 - 0.70 * crack);
+          cb *= (1.0 - 0.70 * crack);
+        }
+        const double alpha = std::clamp(dust_a * (0.62 + 0.34 * n1) + 0.28 * scorch + 0.45 * crack, 0.0, 0.94) *
+                             std::clamp((1.0 - r) * 5.0, 0.0, 1.0);
+        const std::size_t o = static_cast<std::size_t>((y * kS + x) * 4);
+        px[o + 0] = static_cast<std::uint8_t>(std::clamp(cr, 0.0, 255.0));
+        px[o + 1] = static_cast<std::uint8_t>(std::clamp(cg, 0.0, 255.0));
+        px[o + 2] = static_cast<std::uint8_t>(std::clamp(cb, 0.0, 255.0));
+        px[o + 3] = static_cast<std::uint8_t>(std::clamp(alpha * 255.0, 0.0, 255.0));
+      }
+    }
+    auto tex = makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_demolition_fallout_decal");
+    tex->wrapS = fs::Wrapping::ClampToEdge;
+    tex->wrapT = fs::Wrapping::ClampToEdge;
+    tex->repeat.set(1.0, 1.0);
+    return tex;
+  }();
+  return cached;
+}
+
+fs::ShaderPatchPtr createArchitecturalPbrPatch(
+    double bump_strength,
+    double roughness,
+    double ao_crevice,
+    double sky_refl,
+    double fracture_damage) {
+  auto patch = std::make_shared<fs::ShaderPatch>();
+  patch->key = "ms_arch_pbr_microrelief_v1";
+  patch->uniform("uMsClipPlane", sharedClipPlaneUniform());
+  patch->uniform(
+      "uMsArchPbr1",
+      fs::uniform(fs::Vector4(
+          std::clamp(bump_strength, 0.0, 1.5),
+          std::clamp(roughness, 0.04, 0.98),
+          std::clamp(ao_crevice, 0.0, 1.0),
+          std::clamp(sky_refl, 0.0, 1.2))));
+  patch->uniform(
+      "uMsArchPbr2",
+      fs::uniform(fs::Vector4(std::clamp(fracture_damage, 0.0, 1.0), 0.0, 0.0, 0.0)));
+
+  patch->after(
+      fs::ShaderPatch::Vertex,
+      "common",
+      "varying vec3 vMsWorldPos;\n"
+      "varying vec3 vMsLocalPos;\n"
+      "varying vec2 vMsUv;\n");
+  patch->after(
+      fs::ShaderPatch::Vertex,
+      "project_vertex",
+      "vec4 msWp4 = vec4(transformed, 1.0);\n"
+      "#ifdef USE_INSTANCING\n"
+      "  msWp4 = instanceMatrix * msWp4;\n"
+      "#endif\n"
+      "msWp4 = modelMatrix * msWp4;\n"
+      "vMsWorldPos = msWp4.xyz;\n"
+      "vMsLocalPos = transformed;\n"
+      "#ifdef USE_MAP\n"
+      "  vMsUv = uv;\n"
+      "#else\n"
+      "  vMsUv = vec2(0.5, 0.5);\n"
+      "#endif\n");
+
+  patch->after(
+      fs::ShaderPatch::Fragment,
+      "common",
+      "uniform vec4 uMsClipPlane;\n"
+      "uniform vec4 uMsArchPbr1;\n"
+      "uniform vec4 uMsArchPbr2;\n"
+      "varying vec3 vMsWorldPos;\n"
+      "varying vec3 vMsLocalPos;\n"
+      "varying vec2 vMsUv;\n"
+      "float msArchHash(vec2 p) {\n"
+      "  vec3 p3 = fract(vec3(p.xyx) * 0.1031);\n"
+      "  p3 += dot(p3, p3.yzx + 33.33);\n"
+      "  return fract((p3.x + p3.y) * p3.z);\n"
+      "}\n"
+      "float msArchNoise(vec2 p) {\n"
+      "  vec2 i = floor(p);\n"
+      "  vec2 f = fract(p);\n"
+      "  vec2 u = f * f * (3.0 - 2.0 * f);\n"
+      "  return mix(mix(msArchHash(i), msArchHash(i + vec2(1.0, 0.0)), u.x),\n"
+      "             mix(msArchHash(i + vec2(0.0, 1.0)), msArchHash(i + vec2(1.0, 1.0)), u.x), u.y);\n"
+      "}\n"
+      "vec3 msDaylightSkyEnv(vec3 R, float rough) {\n"
+      "  float up = clamp(R.y, -1.0, 1.0);\n"
+      "  vec3 gnd = vec3(0.24, 0.25, 0.26);\n"
+      "  vec3 hor = vec3(0.76, 0.84, 0.92);\n"
+      "  vec3 zen = vec3(0.32, 0.55, 0.86);\n"
+      "  vec3 env = (up < 0.0) ? mix(hor, gnd, smoothstep(0.0, -0.55, up))\n"
+      "                        : mix(hor, zen, smoothstep(0.0, 0.78, up));\n"
+      "  vec3 sunDir = normalize(vec3(-0.52, 0.65, 0.55));\n"
+      "  float sunSpec = pow(max(0.0, dot(R, sunDir)), mix(72.0, 5.0, rough));\n"
+      "  float cloudBand = 0.5 + 0.5 * sin(R.x * 7.0 + R.z * 5.0 + R.y * 9.0);\n"
+      "  env = mix(env, vec3(0.95, 0.96, 0.98), cloudBand * smoothstep(0.04, 0.45, up) * (1.0 - 0.5 * rough) * 0.45);\n"
+      "  env += vec3(1.65, 1.52, 1.32) * sunSpec * (1.0 - 0.65 * rough);\n"
+      "  return env;\n"
+      "}\n");
+
+  patch->after(
+      fs::ShaderPatch::Fragment,
+      "clipping_planes_fragment",
+      "if (dot(vMsWorldPos, uMsClipPlane.xyz) + uMsClipPlane.w > 0.0) discard;\n");
+
+  // 1) Architectural weathering variation, panel-joint crevice AO, ground splash & dynamic impact cracks on albedo!
+  patch->after(
+      fs::ShaderPatch::Fragment,
+      "map_fragment",
+      "{\n"
+      "  float aoStr = uMsArchPbr1.z;\n"
+      "  float dmg = uMsArchPbr2.x;\n"
+      "  if (aoStr > 0.01) {\n"
+      "    // Subtle macro concrete weathering & rainwater staining across the full 43m x 36m facade!\n"
+      "    float wMacro = msArchNoise(vMsWorldPos.xy * 0.14 + vMsWorldPos.zy * 0.11);\n"
+      "    float wStreak = msArchNoise(vec2(vMsWorldPos.x * 1.45 + vMsWorldPos.z * 0.9, vMsWorldPos.y * 0.22));\n"
+      "    float grime = 1.0 - aoStr * (0.14 * (1.0 - wMacro) + 0.12 * smoothstep(0.55, 0.95, wStreak));\n"
+      "    // Crevice AO along outer precast panel seams (Fugen) & recessed window openings!\n"
+      "    vec2 fuv = fract(vMsUv);\n"
+      "    float seamD = min(min(fuv.x, 1.0 - fuv.x), min(fuv.y, 1.0 - fuv.y));\n"
+      "    float seamAo = mix(0.68, 1.0, smoothstep(0.0, 0.055, seamD));\n"
+      "    // Ground-level moisture/dirt splash darkening near sidewalk & basement plinth!\n"
+      "    float gndSplash = mix(0.76, 1.0, smoothstep(0.15, 2.35, vMsWorldPos.y));\n"
+      "    diffuseColor.rgb *= grime * mix(1.0, seamAo, aoStr) * mix(1.0, gndSplash, aoStr * 0.7);\n"
+      "  }\n"
+      "  if (dmg > 0.04) {\n"
+      "    // Jagged dark stress/impact crack veins & light pulverized concrete spall halo on fractured slabs!\n"
+      "    float c1 = abs(msArchNoise(vMsLocalPos.xy * 3.4 + vMsLocalPos.yz * 2.7 + 1.3) - 0.5);\n"
+      "    float c2 = abs(msArchNoise(vMsLocalPos.xy * 7.8 - vMsLocalPos.xz * 6.2 + 4.1) - 0.5);\n"
+      "    float crack = smoothstep(0.045, 0.008, min(c1, c2 * 1.15)) * dmg;\n"
+      "    float spall = smoothstep(0.11, 0.035, c1) * (1.0 - crack) * dmg * 0.35;\n"
+      "    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.77, 0.74), spall);\n"
+      "    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.08, 0.07, 0.07), crack * 0.85);\n"
+      "  }\n"
+      "}\n");
+
+  // 2) Mikkelsen Surface-Gradient Per-Pixel Normal Perturbation in View Space (pebble aggregate + recessed Fugen + cracks!)
+  patch->after(
+      fs::ShaderPatch::Fragment,
+      "normal_fragment_maps",
+      "{\n"
+      "  float bumpStr = uMsArchPbr1.x;\n"
+      "  float dmg = uMsArchPbr2.x;\n"
+      "  if (bumpStr > 0.01) {\n"
+      "    vec2 pCoord = vMsLocalPos.xy * 4.5 + vMsLocalPos.zy * 4.1;\n"
+      "    float hPebble = msArchNoise(pCoord * 3.8) * 0.55 + msArchNoise(pCoord * 11.5) * 0.30;\n"
+      "    vec2 fuv = fract(vMsUv);\n"
+      "    float seamD = min(min(fuv.x, 1.0 - fuv.x), min(fuv.y, 1.0 - fuv.y));\n"
+      "    float hSeam = -0.75 * (1.0 - smoothstep(0.0, 0.038, seamD));\n"
+      "    float hCrack = -0.90 * dmg * smoothstep(0.055, 0.01, abs(msArchNoise(vMsLocalPos.xy * 3.4 + vMsLocalPos.yz * 2.7 + 1.3) - 0.5));\n"
+      "    float hVal = hPebble + hSeam + hCrack;\n"
+      "    vec3 vdx = dFdx(-vViewPosition);\n"
+      "    vec3 vdy = dFdy(-vViewPosition);\n"
+      "    vec3 r1 = cross(vdy, normal);\n"
+      "    vec3 r2 = cross(normal, vdx);\n"
+      "    float det = dot(vdx, r1);\n"
+      "    if (abs(det) > 1e-6) {\n"
+      "      float dhdx = dFdx(hVal);\n"
+      "      float dhdy = dFdy(hVal);\n"
+      "      vec3 surfGrad = sign(det) * (dhdx * r1 + dhdy * r2) / max(1e-5, abs(det));\n"
+      "      normal = normalize(normal - clamp(surfGrad * (bumpStr * 0.14), vec3(-0.34), vec3(0.34)));\n"
+      "    }\n"
+      "  }\n"
+      "}\n");
+
+  // 3) Daylight Sky Fresnel Reflection (crisp sky/cloud glint on glazing & car paint, subtle mineral sheen on concrete!)
+  patch->before(
+      fs::ShaderPatch::Fragment,
+      "opaque_fragment",
+      "{\n"
+      "  float rough = uMsArchPbr1.y;\n"
+      "  float reflAmt = uMsArchPbr1.w;\n"
+      "  if (reflAmt > 0.01) {\n"
+      "    vec3 V = normalize(vViewPosition);\n"
+      "    float ndotv = max(0.0, dot(normal, V));\n"
+      "    vec3 rView = reflect(-V, normal);\n"
+      "    vec3 rWorld = normalize(transpose(mat3(viewMatrix)) * rView);\n"
+      "    float f0 = mix(0.035, 0.08, 1.0 - rough);\n"
+      "    float fresnel = f0 + (1.0 - f0) * pow(1.0 - ndotv, 5.0);\n"
+      "    vec3 env = msDaylightSkyEnv(rWorld, rough);\n"
+      "    outgoingLight += env * fresnel * reflAmt * (1.25 - 0.70 * rough);\n"
+      "  }\n"
+      "  if (!gl_FrontFacing && dot(uMsClipPlane.xyz, uMsClipPlane.xyz) > 0.01) {\n"
+      "    float hatch = step(0.5, fract((vMsWorldPos.x + vMsWorldPos.y + vMsWorldPos.z) * 24.0));\n"
+      "    outgoingLight = mix(outgoingLight, vec3(0.96, 0.56, 0.16) * (0.50 + 0.40 * hatch), 0.45);\n"
+      "  }\n"
+      "}\n");
+  return patch;
+}
+
 fs::MaterialPtr createVolumetricPlumeMaterial(
     double point_size_px,
     bool fiery,
@@ -1304,40 +1618,98 @@ void main() {
 #ifdef USE_COLOR
   vColor = color;
 #else
-  vColor = vec3(0.72, 0.75, 0.80);
+  vColor = vec3(0.76, 0.74, 0.70);
 #endif
   vSeed = dot(position, vec3(13.7, 29.3, 17.9));
-  float persp = clamp(5.8 / max(1.1, -mvPos.z), 0.45, 2.4);
-  gl_PointSize = clamp(uPointSize * persp, 10.0, 108.0);
+  // Smooth metric-consistent perspective scaling so both 4 m studio and 63 m 11-story clouds billow richly!
+  float persp = clamp(12.0 / max(1.4, -mvPos.z), 0.58, 2.25);
+  gl_PointSize = clamp(uPointSize * persp, 12.0, 148.0);
 }
 )GLSL";
   static const char* kPlumeFs = R"GLSL(
 uniform float uFiery;
+uniform sampler2D tPlumeDepth;
+uniform vec2 uViewportSize;
+uniform vec2 uCamNearFar;
+uniform float uHasDepth;
 varying vec3 vColor;
 varying float vSeed;
+
+float plHash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float plNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(plHash(i), plHash(i + vec2(1.0, 0.0)), u.x),
+             mix(plHash(i + vec2(0.0, 1.0)), plHash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float plLinearDepth(float d, float nZ, float fZ) {
+  float zNdc = d * 2.0 - 1.0;
+  return (2.0 * nZ * fZ) / max(0.0001, fZ + nZ - zNdc * (fZ - nZ));
+}
+
 void main() {
   vec2 p = gl_PointCoord * 2.0 - 1.0;
   float r2 = dot(p, p);
   if (r2 > 1.0) discard;
-  // Multi-lobe turbulent billow profile so smoke/dust/fire looks organic, never flat circles!
-  float ang = atan(p.y, p.x);
-  float wisp = 0.50 + 0.28 * sin(ang * 3.0 + vSeed) + 0.22 * cos(ang * 5.0 - vSeed * 1.7 + r2 * 4.2);
-  float edge = clamp(1.0 - r2 * (0.78 + 0.42 * wisp), 0.0, 1.0);
-  float density = pow(edge, 1.75) * (0.68 + 0.32 * wisp);
+
+  // Per-puff random rotation + 3-octave volumetric cauliflower fBM billow!
+  float cs = cos(vSeed), sn = sin(vSeed);
+  vec2 rp = mat2(cs, -sn, sn, cs) * p;
+  vec2 off = vec2(fract(vSeed * 0.17) * 19.0, fract(vSeed * 0.31) * 19.0);
+  float n1 = plNoise(rp * 2.4 + off);
+  float n2 = plNoise(rp * 5.2 - off * 0.7);
+  float n3 = plNoise(rp * 10.4 + off * 1.3);
+  float fbm = 0.56 * n1 + 0.30 * n2 + 0.14 * n3;
+
+  float radial = clamp(1.0 - r2 * (0.76 + 0.44 * (1.0 - fbm)), 0.0, 1.0);
+  float density = pow(radial, 1.55) * (0.52 + 0.68 * fbm);
+
+  // True Hardware Depth-Buffer Soft Particles: smoothly melts dust into walls, cars & asphalt (zero hard cut lines!)
+  float softFade = 1.0;
+  if (uHasDepth > 0.5) {
+    vec2 suv = clamp(gl_FragCoord.xy / max(vec2(1.0), uViewportSize), vec2(0.001), vec2(0.999));
+    float sceneZ = plLinearDepth(texture(tPlumeDepth, suv).r, uCamNearFar.x, uCamNearFar.y);
+    float partZ = plLinearDepth(gl_FragCoord.z, uCamNearFar.x, uCamNearFar.y);
+    float softSpan = max(0.55, uCamNearFar.y * 0.0065);
+    softFade = smoothstep(0.0, softSpan, max(0.0, sceneZ - partZ));
+  }
+
   if (uFiery > 0.5) {
-    // Blackbody fire core (white-yellow center -> deep orange -> crimson ember edge)
-    vec3 flame = mix(vec3(1.15, 0.24, 0.04), vec3(1.85, 1.38, 0.62), smoothstep(0.18, 0.85, density));
-    gl_FragColor = vec4(flame * (0.55 + 0.95 * vColor.r), density * 0.78);
+    vec3 flame = mix(vec3(1.15, 0.24, 0.04), vec3(1.88, 1.42, 0.64), smoothstep(0.16, 0.84, density));
+    gl_FragColor = vec4(flame * (0.55 + 0.95 * vColor.r), density * softFade * 0.80);
   } else {
-    // Sunlit volumetric concrete dust / oil smoke with subtle top-lit self-shadowing
-    float topLit = 0.72 + 0.34 * clamp(-p.y * 0.65 + 0.35, 0.0, 1.0);
-    gl_FragColor = vec4(vColor * topLit, density * 0.46);
+    // Directional Volumetric Self-Shadowing (Beer-Lambert sunlit upper-left cream crest vs cool shadowed underside!)
+    vec2 sun2d = normalize(vec2(-0.55, -0.70));  // Upper-left raking sun in gl_PointCoord space (-Y = up!)
+    float sunDot = clamp(dot(p, sun2d) * 0.62 + 0.48, 0.0, 1.0);
+    // Secondary sample toward sun for genuine multi-lobe volumetric self-shadowing!
+    vec2 rpSun = mat2(cs, -sn, sn, cs) * (p + sun2d * 0.22);
+    float occ = plNoise(rpSun * 2.4 + off);
+    float selfLit = clamp(0.52 + 0.54 * sunDot + 0.26 * (fbm - occ), 0.36, 1.18);
+    vec3 warmCrest = vColor * vec3(1.06, 1.03, 0.96);
+    vec3 coolCore = vColor * vec3(0.68, 0.72, 0.77);
+    vec3 col = mix(coolCore, warmCrest, clamp((selfLit - 0.36) / 0.82, 0.0, 1.0));
+    gl_FragColor = vec4(col, clamp(density * softFade * 0.54, 0.0, 0.86));
   }
 }
 )GLSL";
+  auto uDepth = fs::uniform(fs::TexturePtr{});
+  auto uSize = fs::uniform(fs::Vector2(800.0, 500.0));
+  auto uNearFar = fs::uniform(fs::Vector2(0.1, 200.0));
+  auto uHasDepth = fs::uniform(0.0);
+
   std::map<std::string, fs::UniformPtr> uniforms;
   uniforms["uPointSize"] = fs::uniform(point_size_px);
   uniforms["uFiery"] = fs::uniform(fiery ? 1.0 : 0.0);
+  uniforms["tPlumeDepth"] = uDepth;
+  uniforms["uViewportSize"] = uSize;
+  uniforms["uCamNearFar"] = uNearFar;
+  uniforms["uHasDepth"] = uHasDepth;
+
   fs::MaterialParams mp{};
   mp.vertexColors = true;
   mp.transparent = true;
@@ -1345,7 +1717,29 @@ void main() {
   mp.blending = fiery ? fs::Blending::Additive : fs::Blending::Normal;
   mp.toneMapped = true;
   mp.name = name;
-  return fs::shaderMaterial(kPlumeVs, kPlumeFs, std::move(uniforms), mp);
+  auto mat = fs::shaderMaterial(kPlumeVs, kPlumeFs, std::move(uniforms), mp);
+  mat->onBeforeRender = [uDepth, uSize, uNearFar, uHasDepth](fs::Renderer& r, fs::Scene&, fs::Camera& cam) {
+    const auto activeRt = r.getRenderTarget();
+    const int w = std::max(64, activeRt ? activeRt->width : r.bufferWidth());
+    const int h = std::max(64, activeRt ? activeRt->height : r.bufferHeight());
+    auto& refRt = sharedRefractionTarget();
+    if (!refRt || refRt->width != w || refRt->height != h) {
+      refRt = fs::make<fs::RenderTarget>(w, h, true, 1);
+      refRt->depthTexture = true;
+      refRt->halfFloat = false;
+      refRt->texture->minFilter = fs::Filter::Linear;
+      refRt->texture->magFilter = fs::Filter::Linear;
+    }
+    if (r.copyColorDepth(refRt, activeRt) && refRt->depthMap) {
+      uDepth->value = refRt->depthMap;
+      uHasDepth->value = 1.0;
+    } else {
+      uHasDepth->value = 0.0;
+    }
+    uSize->value = fs::Vector2(static_cast<double>(w), static_cast<double>(h));
+    uNearFar->value = fs::Vector2(std::max(0.01, cam.near), std::max(1.0, cam.far));
+  };
+  return mat;
 }
 
 fs::TexturePtr proceduralLabFloorTexture() {
