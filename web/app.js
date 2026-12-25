@@ -1030,7 +1030,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=36";
+  const WASM_VER = "v=37";
   function initPe3DBridge() {
     const statusBadge = document.getElementById("pe3d-status");
     const script = document.createElement("script");
@@ -4515,7 +4515,7 @@
     resetMillingWorkpiece();
     resetThermalPlate();
     simClockS = 0;
-    const clkEl = document.getElementById("pe3d-sim-clock");
+    const clkEl = document.getElementById("sim-clock-badge");
     if (clkEl) clkEl.textContent = "t = 0.000 s";
     if (pe3dReady && pe3dMod) {
       pe3dMod.ccall("pe3d_reset", null, [], []);
