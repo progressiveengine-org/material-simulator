@@ -441,5 +441,11 @@
   "ui.m45_thick": "玻璃厚度 (mm)",
   "ui.m45_temp": "环境温度 (°C) [低温脆化 PVB/PC]",
   "ui.m45_tint": "防爆/贴膜（粘住钢化玻璃碎粒）",
-  "ui.m45_strike": "+ 添加石子击打（或直接点击 3D 玻璃！）"
+  "ui.m45_strike": "+ 添加石子击打（或直接点击 3D 玻璃！）",
+  "ui.quick_press9": "500吨液压机：7类材料破碎",
+  "showcase.hydraulic_press_9": "500吨工业液压机 2.0（7种真实材料 + 实时力-位移曲线）",
+  "ui.m46_specimen": "测试试样与本构模型",
+  "ui.m46_tonnage": "最大压力吨位限制 (t)",
+  "ui.m46_speed": "压头速度 (mm/s) [Johnson-Cook 应变率]",
+  "ui.m46_retract": "达峰后自动回程（观察弹性回弹与永久压溃）"
 }

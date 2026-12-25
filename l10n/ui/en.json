@@ -187,8 +187,8 @@
   "ui.m17_zoom": "Seamless Multiscale Zoom (Macro -> Grains -> Atoms)",
   "ui.m17_vv_run": "Run 25-Benchmark V&V 2.0 Suite",
   "ui.m17_vv_md": "Download V&V Report (.md)",
-  "ui.vv_card_title": "Built-In Experimental Verification & Validation (V&V 7.5) Suite",
-  "cat.all": "All 45 Labs",
+  "ui.vv_card_title": "Built-In Experimental Verification & Validation (V&V 8.0) Suite",
+  "cat.all": "All 46 Labs",
   "cat.structures": "Structures & Civil",
   "cat.ballistics": "Ballistics & Fracture",
   "cat.automotive": "Auto, CNC & CAD",
@@ -441,5 +441,11 @@
   "ui.m45_thick": "Glass Thickness (mm)",
   "ui.m45_temp": "Ambient Temperature (C) [Cold Embrittles PVB/PC]",
   "ui.m45_tint": "Window Tint / Security Film (Holds Shattered ESG Curtain)",
-  "ui.m45_strike": "+ Strike Stone Chip (or Click 3D Glass!)"
+  "ui.m45_strike": "+ Strike Stone Chip (or Click 3D Glass!)",
+  "ui.quick_press9": "500t Press: 7-Material Fracture",
+  "showcase.hydraulic_press_9": "500t Industrial Hydraulic Press 2.0 (7 Real Materials + Live F-d)",
+  "ui.m46_specimen": "Test Specimen & Constitutive Law",
+  "ui.m46_tonnage": "Max Press Tonnage Limit (t)",
+  "ui.m46_speed": "Hydraulic Ram Speed (mm/s) [Johnson-Cook Rate]",
+  "ui.m46_retract": "Auto-Retract After Peak Stroke (Observe Spring-Back vs Permanent Crush)"
 }

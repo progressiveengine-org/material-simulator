@@ -54,6 +54,7 @@
 #include "physics/generative_design_vv2_solver.h"
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/hydraulic_press_crash_3d_solver.h"
+#include "physics/hydraulic_press_sota_9_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/lab_curve_fitting_studio_solver.h"
@@ -993,6 +994,24 @@ struct GlassFracturePeScene {
 
 [[nodiscard]] GlassFracturePeScene buildGlassFracture3DPEScene(const GlassFracture3DSolver& sim);
 void syncGlassFracture3DPEScene(GlassFracturePeScene& pe_scene, const GlassFracture3DSolver& sim);
+
+// Scene 90: SOTA 9.0 500-Ton Industrial Hydraulic Press & Multi-Material Progressive Fracture Lab (91 Total PE 3D Scenes!)
+struct HydraulicPressSota9PeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Group> press_frame_group;
+  std::shared_ptr<fs::Group> ram_group;
+  std::shared_ptr<fs::Mesh> gauge_fill_mesh;
+  std::shared_ptr<fs::Mesh> specimen_mesh;
+  std::shared_ptr<fs::Mesh> optical_glass_mesh;
+  std::shared_ptr<fs::LineSegments> glass_crack_lines;
+  std::shared_ptr<fs::Points> glass_spall_points;
+  std::vector<std::shared_ptr<fs::Mesh>> fragment_meshes;
+  std::shared_ptr<fs::Points> spark_cloud;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] HydraulicPressSota9PeScene buildHydraulicPressSota9PEScene(const HydraulicPressSota9Solver& sim);
+void syncHydraulicPressSota9PEScene(HydraulicPressSota9PeScene& pe_scene, const HydraulicPressSota9Solver& sim);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

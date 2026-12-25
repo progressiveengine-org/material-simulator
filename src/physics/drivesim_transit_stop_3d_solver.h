@@ -183,6 +183,7 @@ class DriveSimTransitStop3DSolver {
   [[nodiscard]] FracturedGlassMeshData buildDeformedRoofGlassMesh() const;
   [[nodiscard]] FracturedGlassMeshData buildOpticalStopGlassMesh() const;
   [[nodiscard]] bool isPointInsideCarHull(double wx, double wy, double wz, double shrink_m = 0.0) const noexcept;
+  [[nodiscard]] double roofMaxBeamStretchFrac() const noexcept;
   [[nodiscard]] std::string statusJson() const;
 
   // Analytical reference solutions for Experimental V&V 7.0 (VV-166 .. VV-175)
@@ -206,7 +207,9 @@ class DriveSimTransitStop3DSolver {
   [[nodiscard]] double carProfileHeightAt(double lz) const noexcept;
   void resolvePointCarBounce(double& px, double& py, double& pz, double& vx, double& vy, double& vz,
                              double radius_m, double restitution) const noexcept;
-  [[nodiscard]] std::array<double, 3> deformRoofWorldPt(double lx, double ly, double lz, float& strain_out) const noexcept;
+  [[nodiscard]] double computeRoofGlobalLiftY() const noexcept;
+  [[nodiscard]] std::array<double, 3> deformRoofWorldPt(double lx, double ly, double lz, float& strain_out,
+                                                        double cached_lift_y = -1.0) const noexcept;
 
   DriveSimTransitStopConfig cfg_{};
   DriveSimTransitStopSummary summary_{};

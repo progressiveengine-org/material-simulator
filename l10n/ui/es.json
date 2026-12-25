@@ -441,5 +441,11 @@
   "ui.m45_thick": "Espesor del Vidrio (mm)",
   "ui.m45_temp": "Temperatura (°C) [El frío fragiliza PVB/PC]",
   "ui.m45_tint": "Lámina de Seguridad / Polarizado (retiene ESG)",
-  "ui.m45_strike": "+ Golpe de Piedra (o clic en vidrio 3D!)"
+  "ui.m45_strike": "+ Golpe de Piedra (o clic en vidrio 3D!)",
+  "ui.quick_press9": "Prensa 500t: 7 Materiales",
+  "showcase.hydraulic_press_9": "Prensa Hidráulica Industrial 500t 2.0 (7 Materiales + F-d)",
+  "ui.m46_specimen": "Probeta y Ley Constitutiva",
+  "ui.m46_tonnage": "Límite de Tonelaje (t)",
+  "ui.m46_speed": "Velocidad del Pistón (mm/s) [Johnson-Cook]",
+  "ui.m46_retract": "Retracción Automática (Recuperación Elástica vs Aplastamiento)"
 }

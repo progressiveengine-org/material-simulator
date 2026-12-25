@@ -55,6 +55,7 @@
 #include "physics/generative_design_vv2_solver.h"
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/hydraulic_press_crash_3d_solver.h"
+#include "physics/hydraulic_press_sota_9_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
@@ -687,6 +688,11 @@ struct Pe3DViewportApp {
   double glass9_energy = 1.0, glass9_temp = 20.0, glass9_thick = 5.0; bool glass9_tint = false;
   std::unique_ptr<ms::GlassFracture3DSolver> glass9_sim; ms::GlassFracturePeScene glass9_pe{}; std::string last_glass9_json = "{}";
 
+  // Scene 90: SOTA 9.0 500-Ton Industrial Hydraulic Press Multi-Material Lab (91 Total Live PE 3D Scenes!)
+  std::string press9_spec = "glass_esg";
+  double press9_tonnage = 300.0, press9_speed = 16.0; bool press9_retract = true;
+  std::unique_ptr<ms::HydraulicPressSota9Solver> press9_sim; ms::HydraulicPressSota9PeScene press9_pe{}; std::string last_press9_json = "{}";
+
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
       return {{"RHA 400mm", 0.40, 7850.0, 950.0e6, false, false, false, 0.0}};
@@ -1271,6 +1277,7 @@ struct Pe3DViewportApp {
     road9_sim.reset();
     stop9_sim.reset();
     glass9_sim.reset();
+    press9_sim.reset();
   }
 
   void rebuildTank3() {
@@ -1635,6 +1642,15 @@ struct Pe3DViewportApp {
     c.window_tint_film = glass9_tint;
     glass9_sim = std::make_unique<ms::GlassFracture3DSolver>(c);
     glass9_pe = ms::buildGlassFracture3DPEScene(*glass9_sim);
+  }
+  void rebuildPress9() {
+    ms::HydraulicPressSota9Config c{};
+    c.specimen = ms::parsePressSpecimenKind(press9_spec);
+    c.max_tonnage_t = std::clamp(press9_tonnage, 10.0, 500.0);
+    c.platen_speed_mms = std::clamp(press9_speed, 0.5, 50.0);
+    c.cycle_retract = press9_retract;
+    press9_sim = std::make_unique<ms::HydraulicPressSota9Solver>(c);
+    press9_pe = ms::buildHydraulicPressSota9PEScene(*press9_sim);
   }
 
   void rebuildMpmTaylor() {
@@ -2676,7 +2692,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 89:  // Realistic Multi-Type Polygonal Glass Fracture & Interactive Click-to-Shatter
-      default:
         if (!glass9_sim) rebuildGlass9();
         if (glass9_sim && glass9_pe.scene) {
           if (!paused) {
@@ -2686,6 +2701,19 @@ struct Pe3DViewportApp {
           }
           sc = glass9_pe.scene.get(); cam = glass9_pe.camera.get();
           tx = 0.0; ty = 0.86; tz = 0.0; dist = 1.88;
+        }
+        break;
+      case 90:  // SOTA 9.0 500-Ton Industrial Hydraulic Press & Multi-Material Progressive Fracture Lab
+      default:
+        if (!press9_sim) rebuildPress9();
+        if (press9_sim && press9_pe.scene) {
+          if (!paused) {
+            if (press9_sim->summary().sim_time_s > 7.5) press9_sim->reset();
+            (void)press9_sim->step(dt);
+            ms::syncHydraulicPressSota9PEScene(press9_pe, *press9_sim);
+          }
+          sc = press9_pe.scene.get(); cam = press9_pe.camera.get();
+          tx = 0.0; ty = 0.16; tz = 0.0; dist = 0.78;
         }
         break;
     }
@@ -2709,9 +2737,9 @@ struct Pe3DViewportApp {
       orbit.pitch += (orbit.target_pitch - orbit.pitch) * alpha;
       orbit.zoom += (orbit.target_zoom - orbit.zoom) * alpha;
 
-      // Outdoor urban crash-test Scene 88 preserves natural daylight sky when user hasn't picked Blueprint CAD!
+      // Outdoor urban crash-test Scene 88 & Bright Testing Lab Scene 90 preserve natural daylight lighting when user hasn't picked Blueprint CAD!
       const ms::PeStudioTheme eff_theme =
-          (active_scene == 88 && visual.theme == ms::PeStudioTheme::DarkroomLab)
+          ((active_scene == 88 || active_scene == 90) && visual.theme == ms::PeStudioTheme::DarkroomLab)
               ? ms::PeStudioTheme::DaylightStudio
               : visual.theme;
       ms::applyStudioThemeToScene(*sc, eff_theme, std::max(0.2, dist));
@@ -3364,7 +3392,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  g_app.active_scene = std::clamp(scene_index, 0, 89);
+  g_app.active_scene = std::clamp(scene_index, 0, 90);
 }
 
 PE3D_EXPORT void pe3d_set_quad_view(int enabled) {
@@ -5367,6 +5395,18 @@ PE3D_EXPORT const char* pe3d_glass9_status_json() {
   if (!g_app.glass9_sim) g_app.rebuildGlass9();
   g_app.last_glass9_json = g_app.glass9_sim ? g_app.glass9_sim->statusJson() : "{}";
   return g_app.last_glass9_json.c_str();
+}
+PE3D_EXPORT void pe3d_set_press9_params(const char* specimen, double tonnage_t, double speed_mms, int cycle_retract) {
+  if (specimen && specimen[0]) g_app.press9_spec = specimen;
+  g_app.press9_tonnage = tonnage_t;
+  g_app.press9_speed = speed_mms;
+  g_app.press9_retract = (cycle_retract != 0);
+  if (g_app.ready) g_app.rebuildPress9();
+}
+PE3D_EXPORT const char* pe3d_press9_status_json() {
+  if (!g_app.press9_sim) g_app.rebuildPress9();
+  g_app.last_press9_json = g_app.press9_sim ? g_app.press9_sim->statusJson() : "{}";
+  return g_app.last_press9_json.c_str();
 }
 
 }  // extern "C"

@@ -92,6 +92,7 @@
     tube_roadside_9: 86,
     drivesim_stop_9: 88,
     glass_fracture_9: 89,
+    hydraulic_press_9: 90,
   };
 
   let pe3dDebounceTimer = 0;
@@ -256,6 +257,9 @@
     }
     if (activeTab === "glass_fracture_9") {
       sc = 89;
+    }
+    if (activeTab === "hydraulic_press_9") {
+      sc = 90;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -975,10 +979,17 @@
         const tn = document.getElementById("inp-m45-tint").checked ? 1 : 0;
         pe3dMod.ccall("pe3d_set_glass9_params", null, ["string", "string", "number", "number", "number", "number"], [gl, im, en, tp, th, tn]);
       }
+      if (scope === "all" || scope === "hydraulic_press_9") {
+        const sp = document.getElementById("inp-m46-specimen").value;
+        const tn = parseFloat(document.getElementById("inp-m46-tonnage").value) || 300.0;
+        const vd = parseFloat(document.getElementById("inp-m46-speed").value) || 16.0;
+        const rt = document.getElementById("inp-m46-retract").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_press9_params", null, ["string", "number", "number", "number"], [sp, tn, vd, rt]);
+      }
     };
 
     applyFast();
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavy();
@@ -4184,6 +4195,7 @@
       document.getElementById("panel-m43").classList.toggle("hidden", activeTab !== "tube_roadside_9");
       document.getElementById("panel-m44").classList.toggle("hidden", activeTab !== "drivesim_stop_9");
       document.getElementById("panel-m45").classList.toggle("hidden", activeTab !== "glass_fracture_9");
+      document.getElementById("panel-m46").classList.toggle("hidden", activeTab !== "hydraulic_press_9");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -7199,6 +7211,13 @@
         document.getElementById("inp-m45-energy").value = "1.00";
         document.getElementById("val-m45-energy").textContent = "1.00";
         clickTab("glass_fracture_9");
+      } else if (q === "press_sota9") {
+        document.getElementById("inp-m46-specimen").value = "glass_esg";
+        document.getElementById("inp-m46-tonnage").value = "300";
+        document.getElementById("val-m46-tonnage").textContent = "300";
+        document.getElementById("inp-m46-speed").value = "16";
+        document.getElementById("val-m46-speed").textContent = "16";
+        clickTab("hydraulic_press_9");
       }
     });
   });
@@ -7377,6 +7396,19 @@
       pe3dMod.ccall("pe3d_glass9_strike", null, ["number", "number"], [u, v]);
     }
     forceTelemetryRefresh = true;
+  });
+
+  // Tab #46: SOTA 9.0 500-Ton Industrial Hydraulic Press Multi-Material Fracture Controls
+  ["inp-m46-specimen", "inp-m46-retract"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      syncPe3DScene(); pushSlidersToPe3D("hydraulic_press_9", true); forceTelemetryRefresh = true;
+    });
+  });
+  ["inp-m46-tonnage", "inp-m46-speed"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("hydraulic_press_9", false); forceTelemetryRefresh = true;
+    });
   });
 
   function renderTab39SparseFemDestruct8() {
@@ -7851,6 +7883,71 @@
     updateTelemetry(items, s.destruction ? "danger" : "safe", s.status || "READY");
   }
 
+  function renderTab46HydraulicPress9() {
+    const sp = document.getElementById("inp-m46-specimen").value;
+    const tn = parseFloat(document.getElementById("inp-m46-tonnage").value) || 300.0;
+    const vd = parseFloat(document.getElementById("inp-m46-speed").value) || 16.0;
+    const rt = document.getElementById("inp-m46-retract").checked ? 1 : 0;
+    let s = {};
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_press9_status_json", "string", [], []) || "{}");
+      } else if (wasmMod) {
+        wasmMod.ccall("ms_press9_eval", "number", ["string", "number", "number", "number"], [sp, tn, vd, rt]);
+        s = JSON.parse(wasmMod.ccall("ms_press9_json", "string", [], []) || "{}");
+      }
+    } catch (_e) {}
+
+    ctx.fillStyle = "#070c14";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText(`500t Hydraulic Press SOTA 9.0 — ${s.failure_mode || "INTACT"} (${s.phase || "READY"})`, 22, 32);
+
+    // Live 2D Force-Displacement Engineering Plot F(delta) + Analytical Reference Line
+    const gx = 64, gy = 54, gw = W - 104, gh = H - 108;
+    ctx.fillStyle = "#0b1322"; ctx.fillRect(gx, gy, gw, gh);
+    ctx.strokeStyle = "#334155"; ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; ++i) {
+      const y = gy + (gh * i) / 4;
+      ctx.beginPath(); ctx.moveTo(gx, y); ctx.lineTo(gx + gw, y); ctx.stroke();
+    }
+    const pts = Array.isArray(s.curve) ? s.curve : [];
+    const maxF = Math.max(50, Number(s.peak_force_kn || 0), Number(s.analytical_ref_kn || 0)) * 1.15;
+    const maxD = Math.max(15, Number(s.displacement_mm || 0), ...pts.map((p) => Number(p[0] || 0))) * 1.1;
+    if (s.analytical_ref_kn > 0) {
+      const ry = gy + gh - (Number(s.analytical_ref_kn) / maxF) * gh;
+      ctx.save();
+      ctx.setLineDash([6, 5]);
+      ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(gx, ry); ctx.lineTo(gx + gw, ry); ctx.stroke();
+      ctx.fillStyle = "#fbbf24"; ctx.font = "12px system-ui, sans-serif";
+      ctx.fillText(`Analytical Ref: ${Number(s.analytical_ref_kn).toFixed(1)} kN`, gx + 10, Math.max(gy + 14, ry - 6));
+      ctx.restore();
+    }
+    if (pts.length > 1) {
+      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      pts.forEach((p, idx) => {
+        const px = gx + (Number(p[0] || 0) / maxD) * gw;
+        const py = gy + gh - (Number(p[1] || 0) / maxF) * gh;
+        if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#cbd5e1"; ctx.font = "12px system-ui, sans-serif";
+    ctx.fillText(`Displacement delta: 0 .. ${maxD.toFixed(1)} mm`, gx + gw * 0.35, H - 18);
+    ctx.fillText(`Peak ${maxF.toFixed(0)} kN`, 8, gy + 12);
+
+    const items = [
+      ["Force / Peak / Ref", `${Number(s.force_kn || 0).toFixed(1)} kN | Peak ${Number(s.peak_force_kn || 0).toFixed(1)} | Ref ${Number(s.analytical_ref_kn || 0).toFixed(1)} kN`],
+      ["Stress / Strain / Set", `${Number(s.eng_stress_mpa || 0).toFixed(1)} MPa | eps ${Number(s.axial_strain_pct || 0).toFixed(1)}% | Perm ${Number(s.permanent_strain_pct || 0).toFixed(1)}%`],
+      ["Bulge J / Hertz / Lobes", `r/r0 ${Number(s.radial_bulge_ratio || 1).toFixed(3)} | J=${Number(s.volume_jacobian_j || 1).toFixed(3)} | ${s.concertina_lobes ? `${s.concertina_lobes} lobes` : `p0 ${Number(s.hertz_peak_pressure_gpa || 0).toFixed(2)} GPa`}`],
+      ["Work / Temp / Debris", `${Number(s.absorbed_work_j || 0).toFixed(0)} J | dT +${Number(s.temp_rise_k || 0).toFixed(1)} K | ${(s.active_glass_shards || 0) + (s.active_fragments || 0)} pcs`],
+    ];
+    updateTelemetry(items, s.fractured ? "danger" : (s.stalled ? "warn" : "safe"), `${s.failure_mode || "INTACT"} | ${s.phase || "READY"}`);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -7929,6 +8026,7 @@
     else if (activeTab === "tube_roadside_9") renderTab43TubeRoadside9();
     else if (activeTab === "drivesim_stop_9") renderTab44DriveSimStop9();
     else if (activeTab === "glass_fracture_9") renderTab45GlassFracture9();
+    else if (activeTab === "hydraulic_press_9") renderTab46HydraulicPress9();
     else renderMillingEmMultiscale();
   }
 

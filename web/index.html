@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Material Simulator 8.7 — Progressive Engine Multiphysics Lab</title>
+  <title>Material Simulator 9.0 — Progressive Engine Multiphysics Lab</title>
   <meta name="theme-color" content="#1f6feb" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="styles.css?v=28" />
@@ -33,13 +33,13 @@
 
   <div class="lab-nav-bar">
     <div id="cat-pills" class="pill-group" role="group" aria-label="Lab category filter">
-      <button type="button" class="pill active" data-cat-filter="all" data-i18n="cat.all">All 45 Labs</button>
+      <button type="button" class="pill active" data-cat-filter="all" data-i18n="cat.all">All 46 Labs</button>
       <button type="button" class="pill" data-cat-filter="structures" data-i18n="cat.structures">Structures &amp; Civil</button>
       <button type="button" class="pill" data-cat-filter="ballistics" data-i18n="cat.ballistics">Ballistics &amp; Fracture</button>
       <button type="button" class="pill" data-cat-filter="automotive" data-i18n="cat.automotive">Auto, CNC &amp; CAD</button>
       <button type="button" class="pill" data-cat-filter="quantum" data-i18n="cat.quantum">EM, Plasma &amp; Quantum</button>
     </div>
-    <input id="inp-lab-search" type="search" placeholder="Search 45 physics labs (Laminated Windshield Spiderweb, ESG Voronoi Glass, DriveSim Bus Stop, Metal Tube Brazier/Twist, 185 V&amp;V...)" aria-label="Search physics labs" />
+    <input id="inp-lab-search" type="search" placeholder="Search 46 physics labs (500t Multi-Material Press, Windshield VSG / ESG Glass, DriveSim Bus Stop, 200 V&amp;V 8.0...)" aria-label="Search physics labs" />
   </div>
   <div id="showcase-quickbar" class="showcase-quickbar" aria-label="One-click interactive demo presets">
     <button type="button" class="quick-pill" data-quick="bridge_pier" data-i18n="ui.quick_bridge_pier">Demolish Bridge Pier</button>
@@ -56,6 +56,7 @@
     <button type="button" class="quick-pill" data-quick="drivesim_sign_hit9" data-i18n="ui.quick_roadside9">Hit DriveSim Yield Sign / Ampel</button>
     <button type="button" class="quick-pill" data-quick="drivesim_stop_hit9" data-i18n="ui.quick_stop9">Smash DriveSim Bus/Tram Stop</button>
     <button type="button" class="quick-pill" data-quick="glass_shatter9" data-i18n="ui.quick_glass9">Shatter Windshield / ESG Glass</button>
+    <button type="button" class="quick-pill" data-quick="press_sota9" data-i18n="ui.quick_press9">500t Press: 7-Material Fracture</button>
   </div>
 
   <nav class="tabs" role="tablist">
@@ -104,6 +105,7 @@
     <button class="tab" data-tab="tube_roadside_9" data-cat="automotive" data-i18n="showcase.tube_roadside_9">Metal Tube Shell (Brazier/Twist/Tear) &amp; DriveSim Roadside Impact</button>
     <button class="tab" data-tab="drivesim_stop_9" data-cat="structures" data-i18n="showcase.drivesim_stop_9">DriveSim Procedural Bus/Tram Stop Destruction (stopmodels.cpp)</button>
     <button class="tab" data-tab="glass_fracture_9" data-cat="ballistics" data-i18n="showcase.glass_fracture_9">Polygonal Glass Fracture Lab (Windshield VSG / ESG / Float / BR7)</button>
+    <button class="tab" data-tab="hydraulic_press_9" data-cat="ballistics" data-i18n="showcase.hydraulic_press_9">500t Industrial Hydraulic Press 2.0 (7 Real Materials + Live F-d)</button>
   </nav>
 
   <main class="workspace">
@@ -2119,6 +2121,34 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <!-- Tab #46: SOTA 9.0 500-Ton Industrial Hydraulic Press & Multi-Material Fracture Lab -->
+      <div id="panel-m46" class="control-group hidden">
+        <label class="field">
+          <span data-i18n="ui.m46_specimen">Test Specimen &amp; Constitutive Law</span>
+          <select id="inp-m46-specimen">
+            <option value="glass_esg">Tempered ESG Glass Block (Optical Glass 2.0 Voronoi Burst)</option>
+            <option value="concrete_c30">EN 12390-3 Concrete Cylinder C30/37 (62.5 deg Shear Cone)</option>
+            <option value="al6061_tube">Al-6061-T6 Thin Tube (Alexander Concertina Folding)</option>
+            <option value="steel_s235_tube">S235JR Structural Steel Tube (Plastic Hinges + Heating)</option>
+            <option value="bearing_52100">AISI 52100 Hardened Bearing Ball (Hertz + Brazilian Cleavage)</option>
+            <option value="rubber_shore70">Shore 70A Rubber Cylinder (Mooney-Rivlin J=1 Spring-Back)</option>
+            <option value="paper_stack_500">500-Sheet Paper Ream (Compaction + Explosive Delamination)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m46_tonnage">Max Press Tonnage Limit (t)</span>: <strong id="val-m46-tonnage">300</strong></span>
+          <input id="inp-m46-tonnage" type="range" min="10" max="500" step="10" value="300" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="ui.m46_speed">Hydraulic Ram Speed (mm/s) [Johnson-Cook Rate]</span>: <strong id="val-m46-speed">16</strong></span>
+          <input id="inp-m46-speed" type="range" min="1" max="50" step="1" value="16" />
+        </label>
+        <label class="field-inline">
+          <input id="inp-m46-retract" type="checkbox" checked />
+          <span data-i18n="ui.m46_retract">Auto-Retract After Peak Stroke (Observe Spring-Back vs Permanent Crush)</span>
+        </label>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -2203,7 +2233,7 @@ G01 X-110 Y20 Z-24</textarea>
 
     <div class="tool-card">
       <div class="tool-header">
-        <h2><span data-i18n="ui.vv_card_title">Built-In Experimental Verification &amp; Validation (V&amp;V 7.5) Suite</span> <span id="vv-summary-badge" class="engine-badge">185 Published Benchmarks</span></h2>
+        <h2><span data-i18n="ui.vv_card_title">Built-In Experimental Verification &amp; Validation (V&amp;V 8.0) Suite</span> <span id="vv-summary-badge" class="engine-badge">200 Published Benchmarks</span></h2>
       </div>
       <div class="table-scroll">
         <table class="data-table">
@@ -2225,6 +2255,6 @@ G01 X-110 Y20 Z-24</textarea>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=30"></script>
+  <script src="app.js?v=31"></script>
 </body>
 </html>

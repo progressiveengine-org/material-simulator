@@ -441,5 +441,11 @@
   "ui.m45_thick": "Glasdicke (mm)",
   "ui.m45_temp": "Temperatur (°C) [Kälte versprödet PVB/PC]",
   "ui.m45_tint": "Tönungs- / Sicherheitsfolie (hält ESG-Splitter)",
-  "ui.m45_strike": "+ Steinschlag (oder auf 3D-Glas klicken!)"
+  "ui.m45_strike": "+ Steinschlag (oder auf 3D-Glas klicken!)",
+  "ui.quick_press9": "500t Presse: 7 Werkstoffe",
+  "showcase.hydraulic_press_9": "500t Industrielle Hydraulikpresse 2.0 (7 Werkstoffe + F-d)",
+  "ui.m46_specimen": "Prüfkörper & Werkstoffgesetz",
+  "ui.m46_tonnage": "Max. Presskraft (t)",
+  "ui.m46_speed": "Stempelgeschwindigkeit (mm/s) [Johnson-Cook]",
+  "ui.m46_retract": "Automatischer Rückhub (Rückfederung vs. plastische Verformung)"
 }

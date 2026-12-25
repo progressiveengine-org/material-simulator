@@ -9557,6 +9557,318 @@ void syncGlassFracture3DPEScene(GlassFracturePeScene& pe_scene, const GlassFract
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// Scene 90: SOTA 9.0 500-Ton Industrial Hydraulic Press & Multi-Material Progressive Fracture Lab (91 Total Live PE 3D Scenes!)
+HydraulicPressSota9PeScene buildHydraulicPressSota9PEScene(const HydraulicPressSota9Solver& sim) {
+  auto base = makeStudioBaseScene("ms_hydraulic_press_sota_90", 0.34, 0.30, 0.72, 0.0, 0.14, 0.0);
+  HydraulicPressSota9PeScene out{};
+  out.scene = base.scene;
+  out.camera = base.camera;
+  out.scene->background = fs::Color(0xdce5eeu);
+
+  // 1. High-Contrast Industrial Material Testing Lab Calibration Wall behind the press (enables true Optical Glass 2.0 refraction!)
+  {
+    fs::MaterialParams bm{};
+    bm.map = proceduralCrashTestWallTexture();
+    bm.color = fs::Color(0xf1f5f9u);
+    bm.emissive = fs::Color(0x64748bu);
+    bm.emissiveIntensity = 0.42;
+    bm.shininess = 16.0;
+    auto wall = fs::make<fs::Mesh>(fs::planeGeometry(2.4, 1.5), fs::phong(bm));
+    wall->position.set(0.0, 0.45, -0.58);
+    wall->receiveShadow = true;
+    out.scene->add(wall);
+
+    // Concrete workshop floor slab below base bolster
+    fs::MaterialParams fl{};
+    fl.color = fs::Color(0x9ea5aeu);
+    fl.map = proceduralConcreteMasonryTexture();
+    fl.shininess = 14.0;
+    auto floor = fs::make<fs::Mesh>(fs::boxGeometry(3.2, 0.04, 2.8), fs::phong(fl));
+    floor->position.set(0.0, -0.10, 0.0);
+    floor->receiveShadow = true;
+    out.scene->add(floor);
+  }
+
+  // 2. Industrial 4-Column 500-Ton Hydraulic Press Frame (Cast-iron blue-steel base/crown, 4 chrome tie-rods, hazard-red cylinder)
+  out.press_frame_group = fs::make<fs::Group>();
+  {
+    fs::MaterialParams body_p{};
+    body_p.color = fs::Color(0x233346u);
+    body_p.specular = fs::Color(0xcbd5e1u);
+    body_p.shininess = 85.0;
+    auto body_mat = fs::phong(body_p);
+    body_mat->patch = createMetallicIblBumpPatch(0.75, 0.30, 0.18);
+
+    fs::MaterialParams red_p{};
+    red_p.color = fs::Color(0xb91c1cu);
+    red_p.specular = fs::Color(0xfecacau);
+    red_p.shininess = 135.0;
+    auto red_mat = fs::phong(red_p);
+    red_mat->patch = createPbrClearcoatSssPatch(0.92, 0.14, 0.04, 0.10);
+
+    fs::MaterialParams chrome_p{};
+    chrome_p.color = fs::Color(0xe2e8f0u);
+    chrome_p.specular = fs::Color(0xffffffu);
+    chrome_p.shininess = 185.0;
+    auto chrome_mat = fs::phong(chrome_p);
+    chrome_mat->patch = createMetallicIblBumpPatch(0.95, 0.10, 0.08);
+
+    fs::MaterialParams steel_p{};
+    steel_p.color = fs::Color(0x7c8794u);
+    steel_p.specular = fs::Color(0xf8fafcu);
+    steel_p.shininess = 150.0;
+    auto platen_mat = fs::phong(steel_p);
+    platen_mat->patch = createMetallicIblBumpPatch(0.88, 0.18, 0.14);
+
+    // Heavy cast-iron base bolster (top sits below y = -0.025 so machined anvil top is strictly y = 0.000!)
+    auto base_blk = fs::make<fs::Mesh>(fs::boxGeometry(0.68, 0.055, 0.54), body_mat);
+    base_blk->position.set(0.0, -0.0525, 0.0);
+    base_blk->receiveShadow = true;
+    base_blk->castShadow = true;
+    out.press_frame_group->add(base_blk);
+
+    // Hardened ground tool-steel lower compression anvil pad (top surface strictly at y = 0.000 m!)
+    auto anvil = fs::make<fs::Mesh>(fs::cylinderGeometry(0.145, 0.155, 0.025, 32), platen_mat);
+    anvil->position.set(0.0, -0.0125, 0.0);
+    anvil->receiveShadow = true;
+    out.press_frame_group->add(anvil);
+
+    // Concentric machined alignment ring on lower platen
+    fs::MaterialParams ring_p{}; ring_p.color = fs::Color(0xfacc15u); ring_p.shininess = 45.0;
+    auto haz_front = fs::make<fs::Mesh>(fs::boxGeometry(0.68, 0.012, 0.014), fs::phong(ring_p));
+    haz_front->position.set(0.0, -0.028, 0.272);
+    out.press_frame_group->add(haz_front);
+
+    // 4 Mirror-Polished Chrome Tie-Columns + Hex Nuts
+    for (double sx : {-0.24, 0.24}) {
+      for (double sz : {-0.19, 0.19}) {
+        auto rod = fs::make<fs::Mesh>(fs::cylinderGeometry(0.022, 0.022, 0.48, 16), chrome_mat);
+        rod->position.set(sx, 0.215, sz);
+        rod->castShadow = true;
+        out.press_frame_group->add(rod);
+        for (double ny : {-0.016, 0.445}) {
+          auto nut = fs::make<fs::Mesh>(fs::cylinderGeometry(0.034, 0.034, 0.022, 6), platen_mat);
+          nut->position.set(sx, ny, sz);
+          out.press_frame_group->add(nut);
+        }
+      }
+    }
+
+    // Upper Crown Crosshead + Hazard-Red 500t Hydraulic Main Cylinder
+    auto crown = fs::make<fs::Mesh>(fs::boxGeometry(0.66, 0.075, 0.52), body_mat);
+    crown->position.set(0.0, 0.405, 0.0);
+    crown->castShadow = true;
+    out.press_frame_group->add(crown);
+
+    auto cyl = fs::make<fs::Mesh>(fs::cylinderGeometry(0.105, 0.105, 0.24, 24), red_mat);
+    cyl->position.set(0.0, 0.56, 0.0);
+    cyl->castShadow = true;
+    out.press_frame_group->add(cyl);
+
+    // Live Pressure Gauge Housing & Dynamic Fill Bar on Front-Right Tie-Column!
+    fs::MaterialParams gbox{}; gbox.color = fs::Color(0x0f172au);
+    auto housing = fs::make<fs::Mesh>(fs::boxGeometry(0.036, 0.22, 0.024), fs::phong(gbox));
+    housing->position.set(0.305, 0.18, 0.19);
+    out.press_frame_group->add(housing);
+
+    fs::MaterialParams gfill{}; gfill.color = fs::Color(0x22c55eu); gfill.emissive = fs::Color(0x16a34au); gfill.emissiveIntensity = 0.85;
+    out.gauge_fill_mesh = fs::make<fs::Mesh>(fs::boxGeometry(0.022, 0.19, 0.028), fs::phong(gfill));
+    out.gauge_fill_mesh->position.set(0.305, 0.09, 0.19);
+    out.press_frame_group->add(out.gauge_fill_mesh);
+
+    // 3. Moving Hydraulic Ram Assembly (bottom face of upper compression platen strictly at local y = 0.0!)
+    out.ram_group = fs::make<fs::Group>();
+    auto upper_platen = fs::make<fs::Mesh>(fs::cylinderGeometry(0.140, 0.140, 0.036, 32), platen_mat);
+    upper_platen->position.set(0.0, 0.018, 0.0);
+    upper_platen->castShadow = true;
+    out.ram_group->add(upper_platen);
+
+    auto slide_plate = fs::make<fs::Mesh>(fs::boxGeometry(0.54, 0.044, 0.44), body_mat);
+    slide_plate->position.set(0.0, 0.058, 0.0);
+    slide_plate->castShadow = true;
+    out.ram_group->add(slide_plate);
+
+    auto piston = fs::make<fs::Mesh>(fs::cylinderGeometry(0.062, 0.062, 0.36, 22), chrome_mat);
+    piston->position.set(0.0, 0.25, 0.0);
+    piston->castShadow = true;
+    out.ram_group->add(piston);
+    out.scene->add(out.ram_group);
+  }
+  out.scene->add(out.press_frame_group);
+
+  // 4. Live Deformable 3D Specimen Mesh (Concertina Al/Steel Tube, Mooney-Rivlin J=1 Rubber, C30 Concrete, 52100 Ball, Paper Ream)
+  {
+    auto sp_geo = fs::make<fs::BufferGeometry>();
+    fs::MaterialParams smp{};
+    smp.vertexColors = true;
+    smp.side = fs::Side::Double;
+    smp.specular = fs::Color(0xf1f5f9u);
+    smp.shininess = 108.0;
+    auto sp_mat = fs::phong(smp);
+    out.specimen_mesh = fs::make<fs::Mesh>(sp_geo, sp_mat);
+    out.specimen_mesh->castShadow = true;
+    out.specimen_mesh->receiveShadow = true;
+    out.scene->add(out.specimen_mesh);
+  }
+
+  // 5. Optical Glass 2.0 Screen-Space Refractive Tempered ESG Glass Block & 125 Exploding Voronoi Prisms + Spall Mist!
+  {
+    auto g_geo = fs::make<fs::BufferGeometry>();
+    auto g_mat = createFracturedGlassOpticalMaterial(1.52, 0.88, 0.98, 0.95, 0.72, "press9_optical_esg");
+    out.optical_glass_mesh = fs::make<fs::Mesh>(g_geo, g_mat);
+    out.scene->add(out.optical_glass_mesh);
+
+    auto c_geo = fs::make<fs::BufferGeometry>();
+    fs::MaterialParams cm{};
+    cm.vertexColors = true; cm.transparent = true; cm.opacity = 0.92; cm.depthWrite = false;
+    out.glass_crack_lines = fs::make<fs::LineSegments>(c_geo, fs::lineBasic(cm));
+    out.scene->add(out.glass_crack_lines);
+
+    auto sp_geo = fs::make<fs::BufferGeometry>();
+    auto sp_mat = createLitSphereParticlesMaterial(4.0, 1.35, "press9_glass_spall");
+    out.glass_spall_points = fs::make<fs::Points>(sp_geo, sp_mat);
+    out.glass_spall_points->visible = false;
+    out.scene->add(out.glass_spall_points);
+  }
+
+  // 6. Pool of 72 6-DOF Flying Rubble / Steel Shrapnel / Delaminated Paper Fragments + Incandescent Fracture Sparks!
+  for (int i = 0; i < 72; ++i) {
+    fs::MaterialParams fm{};
+    fm.color = fs::Color(0x9ca3afu);
+    fm.flatShading = true;
+    fm.shininess = 48.0;
+    auto m = fs::make<fs::Mesh>(fs::boxGeometry(1.0, 1.0, 1.0), fs::phong(fm));
+    m->castShadow = true;
+    m->visible = false;
+    out.scene->add(m);
+    out.fragment_meshes.push_back(std::move(m));
+  }
+  {
+    auto spk_geo = fs::make<fs::BufferGeometry>();
+    auto spk_mat = createLitSphereParticlesMaterial(5.8, 2.4, "press9_fracture_sparks");
+    out.spark_cloud = fs::make<fs::Points>(spk_geo, spk_mat);
+    out.spark_cloud->visible = false;
+    out.scene->add(out.spark_cloud);
+  }
+
+  syncHydraulicPressSota9PEScene(out, sim);
+  return out;
+}
+
+void syncHydraulicPressSota9PEScene(HydraulicPressSota9PeScene& pe_scene, const HydraulicPressSota9Solver& sim) {
+  const auto& sum = sim.summary();
+  const auto& cfg = sim.config();
+
+  // 1. Move upper hydraulic platen strictly to platen_y_m (zero gap / zero clipping!)
+  if (pe_scene.ram_group) {
+    pe_scene.ram_group->position.set(0.0, sum.platen_y_m, 0.0);
+  }
+
+  // 2. Live Hydraulic Tonnage Pressure Gauge Bar
+  if (pe_scene.gauge_fill_mesh) {
+    const double frac = std::clamp(sum.force_kn / std::max(50.0, cfg.max_tonnage_t * 9.81), 0.02, 1.0);
+    pe_scene.gauge_fill_mesh->scale.set(1.0, frac, 1.0);
+    pe_scene.gauge_fill_mesh->position.set(0.305, 0.085 + 0.095 * frac, 0.19);
+    if (pe_scene.gauge_fill_mesh->material) {
+      const std::uint32_t gcol = (frac > 0.80) ? 0xef4444u : (frac > 0.45 ? 0xf59e0bu : 0x22c55eu);
+      pe_scene.gauge_fill_mesh->material->color = fs::Color(gcol);
+      pe_scene.gauge_fill_mesh->material->emissive = fs::Color(gcol);
+    }
+  }
+
+  // 3. Deformable solid specimen mesh
+  const auto smesh = sim.buildDeformedSpecimenMesh();
+  if (pe_scene.specimen_mesh && pe_scene.specimen_mesh->geometry) {
+    if (!smesh.positions.empty() && !smesh.indices.empty()) {
+      uploadTubeShellGeometry(*pe_scene.specimen_mesh->geometry, smesh);
+      pe_scene.specimen_mesh->visible = true;
+    } else {
+      pe_scene.specimen_mesh->visible = false;
+    }
+  }
+
+  // 4. Optical Glass 2.0 Tempered ESG Glass Cube & 125 Exploding Voronoi Prisms
+  const auto gmesh = sim.buildOpticalGlassShatterMesh();
+  if (pe_scene.optical_glass_mesh && pe_scene.optical_glass_mesh->geometry) {
+    if (!gmesh.positions.empty() && !gmesh.indices.empty()) {
+      auto& geo = *pe_scene.optical_glass_mesh->geometry;
+      std::vector<float> pos = gmesh.positions;
+      std::vector<float> nrm = gmesh.normals;
+      std::vector<float> col = gmesh.colors;
+      geo.setAttribute("position", fs::attr(std::move(pos), 3));
+      geo.setAttribute("normal", fs::attr(std::move(nrm), 3));
+      geo.setAttribute("color", fs::attr(std::move(col), 3));
+      geo.setIndex(gmesh.indices);
+      geo.computeBoundingSphere();
+      pe_scene.optical_glass_mesh->visible = true;
+    } else {
+      pe_scene.optical_glass_mesh->visible = false;
+    }
+  }
+  if (pe_scene.glass_crack_lines && pe_scene.glass_crack_lines->geometry) {
+    if (!gmesh.crack_line_pos.empty()) {
+      std::vector<float> lp = gmesh.crack_line_pos;
+      std::vector<float> lc = gmesh.crack_line_col;
+      pe_scene.glass_crack_lines->geometry->setAttribute("position", fs::attr(std::move(lp), 3));
+      pe_scene.glass_crack_lines->geometry->setAttribute("color", fs::attr(std::move(lc), 3));
+      pe_scene.glass_crack_lines->geometry->computeBoundingSphere();
+      pe_scene.glass_crack_lines->visible = true;
+    } else {
+      pe_scene.glass_crack_lines->visible = false;
+    }
+  }
+  if (pe_scene.glass_spall_points && pe_scene.glass_spall_points->geometry) {
+    if (!gmesh.spall_positions.empty()) {
+      std::vector<float> sp = gmesh.spall_positions;
+      std::vector<float> sc = gmesh.spall_colors;
+      pe_scene.glass_spall_points->geometry->setAttribute("position", fs::attr(std::move(sp), 3));
+      pe_scene.glass_spall_points->geometry->setAttribute("color", fs::attr(std::move(sc), 3));
+      pe_scene.glass_spall_points->geometry->computeBoundingSphere();
+      pe_scene.glass_spall_points->visible = true;
+    } else {
+      pe_scene.glass_spall_points->visible = false;
+    }
+  }
+
+  // 5. Sync 6-DOF Flying Concrete Rubble / Hardened Steel Shrapnel / Paper Wedges + Incandescent Sparks
+  std::size_t fidx = 0;
+  std::vector<float> spk_p, spk_c;
+  for (const auto& fr : sim.fragments()) {
+    if (!fr.active) continue;
+    if (fr.is_spark) {
+      spk_p.push_back(static_cast<float>(fr.x));
+      spk_p.push_back(static_cast<float>(fr.y));
+      spk_p.push_back(static_cast<float>(fr.z));
+      spk_c.push_back(1.0f);
+      spk_c.push_back(0.82f);
+      spk_c.push_back(0.28f);
+    } else if (fidx < pe_scene.fragment_meshes.size()) {
+      auto& m = pe_scene.fragment_meshes[fidx++];
+      if (m) {
+        m->visible = true;
+        m->position.set(fr.x, fr.y, fr.z);
+        m->rotation.set(fr.rx, fr.ry, fr.rz);
+        m->scale.set(fr.sx, fr.sy, fr.sz);
+        if (m->material) m->material->color = fs::Color(fr.color_hex);
+      }
+    }
+  }
+  for (; fidx < pe_scene.fragment_meshes.size(); ++fidx) {
+    if (pe_scene.fragment_meshes[fidx]) pe_scene.fragment_meshes[fidx]->visible = false;
+  }
+  if (pe_scene.spark_cloud && pe_scene.spark_cloud->geometry) {
+    if (!spk_p.empty()) {
+      pe_scene.spark_cloud->geometry->setAttribute("position", fs::attr(std::move(spk_p), 3));
+      pe_scene.spark_cloud->geometry->setAttribute("color", fs::attr(std::move(spk_c), 3));
+      pe_scene.spark_cloud->geometry->computeBoundingSphere();
+      pe_scene.spark_cloud->visible = true;
+    } else {
+      pe_scene.spark_cloud->visible = false;
+    }
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

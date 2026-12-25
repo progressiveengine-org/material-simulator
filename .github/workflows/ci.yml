@@ -292,6 +292,7 @@ jobs:
             src/physics/drivesim_roadside_impact_3d_solver.cpp \
             src/physics/drivesim_transit_stop_3d_solver.cpp \
             src/physics/glass_fracture_3d_solver.cpp \
+            src/physics/hydraulic_press_sota_9_solver.cpp \
             src/physics/vv_benchmark_suite.cpp \
             src/render/marching_cubes_3d.cpp \
             src/wasm/ms_wasm_api.cpp \
@@ -586,9 +587,10 @@ jobs:
             const road9 = mod.ccall("ms_roadside9_eval", "number", ["string", "string", "string", "number", "number", "number"], ["sign_205_yield", "concrete_socket", "passat_3bg", 68.0, 0.16, 0.54]);
             const stop9 = mod.ccall("ms_stop9_eval", "number", ["string", "string", "string", "string", "number", "number", "number"], ["standard_38m", "oblique_35", "passat_1500", "bolts_4m12", 55.0, 3.8, 1]);
             const glass9 = mod.ccall("ms_glass9_eval", "number", ["string", "string", "number", "number", "number", "number"], ["laminated_windshield", "headform_40kmh", 1.0, 20.0, 5.0, 0]);
+            const press9 = mod.ccall("ms_press9_eval", "number", ["string", "number", "number", "number"], ["glass_esg", 300.0, 20.0, 1]);
             if (!(sfDisp8 > 0.01 && sfVtu8.includes("Mode1_Eigen") && dst8 >= 20 && ccSf8 > 0.5 && ccHtml8.includes("Dossier"))) throw new Error("Bad 8.0 SparseFEM/Destruction/CodeCheck bridges");
-            if (!(vehCr8 > 50 && mgSf8 > 0.3 && naSf8 > 0.5 && Math.abs(qNorm8 - 1.0) < 0.01 && fitR28 > 0.99 && fitDyna8.includes("*MAT_JOHNSON_COOK") && fitAbq8.includes("*PLASTIC") && hc8 >= 1 && tube9 > 40 && road9 > 25 && stop9 > 80 && glass9 > 50 && vvJson.includes("VV-185"))) throw new Error("Bad 8.0/8.7 Tube/Roadside/Stop/Glass/VV185 bridges");
-            console.log("WASM SIMD128 + pthreads smoke verification PASSED (148/148 C++26 physics bridges active, 185/185 V&V 7.5)");
+            if (!(vehCr8 > 50 && mgSf8 > 0.3 && naSf8 > 0.5 && Math.abs(qNorm8 - 1.0) < 0.01 && fitR28 > 0.99 && fitDyna8.includes("*MAT_JOHNSON_COOK") && fitAbq8.includes("*PLASTIC") && hc8 >= 1 && tube9 > 40 && road9 > 25 && stop9 > 80 && glass9 > 50 && press9 > 1500 && vvJson.includes("VV-200"))) throw new Error("Bad 9.0 Tube/Roadside/Stop/Glass/Press/VV200 bridges");
+            console.log("WASM SIMD128 + pthreads smoke verification PASSED (150/150 C++26 physics bridges active, 200/200 V&V 8.0)");
           })();
           JS
 

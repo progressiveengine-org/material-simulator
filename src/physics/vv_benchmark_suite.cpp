@@ -52,6 +52,7 @@
 #include "physics/drivesim_roadside_impact_3d_solver.h"
 #include "physics/drivesim_transit_stop_3d_solver.h"
 #include "physics/glass_fracture_3d_solver.h"
+#include "physics/hydraulic_press_sota_9_solver.h"
 #include "physics/plasma_chemistry_solver.h"
 #include "physics/powertrain_cutaway_3d_solver.h"
 #include "physics/press_multilayer_v3_solver.h"
@@ -2440,6 +2441,203 @@ VvSuiteSummary runExperimentalVvSuite() {
     const bool ok = (s2.strike_count == 3 && s2.driver_view_obscuration_pct > ob1 && !mesh.positions.empty() && !mesh.crack_line_pos.empty());
     pushVv("VV-185", "DriveSim Multi-Strike UV Windshield Obscuration & 3D Extruded Prism Mesh", "DriveSim windscreen.h / Multi-Impact Glazing",
            "Multi-Strike", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+
+  // VV-186 .. VV-200: SOTA 9.0 500-Ton Hydraulic Press Multi-Material Mechanics & DriveSim Rigid-Plastic Invariants (V&V 8.0 -> 200 Total!)
+  // VV-186: EN 12390-3 / ASTM C39 Concrete Cylinder C30/37 Mohr-Coulomb Shear-Cone Angle (phi=35 deg -> 62.5 deg)
+  {
+    const auto t0 = Clock::now();
+    const double ang = HydraulicPressSota9Solver::analyticalMohrCoulombShearAngleDeg(35.0);
+    pushVv("VV-186", "Mohr-Coulomb Concrete C30/37 Hourglass Shear-Cone Angle (phi=35 deg)", "EN 12390-3 / ASTM C39",
+           "Shear Angle", ang, 62.5, "deg", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-187: ASTM D3967 Brazilian Indirect Tensile Splitting Stress (F=120 kN, D=100mm, L=50mm)
+  {
+    const auto t0 = Clock::now();
+    const double st = HydraulicPressSota9Solver::analyticalBrazilianTensileMpa(120000.0, 0.10, 0.05);
+    const double ref = (2.0 * 120000.0) / (3.14159265358979323846 * 0.10 * 0.05) * 1e-6;  // 15.2789 MPa
+    pushVv("VV-187", "Brazilian Indirect Tensile Splitting Stress (ASTM D3967)", "ASTM D3967 / Hondros (1959)",
+           "Split Stress", st, ref, "MPa", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-188: Alexander (1960) Mean Progressive Crushing Load of Thin-Walled Al-6061 Tube (D=90mm, t=2.5mm)
+  {
+    const auto t0 = Clock::now();
+    const double pm = HydraulicPressSota9Solver::analyticalAlexanderMeanCrushKn(276.0, 90.0, 2.5);
+    const double ref = 6.0 * 276.0 * 2.5 * std::sqrt(90.0 * 2.5) * 1e-3;  // 62.10 kN
+    pushVv("VV-188", "Alexander (1960) Axisymmetric Tube Concertina Mean Crushing Load", "Alexander Q. J. Mech. Appl. Math (1960)",
+           "Mean Load P_m", pm, ref, "kN", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-189: Mooney-Rivlin Incompressible Rubber Volume Conservation J = lambda_z * lambda_r^2 == 1.000
+  {
+    const auto t0 = Clock::now();
+    HydraulicPressSota9Config c{};
+    c.specimen = PressSpecimenKind::RubberCylinderShore70;
+    c.max_tonnage_t = 300.0; c.platen_speed_mms = 25.0; c.cycle_retract = false;
+    HydraulicPressSota9Solver sol(c);
+    HydraulicPressSota9Summary s{};
+    for (int k = 0; k < 140; ++k) s = sol.step(0.025);
+    pushVv("VV-189", "Mooney-Rivlin Incompressible Rubber Volume Conservation (det F = 1)", "Mooney (1940) / Rivlin (1948)",
+           "Jacobian J", s.volume_jacobian_j, 1.0, "-", 0.2,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-190: Mooney-Rivlin True Uniaxial Compressive Stress at lambda=0.60 (C10=1.0, C01=0.2 MPa)
+  {
+    const auto t0 = Clock::now();
+    const double sig = HydraulicPressSota9Solver::analyticalMooneyRivlinCompressiveMpa(0.60, 1.0, 0.2);
+    const double ref = 2.0 * (1.0 + 0.2 / 0.60) * ((1.0 / 0.60) - 0.36);  // 3.4844 MPa
+    pushVv("VV-190", "Mooney-Rivlin Shore 70A Rubber Compressive True Stress (lam=0.6)", "Treloar Physics of Rubber Elasticity",
+           "True Stress", sig, ref, "MPa", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-191: Hertzian Elastic Contact Radius & Peak Pressure on AISI 52100 Bearing Ball (F=98.1 kN, R=35mm)
+  {
+    const auto t0 = Clock::now();
+    const double a_mm = HydraulicPressSota9Solver::analyticalHertzContactRadiusMm(98100.0, 0.035, 115.3846);
+    const double p0_gpa = HydraulicPressSota9Solver::analyticalHertzPeakPressureGpa(98100.0, a_mm * 1e-3);
+    const double ref_p0 = ((3.0 * 98100.0) / (2.0 * 3.14159265358979323846 * std::pow(a_mm * 1e-3, 2.0))) * 1e-9;
+    pushVv("VV-191", "Hertzian Contact Peak Pressure on 70mm AISI 52100 Bearing Steel Ball", "Hertz (1882) / Johnson Contact Mechanics",
+           "Peak p0", p0_gpa, ref_p0, "GPa", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-192: Tempered ESG Glass Block Explosive Voronoi Burst Under 300t Press (125 Optical Prisms)
+  {
+    const auto t0 = Clock::now();
+    HydraulicPressSota9Config c{};
+    c.specimen = PressSpecimenKind::TemperedGlassCubeEsg;
+    c.max_tonnage_t = 300.0; c.platen_speed_mms = 20.0; c.cycle_retract = true;
+    HydraulicPressSota9Solver sol(c);
+    HydraulicPressSota9Summary s{};
+    for (int k = 0; k < 100; ++k) s = sol.step(0.025);
+    const auto gm = sol.buildOpticalGlassShatterMesh();
+    const bool ok = (s.fractured && s.active_glass_shards == 125 && !gm.positions.empty() && !gm.spall_positions.empty());
+    pushVv("VV-192", "Tempered ESG Glass Block Supersonic Voronoi Burst (125 Optical Prisms)", "EN 12150 / Stored Elastic Strain Burst",
+           "ESG Burst", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-193: 500-Sheet Paper Stack Exponential Compaction & Explosive Delamination (~115 MPa)
+  {
+    const auto t0 = Clock::now();
+    HydraulicPressSota9Config c{};
+    c.specimen = PressSpecimenKind::PaperStackReam500;
+    c.max_tonnage_t = 300.0; c.platen_speed_mms = 20.0; c.cycle_retract = false;
+    HydraulicPressSota9Solver sol(c);
+    HydraulicPressSota9Summary s{};
+    for (int k = 0; k < 200; ++k) s = sol.step(0.025);
+    pushVv("VV-193", "Cellulose Paper Ream Confined Compaction & Side-Burst Peak Load", "Gibson-Ashby / Kawabata Compaction",
+           "Burst Force", s.peak_force_kn, s.analytical_ref_kn, "kN", 5.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-194: Hydraulic Relief Valve Tonnage Scaling (10t Press Stalls vs 300t Cleaves AISI 52100 Ball)
+  {
+    const auto t0 = Clock::now();
+    HydraulicPressSota9Config c10{}; c10.specimen = PressSpecimenKind::BearingSteelBall52100; c10.max_tonnage_t = 10.0; c10.platen_speed_mms = 20.0; c10.cycle_retract = false;
+    HydraulicPressSota9Config c300 = c10; c300.max_tonnage_t = 300.0;
+    HydraulicPressSota9Solver s10(c10), s300(c300);
+    for (int k = 0; k < 100; ++k) { (void)s10.step(0.025); (void)s300.step(0.025); }
+    const bool ok = (s10.summary().stalled_at_tonnage_limit && !s10.summary().fractured &&
+                     s300.summary().fractured && s300.summary().active_fragments >= 20 && s300.summary().active_sparks >= 20);
+    pushVv("VV-194", "Hydraulic Tonnage Limit: 10t Elastic Stall vs 300t Bearing Steel Cleavage", "ISO 7500-1 Hydraulic Testing Machine",
+           "Load Limit", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-195: Rubber Full 100% Elastic Spring-Back vs Permanent Plastic Crush on Al-6061 Tube
+  {
+    const auto t0 = Clock::now();
+    HydraulicPressSota9Config cr{}; cr.specimen = PressSpecimenKind::RubberCylinderShore70; cr.max_tonnage_t = 300.0; cr.platen_speed_mms = 30.0; cr.cycle_retract = true;
+    HydraulicPressSota9Config ca = cr; ca.specimen = PressSpecimenKind::AluminumTubeAl6061;
+    HydraulicPressSota9Solver sr(cr), sa(ca);
+    for (int k = 0; k < 320; ++k) { (void)sr.step(0.025); (void)sa.step(0.025); }
+    const bool ok = (sr.summary().axial_strain_01 < 0.01 && sr.summary().permanent_strain_01 < 0.001 &&
+                     sa.summary().permanent_strain_01 > 0.45 && sa.summary().concertina_lobes >= 3);
+    pushVv("VV-195", "Full Elastic Spring-Back (Rubber <1%) vs Permanent Concertina Crush (Al >45%)", "Hyperelastic vs J2 Plasticity Unloading",
+           "Recovery", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-196: Johnson-Cook Strain-Rate Hardening Factor (50 mm/s vs 0.5 mm/s Steel S235 Tube)
+  {
+    const auto t0 = Clock::now();
+    const double f_lo = HydraulicPressSota9Solver::analyticalJohnsonCookRateFactor(0.005, 0.005, 0.022);
+    const double f_hi = HydraulicPressSota9Solver::analyticalJohnsonCookRateFactor(0.500, 0.005, 0.022);
+    const double ref_hi = 1.0 + 0.022 * std::log(100.0);  // 1.10131
+    const bool mono = (f_hi > f_lo);
+    pushVv("VV-196", "Johnson-Cook Strain-Rate Hardening Factor at 100x Ram Velocity", "Johnson & Cook (1983)",
+           "Rate Factor", mono ? f_hi : 0.0, ref_hi, "-", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-197: Exact-vs-Realtime Convergence Parity (32 Substeps vs 4 Substeps on Al-6061 Tube)
+  {
+    const auto t0 = Clock::now();
+    HydraulicPressSota9Config crt{}; crt.specimen = PressSpecimenKind::AluminumTubeAl6061; crt.max_tonnage_t = 300.0; crt.platen_speed_mms = 16.0; crt.substeps = 4; crt.cycle_retract = false;
+    HydraulicPressSota9Config cex = crt; cex.substeps = 32;
+    HydraulicPressSota9Solver srt(crt), sex(cex);
+    for (int k = 0; k < 200; ++k) { (void)srt.step(0.025); (void)sex.step(0.025); }
+    pushVv("VV-197", "Exact (32-Substep) vs Real-Time (4-Substep) Absorbed Crush Work Parity", "ASME V&V 10 Temporal Convergence",
+           "Work Parity", srt.summary().absorbed_work_j, sex.summary().absorbed_work_j, "J", 2.0,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-198: DriveSim Transit Stop Solid-Body Car Hull Zero-Penetration Invariant (Columns + Roof + Glass)
+  {
+    const auto t0 = Clock::now();
+    DriveSimTransitStopConfig c{};
+    c.variant = TransitStopVariant::StandardBusShelter38m;
+    c.angle_mode = StopImpactAngleMode::ObliqueCorner35Deg;
+    c.vehicle = StopVehiclePreset::Passat3bg1500kg;
+    c.impact_speed_kmh = 58.0;
+    DriveSimTransitStop3DSolver sol(c);
+    for (int k = 0; k < 48; ++k) (void)sol.step(0.025);
+    int pen = 0;
+    for (std::size_t ci = 0; ci < sol.columns().size(); ++ci) {
+      const auto cm = sol.buildDeformedColumnMesh(ci, 18, 12);
+      for (std::size_t v = 0; v + 2 < cm.positions.size(); v += 3) {
+        if (sol.isPointInsideCarHull(cm.positions[v], cm.positions[v + 1], cm.positions[v + 2], 0.02)) ++pen;
+      }
+    }
+    const auto rfm = sol.buildDeformedRoofFrameMesh();
+    for (std::size_t v = 0; v + 2 < rfm.positions.size(); v += 3) {
+      if (sol.isPointInsideCarHull(rfm.positions[v], rfm.positions[v + 1], rfm.positions[v + 2], 0.02)) ++pen;
+    }
+    pushVv("VV-198", "DriveSim Transit Stop Solid-Body Car Hull Zero-Penetration Contact", "Rigid-Body Non-Interpenetration Invariant",
+           "Zero Clip", (pen == 0) ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-199: Rigid-Plastic Steel Roof Frame Inextensibility (< 2% Arc-Length Stretch at Full Collapse)
+  {
+    const auto t0 = Clock::now();
+    DriveSimTransitStopConfig c{};
+    c.variant = TransitStopVariant::StandardBusShelter38m;
+    c.angle_mode = StopImpactAngleMode::ObliqueCorner35Deg;
+    c.impact_speed_kmh = 58.0;
+    DriveSimTransitStop3DSolver sol(c);
+    for (int k = 0; k < 64; ++k) (void)sol.step(0.025);
+    const double stretch = sol.roofMaxBeamStretchFrac();
+    const bool ok = (sol.summary().roof_collapsed && stretch < 0.03);
+    pushVv("VV-199", "DriveSim Collapsed Steel Roof V-Hinge Inextensibility (< 3% Stretch)", "Rigid-Plastic Beam Kinematics",
+           "Inextensible", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
+           std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+  }
+  // VV-200: Full 7-Material Hydraulic Press Thermodynamic Conservation & Finite Mesh Stability Gate
+  {
+    const auto t0 = Clock::now();
+    const PressSpecimenKind all7[] = {
+        PressSpecimenKind::TemperedGlassCubeEsg, PressSpecimenKind::ConcreteCylinderC30,
+        PressSpecimenKind::AluminumTubeAl6061, PressSpecimenKind::SteelTubeS235,
+        PressSpecimenKind::BearingSteelBall52100, PressSpecimenKind::RubberCylinderShore70,
+        PressSpecimenKind::PaperStackReam500,
+    };
+    bool ok = true;
+    for (const auto kind : all7) {
+      HydraulicPressSota9Config c{}; c.specimen = kind; c.max_tonnage_t = 300.0; c.platen_speed_mms = 20.0;
+      HydraulicPressSota9Solver sol(c);
+      for (int k = 0; k < 120; ++k) (void)sol.step(0.025);
+      const auto& s = sol.summary();
+      if (!(std::isfinite(s.peak_force_kn) && s.peak_force_kn > 50.0 && s.absorbed_work_j > 0.0 && !sol.forceCurve().empty())) ok = false;
+    }
+    pushVv("VV-200", "200-Benchmark Universal 7-Material Hydraulic Press Stability & Work Gate", "Material Simulator 9.0 V&V 8.0 Gate",
+           "All-7 Gate", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,
            std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
   }
 

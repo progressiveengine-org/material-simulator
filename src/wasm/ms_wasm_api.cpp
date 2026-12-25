@@ -74,6 +74,7 @@
 #include "physics/generative_design_vv2_solver.h"
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/hydraulic_press_crash_3d_solver.h"
+#include "physics/hydraulic_press_sota_9_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
@@ -1997,5 +1998,20 @@ MS_WASM_EXPORT double ms_glass9_eval(const char* glass, const char* impactor, do
   return s.total_crack_length_m + static_cast<double>(s.cracked_shards);
 }
 MS_WASM_EXPORT const char* ms_glass9_json() { return g_last_v5_buf.c_str(); }
+
+// --- SOTA 9.0 500-Ton Industrial Hydraulic Press Multi-Material Lab (+2 -> 150 total WASM bridges!) ---
+MS_WASM_EXPORT double ms_press9_eval(const char* specimen, double tonnage_t, double speed_mms, int cycle_retract) {
+  ms::HydraulicPressSota9Config c{};
+  c.specimen = specimen ? ms::parsePressSpecimenKind(specimen) : ms::PressSpecimenKind::TemperedGlassCubeEsg;
+  c.max_tonnage_t = tonnage_t;
+  c.platen_speed_mms = speed_mms;
+  c.cycle_retract = (cycle_retract != 0);
+  ms::HydraulicPressSota9Solver sol(c);
+  ms::HydraulicPressSota9Summary s{};
+  for (int k = 0; k < 140; ++k) s = sol.step(0.025);
+  g_last_v5_buf = sol.statusJson();
+  return s.peak_force_kn + static_cast<double>(s.active_glass_shards + s.active_fragments);
+}
+MS_WASM_EXPORT const char* ms_press9_json() { return g_last_v5_buf.c_str(); }
 
 }  // extern "C"

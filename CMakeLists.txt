@@ -84,6 +84,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/generative_design_vv2_solver.cpp
   src/physics/hpdc_solidification_solver.cpp
   src/physics/hydraulic_press_crash_3d_solver.cpp
+  src/physics/hydraulic_press_sota_9_solver.cpp
   src/physics/implicit_fem_phase_field_3d.cpp
   src/physics/interactive_crt_v5_solver.cpp
   src/physics/inverse_calibration_solver.cpp
@@ -258,7 +259,8 @@ if(MS_TESTS)
       mega_release_8_0_test
       tube_and_roadside_destruction_test
       drivesim_transit_stop_test
-      glass_fracture_3d_test)
+      glass_fracture_3d_test
+      hydraulic_press_sota_9_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})
