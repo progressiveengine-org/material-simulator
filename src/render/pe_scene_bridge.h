@@ -838,6 +838,8 @@ struct BridgeMechanicsPeScene {
   std::vector<std::shared_ptr<fs::Mesh>> deck_chunk_meshes;
   std::vector<std::shared_ptr<fs::Mesh>> ripple_meshes;
   std::shared_ptr<fs::Mesh> whip_cable_mesh;
+  std::vector<std::shared_ptr<fs::Mesh>> beacon_meshes;
+  std::vector<int> beacon_node_indices;
   std::vector<std::shared_ptr<fs::Mesh>> joint_gusset_meshes;
   std::vector<std::shared_ptr<fs::Group>> vehicle_groups;
   int built_vehicle_kind = -1;

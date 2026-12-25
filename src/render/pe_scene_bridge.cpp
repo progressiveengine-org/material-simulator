@@ -6893,10 +6893,12 @@ BridgeMechanicsPeScene buildBridgeMechanics3DPEScene(const BridgeMechanics3DSolv
     bcn_p.emissive = fs::Color(0xff1e14u);
     bcn_p.emissiveIntensity = 3.2;
     auto bcn_mat = fs::phong(bcn_p);
-    for (const auto& nd : sim.nodes()) {
+    const auto& all_nds = sim.nodes();
+    for (std::size_t ni = 0; ni < all_nds.size(); ++ni) {
+      const auto& nd = all_nds[ni];
       if (nd.y0 > 9.5 && std::abs(nd.z0) > 2.0) {
         bool is_top = true;
-        for (const auto& oth : sim.nodes()) {
+        for (const auto& oth : all_nds) {
           if (std::abs(oth.x0 - nd.x0) < 0.8 && std::abs(oth.z0 - nd.z0) < 0.8 && oth.y0 > nd.y0 + 0.5) {
             is_top = false; break;
           }
@@ -6905,6 +6907,8 @@ BridgeMechanicsPeScene buildBridgeMechanics3DPEScene(const BridgeMechanics3DSolv
           auto bm = fs::make<fs::Mesh>(fs::sphereGeometry(0.36, 10, 8), bcn_mat);
           bm->position.set(nd.x0, nd.y0 + 0.55, nd.z0);
           out.scene->add(bm);
+          out.beacon_meshes.push_back(std::move(bm));
+          out.beacon_node_indices.push_back(static_cast<int>(ni));
         }
       }
     }
@@ -7249,14 +7253,27 @@ void syncBridgeMechanics3DPEScene(
       const double u = std::clamp(mem.utilization, 0.0, 1.0);
       fs::Color base_c(bridgeBaseMaterialColor(cfg.type, cfg.material, mem.role));
       if (mem.plastic_hinge) {
-        // Active Timoshenko Plastic Hinge |M| >= M_p glows bright magenta-gold!
-        m->material->color = fs::Color(0xf0abfcu);
-        m->material->emissive = fs::Color(0xd946efu);
-        m->material->emissiveIntensity = 1.45;
+        if (show_moment_diagram) {
+          // Engineering bending-moment overlay highlights active plastic hinges M >= M_p
+          m->material->color = fs::Color(0xe879f9u);
+          m->material->emissive = fs::Color(0xc026d3u);
+          m->material->emissiveIntensity = 0.85;
+        } else {
+          // Photorealistic PBR daylight mode: stressed burnt-crimson / scorched metallic yield (zero neon pink!)
+          m->material->color = base_c.lerp(fs::Color(0xb91c1cu), 0.68);
+          m->material->emissive = fs::Color(0x7c2d12u);
+          m->material->emissiveIntensity = 0.22;
+        }
       } else if (mem.buckled) {
-        m->material->color = fs::Color(0xfef08au);
-        m->material->emissive = fs::Color(0xf59e0bu);
-        m->material->emissiveIntensity = 1.25;
+        if (show_moment_diagram) {
+          m->material->color = fs::Color(0xfef08au);
+          m->material->emissive = fs::Color(0xf59e0bu);
+          m->material->emissiveIntensity = 0.95;
+        } else {
+          m->material->color = base_c.lerp(fs::Color(0xd97706u), 0.62);
+          m->material->emissive = fs::Color(0x78350fu);
+          m->material->emissiveIntensity = 0.22;
+        }
       } else if (u > 0.35 && mem.stress_mpa > 0.35) {
         // Realistic painted steel/concrete smoothly shifts to vivid tension cyan only under real engineering load!
         const double blend = std::clamp((u - 0.35) / 0.65, 0.0, 1.0);
@@ -7289,6 +7306,21 @@ void syncBridgeMechanics3DPEScene(
     }
     gm->visible = true;
     gm->position.set(nds[ni].x, nds[ni].y, nds[ni].z);
+  }
+
+  // Sync dynamic pylon aviation obstruction beacons live (move & hide with collapsing towers — zero floating dots!)
+  const double wy_bcn = sim.lastSummary().water_level_y;
+  const std::size_t nbcn = std::min(pe_scene.beacon_meshes.size(), pe_scene.beacon_node_indices.size());
+  for (std::size_t bi = 0; bi < nbcn; ++bi) {
+    auto& bm = pe_scene.beacon_meshes[bi];
+    const int ni = pe_scene.beacon_node_indices[bi];
+    if (!bm || ni < 0 || ni >= static_cast<int>(nds.size())) continue;
+    const auto& nd = nds[static_cast<std::size_t>(ni)];
+    const bool intact_above_water = node_alive[static_cast<std::size_t>(ni)] && (nd.y > wy_bcn + 0.5);
+    bm->visible = intact_above_water;
+    if (intact_above_water) {
+      bm->position.set(nd.x, nd.y + 0.55, nd.z);
+    }
   }
 
   // Sync Real Deforming Paved Asphalt Roadway Deck Segments (strictly tied to intact DeckGirders!)

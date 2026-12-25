@@ -207,6 +207,19 @@ int main() {
                 susp.whipCables().size(), wmesh.indices.size() / 3,
                 bs.broken_members, barge_sol.waterRipples().size(),
                 barge_sol.bargeZ(), barge_sol.bargeYaw());
+
+    // Regression: 60 m Steel Cable-Stayed Bridge MUST carry an 80t Semi-Truck intact without spontaneous fracture!
+    ms::BridgeMechanicsConfig ccfg{};
+    ccfg.type = ms::BridgeArchType::CableStayedFan;
+    ccfg.material = ms::BridgeMaterialKind::StructuralSteel;
+    ccfg.scenario = ms::BridgeLoadScenario::MovingConvoy;
+    ccfg.vehicle_kind = 1;
+    ccfg.span_m = 60.0;
+    ccfg.live_load_tons = 80.0;
+    ms::BridgeMechanics3DSolver cs_sol(ccfg);
+    ms::BridgeMechanicsSummary cs{};
+    for (int k = 0; k < 90; ++k) cs = cs_sol.step(0.03);
+    assert(!cs.collapsed && cs.broken_members == 0);
   }
 
   // 4. Verify 75/75 Experimental & Analytical V&V 4.0 benchmarks (including VV-51..VV-75)

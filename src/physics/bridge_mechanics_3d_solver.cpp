@@ -752,7 +752,15 @@ void BridgeMechanics3DSolver::buildBridgeTopology() {
           const int col = (ti == 0) ? t1 : t2;
           const int anchor = (std::abs(i - col) <= 1) ? py_mid[s][ti] : py_top[s][ti];
           addMember(deck[s][static_cast<std::size_t>(i)], anchor,
-                    BridgeMemberRole::HangerStay, A_cable * 1.1, I_web * 0.05, true, false);
+                    BridgeMemberRole::HangerStay, A_cable * 1.45, I_web * 0.05, true, false);
+        }
+      }
+      // Cable-stayed bridge box deck carries continuous stay axial compression -> stiffen deck girder I & M_p
+      for (auto& m : members_) {
+        if (m.role == BridgeMemberRole::DeckGirder) {
+          m.area_m2 *= 1.45;
+          m.inertia_m4 *= 1.85;
+          m.plastic_mp_knm *= 1.85;
         }
       }
       for (int ti = 0; ti < 2; ++ti) {
@@ -1338,6 +1346,7 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
       if (m.tension_only && sig_mpa < 0.0) sig_mpa = 0.0;
 
       // 6-DOF Timoshenko local bending moment M(x) = E*I*kappa & plastic hinge detection (|M| >= M_p)!
+      double moment_util = 0.0;
       if (m.role == BridgeMemberRole::DeckGirder || m.role == BridgeMemberRole::PylonPier ||
           m.role == BridgeMemberRole::ArchRib || m.role == BridgeMemberRole::TopChord) {
         const double dy_sag = std::abs(0.5 * (na.y + nb.y - na.y0 - nb.y0));
@@ -1347,7 +1356,8 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
         const double m_el_knm = (mp.e_pa * m.inertia_m4 * kappa) * 0.001;
         m.moment_knm = std::min(m.plastic_mp_knm * 1.15, m_el_knm);
         m.shear_kn = m.moment_knm / std::max(0.5, 0.5 * m.rest_len_m);
-        if (m.moment_knm >= m.plastic_mp_knm * 0.96) {
+        moment_util = m_el_knm / std::max(10.0, m.plastic_mp_knm);
+        if (moment_util >= 0.96) {
           m.plastic_hinge = true;
           f_axial *= 0.65;  // Elasto-plastic hinge rotation softening
         }
@@ -1375,7 +1385,11 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
           f_axial *= 0.25;
         }
       }
-      if (m.plastic_hinge) util = std::max(util, 1.05);
+      // Ductile steel plastic hinges yield before tearing (Eurocode 3 Class-1 capacity ~1.38*M_p); brittle snaps at M_p!
+      const double hinge_rupture_mult = mp.brittle ? 1.02 : 1.38;
+      if (m.plastic_hinge && moment_util >= hinge_rupture_mult) {
+        util = std::max(util, 1.0 + 0.45 * (moment_util - hinge_rupture_mult + 0.15));
+      }
 
       if (util > 1.0) {
         const double dmg_rate = mp.brittle ? 4.5 : 1.8;
