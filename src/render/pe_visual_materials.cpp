@@ -788,6 +788,126 @@ fs::TexturePtr proceduralProvingGroundEarthTexture() {
   return cached;
 }
 
+// Iconic Soviet/post-Soviet precast large-panel concrete facade texture (P-44 / II-49 / 1-515 series):
+// fine square ceramic facade tiles + bold dark mastic inter-panel expansion joints + rainwater weathering!
+fs::TexturePtr proceduralPrecastPanelTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 256;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    constexpr int kTile = 16;
+    for (int y = 0; y < kS; ++y) {
+      const int ty = y / kTile;
+      const int ly = y % kTile;
+      for (int x = 0; x < kS; ++x) {
+        const int tx = x / kTile;
+        const int lx = x % kTile;
+        // Bold dark rubberized mastic expansion seams along precast panel borders
+        const bool is_panel_seam = (x < 5 || x >= kS - 5 || y < 5 || y >= kS - 5);
+        const bool is_seam_bevel = (!is_panel_seam) && (x < 8 || x >= kS - 8 || y < 8 || y >= kS - 8);
+        const bool is_grout = (lx == 0 || ly == 0);
+        const double tile_v = hash01(tx + 3, ty + 11, 0x5c31u);
+        const double grain = hash01((x / 2) & 127, (y / 2) & 127, 0x91e3u);
+        const double fine = hash01(x, y, 0x2277u);
+        // Vertical rainwater streak weathering descending from upper panel joints
+        const double streak_col = hash01((x / 6) & 63, 7, 0x66b1u);
+        const double rain_fade = std::max(0.0, 1.0 - static_cast<double>(y) / static_cast<double>(kS)) *
+                                 (streak_col > 0.62 ? (streak_col - 0.62) * 0.65 : 0.0);
+
+        double r = 202.0 + 18.0 * tile_v + 10.0 * grain - 6.0 * fine;
+        double g = 198.0 + 17.0 * tile_v + 9.0 * grain - 6.0 * fine;
+        double b = 188.0 + 15.0 * tile_v + 8.0 * grain - 5.0 * fine;
+
+        if (is_panel_seam) {
+          // Recessed dark bitumen/mastic inter-panel joint
+          r = 62.0 + 14.0 * grain;
+          g = 64.0 + 14.0 * grain;
+          b = 66.0 + 14.0 * grain;
+        } else if (is_seam_bevel) {
+          // Chamfered concrete joint edge shadow
+          r *= 0.84; g *= 0.84; b *= 0.85;
+        } else if (is_grout) {
+          // Subtle recessed ceramic tile grout lines
+          r *= 0.87; g *= 0.87; b *= 0.88;
+        }
+        // Apply realistic dark rainwater weathering streak
+        const double w_darken = 1.0 - std::clamp(rain_fade, 0.0, 0.24);
+        r *= w_darken; g *= w_darken; b *= w_darken;
+
+        putPx(px, kS, kS, x, y,
+              static_cast<std::uint8_t>(std::clamp(r, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(g, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(b, 0.0, 255.0)));
+      }
+    }
+    auto tex = makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_precast_panel");
+    tex->repeat.set(1.0, 1.0);
+    return tex;
+  }();
+  return cached;
+}
+
+// Seamless weathered urban courtyard asphalt road & concrete aggregate texture (zero tile seams!)
+fs::TexturePtr proceduralCourtyardAsphaltTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 256;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    for (int y = 0; y < kS; ++y) {
+      const double v = static_cast<double>(y) / static_cast<double>(kS);
+      for (int x = 0; x < kS; ++x) {
+        const double u = static_cast<double>(x) / static_cast<double>(kS);
+        const double n1 = hash01((x / 8) & 31, (y / 8) & 31, 0x4129u);
+        const double n2 = hash01((x / 2) & 127, (y / 2) & 127, 0x8933u);
+        const double agg = hash01(x & 255, y & 255, 0x11c7u);
+        const double patch = 0.5 + 0.5 * std::sin(u * 6.2831853 + 0.7 * std::cos(v * 6.2831853));
+        double base = 92.0 + 16.0 * patch + 14.0 * n1 + 10.0 * n2;
+        if (agg > 0.88) base += 22.0;  // Light crushed-granite mineral specks
+        else if (agg < 0.08) base -= 16.0;
+        putPx(px, kS, kS, x, y,
+              static_cast<std::uint8_t>(std::clamp(base * 0.99, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(base * 1.00, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(base * 1.03, 0.0, 255.0)));
+      }
+    }
+    auto tex = makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_courtyard_asphalt");
+    tex->repeat.set(5.0, 5.0);
+    return tex;
+  }();
+  return cached;
+}
+
+// Muted residential apartment interior wall texture (ceiling whitewash band + wallpaper + baseboard!)
+// Visible inside sliced-open rooms when outer facade panels peel away during progressive collapse.
+fs::TexturePtr proceduralInteriorRoomWallTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 128;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    for (int y = 0; y < kS; ++y) {
+      for (int x = 0; x < kS; ++x) {
+        const double n = hash01((x / 2) & 63, (y / 2) & 63, 0x7a41u);
+        const double stripe = ((x % 12) < 2) ? 0.95 : 1.0;  // Subtle Soviet vertical wallpaper stripe
+        double r = 212.0 * stripe + 12.0 * n;
+        double g = 206.0 * stripe + 12.0 * n;
+        double b = 194.0 * stripe + 10.0 * n;
+        if (y < 10) {
+          // Dark painted wood floor baseboard
+          r = 104.0 + 10.0 * n; g = 74.0 + 8.0 * n; b = 56.0 + 6.0 * n;
+        } else if (y > kS - 14) {
+          // Whitewashed concrete ceiling frieze band
+          r = 234.0 + 8.0 * n; g = 234.0 + 8.0 * n; b = 230.0 + 8.0 * n;
+        }
+        putPx(px, kS, kS, x, y,
+              static_cast<std::uint8_t>(std::clamp(r, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(g, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(b, 0.0, 255.0)));
+      }
+    }
+    auto tex = makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_interior_room_wall");
+    tex->repeat.set(1.0, 1.0);
+    return tex;
+  }();
+  return cached;
+}
+
 fs::ShaderPatchPtr createPbr4DamageDecalPatch(
     double crack_damage,
     double scorch_heat,

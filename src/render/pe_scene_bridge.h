@@ -1042,15 +1042,17 @@ struct RenaultFtBallistics5PeScene {
 [[nodiscard]] RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBallistics5Solver& sim);
 void syncRenaultFtBallistics5PEScene(RenaultFtBallistics5PeScene& pe_scene, const RenaultFtBallistics5Solver& sim);
 
-// Scene 92: Brick-by-Brick 3D Structural Collapse, Shattering Glass Facade & Exposed Rebar 3.5 (93 Total Live PE 3D Scenes!)
+// Scene 92: Brick-by-Brick & 9-Story Precast Large-Panel High-Rise 3D Collapse, Shattering Glass & Rebar 4.0
 struct StructuralCollapseRebarPeScene {
   std::shared_ptr<fs::Scene> scene;
   std::shared_ptr<fs::Group> structure_group;
   std::vector<std::shared_ptr<fs::Mesh>> block_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> window_backing_meshes;
   std::vector<std::shared_ptr<fs::Mesh>> window_pane_meshes;
   std::vector<std::shared_ptr<fs::Group>> window_frame_groups;
   std::vector<std::shared_ptr<fs::Mesh>> glass_shard_meshes;
   std::vector<std::shared_ptr<fs::Mesh>> rubble_meshes;
+  std::shared_ptr<fs::Mesh> blast_flash_mesh;
   std::shared_ptr<fs::Mesh> rebar_mesh;
   std::shared_ptr<fs::Points> dust_cloud;
   std::shared_ptr<fs::Camera> camera;

@@ -10815,18 +10815,226 @@ void syncRenaultFtBallistics5PEScene(RenaultFtBallistics5PeScene& pe_scene, cons
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
-// Scene 92: Brick-by-Brick 3D Structural Collapse & Reinforced Concrete Exposed Rebar 3.0 (93 Total Live PE 3D Scenes!)
+namespace {
+// Composite Precast Concrete Balcony / Loggia Geometry (deck + front parapet + side privacy walls + top rail cap)
+// Built into ONE single BufferGeometry so all 16 high-rise balconies share 1 GPU VBO with crisp recessed depth!
+std::shared_ptr<fs::BufferGeometry> buildPrecastBalconyGeometry(double sx, double sy, double sz) {
+  std::vector<float> pos, nrm, uvs;
+  std::vector<std::uint32_t> idx;
+
+  auto addBox = [&](double x0, double y0, double z0, double x1, double y1, double z1) {
+    auto addFace = [&](const std::array<std::array<double, 3>, 4>& pts, double nx, double ny, double nz) {
+      const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+      const float fu[4] = {0.0f, 1.0f, 1.0f, 0.0f};
+      const float fv[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+      for (int i = 0; i < 4; ++i) {
+        pos.push_back(static_cast<float>(pts[static_cast<std::size_t>(i)][0]));
+        pos.push_back(static_cast<float>(pts[static_cast<std::size_t>(i)][1]));
+        pos.push_back(static_cast<float>(pts[static_cast<std::size_t>(i)][2]));
+        nrm.push_back(static_cast<float>(nx));
+        nrm.push_back(static_cast<float>(ny));
+        nrm.push_back(static_cast<float>(nz));
+        uvs.push_back(fu[i]);
+        uvs.push_back(fv[i]);
+      }
+      idx.push_back(base + 0); idx.push_back(base + 1); idx.push_back(base + 2);
+      idx.push_back(base + 0); idx.push_back(base + 2); idx.push_back(base + 3);
+    };
+    addFace({{{x0, y0, z1}, {x1, y0, z1}, {x1, y1, z1}, {x0, y1, z1}}}, 0.0, 0.0, 1.0);   // +Z front
+    addFace({{{x1, y0, z0}, {x0, y0, z0}, {x0, y1, z0}, {x1, y1, z0}}}, 0.0, 0.0, -1.0);  // -Z back
+    addFace({{{x1, y0, z1}, {x1, y0, z0}, {x1, y1, z0}, {x1, y1, z1}}}, 1.0, 0.0, 0.0);   // +X right
+    addFace({{{x0, y0, z0}, {x0, y0, z1}, {x0, y1, z1}, {x0, y1, z0}}}, -1.0, 0.0, 0.0);  // -X left
+    addFace({{{x0, y1, z1}, {x1, y1, z1}, {x1, y1, z0}, {x0, y1, z0}}}, 0.0, 1.0, 0.0);   // +Y top
+    addFace({{{x0, y0, z0}, {x1, y0, z0}, {x1, y0, z1}, {x0, y0, z1}}}, 0.0, -1.0, 0.0);  // -Y bottom
+  };
+
+  const double hx = 0.5 * sx, hy = 0.5 * sy, hz = 0.5 * sz;
+  const double deck_t = 0.08;
+  const double wall_t = 0.075;
+  const double cap_h = 0.045;
+  // 1. Cantilevered bottom concrete deck slab
+  addBox(-hx, -hy, -hz, hx, -hy + deck_t, hz);
+  // 2. Front precast concrete parapet screen
+  addBox(-hx, -hy + deck_t, hz - wall_t, hx, hy - cap_h, hz);
+  // 3. Left & right privacy concrete side cheeks
+  addBox(-hx, -hy + deck_t, -hz, -hx + wall_t, hy - cap_h, hz - wall_t);
+  addBox(hx - wall_t, -hy + deck_t, -hz, hx, hy - cap_h, hz - wall_t);
+  // 4. Projecting top parapet railing lip
+  addBox(-hx - 0.015, hy - cap_h, hz - wall_t - 0.015, hx + 0.015, hy, hz + 0.015);
+
+  auto geo = fs::make<fs::BufferGeometry>();
+  geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  geo->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo->setAttribute("uv", fs::attr(std::move(uvs), 2));
+  geo->setIndex(idx);
+  geo->computeBoundingSphere();
+  return geo;
+}
+}  // namespace
+
+// Scene 92: Brick-by-Brick & 9-Story Precast Large-Panel High-Rise 3D Collapse, Shattering Glass & Rebar 4.0
 StructuralCollapseRebarPeScene buildStructuralCollapseRebarPEScene(const StructuralCollapseRebar3DSolver& sim) {
-  auto base = makeStudioBaseScene("ms_rebar_collapse_92", 5.8, 4.0, 6.8, 0.0, 2.0, 0.0);
+  const auto& cfg = sim.config();
+  const bool is_panel_9f = (cfg.preset == CollapseStructurePreset::PanelHighrise9F);
+  auto base = is_panel_9f
+                  ? makeStudioBaseScene("ms_rebar_collapse_92", 7.6, 4.9, 13.8, -0.15, 4.35, 0.0)
+                  : makeStudioBaseScene("ms_rebar_collapse_92", 5.8, 4.0, 6.8, 0.0, 2.0, 0.0);
   StructuralCollapseRebarPeScene out{};
   out.scene = base.scene;
   out.camera = base.camera;
   out.scene->background = fs::Color(0xcfdff0u);
 
-  const auto& cfg = sim.config();
+  // 1. Urban Courtyard Environment (for 9-Story Panel High-Rise!) OR Engineering Testing Yard Pad (4-Story Presets)
+  if (is_panel_9f) {
+    // Warm golden-hour sunlit raking key light to carve crisp shadows inside recessed balconies & panel joints!
+    auto sun_warm = fs::directionalLight(fs::Color(0xffefd6u), 0.52);
+    sun_warm->position.set(14.0, 12.5, 11.0);
+    out.scene->add(sun_warm);
 
-  // 1. Structural Testing Yard Concrete Pad + Architectural Foundation Plinth strictly at y = 0.000
-  {
+    // Sunlit Soviet/Post-Soviet Urban Courtyard: Seamless Asphalt Driveway, Concrete Sidewalk, Lawns, Plinth & City Skyline!
+    fs::MaterialParams asph_p{};
+    asph_p.color = fs::Color(0x9ca4aeu);
+    asph_p.map = proceduralCourtyardAsphaltTexture();
+    asph_p.shininess = 10.0;
+    auto road = fs::make<fs::Mesh>(fs::boxGeometry(44.0, 0.08, 44.0), fs::phong(asph_p));
+    road->position.set(0.0, -0.036, 0.0);  // Top at +4 mm cleanly covers any studio floor lines!
+    road->receiveShadow = true;
+    out.scene->add(road);
+
+    // Raised concrete courtyard sidewalk apron & curbstone border around the 9-story building
+    fs::MaterialParams sw_p{};
+    sw_p.color = fs::Color(0xb8bec6u);
+    sw_p.map = proceduralConcreteMasonryTexture();
+    sw_p.shininess = 12.0;
+    auto sidewalk = fs::make<fs::Mesh>(fs::boxGeometry(8.8, 0.06, 5.2), fs::phong(sw_p));
+    sidewalk->position.set(0.0, 0.03, 0.45);
+    sidewalk->receiveShadow = true;
+    out.scene->add(sidewalk);
+
+    // Green urban courtyard grass lawn strips flanking the driveway (gives immediate human & city scale!)
+    fs::MaterialParams grass_p{};
+    grass_p.color = fs::Color(0x6c8256u);
+    grass_p.map = proceduralProvingGroundEarthTexture();
+    grass_p.shininess = 6.0;
+    for (double gx : {-7.6, 7.6}) {
+      auto lawn = fs::make<fs::Mesh>(fs::boxGeometry(6.2, 0.06, 12.0), fs::phong(grass_p));
+      lawn->position.set(gx, 0.03, 0.8);
+      lawn->receiveShadow = true;
+      out.scene->add(lawn);
+    }
+
+    // Concrete foundation plinth (tsokol) under Floors 1..9 with dark recessed basement ventilation windows!
+    fs::MaterialParams pl_p{};
+    pl_p.color = fs::Color(0x747c86u);
+    pl_p.map = proceduralConcreteMasonryTexture();
+    pl_p.shininess = 14.0;
+    auto plinth = fs::make<fs::Mesh>(fs::boxGeometry(6.32, 0.36, 2.74), fs::phong(pl_p));
+    plinth->position.set(0.0, 0.18, 0.0);
+    plinth->castShadow = true;
+    plinth->receiveShadow = true;
+    out.scene->add(plinth);
+    fs::MaterialParams vent_p{};
+    vent_p.color = fs::Color(0x1f262eu);
+    auto vent_mat = fs::phong(vent_p);
+    for (double vx : {-2.28, -0.76, 2.28}) {
+      auto bwin = fs::make<fs::Mesh>(fs::boxGeometry(0.68, 0.16, 0.06), vent_mat);
+      bwin->position.set(vx, 0.21, 1.37);
+      out.scene->add(bwin);
+    }
+
+    // Iconic Entrance Stairwell Porch (Pod'ezd), Steel Door, Concrete Steps & Cantilevered Canopy (Kozyryok) on Bay 2!
+    fs::MaterialParams door_p{};
+    door_p.color = fs::Color(0x2b3945u);
+    door_p.specular = fs::Color(0x94a3b8u);
+    door_p.shininess = 68.0;
+    auto edoor = fs::make<fs::Mesh>(fs::boxGeometry(0.76, 0.62, 0.08), fs::phong(door_p));
+    edoor->position.set(0.76, 0.67, 1.31);
+    out.scene->add(edoor);
+    auto estep = fs::make<fs::Mesh>(fs::boxGeometry(1.36, 0.28, 0.62), fs::phong(pl_p));
+    estep->position.set(0.76, 0.14, 1.66);
+    estep->castShadow = true;
+    estep->receiveShadow = true;
+    out.scene->add(estep);
+    auto canopy = fs::make<fs::Mesh>(fs::boxGeometry(1.48, 0.10, 0.78), fs::phong(sw_p));
+    canopy->position.set(0.76, 1.12, 1.68);
+    canopy->castShadow = true;
+    canopy->receiveShadow = true;
+    out.scene->add(canopy);
+    for (double cx : {0.16, 1.36}) {
+      auto pillar = fs::make<fs::Mesh>(fs::boxGeometry(0.06, 0.96, 0.06), vent_mat);
+      pillar->position.set(cx, 0.64, 1.98);
+      out.scene->add(pillar);
+    }
+
+    // Rooftop Metallic TV / Radio Antenna Mast mounted atop Elevator Machine Room Penthouse (iconic silhouette!)
+    fs::MaterialParams mast_p{};
+    mast_p.color = fs::Color(0x475569u);
+    mast_p.shininess = 90.0;
+    auto mast_mat = fs::phong(mast_p);
+    auto pole = fs::make<fs::Mesh>(fs::cylinderGeometry(0.022, 0.032, 1.35, 8), mast_mat);
+    pole->position.set(0.76, 9.85, -0.18);
+    out.scene->add(pole);
+    for (double ay : {10.12, 10.36}) {
+      auto cross = fs::make<fs::Mesh>(fs::boxGeometry(0.68, 0.022, 0.022), mast_mat);
+      cross->position.set(0.76, ay, -0.18);
+      out.scene->add(cross);
+    }
+
+    // Human-Scale Courtyard Trees (Poplar/Birch) & Streetlamp Pole Flanking Courtyard (outside debris footprint!)
+    fs::MaterialParams trk_p{};
+    trk_p.color = fs::Color(0x5c4a3cu);
+    trk_p.map = proceduralTimberGrainTexture();
+    auto trk_mat = fs::phong(trk_p);
+    fs::MaterialParams fol_p{};
+    fol_p.color = fs::Color(0x4a6b42u);
+    fol_p.flatShading = true;
+    fol_p.shininess = 8.0;
+    auto fol_mat = fs::phong(fol_p);
+    const double tree_pos[2][3] = {{5.4, 0.0, 3.2}, {-5.9, 0.0, 4.4}};
+    for (int ti = 0; ti < 2; ++ti) {
+      auto trunk = fs::make<fs::Mesh>(fs::cylinderGeometry(0.07, 0.11, 1.45, 8), trk_mat);
+      trunk->position.set(tree_pos[ti][0], 0.72, tree_pos[ti][2]);
+      trunk->castShadow = true;
+      out.scene->add(trunk);
+      auto c1 = fs::make<fs::Mesh>(fs::sphereGeometry(0.72, 9, 7), fol_mat);
+      c1->position.set(tree_pos[ti][0], 1.75, tree_pos[ti][2]);
+      c1->scale.set(0.95, 1.25, 0.95);
+      c1->castShadow = true;
+      out.scene->add(c1);
+      auto c2 = fs::make<fs::Mesh>(fs::sphereGeometry(0.54, 8, 6), fol_mat);
+      c2->position.set(tree_pos[ti][0] + 0.25, 2.35, tree_pos[ti][2] - 0.12);
+      c2->castShadow = true;
+      out.scene->add(c2);
+    }
+    // Courtyard concrete streetlamp pole + lantern hood
+    auto lpole = fs::make<fs::Mesh>(fs::cylinderGeometry(0.045, 0.072, 2.65, 8), fs::phong(pl_p));
+    lpole->position.set(4.35, 1.32, 3.85);
+    lpole->castShadow = true;
+    out.scene->add(lpole);
+    auto larm = fs::make<fs::Mesh>(fs::boxGeometry(0.55, 0.04, 0.04), mast_mat);
+    larm->position.set(4.08, 2.62, 3.85);
+    larm->rotation.z = -0.18;
+    out.scene->add(larm);
+
+    // Distant Hazy Urban Skyline Neighboring Panel Blocks (faded naturally by daylight atmospheric fog!)
+    fs::MaterialParams bg_p{};
+    bg_p.color = fs::Color(0xa6b4c4u);
+    bg_p.map = proceduralPrecastPanelTexture();
+    bg_p.shininess = 6.0;
+    auto bg_mat = fs::phong(bg_p);
+    const double sky_blk[4][5] = {
+        {-15.0, 4.2, -19.5, 6.2, 8.4},
+        {-5.2,  5.2, -23.0, 6.8, 10.4},
+        { 5.8,  4.5, -21.5, 6.4, 9.0},
+        {15.5,  3.8, -18.5, 5.8, 7.6},
+    };
+    for (int bi = 0; bi < 4; ++bi) {
+      auto sb = fs::make<fs::Mesh>(fs::boxGeometry(sky_blk[bi][3], sky_blk[bi][4], 3.2), bg_mat);
+      sb->position.set(sky_blk[bi][0], sky_blk[bi][1], sky_blk[bi][2]);
+      out.scene->add(sb);
+    }
+  } else {
+    // Structural Testing Yard Concrete Pad + Architectural Foundation Plinth strictly at y = 0.000
     fs::MaterialParams gp{};
     gp.color = fs::Color(0xa6aeb8u);
     gp.map = proceduralConcreteMasonryTexture();
@@ -10837,7 +11045,6 @@ StructuralCollapseRebarPeScene buildStructuralCollapseRebarPEScene(const Structu
     out.scene->add(pad);
     addEngineeringFloorGrid(*out.scene, 0.0, 0.002, 0.0, 6.5, 13);
 
-    // Subtle poured-concrete foundation perimeter curb beneath the building
     fs::MaterialParams cp{};
     cp.color = fs::Color(0x7c8590u);
     cp.map = proceduralConcreteMasonryTexture();
@@ -10848,12 +11055,15 @@ StructuralCollapseRebarPeScene buildStructuralCollapseRebarPEScene(const Structu
   }
 
   // 2. Per-Block 3D Structure Meshes (1-to-1 with sim.blocks() for interactive PE Raycaster click-to-knockout!)
-  // Uses true red-clay brick masonry texture, architectural rebar-concrete texture, and notched pine timber grain!
   out.structure_group = fs::make<fs::Group>();
   auto conc_tex = proceduralConcreteMasonryTexture();
   auto rebar_conc_tex = proceduralRebarConcreteTexture();
   auto brick_tex = proceduralRedClayBrickTexture();
   auto wood_tex = proceduralTimberGrainTexture();
+  auto panel_tex = proceduralPrecastPanelTexture();
+  auto room_tex = proceduralInteriorRoomWallTexture();
+  auto shared_balcony_geo = is_panel_9f ? buildPrecastBalconyGeometry(1.36, 0.44, 0.56) : std::shared_ptr<fs::BufferGeometry>{};
+
   const auto& blks = sim.blocks();
   out.block_meshes.reserve(blks.size());
   for (const auto& b : blks) {
@@ -10861,20 +11071,37 @@ StructuralCollapseRebarPeScene buildStructuralCollapseRebarPEScene(const Structu
         (cfg.preset == CollapseStructurePreset::BrickMasonryApartment4F && !b.is_slab) ||
         (cfg.preset == CollapseStructurePreset::CantileverBalconySlab && !b.is_slab);
     fs::MaterialParams mp{};
-    if (b.is_timber) {
+    if (is_panel_9f) {
+      if (b.role == StructuralBlockRole::InteriorWall) {
+        mp.map = room_tex;
+        mp.color = fs::Color(b.tint_hex != 0 ? b.tint_hex : 0xdcd5c8u);
+        mp.shininess = 14.0;
+      } else if (b.role == StructuralBlockRole::FloorSlab) {
+        mp.map = rebar_conc_tex;
+        mp.color = fs::Color(0xbac3ceu);
+        mp.shininess = 22.0;
+      } else {
+        mp.map = panel_tex;
+        mp.color = fs::Color(b.tint_hex != 0 ? b.tint_hex : 0xded9cfu);
+        mp.shininess = 26.0;
+      }
+    } else if (b.is_timber) {
       mp.map = wood_tex;
       mp.color = fs::Color(b.is_slab ? 0xe5eef8u : 0xc68e52u);  // Snow-dusted roof vs warm pine logs!
       mp.shininess = 22.0;
     } else if (is_red_brick) {
       mp.map = brick_tex;
-      mp.color = fs::Color(0xdcd8d4u);  // Lets authentic running-bond red-clay brick & mortar texture show clearly!
+      mp.color = fs::Color(0xdcd8d4u);
       mp.shininess = 18.0;
     } else {
       mp.map = b.is_slab ? rebar_conc_tex : conc_tex;
       mp.color = fs::Color(b.is_slab ? 0xc2cbd6u : 0xa3adbau);
       mp.shininess = 30.0;
     }
-    auto m = fs::make<fs::Mesh>(fs::boxGeometry(b.sx, b.sy, b.sz), fs::phong(mp));
+    auto geo = (is_panel_9f && b.role == StructuralBlockRole::Balcony && shared_balcony_geo)
+                   ? shared_balcony_geo
+                   : fs::boxGeometry(b.sx, b.sy, b.sz);
+    auto m = fs::make<fs::Mesh>(std::move(geo), fs::phong(mp));
     m->castShadow = true;
     m->receiveShadow = true;
     out.structure_group->add(m);
@@ -10882,49 +11109,105 @@ StructuralCollapseRebarPeScene buildStructuralCollapseRebarPEScene(const Structu
   }
   out.scene->add(out.structure_group);
 
-  // 2b. Architectural Facade Glass Window Panes + Mullion Frames (16 Panes that Shatter on Frame Racking Drift!)
+  // 2b. Architectural Multi-Pane Facade Windows (with Soviet 3-Pane Fortochka, Lit/Dark Room Backings & Shattering Shards!)
   {
     fs::MaterialParams win_p{};
-    win_p.color = fs::Color(0x9bd6f0u);
+    win_p.color = fs::Color(is_panel_9f ? 0x8cc6e4u : 0x9bd6f0u);
     win_p.specular = fs::Color(0xffffffu);
     win_p.emissive = fs::Color(0x1e3a5fu);
-    win_p.emissiveIntensity = 0.18;
-    win_p.shininess = 185.0;
+    win_p.emissiveIntensity = is_panel_9f ? 0.22 : 0.18;
+    win_p.shininess = 210.0;
     win_p.transparent = true;
-    win_p.opacity = 0.52;
+    win_p.opacity = is_panel_9f ? 0.56 : 0.52;
     win_p.depthWrite = false;
     win_p.side = fs::Side::Double;
     auto win_mat = fs::phong(win_p);
 
+    fs::MaterialParams stw_p = win_p;
+    stw_p.color = fs::Color(0xb8d4e0u);
+    stw_p.opacity = 0.72;
+    auto stairwell_mat = fs::phong(stw_p);
+
     fs::MaterialParams fr_p{};
-    fr_p.color = fs::Color(0x28313cu);
+    fr_p.color = fs::Color(is_panel_9f ? 0xeef1f4u : 0x28313cu);  // Classic white PVC/wood Soviet window frames on 9F!
     fr_p.shininess = 48.0;
     auto frame_mat = fs::phong(fr_p);
 
+    fs::MaterialParams dark_bk_p{};
+    dark_bk_p.color = fs::Color(0x1b2430u);
+    dark_bk_p.shininess = 6.0;
+    auto dark_bk_mat = fs::phong(dark_bk_p);
+
+    fs::MaterialParams lit_bk_p{};
+    lit_bk_p.color = fs::Color(0xfde68au);
+    lit_bk_p.emissive = fs::Color(0xf59e0bu);
+    lit_bk_p.emissiveIntensity = 0.58;
+    lit_bk_p.shininess = 10.0;
+    auto lit_bk_mat = fs::phong(lit_bk_p);
+
+    fs::MaterialParams stair_bk_p{};
+    stair_bk_p.color = fs::Color(0x52606eu);
+    auto stair_bk_mat = fs::phong(stair_bk_p);
+
     for (const auto& w : sim.windows()) {
-      auto pane = fs::make<fs::Mesh>(fs::boxGeometry(w.sx, w.sy, w.sz), win_mat);
+      // Recessed interior room backing (hides immediately when window shatters so broken room interior is revealed!)
+      if (is_panel_9f) {
+        auto bmat = w.is_lit ? lit_bk_mat : (w.is_stairwell ? stair_bk_mat : dark_bk_mat);
+        auto bk = fs::make<fs::Mesh>(fs::boxGeometry(w.sx * 0.96, w.sy * 0.94, 0.016), bmat);
+        bk->position.set(w.x, w.y, w.z - 0.032);
+        out.scene->add(bk);
+        out.window_backing_meshes.push_back(std::move(bk));
+      }
+
+      auto pane = fs::make<fs::Mesh>(fs::boxGeometry(w.sx, w.sy, w.sz), w.is_stairwell ? stairwell_mat : win_mat);
       pane->position.set(w.x, w.y, w.z);
       out.scene->add(pane);
       out.window_pane_meshes.push_back(std::move(pane));
 
-      // Architectural cross-mullion + perimeter sash frame group (hides cleanly when window shatters!)
+      // Architectural Window Sash Frame (white Soviet 3-pane w/ Fortochka on 9F; dark cross-mullion on 4F)
       auto sash = fs::make<fs::Group>();
-      sash->position.set(w.x, w.y, w.z);
-      auto vmull = fs::make<fs::Mesh>(fs::boxGeometry(0.036, w.sy + 0.02, 0.048), frame_mat);
-      auto hmull = fs::make<fs::Mesh>(fs::boxGeometry(w.sx + 0.02, 0.032, 0.048), frame_mat);
-      auto sill = fs::make<fs::Mesh>(fs::boxGeometry(w.sx + 0.04, 0.036, 0.068), frame_mat);
+      sash->position.set(w.x, w.y, w.z + 0.008);
+      const double bar_t = is_panel_9f ? 0.032 : 0.036;
+      auto sill = fs::make<fs::Mesh>(fs::boxGeometry(w.sx + 0.05, bar_t, 0.068), frame_mat);
       sill->position.set(0.0, -0.5 * w.sy, 0.0);
-      auto head = fs::make<fs::Mesh>(fs::boxGeometry(w.sx + 0.04, 0.036, 0.068), frame_mat);
+      auto head = fs::make<fs::Mesh>(fs::boxGeometry(w.sx + 0.05, bar_t, 0.062), frame_mat);
       head->position.set(0.0, 0.5 * w.sy, 0.0);
-      sash->add(vmull);
-      sash->add(hmull);
+      auto lpost = fs::make<fs::Mesh>(fs::boxGeometry(bar_t, w.sy + 0.02, 0.052), frame_mat);
+      lpost->position.set(-0.5 * w.sx, 0.0, 0.0);
+      auto rpost = fs::make<fs::Mesh>(fs::boxGeometry(bar_t, w.sy + 0.02, 0.052), frame_mat);
+      rpost->position.set(0.5 * w.sx, 0.0, 0.0);
       sash->add(sill);
       sash->add(head);
+      sash->add(lpost);
+      sash->add(rpost);
+      if (is_panel_9f && w.is_stairwell) {
+        for (double hy : {-0.16 * w.sy, 0.16 * w.sy}) {
+          auto hbar = fs::make<fs::Mesh>(fs::boxGeometry(w.sx, 0.026, 0.046), frame_mat);
+          hbar->position.set(0.0, hy, 0.0);
+          sash->add(hbar);
+        }
+      } else if (is_panel_9f) {
+        // Classic 3-pane Soviet apartment window: vertical divider at +1/6 + upper-right Fortochka transom!
+        auto vm1 = fs::make<fs::Mesh>(fs::boxGeometry(0.028, w.sy, 0.048), frame_mat);
+        vm1->position.set(-0.16 * w.sx, 0.0, 0.0);
+        auto vm2 = fs::make<fs::Mesh>(fs::boxGeometry(0.028, w.sy, 0.048), frame_mat);
+        vm2->position.set(0.18 * w.sx, 0.0, 0.0);
+        auto fortochka = fs::make<fs::Mesh>(fs::boxGeometry(0.32 * w.sx, 0.024, 0.048), frame_mat);
+        fortochka->position.set(0.34 * w.sx, 0.16 * w.sy, 0.0);
+        sash->add(vm1);
+        sash->add(vm2);
+        sash->add(fortochka);
+      } else {
+        auto vmull = fs::make<fs::Mesh>(fs::boxGeometry(0.036, w.sy + 0.02, 0.048), frame_mat);
+        auto hmull = fs::make<fs::Mesh>(fs::boxGeometry(w.sx + 0.02, 0.032, 0.048), frame_mat);
+        sash->add(vmull);
+        sash->add(hmull);
+      }
       out.scene->add(sash);
       out.window_frame_groups.push_back(std::move(sash));
     }
 
-    // Pool of 96 Sparkling 6-DOF Shattered Facade Glass Dagger Shards (shared geometry!)
+    // Pool of 144 Sparkling 6-DOF Shattered Facade Glass Dagger Shards (shared geometry!)
     auto shard_geo = fs::boxGeometry(1.0, 1.0, 1.0);
     fs::MaterialParams sh_p{};
     sh_p.color = fs::Color(0xc8f0fcu);
@@ -10933,10 +11216,10 @@ StructuralCollapseRebarPeScene buildStructuralCollapseRebarPEScene(const Structu
     sh_p.emissiveIntensity = 0.25;
     sh_p.shininess = 195.0;
     sh_p.transparent = true;
-    sh_p.opacity = 0.78;
+    sh_p.opacity = 0.80;
     sh_p.flatShading = true;
     auto shard_mat = fs::phong(sh_p);
-    for (int i = 0; i < 96; ++i) {
+    for (int i = 0; i < 144; ++i) {
       auto sm = fs::make<fs::Mesh>(shard_geo, shard_mat);
       sm->visible = false;
       out.scene->add(sm);
@@ -10944,9 +11227,9 @@ StructuralCollapseRebarPeScene buildStructuralCollapseRebarPEScene(const Structu
     }
   }
 
-  // 3. Pool of 64 6-DOF Fractured Concrete & Brick Rubble Chunks Forming Conical Collapse Debris Piles!
+  // 3. Pool of 128 6-DOF Fractured Concrete & Brick Rubble Chunks Forming Conical Collapse Debris Piles!
   auto shared_rubble_geo = fs::boxGeometry(1.0, 1.0, 1.0);
-  for (int i = 0; i < 64; ++i) {
+  for (int i = 0; i < 128; ++i) {
     fs::MaterialParams rm{};
     rm.color = fs::Color(0x88919cu);
     rm.flatShading = true;
@@ -10955,6 +11238,20 @@ StructuralCollapseRebarPeScene buildStructuralCollapseRebarPEScene(const Structu
     m->visible = false;
     out.scene->add(m);
     out.rubble_meshes.push_back(std::move(m));
+  }
+
+  // 3b. Localized Gas-Blast / Demolition Flash Sphere (brief bright flash at Section 1 Floors 1-2 blowout!)
+  {
+    fs::MaterialParams bp{};
+    bp.color = fs::Color(0xfffbebu);
+    bp.emissive = fs::Color(0xf97316u);
+    bp.emissiveIntensity = 3.2;
+    bp.transparent = true;
+    bp.opacity = 0.0;
+    bp.depthWrite = false;
+    out.blast_flash_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(1.05, 14, 10), fs::phong(bp));
+    out.blast_flash_mesh->visible = false;
+    out.scene->add(out.blast_flash_mesh);
   }
 
   // 4. Live Plastically Bending & Snapped 3-Bar B500B Steel Rebar Cage Bundles sticking out of broken concrete!
@@ -10970,10 +11267,11 @@ StructuralCollapseRebarPeScene buildStructuralCollapseRebarPEScene(const Structu
     out.scene->add(out.rebar_mesh);
   }
 
-  // 5. Dense Billowing fBM Base-Surge Concrete & Masonry Dust Cloud (no confetti circles!)
+  // 5. Dense Billowing fBM Base-Surge Concrete & Masonry Dust Cloud (scaled heroically for 9-story demolition!)
   {
     auto dgeo = fs::make<fs::BufferGeometry>();
-    out.dust_cloud = fs::make<fs::Points>(dgeo, createVolumetricPlumeMaterial(54.0, false, "rebar10_dust_plume"));
+    out.dust_cloud = fs::make<fs::Points>(
+        dgeo, createVolumetricPlumeMaterial(is_panel_9f ? 84.0 : 54.0, false, "rebar10_dust_plume"));
     out.dust_cloud->visible = false;
     out.scene->add(out.dust_cloud);
   }
@@ -11000,10 +11298,20 @@ void syncStructuralCollapseRebarPEScene(StructuralCollapseRebarPeScene& pe_scene
     m->rotation.set(b.rx, b.ry, b.rz);
     if (m->material) {
       std::uint32_t col = 0xa3adbau;
+      const bool is_panel_9f = (cfg.preset == CollapseStructurePreset::PanelHighrise9F);
       const bool is_red_brick =
           (cfg.preset == CollapseStructurePreset::BrickMasonryApartment4F && !b.is_slab) ||
           (cfg.preset == CollapseStructurePreset::CantileverBalconySlab && !b.is_slab);
-      if (b.is_timber) {
+      if (is_panel_9f) {
+        const std::uint32_t base_col = (b.tint_hex != 0) ? b.tint_hex : 0xdcd7ceu;
+        if (b.collapsed) {
+          col = (b.role == StructuralBlockRole::InteriorWall) ? 0xa39c92u : 0x9aa0a8u;
+        } else if (b.pending_collapse) {
+          col = 0xf59e0bu;  // Dynamic panel joint tearing flash right before release!
+        } else {
+          col = base_col;   // Authentic sunlit precast panel ceramic tile & apartment room tones!
+        }
+      } else if (b.is_timber) {
         if (b.is_slab) col = b.collapsed ? 0xc2ccd6u : 0xe5eef8u;  // Snow-covered roof rafters
         else col = b.collapsed ? 0x8a5b2eu : (b.safety_factor < 1.35 ? 0xd97706u : 0xc89254u);
       } else if (is_red_brick) {
@@ -11025,14 +11333,30 @@ void syncStructuralCollapseRebarPEScene(StructuralCollapseRebarPeScene& pe_scene
     }
   }
 
-  // Sync Intact vs Shattered Facade Windows + 96 Sparkling Flying 6-DOF Glass Shards!
+  // Sync Intact vs Shattered Facade Windows (with interior room backings!) + 144 Sparkling Flying 6-DOF Glass Shards!
   const auto& wins = sim.windows();
   const std::size_t nw = std::min(wins.size(), pe_scene.window_pane_meshes.size());
   for (std::size_t i = 0; i < nw; ++i) {
     const bool intact = !wins[i].shattered;
     if (pe_scene.window_pane_meshes[i]) pe_scene.window_pane_meshes[i]->visible = intact;
+    if (i < pe_scene.window_backing_meshes.size() && pe_scene.window_backing_meshes[i]) {
+      pe_scene.window_backing_meshes[i]->visible = intact;
+    }
     if (i < pe_scene.window_frame_groups.size() && pe_scene.window_frame_groups[i]) {
       pe_scene.window_frame_groups[i]->visible = intact;
+    }
+  }
+  // Sync Localized Blast Flash Sphere (brief dramatic blowout flash at t = 0.45..0.75 s!)
+  if (pe_scene.blast_flash_mesh && pe_scene.blast_flash_mesh->material) {
+    const auto& sum = sim.summary();
+    if (sum.blast_flash_01 > 0.04) {
+      pe_scene.blast_flash_mesh->visible = true;
+      const double sc = 0.65 + 1.55 * sum.blast_flash_01;
+      pe_scene.blast_flash_mesh->position.set(sum.blast_x, sum.blast_y, sum.blast_z);
+      pe_scene.blast_flash_mesh->scale.set(sc, sc, sc);
+      pe_scene.blast_flash_mesh->material->opacity = std::clamp(sum.blast_flash_01 * 0.92, 0.0, 0.92);
+    } else {
+      pe_scene.blast_flash_mesh->visible = false;
     }
   }
   std::size_t gidx = 0;
@@ -11081,12 +11405,13 @@ void syncStructuralCollapseRebarPEScene(StructuralCollapseRebarPeScene& pe_scene
   // Sync Dense Soft Billowing Concrete & Masonry Dust Plume
   if (pe_scene.dust_cloud && pe_scene.dust_cloud->geometry) {
     std::vector<float> dp, dc;
+    const double max_age = (cfg.preset == CollapseStructurePreset::PanelHighrise9F) ? 8.5 : 6.0;
     for (const auto& d : sim.dust()) {
       if (!d.active) continue;
       dp.push_back(static_cast<float>(d.x));
       dp.push_back(static_cast<float>(d.y));
       dp.push_back(static_cast<float>(d.z));
-      const float fade = static_cast<float>(std::clamp(1.0 - d.age_s / 6.0, 0.30, 0.94));
+      const float fade = static_cast<float>(std::clamp(1.0 - d.age_s / max_age, 0.30, 0.94));
       dc.push_back(0.84f * fade);
       dc.push_back(0.81f * fade);
       dc.push_back(0.76f * fade);

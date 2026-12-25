@@ -25,6 +25,9 @@ double scHash(int a, int b, int c) noexcept {
 }  // namespace
 
 CollapseStructurePreset parseCollapseStructurePreset(std::string_view name) noexcept {
+  if (name == "panel_9f" || name == "panel_highrise_9f" || name == "panel" || name == "highrise") {
+    return CollapseStructurePreset::PanelHighrise9F;
+  }
   if (name == "brick_apartment_4f" || name == "brick_4f" || name == "brick") return CollapseStructurePreset::BrickMasonryApartment4F;
   if (name == "cantilever_balcony" || name == "balcony_slab" || name == "balcony") return CollapseStructurePreset::CantileverBalconySlab;
   if (name == "timber_izba" || name == "izba") return CollapseStructurePreset::TimberIzbaLogHouse;
@@ -102,7 +105,102 @@ void StructuralCollapseRebar3DSolver::buildStructure() {
     rebars_.push_back(r);
   };
 
-  if (cfg_.preset == CollapseStructurePreset::CantileverBalconySlab) {
+  if (cfg_.preset == CollapseStructurePreset::PanelHighrise9F) {
+    // 9-Story Soviet/Post-Soviet Precast Large-Panel High-Rise (Series P-44 / II-49, 2 sections / 4 bays, 174 precast panels!)
+    constexpr int kFloors = 9;
+    constexpr double kPlinthH = 0.36;
+    constexpr double kFloorH = 0.86;
+    const double wall_xs[5] = {-3.04, -1.52, 0.00, 1.52, 3.04};
+    const double bay_xs[4] = {-2.28, -0.76, 0.76, 2.28};
+    const std::uint32_t room_pal[4] = {0xe4dcccu, 0xc8d8ccu, 0xcad6e2u, 0xe0d1b8u};
+    std::array<std::array<int, 5>, kFloors> wall_ids{};
+    std::array<std::array<int, 4>, kFloors> slab_ids{};
+
+    auto addPanel = [&](int fl, int bay, bool col, bool slab, StructuralBlockRole role, std::uint32_t tint,
+                        double x, double y, double z, double sx, double sy, double sz, double rho) -> int {
+      const int id = addBlk(fl, bay, col, slab, false, x, y, z, sx, sy, sz, rho);
+      auto& blk = blocks_[static_cast<std::size_t>(id)];
+      blk.role = role;
+      blk.tint_hex = tint;
+      return id;
+    };
+
+    for (int f = 0; f < kFloors; ++f) {
+      const double yb = kPlinthH + static_cast<double>(f) * kFloorH;
+      // 5 Transverse Load-Bearing Precast Concrete Cross-Walls (outer gable walls + interior apartment dividing walls!)
+      for (int ix = 0; ix < 5; ++ix) {
+        const bool outer = (ix == 0 || ix == 4);
+        const auto role = outer ? StructuralBlockRole::LoadWall : StructuralBlockRole::InteriorWall;
+        const std::uint32_t tint = outer ? 0xdcd7ceu : room_pal[(f + ix) % 4];
+        const int wid = addPanel(f, std::min(ix, 3), true, false, role, tint,
+                                 wall_xs[ix], yb + 0.38, 0.0, 0.16, 0.74, 2.52, 2480.0);
+        wall_ids[static_cast<std::size_t>(f)][static_cast<std::size_t>(ix)] = wid;
+        if (f > 0) addRebar(wall_ids[static_cast<std::size_t>(f - 1)][static_cast<std::size_t>(ix)], wid);
+      }
+      // 4 Hollow-Core Precast Concrete Floor Slabs per Story
+      for (int b = 0; b < 4; ++b) {
+        const int sid = addPanel(f, b, false, true, StructuralBlockRole::FloorSlab, 0xc3cbd4u,
+                                 bay_xs[b], yb + 0.80, 0.0, 1.46, 0.12, 2.58, 2400.0);
+        slab_ids[static_cast<std::size_t>(f)][static_cast<std::size_t>(b)] = sid;
+        addRebar(wall_ids[static_cast<std::size_t>(f)][static_cast<std::size_t>(b)], sid);
+        addRebar(wall_ids[static_cast<std::size_t>(f)][static_cast<std::size_t>(b + 1)], sid);
+      }
+      // Tie adjacent sections across central expansion joint x = 0.00 with welded B500B steel tie-bars!
+      addRebar(slab_ids[static_cast<std::size_t>(f)][0], slab_ids[static_cast<std::size_t>(f)][1]);
+      addRebar(slab_ids[static_cast<std::size_t>(f)][1], slab_ids[static_cast<std::size_t>(f)][2]);
+      addRebar(slab_ids[static_cast<std::size_t>(f)][2], slab_ids[static_cast<std::size_t>(f)][3]);
+
+      // 4 Front Precast Facade Spandrel Panels + 4 Rear Solid Precast Facade Panels
+      for (int b = 0; b < 4; ++b) {
+        const bool is_entrance_door = (f == 0 && b == 2);
+        const int fid = is_entrance_door
+                            ? addPanel(f, b, false, false, StructuralBlockRole::FacadePanel, 0xd8d3c9u,
+                                       bay_xs[b], yb + 0.67, 1.28, 1.40, 0.16, 0.16, 2380.0)
+                            : addPanel(f, b, false, false, StructuralBlockRole::FacadePanel, 0xe0dbd0u,
+                                       bay_xs[b], yb + 0.16, 1.28, 1.42, 0.30, 0.16, 2380.0);
+        // Solid rear precast wall panel closes apartments completely (no sky leak-through!)
+        (void)addPanel(f, b, false, false, StructuralBlockRole::FacadePanel, 0xd6d1c6u,
+                       bay_xs[b], yb + 0.38, -1.28, 1.44, 0.72, 0.16, 2380.0);
+
+        // Projecting Precast Concrete Loggias / Balconies on Outer Apartment Bays (Floors 2..9)
+        if (f >= 1 && (b == 0 || b == 3)) {
+          const int bid = addPanel(f, b, false, false, StructuralBlockRole::Balcony, 0xdcd7cdu,
+                                   bay_xs[b], yb + 0.25, 1.63, 1.36, 0.44, 0.56, 2350.0);
+          addRebar(slab_ids[static_cast<std::size_t>(f - 1)][static_cast<std::size_t>(b)], bid);
+        }
+
+        // Front Architectural Windows (35 total panes: wide 3-pane Soviet apartment windows + frosted stairwell strip!)
+        if (!is_entrance_door) {
+          BuildingWindowPane3D w{};
+          w.floor_idx = f;
+          w.bay_idx = b;
+          w.col_left_id = wall_ids[static_cast<std::size_t>(f)][static_cast<std::size_t>(b)];
+          w.col_right_id = wall_ids[static_cast<std::size_t>(f)][static_cast<std::size_t>(b + 1)];
+          w.slab_top_id = slab_ids[static_cast<std::size_t>(f)][static_cast<std::size_t>(b)];
+          w.panel_below_id = fid;
+          w.is_stairwell = (b == 2);
+          w.is_lit = (!w.is_stairwell) && (scHash(f + 5, b + 11, 0x31u) > 0.74);
+          w.x = bay_xs[b];
+          w.y = w.is_stairwell ? (yb + 0.48) : (yb + 0.52);
+          w.z = 1.25;
+          w.sx = w.is_stairwell ? 0.70 : 1.18;
+          w.sy = w.is_stairwell ? 0.48 : 0.42;
+          w.sz = 0.024;
+          w.outward_nz = 1.0;
+          windows_.push_back(w);
+        }
+      }
+    }
+    // Rooftop Precast Attic Parapet Crown (4 bays) + Concrete Elevator Machine Room Penthouse over Stairwell Bay 2!
+    const double y_roof = kPlinthH + static_cast<double>(kFloors) * kFloorH;
+    for (int b = 0; b < 4; ++b) {
+      const int pid = addPanel(kFloors, b, false, false, StructuralBlockRole::RoofParapet, 0xd8d3c8u,
+                               bay_xs[b], y_roof + 0.17, 0.0, 1.48, 0.34, 2.66, 2300.0);
+      addRebar(slab_ids[kFloors - 1][static_cast<std::size_t>(b)], pid);
+    }
+    (void)addPanel(kFloors, 2, false, false, StructuralBlockRole::Penthouse, 0xcfd4dcu,
+                   bay_xs[2], y_roof + 0.74, -0.18, 1.38, 0.80, 1.64, 2300.0);
+  } else if (cfg_.preset == CollapseStructurePreset::CantileverBalconySlab) {
     // Anchored 3-story brick wall + 2.1 m cantilevered RC balcony slab segmented into 6 fracture bays + top B500B rebar!
     for (int r = 0; r < 6; ++r) {
       for (int c = 0; c < 4; ++c) {
@@ -223,27 +321,120 @@ void StructuralCollapseRebar3DSolver::solveLoadPaths() {
   double min_sf = 99.0;
   double max_sig = 0.0;
 
-  // Count intact columns per (floor, bay) so removing one pier immediately doubles load on neighboring piers!
-  std::array<int, 8> intact_cols_per_floor{};
+  // Count intact columns/walls per floor so removing one load-bearing element redistributes load accurately!
+  std::array<int, 12> intact_cols_per_floor{};
   for (const auto& b : blocks_) {
     total_w_kn += (b.mass_kg * kGravityS) * 1e-3;
-    if (b.is_column && !b.knocked_out && !b.collapsed && b.floor_idx >= 0 && b.floor_idx < 8) {
+    if (b.is_column && !b.knocked_out && !b.collapsed && !b.pending_collapse && b.floor_idx >= 0 && b.floor_idx < 12) {
       ++intact_cols_per_floor[static_cast<std::size_t>(b.floor_idx)];
     }
   }
-  const double extra_live_kn = cfg_.live_load_kpa * 12.0;  // 12 m^2 floor footprint per story
+  const bool is_panel_9f = (cfg_.preset == CollapseStructurePreset::PanelHighrise9F);
+  const double extra_live_kn = cfg_.live_load_kpa * (is_panel_9f ? 54.0 : 12.0);
   total_w_kn += extra_live_kn;
 
   const double fc_eff = (cfg_.preset == CollapseStructurePreset::TimberIzbaLogHouse)
                             ? 14.0
-                            : std::max(2.0, cfg_.mortar_grade_mpa * (cfg_.preset == CollapseStructurePreset::ReinforcedConcreteFrame4F ? 2.4 : 1.0));
+                            : std::max(2.0, cfg_.mortar_grade_mpa *
+                                                ((cfg_.preset == CollapseStructurePreset::ReinforcedConcreteFrame4F || is_panel_9f) ? 2.6 : 1.0));
 
   for (auto& b : blocks_) {
     if (b.knocked_out || b.collapsed) {
       b.safety_factor = 0.0;
       continue;
     }
-    if (cfg_.preset == CollapseStructurePreset::CantileverBalconySlab && b.is_slab) {
+    if (b.pending_collapse) {
+      b.safety_factor = 0.45;
+      b.damage_01 = 0.55;
+      continue;
+    }
+    if (is_panel_9f) {
+      if (b.is_column) {
+        const int stories_above = std::max(1, 9 - b.floor_idx);
+        const int n_intact = std::max(1, intact_cols_per_floor[static_cast<std::size_t>(std::clamp(b.floor_idx, 0, 11))]);
+        double load_kn = (static_cast<double>(stories_above) * (210.0 + cfg_.live_load_kpa * 11.0)) /
+                         (static_cast<double>(n_intact) * 0.65);
+        int missing_neighbors = 0;
+        double dynamic_pancake_kn = 0.0;
+        for (const auto& other : blocks_) {
+          if (&other == &b) continue;
+          if (other.is_column && other.floor_idx == b.floor_idx &&
+              (other.knocked_out || other.collapsed) && std::abs(other.x0 - b.x0) < 1.85) {
+            ++missing_neighbors;
+          }
+          if (other.is_slab && other.collapsed && !other.knocked_out && other.vy < -1.8 &&
+              std::abs(other.x - b.x0) < 1.15) {
+            dynamic_pancake_kn += (other.mass_kg * std::abs(other.vy) * 0.022);
+          }
+        }
+        load_kn = load_kn * (1.0 + 0.55 * static_cast<double>(missing_neighbors)) + dynamic_pancake_kn;
+        const double area_m2 = b.sx * b.sz;
+        const double rebar_boost = 1.0 + 0.35 * cfg_.rebar_ratio_pct;
+        const double sf = analyticalColumnSafetyFactor(fc_eff * rebar_boost, area_m2, load_kn);
+        b.axial_stress_mpa = (load_kn / std::max(0.01, area_m2)) * 1e-3;
+        b.safety_factor = sf;
+        b.damage_01 = std::clamp((1.0 / std::max(0.15, sf)) - 0.25, 0.0, 1.0);
+
+        bool unsupported = false;
+        if (b.floor_idx > 0) {
+          unsupported = true;
+          for (const auto& below : blocks_) {
+            if (!below.is_column || below.knocked_out || below.collapsed || below.pending_collapse) continue;
+            if (below.floor_idx == b.floor_idx - 1 && std::abs(below.x0 - b.x0) < 0.25) {
+              unsupported = false;
+              break;
+            }
+          }
+        }
+        if (sf < 1.0 || unsupported) {
+          if (b.floor_idx >= 2 && !b.pending_collapse) {
+            b.pending_collapse = true;
+            b.collapse_delay_s = 0.088 * static_cast<double>(b.floor_idx - 1);
+          } else {
+            b.collapsed = true;
+            b.vx = (scHash(b.id, 3, 7) - 0.5) * 1.4 - 0.35;
+            b.vz = (scHash(b.id, 5, 11) - 0.5) * 1.1;
+            b.wx = (scHash(b.id, 13, 17) - 0.5) * 1.6;
+            b.wz = 1.15 + (scHash(b.id, 19, 23) - 0.5) * 1.2;
+            emitDustBurst(b.x, b.y, b.z, 12);
+            emitRubbleSpall(b.x, b.y, b.z, 0x9aa2acu, 4);
+          }
+        }
+      } else {
+        // Large-Panel Slabs, Front/Rear Facade Panels, Projecting Balconies & Roof Parapet Support Check
+        const int sup_floor = std::min(8, b.floor_idx);
+        const double left_wx = -3.04 + static_cast<double>(b.bay_idx) * 1.52;
+        const double right_wx = left_wx + 1.52;
+        bool left_sup = false, right_sup = false;
+        for (const auto& col : blocks_) {
+          if (!col.is_column || col.knocked_out || col.collapsed || col.pending_collapse) continue;
+          if (col.floor_idx != sup_floor) continue;
+          if (std::abs(col.x0 - left_wx) < 0.25) left_sup = true;
+          if (std::abs(col.x0 - right_wx) < 0.25) right_sup = true;
+        }
+        const bool both_ends = left_sup && right_sup;
+        b.safety_factor = both_ends ? 2.6 : ((left_sup || right_sup) ? 0.52 : 0.16);
+        b.axial_stress_mpa = cfg_.live_load_kpa * 0.24;
+        b.damage_01 = both_ends ? 0.06 : 0.94;
+        if (!both_ends) {
+          if (b.floor_idx >= 2) {
+            b.pending_collapse = true;
+            b.collapse_delay_s = 0.092 * static_cast<double>(b.floor_idx - 1) +
+                                 ((b.role == StructuralBlockRole::Balcony || b.role == StructuralBlockRole::FacadePanel) ? 0.025 : 0.0);
+          } else {
+            b.collapsed = true;
+            b.rebar_tethered = (cfg_.rebar_ratio_pct > 0.1);
+            const bool peels_out = (b.role == StructuralBlockRole::Balcony || (b.role == StructuralBlockRole::FacadePanel && b.z0 > 0.0));
+            b.vx = (!left_sup && right_sup) ? -0.65 : (left_sup && !right_sup ? 0.65 : -0.35);
+            b.vz = peels_out ? (1.25 + 1.45 * scHash(b.id, 41, 47)) : ((b.z0 < -0.5) ? -0.65 : 0.15);
+            b.wx = peels_out ? (1.75 + 1.35 * scHash(b.id, 31, 37)) : ((scHash(b.id, 31, 37) - 0.5) * 1.0);
+            b.wz = (!left_sup && right_sup) ? 1.85 : (left_sup && !right_sup ? -1.85 : 1.45);
+            emitDustBurst(b.x, b.y, b.z, 12);
+            emitRubbleSpall(b.x, b.y, b.z, 0x9aa3aeu, 4);
+          }
+        }
+      }
+    } else if (cfg_.preset == CollapseStructurePreset::CantileverBalconySlab && b.is_slab) {
       // Exact Eurocode 2 cantilever balcony root bending check!
       const double span_m = 2.10;
       const double m_act = analyticalCantileverRootMomentKnm(cfg_.live_load_kpa + 4.2, 1.92, span_m);
@@ -353,17 +544,19 @@ void StructuralCollapseRebar3DSolver::solveLoadPaths() {
 }
 
 void StructuralCollapseRebar3DSolver::emitDustBurst(double x, double y, double z, int count) {
+  const std::size_t max_dust = (cfg_.preset == CollapseStructurePreset::PanelHighrise9F) ? 600u : 360u;
   for (int k = 0; k < count; ++k) {
-    if (dust_.size() >= 360) break;
+    if (dust_.size() >= max_dust) break;
     CollapseDustParticle3D p{};
     const int idx = static_cast<int>(dust_.size());
     const double ang = 6.2831853 * scHash(idx, 7, 13);
-    const double spd = 0.8 + 2.8 * scHash(idx, 17, 29);
-    p.x = x + (scHash(idx, 3, 5) - 0.5) * 0.55;
-    p.y = std::max(0.14, y * 0.65);
-    p.z = z + (scHash(idx, 11, 19) - 0.5) * 0.55;
+    const double spd = (cfg_.preset == CollapseStructurePreset::PanelHighrise9F ? 1.4 : 0.8) +
+                       (cfg_.preset == CollapseStructurePreset::PanelHighrise9F ? 4.4 : 2.8) * scHash(idx, 17, 29);
+    p.x = x + (scHash(idx, 3, 5) - 0.5) * 0.72;
+    p.y = std::max(0.18, y * 0.72);
+    p.z = z + (scHash(idx, 11, 19) - 0.5) * 0.72;
     p.vx = std::cos(ang) * spd;
-    p.vy = 0.25 + 1.15 * scHash(idx, 23, 31);
+    p.vy = 0.25 + 1.45 * scHash(idx, 23, 31);
     p.vz = std::sin(ang) * spd;
     p.age_s = 0.0;
     p.active = true;
@@ -372,24 +565,25 @@ void StructuralCollapseRebar3DSolver::emitDustBurst(double x, double y, double z
 }
 
 void StructuralCollapseRebar3DSolver::emitRubbleSpall(double x, double y, double z, std::uint32_t color_hex, int count) {
+  const std::size_t max_rubble = (cfg_.preset == CollapseStructurePreset::PanelHighrise9F) ? 128u : 96u;
   for (int k = 0; k < count; ++k) {
-    if (rubble_.size() >= 96) break;
+    if (rubble_.size() >= max_rubble) break;
     CollapseRubbleChunk3D c{};
     const int idx = static_cast<int>(rubble_.size());
     const double ang = 6.2831853 * scHash(idx, 41, 47);
-    const double spd = 0.7 + 2.4 * scHash(idx, 53, 59);
-    c.x = x + (scHash(idx, 61, 67) - 0.5) * 0.42;
-    c.y = std::max(0.16, y + (scHash(idx, 71, 73) - 0.5) * 0.28);
-    c.z = z + (scHash(idx, 79, 83) - 0.5) * 0.42;
+    const double spd = 0.8 + 3.0 * scHash(idx, 53, 59);
+    c.x = x + (scHash(idx, 61, 67) - 0.5) * 0.52;
+    c.y = std::max(0.16, y + (scHash(idx, 71, 73) - 0.5) * 0.34);
+    c.z = z + (scHash(idx, 79, 83) - 0.5) * 0.52;
     c.vx = std::cos(ang) * spd;
-    c.vy = 0.4 + 1.6 * scHash(idx, 89, 97);
+    c.vy = 0.4 + 1.8 * scHash(idx, 89, 97);
     c.vz = std::sin(ang) * spd;
     c.wx = (scHash(idx, 101, 103) - 0.5) * 8.0;
     c.wy = (scHash(idx, 107, 109) - 0.5) * 7.0;
     c.wz = (scHash(idx, 113, 127) - 0.5) * 8.0;
-    c.sx = 0.11 + 0.14 * scHash(idx, 131, 137);
-    c.sy = 0.08 + 0.11 * scHash(idx, 139, 149);
-    c.sz = 0.10 + 0.13 * scHash(idx, 151, 157);
+    c.sx = 0.13 + 0.16 * scHash(idx, 131, 137);
+    c.sy = 0.09 + 0.12 * scHash(idx, 139, 149);
+    c.sz = 0.12 + 0.15 * scHash(idx, 151, 157);
     c.color_hex = color_hex;
     c.active = true;
     rubble_.push_back(c);
@@ -400,23 +594,25 @@ void StructuralCollapseRebar3DSolver::shatterWindow(BuildingWindowPane3D& win) {
   if (win.shattered) return;
   win.shattered = true;
   win.racking_drift_01 = 1.0;
-  // Eject 8-10 jagged translucent glass dagger shards outward from the racked facade window opening!
-  for (int k = 0; k < 9; ++k) {
-    if (glass_shards_.size() >= 112) break;
+  const std::size_t max_shards = (cfg_.preset == CollapseStructurePreset::PanelHighrise9F) ? 144u : 112u;
+  const int n_emit = (cfg_.preset == CollapseStructurePreset::PanelHighrise9F) ? 7 : 9;
+  // Eject jagged translucent glass dagger shards outward from the racked facade window opening!
+  for (int k = 0; k < n_emit; ++k) {
+    if (glass_shards_.size() >= max_shards) break;
     const int idx = static_cast<int>(glass_shards_.size());
     WindowGlassShard3D sh{};
     sh.x = win.x + (scHash(idx, 17, 23) - 0.5) * win.sx * 0.85;
     sh.y = win.y + (scHash(idx, 29, 31) - 0.5) * win.sy * 0.85;
-    sh.z = win.z + win.outward_nz * 0.05;
-    sh.vx = (scHash(idx, 37, 41) - 0.5) * 2.2;
-    sh.vy = 0.25 + 1.35 * scHash(idx, 43, 47);
-    sh.vz = win.outward_nz * (1.45 + 2.65 * scHash(idx, 53, 59));
+    sh.z = win.z + win.outward_nz * 0.08;
+    sh.vx = (scHash(idx, 37, 41) - 0.5) * 2.4;
+    sh.vy = 0.30 + 1.55 * scHash(idx, 43, 47);
+    sh.vz = win.outward_nz * (1.85 + 3.25 * scHash(idx, 53, 59));
     sh.wx = (scHash(idx, 61, 67) - 0.5) * 14.0;
     sh.wy = (scHash(idx, 71, 73) - 0.5) * 12.0;
     sh.wz = (scHash(idx, 79, 83) - 0.5) * 14.0;
-    sh.sx = 0.09 + 0.11 * scHash(idx, 89, 97);
-    sh.sy = 0.07 + 0.09 * scHash(idx, 101, 103);
-    sh.sz = 0.012;
+    sh.sx = 0.10 + 0.12 * scHash(idx, 89, 97);
+    sh.sy = 0.08 + 0.10 * scHash(idx, 101, 103);
+    sh.sz = 0.014;
     sh.active = true;
     glass_shards_.push_back(sh);
   }
@@ -431,6 +627,7 @@ void StructuralCollapseRebar3DSolver::reset() {
   summary_.total_blocks = static_cast<int>(blocks_.size());
   summary_.intact_blocks = summary_.total_blocks;
   summary_.total_rebars = static_cast<int>(rebars_.size());
+  summary_.total_windows = static_cast<int>(windows_.size());
   summary_.regime = "STABLE";
 }
 
@@ -452,10 +649,35 @@ StructuralCollapseRebarSummary StructuralCollapseRebar3DSolver::step(double dt_s
   const double dt = std::clamp(dt_s, 0.002, 0.032);
   time_s_ += dt;
 
-  // Optional demonstration corner-pier knockout at t = 0.45 s so users immediately see progressive chain collapse!
+  // Optional demonstration corner-pier / localized blast knockout at t = 0.45 s!
   if (cfg_.auto_knockout_corner && !auto_triggered_ && time_s_ >= 0.45) {
     auto_triggered_ = true;
-    if (cfg_.preset == CollapseStructurePreset::CantileverBalconySlab) {
+    if (cfg_.preset == CollapseStructurePreset::PanelHighrise9F) {
+      // Localized gas-blast / demolition charge knockout on Section 1 Floors 1-2 (bays 0..1) -> staggered 9-story cascade!
+      summary_.blast_flash_01 = 1.0;
+      summary_.blast_x = -2.15;
+      summary_.blast_y = 1.25;
+      summary_.blast_z = 0.95;
+      for (auto& b : blocks_) {
+        if (b.is_column && b.floor_idx <= 1 && b.x0 < -1.0) {
+          b.knocked_out = true;
+          b.collapsed = true;
+          emitDustBurst(b.x, b.y, b.z, 22);
+          emitRubbleSpall(b.x, b.y, b.z, 0x9aa2acu, 8);
+        } else if (!b.is_column && b.floor_idx <= 1 && b.bay_idx <= 1 && b.z0 > 0.5) {
+          // Blast blows lower-story front facade panels & 2nd-floor balcony outward into the courtyard!
+          b.collapsed = true;
+          b.vx = -0.8 + (scHash(b.id, 13, 19) - 0.5) * 1.4;
+          b.vy = 0.45 + 0.8 * scHash(b.id, 23, 29);
+          b.vz = 2.85 + 1.85 * scHash(b.id, 31, 37);
+          b.wx = 2.4 + 1.5 * scHash(b.id, 41, 43);
+          b.wz = 1.2;
+          emitDustBurst(b.x, b.y, b.z + 0.4, 18);
+          emitRubbleSpall(b.x, b.y, b.z + 0.3, 0xa8aeb6u, 6);
+        }
+      }
+      solveLoadPaths();
+    } else if (cfg_.preset == CollapseStructurePreset::CantileverBalconySlab) {
       // Overload balcony root
       for (auto& b : blocks_) {
         if (b.is_slab && b.bay_idx <= 1) b.collapsed = true;
@@ -476,6 +698,26 @@ StructuralCollapseRebarSummary StructuralCollapseRebar3DSolver::step(double dt_s
   }
 
   solveLoadPaths();
+
+  // Decay localized blast flash & advance staggered story-by-story panel joint tearing delays!
+  summary_.blast_flash_01 = std::max(0.0, summary_.blast_flash_01 * std::exp(-7.5 * dt));
+  for (auto& b : blocks_) {
+    if (!b.pending_collapse || b.collapsed || b.knocked_out) continue;
+    b.collapse_delay_s -= dt;
+    if (b.collapse_delay_s <= 0.0) {
+      b.pending_collapse = false;
+      b.collapsed = true;
+      b.rebar_tethered = (!b.is_timber && cfg_.rebar_ratio_pct > 0.1);
+      const bool peels_out = (b.role == StructuralBlockRole::Balcony ||
+                              (b.role == StructuralBlockRole::FacadePanel && b.z0 > 0.0));
+      b.vx = (b.x0 < 0.0) ? (-0.38 - 0.45 * scHash(b.id, 7, 13)) : (0.38 + 0.45 * scHash(b.id, 7, 13));
+      b.vz = peels_out ? (1.15 + 1.55 * scHash(b.id, 41, 47)) : ((b.z0 < -0.5) ? -0.55 : 0.12);
+      b.wx = peels_out ? (1.55 + 1.40 * scHash(b.id, 31, 37)) : ((scHash(b.id, 31, 37) - 0.5) * 0.9);
+      b.wz = (b.x0 < 0.0) ? (1.35 + 0.85 * scHash(b.id, 53, 59)) : (-1.35 - 0.85 * scHash(b.id, 53, 59));
+      emitDustBurst(b.x, b.y, b.z, 10);
+      emitRubbleSpall(b.x, b.y, b.z, 0x9aa3aeu, 3);
+    }
+  }
 
   // Step live rebar tensile catenary forces (B500B steel holds hanging slabs up to 14% rupture strain!)
   int yielded_r = 0, snapped_r = 0;
@@ -528,14 +770,19 @@ StructuralCollapseRebarSummary StructuralCollapseRebar3DSolver::step(double dt_s
     const double cz = std::cos(b.rz), sz_r = std::sin(b.rz);
     const double obb_half_h = 0.5 * (std::abs(sz_r) * b.sx + std::abs(cx * cz) * b.sy + std::abs(sx_r) * b.sz);
     double stack_base_y = 0.0;
+    const double stack_r = (cfg_.preset == CollapseStructurePreset::PanelHighrise9F) ? 1.18 : 0.92;
+    const double stack_h_fac = (cfg_.preset == CollapseStructurePreset::PanelHighrise9F) ? 0.58 : 0.42;
     for (const auto& lower : blocks_) {
       if (&lower == &b || lower.knocked_out || !lower.collapsed) continue;
-      if (lower.floor_idx < b.floor_idx && lower.y < b.y + 0.25 &&
-          std::hypot(lower.x - b.x, lower.z - b.z) < 0.92) {
-        stack_base_y = std::max(stack_base_y, lower.y + 0.42 * lower.sy);
+      if (lower.floor_idx < b.floor_idx && lower.y < b.y + 0.35 &&
+          std::hypot(lower.x - b.x, lower.z - b.z) < stack_r) {
+        stack_base_y = std::max(stack_base_y, lower.y + stack_h_fac * lower.sy);
       }
     }
-    const double pile_lift = 0.08 * static_cast<double>(b.floor_idx) * std::exp(-0.22 * (b.x * b.x + b.z * b.z));
+    const double pile_cx = (cfg_.preset == CollapseStructurePreset::PanelHighrise9F) ? -1.85 : 0.0;
+    const double pile_lift = (cfg_.preset == CollapseStructurePreset::PanelHighrise9F ? 0.14 : 0.08) *
+                             static_cast<double>(b.floor_idx) *
+                             std::exp(-0.18 * ((b.x - pile_cx) * (b.x - pile_cx) + b.z * b.z));
     const double floor_y = std::max(0.5 * b.sy, obb_half_h) + std::max(pile_lift, stack_base_y);
     if (b.y < floor_y) {
       if (b.vy < -1.8) {
@@ -556,7 +803,7 @@ StructuralCollapseRebarSummary StructuralCollapseRebar3DSolver::step(double dt_s
     if (w.shattered) { ++shat_win; continue; }
     bool trig = false;
     double drift = 0.0;
-    for (int bid : {w.col_left_id, w.col_right_id, w.slab_top_id}) {
+    for (int bid : {w.col_left_id, w.col_right_id, w.slab_top_id, w.panel_below_id}) {
       if (bid < 0 || bid >= static_cast<int>(blocks_.size())) continue;
       const auto& blk = blocks_[static_cast<std::size_t>(bid)];
       if (blk.knocked_out || blk.collapsed || blk.damage_01 > 0.72) trig = true;
@@ -605,14 +852,15 @@ StructuralCollapseRebarSummary StructuralCollapseRebar3DSolver::step(double dt_s
 
   // Step billowing base-surge volumetric concrete/brick dust plume!
   int act_dust = 0;
+  const double max_dust_age = (cfg_.preset == CollapseStructurePreset::PanelHighrise9F) ? 8.5 : 6.0;
   for (auto& d : dust_) {
     if (!d.active) continue;
     d.age_s += dt;
-    const double drag = std::exp(-1.15 * dt);
+    const double drag = std::exp((cfg_.preset == CollapseStructurePreset::PanelHighrise9F ? -0.82 : -1.15) * dt);
     d.vx *= drag; d.vz *= drag;
     d.vy = d.vy * drag + 0.14 * dt;  // Gentle low-altitude expanding collapse dust cloud
     d.x += d.vx * dt; d.y = std::max(0.18, d.y + d.vy * dt); d.z += d.vz * dt;
-    if (d.age_s < 6.0) ++act_dust;
+    if (d.age_s < max_dust_age) ++act_dust;
     else d.active = false;
   }
 

@@ -16,6 +16,18 @@ enum class CollapseStructurePreset : std::uint8_t {
   ReinforcedConcreteFrame4F = 1, // 4-story C30/37 RC frame with exposed B500B steel rebar cages bending on collapse!
   CantileverBalconySlab = 2,     // Anchored concrete balcony slab + top tension rebar -> root hinge failure & break-off
   TimberIzbaLogHouse = 3,        // Traditional Russian notched-log izba + gable roof rafters under heavy snow load
+  PanelHighrise9F = 4,           // 9-story Soviet/post-Soviet precast large-panel high-rise (P-44 / II-49 progressive collapse!)
+};
+
+enum class StructuralBlockRole : std::uint8_t {
+  Generic = 0,
+  LoadWall = 1,
+  FloorSlab = 2,
+  FacadePanel = 3,
+  Balcony = 4,
+  RoofParapet = 5,
+  Penthouse = 6,
+  InteriorWall = 7,
 };
 
 struct StructuralCollapseRebarConfig {
@@ -33,6 +45,8 @@ struct StructuralBlock3D {
   bool is_column = false;
   bool is_slab = false;
   bool is_timber = false;
+  StructuralBlockRole role = StructuralBlockRole::Generic;
+  std::uint32_t tint_hex = 0;
   double x0 = 0.0, y0 = 0.0, z0 = 0.0;
   double x = 0.0, y = 0.0, z = 0.0;
   double vx = 0.0, vy = 0.0, vz = 0.0;
@@ -44,6 +58,8 @@ struct StructuralBlock3D {
   double shear_stress_mpa = 0.0;
   double safety_factor = 4.0;
   double damage_01 = 0.0;
+  double collapse_delay_s = 0.0;
+  bool pending_collapse = false;
   bool knocked_out = false;
   bool collapsed = false;
   bool rebar_tethered = false;
@@ -83,10 +99,13 @@ struct BuildingWindowPane3D {
   int col_left_id = -1;
   int col_right_id = -1;
   int slab_top_id = -1;
+  int panel_below_id = -1;
   double x = 0.0, y = 0.0, z = 0.0;
   double sx = 1.12, sy = 0.56, sz = 0.024;
   double outward_nz = 1.0;
   double racking_drift_01 = 0.0;
+  bool is_lit = false;
+  bool is_stairwell = false;
   bool shattered = false;
 };
 
@@ -118,6 +137,10 @@ struct StructuralCollapseRebarSummary {
   double total_weight_kn = 0.0;
   double max_deflection_mm = 0.0;
   double collapsed_fraction_01 = 0.0;
+  double blast_flash_01 = 0.0;
+  double blast_x = -2.28;
+  double blast_y = 1.25;
+  double blast_z = 0.85;
   bool progressive_collapse_active = false;
   std::string regime = "STABLE";
 };

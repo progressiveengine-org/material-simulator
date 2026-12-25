@@ -700,8 +700,8 @@ struct Pe3DViewportApp {
   double ft10_obliq = 15.0, ft10_range = 150.0; bool ft10_xray = true;
   std::unique_ptr<ms::RenaultFtBallistics5Solver> ft10_sim; ms::RenaultFtBallistics5PeScene ft10_pe{}; std::string last_ft10_json = "{}";
 
-  // Scene 92: Brick-by-Brick 3D Structural Collapse & Reinforced Concrete Exposed Rebar 3.0 (93 Total Live PE 3D Scenes!)
-  std::string rebar10_preset = "rc_frame_4f";
+  // Scene 92: Brick-by-Brick & 9-Story Precast Large-Panel High-Rise 3D Collapse 4.0 (93 Total Live PE 3D Scenes!)
+  std::string rebar10_preset = "panel_9f";
   double rebar10_load = 12.0, rebar10_ratio = 0.85, rebar10_grade = 7.5; bool rebar10_auto = true;
   bool rebar10_user_interacted = false;
   std::unique_ptr<ms::StructuralCollapseRebar3DSolver> rebar10_sim; ms::StructuralCollapseRebarPeScene rebar10_pe{}; std::string last_rebar10_json = "{}";
@@ -2764,18 +2764,24 @@ struct Pe3DViewportApp {
           tx = -0.15; ty = 1.25; tz = 0.0; dist = 5.65;
         }
         break;
-      case 92:  // Brick-by-Brick 3D Structural Collapse & Reinforced Concrete Exposed Rebar 3.0
+      case 92:  // Brick-by-Brick & 9-Story Precast Large-Panel High-Rise 3D Collapse 4.0
       default:
         if (!rebar10_sim) rebuildRebar10();
         if (rebar10_sim && rebar10_pe.scene) {
+          const bool is_p9 = (rebar10_sim->config().preset == ms::CollapseStructurePreset::PanelHighrise9F);
           if (!paused) {
             // Keep manual user demolition intact without auto-resetting once user clicks/knocks out a block!
-            if (rebar10_sim->summary().sim_time_s > 8.5 && rebar10_auto && !rebar10_user_interacted) rebar10_sim->reset();
+            const double reset_t = is_p9 ? 11.5 : 8.5;
+            if (rebar10_sim->summary().sim_time_s > reset_t && rebar10_auto && !rebar10_user_interacted) rebar10_sim->reset();
             (void)rebar10_sim->step(dt);
             ms::syncStructuralCollapseRebarPEScene(rebar10_pe, *rebar10_sim);
           }
           sc = rebar10_pe.scene.get(); cam = rebar10_pe.camera.get();
-          tx = 0.0; ty = 1.95; tz = 0.0; dist = 8.4;
+          if (is_p9) {
+            tx = -0.15; ty = 4.35; tz = 0.0; dist = 16.0;
+          } else {
+            tx = 0.0; ty = 1.95; tz = 0.0; dist = 8.4;
+          }
         }
         break;
     }

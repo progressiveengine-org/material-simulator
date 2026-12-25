@@ -1030,7 +1030,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=37";
+  const WASM_VER = "v=38";
   function initPe3DBridge() {
     const statusBadge = document.getElementById("pe3d-status");
     const script = document.createElement("script");
@@ -7266,9 +7266,9 @@
         document.getElementById("inp-m47-xray").checked = true;
         clickTab("renault_ft_10");
       } else if (q === "rebar_collapse10") {
-        document.getElementById("inp-m48-preset").value = "rc_frame_4f";
-        document.getElementById("inp-m48-load").value = "14";
-        document.getElementById("val-m48-load").textContent = "14";
+        document.getElementById("inp-m48-preset").value = "panel_9f";
+        document.getElementById("inp-m48-load").value = "12";
+        document.getElementById("val-m48-load").textContent = "12";
         document.getElementById("inp-m48-auto").checked = true;
         clickTab("rebar_collapse_10");
       }
@@ -8149,6 +8149,13 @@
   if (reqTab) {
     const btn = document.querySelector(`.tabs .tab[data-tab="${reqTab}"]`);
     if (btn) btn.click();
+  }
+  const reqPreset = urlParams.get("preset");
+  if (reqPreset && reqTab === "rebar_collapse_10" && document.getElementById("inp-m48-preset")) {
+    const sel = document.getElementById("inp-m48-preset");
+    if (Array.from(sel.options).some((o) => o.value === reqPreset)) {
+      sel.value = reqPreset;
+    }
   }
   const reqDebug = urlParams.get("debug");
   if (reqDebug && document.getElementById("inp-pe-debug")) {
