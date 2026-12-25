@@ -281,7 +281,7 @@
   "ui.m28_vv50": "50 V&V 3.0 starten",
   "ui.m28_report": "Ingenieurbericht PDF/HTML",
   "showcase.bridges_3d": "3D Brücken 2.0 (11 Typen + Trümmer + Zug + Flut-FSI)",
-  "ui.br_type": "Brückenbauart (10 Konstruktionen)",
+  "ui.br_type": "Brückenbauart (11 Konstruktionen)",
   "ui.br_mat": "Brückenbaustoff",
   "ui.br_scen": "Dynamischer Last- & Versagensfall",
   "ui.br_span": "Stützweite / Spannweite (m)",

@@ -1786,36 +1786,46 @@ fs::TexturePtr proceduralBridgeRoadwayDeckTexture() {
   return cached;
 }
 
-// 256x256 Stratified Rocky Canyon Cliff & Alpine Granite Texture (mineral strata, dark fissures & mossy crevices!)
+// 256x256 Seamless Non-Repeating Wrapped fBM Alpine Granite & Moss Micro-Texture (zero periodic stripes!)
 fs::TexturePtr proceduralCanyonCliffRockTexture() {
   static fs::TexturePtr cached = []() {
     constexpr int kS = 256;
     std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    auto smoothN = [](double fx, double fy, int per, std::uint32_t seed) -> double {
+      const int x0 = ((static_cast<int>(std::floor(fx)) % per) + per) % per;
+      const int y0 = ((static_cast<int>(std::floor(fy)) % per) + per) % per;
+      const int x1 = (x0 + 1) % per;
+      const int y1 = (y0 + 1) % per;
+      const double tx = fx - std::floor(fx);
+      const double ty = fy - std::floor(fy);
+      const double sx = tx * tx * (3.0 - 2.0 * tx);
+      const double sy = ty * ty * (3.0 - 2.0 * ty);
+      const double a = hash01(x0, y0, seed);
+      const double b = hash01(x1, y0, seed);
+      const double c = hash01(x0, y1, seed);
+      const double d = hash01(x1, y1, seed);
+      return (a + (b - a) * sx) * (1.0 - sy) + (c + (d - c) * sx) * sy;
+    };
     for (int y = 0; y < kS; ++y) {
       const double v = static_cast<double>(y) / static_cast<double>(kS);
       for (int x = 0; x < kS; ++x) {
         const double u = static_cast<double>(x) / static_cast<double>(kS);
-        const double strata = 0.5 + 0.35 * std::sin(v * 34.0 + std::sin(u * 12.0) * 1.4) +
-                              0.15 * std::cos(v * 72.0 - u * 8.0);
-        const double blk = hash01(x / 8, y / 6, 0x45c3u);
-        const double fine = hash01(x / 2, y / 2, 0x89d1u);
-        const double fissure = (std::abs(std::sin(u * 18.0 + blk * 2.4)) < 0.055 || strata < 0.16) ? 0.52 : 1.0;
-        const double moss = std::clamp((v - 0.62) * 2.4, 0.0, 1.0) * (blk > 0.42 ? 0.65 : 0.15);
-        double r = (94.0 + 38.0 * strata + 22.0 * blk + 14.0 * (fine - 0.5)) * fissure;
-        double g = (92.0 + 34.0 * strata + 20.0 * blk + 14.0 * (fine - 0.5)) * fissure;
-        double b = (86.0 + 28.0 * strata + 18.0 * blk + 12.0 * (fine - 0.5)) * fissure;
-        // Desaturated alpine olive-pine moss patches along upper cliff ledges
-        r = r * (1.0 - moss) + 74.0 * moss;
-        g = g * (1.0 - moss) + 92.0 * moss;
-        b = b * (1.0 - moss) + 56.0 * moss;
+        const double f1 = smoothN(u * 4.0, v * 4.0, 4, 0x45c3u);
+        const double f2 = smoothN(u * 10.0, v * 10.0, 10, 0x89d1u);
+        const double f3 = smoothN(u * 24.0, v * 24.0, 24, 0x2b77u);
+        const double grit = hash01(x, y, 0x6f19u);
+        const double fbm = 0.50 * f1 + 0.30 * f2 + 0.14 * f3 + 0.06 * grit;
+        // Subtle organic rock cleavage & neutral luminance so per-vertex alpine biome colors shine naturally!
+        const double cleft = (std::abs(f2 - 0.5) < 0.045) ? 0.86 : 1.0;
+        const double base = (176.0 + 76.0 * (fbm - 0.45)) * cleft;
         putPx(px, kS, kS, x, y,
-              static_cast<std::uint8_t>(std::clamp(r, 0.0, 255.0)),
-              static_cast<std::uint8_t>(std::clamp(g, 0.0, 255.0)),
-              static_cast<std::uint8_t>(std::clamp(b, 0.0, 255.0)));
+              static_cast<std::uint8_t>(std::clamp(base * 1.01, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(base * 1.00, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(base * 0.98, 0.0, 255.0)));
       }
     }
     auto tex = makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_canyon_cliff_rock");
-    tex->repeat.set(3.0, 2.0);
+    tex->repeat.set(2.0, 2.0);
     return tex;
   }();
   return cached;
@@ -1901,7 +1911,7 @@ void main() {
   skyRefl = mix(skyRefl, vec3(0.14, 0.18, 0.16), bankRefl * 0.65);
 
   // Deep emerald-teal glacial river water body with subtle under-bridge shadow darkening!
-  float underBridge = exp(-pow(xz.z / 5.5, 2.0)) * smoothstep(uHalfSpan + 2.0, uHalfSpan - 3.0, abs(xz.x));
+  float underBridge = exp(-pow(xz.y / 5.5, 2.0)) * smoothstep(uHalfSpan + 2.0, uHalfSpan - 3.0, abs(xz.x));
   vec3 deepWater = vec3(0.035, 0.135, 0.165);
   vec3 shallowWater = vec3(0.075, 0.24, 0.24);
   float shoreT = smoothstep(uHalfSpan * 0.55, uHalfSpan * 1.02, abs(xz.x));

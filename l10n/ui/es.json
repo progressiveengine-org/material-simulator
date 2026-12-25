@@ -281,7 +281,7 @@
   "ui.m28_vv50": "Ejecutar 50 V&V 3.0",
   "ui.m28_report": "Informe Técnico PDF/HTML",
   "showcase.bridges_3d": "Puentes 3D 2.0 (11 Tipos + Escombros + Tren + Inundación FSI)",
-  "ui.br_type": "Tipo Estructural de Puente (10 Arquitecturas)",
+  "ui.br_type": "Tipo Estructural de Puente (11 Arquitecturas)",
   "ui.br_mat": "Material Estructural del Puente",
   "ui.br_scen": "Escenario Dinámico de Carga y Colapso",
   "ui.br_span": "Luz Libre del Tramo (m)",

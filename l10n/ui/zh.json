@@ -281,7 +281,7 @@
   "ui.m28_vv50": "运行 50 项 V&V 3.0",
   "ui.m28_report": "工程 PDF/HTML 报告",
   "showcase.bridges_3d": "3D 桥梁 2.0 (11种桥型 + 碎片 + 列车 + 洪水FSI)",
-  "ui.br_type": "桥梁结构类型 (10种经典桥型)",
+  "ui.br_type": "桥梁结构类型 (11种经典桥型)",
   "ui.br_mat": "桥梁结构材料",
   "ui.br_scen": "动态载荷与破坏工况",
   "ui.br_span": "主跨跨度 (m)",

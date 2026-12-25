@@ -281,7 +281,7 @@
   "ui.m28_vv50": "Run 50 V&V 3.0",
   "ui.m28_report": "Engineering PDF/HTML Report",
   "showcase.bridges_3d": "3D Bridges 2.0 (11 Types + Debris + Train + Flood FSI)",
-  "ui.br_type": "Bridge Structural Type (10 Architectures)",
+  "ui.br_type": "Bridge Structural Type (11 Architectures)",
   "ui.br_mat": "Bridge Structural Material",
   "ui.br_scen": "Dynamic Loading & Failure Scenario",
   "ui.br_span": "Clear Span Length (m)",

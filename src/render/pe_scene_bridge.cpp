@@ -6398,61 +6398,44 @@ std::shared_ptr<fs::BufferGeometry> buildBridgeRoadwaySegmentGeometry(double dec
   return geo;
 }
 
-// Sculpted 3D Alpine River Gorge Cliffs, Riverbed & Distant Mountain Skyline (single merged GPU VBO!)
+// Shared Exact Alpine River Gorge Heightfield (so terrain cliffs & riverbank trees align to 0.00 m!)
+double riverGorgeHeightAt(double x, double z, double halfL, double water_y, double floor_y) {
+  const double bend = 16.0 * std::sin(z * 0.011) * std::clamp((std::abs(z) - 24.0) / 90.0, 0.0, 1.0);
+  const double dx = std::abs(x - bend);
+  const double bank_edge = halfL - 1.5;
+  double h = floor_y;
+  if (dx > bank_edge - 9.0) {
+    const double t = std::clamp((dx - (bank_edge - 9.0)) / 10.5, 0.0, 1.0);
+    const double st = t * t * (3.0 - 2.0 * t);
+    h = floor_y + (0.0 - floor_y) * st;
+  }
+  const double road_clear = std::clamp((std::abs(z) - 5.8) / 8.5, 0.0, 1.0);
+  if (dx > bank_edge) {
+    const double cliff_rise = std::clamp((dx - bank_edge) / 68.0, 0.0, 1.0);
+    const double ridge = 24.0 * std::pow(cliff_rise, 1.25) * road_clear;
+    const double crag = (3.4 * std::sin(x * 0.055 + z * 0.042) + 2.2 * std::cos(x * 0.11 - z * 0.085) +
+                         1.2 * std::sin(x * 0.23 + z * 0.19)) * road_clear;
+    h += ridge + crag;
+  }
+  if (z < -68.0) {
+    const double far_t = std::clamp((-z - 68.0) / 110.0, 0.0, 1.0);
+    const double valley_notch = std::clamp((dx - 12.0) / 28.0, 0.22, 1.0);
+    const double peak = (52.0 * far_t * far_t) * valley_notch *
+                        (0.65 + 0.35 * std::sin(x * 0.032 + 0.7) * std::cos(z * 0.025));
+    h = std::max(h, water_y + peak - 1.5);
+  }
+  return h;
+}
+
+// Sculpted 3D Alpine River Gorge Cliffs, Riverbed & Distant Mountain Skyline with Slope-Driven Biome Vertex Colors!
 std::shared_ptr<fs::BufferGeometry> buildRiverGorgeTerrainGeometry(double halfL, double water_y, double floor_y) {
-  std::vector<float> pos, nrm, uvs;
+  std::vector<float> pos, nrm, uvs, cols;
   std::vector<std::uint32_t> idx;
-  constexpr int kNx = 54;
-  constexpr int kNz = 40;
+  constexpr int kNx = 58;
+  constexpr int kNz = 44;
   const double xMax = std::max(180.0, halfL * 5.2);
   const double zMax = std::max(190.0, halfL * 5.6);
 
-  auto heightAt = [&](double x, double z) -> double {
-    // River bends gently in the distance while remaining centered straight under the bridge at z = 0!
-    const double bend = 16.0 * std::sin(z * 0.011) * std::clamp((std::abs(z) - 24.0) / 90.0, 0.0, 1.0);
-    const double dx = std::abs(x - bend);
-    const double bank_edge = halfL - 1.5;
-    // Smooth V-gorge channel dropping cleanly below water_y down to canyon riverbed floor_y
-    double h = floor_y;
-    if (dx > bank_edge - 9.0) {
-      const double t = std::clamp((dx - (bank_edge - 9.0)) / 10.5, 0.0, 1.0);
-      const double st = t * t * (3.0 - 2.0 * t);
-      h = floor_y + (0.0 - floor_y) * st;
-    }
-    // Keep approach roadway corridor (|z| < 5.5, dx >= halfL - 1.0) flat at y = -0.36 for clean paved highway!
-    const double road_clear = std::clamp((std::abs(z) - 5.8) / 8.5, 0.0, 1.0);
-    if (dx > bank_edge) {
-      // Rugged forested canyon terraces & rising alpine mountain slopes away from the roadway!
-      const double cliff_rise = std::clamp((dx - bank_edge) / 68.0, 0.0, 1.0);
-      const double ridge = 24.0 * std::pow(cliff_rise, 1.25) * road_clear;
-      const double crag = (3.8 * std::sin(x * 0.055 + z * 0.042) + 2.4 * std::cos(x * 0.11 - z * 0.085) +
-                           1.4 * std::sin(x * 0.23 + z * 0.19)) * road_clear;
-      h += ridge + crag;
-    }
-    // Distant alpine mountain peaks framing the far river valley horizon (z < -75 m)!
-    if (z < -68.0) {
-      const double far_t = std::clamp((-z - 68.0) / 110.0, 0.0, 1.0);
-      const double valley_notch = std::clamp((dx - 12.0) / 28.0, 0.22, 1.0);
-      const double peak = (52.0 * far_t * far_t) * valley_notch *
-                          (0.65 + 0.35 * std::sin(x * 0.032 + 0.7) * std::cos(z * 0.025));
-      h = std::max(h, water_y + peak - 1.5);
-    }
-    return h;
-  };
-
-  std::vector<double> hs(static_cast<std::size_t>((kNx + 1) * (kNz + 1)), 0.0);
-  for (int iz = 0; iz <= kNz; ++iz) {
-    const double vz = static_cast<double>(iz) / static_cast<double>(kNz);
-    const double z = -zMax + vz * (2.0 * zMax);
-    for (int ix = 0; ix <= kNx; ++ix) {
-      const double ux = static_cast<double>(ix) / static_cast<double>(kNx);
-      // Concentrate mesh density near the bridge gorge for razor-sharp canyon walls!
-      const double sx = (ux * 2.0 - 1.0);
-      const double x = xMax * (0.42 * sx + 0.58 * sx * sx * sx);
-      hs[static_cast<std::size_t>(iz * (kNx + 1) + ix)] = heightAt(x, z);
-    }
-  }
-
   for (int iz = 0; iz <= kNz; ++iz) {
     const double vz = static_cast<double>(iz) / static_cast<double>(kNz);
     const double z = -zMax + vz * (2.0 * zMax);
@@ -6460,14 +6443,39 @@ std::shared_ptr<fs::BufferGeometry> buildRiverGorgeTerrainGeometry(double halfL,
       const double ux = static_cast<double>(ix) / static_cast<double>(kNx);
       const double sx = (ux * 2.0 - 1.0);
       const double x = xMax * (0.42 * sx + 0.58 * sx * sx * sx);
-      const double y = hs[static_cast<std::size_t>(iz * (kNx + 1) + ix)];
-      const double hx_p = heightAt(x + 1.5, z), hx_m = heightAt(x - 1.5, z);
-      const double hz_p = heightAt(x, z + 1.5), hz_m = heightAt(x, z - 1.5);
+      const double y = riverGorgeHeightAt(x, z, halfL, water_y, floor_y);
+      const double hx_p = riverGorgeHeightAt(x + 1.5, z, halfL, water_y, floor_y);
+      const double hx_m = riverGorgeHeightAt(x - 1.5, z, halfL, water_y, floor_y);
+      const double hz_p = riverGorgeHeightAt(x, z + 1.5, halfL, water_y, floor_y);
+      const double hz_m = riverGorgeHeightAt(x, z - 1.5, halfL, water_y, floor_y);
       double nx = -(hx_p - hx_m) / 3.0, ny = 1.0, nz = -(hz_p - hz_m) / 3.0;
       const double nl = std::max(1e-6, std::sqrt(nx * nx + ny * ny + nz * nz));
+      nx /= nl; ny /= nl; nz /= nl;
+
+      // Slope & elevation driven alpine biome coloring (wet riverbed -> shore granite -> cliff crags -> pine meadow -> peaks!)
+      const double var = 0.5 + 0.5 * std::sin(x * 0.09 + z * 0.07) * std::cos(x * 0.04 - z * 0.06);
+      double cr = 0.54, cg = 0.52, cb = 0.48;  // Warm weathered alpine granite rock
+      const double meadow_w = std::clamp((ny - 0.80) / 0.16, 0.0, 1.0) * std::clamp((y - water_y - 2.2) / 3.5, 0.0, 1.0);
+      // Muted European alpine pine-moss meadow (desaturated natural olive-sage!)
+      const double mr = 0.30 + 0.07 * var, mg = 0.39 + 0.07 * var, mb = 0.24 + 0.04 * var;
+      cr = cr * (1.0 - meadow_w) + mr * meadow_w;
+      cg = cg * (1.0 - meadow_w) + mg * meadow_w;
+      cb = cb * (1.0 - meadow_w) + mb * meadow_w;
+      // Wet darkened shoreline rocks & submerged riverbed slate
+      const double wet_w = std::clamp(1.0 - (y - (water_y - 0.5)) / 2.4, 0.0, 1.0);
+      cr = cr * (1.0 - wet_w * 0.45) + 0.16 * (wet_w * 0.45);
+      cg = cg * (1.0 - wet_w * 0.45) + 0.19 * (wet_w * 0.45);
+      cb = cb * (1.0 - wet_w * 0.45) + 0.18 * (wet_w * 0.45);
+      // Cool sunlit alpine limestone on high distant mountain peaks (y > 22 m)
+      const double peak_w = std::clamp((y - 22.0) / 26.0, 0.0, 1.0);
+      cr = cr * (1.0 - peak_w * 0.65) + 0.66 * (peak_w * 0.65);
+      cg = cg * (1.0 - peak_w * 0.65) + 0.69 * (peak_w * 0.65);
+      cb = cb * (1.0 - peak_w * 0.65) + 0.72 * (peak_w * 0.65);
+
       pos.push_back(static_cast<float>(x)); pos.push_back(static_cast<float>(y)); pos.push_back(static_cast<float>(z));
-      nrm.push_back(static_cast<float>(nx / nl)); nrm.push_back(static_cast<float>(ny / nl)); nrm.push_back(static_cast<float>(nz / nl));
-      uvs.push_back(static_cast<float>(x * 0.045)); uvs.push_back(static_cast<float>(y * 0.065 + z * 0.035));
+      nrm.push_back(static_cast<float>(nx)); nrm.push_back(static_cast<float>(ny)); nrm.push_back(static_cast<float>(nz));
+      uvs.push_back(static_cast<float>(x * 0.032)); uvs.push_back(static_cast<float>(z * 0.032 + y * 0.024));
+      cols.push_back(static_cast<float>(cr)); cols.push_back(static_cast<float>(cg)); cols.push_back(static_cast<float>(cb));
     }
   }
   for (int iz = 0; iz < kNz; ++iz) {
@@ -6484,6 +6492,7 @@ std::shared_ptr<fs::BufferGeometry> buildRiverGorgeTerrainGeometry(double halfL,
   geo->setAttribute("position", fs::attr(std::move(pos), 3));
   geo->setAttribute("normal", fs::attr(std::move(nrm), 3));
   geo->setAttribute("uv", fs::attr(std::move(uvs), 2));
+  geo->setAttribute("color", fs::attr(std::move(cols), 3));
   geo->setIndex(idx);
   geo->computeBoundingSphere();
   return geo;
@@ -6757,12 +6766,13 @@ BridgeMechanicsPeScene buildBridgeMechanics3DPEScene(const BridgeMechanics3DSolv
   sky_dome->position.set(0.0, 12.0, 0.0);
   out.scene->add(sky_dome);
 
-  // 2. Sculpted 3D Rocky Canyon Cliffs, Riverbed & Distant Alpine Mountain Ridge Skyline!
-  auto cliff_pbr = createArchitecturalPbrPatch(0.55, 0.88, 0.36, 0.06, 0.0);
+  // 2. Sculpted 3D Rocky Canyon Cliffs, Riverbed & Distant Alpine Mountain Ridge Skyline (slope-blended biomes!)
+  auto cliff_pbr = createArchitecturalPbrPatch(0.32, 0.90, 0.22, 0.04, 0.0);
   fs::MaterialParams cliff_mp{};
-  cliff_mp.color = fs::Color(0xd2cfc8u);
+  cliff_mp.color = fs::Color(0xffffffu);
+  cliff_mp.vertexColors = true;
   cliff_mp.map = proceduralCanyonCliffRockTexture();
-  cliff_mp.shininess = 8.0;
+  cliff_mp.shininess = 6.0;
   auto cliff_mat = fs::phong(cliff_mp);
   cliff_mat->patch = cliff_pbr;
   auto gorge_mesh = fs::make<fs::Mesh>(buildRiverGorgeTerrainGeometry(halfL, water_y, floor_y), cliff_mat);
@@ -6814,31 +6824,33 @@ BridgeMechanicsPeScene buildBridgeMechanics3DPEScene(const BridgeMechanics3DSolv
     }
   }
 
-  // 4. 22 Lush 10-16 m Tall Alpha-Cutout Leafy Alpine/Birch Trees Along Both Canyon Cliffs!
+  // 4. 32 Lush 10-16 m Tall Alpha-Cutout Leafy Alpine Trees Grounded Flush on BOTH Left & Right Canyon Slopes!
   fs::MaterialParams trk_p{};
   trk_p.color = fs::Color(0x6d5d4eu);
   trk_p.map = proceduralTimberGrainTexture();
   auto trk_mat = fs::phong(trk_p);
   fs::MaterialParams leaf_p{};
-  leaf_p.color = fs::Color(0xd2dcc8u);  // Restrained natural alpine forest tone (never neon green!)
+  leaf_p.color = fs::Color(0xc8d4bcu);  // Restrained natural alpine forest tone (never neon green!)
   leaf_p.map = proceduralTreeFoliageCardTexture();
   leaf_p.alphaTest = 0.45;
   leaf_p.side = fs::Side::Double;
   leaf_p.shininess = 8.0;
   auto leaf_mat = fs::phong(leaf_p);
 
-  const double tree_off[11][3] = {
-      { 6.5,  10.5, 4.2}, {13.0,  15.5, 4.8}, {21.0,  11.0, 3.9}, {29.0,  22.0, 5.2},
-      { 9.5, -11.0, 4.4}, {17.5, -16.5, 5.1}, {26.0, -10.0, 4.1}, {35.0, -24.0, 5.4},
-      {15.0,  28.0, 4.6}, {24.0, -32.0, 4.9}, {42.0,  14.0, 5.5},
+  const double tree_off[16][3] = {
+      { 4.5,  10.0, 4.1}, {10.5,  14.5, 4.7}, {18.0,  10.5, 4.0}, {25.5,  19.5, 5.1},
+      { 5.5, -10.5, 4.3}, {12.5, -15.0, 4.9}, {20.5, -10.0, 4.2}, {29.5, -21.0, 5.3},
+      { 8.0,  24.0, 4.5}, {17.0,  28.5, 4.8}, {14.0, -27.5, 4.6}, {24.0, -34.0, 5.1},
+      { 3.5, -21.5, 3.8}, { 4.0,  19.0, 3.9}, {34.0,  12.0, 5.4}, {36.0, -14.0, 5.2},
   };
   for (int side : {-1, 1}) {
-    for (int ti = 0; ti < 11; ++ti) {
+    for (int ti = 0; ti < 16; ++ti) {
       const double tx = static_cast<double>(side) * (halfL + tree_off[ti][0]);
       const double tz = tree_off[ti][1];
       const double ts = tree_off[ti][2];
+      const double gy = riverGorgeHeightAt(tx, tz, halfL, water_y, floor_y);
       auto grp = buildAlphaCardTreeGroup(tx, tz, ts, trk_mat, leaf_mat);
-      grp->position.y = 0.2 + 0.14 * tree_off[ti][0];
+      grp->position.y = gy - 0.45;  // Strictly grounded flush into cliff soil (zero floating trunks!)
       out.scene->add(grp);
     }
   }
