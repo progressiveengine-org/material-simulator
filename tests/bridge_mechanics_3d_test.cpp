@@ -219,6 +219,9 @@ int main() {
     ms::BridgeMechanics3DSolver cs_sol(ccfg);
     ms::BridgeMechanicsSummary cs{};
     for (int k = 0; k < 90; ++k) cs = cs_sol.step(0.03);
+    std::printf("[BRIDGES 4.0] CableStayed 60m+80tSemi | brk=%d col=%d SF=%.2f T=%.1f C=%.1f defl=%.1fmm\n",
+                cs.broken_members, cs.collapsed ? 1 : 0, cs.min_safety_factor,
+                cs.max_tension_mpa, cs.max_compression_mpa, cs.max_deflection_mm);
     assert(!cs.collapsed && cs.broken_members == 0);
   }
 

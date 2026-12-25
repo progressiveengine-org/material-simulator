@@ -1339,7 +1339,6 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
       const double inv_l = 1.0 / cur_len;
       const double ux = rx * inv_l, uy = ry * inv_l, uz = rz * inv_l;
       const double dl = cur_len - m.rest_len_m;
-      const double strain = dl / m.rest_len_m;
       const double vrel = (nb.vx - na.vx) * ux + (nb.vy - na.vy) * uy + (nb.vz - na.vz) * uz;
 
       const double k_phys = (mp.e_pa * m.area_m2) / m.rest_len_m;
@@ -1351,17 +1350,20 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
       double f_axial = k_use * dl + c_damp * vrel;
       if (m.tension_only && dl < 0.0) f_axial = 0.0;
 
-      double sig_mpa = (mp.e_pa * strain) * 1.0e-6;
+      // True statics-consistent engineering axial stress sigma = (k_use * dl) / A (immune to k_cfl artificial blowup!)
+      const double cfl_scale = clampV(k_use / std::max(1.0, k_phys), 0.12, 1.0);
+      double sig_mpa = ((k_use * dl) / std::max(1.0e-5, m.area_m2)) * 1.0e-6;
       if (m.tension_only && sig_mpa < 0.0) sig_mpa = 0.0;
 
-      // 6-DOF Timoshenko local bending moment M(x) = E*I*kappa & plastic hinge detection (|M| >= M_p)!
+      // 6-DOF Timoshenko local bending moment M(x) = E_eff*I*kappa & plastic hinge detection (|M| >= M_p)!
       double moment_util = 0.0;
       if (m.role == BridgeMemberRole::DeckGirder || m.role == BridgeMemberRole::PylonPier ||
           m.role == BridgeMemberRole::ArchRib || m.role == BridgeMemberRole::TopChord) {
         const double dy_sag = std::abs(0.5 * (na.y + nb.y - na.y0 - nb.y0));
         const double d_theta = std::atan2(ry, std::max(0.2, std::abs(rx))) -
                                std::atan2(nb.y0 - na.y0, std::max(0.2, std::abs(nb.x0 - na.x0)));
-        const double kappa = (std::abs(d_theta) / std::max(1.0, m.rest_len_m)) + (dy_sag / std::max(6.0, L * L * 0.08));
+        const double kappa = ((std::abs(d_theta) / std::max(1.0, m.rest_len_m)) + (dy_sag / std::max(6.0, L * L * 0.08))) *
+                             cfl_scale;
         const double m_el_knm = (mp.e_pa * m.inertia_m4 * kappa) * 0.001;
         m.moment_knm = std::min(m.plastic_mp_knm * 1.15, m_el_knm);
         m.shear_kn = m.moment_knm / std::max(0.5, 0.5 * m.rest_len_m);
@@ -1371,13 +1373,13 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
           f_axial *= 0.65;  // Elasto-plastic hinge rotation softening
         }
         if (m.role == BridgeMemberRole::DeckGirder) {
-          // Exact Euler-Bernoulli simply-supported bending stress sigma_b = E*(h/2)*(8*delta / L^2);
+          // Exact Euler-Bernoulli simply-supported bending stress sigma_b = E_eff*(h/2)*(8*delta / L^2);
           // multi-stay/suspension decks bend mainly across local bay kink |dy_rel| rather than global cable stretch!
           const bool cable_supported = (cfg_.type == BridgeArchType::CableStayedFan ||
                                         cfg_.type == BridgeArchType::SuspensionCatenary ||
                                         cfg_.type == BridgeArchType::FloatingPontoon);
           const double dy_eff = cable_supported ? (0.35 * dy_sag + 0.65 * std::abs(nb.y - na.y)) : dy_sag;
-          const double bend_mpa = (mp.e_pa * 0.45 * dy_eff / std::max(8.0, L * L * 0.125)) * 1.0e-6;
+          const double bend_mpa = (mp.e_pa * cfl_scale * 0.45 * dy_eff / std::max(8.0, L * L * 0.125)) * 1.0e-6;
           sig_mpa += (sig_mpa >= 0.0 ? bend_mpa : -bend_mpa);
         }
       }
