@@ -11175,12 +11175,16 @@ StructuralCollapseRebarPeScene buildStructuralCollapseRebarPEScene(const Structu
     trk_p.map = proceduralTimberGrainTexture();
     auto trk_mat = fs::phong(trk_p);
     fs::MaterialParams fol_hi{};
-    fol_hi.color = fs::Color(0x638248u);
-    fol_hi.shininess = 8.0;
+    fol_hi.color = fs::Color(0xa6c086u);
+    fol_hi.map = proceduralUrbanLawnGrassTexture();
+    fol_hi.flatShading = true;
+    fol_hi.shininess = 4.0;
     auto fol_hi_mat = fs::phong(fol_hi);
     fs::MaterialParams fol_lo{};
-    fol_lo.color = fs::Color(0x3a522eu);
-    fol_lo.shininess = 6.0;
+    fol_lo.color = fs::Color(0x64804eu);
+    fol_lo.map = proceduralUrbanLawnGrassTexture();
+    fol_lo.flatShading = true;
+    fol_lo.shininess = 3.0;
     auto fol_lo_mat = fs::phong(fol_lo);
 
     out.scene->add(buildCourtyardTreeGroup(5.7, 3.1, 1.05, trk_mat, fol_hi_mat, fol_lo_mat));

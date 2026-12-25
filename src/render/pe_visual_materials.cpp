@@ -975,30 +975,30 @@ fs::TexturePtr proceduralDaylightCloudSkyTexture() {
       return (a + (b - a) * sx) * (1.0 - sy) + (c + (d - c) * sx) * sy;
     };
     for (int y = 0; y < kH; ++y) {
-      // Sphere UV: v = 0 at south pole, 0.5 at horizon, 1.0 at zenith
+      // Sphere UV: v = 0 at south pole, 0.5 at horizon, 1.0 at zenith; bring rich azure sky & clouds down near horizon!
       const double v = static_cast<double>(y) / static_cast<double>(kH - 1);
-      const double elev = std::clamp((v - 0.47) / 0.53, 0.0, 1.0);
+      const double elev = std::clamp((v - 0.46) / 0.32, 0.0, 1.0);
       for (int x = 0; x < kW; ++x) {
         const double u = static_cast<double>(x) / static_cast<double>(kW);
-        // Natural Rayleigh sky gradient: warm-misty horizon -> vivid cerulean -> deep azure zenith
-        const double sky_t = std::pow(elev, 0.62);
-        double r = 216.0 * (1.0 - sky_t) + 74.0 * sky_t;
-        double g = 228.0 * (1.0 - sky_t) + 124.0 * sky_t;
-        double b = 240.0 * (1.0 - sky_t) + 194.0 * sky_t;
-        if (v < 0.48) {
+        // Natural Rayleigh sky gradient: warm-misty horizon -> vivid azure blue right behind 9-story roofline!
+        const double sky_t = std::pow(elev, 0.55);
+        double r = 212.0 * (1.0 - sky_t) + 64.0 * sky_t;
+        double g = 226.0 * (1.0 - sky_t) + 122.0 * sky_t;
+        double b = 242.0 * (1.0 - sky_t) + 206.0 * sky_t;
+        if (v < 0.46) {
           // Lower hemisphere soft urban ground bounce
-          const double gnd = std::clamp((0.48 - v) / 0.14, 0.0, 1.0);
+          const double gnd = std::clamp((0.46 - v) / 0.14, 0.0, 1.0);
           r = r * (1.0 - gnd) + 172.0 * gnd;
           g = g * (1.0 - gnd) + 180.0 * gnd;
           b = b * (1.0 - gnd) + 188.0 * gnd;
         } else {
-          // Layered fBM sunlit cumulus & wispy cirrus clouds across mid-sky
+          // Layered fBM sunlit cumulus & wispy cirrus clouds visible behind the 9-story building roofline!
           const double f1 = vnoise(u * 8.0, v * 10.0, 8, 10, 0x2244u);
           const double f2 = vnoise(u * 16.0 + 1.3, v * 20.0, 16, 20, 0x6688u);
           const double f3 = vnoise(u * 32.0 - 0.7, v * 40.0, 32, 40, 0xaa33u);
           const double fbm = 0.55 * f1 + 0.30 * f2 + 0.15 * f3;
-          const double band = std::sin(std::clamp((elev - 0.04) / 0.86, 0.0, 1.0) * 3.14159265);
-          const double cloud = std::clamp((fbm - 0.48) * 3.2, 0.0, 1.0) * band;
+          const double band = std::sin(std::clamp((elev - 0.05) / 0.90, 0.0, 1.0) * 3.14159265);
+          const double cloud = std::clamp((fbm - 0.44) * 3.6, 0.0, 1.0) * band;
           if (cloud > 0.01) {
             const double shade = std::clamp(0.76 + 0.24 * f2, 0.72, 1.0);
             const double cr = 252.0 * shade;

@@ -730,7 +730,7 @@ StructuralCollapseRebarSummary StructuralCollapseRebar3DSolver::step(double dt_s
     const double cur_len = std::max(1e-4, std::hypot(r.bx - r.ax, std::hypot(r.by - r.ay, r.bz - r.az)));
     r.strain_01 = std::max(0.0, (cur_len - r.rest_len_m) / r.rest_len_m);
     if (r.strain_01 > 0.0025) r.yielded = true;
-    if (r.strain_01 > 0.48 || ba.knocked_out || bb.knocked_out) {
+    if (r.strain_01 > 0.36 || ba.knocked_out || bb.knocked_out) {
       r.snapped = true;
       ++snapped_r;
       continue;
@@ -765,25 +765,33 @@ StructuralCollapseRebarSummary StructuralCollapseRebar3DSolver::step(double dt_s
     b.ry += b.wy * dt;
     b.rz += b.wz * dt;
 
-    // Exact rotated-OBB vertical half-extent + true inter-block pancake stacking (ZERO slab/floor interpenetration!)
+    // Exact rotated-OBB vertical half-extent + compacted conical rubble mound stacking (ZERO floor penetration!)
     const double cx = std::cos(b.rx), sx_r = std::sin(b.rx);
     const double cz = std::cos(b.rz), sz_r = std::sin(b.rz);
     const double obb_half_h = 0.5 * (std::abs(sz_r) * b.sx + std::abs(cx * cz) * b.sy + std::abs(sx_r) * b.sz);
-    double stack_base_y = 0.0;
-    const double stack_r = (cfg_.preset == CollapseStructurePreset::PanelHighrise9F) ? 1.18 : 0.92;
-    const double stack_h_fac = (cfg_.preset == CollapseStructurePreset::PanelHighrise9F) ? 0.58 : 0.42;
-    for (const auto& lower : blocks_) {
-      if (&lower == &b || lower.knocked_out || !lower.collapsed) continue;
-      if (lower.floor_idx < b.floor_idx && lower.y < b.y + 0.35 &&
-          std::hypot(lower.x - b.x, lower.z - b.z) < stack_r) {
-        stack_base_y = std::max(stack_base_y, lower.y + stack_h_fac * lower.sy);
+    double floor_y = 0.5 * b.sy;
+    if (cfg_.preset == CollapseStructurePreset::PanelHighrise9F) {
+      // Compacted multi-story demolition rubble mound (~2.2 m peak height across 9 collapsed stories!)
+      // Leaves upper 7 stories of surviving Section 2 cleanly sliced open in cross-section!
+      const double pile_cx = -1.95;
+      const double pile_cz = 0.25;
+      const double r2 = (b.x - pile_cx) * (b.x - pile_cx) + (b.z - pile_cz) * (b.z - pile_cz);
+      const double mound_h = 0.20 * static_cast<double>(b.floor_idx) * std::exp(-0.15 * r2) +
+                             0.07 * scHash(b.id, 17, 29);
+      const double flat_half = std::max(0.5 * b.sy, std::min(obb_half_h, 0.38));
+      floor_y = flat_half + mound_h;
+    } else {
+      double stack_base_y = 0.0;
+      for (const auto& lower : blocks_) {
+        if (&lower == &b || lower.knocked_out || !lower.collapsed) continue;
+        if (lower.floor_idx < b.floor_idx && lower.y < b.y + 0.25 &&
+            std::hypot(lower.x - b.x, lower.z - b.z) < 0.92) {
+          stack_base_y = std::max(stack_base_y, lower.y + 0.42 * lower.sy);
+        }
       }
+      const double pile_lift = 0.08 * static_cast<double>(b.floor_idx) * std::exp(-0.22 * (b.x * b.x + b.z * b.z));
+      floor_y = std::max(0.5 * b.sy, obb_half_h) + std::max(pile_lift, stack_base_y);
     }
-    const double pile_cx = (cfg_.preset == CollapseStructurePreset::PanelHighrise9F) ? -1.85 : 0.0;
-    const double pile_lift = (cfg_.preset == CollapseStructurePreset::PanelHighrise9F ? 0.14 : 0.08) *
-                             static_cast<double>(b.floor_idx) *
-                             std::exp(-0.18 * ((b.x - pile_cx) * (b.x - pile_cx) + b.z * b.z));
-    const double floor_y = std::max(0.5 * b.sy, obb_half_h) + std::max(pile_lift, stack_base_y);
     if (b.y < floor_y) {
       if (b.vy < -1.8) {
         emitDustBurst(b.x, floor_y + 0.15, b.z, 12);
