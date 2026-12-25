@@ -1126,7 +1126,7 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
                                    (std::min(na.y0, nb.y0) < 1.5);
             if (hits_pier) {
               m.broken = true;
-              m.stress_mpa = -mp.yield_mpa * 1.4;
+              m.stress_mpa = -mp.sig_c_mpa * 1.4;
               spawnDebrisForMember(m);
             }
           }
