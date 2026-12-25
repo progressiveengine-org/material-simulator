@@ -98,6 +98,7 @@
     tree_blast_11: 93,
     urban_blast_12: 94,
     underground_blast_13: 95,
+    kilometer_rift_14: 96,
   };
 
   let pe3dDebounceTimer = 0;
@@ -282,6 +283,10 @@
     }
     if (activeTab === "underground_blast_13") {
       sc = 95;
+      loadDriveSimTreeGlbsIntoPe3D();
+    }
+    if (activeTab === "kilometer_rift_14") {
+      sc = 96;
       loadDriveSimTreeGlbsIntoPe3D();
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
@@ -1049,6 +1054,14 @@
         const db = parseFloat(document.getElementById("inp-m51-dob").value) || 34.0;
         pe3dMod.ccall("pe3d_set_underground_blast13_params", null, ["string", "string", "string", "number", "number"], [pr, rk, fc, yt, db]);
       }
+      if (scope === "all" || scope === "kilometer_rift_14") {
+        const tc = document.getElementById("inp-m52-tech").value;
+        const yk = parseFloat(document.getElementById("inp-m52-yield").value) || 105.0;
+        const ln = parseFloat(document.getElementById("inp-m52-length").value) || 1000.0;
+        const db = parseFloat(document.getElementById("inp-m52-dob").value) || 62.0;
+        const dl = parseFloat(document.getElementById("inp-m52-delay").value);
+        pe3dMod.ccall("pe3d_set_kilometer_rift14_params", null, ["string", "number", "number", "number", "number"], [tc, yk, ln, db, isNaN(dl) ? 0.15 : dl]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1059,7 +1072,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1068,7 +1081,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=60";
+  const WASM_VER = "v=61";
   let driveSimTreeGlbsStarted = false;
   async function loadDriveSimTreeGlbsIntoPe3D() {
     if (driveSimTreeGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -1093,7 +1106,7 @@
         console.warn("DriveSim High+ tree GLB load warning:", path, err);
       }
     }
-    if (loaded > 0 && (activeTab === "tree_blast_11" || activeTab === "urban_blast_12" || activeTab === "underground_blast_13")) {
+    if (loaded > 0 && (activeTab === "tree_blast_11" || activeTab === "urban_blast_12" || activeTab === "underground_blast_13" || activeTab === "kilometer_rift_14")) {
       showPe3DInspector(`Loaded ${loaded}/3 genuine DriveSim High+ Poly Haven 3D tree GLBs (Broadleaf + Conifer + Shrub)!`);
       forceTelemetryRefresh = true;
     }
@@ -4302,6 +4315,7 @@
       document.getElementById("panel-m49").classList.toggle("hidden", activeTab !== "tree_blast_11");
       document.getElementById("panel-m50").classList.toggle("hidden", activeTab !== "urban_blast_12");
       document.getElementById("panel-m51").classList.toggle("hidden", activeTab !== "underground_blast_13");
+      document.getElementById("panel-m52").classList.toggle("hidden", activeTab !== "kilometer_rift_14");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -7366,6 +7380,13 @@
         document.getElementById("inp-m51-dob").value = "34";
         document.getElementById("val-m51-dob").textContent = "34";
         clickTab("underground_blast_13");
+      } else if (q === "kilometer_rift14") {
+        document.getElementById("inp-m52-tech").value = "row_charge_canal";
+        document.getElementById("inp-m52-yield").value = "105";
+        document.getElementById("val-m52-yield").textContent = "105";
+        document.getElementById("inp-m52-length").value = "1000";
+        document.getElementById("val-m52-length").textContent = "1000";
+        clickTab("kilometer_rift_14");
       }
     });
   });
@@ -7708,6 +7729,48 @@
     if (pe3dReady && pe3dMod) {
       pe3dMod.ccall("pe3d_underground_blast13_reset", null, [], []);
       showPe3DInspector("Geological strata, emplacement shaft, drilling derrick & bunkers restored intact — armed!");
+    }
+    forceTelemetryRefresh = true;
+  });
+
+  // Tab #52: 1-Kilometer Earth Rift & Directional Mega-Blast 3D (Scene 96)
+  document.getElementById("inp-m52-tech").addEventListener("change", () => {
+    const tc = document.getElementById("inp-m52-tech").value;
+    const def = (tc === "tectonic_fault") ? [50, 1040, 82, "0.12"]
+              : (tc === "shaped_wedge") ? [80, 980, 48, "0.08"]
+              : (tc === "karst_collapse") ? [25, 960, 58, "0.18"]
+              : [105, 1000, 62, "0.15"];
+    document.getElementById("inp-m52-yield").value = String(def[0]);
+    document.getElementById("val-m52-yield").textContent = String(def[0]);
+    document.getElementById("inp-m52-length").value = String(def[1]);
+    document.getElementById("val-m52-length").textContent = String(def[1]);
+    document.getElementById("inp-m52-dob").value = String(def[2]);
+    document.getElementById("val-m52-dob").textContent = String(def[2]);
+    document.getElementById("inp-m52-delay").value = String(def[3]);
+    document.getElementById("val-m52-delay").textContent = String(def[3]);
+    simClockS = 0; syncPe3DScene(); pushSlidersToPe3D("kilometer_rift_14", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m52-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m52-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_kilometer_rift14_set_view", null, ["number"], [v]);
+  });
+  ["inp-m52-yield", "inp-m52-length", "inp-m52-dob", "inp-m52-delay"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("kilometer_rift_14", false); forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m52-detonate").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_kilometer_rift14_detonate", null, [], []);
+      showPe3DInspector("Triggered 1-km directional earth rift sequence — watch zipper excavation, bridge collapse & lateral rock curtains!");
+    }
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m52-reset").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_kilometer_rift14_reset", null, [], []);
+      showPe3DInspector("1.2 km valley, highway truss bridge, pipeline & brick depot restored intact — armed!");
     }
     forceTelemetryRefresh = true;
   });
@@ -8455,6 +8518,37 @@
     updateTelemetry(items, kind, s.st || "ARMED");
   }
 
+  function renderTab52KilometerRift14() {
+    let s = {};
+    let glbMask = 0;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_kilometer_rift14_status_json", "string", [], []) || "{}");
+        glbMask = pe3dMod.ccall("pe3d_drivesim_tree_glb_mask", "number", [], []) || 0;
+      }
+    } catch (_e) {}
+
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText(`1-Kilometer Earth Rift 3D — ${s.tlbl || "ROW-CHARGE 1 KM CANAL"}`, 22, 32);
+    ctx.fillStyle = "#f59e0b"; ctx.font = "13px system-ui, sans-serif";
+    ctx.fillText(`Length ${Number(s.len ?? 0).toFixed(0)} / ${Number(s.tlen ?? 1000).toFixed(0)} m | Width ${Number(s.w ?? 0).toFixed(1)} m | Depth ${Number(s.d ?? 0).toFixed(1)} m | M_w ${Number(s.mw ?? 5.2).toFixed(2)}`, 22, 56);
+    ctx.fillStyle = "#94a3b8"; ctx.font = "12px system-ui, sans-serif";
+    ctx.fillText("Switch to '3D Progressive Engine (WebGL2)' to inspect the 1.2 km Earth Rift, Collapsing Steel Highway Bridge, Pipeline Fire & Cutaway!", 22, H - 24);
+
+    const glbCount = ((glbMask & 1) ? 1 : 0) + ((glbMask & 2) ? 1 : 0) + ((glbMask & 4) ? 1 : 0);
+    const items = [
+      ["1-km Rift Geometry", `Length ${Number(s.len ?? 0).toFixed(0)} / ${Number(s.tlen ?? 1000).toFixed(0)} m | Width ${Number(s.w ?? 0).toFixed(1)} m | Depth ${Number(s.d ?? 0).toFixed(1)} m`],
+      ["Ejecta Ridges & Fault Scarp", `Lateral Ridges +${Number(s.rdg ?? 0).toFixed(1)} m | Fault Scarp ${Number(s.scp ?? 0).toFixed(1)} m | Volume ${Number(s.volm ?? 0).toFixed(2)}M m^3`],
+      ["Seismic M_w & Array Charges", `M_w ${Number(s.mw ?? 5.2).toFixed(2)} | Rupture ${Number(s.vrup ?? 0).toFixed(0)} m/s | Charges ${s.cdet ?? 0}/${s.ctot ?? 7} (${Number(s.ykt ?? 105).toFixed(0)} kt)`],
+      ["Highway Bridge & Pipeline", `Bridge ${s.bcol ?? 0}/${s.btotbr ?? 18} collapsed | Pipeline ${s.pipe ? "RUPTURED (FIRE)" : "INTACT"}`],
+      ["Newtonian Megaboulders & Trees", `Airborne ${s.bair ?? 0} | Landed ${s.bland ?? 0}/${s.btot ?? 180} | Trees snapped ${s.tsnap ?? 0}/20 (${glbCount}/3 GLB)`],
+    ];
+    const kind = ((s.len ?? 0) > 250 || (s.bcol ?? 0) > 4) ? "danger" : ((s.ph === 1 || s.ph === 2) ? "warn" : "safe");
+    updateTelemetry(items, kind, s.st || "ARMED");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -8546,6 +8640,7 @@
     else if (activeTab === "tree_blast_11") renderTab49TreeBlast11();
     else if (activeTab === "urban_blast_12") renderTab50UrbanBlast12();
     else if (activeTab === "underground_blast_13") renderTab51UndergroundBlast13();
+    else if (activeTab === "kilometer_rift_14") renderTab52KilometerRift14();
     else renderMillingEmMultiscale();
   }
 

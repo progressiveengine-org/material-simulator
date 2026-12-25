@@ -491,5 +491,15 @@
   "ui.m51_yield": "Sprengkraft der Untergrundladung (Tonnen TNT)",
   "ui.m51_dob": "Verlegetiefe — DOB (m, flach = Krater, tief = Kamuflet-Senke)",
   "ui.m51_detonate": "Untergrundladung zünden",
-  "ui.m51_reset": "Gestein & Bohrturm wiederherstellen"
+  "ui.m51_reset": "Gestein & Bohrturm wiederherstellen",
+  "ui.quick_kilometer_rift14": "1-Kilometer-Erdspalte (Reihenladung / Tektonik / Keil)",
+  "showcase.kilometer_rift_14": "1-Kilometer-Erdspalte & Gerichtete Großsprengung 3D (Reihenladung / Verwerfung / Hohlkeil / Karst)",
+  "ui.m52_tech": "Spalt-Sprengtechnik (1 km)",
+  "ui.m52_view": "3D-Kamera & Längsschnitt",
+  "ui.m52_yield": "Gesamtsprengkraft (Kilotonnen TNT)",
+  "ui.m52_length": "Ziel-Spaltlänge (m, 1000 m = 1 km)",
+  "ui.m52_dob": "Verlegetiefe entlang der Achse (m)",
+  "ui.m52_delay": "Zündverzögerung zwischen Ladungen (s, 0 = simultan)",
+  "ui.m52_detonate": "1-km-Spaltsprengung auslösen",
+  "ui.m52_reset": "1.2 km Tal & Brücke wiederherstellen"
 }

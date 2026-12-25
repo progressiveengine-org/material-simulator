@@ -491,5 +491,15 @@
   "ui.m51_yield": "Potencia de Carga Subterránea (toneladas TNT)",
   "ui.m51_dob": "Profundidad de Enterramiento — DOB (m: somero = cráter, profundo = subsidencia)",
   "ui.m51_detonate": "Detonar Carga Subterránea",
-  "ui.m51_reset": "Restaurar Geología y Torre de Perforación"
+  "ui.m51_reset": "Restaurar Geología y Torre de Perforación",
+  "ui.quick_kilometer_rift14": "Grieta Terrestre de 1 km (Cargas en Fila / Falla / Cuña)",
+  "showcase.kilometer_rift_14": "Grieta Terrestre de 1 km y Voladura Direccional 3D (Cargas en Fila / Falla Tectónica / Cuña / Karst)",
+  "ui.m52_tech": "Técnica de Excavación de Grieta de 1 km",
+  "ui.m52_view": "Cámara 3D y Corte Longitudinal",
+  "ui.m52_yield": "Energía Total del Arreglo (kilotones TNT)",
+  "ui.m52_length": "Longitud Objetivo de la Grieta (m, 1000 m = 1 km)",
+  "ui.m52_dob": "Profundidad de Enterramiento (m)",
+  "ui.m52_delay": "Retardo en Cremallera entre Cargas (s, 0 = Simultáneo)",
+  "ui.m52_detonate": "Disparar Secuencia de Grieta de 1 km",
+  "ui.m52_reset": "Restaurar Valle de 1.2 km y Puente"
 }

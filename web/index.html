@@ -62,6 +62,7 @@
     <button type="button" class="quick-pill" data-quick="tree_blast11" data-i18n="ui.quick_tree_blast11">Blast Wave vs DriveSim High+ Trees</button>
     <button type="button" class="quick-pill" data-quick="urban_blast12" data-i18n="ui.quick_urban_blast12">East Mega Blast Wave vs Industrial &amp; City Quarter</button>
     <button type="button" class="quick-pill" data-quick="underground_blast13" data-i18n="ui.quick_underground_blast13">Powerful Underground Explosion (Cutaway + Crater + Subsidence)</button>
+    <button type="button" class="quick-pill" data-quick="kilometer_rift14" data-i18n="ui.quick_kilometer_rift14">1-Kilometer Earth Rift (Row Charges / Tectonic Fault / Shaped Wedge)</button>
   </div>
 
   <nav class="tabs" role="tablist">
@@ -116,6 +117,7 @@
     <button class="tab" data-tab="tree_blast_11" data-cat="ballistics" data-i18n="showcase.tree_blast_11">DriveSim High+ Trees vs Supersonic Blast Wave (GLB + Flex + Snap + Leaf Strip)</button>
     <button class="tab" data-tab="urban_blast_12" data-cat="ballistics" data-i18n="showcase.urban_blast_12">Industrial &amp; Residential Quarter vs East Mega Blast Wave (Halls + Chimney + 5F + DriveSim Trees)</button>
     <button class="tab" data-tab="underground_blast_13" data-cat="ballistics" data-i18n="showcase.underground_blast_13">Powerful Underground Explosion 3D (Geological Cutaway + Cratering + Deep Subsidence)</button>
+    <button class="tab" data-tab="kilometer_rift_14" data-cat="ballistics" data-i18n="showcase.kilometer_rift_14">1-Kilometer Earth Rift &amp; Directional Mega-Blast (Row Charges / Tectonic Fault / Shaped Wedge / Karst)</button>
   </nav>
 
   <main class="workspace">
@@ -2343,6 +2345,41 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m52" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m52_tech">1-Kilometer Rift Excavation Technique</span>
+          <select id="inp-m52-tech">
+            <option value="row_charge_canal">Row-Charge 1 km Canal Array (7 x 15 kt Buggy / Taiga Linear Excavation)</option>
+            <option value="tectonic_fault">Tectonic Fault Triggering (50 kt Directional Break -&gt; 1 km Zigzag Rift + 11 m Scarp)</option>
+            <option value="shaped_wedge">Directional Linear Shaped-Charge V-Gorge (80 kt Focused Granite Wedge)</option>
+            <option value="karst_collapse">Subterranean 1 km Karst Cavern Chain Collapse (25 kt Guided Underground Unzipping)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m52_view">3D Camera &amp; Cutaway Framing</span>
+          <select id="inp-m52-view">
+            <option value="0">Aerial Helicopter Overview (Full 1.2 km Rift Valley + Bridge + Pipeline)</option>
+            <option value="1">Longitudinal 1 km Geological Cutaway (Buried Charges + Strata + P-Wave Rings)</option>
+            <option value="2">Close-Up: Steel Truss Highway Bridge &amp; Pipeline Collapsing into Opening Rift</option>
+            <option value="3">Rim-to-Rim Low-Angle Vista Looking 1 km Straight Down the Chasm</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m52_yield">Total Charge Array Energy (kilotons TNT)</span>: <strong id="val-m52-yield">105</strong>
+          <input id="inp-m52-yield" type="range" min="15" max="220" step="5" value="105" />
+        </label>
+        <label class="field"><span data-i18n="ui.m52_length">Target Earth Rift Length (m, 1000 m = 1 km)</span>: <strong id="val-m52-length">1000</strong>
+          <input id="inp-m52-length" type="range" min="600" max="1100" step="20" value="1000" />
+        </label>
+        <label class="field"><span data-i18n="ui.m52_dob">Burial Depth Along Rift Axis (m)</span>: <strong id="val-m52-dob">62</strong>
+          <input id="inp-m52-dob" type="range" min="30" max="92" step="2" value="62" />
+        </label>
+        <label class="field"><span data-i18n="ui.m52_delay">Zipper Detonation Delay Between Charges (s, 0 = Simultaneous)</span>: <strong id="val-m52-delay">0.15</strong>
+          <input id="inp-m52-delay" type="range" min="0.00" max="0.32" step="0.01" value="0.15" />
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m52-detonate" type="button" class="primary" data-i18n="ui.m52_detonate">Trigger 1-km Directional Rift Sequence</button>
+          <button id="btn-m52-reset" type="button" data-i18n="ui.m52_reset">Restore Intact 1.2 km Valley &amp; Bridge</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -2449,6 +2486,6 @@ G01 X-110 Y20 Z-24</textarea>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=60"></script>
+  <script src="app.js?v=61"></script>
 </body>
 </html>

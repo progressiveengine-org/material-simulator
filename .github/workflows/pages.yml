@@ -150,6 +150,7 @@ jobs:
             src/physics/tree_blast_wave_3d_solver.cpp \
             src/physics/urban_blast_wave_3d_solver.cpp \
             src/physics/underground_blast_3d_solver.cpp \
+            src/physics/kilometer_rift_3d_solver.cpp \
             src/physics/vv_benchmark_suite.cpp \
             src/render/marching_cubes_3d.cpp \
             src/wasm/ms_wasm_api.cpp \

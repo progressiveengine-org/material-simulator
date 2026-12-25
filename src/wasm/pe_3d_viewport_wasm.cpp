@@ -88,6 +88,7 @@
 #include "physics/tree_blast_wave_3d_solver.h"
 #include "physics/urban_blast_wave_3d_solver.h"
 #include "physics/underground_blast_3d_solver.h"
+#include "physics/kilometer_rift_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/unified_destruction_sandbox_3d_solver.h"
@@ -728,6 +729,13 @@ struct Pe3DViewportApp {
   int ug13_view = 0;
   bool ug13_user_interacted = false;
   std::unique_ptr<ms::UndergroundBlast3DSolver> ug13_sim; ms::UndergroundBlastPeScene ug13_pe{}; std::string last_ug13_json = "{}";
+
+  // Scene 96: 1-Kilometer Earth Rift & Directional Mega-Blast (Row-Charge / Tectonic Fault / Shaped Wedge / Karst)!
+  std::string kr14_tech = "row_charge_canal";
+  double kr14_yield_kt = 105.0, kr14_len_m = 1000.0, kr14_dob_m = 62.0, kr14_delay_s = 0.15;
+  int kr14_view = 0;
+  bool kr14_user_interacted = false;
+  std::unique_ptr<ms::KilometerRift3DSolver> kr14_sim; ms::KilometerRiftPeScene kr14_pe{}; std::string last_kr14_json = "{}";
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -1747,6 +1755,18 @@ struct Pe3DViewportApp {
     ug13_sim = std::make_unique<ms::UndergroundBlast3DSolver>(c);
     ug13_pe = ms::buildUndergroundBlast3DPEScene(*ug13_sim);
     ms::setUndergroundBlastCameraView(ug13_pe, ug13_view);
+  }
+  void rebuildKilometerRift14() {
+    kr14_user_interacted = false;
+    ms::KilometerRiftConfig c{};
+    c.technique = ms::parseRiftBlastTechnique(kr14_tech);
+    c.total_yield_kt = std::clamp(kr14_yield_kt, 10.0, 250.0);
+    c.target_rift_length_m = std::clamp(kr14_len_m, 600.0, 1100.0);
+    c.charge_dob_m = std::clamp(kr14_dob_m, 28.0, 96.0);
+    c.zipper_delay_s = std::clamp(kr14_delay_s, 0.0, 0.35);
+    kr14_sim = std::make_unique<ms::KilometerRift3DSolver>(c);
+    kr14_pe = ms::buildKilometerRift3DPEScene(*kr14_sim);
+    ms::setKilometerRiftCameraView(kr14_pe, kr14_view);
   }
 
   void rebuildMpmTaylor() {
@@ -2893,7 +2913,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 95:  // Powerful Underground Explosion — 3D Geological Cutaway, Cratering & Subsidence!
-      default:
         if (!ug13_sim) rebuildUndergroundBlast13();
         if (ug13_sim && ug13_pe.scene) {
           if (!paused) {
@@ -2914,6 +2933,31 @@ struct Pe3DViewportApp {
             tx = 2.0; ty = 2.5; tz = -10.0; dist = 68.0;
           } else {
             tx = 0.0; ty = -14.0; tz = -6.0; dist = 148.0;
+          }
+        }
+        break;
+      case 96:  // 1-Kilometer Earth Rift & Directional Mega-Blast 3D!
+      default:
+        if (!kr14_sim) rebuildKilometerRift14();
+        if (kr14_sim && kr14_pe.scene) {
+          if (!paused) {
+            if (kr14_sim->lastSummary().blast_age_s > 12.5 && !kr14_user_interacted) {
+              kr14_sim->detonate();
+            }
+            (void)kr14_sim->step(dt);
+            ms::syncKilometerRift3DPEScene(kr14_pe, *kr14_sim);
+          } else if (kr14_pe.built_glb_mask != ms::driveSimTreeGlbLoadedMask()) {
+            ms::syncKilometerRift3DPEScene(kr14_pe, *kr14_sim);
+          }
+          sc = kr14_pe.scene.get(); cam = kr14_pe.camera.get();
+          if (kr14_view == 1) {
+            tx = 0.0; ty = -35.0; tz = 0.0; dist = 660.0;
+          } else if (kr14_view == 2) {
+            tx = 75.0; ty = -8.0; tz = 0.0; dist = 285.0;
+          } else if (kr14_view == 3) {
+            tx = 40.0; ty = -18.0; tz = 0.0; dist = 640.0;
+          } else {
+            tx = 15.0; ty = -15.0; tz = -10.0; dist = 610.0;
           }
         }
         break;
@@ -2938,11 +2982,11 @@ struct Pe3DViewportApp {
       orbit.pitch += (orbit.target_pitch - orbit.pitch) * alpha;
       orbit.zoom += (orbit.target_zoom - orbit.zoom) * alpha;
 
-      // Outdoor alpine bridge, crash, urban, forest & underground Scenes 63, 88, 90..95 preserve natural daylight studio!
+      // Outdoor alpine bridge, crash, urban, forest, underground & 1-km rift Scenes 63, 88, 90..96 preserve natural daylight studio!
       const ms::PeStudioTheme eff_theme =
           ((active_scene == 63 || active_scene == 88 || active_scene == 90 ||
             active_scene == 91 || active_scene == 92 || active_scene == 93 ||
-            active_scene == 94 || active_scene == 95) &&
+            active_scene == 94 || active_scene == 95 || active_scene == 96) &&
            visual.theme == ms::PeStudioTheme::DarkroomLab)
               ? ms::PeStudioTheme::DaylightStudio
               : visual.theme;
@@ -2951,8 +2995,10 @@ struct Pe3DViewportApp {
         // Crisp alpine river-valley atmospheric horizon haze (sky dome & river handle distant fade seamlessly!)
         const double sp = std::max(24.0, br3_sim->config().span_m);
         sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc8daecu), sp * 2.1, sp * 7.8);
-      } else if ((active_scene == 93 || active_scene == 94 || active_scene == 95) && eff_theme == ms::PeStudioTheme::DaylightStudio) {
-        sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc6daeeu), active_scene == 95 ? 185.0 : (active_scene == 94 ? 115.0 : 92.0), active_scene == 95 ? 540.0 : 360.0);
+      } else if ((active_scene == 93 || active_scene == 94 || active_scene == 95 || active_scene == 96) && eff_theme == ms::PeStudioTheme::DaylightStudio) {
+        const double f_near = (active_scene == 96) ? 680.0 : (active_scene == 95 ? 185.0 : (active_scene == 94 ? 115.0 : 92.0));
+        const double f_far = (active_scene == 96) ? 2200.0 : (active_scene == 95 ? 540.0 : 360.0);
+        sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc6daeeu), f_near, f_far);
       } else if (active_scene == 92 && rebar10_sim &&
           (rebar10_sim->config().preset == ms::CollapseStructurePreset::PanelHighrise9F ||
            rebar10_sim->config().preset == ms::CollapseStructurePreset::PlattenbauWbs70) &&
@@ -3614,6 +3660,10 @@ struct Pe3DViewportApp {
         title = "Subsurface Cavity Temp, P/S Seismic Shock & Ejecta"; unit = "K"; lo = 300.0; mid = 1600.0; hi = 3400.0;
         grad = "linear-gradient(90deg,#3b82f6,#64748b,#d97706,#ef4444,#fffbeb)";
         break;
+      case 96:
+        title = "1-km Crustal Rift Depth, Strata & Fissure Heat"; unit = "m"; lo = -65.0; mid = 0.0; hi = 20.0;
+        grad = "linear-gradient(90deg,#ef4444,#475569,#b45309,#65a30d,#d97706)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -3659,7 +3709,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 95);
+  const int next = std::clamp(scene_index, 0, 96);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -3679,6 +3729,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Iconic 3D Geological Cutaway + Surface Crater overview!
     g_app.orbit.target_yaw = 0.12;
     g_app.orbit.target_pitch = 0.24;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 96 && g_app.active_scene != 96) {
+    // Sweeping aerial helicopter overview of the 1.2 km rift valley!
+    g_app.orbit.target_yaw = -0.38;
+    g_app.orbit.target_pitch = 0.42;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -5751,6 +5806,9 @@ PE3D_EXPORT int pe3d_load_drivesim_tree_glb(int species_kind, const std::uint8_t
   if (ok && g_app.ug13_sim && g_app.ug13_pe.scene) {
     ms::syncUndergroundBlast3DPEScene(g_app.ug13_pe, *g_app.ug13_sim);
   }
+  if (ok && g_app.kr14_sim && g_app.kr14_pe.scene) {
+    ms::syncKilometerRift3DPEScene(g_app.kr14_pe, *g_app.kr14_sim);
+  }
   return ok ? 1 : 0;
 }
 PE3D_EXPORT int pe3d_drivesim_tree_glb_mask() {
@@ -5893,6 +5951,62 @@ PE3D_EXPORT const char* pe3d_underground_blast13_status_json() {
   if (!g_app.ug13_sim) g_app.rebuildUndergroundBlast13();
   g_app.last_ug13_json = g_app.ug13_sim ? g_app.ug13_sim->statusJson() : "{}";
   return g_app.last_ug13_json.c_str();
+}
+
+// --- Material Simulator 14.0 C-APIs: 1-Kilometer Earth Rift & Directional Mega-Blast (Scene 96) ---
+PE3D_EXPORT void pe3d_set_kilometer_rift14_params(const char* tech, double yield_kt,
+                                                  double length_m, double dob_m, double delay_s) {
+  const bool tech_changed = (tech && tech[0] && g_app.kr14_tech != tech);
+  if (tech && tech[0]) g_app.kr14_tech = tech;
+  g_app.kr14_yield_kt = yield_kt;
+  g_app.kr14_len_m = length_m;
+  g_app.kr14_dob_m = dob_m;
+  g_app.kr14_delay_s = delay_s;
+  if (g_app.ready) {
+    if (!g_app.kr14_sim || tech_changed) {
+      g_app.rebuildKilometerRift14();
+    } else {
+      g_app.kr14_sim->setLiveParams(yield_kt, length_m, dob_m, delay_s);
+    }
+  }
+}
+PE3D_EXPORT void pe3d_kilometer_rift14_detonate() {
+  if (!g_app.kr14_sim) g_app.rebuildKilometerRift14();
+  if (!g_app.kr14_sim) return;
+  g_app.kr14_user_interacted = true;
+  g_app.kr14_sim->detonate();
+  (void)g_app.kr14_sim->step(0.016);
+  if (g_app.kr14_pe.scene) ms::syncKilometerRift3DPEScene(g_app.kr14_pe, *g_app.kr14_sim);
+}
+PE3D_EXPORT void pe3d_kilometer_rift14_reset() {
+  if (!g_app.ready) return;
+  if (!g_app.kr14_sim) g_app.rebuildKilometerRift14();
+  if (g_app.kr14_sim) {
+    g_app.kr14_user_interacted = true;
+    g_app.kr14_sim->armIntactTerrain();
+    if (g_app.kr14_pe.scene) ms::syncKilometerRift3DPEScene(g_app.kr14_pe, *g_app.kr14_sim);
+  }
+}
+PE3D_EXPORT void pe3d_kilometer_rift14_set_view(int view_idx) {
+  g_app.kr14_view = std::clamp(view_idx, 0, 3);
+  if (g_app.kr14_pe.scene) {
+    ms::setKilometerRiftCameraView(g_app.kr14_pe, g_app.kr14_view);
+    if (g_app.kr14_sim) ms::syncKilometerRift3DPEScene(g_app.kr14_pe, *g_app.kr14_sim);
+  }
+  if (g_app.kr14_view == 1) {
+    g_app.orbit.target_yaw = 0.06; g_app.orbit.target_pitch = 0.16; g_app.orbit.target_zoom = 1.0;
+  } else if (g_app.kr14_view == 2) {
+    g_app.orbit.target_yaw = 0.56; g_app.orbit.target_pitch = 0.28; g_app.orbit.target_zoom = 1.0;
+  } else if (g_app.kr14_view == 3) {
+    g_app.orbit.target_yaw = -1.44; g_app.orbit.target_pitch = 0.14; g_app.orbit.target_zoom = 1.0;
+  } else {
+    g_app.orbit.target_yaw = -0.38; g_app.orbit.target_pitch = 0.42; g_app.orbit.target_zoom = 1.0;
+  }
+}
+PE3D_EXPORT const char* pe3d_kilometer_rift14_status_json() {
+  if (!g_app.kr14_sim) g_app.rebuildKilometerRift14();
+  g_app.last_kr14_json = g_app.kr14_sim ? g_app.kr14_sim->statusJson() : "{}";
+  return g_app.last_kr14_json.c_str();
 }
 
 }  // extern "C"

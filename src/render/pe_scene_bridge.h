@@ -92,6 +92,7 @@
 #include "physics/tree_blast_wave_3d_solver.h"
 #include "physics/urban_blast_wave_3d_solver.h"
 #include "physics/underground_blast_3d_solver.h"
+#include "physics/kilometer_rift_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/thermochem_cea_solver.h"
@@ -1193,6 +1194,31 @@ struct UndergroundBlastPeScene {
 [[nodiscard]] UndergroundBlastPeScene buildUndergroundBlast3DPEScene(const UndergroundBlast3DSolver& sim);
 void syncUndergroundBlast3DPEScene(UndergroundBlastPeScene& pe_scene, const UndergroundBlast3DSolver& sim);
 void setUndergroundBlastCameraView(UndergroundBlastPeScene& pe_scene, int view_idx);
+
+/// Scene 96 (Tab #52): 1-Kilometer Earth Rift & Directional Mega-Blast 3D (Row-Charge Canal / Tectonic Fault / Shaped Wedge / Karst)!
+struct KilometerRiftPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Mesh> rear_terrain_mesh;
+  std::shared_ptr<fs::Mesh> front_terrain_mesh;
+  std::shared_ptr<fs::Mesh> cutaway_wall_mesh;
+  std::shared_ptr<fs::Group> skirt_group;
+  std::vector<std::shared_ptr<fs::Mesh>> cavity_meshes;
+  std::vector<fs::UniformPtr> cavity_times;
+  std::vector<fs::UniformPtr> cavity_heats;
+  std::vector<std::shared_ptr<fs::Mesh>> body_meshes;
+  std::shared_ptr<fs::Group> trees_group;
+  std::vector<TreeBlastRenderUnit> tree_units;
+  std::shared_ptr<fs::Points> dust_cloud;
+  std::shared_ptr<fs::Points> fire_cloud;
+  bool cutaway_enabled = false;
+  int view_mode = 0;  // 0=Aerial 1.2km Overview, 1=Longitudinal 1km Geological Cutaway, 2=Bridge & Pipeline Close-Up, 3=Rim-to-Rim 1km Vista
+  int built_glb_mask = 0;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] KilometerRiftPeScene buildKilometerRift3DPEScene(const KilometerRift3DSolver& sim);
+void syncKilometerRift3DPEScene(KilometerRiftPeScene& pe_scene, const KilometerRift3DSolver& sim);
+void setKilometerRiftCameraView(KilometerRiftPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

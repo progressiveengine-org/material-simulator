@@ -491,5 +491,15 @@
   "ui.m51_yield": "Underground Charge Yield (metric tons TNT)",
   "ui.m51_dob": "Depth of Burial — DOB (m, shallow = crater, deep = camouflet sinkhole)",
   "ui.m51_detonate": "Detonate Underground Charge",
-  "ui.m51_reset": "Restore Intact Geology & Derrick"
+  "ui.m51_reset": "Restore Intact Geology & Derrick",
+  "ui.quick_kilometer_rift14": "1-Kilometer Earth Rift (Row Charges / Tectonic Fault / Shaped Wedge)",
+  "showcase.kilometer_rift_14": "1-Kilometer Earth Rift & Directional Mega-Blast (Row Charges / Tectonic Fault / Shaped Wedge / Karst)",
+  "ui.m52_tech": "1-Kilometer Rift Excavation Technique",
+  "ui.m52_view": "3D Camera & Cutaway Framing",
+  "ui.m52_yield": "Total Charge Array Energy (kilotons TNT)",
+  "ui.m52_length": "Target Earth Rift Length (m, 1000 m = 1 km)",
+  "ui.m52_dob": "Burial Depth Along Rift Axis (m)",
+  "ui.m52_delay": "Zipper Detonation Delay Between Charges (s, 0 = Simultaneous)",
+  "ui.m52_detonate": "Trigger 1-km Directional Rift Sequence",
+  "ui.m52_reset": "Restore Intact 1.2 km Valley & Bridge"
 }

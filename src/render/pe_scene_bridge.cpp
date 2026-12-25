@@ -16302,6 +16302,635 @@ void syncUndergroundBlast3DPEScene(UndergroundBlastPeScene& pe_scene, const Unde
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// =================================================================================================
+// Scene 96 (Tab #52): 1-Kilometer Earth Rift & Directional Mega-Blast 3D!
+//   - 1,200 m x 480 m x 128 m stretched-Z crustal block (high resolution right along the 1 km chasm!)
+//   - 4 real geophysical rift techniques: Buggy/Taiga Row-Charge Canal, Tectonic Fault Unzipping + Scarp,
+//     Directional Linear Shaped-Charge V-Gorge, and Subterranean 1-km Karst Cavern Chain Collapse!
+//   - Multi-Span Steel Truss Highway Bridge (18 elements), Oil/Gas Pipeline (12 elements + rupture fire!),
+//     Brick Industrial Depot, 8 HV Power Pylons, 180 Faceted Megaboulders & 20 DriveSim High+ GLB Trees!
+// =================================================================================================
+namespace {
+
+void buildKilometerRiftTerrainHalfGeometry(const std::shared_ptr<fs::BufferGeometry>& geo,
+                                           const KilometerRift3DSolver& sim,
+                                           bool rear_half) {
+  constexpr int Nx = KilometerRift3DSolver::kNx;
+  constexpr int Nz = KilometerRift3DSolver::kNz;
+  const int iz_start = rear_half ? 0 : (Nz / 2 - 1);
+  const int iz_end = rear_half ? (Nz / 2 - 1) : (Nz - 1);
+  const int nz = iz_end - iz_start + 1;
+  const auto& hg = sim.terrainHeightGrid();
+  const auto& sum = sim.lastSummary();
+  const auto tech = sim.config().technique;
+
+  std::vector<float> pos;
+  std::vector<float> nrm;
+  std::vector<float> col;
+  pos.reserve(static_cast<std::size_t>(Nx * nz * 3));
+  nrm.reserve(static_cast<std::size_t>(Nx * nz * 3));
+  col.reserve(static_cast<std::size_t>(Nx * nz * 3));
+
+  for (int j = 0; j < nz; ++j) {
+    const int iz = iz_start + j;
+    const double z = ((rear_half && iz == iz_end) || (!rear_half && iz == iz_start))
+                         ? 0.0
+                         : KilometerRift3DSolver::gridZAt(iz);
+    for (int ix = 0; ix < Nx; ++ix) {
+      const double x = KilometerRift3DSolver::gridXAt(ix);
+      const double y = hg[static_cast<std::size_t>(iz * Nx + ix)];
+      pos.push_back(static_cast<float>(x));
+      pos.push_back(static_cast<float>(y));
+      pos.push_back(static_cast<float>(z));
+
+      const int ix0 = std::max(0, ix - 1), ix1 = std::min(Nx - 1, ix + 1);
+      const int iz0 = std::max(0, iz - 1), iz1 = std::min(Nz - 1, iz + 1);
+      const double dx_m = std::max(1.0, KilometerRift3DSolver::gridXAt(ix1) - KilometerRift3DSolver::gridXAt(ix0));
+      const double dz_m = std::max(1.0, KilometerRift3DSolver::gridZAt(iz1) - KilometerRift3DSolver::gridZAt(iz0));
+      const double dhx = (hg[static_cast<std::size_t>(iz * Nx + ix1)] - hg[static_cast<std::size_t>(iz * Nx + ix0)]) / dx_m;
+      const double dhz = (hg[static_cast<std::size_t>(iz1 * Nx + ix)] - hg[static_cast<std::size_t>(iz0 * Nx + ix)]) / dz_m;
+      const double ln = std::sqrt(dhx * dhx + 1.0 + dhz * dhz);
+      nrm.push_back(static_cast<float>(-dhx / ln));
+      nrm.push_back(static_cast<float>(1.0 / ln));
+      nrm.push_back(static_cast<float>(-dhz / ln));
+
+      // Natural highland steppe + dark asphalt highway strip at x = +115 m + exposed canyon rock strata!
+      const float tex_n = 0.04f * std::sin(static_cast<float>(x) * 0.042f + static_cast<float>(z) * 0.055f) +
+                          0.03f * std::cos(static_cast<float>(x) * 0.11f - static_cast<float>(z) * 0.09f);
+      float cr = 0.42f + tex_n, cg = 0.48f + tex_n, cb = 0.32f + tex_n * 0.7f;
+
+      // North-South Asphalt Highway Strip leading onto the Steel Truss Bridge at x = +115 m!
+      if (std::abs(x - 115.0) < 8.5 && y > -4.0) {
+        const float road_w = (std::abs(x - 115.0) < 1.2) ? 0.85f : 0.0f;
+        cr = 0.24f + road_w * 0.55f;
+        cg = 0.25f + road_w * 0.55f;
+        cb = 0.27f + road_w * 0.45f;
+      }
+
+      const double cz = sim.riftCenterZ(x);
+      const double adz = std::abs(z - cz);
+      const double pr = sim.riftProgressAtX(x);
+      const double half_w = std::max(28.0, sum.rift_max_width_m * 0.52);
+
+      // Overturned terracotta/rock ejecta blanket on the twin parallel lateral ridges!
+      if (pr > 0.05 && sum.lateral_ridge_height_m > 0.5 && adz > half_w * 0.82 && adz < half_w * 2.35) {
+        const float ej = static_cast<float>(pr * std::exp(-std::pow((adz - half_w * 1.25) / (half_w * 0.58), 2.0)));
+        const float er = (tech == RiftBlastTechnique::DirectionalShapedWedge) ? 0.52f : 0.64f;
+        const float eg = (tech == RiftBlastTechnique::DirectionalShapedWedge) ? 0.50f : 0.49f;
+        const float eb = (tech == RiftBlastTechnique::DirectionalShapedWedge) ? 0.48f : 0.35f;
+        cr = cr * (1.0f - ej) + er * ej;
+        cg = cg * (1.0f - ej) + eg * ej;
+        cb = cb * (1.0f - ej) + eb * ej;
+      }
+
+      // Exposed Stratified Rock Canyon Walls & Glowing Fresh Rift Floor!
+      if (pr > 0.08 && y < -4.5) {
+        if (y > -16.0) {
+          // Warm ochre sandstone upper canyon wall
+          cr = 0.62f + tex_n; cg = 0.45f + tex_n; cb = 0.29f + tex_n;
+        } else if (y > -34.0) {
+          // Pale banded limestone cliff face
+          cr = 0.53f + tex_n; cg = 0.51f + tex_n; cb = 0.45f + tex_n;
+        } else {
+          // Deep dark fractured granite chasm floor
+          cr = 0.25f + tex_n; cg = 0.26f + tex_n; cb = 0.29f + tex_n;
+        }
+        // Glowing incandescent fissure throat right along fresh rift bottom (non-Karst techniques)!
+        if (tech != RiftBlastTechnique::KarstCavernCollapse && adz < half_w * 0.38 && sum.blast_age_s < 6.0) {
+          const float glow = static_cast<float>(std::clamp(1.0 - adz / (half_w * 0.38), 0.0, 1.0) *
+                                                std::exp(-sum.blast_age_s * 0.38) * 0.85);
+          cr = std::min(1.0f, cr + glow * 0.95f);
+          cg = std::min(1.0f, cg + glow * 0.36f);
+          cb = std::min(1.0f, cb + glow * 0.06f);
+        }
+      }
+
+      col.push_back(std::clamp(cr, 0.04f, 1.0f));
+      col.push_back(std::clamp(cg, 0.04f, 1.0f));
+      col.push_back(std::clamp(cb, 0.04f, 1.0f));
+    }
+  }
+
+  geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  geo->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo->setAttribute("color", fs::attr(std::move(col), 3));
+  if (!geo->index) {
+    std::vector<std::uint32_t> idx;
+    idx.reserve(static_cast<std::size_t>((Nx - 1) * (nz - 1) * 6));
+    for (int j = 0; j < nz - 1; ++j) {
+      for (int i = 0; i < Nx - 1; ++i) {
+        const std::uint32_t a = static_cast<std::uint32_t>(j * Nx + i);
+        const std::uint32_t b = a + 1u;
+        const std::uint32_t c = static_cast<std::uint32_t>((j + 1) * Nx + i);
+        const std::uint32_t d = c + 1u;
+        idx.push_back(a); idx.push_back(c); idx.push_back(b);
+        idx.push_back(b); idx.push_back(c); idx.push_back(d);
+      }
+    }
+    geo->setIndex(std::move(idx));
+  }
+  geo->computeBoundingSphere();
+}
+
+void buildKilometerRiftCutawayWallGeometry(const std::shared_ptr<fs::BufferGeometry>& geo,
+                                           const KilometerRift3DSolver& sim) {
+  constexpr int Nx = KilometerRift3DSolver::kNx;
+  constexpr int Ny = 24;
+  const double bot_y = -KilometerRift3DSolver::kCutDepthM;
+  const auto& sum = sim.lastSummary();
+  const auto& chgs = sim.charges();
+  const auto tech = sim.config().technique;
+
+  std::vector<float> pos;
+  std::vector<float> nrm;
+  std::vector<float> col;
+  pos.reserve(static_cast<std::size_t>(Nx * Ny * 3));
+  nrm.reserve(static_cast<std::size_t>(Nx * Ny * 3));
+  col.reserve(static_cast<std::size_t>(Nx * Ny * 3));
+
+  for (int iy = 0; iy < Ny; ++iy) {
+    const double vf = static_cast<double>(iy) / static_cast<double>(Ny - 1);
+    for (int ix = 0; ix < Nx; ++ix) {
+      const double x = KilometerRift3DSolver::gridXAt(ix);
+      const double surf_y = sim.sampleTerrainY(x, 0.0);
+      const double y = bot_y + vf * (surf_y - bot_y);
+
+      double z = 0.0;
+      float melt_w = 0.0f;
+      float crush_w = 0.0f;
+      float p_ring = 0.0f;
+      for (const auto& ch : chgs) {
+        if (!ch.detonated) continue;
+        const double r = std::hypot(x - ch.x, y - ch.y);
+        if (r < ch.cavity_r_m * 1.15) {
+          const double u = r / std::max(1.0, ch.cavity_r_m * 1.15);
+          z = std::min(z, -std::min(22.0, ch.cavity_r_m * 0.72 * std::sqrt(std::max(0.0, 1.0 - u * u))));
+          melt_w = std::max(melt_w, static_cast<float>((1.0 - u) * std::clamp((ch.temp_k - 350.0) / 2600.0, 0.12, 1.0)));
+        } else if (r < ch.cavity_r_m * 2.4) {
+          crush_w = std::max(crush_w, static_cast<float>(1.0 - (r - ch.cavity_r_m * 1.15) / (ch.cavity_r_m * 1.25)));
+        }
+        const double r_p = (sum.blast_age_s - ch.detonate_t_s) * 260.0;
+        if (r_p > 5.0 && std::abs(r - r_p) < 14.0 && sum.blast_age_s < 5.0) {
+          p_ring = std::max(p_ring, static_cast<float>((1.0 - std::abs(r - r_p) / 14.0) * std::exp(-sum.blast_age_s * 0.45)));
+        }
+      }
+      // Recess horizontal limestone cavern gallery in Karst Collapse mode!
+      if (tech == RiftBlastTechnique::KarstCavernCollapse && std::abs(x) < sum.target_rift_length_m * 0.5 &&
+          y > -72.0 && y < -46.0) {
+        z = std::min(z, -16.0);
+        crush_w = std::max(crush_w, 0.65f);
+      }
+
+      pos.push_back(static_cast<float>(x));
+      pos.push_back(static_cast<float>(y));
+      pos.push_back(static_cast<float>(z));
+      nrm.push_back(0.0f); nrm.push_back(0.0f); nrm.push_back(1.0f);
+
+      const double fold = 5.5 * std::sin(x * 0.0085 + 0.3) + 2.2 * std::cos(x * 0.022);
+      const double yf = y + fold;
+      const float band = 0.04f * std::sin(static_cast<float>(yf) * 0.9f);
+      float cr = 0.44f, cg = 0.35f, cb = 0.24f;
+      if (yf > -12.0) { cr = 0.46f; cg = 0.37f; cb = 0.25f; }
+      else if (yf > -38.0) { cr = 0.62f; cg = 0.45f; cb = 0.29f; }
+      else if (yf > -76.0) { cr = 0.53f; cg = 0.51f; cb = 0.45f; }
+      else { cr = 0.29f; cg = 0.30f; cb = 0.34f; }
+      cr += band; cg += band; cb += band;
+
+      if (crush_w > 0.01f) {
+        cr *= (1.0f - 0.52f * crush_w);
+        cg *= (1.0f - 0.54f * crush_w);
+        cb *= (1.0f - 0.54f * crush_w);
+      }
+      if (melt_w > 0.01f) {
+        cr = std::min(1.0f, cr * 0.3f + 1.00f * melt_w);
+        cg = std::min(1.0f, cg * 0.2f + 0.52f * melt_w);
+        cb = std::min(1.0f, cb * 0.1f + 0.12f * melt_w);
+      }
+      if (p_ring > 0.01f) {
+        cr = std::min(1.0f, cr + 0.78f * p_ring);
+        cg = std::min(1.0f, cg + 0.48f * p_ring);
+        cb = std::min(1.0f, cb + 0.14f * p_ring);
+      }
+
+      col.push_back(std::clamp(cr, 0.03f, 1.0f));
+      col.push_back(std::clamp(cg, 0.03f, 1.0f));
+      col.push_back(std::clamp(cb, 0.03f, 1.0f));
+    }
+  }
+
+  geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  geo->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo->setAttribute("color", fs::attr(std::move(col), 3));
+  if (!geo->index) {
+    std::vector<std::uint32_t> idx;
+    idx.reserve(static_cast<std::size_t>((Nx - 1) * (Ny - 1) * 6));
+    for (int j = 0; j < Ny - 1; ++j) {
+      for (int i = 0; i < Nx - 1; ++i) {
+        const std::uint32_t a = static_cast<std::uint32_t>(j * Nx + i);
+        const std::uint32_t b = a + 1u;
+        const std::uint32_t c = static_cast<std::uint32_t>((j + 1) * Nx + i);
+        const std::uint32_t d = c + 1u;
+        idx.push_back(a); idx.push_back(b); idx.push_back(c);
+        idx.push_back(b); idx.push_back(d); idx.push_back(c);
+      }
+    }
+    geo->setIndex(std::move(idx));
+  }
+  geo->computeVertexNormals();
+  geo->computeBoundingSphere();
+}
+
+}  // namespace
+
+void setKilometerRiftCameraView(KilometerRiftPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+  pe_scene.cutaway_enabled = (pe_scene.view_mode == 1);
+  if (pe_scene.front_terrain_mesh) pe_scene.front_terrain_mesh->visible = !pe_scene.cutaway_enabled;
+  if (pe_scene.cutaway_wall_mesh) pe_scene.cutaway_wall_mesh->visible = pe_scene.cutaway_enabled;
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // Longitudinal 1-km Geological Cutaway along z = 0 showing all 7 buried charges / crustal fault!
+    pe_scene.camera->position.set(40.0, 95.0, 620.0);
+    pe_scene.camera->lookAt(0.0, -35.0, 0.0);
+  } else if (pe_scene.view_mode == 2) {
+    // Close-Up: Multi-Span Steel Truss Highway Bridge & Pipeline Tearing Apart Over Opening Rift!
+    pe_scene.camera->position.set(245.0, 72.0, 195.0);
+    pe_scene.camera->lookAt(75.0, -8.0, 0.0);
+  } else if (pe_scene.view_mode == 3) {
+    // Dramatic Low-Angle Rim-to-Rim Canyon Vista Looking Straight Down the Full 1-Kilometer Chasm!
+    pe_scene.camera->position.set(-595.0, 62.0, 68.0);
+    pe_scene.camera->lookAt(80.0, -18.0, 0.0);
+  } else {
+    // Default View 0: Sweeping Aerial Helicopter Overview of the Full 1.2 km Rift Valley!
+    pe_scene.camera->position.set(-220.0, 235.0, 490.0);
+    pe_scene.camera->lookAt(15.0, -15.0, -10.0);
+  }
+  pe_scene.camera->updateMatrixWorld(true);
+}
+
+KilometerRiftPeScene buildKilometerRift3DPEScene(const KilometerRift3DSolver& sim) {
+#ifndef __EMSCRIPTEN__
+  ensureNativeDriveSimTreeGlbsLoaded();
+#endif
+  KilometerRiftPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_kilometer_rift_96";
+  out.scene->background = fs::Color(0xa6c4dfu);
+  out.scene->fog = fs::make<fs::Fog>(fs::Color(0xc2d5e6u), 620.0, 2100.0);
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 1.5, 3200.0);
+  setKilometerRiftCameraView(out, 0);
+  out.camera->updateProjectionMatrix();
+
+  out.scene->add(fs::hemisphereLight(fs::Color(0xd2e6f8u), fs::Color(0x524c42u), 0.82));
+  auto sun = fs::directionalLight(fs::Color(0xfff0d4u), 1.65);
+  sun->position.set(360.0, 480.0, 320.0);
+  sun->target = fs::make<fs::Object3D>();
+  sun->target->position.set(0.0, -10.0, 0.0);
+  out.scene->add(sun->target);
+  sun->castShadow = true;
+  sun->shadow.mapSize.set(2048, 2048);
+  sun->shadow.bias = -0.0005;
+  sun->shadow.normalBias = 0.4;
+  sun->shadow.camera = fs::orthographicCamera(-620.0, 620.0, 320.0, -320.0, 20.0, 1400.0);
+  out.scene->add(sun);
+
+  auto rim = fs::directionalLight(fs::Color(0x88b4e6u), 0.36);
+  rim->position.set(-340.0, 180.0, -280.0);
+  rim->target = sun->target;
+  out.scene->add(rim);
+
+  // Daylight Cloud Sky Dome (fog-exempt) + Distant Mountain Range Horizon!
+  fs::MaterialParams skyp{};
+  skyp.map = proceduralDaylightCloudSkyTexture();
+  skyp.color = fs::Color(0xffffffu);
+  skyp.side = fs::Side::Double;
+  skyp.depthWrite = false;
+  skyp.fog = false;
+  auto sky_dome = fs::make<fs::Mesh>(fs::sphereGeometry(2200.0, 28, 16), fs::basic(skyp));
+  sky_dome->position.set(0.0, 60.0, 0.0);
+  out.scene->add(sky_dome);
+
+  fs::MaterialParams mtn_p{};
+  mtn_p.color = fs::Color(0x8fa0acu);
+  mtn_p.shininess = 2.0;
+  auto mtn_mat = fs::phong(mtn_p);
+  const double mtns[6][5] = {
+      {-850.0, -760.0, 320.0, 75.0, 180.0}, {-180.0, -840.0, 380.0, 88.0, 190.0},
+      { 520.0, -790.0, 340.0, 80.0, 180.0}, {-940.0, -180.0, 220.0, 62.0, 310.0},
+      { 960.0, -140.0, 230.0, 66.0, 310.0}, {   0.0,  860.0, 420.0, 72.0, 180.0},
+  };
+  for (int mi = 0; mi < 6; ++mi) {
+    auto mm = fs::make<fs::Mesh>(fs::cylinderGeometry(0.45, 1.0, 1.0, 9), mtn_mat);
+    mm->position.set(mtns[mi][0], mtns[mi][3] * 0.42 - 12.0, mtns[mi][1]);
+    mm->scale.set(mtns[mi][2], mtns[mi][3], mtns[mi][4]);
+    out.scene->add(mm);
+  }
+
+  // 1. Dynamic 1,200 m x 480 m Split Terrain Meshes + Longitudinal Cutaway Wall!
+  fs::MaterialParams terr_p{};
+  terr_p.vertexColors = true;
+  terr_p.shininess = 6.0;
+  terr_p.side = fs::Side::Double;
+  auto terr_mat = fs::phong(terr_p);
+
+  auto rear_geo = fs::make<fs::BufferGeometry>();
+  buildKilometerRiftTerrainHalfGeometry(rear_geo, sim, true);
+  out.rear_terrain_mesh = fs::make<fs::Mesh>(rear_geo, terr_mat);
+  out.rear_terrain_mesh->receiveShadow = true;
+  out.scene->add(out.rear_terrain_mesh);
+
+  auto front_geo = fs::make<fs::BufferGeometry>();
+  buildKilometerRiftTerrainHalfGeometry(front_geo, sim, false);
+  out.front_terrain_mesh = fs::make<fs::Mesh>(front_geo, terr_mat);
+  out.front_terrain_mesh->receiveShadow = true;
+  out.front_terrain_mesh->visible = !out.cutaway_enabled;
+  out.scene->add(out.front_terrain_mesh);
+
+  fs::MaterialParams cut_p{};
+  cut_p.vertexColors = true;
+  cut_p.shininess = 8.0;
+  cut_p.side = fs::Side::Double;
+  auto cut_geo = fs::make<fs::BufferGeometry>();
+  buildKilometerRiftCutawayWallGeometry(cut_geo, sim);
+  out.cutaway_wall_mesh = fs::make<fs::Mesh>(cut_geo, fs::phong(cut_p));
+  out.cutaway_wall_mesh->visible = out.cutaway_enabled;
+  out.scene->add(out.cutaway_wall_mesh);
+
+  // Outer perimeter rock skirts (Left/Right/Back/Front/Bottom — hollow interior so 60 m canyon stays 100% unobstructed!)
+  out.skirt_group = fs::make<fs::Group>();
+  fs::MaterialParams sk_p{};
+  sk_p.color = fs::Color(0x524c44u);
+  sk_p.map = proceduralConcreteMasonryTexture();
+  sk_p.shininess = 4.0;
+  auto sk_mat = fs::phong(sk_p);
+  const double HX = KilometerRift3DSolver::kHalfX;
+  const double HZ = KilometerRift3DSolver::kHalfZ;
+  const double D = KilometerRift3DSolver::kCutDepthM;
+  auto lw = fs::make<fs::Mesh>(fs::boxGeometry(2.0, D, HZ), sk_mat);
+  lw->position.set(-HX - 1.0, -D * 0.5, -HZ * 0.5);
+  out.skirt_group->add(lw);
+  auto rw = fs::make<fs::Mesh>(fs::boxGeometry(2.0, D, HZ), sk_mat);
+  rw->position.set(HX + 1.0, -D * 0.5, -HZ * 0.5);
+  out.skirt_group->add(rw);
+  auto bw = fs::make<fs::Mesh>(fs::boxGeometry(HX * 2.0, D, 2.0), sk_mat);
+  bw->position.set(0.0, -D * 0.5, -HZ - 1.0);
+  out.skirt_group->add(bw);
+  auto bot = fs::make<fs::Mesh>(fs::boxGeometry(HX * 2.0, 2.0, HZ), sk_mat);
+  bot->position.set(0.0, -D - 1.0, -HZ * 0.5);
+  out.skirt_group->add(bot);
+  out.scene->add(out.skirt_group);
+
+  // 2. Boiling Incandescent Subsurface Cavity Cores (visible along z=0 in View 1 Longitudinal Cutaway!)
+  for (std::size_t ci = 0; ci < sim.charges().size(); ++ci) {
+    fs::UniformPtr ut, uh;
+    auto cm = fs::make<fs::Mesh>(
+        fs::sphereGeometry(1.0, 24, 16),
+        createVolumetricBlastFireballMaterial(ut, uh, "km_rift_cavity"));
+    cm->visible = false;
+    out.scene->add(cm);
+    out.cavity_meshes.push_back(std::move(cm));
+    out.cavity_times.push_back(std::move(ut));
+    out.cavity_heats.push_back(std::move(uh));
+  }
+
+  // 3. All 6-DOF Megaboulders, Steel Truss Highway Bridge, Oil/Gas Pipeline, Brick Depot & HV Pylons!
+  std::vector<std::shared_ptr<fs::BufferGeometry>> rock_geos;
+  for (int g = 0; g < 6; ++g) rock_geos.push_back(makeFacetedRockBoulderGeometry(g * 23 + 9));
+
+  fs::MaterialParams rm[4]{};
+  rm[0].color = fs::Color(0x6d5840u); rm[1].color = fs::Color(0x9a704au);
+  rm[2].color = fs::Color(0x888479u); rm[3].color = fs::Color(0x4e5258u);
+  std::shared_ptr<fs::Material> rock_mats[4];
+  for (int m = 0; m < 4; ++m) {
+    rm[m].map = proceduralConcreteMasonryTexture();
+    rm[m].shininess = 8.0;
+    rock_mats[m] = fs::phong(rm[m]);
+  }
+
+  fs::MaterialParams br_steel_p{};
+  br_steel_p.color = fs::Color(0xc44834u);  // Iconic rust-red steel highway truss bridge!
+  br_steel_p.map = proceduralBrushedMetalTexture();
+  br_steel_p.shininess = 30.0;
+  auto br_steel_mat = fs::phong(br_steel_p);
+
+  fs::MaterialParams pier_p{};
+  pier_p.color = fs::Color(0x9d9a92u);
+  pier_p.map = proceduralConcreteMasonryTexture();
+  pier_p.shininess = 10.0;
+  auto pier_mat = fs::phong(pier_p);
+
+  fs::MaterialParams pipe_p{};
+  pipe_p.color = fs::Color(0xdca928u);  // High-visibility industrial yellow steel gas/oil pipeline!
+  pipe_p.map = proceduralBrushedMetalTexture();
+  pipe_p.shininess = 42.0;
+  auto pipe_mat = fs::phong(pipe_p);
+
+  fs::MaterialParams brick_p{};
+  brick_p.color = fs::Color(0x984a36u);
+  brick_p.map = proceduralRedClayBrickTexture();
+  brick_p.shininess = 8.0;
+  auto brick_mat = fs::phong(brick_p);
+
+  fs::MaterialParams roof_p{};
+  roof_p.color = fs::Color(0x627382u);
+  roof_p.map = proceduralBrushedMetalTexture();
+  roof_p.shininess = 26.0;
+  roof_p.side = fs::Side::Double;
+  auto roof_mat = fs::phong(roof_p);
+
+  fs::MaterialParams pylon_p{};
+  pylon_p.color = fs::Color(0x4a545eu);
+  pylon_p.map = proceduralBrushedMetalTexture();
+  pylon_p.shininess = 34.0;
+  auto pylon_mat = fs::phong(pylon_p);
+
+  for (const auto& b : sim.bodies()) {
+    std::shared_ptr<fs::Mesh> m;
+    if (b.kind == 0 || b.kind == 1) {
+      m = fs::make<fs::Mesh>(rock_geos[static_cast<std::size_t>(b.id % 6)], rock_mats[b.variant % 4]);
+      m->scale.set(b.hx, b.hy, b.hz);
+    } else if (b.kind == 2) {
+      m = fs::make<fs::Mesh>(fs::boxGeometry(b.hx * 2.0, b.hy * 2.0, b.hz * 2.0), br_steel_mat);
+    } else if (b.kind == 3) {
+      m = fs::make<fs::Mesh>(fs::boxGeometry(b.hx * 2.0, b.hy * 2.0, b.hz * 2.0), pier_mat);
+    } else if (b.kind == 4) {
+      m = fs::make<fs::Mesh>(fs::cylinderGeometry(b.hx, b.hx, b.hz * 2.0, 10), pipe_mat);
+      m->rotation.set(0.5 * 3.14159265358979323846, 0.0, 0.0);
+    } else if (b.kind == 5) {
+      m = fs::make<fs::Mesh>(fs::boxGeometry(b.hx * 2.0, b.hy * 2.0, b.hz * 2.0), brick_mat);
+    } else if (b.kind == 6) {
+      m = fs::make<fs::Mesh>(fs::boxGeometry(b.hx * 2.0, b.hy * 2.0, b.hz * 2.0), roof_mat);
+    } else {
+      m = fs::make<fs::Mesh>(fs::cylinderGeometry(b.hx * 0.35, b.hx, b.hy * 2.0, 4), pylon_mat);
+    }
+    m->position.set(b.x, b.y, b.z);
+    m->castShadow = true;
+    m->receiveShadow = true;
+    m->visible = b.active;
+    out.scene->add(m);
+    out.body_meshes.push_back(std::move(m));
+  }
+
+  // 4. 20 Genuine DriveSim High+ CC0 GLB Trees on the surrounding 1.2 km highland valley!
+  out.trees_group = fs::make<fs::Group>();
+  out.scene->add(out.trees_group);
+  populateDriveSimBlastTreeList(*out.trees_group, out.tree_units, out.built_glb_mask, sim.trees());
+
+  // 5. Kilometer-Scale Volumetric Dust Curtains & Incandescent Gas Jets / Pipeline Fire!
+  auto d_geo = fs::make<fs::BufferGeometry>();
+  d_geo->setAttribute("position", fs::attr(std::vector<float>{0.0f, -200.0f, 0.0f}, 3));
+  d_geo->setAttribute("color", fs::attr(std::vector<float>{0.64f, 0.54f, 0.42f}, 3));
+  out.dust_cloud = fs::make<fs::Points>(d_geo, createVolumetricPlumeMaterial(116.0, false, "km_rift_dust"));
+  out.dust_cloud->visible = false;
+  out.scene->add(out.dust_cloud);
+
+  auto f_geo = fs::make<fs::BufferGeometry>();
+  f_geo->setAttribute("position", fs::attr(std::vector<float>{0.0f, -200.0f, 0.0f}, 3));
+  f_geo->setAttribute("color", fs::attr(std::vector<float>{1.0f, 0.58f, 0.16f}, 3));
+  out.fire_cloud = fs::make<fs::Points>(f_geo, createVolumetricPlumeMaterial(64.0, true, "km_rift_fire"));
+  out.fire_cloud->visible = false;
+  out.scene->add(out.fire_cloud);
+
+  syncKilometerRift3DPEScene(out, sim);
+  return out;
+}
+
+void syncKilometerRift3DPEScene(KilometerRiftPeScene& pe_scene, const KilometerRift3DSolver& sim) {
+  const auto& sum = sim.lastSummary();
+  const int cur_mask = driveSimTreeGlbLoadedMask();
+  if (cur_mask != pe_scene.built_glb_mask || pe_scene.tree_units.size() != sim.trees().size()) {
+    if (pe_scene.trees_group) {
+      populateDriveSimBlastTreeList(*pe_scene.trees_group, pe_scene.tree_units, pe_scene.built_glb_mask, sim.trees());
+    }
+  }
+
+  if (pe_scene.rear_terrain_mesh && pe_scene.rear_terrain_mesh->geometry) {
+    buildKilometerRiftTerrainHalfGeometry(pe_scene.rear_terrain_mesh->geometry, sim, true);
+  }
+  if (pe_scene.front_terrain_mesh && pe_scene.front_terrain_mesh->geometry) {
+    pe_scene.front_terrain_mesh->visible = !pe_scene.cutaway_enabled;
+    if (!pe_scene.cutaway_enabled) {
+      buildKilometerRiftTerrainHalfGeometry(pe_scene.front_terrain_mesh->geometry, sim, false);
+    }
+  }
+  if (pe_scene.cutaway_wall_mesh && pe_scene.cutaway_wall_mesh->geometry) {
+    pe_scene.cutaway_wall_mesh->visible = pe_scene.cutaway_enabled;
+    if (pe_scene.cutaway_enabled) {
+      buildKilometerRiftCutawayWallGeometry(pe_scene.cutaway_wall_mesh->geometry, sim);
+    }
+  }
+
+  const auto& chgs = sim.charges();
+  for (std::size_t ci = 0; ci < pe_scene.cavity_meshes.size() && ci < chgs.size(); ++ci) {
+    auto& cm = pe_scene.cavity_meshes[ci];
+    if (!cm) continue;
+    const bool vis = pe_scene.cutaway_enabled && chgs[ci].detonated && chgs[ci].cavity_r_m > 1.0 &&
+                     sim.config().technique != RiftBlastTechnique::KarstCavernCollapse;
+    cm->visible = vis;
+    if (vis) {
+      const double rv = chgs[ci].cavity_r_m * 0.92;
+      cm->position.set(chgs[ci].x, chgs[ci].y, -rv * 0.25);
+      cm->scale.set(rv, rv * 0.90, rv * 0.55);
+      if (ci < pe_scene.cavity_times.size() && pe_scene.cavity_times[ci]) pe_scene.cavity_times[ci]->value = sum.sim_time_s;
+      if (ci < pe_scene.cavity_heats.size() && pe_scene.cavity_heats[ci]) {
+        pe_scene.cavity_heats[ci]->value = std::clamp((chgs[ci].temp_k - 320.0) / 2200.0, 0.20, 1.45);
+      }
+    }
+  }
+
+  const auto& bs = sim.bodies();
+  for (std::size_t i = 0; i < pe_scene.body_meshes.size() && i < bs.size(); ++i) {
+    auto& m = pe_scene.body_meshes[i];
+    if (!m) continue;
+    const auto& b = bs[i];
+    const bool hide_front = (pe_scene.cutaway_enabled && b.z > 4.0);
+    m->visible = b.active && !hide_front;
+    if (m->visible) {
+      m->position.set(b.x, b.y, b.z);
+      if (b.kind == 4) {
+        m->rotation.set(0.5 * 3.14159265358979323846 + b.rx, b.ry, b.rz);
+      } else {
+        m->rotation.set(b.rx, b.ry, b.rz);
+      }
+    }
+  }
+
+  const auto& trs = sim.trees();
+  for (std::size_t i = 0; i < pe_scene.tree_units.size() && i < trs.size(); ++i) {
+    auto& unit = pe_scene.tree_units[i];
+    const auto& tr = trs[i];
+    const bool hide_front = (pe_scene.cutaway_enabled && tr.z > 4.0);
+    unit.root_group->visible = !hide_front;
+    if (hide_front) continue;
+    const double ty = sim.sampleTerrainY(tr.x, tr.z);
+    const double cy = std::cos(tr.yaw_rad), sy = std::sin(tr.yaw_rad);
+    const double loc_dx = tr.blast_dir_x * cy - tr.blast_dir_z * sy;
+    const double loc_dz = tr.blast_dir_x * sy + tr.blast_dir_z * cy;
+    const double inv_h = 1.0 / std::max(0.5, unit.model_height);
+    const double snap_h = (tr.failure == TreeFailureState::SnappedMidTrunk) ? tr.snap_height_norm : -1.0;
+
+    unit.root_group->position.set(tr.x, ty, tr.z);
+    unit.root_group->rotation.set(0.0, tr.yaw_rad, 0.0);
+    for (auto& h : unit.lower_handles) {
+      h.u_blast_a->value = fs::Vector4(loc_dx, loc_dz, tr.bend_rad, tr.crown_whip_rad);
+      h.u_blast_b->value = fs::Vector4(unit.model_min_y, inv_h, tr.flutter_amp, sum.sim_time_s);
+      h.u_blast_c->value = fs::Vector4(snap_h, 0.0, tr.leaf_keep, tr.scorch);
+      if (h.u_blast_d) h.u_blast_d->value = fs::Vector4(tr.branch_keep, 1.0, unit.model_cx, unit.model_cz);
+    }
+    if (tr.failure == TreeFailureState::SnappedMidTrunk && !unit.upper_handles.empty()) {
+      unit.upper_group->visible = true;
+      unit.upper_group->position.set(tr.upper_x, tr.upper_y, tr.upper_z);
+      unit.upper_group->rotation.set(tr.upper_rx, tr.yaw_rad + tr.upper_ry, tr.upper_rz);
+    } else {
+      unit.upper_group->visible = false;
+    }
+  }
+
+  const auto& pts = sim.particles();
+  std::vector<float> dp, dc, fp, fc;
+  for (const auto& p : pts) {
+    const float fade = static_cast<float>(std::clamp(1.0 - p.age_s / std::max(0.2, p.max_age_s), 0.14, 0.92));
+    if (p.kind == 0 || p.kind == 1) {
+      dp.push_back(static_cast<float>(p.x));
+      dp.push_back(static_cast<float>(p.y));
+      dp.push_back(static_cast<float>(p.z));
+      const float ht = static_cast<float>(std::clamp(p.heat, 0.0, 1.0));
+      dc.push_back(std::min(1.0f, (0.64f + 0.36f * ht) * fade));
+      dc.push_back(std::min(1.0f, (0.54f + 0.18f * ht) * fade));
+      dc.push_back(std::min(1.0f, (0.42f - 0.14f * ht) * fade));
+    } else {
+      fp.push_back(static_cast<float>(p.x));
+      fp.push_back(static_cast<float>(p.y));
+      fp.push_back(static_cast<float>(p.z));
+      fc.push_back(1.00f * fade);
+      fc.push_back(0.56f * fade);
+      fc.push_back(0.14f * fade);
+    }
+  }
+  if (pe_scene.dust_cloud && pe_scene.dust_cloud->geometry) {
+    if (!dp.empty()) {
+      pe_scene.dust_cloud->geometry->setAttribute("position", fs::attr(std::move(dp), 3));
+      pe_scene.dust_cloud->geometry->setAttribute("color", fs::attr(std::move(dc), 3));
+      pe_scene.dust_cloud->geometry->computeBoundingSphere();
+      pe_scene.dust_cloud->visible = true;
+    } else {
+      pe_scene.dust_cloud->visible = false;
+    }
+  }
+  if (pe_scene.fire_cloud && pe_scene.fire_cloud->geometry) {
+    if (!fp.empty()) {
+      pe_scene.fire_cloud->geometry->setAttribute("position", fs::attr(std::move(fp), 3));
+      pe_scene.fire_cloud->geometry->setAttribute("color", fs::attr(std::move(fc), 3));
+      pe_scene.fire_cloud->geometry->computeBoundingSphere();
+      pe_scene.fire_cloud->visible = true;
+    } else {
+      pe_scene.fire_cloud->visible = false;
+    }
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms
