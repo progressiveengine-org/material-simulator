@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Complex East-to-West Mega Blast Wave 3D Multiphysics Solver (Scene 94 / Tab #50):
-// Models a large supersonic Friedlander / Mach-Stem shock wave sweeping from the EAST (+X)
-// toward the WEST (-X) across a mixed industrial & residential city quarter:
-//   1. Steel Portal-Frame Industrial Hall #1 ("shed stripping" of corrugated wall/roof panels, bent steel trusses + overhead crane)
-//   2. Brick Workshop #2 + 26 m 8-ring Industrial Smokestack (cantilever break at ~1/3 height) + 2 Steel Chemical Silos (shell buckling)
-//   3. 5-Story Multi-Section Residential Apartment Block (40 sequential-shatter windows + 20 structural concrete bays)
-//   4. 2-Story Timber House (Survival-Town style pyrolysis smoke -> roof lift-off -> wall fold)
-//   5. HV Lattice Power Pylon & 8 German-Boulevard Streetlamps (plastic hinge bend Westward)
-//   6. 16 Genuine DriveSim High+ CC0 GLB Trees (bend, limb shear, mid-trunk snap, flying bark/splinters/branches/leaves)
+// Complex East-to-West Mega Blast Wave 3D Multiphysics Solver 2.0 (Scene 94 / Tab #50):
+// True element-by-element & brick-by-brick structural fracture under a large supersonic
+// Friedlander / Mach-Stem shock wave sweeping from the EAST (+X) toward the WEST (-X):
+//   1. Brick Industrial Workshop #2: 112 staggered 6-DOF brick-masonry wall blocks with cohesive
+//      mortar bonds (center-span envelope blowout -> jagged corner teeth + flying brick cascade!)
+//   2. 26 m Industrial Smokestack: 72 hollow-core curved masonry segments (12 tiers x 6 arcs)
+//      cracking on the windward tensile face and disintegrating mid-air into flying bricks & red dust!
+//   3. 5-Story Residential Apartment Building: persistent inner RC floor slabs, interior rooms & rebar
+//      skeleton clad in 64 individual precast wall panels, spandrels, piers, balcony slabs & 45 windows
+//      (NO monolithic room-cubes — exterior walls blow off exposing rooms, slabs & bent rebar!)
+//   4. 2-Story Timber Suburban House: 12-brick stove chimney + 42 individual roof tiles, rafters & planks!
+//   5. Steel Industrial Hall #1: triangulated truss portal frames + yellow bridge crane + 34 crumpling
+//      corrugated panels + brick plinth + heavy steel rail tank car derailing & rolling Westward!
+//   6. Open 4-leg HV Lattice Pylon, 8 Streetlamps & 16 Genuine DriveSim High+ CC0 GLB Trees
+//      (bend, Bark_branches shear, mid-trunk snap, flying dark bark, pale wood splinters, branches & leaves).
 // References: Kingery & Bulmash (1984), Kinney & Graham (1985), Glasstone & Dolan (1977), UFC 3-340-02.
 #pragma once
 
@@ -19,9 +25,9 @@
 namespace ms {
 
 enum class UrbanBlastPreset {
-  MegaAirburst15KtEast = 0,     // 15 kt Eastward Mach Stem (shed stripping, chimney snap, 40 windows, timber house collapse)
-  ExtremeMach50KtEast = 1,      // 50 kt Extreme Mach Wave (progressive collapse of East apartment bays + full industrial ruin)
-  PortPlantExplosion20tEast = 2 // 20 t Industrial Plant / Port Blast (steep spatial damage gradient E -> W)
+  MegaAirburst15KtEast = 0,     // 15 kt Eastward Mach Stem (brick wall blowout, hollow chimney shatter, shed strip, 45 windows)
+  ExtremeMach50KtEast = 1,      // 50 kt Extreme Mach Wave (5F residential exterior walls & floor slabs collapse exposing rooms/rebar!)
+  PortPlantExplosion20tEast = 2 // 20 t Port/Plant Blast (steep spatial damage gradient E -> W)
 };
 
 [[nodiscard]] UrbanBlastPreset parseUrbanBlastPreset(const std::string& s) noexcept;
@@ -35,41 +41,47 @@ struct UrbanBlastWaveConfig {
   double structural_strength = 1.0;  // Multiplier on building resistance [0.45 .. 1.85]
 };
 
-/// 6-DOF Detachable Panel: corrugated steel hall cladding, workshop roof, timber house walls/roofs, apartment parapets.
+/// 6-DOF Detachable Sheet / Plank / Rafter / Tile: corrugated metal sheets (with crumple factor),
+/// timber siding boards, roof rafters, terracotta roof tiles, balcony railings & apartment roof parapets.
 struct UrbanCladdingPanel3D {
   int id = 0;
-  int group = 0;          // 0=SteelHallWall, 1=SteelHallRoof, 2=BrickShopRoof, 3=TimberWall, 4=TimberRoof, 5=AptRoofParapet
+  int group = 0;          // 0=SteelHallWall, 1=SteelHallRoof, 2=BrickShopRoof, 3=TimberPlank, 4=TimberRoofTile, 5=AptParapet, 6=TimberRafter
   double hx = 1.5, hy = 1.5, hz = 0.08;
   double x = 0.0, y = 0.0, z = 0.0;
   double vx = 0.0, vy = 0.0, vz = 0.0;
   double rx = 0.0, ry = 0.0, rz = 0.0;
   double wx = 0.0, wy = 0.0, wz = 0.0;
   double fail_p_kpa = 14.0;
-  double reflected_mul = 1.0;  // 2.2 on East windward faces, 1.0 on roofs/flanks, 0.75 on leeward faces
+  double reflected_mul = 1.0;
+  double crumple = 0.0;   // [0..1] plastic sheet bending/buckling once torn loose!
   double scorch = 0.0;
   bool detached = false;
   bool grounded = false;
 };
 
-/// 6-DOF Heavy Masonry / Reinforced Concrete Block: 8 chimney rings, brick shop upper walls, 20 apartment structural bays.
+/// 6-DOF Individual Masonry Brick Block, Hollow Chimney Arc Segment, Precast Wall Panel, Spandrel,
+/// Balcony Slab, Floor Slab, or Stove Chimney Brick!
 struct UrbanMasonryBlock3D {
   int id = 0;
-  int kind = 0;           // 0=ChimneyRing, 1=BrickWorkshopBlock, 2=ApartmentBayCell
-  int section = 0;        // Chimney ring index [0..7] or Apartment section [0..3] (3=Easternmost!)
-  int floor = 0;          // Floor index [0..4]
-  double hx = 2.5, hy = 1.5, hz = 2.5;
+  int kind = 0;           // 0=ChimneyArcBrick, 1=BrickWorkshopBlock, 2=AptExteriorWallPanel,
+                          // 3=AptFloorSlab, 4=AptBalconySlab, 5=StoveChimneyBrick, 6=HallBrickPlinth
+  int section = 0;        // Tier / bay / column index
+  int floor = 0;          // Row / floor index
+  int variant = 0;        // Color/material sub-variant (e.g., 1=red aviation band, 2=white band)
+  double hx = 0.6, hy = 0.4, hz = 0.2;
   double x = 0.0, y = 0.0, z = 0.0;
   double vx = 0.0, vy = 0.0, vz = 0.0;
   double rx = 0.0, ry = 0.0, rz = 0.0;
   double wx = 0.0, wy = 0.0, wz = 0.0;
-  double fail_p_kpa = 52.0;
-  double damage = 0.0;    // [0..1] cracking / spalling damage
+  double fail_p_kpa = 28.0;
+  double reflected_mul = 1.35;
+  double damage = 0.0;    // [0..1] mortar/concrete cracking damage
   double scorch = 0.0;
   bool failed = false;
   bool grounded = false;
 };
 
-/// Individual Breakable Architectural Window Pane (sequential East-to-West glass blowout + suction pop-out!).
+/// Individual Breakable Architectural Window Pane (sequential East-to-West blowout!).
 struct UrbanWindowPane3D {
   int id = 0;
   int building = 0;       // 0=ApartmentBlock, 1=SteelHallSkylight, 2=BrickWorkshop
@@ -77,8 +89,8 @@ struct UrbanWindowPane3D {
   int floor = 0;
   double x = 0.0, y = 0.0, z = 0.0;
   double w = 1.4, h = 1.5;
-  double yaw_rad = 0.0;   // 0=faces Z (South/North boulevard), pi/2=faces X (East/West gable)
-  double normal_x = 0.0;  // +1 East gable, -1 West gable, 0 South/North facade
+  double yaw_rad = 0.0;
+  double normal_x = 0.0;
   double fail_p_kpa = 8.0;
   bool shattered = false;
 };
@@ -88,23 +100,33 @@ struct UrbanSilo3D {
   double x = 0.0, z = 0.0;
   double radius_m = 3.0;
   double height_m = 12.5;
-  double dent_east = 0.0;       // [0..1] windward East shell buckling crease
-  double tilt_west_rad = 0.0;   // Plastic anchor-bolt lean Westward
+  double dent_east = 0.0;
+  double tilt_west_rad = 0.0;
   double tilt_vel = 0.0;
   double scorch = 0.0;
 };
 
-/// Lattice HV Power Pylon or Boulevard Streetlamp bending plastically Westward!
+/// Heavy Industrial Steel Rail Tank Car on the Eastern rail spur — derails & rolls Westward!
+struct UrbanRailTankCar3D {
+  double x = 35.0, y = 1.85, z = -22.7;
+  double vx = 0.0, vy = 0.0, vz = 0.0;
+  double roll_rad = 0.0;    // Rolls Westward/sideways off track
+  double yaw_rad = 0.0;
+  double roll_vel = 0.0;
+  bool derailed = false;
+};
+
+/// Open 4-Leg HV Lattice Power Pylon or Boulevard Streetlamp bending plastically Westward!
 struct UrbanPole3D {
-  int kind = 0;                 // 0=HV_LatticePylon, 1=StreetLamp
+  int kind = 0;             // 0=HV_LatticePylon, 1=StreetLamp
   double x = 0.0, z = 0.0;
   double height_m = 8.5;
-  double bend_rad = 0.0;        // Westward (+bend -> leans toward -X)
+  double bend_rad = 0.0;
   double bend_vel = 0.0;
   bool sparked = false;
 };
 
-/// 3D Debris & Atmospheric Particle in Scene 94.
+/// 3D Debris & Multi-Material Dust Particle in Scene 94.
 struct UrbanDebrisParticle3D {
   double x = 0.0, y = 0.0, z = 0.0;
   double vx = 0.0, vy = 0.0, vz = 0.0;
@@ -112,29 +134,39 @@ struct UrbanDebrisParticle3D {
   double wx = 0.0, wy = 0.0, wz = 0.0;
   double scale = 0.4;
   double age_s = 0.0;
-  double max_age_s = 4.2;
+  double max_age_s = 4.5;
   double scorch = 0.0;
-  int kind = 0;  // 0=sunlit leaf sprig, 1=pale wood splinter, 2=dust/masonry plume, 3=glass shard, 4=dark bark shard, 5=ember/spark
+  int dust_mat = 0;  // For kind==2 dust: 0=earth/tan, 1=red brick dust, 2=grey concrete dust, 3=dark soot/smoke
+  int kind = 0;      // 0=sunlit leaf sprig, 1=pale wood splinter, 2=dust/smoke plume,
+                     // 3=glass shard, 4=dark bark shard, 5=ember/spark,
+                     // 6=flying individual red brick, 7=flying fractured concrete rubble chunk
 };
 
 struct UrbanBlastWaveSummary {
   double sim_time_s = 0.0;
   double blast_age_s = 0.0;
-  double wavefront_x_m = 72.0;        // Current X position of East->West Mach shock wall (+68 -> -70 m)
+  double wavefront_x_m = 66.0;
   double wavefront_mach = 1.0;
   double east_peak_p_kpa = 0.0;
   double west_peak_p_kpa = 0.0;
-  double peak_wind_west_ms = 0.0;     // Peak Westward (-X) wind magnitude (m/s)
-  double peak_suction_east_ms = 0.0;  // Peak Eastward (+X) reverse suction wind (m/s)
+  double peak_wind_west_ms = 0.0;
+  double peak_suction_east_ms = 0.0;
   double thermal_flash = 0.0;
   double hall_frame_sway_rad = 0.0;
   int panels_total = 0;
   int panels_stripped = 0;
-  int chimney_rings_fallen = 0;
+  int masonry_total = 0;
+  int masonry_broken = 0;
+  int chimney_bricks_fallen = 0;
+  int chimney_bricks_total = 0;
+  int workshop_bricks_fallen = 0;
   int windows_total = 0;
   int windows_shattered = 0;
-  int apt_bays_collapsed = 0;
-  int timber_panels_lost = 0;
+  int apt_panels_blown = 0;
+  int apt_slabs_collapsed = 0;
+  int timber_pieces_lost = 0;
+  int flying_bricks = 0;
+  int flying_concrete = 0;
   int trees_total = 0;
   int trees_snapped = 0;
   int torn_branches = 0;
@@ -142,6 +174,7 @@ struct UrbanBlastWaveSummary {
   int wood_splinters = 0;
   int glass_shards = 0;
   int airborne_leaves = 0;
+  bool tank_car_derailed = false;
   int blast_phase = 0;  // 0=Armed, 1=ThermalFlash, 2=EastToWestMachSweep, 3=NegativeSuctionReversal, 4=Settling
   std::string status_label = "DISTRICT ARMED — LAUNCH EAST BLAST WAVE";
 };
@@ -161,6 +194,7 @@ class UrbanBlastWave3DSolver {
   [[nodiscard]] const std::vector<UrbanMasonryBlock3D>& masonry() const noexcept { return masonry_; }
   [[nodiscard]] const std::vector<UrbanWindowPane3D>& windows() const noexcept { return windows_; }
   [[nodiscard]] const std::vector<UrbanSilo3D>& silos() const noexcept { return silos_; }
+  [[nodiscard]] const UrbanRailTankCar3D& tankCar() const noexcept { return tank_car_; }
   [[nodiscard]] const std::vector<UrbanPole3D>& poles() const noexcept { return poles_; }
   [[nodiscard]] const std::vector<BlastTreeInstance3D>& trees() const noexcept { return trees_; }
   [[nodiscard]] const std::vector<BlastBranchChunk3D>& branches() const noexcept { return branches_; }
@@ -173,27 +207,29 @@ class UrbanBlastWave3DSolver {
   void sampleWaveAtX(double x_m, double t_blast_s,
                      double& out_p_kpa, double& out_q_kpa, double& out_wind_x_ms) const noexcept;
   void spawnParticle(double x, double y, double z, double vx, double vy, double vz,
-                     double scale, double life_s, double scorch, int kind, int count, int seed_base);
+                     double scale, double life_s, double scorch, int kind, int count,
+                     int seed_base, int dust_mat = 0);
   void spawnTreeBranch(const BlastTreeInstance3D& tr, double wind_x_ms, int count);
 
   UrbanBlastWaveConfig cfg_{};
   double sim_time_s_ = 0.0;
   double blast_age_s_ = 0.0;
   bool detonated_ = false;
-  double visual_wave_speed_ms_ = 64.0;
+  double visual_wave_speed_ms_ = 62.0;
   double start_x_m_ = 66.0;
   double wavefront_x_m_ = 66.0;
   double hall_frame_sway_rad_ = 0.0;
   double hall_frame_sway_vel_ = 0.0;
   double peak_wind_west_seen_ = 0.0;
   double peak_suction_east_seen_ = 0.0;
-  bool chimney_snapped_ = false;
+  bool chimney_cracked_ = false;
   int dust_tick_ = 0;
 
   std::vector<UrbanCladdingPanel3D> panels_;
   std::vector<UrbanMasonryBlock3D> masonry_;
   std::vector<UrbanWindowPane3D> windows_;
   std::vector<UrbanSilo3D> silos_;
+  UrbanRailTankCar3D tank_car_{};
   std::vector<UrbanPole3D> poles_;
   std::vector<BlastTreeInstance3D> trees_;
   std::vector<BlastBranchChunk3D> branches_;

@@ -14366,20 +14366,29 @@ void syncTreeBlastWave3DPEScene(TreeBlastWavePeScene& pe_scene, const TreeBlastW
 }
 
 // =================================================================================================
-// SCENE 94 (Tab #50): COMPLEX INDUSTRIAL & RESIDENTIAL QUARTER vs EAST-TO-WEST MEGA BLAST WAVE
-//   Steel Portal Hall #1 + Overhead Crane + 26 m 8-Ring Brick Smokestack + 2 Steel Chemical Silos
-//   + Brick Workshop #2 + 5-Story Residential Block (45 Shattering Windows & 20 Concrete Bays)
-//   + 2-Story Timber House + HV Lattice Pylon + 16 DriveSim High+ GLB Trees (Bark/Splinters/Branches/Leaves)
+// SCENE 94 (Tab #50): COMPLEX INDUSTRIAL & RESIDENTIAL QUARTER vs EAST-TO-WEST MEGA BLAST WAVE 2.0
+//   True brick-by-brick & panel-by-panel fracture:
+//   - 108 staggered 6-DOF brick blocks of Brick Workshop #2 (exposing interior lathes & trusses!)
+//   - 72 hollow-core 12x6 brick-masonry arc segments of 26 m Smokestack (dark soot flue inside!)
+//   - 5-Story Residential Block: real inner RC columns, wallpapered interior rooms & exposed steel rebar
+//     clad in 66 individual exterior wall panels, piers, balconies, floor slabs & 45 framed windows!
+//   - 2-Story Timber House: 12-brick masonry stove chimney + 42 individual roof tiles, rafters & planks!
+//   - Steel Industrial Hall #1 (triangulated trusses + yellow bridge crane cab + 34 crumpling sheets)
+//     + Heavy Steel Rail Tank Car derailing on the Eastern spur!
+//   - Open 4-leg HV Lattice Pylon + 16 DriveSim High+ GLB Trees + 140 flying bricks + 100 concrete chunks!
 // =================================================================================================
 void setUrbanBlastCameraView(UrbanBlastWavePeScene& pe_scene, int view_idx) {
   if (!pe_scene.camera) return;
   if (view_idx == 1) {
-    pe_scene.camera->position.set(22.0, 17.5, 36.0);
-    pe_scene.camera->lookAt(25.0, 7.8, -1.0);
+    // Close-up: Brick Workshop #2 brick blowout, 26 m Hollow Smokestack, Steel Hall #1 & Rail Tank Car
+    pe_scene.camera->position.set(22.0, 15.5, 36.0);
+    pe_scene.camera->lookAt(23.0, 6.8, 6.0);
   } else if (view_idx == 2) {
-    pe_scene.camera->position.set(-8.0, 15.0, 30.0);
+    // Close-up: 5-Story Residential Block (exposed rooms & rebar!), Timber House & DriveSim Trees
+    pe_scene.camera->position.set(-8.0, 14.5, 29.0);
     pe_scene.camera->lookAt(-14.0, 7.2, -9.0);
   } else {
+    // Panoramic East (+X right) -> West (-X left) overview of the entire industrial & residential quarter
     pe_scene.camera->position.set(6.0, 27.0, 60.0);
     pe_scene.camera->lookAt(4.0, 6.2, -2.0);
   }
@@ -14395,14 +14404,14 @@ UrbanBlastWavePeScene buildUrbanBlastWave3DPEScene(const UrbanBlastWave3DSolver&
   out.scene = fs::make<fs::Scene>();
   out.scene->name = "ms_urban_east_blast_wave_94";
   out.scene->background = fs::Color(0xa6c4dfu);
-  out.scene->fog = fs::make<fs::Fog>(fs::Color(0xb8cde0u), 115.0, 360.0);
+  out.scene->fog = fs::make<fs::Fog>(fs::Color(0xbcd0e2u), 108.0, 340.0);
 
-  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.4, 520.0);
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.4, 560.0);
   setUrbanBlastCameraView(out, 0);
   out.camera->updateProjectionMatrix();
 
   out.scene->add(fs::hemisphereLight(fs::Color(0xcce2f6u), fs::Color(0x555c4au), 0.78));
-  auto sun = fs::directionalLight(fs::Color(0xffecd0u), 1.65);
+  auto sun = fs::directionalLight(fs::Color(0xffecd0u), 1.68);
   sun->position.set(64.0, 88.0, 56.0);
   sun->target = fs::make<fs::Object3D>();
   sun->target->position.set(4.0, 4.0, 0.0);
@@ -14419,72 +14428,147 @@ UrbanBlastWavePeScene buildUrbanBlastWave3DPEScene(const UrbanBlastWave3DSolver&
   rim->target = sun->target;
   out.scene->add(rim);
 
+  // Daylight Cloud Sky Dome (fog-exempt)
   fs::MaterialParams skyp{};
   skyp.map = proceduralDaylightCloudSkyTexture();
   skyp.color = fs::Color(0xffffffu);
   skyp.side = fs::Side::Double;
   skyp.depthWrite = false;
   skyp.fog = false;
-  auto sky_dome = fs::make<fs::Mesh>(fs::sphereGeometry(360.0, 28, 16), fs::basic(skyp));
+  auto sky_dome = fs::make<fs::Mesh>(fs::sphereGeometry(380.0, 28, 16), fs::basic(skyp));
   sky_dome->position.set(0.0, 16.0, 0.0);
   out.scene->add(sky_dome);
 
+  // Distant Rolling Horizon Hills & Industrial City Skyline Silhouettes (eliminates empty flat horizon!)
+  fs::MaterialParams hill_p{};
+  hill_p.color = fs::Color(0x6b7c68u);
+  hill_p.shininess = 4.0;
+  auto hill_mat = fs::phong(hill_p);
+  const double hills[8][5] = {
+      {-105.0, -78.0, 52.0, 16.0, 34.0}, {-35.0, -96.0, 62.0, 19.0, 38.0},
+      {  42.0, -92.0, 58.0, 17.0, 36.0}, {112.0, -72.0, 48.0, 15.0, 32.0},
+      {-115.0,  12.0, 36.0, 14.0, 56.0}, {122.0,  30.0, 38.0, 13.0, 52.0},
+      { -55.0,  96.0, 60.0, 15.0, 34.0}, { 38.0,  98.0, 58.0, 14.0, 36.0},
+  };
+  for (int hi = 0; hi < 8; ++hi) {
+    auto hm = fs::make<fs::Mesh>(fs::sphereGeometry(1.0, 14, 10), hill_mat);
+    hm->position.set(hills[hi][0], -2.5, hills[hi][1]);
+    hm->scale.set(hills[hi][2], hills[hi][3], hills[hi][4]);
+    out.scene->add(hm);
+  }
+  fs::MaterialParams dist_b_p{};
+  dist_b_p.color = fs::Color(0x88949eu);
+  dist_b_p.map = proceduralDistantBlockFacadeTexture();
+  dist_b_p.shininess = 6.0;
+  auto dist_b_mat = fs::phong(dist_b_p);
+  const double dist_blocks[6][5] = {
+      {-68.0, -56.0, 22.0, 18.0, 11.0}, {-28.0, -64.0, 26.0, 22.0, 12.0},
+      { 14.0, -62.0, 20.0, 14.0, 10.0}, { 56.0, -58.0, 24.0, 16.0, 12.0},
+      {-76.0, -24.0, 16.0, 15.0, 18.0}, { 72.0, -34.0, 18.0, 12.0, 14.0},
+  };
+  for (int di = 0; di < 6; ++di) {
+    auto db = fs::make<fs::Mesh>(fs::boxGeometry(dist_blocks[di][2], dist_blocks[di][3], dist_blocks[di][4]), dist_b_mat);
+    db->position.set(dist_blocks[di][0], dist_blocks[di][3] * 0.5, dist_blocks[di][1]);
+    out.scene->add(db);
+  }
+
+  // Ground Meadow + PBR Concrete Industrial Apron + 2-Lane German Boulevard + Gravel Shoulder + Rail Spur
   fs::MaterialParams gp{};
-  gp.color = fs::Color(0x88966cu);
+  gp.color = fs::Color(0x84916au);
   gp.map = proceduralUrbanLawnGrassTexture();
   gp.shininess = 5.0;
-  auto ground = fs::make<fs::Mesh>(fs::boxGeometry(240.0, 0.5, 190.0), fs::phong(gp));
+  auto ground = fs::make<fs::Mesh>(fs::boxGeometry(260.0, 0.5, 220.0), fs::phong(gp));
   ground->position.set(0.0, -0.25, 0.0);
   ground->receiveShadow = true;
   out.scene->add(ground);
 
   fs::MaterialParams apron_p{};
-  apron_p.color = fs::Color(0x8d8e8cu);
+  apron_p.color = fs::Color(0x8c8d8au);
   apron_p.map = proceduralConcreteMasonryTexture();
   apron_p.shininess = 10.0;
   auto apron_mat = fs::phong(apron_p);
-  auto ind_apron = fs::make<fs::Mesh>(fs::boxGeometry(44.0, 0.08, 60.0), apron_mat);
+  apron_mat->patch = createArchitecturalPbrPatch(0.35, 0.88, 0.25, 0.06, 0.0);
+  auto ind_apron = fs::make<fs::Mesh>(fs::boxGeometry(46.0, 0.08, 62.0), apron_mat);
   ind_apron->position.set(27.0, 0.02, 2.0);
   ind_apron->receiveShadow = true;
   out.scene->add(ind_apron);
 
+  // Residential courtyard paved apron under 5-story apartment block
+  auto res_apron = fs::make<fs::Mesh>(fs::boxGeometry(36.0, 0.07, 20.0), apron_mat);
+  res_apron->position.set(-18.0, 0.015, -14.5);
+  res_apron->receiveShadow = true;
+  out.scene->add(res_apron);
+
   fs::MaterialParams rdp{};
-  rdp.color = fs::Color(0x52565cu);
+  rdp.color = fs::Color(0x50545au);
   rdp.map = proceduralBridgeRoadwayDeckTexture();
   rdp.shininess = 14.0;
-  auto road = fs::make<fs::Mesh>(fs::boxGeometry(160.0, 0.09, 7.6), fs::phong(rdp));
+  auto road_mat = fs::phong(rdp);
+  road_mat->patch = createArchitecturalPbrPatch(0.32, 0.85, 0.20, 0.08, 0.0);
+  auto road = fs::make<fs::Mesh>(fs::boxGeometry(180.0, 0.09, 7.6), road_mat);
   road->position.set(0.0, 0.04, 0.0);
   road->receiveShadow = true;
   out.scene->add(road);
 
   for (int si = 0; si < 2; ++si) {
-    auto sw = fs::make<fs::Mesh>(fs::boxGeometry(160.0, 0.14, 1.8), apron_mat);
+    auto sw = fs::make<fs::Mesh>(fs::boxGeometry(180.0, 0.14, 1.8), apron_mat);
     sw->position.set(0.0, 0.07, si == 0 ? -4.7 : 4.7);
     sw->receiveShadow = true;
     out.scene->add(sw);
   }
+  // Industrial Rail Spur (2 steel rails + timber sleepers along z = -22.7)
   fs::MaterialParams rail_p{};
-  rail_p.color = fs::Color(0x545a62u);
+  rail_p.color = fs::Color(0x525860u);
   rail_p.shininess = 42.0;
   auto rail_mat = fs::phong(rail_p);
+  fs::MaterialParams slp_p{};
+  slp_p.color = fs::Color(0x4c3c2eu);
+  slp_p.map = proceduralTimberGrainTexture();
+  auto slp_mat = fs::phong(slp_p);
   for (int ri = 0; ri < 2; ++ri) {
-    auto rl = fs::make<fs::Mesh>(fs::boxGeometry(62.0, 0.12, 0.14), rail_mat);
+    auto rl = fs::make<fs::Mesh>(fs::boxGeometry(66.0, 0.12, 0.12), rail_mat);
     rl->position.set(34.0, 0.10, -23.4 + ri * 1.435);
     out.scene->add(rl);
   }
+  for (int sl = 0; sl < 34; ++sl) {
+    auto tie = fs::make<fs::Mesh>(fs::boxGeometry(0.24, 0.09, 2.35), slp_mat);
+    tie->position.set(3.0 + sl * 1.85, 0.055, -22.68);
+    out.scene->add(tie);
+  }
 
-  // 1. STEEL INDUSTRIAL HALL #1 PORTAL FRAME + YELLOW OVERHEAD BRIDGE CRANE
-  out.hall_frame_group = fs::make<fs::Group>();
-  out.hall_frame_group->position.set(28.0, 0.0, -14.0);
+  // Shared PBR architectural materials (brick variants, concrete, steel, rebar, rooms!)
   fs::MaterialParams steel_p{};
   steel_p.color = fs::Color(0x3a4652u);
   steel_p.map = proceduralBrushedMetalTexture();
-  steel_p.shininess = 32.0;
+  steel_p.shininess = 34.0;
   auto steel_mat = fs::phong(steel_p);
+
   fs::MaterialParams crane_p{};
-  crane_p.color = fs::Color(0xe6a61eu);
+  crane_p.color = fs::Color(0xe8a81cu);
   crane_p.shininess = 28.0;
   auto crane_mat = fs::phong(crane_p);
+
+  fs::MaterialParams rebar_p{};
+  rebar_p.color = fs::Color(0x5a4134u);  // Rusty deformed reinforcing steel bars!
+  rebar_p.shininess = 26.0;
+  auto rebar_mat = fs::phong(rebar_p);
+
+  // 3 subtle fired-clay brick shades + Mikkelsen micro-relief so staggered masonry reads brick-by-brick!
+  const std::uint32_t brick_hex[3] = {0x9c4c34u, 0x8b412cu, 0x7c3a28u};
+  fs::MaterialPtr brick_mats[3];
+  for (int bi = 0; bi < 3; ++bi) {
+    fs::MaterialParams bp{};
+    bp.color = fs::Color(brick_hex[bi]);
+    bp.map = proceduralRedClayBrickTexture();
+    bp.shininess = 8.0;
+    auto bm = fs::phong(bp);
+    bm->patch = createArchitecturalPbrPatch(0.55, 0.90, 0.40, 0.05, 0.10);
+    brick_mats[bi] = std::move(bm);
+  }
+
+  // 1. STEEL INDUSTRIAL HALL #1 TRIANGULATED TRUSS PORTAL FRAME + YELLOW BRIDGE CRANE & OPERATOR CAB
+  out.hall_frame_group = fs::make<fs::Group>();
+  out.hall_frame_group->position.set(28.0, 0.0, -14.0);
   for (int fx = 0; fx <= 6; ++fx) {
     const double lx = -12.0 + fx * 4.0;
     auto col_s = fs::make<fs::Mesh>(fs::boxGeometry(0.38, 9.0, 0.42), steel_mat);
@@ -14495,11 +14579,18 @@ UrbanBlastWavePeScene buildUrbanBlastWave3DPEScene(const UrbanBlastWave3DSolver&
     col_n->position.set(lx, 4.5, -6.9);
     col_n->castShadow = true;
     out.hall_frame_group->add(col_n);
-    auto tr_s = fs::make<fs::Mesh>(fs::boxGeometry(0.30, 0.36, 7.2), steel_mat);
+    // Horizontal lower truss chord + pitched upper roof truss chords + central king post!
+    auto bot_ch = fs::make<fs::Mesh>(fs::boxGeometry(0.24, 0.26, 13.8), steel_mat);
+    bot_ch->position.set(lx, 8.75, 0.0);
+    out.hall_frame_group->add(bot_ch);
+    auto king = fs::make<fs::Mesh>(fs::boxGeometry(0.22, 1.65, 0.22), steel_mat);
+    king->position.set(lx, 9.55, 0.0);
+    out.hall_frame_group->add(king);
+    auto tr_s = fs::make<fs::Mesh>(fs::boxGeometry(0.28, 0.32, 7.2), steel_mat);
     tr_s->position.set(lx, 9.55, 3.45);
     tr_s->rotation.set(0.22, 0.0, 0.0);
     out.hall_frame_group->add(tr_s);
-    auto tr_n = fs::make<fs::Mesh>(fs::boxGeometry(0.30, 0.36, 7.2), steel_mat);
+    auto tr_n = fs::make<fs::Mesh>(fs::boxGeometry(0.28, 0.32, 7.2), steel_mat);
     tr_n->position.set(lx, 9.55, -3.45);
     tr_n->rotation.set(-0.22, 0.0, 0.0);
     out.hall_frame_group->add(tr_n);
@@ -14509,26 +14600,83 @@ UrbanBlastWavePeScene buildUrbanBlastWave3DPEScene(const UrbanBlastWave3DSolver&
     rw->position.set(0.0, 6.8, si == 0 ? 6.5 : -6.5);
     out.hall_frame_group->add(rw);
   }
-  auto crane_girder = fs::make<fs::Mesh>(fs::boxGeometry(1.1, 0.85, 13.0), crane_mat);
+  auto crane_girder = fs::make<fs::Mesh>(fs::boxGeometry(1.15, 0.88, 13.0), crane_mat);
   crane_girder->position.set(2.5, 7.35, 0.0);
   crane_girder->castShadow = true;
   out.hall_frame_group->add(crane_girder);
+  auto crane_cab = fs::make<fs::Mesh>(fs::boxGeometry(1.45, 1.55, 1.35), crane_mat);
+  crane_cab->position.set(2.5, 6.15, 4.8);
+  out.hall_frame_group->add(crane_cab);
   auto crane_hoist = fs::make<fs::Mesh>(fs::boxGeometry(1.4, 0.9, 1.6), steel_mat);
   crane_hoist->position.set(2.5, 6.65, -1.2);
   out.hall_frame_group->add(crane_hoist);
   out.scene->add(out.hall_frame_group);
 
-  fs::MaterialParams brick_base_p{};
-  brick_base_p.color = fs::Color(0x8e4c38u);
-  brick_base_p.map = proceduralRedClayBrickTexture();
-  brick_base_p.shininess = 8.0;
-  auto brick_mat = fs::phong(brick_base_p);
-  auto bshop_core = fs::make<fs::Mesh>(fs::boxGeometry(15.2, 6.2, 9.2), brick_mat);
-  bshop_core->position.set(18.0, 3.1, 23.0);
-  bshop_core->castShadow = true;
-  bshop_core->receiveShadow = true;
-  out.scene->add(bshop_core);
+  // 1B. HEAVY STEEL RAIL TANK CAR ON THE EASTERN RAIL SPUR (derails & rolls onto its side!)
+  out.tank_car_group = fs::make<fs::Group>();
+  const auto& tc = sim.tankCar();
+  out.tank_car_group->position.set(tc.x, tc.y, tc.z);
+  fs::MaterialParams tc_p{};
+  tc_p.color = fs::Color(0x2e353cu);  // Dark industrial oil/chemical tank car steel
+  tc_p.map = proceduralBrushedMetalTexture();
+  tc_p.shininess = 48.0;
+  auto tc_mat = fs::phong(tc_p);
+  fs::MaterialParams tc_band_p{};
+  tc_band_p.color = fs::Color(0xd8dcdcu);  // Crisp white industrial hazard stripe
+  tc_band_p.shininess = 30.0;
+  auto tc_band_mat = fs::phong(tc_band_p);
+  auto tc_cyl = fs::make<fs::Mesh>(fs::cylinderGeometry(1.42, 1.42, 9.4, 16), tc_mat);
+  tc_cyl->rotation.set(0.0, 0.0, 0.5 * 3.14159265358979323846);
+  tc_cyl->position.set(0.0, 0.55, 0.0);
+  tc_cyl->castShadow = true;
+  out.tank_car_group->add(tc_cyl);
+  auto tc_band = fs::make<fs::Mesh>(fs::cylinderGeometry(1.44, 1.44, 1.4, 16), tc_band_mat);
+  tc_band->rotation.set(0.0, 0.0, 0.5 * 3.14159265358979323846);
+  tc_band->position.set(0.0, 0.55, 0.0);
+  out.tank_car_group->add(tc_band);
+  auto tc_dome = fs::make<fs::Mesh>(fs::cylinderGeometry(0.55, 0.58, 0.55, 10), tc_mat);
+  tc_dome->position.set(0.0, 2.05, 0.0);
+  out.tank_car_group->add(tc_dome);
+  auto tc_frame = fs::make<fs::Mesh>(fs::boxGeometry(10.4, 0.36, 2.45), steel_mat);
+  tc_frame->position.set(0.0, -0.92, 0.0);
+  tc_frame->castShadow = true;
+  out.tank_car_group->add(tc_frame);
+  for (int bg = -1; bg <= 1; bg += 2) {
+    auto bogie = fs::make<fs::Mesh>(fs::boxGeometry(2.1, 0.65, 2.25), steel_mat);
+    bogie->position.set(bg * 3.4, -1.35, 0.0);
+    out.tank_car_group->add(bogie);
+  }
+  out.scene->add(out.tank_car_group);
 
+  // 2. DARK SOOT-LINED INNER FLUE OF 26 m HOLLOW SMOKESTACK (lower 3 surviving tiers, visible when upper tiers shatter!)
+  fs::MaterialParams flue_p{};
+  flue_p.color = fs::Color(0x161414u);
+  flue_p.shininess = 4.0;
+  auto flue_mat = fs::phong(flue_p);
+  auto flue_core = fs::make<fs::Mesh>(fs::cylinderGeometry(1.06, 1.24, 6.4, 12), flue_mat);
+  flue_core->position.set(22.0, 3.2, 12.5);
+  out.scene->add(flue_core);
+
+  // 3. INTERIOR MACHINERY & STEEL ROOF TRUSSES INSIDE BRICK WORKSHOP #2 (NO solid brick box — walls are 108 6-DOF bricks!)
+  auto ws_floor = fs::make<fs::Mesh>(fs::boxGeometry(15.8, 0.16, 9.8), apron_mat);
+  ws_floor->position.set(18.0, 0.08, 23.0);
+  ws_floor->receiveShadow = true;
+  out.scene->add(ws_floor);
+  fs::MaterialParams mach_p{};
+  mach_p.color = fs::Color(0x3a5860u);  // Industrial machinery teal-grey steel
+  mach_p.shininess = 28.0;
+  auto mach_mat = fs::phong(mach_p);
+  for (int mi = 0; mi < 3; ++mi) {
+    auto lathe = fs::make<fs::Mesh>(fs::boxGeometry(3.2, 1.8, 1.6), mach_mat);
+    lathe->position.set(13.5 + mi * 4.4, 0.98, 23.2);
+    lathe->castShadow = true;
+    out.scene->add(lathe);
+    auto tr = fs::make<fs::Mesh>(fs::boxGeometry(0.22, 0.28, 9.6), steel_mat);
+    tr->position.set(13.0 + mi * 4.8, 6.15, 23.0);
+    out.scene->add(tr);
+  }
+
+  // 4. INNER TIMBER STUD FRAME OF 2-STORY SUBURBAN HOUSE (revealed when planks/tiles/rafters rip off!)
   fs::MaterialParams stud_p{};
   stud_p.color = fs::Color(0x9a754eu);
   stud_p.map = proceduralTimberGrainTexture();
@@ -14546,21 +14694,84 @@ UrbanBlastWavePeScene buildUrbanBlastWave3DPEScene(const UrbanBlastWave3DSolver&
   house_floor->position.set(-3.0, 3.15, 16.5);
   out.scene->add(house_floor);
 
-  // 2. 58 DETACHABLE 6-DOF CLADDING / ROOF / TIMBER / PARAPET PANELS
+  // 5. PERSISTENT INNER RC SKELETON, WALLPAPERED INTERIOR ROOMS & EXPOSED REBAR OF 5-STORY APARTMENT BLOCK!
+  //    NO monolithic cubes! When exterior panels/balconies/slabs blow off, you look straight into real rooms!
+  fs::MaterialParams rc_col_p{};
+  rc_col_p.color = fs::Color(0xa8a49cu);
+  rc_col_p.map = proceduralConcreteMasonryTexture();
+  rc_col_p.shininess = 10.0;
+  auto rc_col_mat = fs::phong(rc_col_p);
+  rc_col_mat->patch = createArchitecturalPbrPatch(0.45, 0.88, 0.35, 0.06, 0.15);
+
+  fs::MaterialParams room_p{};
+  room_p.color = fs::Color(0xd2cabcu);
+  room_p.map = proceduralGdrInteriorRoomTexture();
+  room_p.shininess = 6.0;
+  auto room_mat = fs::phong(room_p);
+
+  // Back North wall & West end-wall (keep enclosed background depth behind rooms!)
+  auto apt_north = fs::make<fs::Mesh>(fs::boxGeometry(28.0, 15.8, 0.30), rc_col_mat);
+  apt_north->position.set(-18.0, 7.9, -20.85);
+  apt_north->castShadow = true;
+  apt_north->receiveShadow = true;
+  out.scene->add(apt_north);
+  auto apt_west = fs::make<fs::Mesh>(fs::boxGeometry(0.32, 15.8, 11.9), rc_col_mat);
+  apt_west->position.set(-31.85, 7.9, -15.0);
+  apt_west->castShadow = true;
+  out.scene->add(apt_west);
+  auto apt_base = fs::make<fs::Mesh>(fs::boxGeometry(28.4, 0.45, 12.2), rc_col_mat);
+  apt_base->position.set(-18.0, 0.22, -15.0);
+  out.scene->add(apt_base);
+
+  // 5 RC structural column lines + interior wallpapered cross-partition walls between sections + exposed steel rebar!
+  for (int ci = 0; ci <= 4; ++ci) {
+    const double cx = -31.8 + ci * 6.95;
+    for (int zi = 0; zi < 2; ++zi) {
+      auto col = fs::make<fs::Mesh>(fs::boxGeometry(0.48, 15.9, 0.48), rc_col_mat);
+      col->position.set(cx, 7.95, zi == 0 ? -9.25 : -20.5);
+      col->castShadow = true;
+      out.scene->add(col);
+    }
+    if (ci >= 1 && ci <= 3) {
+      // Interior transverse partition wall dividing apartments (textured with real GDR room interior!)
+      auto pwall = fs::make<fs::Mesh>(fs::boxGeometry(0.24, 15.6, 11.2), room_mat);
+      pwall->position.set(cx, 7.8, -15.0);
+      pwall->receiveShadow = true;
+      out.scene->add(pwall);
+    }
+  }
+  // Longitudinal interior corridor wall (creates realistic room depth behind South windows!)
+  auto corr_wall = fs::make<fs::Mesh>(fs::boxGeometry(27.4, 15.6, 0.22), room_mat);
+  corr_wall->position.set(-18.0, 7.8, -15.6);
+  corr_wall->receiveShadow = true;
+  out.scene->add(corr_wall);
+
+  // Exposed bent steel rebar stubs along the East column line & floor joints (revealed when East panels rip off!)
+  for (int fl = 0; fl < 5; ++fl) {
+    const double ry = fl * 3.16 + 3.04;
+    for (int rb = 0; rb < 4; ++rb) {
+      auto rod = fs::make<fs::Mesh>(fs::cylinderGeometry(0.03, 0.03, 1.35, 5), rebar_mat);
+      rod->position.set(-4.15, ry + 0.05 * (rb % 2), -10.5 - rb * 2.8);
+      rod->rotation.set(0.18 * (rb - 1.5), 0.0, 1.38 + 0.14 * rb);
+      out.scene->add(rod);
+    }
+  }
+
+  // 6. 92 DETACHABLE 6-DOF SHEETS, TILES, PLANKS, RAFTERS & PARAPETS
   fs::MaterialParams sheet_wall_p{};
-  sheet_wall_p.color = fs::Color(0x738496u);
+  sheet_wall_p.color = fs::Color(0x6e8092u);
   sheet_wall_p.map = proceduralBrushedMetalTexture();
-  sheet_wall_p.shininess = 28.0;
+  sheet_wall_p.shininess = 30.0;
   auto sheet_wall_mat = fs::phong(sheet_wall_p);
 
   fs::MaterialParams sheet_roof_p{};
-  sheet_roof_p.color = fs::Color(0x5b6874u);
+  sheet_roof_p.color = fs::Color(0x566470u);
   sheet_roof_p.map = proceduralBrushedMetalTexture();
   sheet_roof_p.shininess = 24.0;
   auto sheet_roof_mat = fs::phong(sheet_roof_p);
 
   fs::MaterialParams timber_wall_p{};
-  timber_wall_p.color = fs::Color(0xd6c49eu);
+  timber_wall_p.color = fs::Color(0xd2bf98u);
   timber_wall_p.map = proceduralTimberGrainTexture();
   timber_wall_p.shininess = 8.0;
   auto timber_wall_mat = fs::phong(timber_wall_p);
@@ -14572,7 +14783,7 @@ UrbanBlastWavePeScene buildUrbanBlastWave3DPEScene(const UrbanBlastWave3DSolver&
   auto timber_roof_mat = fs::phong(timber_roof_p);
 
   fs::MaterialParams parapet_p{};
-  parapet_p.color = fs::Color(0x9ea29eu);
+  parapet_p.color = fs::Color(0xaba79eu);
   parapet_p.map = proceduralPrecastPanelTexture();
   parapet_p.shininess = 10.0;
   auto parapet_mat = fs::phong(parapet_p);
@@ -14583,6 +14794,7 @@ UrbanBlastWavePeScene buildUrbanBlastWave3DPEScene(const UrbanBlastWave3DSolver&
     else if (pan.group == 3) mat = timber_wall_mat;
     else if (pan.group == 4) mat = timber_roof_mat;
     else if (pan.group == 5) mat = parapet_mat;
+    else if (pan.group == 6) mat = stud_mat;
     auto m = fs::make<fs::Mesh>(fs::boxGeometry(pan.hx * 2.0, pan.hy * 2.0, pan.hz * 2.0), mat);
     m->position.set(pan.x, pan.y, pan.z);
     m->rotation.set(pan.rx, pan.ry, pan.rz);
@@ -14592,27 +14804,29 @@ UrbanBlastWavePeScene buildUrbanBlastWave3DPEScene(const UrbanBlastWave3DSolver&
     out.panel_meshes.push_back(std::move(m));
   }
 
-  // 3. 40 HEAVY MASONRY & REINFORCED CONCRETE UNITS (8 Chimney Rings, 8 Brick Blocks, 20 Apartment Bays + Balconies)
+  // 7. ALL ~284 INDIVIDUAL 6-DOF BRICK BLOCKS, HOLLOW CHIMNEY ARCS, PRECAST PANELS, BALCONIES & SLABS!
   fs::MaterialParams chim_red_p{};
-  chim_red_p.color = fs::Color(0xb63d2au);
+  chim_red_p.color = fs::Color(0xb63b28u);
   chim_red_p.map = proceduralRedClayBrickTexture();
   chim_red_p.shininess = 8.0;
   auto chim_red_mat = fs::phong(chim_red_p);
+  chim_red_mat->patch = createArchitecturalPbrPatch(0.50, 0.88, 0.35, 0.05, 0.08);
 
   fs::MaterialParams chim_wht_p{};
-  chim_wht_p.color = fs::Color(0xd8d6d0u);
+  chim_wht_p.color = fs::Color(0xd8d5ceu);
   chim_wht_p.map = proceduralConcreteMasonryTexture();
   chim_wht_p.shininess = 8.0;
   auto chim_wht_mat = fs::phong(chim_wht_p);
 
   fs::MaterialParams apt_p{};
-  apt_p.color = fs::Color(0xc8c2b4u);
+  apt_p.color = fs::Color(0xcbc4b4u);
   apt_p.map = proceduralGdrPlattenbauTexture();
   apt_p.shininess = 10.0;
   auto apt_mat = fs::phong(apt_p);
+  apt_mat->patch = createArchitecturalPbrPatch(0.48, 0.86, 0.35, 0.06, 0.08);
 
   fs::MaterialParams balc_p{};
-  balc_p.color = fs::Color(0xa6a49eu);
+  balc_p.color = fs::Color(0xa6a39cu);
   balc_p.map = proceduralConcreteMasonryTexture();
   balc_p.shininess = 8.0;
   auto balc_mat = fs::phong(balc_p);
@@ -14620,38 +14834,46 @@ UrbanBlastWavePeScene buildUrbanBlastWave3DPEScene(const UrbanBlastWave3DSolver&
   for (const auto& blk : sim.masonry()) {
     auto grp = fs::make<fs::Group>();
     grp->position.set(blk.x, blk.y, blk.z);
+    grp->rotation.set(blk.rx, blk.ry, blk.rz);
     if (blk.kind == 0) {
-      const double r_top = std::max(0.7, blk.hx - 0.08);
-      auto ring_mat = (blk.section >= 5) ? ((blk.section % 2 == 1) ? chim_red_mat : chim_wht_mat) : brick_mat;
-      auto cyl = fs::make<fs::Mesh>(fs::cylinderGeometry(r_top, blk.hx, blk.hy * 2.0, 14), ring_mat);
-      cyl->castShadow = true;
-      cyl->receiveShadow = true;
-      grp->add(cyl);
-    } else if (blk.kind == 1) {
-      auto bm = fs::make<fs::Mesh>(fs::boxGeometry(blk.hx * 2.0, blk.hy * 2.0, blk.hz * 2.0), brick_mat);
+      // Individual hollow-core smokestack curved brick arc segment!
+      auto mat = (blk.variant == 1) ? chim_red_mat : ((blk.variant == 2) ? chim_wht_mat : brick_mats[blk.section % 3]);
+      auto seg = fs::make<fs::Mesh>(fs::boxGeometry(blk.hx * 2.0, blk.hy * 2.0, blk.hz * 2.0), mat);
+      seg->castShadow = true;
+      seg->receiveShadow = true;
+      grp->add(seg);
+    } else if (blk.kind == 1 || blk.kind == 5 || blk.kind == 6) {
+      // Staggered red-brick masonry wall block (Workshop #2 / Timber stove chimney / Hall plinth)
+      auto bm = fs::make<fs::Mesh>(fs::boxGeometry(blk.hx * 2.0, blk.hy * 2.0, blk.hz * 2.0), brick_mats[blk.variant % 3]);
       bm->castShadow = true;
       bm->receiveShadow = true;
       grp->add(bm);
+    } else if (blk.kind == 2) {
+      // Individual precast exterior apartment wall panel / spandrel / window pier / East gable panel!
+      auto pm = fs::make<fs::Mesh>(fs::boxGeometry(blk.hx * 2.0, blk.hy * 2.0, blk.hz * 2.0), apt_mat);
+      pm->castShadow = true;
+      pm->receiveShadow = true;
+      grp->add(pm);
+    } else if (blk.kind == 3) {
+      // Individual reinforced concrete floor/ceiling slab + exposed steel rebar edge stubs!
+      auto sm = fs::make<fs::Mesh>(fs::boxGeometry(blk.hx * 2.0, blk.hy * 2.0, blk.hz * 2.0), rc_col_mat);
+      sm->castShadow = true;
+      sm->receiveShadow = true;
+      grp->add(sm);
     } else {
-      auto cell_m = fs::make<fs::Mesh>(fs::boxGeometry(blk.hx * 2.0, blk.hy * 2.0, blk.hz * 2.0), apt_mat);
-      cell_m->castShadow = true;
-      cell_m->receiveShadow = true;
-      grp->add(cell_m);
-      if (blk.floor >= 1) {
-        auto balc = fs::make<fs::Mesh>(fs::boxGeometry(2.6, 0.22, 1.05), balc_mat);
-        balc->position.set(0.0, -blk.hy + 0.14, blk.hz + 0.50);
-        balc->castShadow = true;
-        grp->add(balc);
-        auto rail = fs::make<fs::Mesh>(fs::boxGeometry(2.6, 0.92, 0.10), sheet_wall_mat);
-        rail->position.set(0.0, -blk.hy + 0.62, blk.hz + 1.00);
-        grp->add(rail);
-      }
+      // Cantilevered concrete balcony slab + dark metal railing!
+      auto bm = fs::make<fs::Mesh>(fs::boxGeometry(blk.hx * 2.0, blk.hy * 2.0, blk.hz * 2.0), balc_mat);
+      bm->castShadow = true;
+      grp->add(bm);
+      auto rail = fs::make<fs::Mesh>(fs::boxGeometry(blk.hx * 2.0, 0.92, 0.08), steel_mat);
+      rail->position.set(0.0, 0.50, blk.hz - 0.05);
+      grp->add(rail);
     }
     out.scene->add(grp);
     out.masonry_groups.push_back(std::move(grp));
   }
 
-  // 4. 55 INDIVIDUAL ARCHITECTURAL GLASS WINDOWS
+  // 8. 55 INDIVIDUAL ARCHITECTURAL GLASS WINDOWS (vanish cleanly on shatter revealing real rooms inside!)
   fs::MaterialParams win_p{};
   win_p.color = fs::Color(0x88bcdcu);
   win_p.map = proceduralWindowSkyReflectionTexture(false, false);
@@ -14659,48 +14881,24 @@ UrbanBlastWavePeScene buildUrbanBlastWave3DPEScene(const UrbanBlastWave3DSolver&
   win_p.specular = fs::Color(0xd8f0ffu);
   auto win_mat = fs::phong(win_p);
 
-  fs::MaterialParams void_p{};
-  void_p.color = fs::Color(0x16191eu);
-  void_p.shininess = 4.0;
-  auto void_mat = fs::phong(void_p);
-
   for (const auto& w : sim.windows()) {
-    // Attach apartment windows & dark room cavities directly to their concrete bay group so nothing floats on collapse!
-    std::shared_ptr<fs::Object3D> host = out.scene;
-    double ox = 0.0, oy = 0.0, oz = 0.0;
-    if (w.building == 0) {
-      const auto& blks = sim.masonry();
-      for (std::size_t mi = 0; mi < blks.size() && mi < out.masonry_groups.size(); ++mi) {
-        if (blks[mi].kind == 2 && blks[mi].section == w.section && blks[mi].floor == w.floor) {
-          host = out.masonry_groups[mi];
-          ox = blks[mi].x; oy = blks[mi].y; oz = blks[mi].z;
-          break;
-        }
-      }
-    }
-    const double n_off = (w.normal_x > 0.5) ? 0.04 : 0.0;
-    const double z_off = (w.normal_x == 0.0) ? ((w.building == 2) ? -0.04 : 0.04) : 0.0;
-    if (w.building != 1) {
-      auto back = fs::make<fs::Mesh>(fs::planeGeometry(w.w * 0.98, w.h * 0.98), void_mat);
-      back->position.set((w.x - ox) + n_off, w.y - oy, (w.z - oz) + z_off);
-      back->rotation.set(0.0, w.yaw_rad + (w.building == 2 ? 3.14159 : 0.0), 0.0);
-      host->add(back);
-    }
-
     auto pane = fs::make<fs::Mesh>(fs::planeGeometry(w.w, w.h), win_mat);
-    pane->position.set((w.x - ox) + n_off * 2.2, w.y - oy, (w.z - oz) + z_off * 2.2);
+    const double n_off = (w.normal_x > 0.5) ? 0.14 : 0.0;
+    const double z_off = (w.normal_x == 0.0) ? ((w.building == 2) ? -0.14 : 0.14) : 0.0;
+    pane->position.set(w.x + n_off, w.y, w.z + z_off);
     pane->rotation.set(0.0, w.yaw_rad + (w.building == 2 ? 3.14159 : 0.0), 0.0);
-    host->add(pane);
+    out.scene->add(pane);
     out.window_meshes.push_back(std::move(pane));
   }
 
-  // 5. 2 TALL STEEL CHEMICAL SILOS
+  // 9. 2 TALL STEEL CHEMICAL SILOS (PBR brushed metal + welded seam rings)
   fs::MaterialParams silo_p{};
-  silo_p.color = fs::Color(0xb8c0c8u);
+  silo_p.color = fs::Color(0xb6bec6u);
   silo_p.map = proceduralBrushedMetalTexture();
   silo_p.shininess = 55.0;
   silo_p.specular = fs::Color(0xdce6f0u);
   auto silo_mat = fs::phong(silo_p);
+  silo_mat->patch = createArchitecturalPbrPatch(0.28, 0.45, 0.18, 0.24, 0.0);
   for (const auto& s : sim.silos()) {
     auto sg = fs::make<fs::Group>();
     sg->position.set(s.x, 0.0, s.z);
@@ -14717,7 +14915,7 @@ UrbanBlastWavePeScene buildUrbanBlastWave3DPEScene(const UrbanBlastWave3DSolver&
     out.silo_groups.push_back(std::move(sg));
   }
 
-  // 6. OPEN 4-LEG STEEL LATTICE HV TRANSMISSION PYLON & 8 STREETLAMPS
+  // 10. OPEN 4-LEG STEEL LATTICE HV TRANSMISSION PYLON & 8 STREETLAMPS
   fs::MaterialParams ins_p{};
   ins_p.color = fs::Color(0xdce6f0u);
   ins_p.shininess = 60.0;
@@ -14726,7 +14924,6 @@ UrbanBlastWavePeScene buildUrbanBlastWave3DPEScene(const UrbanBlastWave3DSolver&
     auto pg = fs::make<fs::Group>();
     pg->position.set(pl.x, 0.0, pl.z);
     if (pl.kind == 0) {
-      // Genuine open 4-leg tapered steel lattice HV transmission tower + cross-arms + ceramic insulators!
       const double h = pl.height_m;
       const double leg_dx[4] = {-1.0, 1.0, -1.0, 1.0};
       const double leg_dz[4] = {-1.0, -1.0, 1.0, 1.0};
@@ -14775,12 +14972,12 @@ UrbanBlastWavePeScene buildUrbanBlastWave3DPEScene(const UrbanBlastWave3DSolver&
     out.pole_groups.push_back(std::move(pg));
   }
 
-  // 7. 16 GENUINE DRIVESIM HIGH+ CC0 GLB TREES
+  // 11. 16 GENUINE DRIVESIM HIGH+ CC0 GLB TREES
   out.trees_group = fs::make<fs::Group>();
   out.scene->add(out.trees_group);
   populateDriveSimBlastTreeList(*out.trees_group, out.tree_units, out.built_glb_mask, sim.trees());
 
-  // 8. ADVANCING EAST -> WEST MACH WAVEFRONT WALL + DISTANT EAST HORIZON DETONATION GLOW
+  // 12. ADVANCING EAST -> WEST MACH WAVEFRONT WALL + SOFT ATMOSPHERIC EAST HORIZON FLASH & SMOKE VEIL!
   out.east_mach_wall_mesh = fs::make<fs::Mesh>(
       fs::planeGeometry(94.0, 42.0, 26, 12),
       createEastMachWallMaterial(out.mach_wall_time, out.mach_wall_intensity, "urban_east_mach_wall"));
@@ -14790,18 +14987,38 @@ UrbanBlastWavePeScene buildUrbanBlastWave3DPEScene(const UrbanBlastWave3DSolver&
   out.scene->add(out.east_mach_wall_mesh);
 
   out.east_horizon_glow_mesh = fs::make<fs::Mesh>(
-      fs::sphereGeometry(20.0, 28, 18),
-      createVolumetricBlastFireballMaterial(out.horizon_glow_time, out.horizon_glow_heat, "urban_east_horizon_fireball"));
-  out.east_horizon_glow_mesh->position.set(82.0, 15.0, -14.0);
+      fs::planeGeometry(160.0, 82.0, 8, 6),
+      createEastHorizonAtmosphereMaterial(out.horizon_glow_time, out.horizon_glow_heat, "urban_east_horizon_veil"));
+  out.east_horizon_glow_mesh->rotation.set(0.0, -0.45 * 3.14159265358979323846, 0.0);
+  out.east_horizon_glow_mesh->position.set(92.0, 34.0, -18.0);
   out.east_horizon_glow_mesh->visible = false;
   out.scene->add(out.east_horizon_glow_mesh);
 
-  // 9. DEBRIS POOLS: 40 Forked Branches, 220 Sunlit Leaf Sprigs, 64 Wood Splinters, 48 Dark Bark Slabs, 160 Glass Shards
+  // 13. DEBRIS POOLS: 140 Individual Flying Red Bricks + 100 Concrete Rubble Chunks + 40 Branches
+  //     + 200 Sunlit Leaves + 64 Wood Splinters + 48 Dark Bark Slabs + 140 Glittering Glass Shards!
   auto torn_leaf_tex = proceduralTornLeafClusterTexture();
   buildTornBranchPool(*out.scene, out.torn_branch_units, 40, torn_leaf_tex);
 
+  auto brick_geo = fs::boxGeometry(0.42, 0.22, 0.24);
+  for (int i = 0; i < 140; ++i) {
+    auto bm = fs::make<fs::Mesh>(brick_geo, brick_mats[i % 3]);
+    bm->visible = false;
+    bm->castShadow = true;
+    out.scene->add(bm);
+    out.brick_debris_meshes.push_back(std::move(bm));
+  }
+
+  auto conc_geo = fs::boxGeometry(0.48, 0.34, 0.38);
+  for (int i = 0; i < 100; ++i) {
+    auto cm = fs::make<fs::Mesh>(conc_geo, (i % 2 == 0) ? rc_col_mat : balc_mat);
+    cm->visible = false;
+    cm->castShadow = true;
+    out.scene->add(cm);
+    out.concrete_debris_meshes.push_back(std::move(cm));
+  }
+
   auto leaf_quad = fs::planeGeometry(0.76, 0.76);
-  for (int i = 0; i < 220; ++i) {
+  for (int i = 0; i < 200; ++i) {
     fs::MaterialParams lmp{};
     lmp.color = fs::Color((i % 3 == 0) ? 0xe4f0c8u : ((i % 3 == 1) ? 0xf2f8d8u : 0xcce0a4u));
     lmp.emissive = fs::Color(0x2c4018u);
@@ -14851,7 +15068,7 @@ UrbanBlastWavePeScene buildUrbanBlastWave3DPEScene(const UrbanBlastWave3DSolver&
   gls_p.side = fs::Side::Double;
   gls_p.shininess = 110.0;
   auto gls_mat = fs::phong(gls_p);
-  for (int i = 0; i < 160; ++i) {
+  for (int i = 0; i < 140; ++i) {
     auto gm = fs::make<fs::Mesh>(gls_geo, gls_mat);
     gm->visible = false;
     out.scene->add(gm);
@@ -14861,7 +15078,7 @@ UrbanBlastWavePeScene buildUrbanBlastWave3DPEScene(const UrbanBlastWave3DSolver&
   auto d_geo = fs::make<fs::BufferGeometry>();
   d_geo->setAttribute("position", fs::attr(std::vector<float>{0.0f, -50.0f, 0.0f}, 3));
   d_geo->setAttribute("color", fs::attr(std::vector<float>{0.65f, 0.58f, 0.48f}, 3));
-  out.dust_cloud = fs::make<fs::Points>(d_geo, createVolumetricPlumeMaterial(54.0, false, "urban_blast_dust"));
+  out.dust_cloud = fs::make<fs::Points>(d_geo, createVolumetricPlumeMaterial(64.0, false, "urban_blast_dust"));
   out.dust_cloud->visible = false;
   out.scene->add(out.dust_cloud);
 
@@ -14898,21 +15115,23 @@ void syncUrbanBlastWave3DPEScene(UrbanBlastWavePeScene& pe_scene, const UrbanBla
     }
   }
   if (pe_scene.east_horizon_glow_mesh) {
-    const bool glow_vis = (sum.blast_phase >= 1 && sum.blast_age_s < 5.5);
+    const bool glow_vis = (sum.blast_phase >= 1 && sum.blast_age_s < 7.5);
     pe_scene.east_horizon_glow_mesh->visible = glow_vis;
     if (glow_vis) {
-      const double sc = 0.85 + 0.50 * std::min(1.5, sum.blast_age_s * 0.42);
-      pe_scene.east_horizon_glow_mesh->position.set(82.0, 13.0 + 3.8 * std::min(2.5, sum.blast_age_s), -14.0);
-      pe_scene.east_horizon_glow_mesh->scale.set(sc, sc * 1.08, sc * 1.15);
       if (pe_scene.horizon_glow_time) pe_scene.horizon_glow_time->value = sum.sim_time_s;
       if (pe_scene.horizon_glow_heat) {
-        pe_scene.horizon_glow_heat->value = std::clamp(1.25 - sum.blast_age_s * 0.24, 0.14, 1.25);
+        pe_scene.horizon_glow_heat->value = std::clamp(1.25 - sum.blast_age_s * 0.22, 0.16, 1.25);
       }
     }
   }
 
   if (pe_scene.hall_frame_group) {
     pe_scene.hall_frame_group->rotation.set(0.0, 0.0, sum.hall_frame_sway_rad);
+  }
+  if (pe_scene.tank_car_group) {
+    const auto& tc = sim.tankCar();
+    pe_scene.tank_car_group->position.set(tc.x, tc.y, tc.z);
+    pe_scene.tank_car_group->rotation.set(tc.roll_rad, tc.yaw_rad, 0.0);
   }
 
   const auto& pans = sim.panels();
@@ -14921,6 +15140,13 @@ void syncUrbanBlastWave3DPEScene(UrbanBlastWavePeScene& pe_scene, const UrbanBla
     if (!m) continue;
     m->position.set(pans[i].x, pans[i].y, pans[i].z);
     m->rotation.set(pans[i].rx, pans[i].ry, pans[i].rz);
+    // Corrugated steel panels visually crumple/buckle once ripped loose!
+    if (pans[i].detached && (pans[i].group == 0 || pans[i].group == 1)) {
+      const double cr = pans[i].crumple;
+      m->scale.set(1.0 - 0.18 * cr, 1.0 - 0.12 * cr, 1.0 + 0.35 * cr);
+    } else {
+      m->scale.set(1.0, 1.0, 1.0);
+    }
   }
 
   const auto& blks = sim.masonry();
@@ -15012,7 +15238,7 @@ void syncUrbanBlastWave3DPEScene(UrbanBlastWavePeScene& pe_scene, const UrbanBla
   }
 
   const auto& pts = sim.particles();
-  std::size_t li = 0, si = 0, bi = 0, gi = 0;
+  std::size_t li = 0, si = 0, bi = 0, gi = 0, brki = 0, coni = 0;
   std::vector<float> dp, dc, sp, sc;
   for (const auto& p : pts) {
     if (p.kind == 0 && li < pe_scene.leaf_meshes.size()) {
@@ -15040,14 +15266,39 @@ void syncUrbanBlastWave3DPEScene(UrbanBlastWavePeScene& pe_scene, const UrbanBla
       m->position.set(p.x, p.y, p.z);
       m->rotation.set(p.rx, p.ry, p.rz);
       m->scale.set(p.scale * 1.4, p.scale * 1.4, p.scale);
+    } else if (p.kind == 6 && brki < pe_scene.brick_debris_meshes.size()) {
+      auto& m = pe_scene.brick_debris_meshes[brki++];
+      m->visible = true;
+      m->position.set(p.x, p.y, p.z);
+      m->rotation.set(p.rx, p.ry, p.rz);
+      m->scale.set(p.scale * 1.1, p.scale * 0.9, p.scale);
+    } else if (p.kind == 7 && coni < pe_scene.concrete_debris_meshes.size()) {
+      auto& m = pe_scene.concrete_debris_meshes[coni++];
+      m->visible = true;
+      m->position.set(p.x, p.y, p.z);
+      m->rotation.set(p.rx, p.ry, p.rz);
+      m->scale.set(p.scale * 1.25, p.scale * 0.95, p.scale * 1.15);
     } else if (p.kind == 2) {
-      const float fade = static_cast<float>(std::clamp(1.0 - p.age_s / std::max(0.2, p.max_age_s), 0.14, 0.90));
+      const float fade = static_cast<float>(std::clamp(1.0 - p.age_s / std::max(0.2, p.max_age_s), 0.14, 0.88));
       dp.push_back(static_cast<float>(p.x));
       dp.push_back(static_cast<float>(p.y));
       dp.push_back(static_cast<float>(p.z));
-      dc.push_back(0.66f * fade);
-      dc.push_back(0.58f * fade);
-      dc.push_back(0.47f * fade);
+      if (p.dust_mat == 1) {
+        // Warm terracotta red-brick pulverization dust!
+        dc.push_back(0.68f * fade);
+        dc.push_back(0.38f * fade);
+        dc.push_back(0.27f * fade);
+      } else if (p.dust_mat == 2) {
+        // Pale grey-beige reinforced concrete pulverization dust!
+        dc.push_back(0.68f * fade);
+        dc.push_back(0.66f * fade);
+        dc.push_back(0.61f * fade);
+      } else {
+        // Warm earthy tan Mach ground-skirt dust!
+        dc.push_back(0.62f * fade);
+        dc.push_back(0.54f * fade);
+        dc.push_back(0.42f * fade);
+      }
     } else if (p.kind == 5) {
       const float fade = static_cast<float>(std::clamp(1.0 - p.age_s / std::max(0.2, p.max_age_s), 0.10, 1.0));
       sp.push_back(static_cast<float>(p.x));
@@ -15062,6 +15313,8 @@ void syncUrbanBlastWave3DPEScene(UrbanBlastWavePeScene& pe_scene, const UrbanBla
   for (; si < pe_scene.splinter_meshes.size(); ++si) pe_scene.splinter_meshes[si]->visible = false;
   for (; bi < pe_scene.bark_shard_meshes.size(); ++bi) pe_scene.bark_shard_meshes[bi]->visible = false;
   for (; gi < pe_scene.glass_shard_meshes.size(); ++gi) pe_scene.glass_shard_meshes[gi]->visible = false;
+  for (; brki < pe_scene.brick_debris_meshes.size(); ++brki) pe_scene.brick_debris_meshes[brki]->visible = false;
+  for (; coni < pe_scene.concrete_debris_meshes.size(); ++coni) pe_scene.concrete_debris_meshes[coni]->visible = false;
 
   if (pe_scene.dust_cloud && pe_scene.dust_cloud->geometry) {
     if (!dp.empty()) {

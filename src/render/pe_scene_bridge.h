@@ -1127,10 +1127,11 @@ struct TreeBlastWavePeScene {
 [[nodiscard]] TreeBlastWavePeScene buildTreeBlastWave3DPEScene(const TreeBlastWave3DSolver& sim);
 void syncTreeBlastWave3DPEScene(TreeBlastWavePeScene& pe_scene, const TreeBlastWave3DSolver& sim);
 
-/// Scene 94 (Tab #50): Complex Industrial & Residential Quarter vs Large East-to-West Blast Wave!
+/// Scene 94 (Tab #50): Complex Industrial & Residential Quarter vs Large East-to-West Blast Wave 2.0!
 struct UrbanBlastWavePeScene {
   std::shared_ptr<fs::Scene> scene;
   std::shared_ptr<fs::Group> hall_frame_group;
+  std::shared_ptr<fs::Group> tank_car_group;
   std::shared_ptr<fs::Group> trees_group;
   std::shared_ptr<fs::Mesh> east_mach_wall_mesh;
   fs::UniformPtr mach_wall_time;
@@ -1149,6 +1150,8 @@ struct UrbanBlastWavePeScene {
   std::vector<std::shared_ptr<fs::Mesh>> splinter_meshes;
   std::vector<std::shared_ptr<fs::Mesh>> bark_shard_meshes;
   std::vector<std::shared_ptr<fs::Mesh>> glass_shard_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> brick_debris_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> concrete_debris_meshes;
   std::shared_ptr<fs::Points> dust_cloud;
   std::shared_ptr<fs::Points> spark_cloud;
   int built_glb_mask = 0;

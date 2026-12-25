@@ -137,6 +137,12 @@ struct DriveSimBlastTreePatchHandles {
     fs::UniformPtr& out_intensity,
     const char* name = "east_mach_wavefront_wall");
 
+/// Soft Atmospheric Distant East Detonation Horizon Flash & Rising Dust Haze Veil (NO hard sphere edge!).
+[[nodiscard]] fs::MaterialPtr createEastHorizonAtmosphereMaterial(
+    fs::UniformPtr& out_time,
+    fs::UniformPtr& out_heat,
+    const char* name = "east_horizon_atmosphere_veil");
+
 /// PBR 4.0 Multi-Channel Surface Damage, Scorch/Burn & Wet/Ice Fresnel Decal ShaderPatch.
 [[nodiscard]] fs::ShaderPatchPtr createPbr4DamageDecalPatch(
     double crack_damage = 0.0,

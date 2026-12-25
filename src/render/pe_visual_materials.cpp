@@ -2444,6 +2444,70 @@ void main() {
   return fs::shaderMaterial(kWallVs, kWallFs, std::move(uniforms), mp);
 }
 
+fs::MaterialPtr createEastHorizonAtmosphereMaterial(
+    fs::UniformPtr& out_time,
+    fs::UniformPtr& out_heat,
+    const char* name) {
+  static constexpr const char* kHorVs = R"GLSL(
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
+}
+)GLSL";
+
+  static constexpr const char* kHorFs = R"GLSL(
+uniform float uTime;
+uniform float uHeat;
+varying vec2 vUv;
+
+float ehHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+float ehNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(ehHash(i), ehHash(i + vec2(1.0, 0.0)), f.x),
+             mix(ehHash(i + vec2(0.0, 1.0)), ehHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+void main() {
+  // Soft atmospheric Gaussian horizon glow + rising distant turbulent dust/smoke column (zero sharp circle!)
+  vec2 d = vec2((vUv.x - 0.5) * 2.2, (vUv.y - 0.16) * 2.1);
+  float n1 = ehNoise(vec2(vUv.x * 9.0, vUv.y * 6.0 - uTime * 0.55));
+  float n2 = ehNoise(vec2(vUv.x * 20.0 + uTime * 0.3, vUv.y * 14.0 - uTime * 1.1));
+  float turb = n1 * 0.65 + n2 * 0.35;
+
+  float radial = exp(-dot(d, d) * 2.4);
+  float stem = exp(-pow((vUv.x - 0.5) * 6.8, 2.0)) * smoothstep(0.0, 0.14, vUv.y) * smoothstep(0.82, 0.18, vUv.y);
+  float cap = exp(-(pow((vUv.x - 0.5) * 3.4, 2.0) + pow((vUv.y - 0.54) * 4.4, 2.0)));
+  float plume = clamp((stem * 0.72 + cap * 0.92) * (0.62 + 0.55 * turb), 0.0, 1.0);
+  float edgeMask = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x)
+                 * smoothstep(0.0, 0.06, vUv.y) * smoothstep(1.0, 0.78, vUv.y);
+
+  vec3 smokeCol = mix(vec3(0.28, 0.25, 0.22), vec3(0.62, 0.52, 0.42), turb);
+  vec3 glowCol  = mix(vec3(0.95, 0.52, 0.16), vec3(1.18, 0.96, 0.64), clamp(radial * uHeat, 0.0, 1.0));
+  vec3 col = mix(smokeCol, glowCol, clamp(radial * uHeat * 0.85, 0.0, 0.88));
+  float alpha = clamp((plume * 0.52 + radial * uHeat * 0.48) * edgeMask, 0.0, 0.78);
+  if (alpha < 0.01) discard;
+  gl_FragColor = vec4(col, alpha);
+}
+)GLSL";
+
+  out_time = fs::uniform(0.0);
+  out_heat = fs::uniform(0.95);
+  std::map<std::string, fs::UniformPtr> uniforms;
+  uniforms["uTime"] = out_time;
+  uniforms["uHeat"] = out_heat;
+  fs::MaterialParams mp{};
+  mp.transparent = true;
+  mp.depthWrite = false;
+  mp.fog = false;
+  mp.side = fs::Side::Double;
+  mp.name = name;
+  return fs::shaderMaterial(kHorVs, kHorFs, std::move(uniforms), mp);
+}
+
 fs::TexturePtr proceduralLabFloorTexture() {
   static fs::TexturePtr cached = []() {
     constexpr int kS = 128;

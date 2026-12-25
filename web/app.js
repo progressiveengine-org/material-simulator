@@ -1055,7 +1055,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=55";
+  const WASM_VER = "v=56";
   let driveSimTreeGlbsStarted = false;
   async function loadDriveSimTreeGlbsIntoPe3D() {
     if (driveSimTreeGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -8349,11 +8349,11 @@
     const items = [
       ["East -> West Mach Front", `X = ${Number(s.fx ?? 66).toFixed(1)} m | Mach ${Number(s.mach ?? 1).toFixed(2)} | East ${Number(s.pe ?? 0).toFixed(0)} -> West ${Number(s.pw ?? 0).toFixed(0)} kPa`],
       ["Blast Wind / Reverse Suction", `-${Number(s.uw ?? 0).toFixed(0)} m/s Westward | +${Number(s.ue ?? 0).toFixed(0)} m/s East suction`],
-      ["Industrial Halls & Smokestack", `Cladding ${s.pstr ?? 0}/${s.ptot ?? 58} stripped | Chimney ${s.chim ?? 0}/8 rings fallen`],
-      ["5F Apartments & Timber House", `Windows ${s.wbrk ?? 0}/${s.wtot ?? 55} blown (${s.gls ?? 0} glass) | 5F bays ${s.aptc ?? 0} collapsed | Timber ${s.timb ?? 0}`],
+      ["Brick Shop, Chimney & Rail Tank", `Chimney ${s.chim ?? 0}/${s.ctot ?? 72} bricks | Shop ${s.wshop ?? 0}/108 bricks | Sheets ${s.pstr ?? 0}/${s.ptot ?? 92} | Tank ${s.tank ? "DERAILED" : "ON TRACK"}`],
+      ["5F Apartments & Timber House", `Windows ${s.wbrk ?? 0}/${s.wtot ?? 55} | Wall panels ${s.aptp ?? 0} & slabs ${s.apts ?? 0} | Flying ${s.fbrk ?? 0} bricks / ${s.fcon ?? 0} concrete`],
       ["DriveSim Trees (Bark/Splinters)", `${s.tsnap ?? 0}/${s.ttot ?? 16} snapped | ${s.brn ?? 0} boughs | ${s.bark ?? 0} bark & ${s.spl ?? 0} splinters | ${s.lvs ?? 0} leaves (${glbCount}/3 GLB)`],
     ];
-    const kind = ((s.chim ?? 0) > 0 || (s.aptc ?? 0) > 0 || (s.pstr ?? 0) > 10) ? "danger" : ((s.ph === 1 || s.ph === 2 || s.ph === 3) ? "warn" : "safe");
+    const kind = ((s.chim ?? 0) > 6 || (s.apts ?? 0) > 0 || (s.wshop ?? 0) > 10) ? "danger" : ((s.ph === 1 || s.ph === 2 || s.ph === 3) ? "warn" : "safe");
     updateTelemetry(items, kind, s.st || "ARMED");
   }
 
