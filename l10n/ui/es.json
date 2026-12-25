@@ -472,5 +472,14 @@
   "ui.m49_hob": "Altura de Detonacion — HOB (m, 0 = Suelo, >0 = Tallo de Mach)",
   "ui.m49_soil": "Firmeza del Suelo (0.15 = Desarraigo, 1.0 = Rotura de Tronco)",
   "ui.m49_detonate": "Detonar Onda (o clic en el suelo 3D!)",
-  "ui.m49_reset": "Regenerar Bosque DriveSim"
+  "ui.m49_reset": "Regenerar Bosque DriveSim",
+  "ui.quick_urban_blast12": "Mega Onda del Este vs Industria y Barrio",
+  "showcase.urban_blast_12": "Naves Industriales, Chimenea y Edificio 5P bajo Onda de Choque del Este (+ Árboles DriveSim)",
+  "ui.m50_preset": "Escenario de Onda del Este (E -> O)",
+  "ui.m50_view": "Encuadre de Cámara (Este derecha -> Oeste izquierda)",
+  "ui.m50_yield": "Potencia Equivalente en TNT (toneladas)",
+  "ui.m50_standoff": "Distancia al Epicentro al Este (m)",
+  "ui.m50_strength": "Factor de Resistencia Estructural",
+  "ui.m50_detonate": "Lanzar Onda de Choque desde el Este (E -> O)",
+  "ui.m50_reset": "Reconstruir Distrito Intacto"
 }

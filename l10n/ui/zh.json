@@ -472,5 +472,14 @@
   "ui.m49_hob": "起爆高度 HOB (米，0=地面，>0=马赫反射)",
   "ui.m49_soil": "根系土壤紧实度 (0.15=连根拔起，1.0=树干折断)",
   "ui.m49_detonate": "引爆冲击波 (或直接点击3D地面!)",
-  "ui.m49_reset": "恢复 DriveSim 森林"
+  "ui.m49_reset": "恢复 DriveSim 森林",
+  "ui.quick_urban_blast12": "东方巨型冲击波摧毁工业与居民区",
+  "showcase.urban_blast_12": "工业厂房、烟囱、5层住宅楼与DriveSim树木抗东方大型冲击波",
+  "ui.m50_preset": "东方冲击波场景 (东 -> 西)",
+  "ui.m50_view": "镜头视角 (右东 -> 左西)",
+  "ui.m50_yield": "TNT当量 (公吨)",
+  "ui.m50_standoff": "东方爆心距离 (米)",
+  "ui.m50_strength": "建筑与树木结构强度系数",
+  "ui.m50_detonate": "从东方发射冲击波 (东 -> 西)",
+  "ui.m50_reset": "重建完整街区"
 }

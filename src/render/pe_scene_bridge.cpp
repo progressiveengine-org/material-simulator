@@ -13509,18 +13509,19 @@ std::shared_ptr<fs::BufferGeometry> buildEuropeanBlastTerrainGeometry() {
   return geo;
 }
 
-// Helper: populate or hot-swap all DriveSim High+ tree render units inside pe_scene.trees_group!
-void populateDriveSimBlastTreeUnits(TreeBlastWavePeScene& out, const TreeBlastWave3DSolver& sim) {
-  if (!out.trees_group) return;
-  for (auto& u : out.tree_units) {
-    if (u.root_group) out.trees_group->remove(u.root_group);
-    if (u.upper_group) out.trees_group->remove(u.upper_group);
-    if (u.splinter_stump) out.trees_group->remove(u.splinter_stump);
-    if (u.root_ball_mesh) out.trees_group->remove(u.root_ball_mesh);
+// Shared helper: populate or hot-swap DriveSim High+ CC0 GLB tree render units inside any trees_group (Scenes 93 & 94)!
+void populateDriveSimBlastTreeList(fs::Group& trees_group,
+                                   std::vector<TreeBlastRenderUnit>& tree_units,
+                                   int& built_glb_mask,
+                                   const std::vector<BlastTreeInstance3D>& trs) {
+  for (auto& u : tree_units) {
+    if (u.root_group) trees_group.remove(u.root_group);
+    if (u.upper_group) trees_group.remove(u.upper_group);
+    if (u.splinter_stump) trees_group.remove(u.splinter_stump);
+    if (u.root_ball_mesh) trees_group.remove(u.root_ball_mesh);
   }
-  out.tree_units.clear();
+  tree_units.clear();
 
-  // Shared fallback textures (only used briefly in WASM before fetch('game_assets/*.glb') finishes!)
   auto bark_tex = proceduralTimberGrainTexture();
   auto leaf_tex = proceduralTreeFoliageCardTexture();
 
@@ -13540,8 +13541,7 @@ void populateDriveSimBlastTreeUnits(TreeBlastWavePeScene& out, const TreeBlastWa
   auto root_geo = fs::cylinderGeometry(1.45, 1.15, 0.55, 10);
 
   const auto& cache = driveSimTreeCache();
-  const auto& trs = sim.trees();
-  out.built_glb_mask = driveSimTreeGlbLoadedMask();
+  built_glb_mask = driveSimTreeGlbLoadedMask();
 
   for (std::size_t ti = 0; ti < trs.size(); ++ti) {
     const auto& tr = trs[ti];
@@ -13625,20 +13625,96 @@ void populateDriveSimBlastTreeUnits(TreeBlastWavePeScene& out, const TreeBlastWa
     unit.root_group->scale.set(unit.scale_factor, unit.scale_factor, unit.scale_factor);
     unit.root_group->position.set(tr.x, 0.0, tr.z);
     unit.upper_group->scale.set(unit.scale_factor, unit.scale_factor, unit.scale_factor);
-    out.trees_group->add(unit.root_group);
-    out.trees_group->add(unit.upper_group);
+    trees_group.add(unit.root_group);
+    trees_group.add(unit.upper_group);
 
     unit.splinter_stump = fs::make<fs::Mesh>(stump_geo, splinter_mat);
     unit.splinter_stump->visible = false;
     unit.splinter_stump->castShadow = true;
-    out.trees_group->add(unit.splinter_stump);
+    trees_group.add(unit.splinter_stump);
 
     unit.root_ball_mesh = fs::make<fs::Mesh>(root_geo, rootball_mat);
     unit.root_ball_mesh->visible = false;
     unit.root_ball_mesh->castShadow = true;
-    out.trees_group->add(unit.root_ball_mesh);
+    trees_group.add(unit.root_ball_mesh);
 
-    out.tree_units.push_back(std::move(unit));
+    tree_units.push_back(std::move(unit));
+  }
+}
+
+void populateDriveSimBlastTreeUnits(TreeBlastWavePeScene& out, const TreeBlastWave3DSolver& sim) {
+  if (!out.trees_group) return;
+  populateDriveSimBlastTreeList(*out.trees_group, out.tree_units, out.built_glb_mask, sim.trees());
+}
+
+// Helper: build a pool of crooked 3-twig forked torn 3D branches (shared by Scenes 93 & 94!)
+void buildTornBranchPool(fs::Scene& scene,
+                         std::vector<TornBranchRenderUnit>& pool,
+                         int count,
+                         const fs::TexturePtr& torn_leaf_tex) {
+  fs::MaterialParams tbark_p{};
+  tbark_p.color = fs::Color(0x614c3au);
+  tbark_p.map = proceduralTimberGrainTexture();
+  tbark_p.shininess = 10.0;
+  auto tbark_mat = fs::phong(tbark_p);
+  fs::MaterialParams tsap_p{};
+  tsap_p.color = fs::Color(0xe4cea2u);
+  tsap_p.map = proceduralTimberGrainTexture();
+  tsap_p.shininess = 12.0;
+  auto tsap_mat = fs::phong(tsap_p);
+  auto main_bough_geo = fs::cylinderGeometry(0.024, 0.056, 0.78, 6);
+  auto upper_bough_geo = fs::cylinderGeometry(0.011, 0.026, 0.56, 5);
+  auto sub_twig_geo = fs::cylinderGeometry(0.008, 0.022, 0.56, 5);
+  auto butt_splint_geo = fs::cylinderGeometry(0.056, 0.024, 0.16, 6);
+  auto branch_leaf_geo = fs::planeGeometry(0.64, 0.64);
+  const double tw_spec[3][6] = {
+      { 0.19, 0.14,  0.08,  0.22,  0.3, -0.68},
+      {-0.18, 0.28, -0.10, -0.26,  2.1,  0.72},
+      { 0.04, 0.44, -0.17, -0.62, -1.2, -0.24},
+  };
+  const double lpos[4][3] = {{0.24, 0.36, 0.12}, {-0.26, 0.44, -0.12}, {0.10, 0.64, -0.14}, {-0.08, 0.26, 0.20}};
+  for (int bi = 0; bi < count; ++bi) {
+    TornBranchRenderUnit bru{};
+    bru.group = fs::make<fs::Group>();
+    bru.group->visible = false;
+    auto stem = fs::make<fs::Mesh>(main_bough_geo, tbark_mat);
+    stem->position.set(0.0, -0.08, 0.0);
+    stem->castShadow = true;
+    bru.group->add(stem);
+    auto upper = fs::make<fs::Mesh>(upper_bough_geo, tbark_mat);
+    upper->position.set(0.08, 0.50, 0.04);
+    upper->rotation.set(0.14, 0.0, -0.30);
+    upper->castShadow = true;
+    bru.group->add(upper);
+    auto butt = fs::make<fs::Mesh>(butt_splint_geo, tsap_mat);
+    butt->position.set(0.0, -0.52, 0.0);
+    bru.group->add(butt);
+    for (int tw = 0; tw < 3; ++tw) {
+      auto twig = fs::make<fs::Mesh>(sub_twig_geo, tbark_mat);
+      twig->position.set(tw_spec[tw][0], tw_spec[tw][1], tw_spec[tw][2]);
+      twig->rotation.set(tw_spec[tw][3], tw_spec[tw][4], tw_spec[tw][5]);
+      twig->castShadow = true;
+      bru.group->add(twig);
+    }
+    fs::MaterialParams bl_p{};
+    bl_p.color = fs::Color(0xeaf4d2u);
+    bl_p.emissive = fs::Color(0x2e4218u);
+    bl_p.emissiveIntensity = 0.34;
+    bl_p.map = torn_leaf_tex;
+    bl_p.alphaTest = 0.40;
+    bl_p.side = fs::Side::Double;
+    bl_p.shininess = 6.0;
+    bl_p.specular = fs::Color(0x10140cu);
+    auto bl_mat = fs::phong(bl_p);
+    for (int lc = 0; lc < 4; ++lc) {
+      auto card = fs::make<fs::Mesh>(branch_leaf_geo, bl_mat);
+      card->position.set(lpos[lc][0], lpos[lc][1], lpos[lc][2]);
+      card->rotation.set(0.45 * lc, 1.15 * lc, 0.35 * lc);
+      bru.group->add(card);
+      bru.foliage_cards.push_back(std::move(card));
+    }
+    scene.add(bru.group);
+    pool.push_back(std::move(bru));
   }
 }
 
@@ -13991,18 +14067,33 @@ TreeBlastWavePeScene buildTreeBlastWave3DPEScene(const TreeBlastWave3DSolver& si
     out.leaf_meshes.push_back(std::move(lm));
   }
 
-  auto spl_geo = fs::boxGeometry(0.18, 1.35, 0.14);
+  // 96 Varied Pale-Wood Fibrous Splinters + 64 Curved Dark Ripped Outer Bark Slabs!
+  auto spl_geo = fs::boxGeometry(0.11, 1.25, 0.07);
   fs::MaterialParams spl_mp{};
-  spl_mp.color = fs::Color(0xd2b484u);
+  spl_mp.color = fs::Color(0xe6cc9cu);
   spl_mp.map = proceduralTimberGrainTexture();
   spl_mp.shininess = 12.0;
   auto spl_mat = fs::phong(spl_mp);
-  for (int i = 0; i < 48; ++i) {
+  for (int i = 0; i < 96; ++i) {
     auto sm = fs::make<fs::Mesh>(spl_geo, spl_mat);
     sm->castShadow = true;
     sm->visible = false;
     out.scene->add(sm);
     out.splinter_meshes.push_back(std::move(sm));
+  }
+
+  auto bark_geo = fs::boxGeometry(0.24, 0.72, 0.055);
+  fs::MaterialParams bk_mp{};
+  bk_mp.color = fs::Color(0x463526u);  // Dark weathered oak/spruce outer bark slab
+  bk_mp.map = proceduralTimberGrainTexture();
+  bk_mp.shininess = 6.0;
+  auto bk_mat = fs::phong(bk_mp);
+  for (int i = 0; i < 64; ++i) {
+    auto bm = fs::make<fs::Mesh>(bark_geo, bk_mat);
+    bm->castShadow = true;
+    bm->visible = false;
+    out.scene->add(bm);
+    out.bark_shard_meshes.push_back(std::move(bm));
   }
 
   // 7. Depth-Soft Volumetric Blast Dust Skirt, Thermal Canopy Smoke & Fireball Ember Plumes!
@@ -14186,9 +14277,9 @@ void syncTreeBlastWave3DPEScene(TreeBlastWavePeScene& pe_scene, const TreeBlastW
     }
   }
 
-  // 6. Sync 360 3D Fluttering Sunlit Torn Leaf Sprigs, Pale-Wood Splinters & Warm Earthy Dust/Smoke/Ember Clouds!
+  // 6. Sync 360 Sunlit Torn Leaf Sprigs, 96 Pale Wood Splinters, 64 Dark Bark Slabs & Dust/Smoke/Ember Clouds!
   const auto& pts = sim.particles();
-  std::size_t leaf_i = 0, spl_i = 0;
+  std::size_t leaf_i = 0, spl_i = 0, bark_i = 0;
   std::vector<float> dp, dc, ep, ec;
   for (const auto& p : pts) {
     if (p.kind == 0) {
@@ -14218,7 +14309,15 @@ void syncTreeBlastWave3DPEScene(TreeBlastWavePeScene& pe_scene, const TreeBlastW
         sm->visible = true;
         sm->position.set(p.x, p.y, p.z);
         sm->rotation.set(p.rx, p.ry, p.rz);
-        sm->scale.set(p.scale, p.scale * 1.6, p.scale);
+        sm->scale.set(p.scale * 0.85, p.scale * 1.75, p.scale * 0.85);
+      }
+    } else if (p.kind == 4) {
+      if (bark_i < pe_scene.bark_shard_meshes.size()) {
+        auto& bm = pe_scene.bark_shard_meshes[bark_i++];
+        bm->visible = true;
+        bm->position.set(p.x, p.y, p.z);
+        bm->rotation.set(p.rx, p.ry, p.rz);
+        bm->scale.set(p.scale * 1.15, p.scale * 1.35, p.scale);
       }
     } else if (p.kind == 2) {
       const float fade = static_cast<float>(std::clamp(1.0 - p.age_s / std::max(0.2, p.max_age_s), 0.12, 0.92));
@@ -14241,6 +14340,7 @@ void syncTreeBlastWave3DPEScene(TreeBlastWavePeScene& pe_scene, const TreeBlastW
   }
   for (; leaf_i < pe_scene.leaf_meshes.size(); ++leaf_i) pe_scene.leaf_meshes[leaf_i]->visible = false;
   for (; spl_i < pe_scene.splinter_meshes.size(); ++spl_i) pe_scene.splinter_meshes[spl_i]->visible = false;
+  for (; bark_i < pe_scene.bark_shard_meshes.size(); ++bark_i) pe_scene.bark_shard_meshes[bark_i]->visible = false;
 
   if (pe_scene.dust_smoke_cloud && pe_scene.dust_smoke_cloud->geometry) {
     if (!dp.empty()) {
@@ -14260,6 +14360,697 @@ void syncTreeBlastWave3DPEScene(TreeBlastWavePeScene& pe_scene, const TreeBlastW
       pe_scene.ember_cloud->visible = true;
     } else {
       pe_scene.ember_cloud->visible = false;
+    }
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// =================================================================================================
+// SCENE 94 (Tab #50): COMPLEX INDUSTRIAL & RESIDENTIAL QUARTER vs EAST-TO-WEST MEGA BLAST WAVE
+//   Steel Portal Hall #1 + Overhead Crane + 26 m 8-Ring Brick Smokestack + 2 Steel Chemical Silos
+//   + Brick Workshop #2 + 5-Story Residential Block (45 Shattering Windows & 20 Concrete Bays)
+//   + 2-Story Timber House + HV Lattice Pylon + 16 DriveSim High+ GLB Trees (Bark/Splinters/Branches/Leaves)
+// =================================================================================================
+void setUrbanBlastCameraView(UrbanBlastWavePeScene& pe_scene, int view_idx) {
+  if (!pe_scene.camera) return;
+  if (view_idx == 1) {
+    pe_scene.camera->position.set(22.0, 17.5, 36.0);
+    pe_scene.camera->lookAt(25.0, 7.8, -1.0);
+  } else if (view_idx == 2) {
+    pe_scene.camera->position.set(-8.0, 15.0, 30.0);
+    pe_scene.camera->lookAt(-14.0, 7.2, -9.0);
+  } else {
+    pe_scene.camera->position.set(6.0, 27.0, 60.0);
+    pe_scene.camera->lookAt(4.0, 6.2, -2.0);
+  }
+  pe_scene.camera->updateMatrixWorld(true);
+}
+
+UrbanBlastWavePeScene buildUrbanBlastWave3DPEScene(const UrbanBlastWave3DSolver& sim) {
+#ifndef __EMSCRIPTEN__
+  ensureNativeDriveSimTreeGlbsLoaded();
+#endif
+  UrbanBlastWavePeScene out{};
+
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_urban_east_blast_wave_94";
+  out.scene->background = fs::Color(0xa6c4dfu);
+  out.scene->fog = fs::make<fs::Fog>(fs::Color(0xb8cde0u), 115.0, 360.0);
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.4, 520.0);
+  setUrbanBlastCameraView(out, 0);
+  out.camera->updateProjectionMatrix();
+
+  out.scene->add(fs::hemisphereLight(fs::Color(0xcce2f6u), fs::Color(0x555c4au), 0.78));
+  auto sun = fs::directionalLight(fs::Color(0xffecd0u), 1.65);
+  sun->position.set(64.0, 88.0, 56.0);
+  sun->target = fs::make<fs::Object3D>();
+  sun->target->position.set(4.0, 4.0, 0.0);
+  out.scene->add(sun->target);
+  sun->castShadow = true;
+  sun->shadow.mapSize.set(2048, 2048);
+  sun->shadow.bias = -0.00045;
+  sun->shadow.normalBias = 0.08;
+  sun->shadow.camera = fs::orthographicCamera(-74.0, 74.0, 62.0, -62.0, 4.0, 240.0);
+  out.scene->add(sun);
+
+  auto rim = fs::directionalLight(fs::Color(0x88b8f0u), 0.38);
+  rim->position.set(-54.0, 34.0, -46.0);
+  rim->target = sun->target;
+  out.scene->add(rim);
+
+  fs::MaterialParams skyp{};
+  skyp.map = proceduralDaylightCloudSkyTexture();
+  skyp.color = fs::Color(0xffffffu);
+  skyp.side = fs::Side::Double;
+  skyp.depthWrite = false;
+  skyp.fog = false;
+  auto sky_dome = fs::make<fs::Mesh>(fs::sphereGeometry(360.0, 28, 16), fs::basic(skyp));
+  sky_dome->position.set(0.0, 16.0, 0.0);
+  out.scene->add(sky_dome);
+
+  fs::MaterialParams gp{};
+  gp.color = fs::Color(0x88966cu);
+  gp.map = proceduralUrbanLawnGrassTexture();
+  gp.shininess = 5.0;
+  auto ground = fs::make<fs::Mesh>(fs::boxGeometry(240.0, 0.5, 190.0), fs::phong(gp));
+  ground->position.set(0.0, -0.25, 0.0);
+  ground->receiveShadow = true;
+  out.scene->add(ground);
+
+  fs::MaterialParams apron_p{};
+  apron_p.color = fs::Color(0x8d8e8cu);
+  apron_p.map = proceduralConcreteMasonryTexture();
+  apron_p.shininess = 10.0;
+  auto apron_mat = fs::phong(apron_p);
+  auto ind_apron = fs::make<fs::Mesh>(fs::boxGeometry(44.0, 0.08, 60.0), apron_mat);
+  ind_apron->position.set(27.0, 0.02, 2.0);
+  ind_apron->receiveShadow = true;
+  out.scene->add(ind_apron);
+
+  fs::MaterialParams rdp{};
+  rdp.color = fs::Color(0x52565cu);
+  rdp.map = proceduralBridgeRoadwayDeckTexture();
+  rdp.shininess = 14.0;
+  auto road = fs::make<fs::Mesh>(fs::boxGeometry(160.0, 0.09, 7.6), fs::phong(rdp));
+  road->position.set(0.0, 0.04, 0.0);
+  road->receiveShadow = true;
+  out.scene->add(road);
+
+  for (int si = 0; si < 2; ++si) {
+    auto sw = fs::make<fs::Mesh>(fs::boxGeometry(160.0, 0.14, 1.8), apron_mat);
+    sw->position.set(0.0, 0.07, si == 0 ? -4.7 : 4.7);
+    sw->receiveShadow = true;
+    out.scene->add(sw);
+  }
+  fs::MaterialParams rail_p{};
+  rail_p.color = fs::Color(0x545a62u);
+  rail_p.shininess = 42.0;
+  auto rail_mat = fs::phong(rail_p);
+  for (int ri = 0; ri < 2; ++ri) {
+    auto rl = fs::make<fs::Mesh>(fs::boxGeometry(62.0, 0.12, 0.14), rail_mat);
+    rl->position.set(34.0, 0.10, -23.4 + ri * 1.435);
+    out.scene->add(rl);
+  }
+
+  // 1. STEEL INDUSTRIAL HALL #1 PORTAL FRAME + YELLOW OVERHEAD BRIDGE CRANE
+  out.hall_frame_group = fs::make<fs::Group>();
+  out.hall_frame_group->position.set(28.0, 0.0, -14.0);
+  fs::MaterialParams steel_p{};
+  steel_p.color = fs::Color(0x3a4652u);
+  steel_p.map = proceduralBrushedMetalTexture();
+  steel_p.shininess = 32.0;
+  auto steel_mat = fs::phong(steel_p);
+  fs::MaterialParams crane_p{};
+  crane_p.color = fs::Color(0xe6a61eu);
+  crane_p.shininess = 28.0;
+  auto crane_mat = fs::phong(crane_p);
+  for (int fx = 0; fx <= 6; ++fx) {
+    const double lx = -12.0 + fx * 4.0;
+    auto col_s = fs::make<fs::Mesh>(fs::boxGeometry(0.38, 9.0, 0.42), steel_mat);
+    col_s->position.set(lx, 4.5, 6.9);
+    col_s->castShadow = true;
+    out.hall_frame_group->add(col_s);
+    auto col_n = fs::make<fs::Mesh>(fs::boxGeometry(0.38, 9.0, 0.42), steel_mat);
+    col_n->position.set(lx, 4.5, -6.9);
+    col_n->castShadow = true;
+    out.hall_frame_group->add(col_n);
+    auto tr_s = fs::make<fs::Mesh>(fs::boxGeometry(0.30, 0.36, 7.2), steel_mat);
+    tr_s->position.set(lx, 9.55, 3.45);
+    tr_s->rotation.set(0.22, 0.0, 0.0);
+    out.hall_frame_group->add(tr_s);
+    auto tr_n = fs::make<fs::Mesh>(fs::boxGeometry(0.30, 0.36, 7.2), steel_mat);
+    tr_n->position.set(lx, 9.55, -3.45);
+    tr_n->rotation.set(-0.22, 0.0, 0.0);
+    out.hall_frame_group->add(tr_n);
+  }
+  for (int si = 0; si < 2; ++si) {
+    auto rw = fs::make<fs::Mesh>(fs::boxGeometry(24.4, 0.45, 0.36), steel_mat);
+    rw->position.set(0.0, 6.8, si == 0 ? 6.5 : -6.5);
+    out.hall_frame_group->add(rw);
+  }
+  auto crane_girder = fs::make<fs::Mesh>(fs::boxGeometry(1.1, 0.85, 13.0), crane_mat);
+  crane_girder->position.set(2.5, 7.35, 0.0);
+  crane_girder->castShadow = true;
+  out.hall_frame_group->add(crane_girder);
+  auto crane_hoist = fs::make<fs::Mesh>(fs::boxGeometry(1.4, 0.9, 1.6), steel_mat);
+  crane_hoist->position.set(2.5, 6.65, -1.2);
+  out.hall_frame_group->add(crane_hoist);
+  out.scene->add(out.hall_frame_group);
+
+  fs::MaterialParams brick_base_p{};
+  brick_base_p.color = fs::Color(0x8e4c38u);
+  brick_base_p.map = proceduralRedClayBrickTexture();
+  brick_base_p.shininess = 8.0;
+  auto brick_mat = fs::phong(brick_base_p);
+  auto bshop_core = fs::make<fs::Mesh>(fs::boxGeometry(15.2, 6.2, 9.2), brick_mat);
+  bshop_core->position.set(18.0, 3.1, 23.0);
+  bshop_core->castShadow = true;
+  bshop_core->receiveShadow = true;
+  out.scene->add(bshop_core);
+
+  fs::MaterialParams stud_p{};
+  stud_p.color = fs::Color(0x9a754eu);
+  stud_p.map = proceduralTimberGrainTexture();
+  stud_p.shininess = 8.0;
+  auto stud_mat = fs::phong(stud_p);
+  for (int sx = 0; sx < 3; ++sx) {
+    for (int sz = 0; sz < 2; ++sz) {
+      auto post = fs::make<fs::Mesh>(fs::boxGeometry(0.26, 6.1, 0.26), stud_mat);
+      post->position.set(-8.6 + sx * 5.6, 3.05, 12.3 + sz * 8.4);
+      post->castShadow = true;
+      out.scene->add(post);
+    }
+  }
+  auto house_floor = fs::make<fs::Mesh>(fs::boxGeometry(11.6, 0.24, 8.6), stud_mat);
+  house_floor->position.set(-3.0, 3.15, 16.5);
+  out.scene->add(house_floor);
+
+  // 2. 58 DETACHABLE 6-DOF CLADDING / ROOF / TIMBER / PARAPET PANELS
+  fs::MaterialParams sheet_wall_p{};
+  sheet_wall_p.color = fs::Color(0x738496u);
+  sheet_wall_p.map = proceduralBrushedMetalTexture();
+  sheet_wall_p.shininess = 28.0;
+  auto sheet_wall_mat = fs::phong(sheet_wall_p);
+
+  fs::MaterialParams sheet_roof_p{};
+  sheet_roof_p.color = fs::Color(0x5b6874u);
+  sheet_roof_p.map = proceduralBrushedMetalTexture();
+  sheet_roof_p.shininess = 24.0;
+  auto sheet_roof_mat = fs::phong(sheet_roof_p);
+
+  fs::MaterialParams timber_wall_p{};
+  timber_wall_p.color = fs::Color(0xd6c49eu);
+  timber_wall_p.map = proceduralTimberGrainTexture();
+  timber_wall_p.shininess = 8.0;
+  auto timber_wall_mat = fs::phong(timber_wall_p);
+
+  fs::MaterialParams timber_roof_p{};
+  timber_roof_p.color = fs::Color(0x9a4632u);
+  timber_roof_p.map = proceduralRedClayBrickTexture();
+  timber_roof_p.shininess = 10.0;
+  auto timber_roof_mat = fs::phong(timber_roof_p);
+
+  fs::MaterialParams parapet_p{};
+  parapet_p.color = fs::Color(0x9ea29eu);
+  parapet_p.map = proceduralPrecastPanelTexture();
+  parapet_p.shininess = 10.0;
+  auto parapet_mat = fs::phong(parapet_p);
+
+  for (const auto& pan : sim.panels()) {
+    fs::MaterialPtr mat = sheet_wall_mat;
+    if (pan.group == 1 || pan.group == 2) mat = sheet_roof_mat;
+    else if (pan.group == 3) mat = timber_wall_mat;
+    else if (pan.group == 4) mat = timber_roof_mat;
+    else if (pan.group == 5) mat = parapet_mat;
+    auto m = fs::make<fs::Mesh>(fs::boxGeometry(pan.hx * 2.0, pan.hy * 2.0, pan.hz * 2.0), mat);
+    m->position.set(pan.x, pan.y, pan.z);
+    m->rotation.set(pan.rx, pan.ry, pan.rz);
+    m->castShadow = true;
+    m->receiveShadow = true;
+    out.scene->add(m);
+    out.panel_meshes.push_back(std::move(m));
+  }
+
+  // 3. 40 HEAVY MASONRY & REINFORCED CONCRETE UNITS (8 Chimney Rings, 8 Brick Blocks, 20 Apartment Bays + Balconies)
+  fs::MaterialParams chim_red_p{};
+  chim_red_p.color = fs::Color(0xb63d2au);
+  chim_red_p.map = proceduralRedClayBrickTexture();
+  chim_red_p.shininess = 8.0;
+  auto chim_red_mat = fs::phong(chim_red_p);
+
+  fs::MaterialParams chim_wht_p{};
+  chim_wht_p.color = fs::Color(0xd8d6d0u);
+  chim_wht_p.map = proceduralConcreteMasonryTexture();
+  chim_wht_p.shininess = 8.0;
+  auto chim_wht_mat = fs::phong(chim_wht_p);
+
+  fs::MaterialParams apt_p{};
+  apt_p.color = fs::Color(0xc8c2b4u);
+  apt_p.map = proceduralGdrPlattenbauTexture();
+  apt_p.shininess = 10.0;
+  auto apt_mat = fs::phong(apt_p);
+
+  fs::MaterialParams balc_p{};
+  balc_p.color = fs::Color(0xa6a49eu);
+  balc_p.map = proceduralConcreteMasonryTexture();
+  balc_p.shininess = 8.0;
+  auto balc_mat = fs::phong(balc_p);
+
+  for (const auto& blk : sim.masonry()) {
+    auto grp = fs::make<fs::Group>();
+    grp->position.set(blk.x, blk.y, blk.z);
+    if (blk.kind == 0) {
+      const double r_top = std::max(0.7, blk.hx - 0.08);
+      auto ring_mat = (blk.section >= 5) ? ((blk.section % 2 == 1) ? chim_red_mat : chim_wht_mat) : brick_mat;
+      auto cyl = fs::make<fs::Mesh>(fs::cylinderGeometry(r_top, blk.hx, blk.hy * 2.0, 14), ring_mat);
+      cyl->castShadow = true;
+      cyl->receiveShadow = true;
+      grp->add(cyl);
+    } else if (blk.kind == 1) {
+      auto bm = fs::make<fs::Mesh>(fs::boxGeometry(blk.hx * 2.0, blk.hy * 2.0, blk.hz * 2.0), brick_mat);
+      bm->castShadow = true;
+      bm->receiveShadow = true;
+      grp->add(bm);
+    } else {
+      auto cell_m = fs::make<fs::Mesh>(fs::boxGeometry(blk.hx * 2.0, blk.hy * 2.0, blk.hz * 2.0), apt_mat);
+      cell_m->castShadow = true;
+      cell_m->receiveShadow = true;
+      grp->add(cell_m);
+      if (blk.floor >= 1) {
+        auto balc = fs::make<fs::Mesh>(fs::boxGeometry(2.6, 0.22, 1.05), balc_mat);
+        balc->position.set(0.0, -blk.hy + 0.14, blk.hz + 0.50);
+        balc->castShadow = true;
+        grp->add(balc);
+        auto rail = fs::make<fs::Mesh>(fs::boxGeometry(2.6, 0.92, 0.10), sheet_wall_mat);
+        rail->position.set(0.0, -blk.hy + 0.62, blk.hz + 1.00);
+        grp->add(rail);
+      }
+    }
+    out.scene->add(grp);
+    out.masonry_groups.push_back(std::move(grp));
+  }
+
+  // 4. 55 INDIVIDUAL ARCHITECTURAL GLASS WINDOWS
+  fs::MaterialParams win_p{};
+  win_p.color = fs::Color(0x88bcdcu);
+  win_p.map = proceduralWindowSkyReflectionTexture(false, false);
+  win_p.shininess = 90.0;
+  win_p.specular = fs::Color(0xd8f0ffu);
+  auto win_mat = fs::phong(win_p);
+
+  fs::MaterialParams void_p{};
+  void_p.color = fs::Color(0x16191eu);
+  void_p.shininess = 4.0;
+  auto void_mat = fs::phong(void_p);
+
+  for (const auto& w : sim.windows()) {
+    // Attach apartment windows & dark room cavities directly to their concrete bay group so nothing floats on collapse!
+    std::shared_ptr<fs::Object3D> host = out.scene;
+    double ox = 0.0, oy = 0.0, oz = 0.0;
+    if (w.building == 0) {
+      const auto& blks = sim.masonry();
+      for (std::size_t mi = 0; mi < blks.size() && mi < out.masonry_groups.size(); ++mi) {
+        if (blks[mi].kind == 2 && blks[mi].section == w.section && blks[mi].floor == w.floor) {
+          host = out.masonry_groups[mi];
+          ox = blks[mi].x; oy = blks[mi].y; oz = blks[mi].z;
+          break;
+        }
+      }
+    }
+    const double n_off = (w.normal_x > 0.5) ? 0.04 : 0.0;
+    const double z_off = (w.normal_x == 0.0) ? ((w.building == 2) ? -0.04 : 0.04) : 0.0;
+    if (w.building != 1) {
+      auto back = fs::make<fs::Mesh>(fs::planeGeometry(w.w * 0.98, w.h * 0.98), void_mat);
+      back->position.set((w.x - ox) + n_off, w.y - oy, (w.z - oz) + z_off);
+      back->rotation.set(0.0, w.yaw_rad + (w.building == 2 ? 3.14159 : 0.0), 0.0);
+      host->add(back);
+    }
+
+    auto pane = fs::make<fs::Mesh>(fs::planeGeometry(w.w, w.h), win_mat);
+    pane->position.set((w.x - ox) + n_off * 2.2, w.y - oy, (w.z - oz) + z_off * 2.2);
+    pane->rotation.set(0.0, w.yaw_rad + (w.building == 2 ? 3.14159 : 0.0), 0.0);
+    host->add(pane);
+    out.window_meshes.push_back(std::move(pane));
+  }
+
+  // 5. 2 TALL STEEL CHEMICAL SILOS
+  fs::MaterialParams silo_p{};
+  silo_p.color = fs::Color(0xb8c0c8u);
+  silo_p.map = proceduralBrushedMetalTexture();
+  silo_p.shininess = 55.0;
+  silo_p.specular = fs::Color(0xdce6f0u);
+  auto silo_mat = fs::phong(silo_p);
+  for (const auto& s : sim.silos()) {
+    auto sg = fs::make<fs::Group>();
+    sg->position.set(s.x, 0.0, s.z);
+    auto body = fs::make<fs::Mesh>(fs::cylinderGeometry(s.radius_m, s.radius_m, s.height_m, 18), silo_mat);
+    body->position.set(0.0, s.height_m * 0.5, 0.0);
+    body->castShadow = true;
+    body->receiveShadow = true;
+    sg->add(body);
+    auto dome = fs::make<fs::Mesh>(fs::sphereGeometry(s.radius_m * 0.98, 16, 8), silo_mat);
+    dome->position.set(0.0, s.height_m, 0.0);
+    dome->scale.set(1.0, 0.36, 1.0);
+    sg->add(dome);
+    out.scene->add(sg);
+    out.silo_groups.push_back(std::move(sg));
+  }
+
+  // 6. HV LATTICE POWER PYLON & 8 STREETLAMPS
+  for (const auto& pl : sim.poles()) {
+    auto pg = fs::make<fs::Group>();
+    pg->position.set(pl.x, 0.0, pl.z);
+    if (pl.kind == 0) {
+      auto mast = fs::make<fs::Mesh>(fs::cylinderGeometry(0.32, 1.65, pl.height_m, 4), steel_mat);
+      mast->position.set(0.0, pl.height_m * 0.5, 0.0);
+      mast->castShadow = true;
+      pg->add(mast);
+      for (int ca = 0; ca < 2; ++ca) {
+        auto arm = fs::make<fs::Mesh>(fs::boxGeometry(0.45, 0.45, 8.2 - ca * 1.8), steel_mat);
+        arm->position.set(0.0, pl.height_m * (0.70 + ca * 0.19), 0.0);
+        arm->castShadow = true;
+        pg->add(arm);
+      }
+    } else {
+      auto shaft = fs::make<fs::Mesh>(fs::cylinderGeometry(0.06, 0.11, pl.height_m, 6), steel_mat);
+      shaft->position.set(0.0, pl.height_m * 0.5, 0.0);
+      shaft->castShadow = true;
+      pg->add(shaft);
+      auto head = fs::make<fs::Mesh>(fs::boxGeometry(0.35, 0.16, 1.15), crane_mat);
+      head->position.set(0.0, pl.height_m, pl.z < 0.0 ? 0.50 : -0.50);
+      pg->add(head);
+    }
+    out.scene->add(pg);
+    out.pole_groups.push_back(std::move(pg));
+  }
+
+  // 7. 16 GENUINE DRIVESIM HIGH+ CC0 GLB TREES
+  out.trees_group = fs::make<fs::Group>();
+  out.scene->add(out.trees_group);
+  populateDriveSimBlastTreeList(*out.trees_group, out.tree_units, out.built_glb_mask, sim.trees());
+
+  // 8. ADVANCING EAST -> WEST MACH WAVEFRONT WALL + DISTANT EAST HORIZON DETONATION GLOW
+  out.east_mach_wall_mesh = fs::make<fs::Mesh>(
+      fs::planeGeometry(94.0, 42.0, 26, 12),
+      createEastMachWallMaterial(out.mach_wall_time, out.mach_wall_intensity, "urban_east_mach_wall"));
+  out.east_mach_wall_mesh->rotation.set(0.0, 0.5 * 3.14159265358979323846, 0.0);
+  out.east_mach_wall_mesh->position.set(66.0, 21.0, 0.0);
+  out.east_mach_wall_mesh->visible = false;
+  out.scene->add(out.east_mach_wall_mesh);
+
+  out.east_horizon_glow_mesh = fs::make<fs::Mesh>(
+      fs::sphereGeometry(26.0, 28, 18),
+      createVolumetricBlastFireballMaterial(out.horizon_glow_time, out.horizon_glow_heat, "urban_east_horizon_fireball"));
+  out.east_horizon_glow_mesh->position.set(112.0, 14.0, 0.0);
+  out.east_horizon_glow_mesh->visible = false;
+  out.scene->add(out.east_horizon_glow_mesh);
+
+  // 9. DEBRIS POOLS: 40 Forked Branches, 220 Sunlit Leaf Sprigs, 64 Wood Splinters, 48 Dark Bark Slabs, 160 Glass Shards
+  auto torn_leaf_tex = proceduralTornLeafClusterTexture();
+  buildTornBranchPool(*out.scene, out.torn_branch_units, 40, torn_leaf_tex);
+
+  auto leaf_quad = fs::planeGeometry(0.76, 0.76);
+  for (int i = 0; i < 220; ++i) {
+    fs::MaterialParams lmp{};
+    lmp.color = fs::Color((i % 3 == 0) ? 0xe4f0c8u : ((i % 3 == 1) ? 0xf2f8d8u : 0xcce0a4u));
+    lmp.emissive = fs::Color(0x2c4018u);
+    lmp.emissiveIntensity = 0.32;
+    lmp.map = torn_leaf_tex;
+    lmp.alphaTest = 0.40;
+    lmp.side = fs::Side::Double;
+    lmp.shininess = 6.0;
+    lmp.specular = fs::Color(0x10140cu);
+    auto lm = fs::make<fs::Mesh>(leaf_quad, fs::phong(lmp));
+    lm->visible = false;
+    out.scene->add(lm);
+    out.leaf_meshes.push_back(std::move(lm));
+  }
+
+  auto spl_geo = fs::boxGeometry(0.11, 1.22, 0.07);
+  fs::MaterialParams spl_p{};
+  spl_p.color = fs::Color(0xe6cc9cu);
+  spl_p.map = proceduralTimberGrainTexture();
+  spl_p.shininess = 12.0;
+  auto spl_mat = fs::phong(spl_p);
+  for (int i = 0; i < 64; ++i) {
+    auto sm = fs::make<fs::Mesh>(spl_geo, spl_mat);
+    sm->visible = false;
+    out.scene->add(sm);
+    out.splinter_meshes.push_back(std::move(sm));
+  }
+
+  auto bark_geo = fs::boxGeometry(0.24, 0.72, 0.055);
+  fs::MaterialParams bk_p{};
+  bk_p.color = fs::Color(0x463526u);
+  bk_p.map = proceduralTimberGrainTexture();
+  bk_p.shininess = 6.0;
+  auto bk_mat = fs::phong(bk_p);
+  for (int i = 0; i < 48; ++i) {
+    auto bm = fs::make<fs::Mesh>(bark_geo, bk_mat);
+    bm->visible = false;
+    out.scene->add(bm);
+    out.bark_shard_meshes.push_back(std::move(bm));
+  }
+
+  auto gls_geo = fs::planeGeometry(0.46, 0.34);
+  fs::MaterialParams gls_p{};
+  gls_p.color = fs::Color(0xd8f2ffu);
+  gls_p.emissive = fs::Color(0x5288aau);
+  gls_p.emissiveIntensity = 0.45;
+  gls_p.side = fs::Side::Double;
+  gls_p.shininess = 110.0;
+  auto gls_mat = fs::phong(gls_p);
+  for (int i = 0; i < 160; ++i) {
+    auto gm = fs::make<fs::Mesh>(gls_geo, gls_mat);
+    gm->visible = false;
+    out.scene->add(gm);
+    out.glass_shard_meshes.push_back(std::move(gm));
+  }
+
+  auto d_geo = fs::make<fs::BufferGeometry>();
+  d_geo->setAttribute("position", fs::attr(std::vector<float>{0.0f, -50.0f, 0.0f}, 3));
+  d_geo->setAttribute("color", fs::attr(std::vector<float>{0.65f, 0.58f, 0.48f}, 3));
+  out.dust_cloud = fs::make<fs::Points>(d_geo, createVolumetricPlumeMaterial(34.0, false, "urban_blast_dust"));
+  out.dust_cloud->visible = false;
+  out.scene->add(out.dust_cloud);
+
+  auto s_geo = fs::make<fs::BufferGeometry>();
+  s_geo->setAttribute("position", fs::attr(std::vector<float>{0.0f, -50.0f, 0.0f}, 3));
+  s_geo->setAttribute("color", fs::attr(std::vector<float>{0.75f, 0.90f, 1.0f}, 3));
+  out.spark_cloud = fs::make<fs::Points>(s_geo, createVolumetricPlumeMaterial(16.0, true, "urban_pylon_sparks"));
+  out.spark_cloud->visible = false;
+  out.scene->add(out.spark_cloud);
+
+  syncUrbanBlastWave3DPEScene(out, sim);
+  return out;
+}
+
+void syncUrbanBlastWave3DPEScene(UrbanBlastWavePeScene& pe_scene, const UrbanBlastWave3DSolver& sim) {
+  const auto& sum = sim.lastSummary();
+  const int cur_mask = driveSimTreeGlbLoadedMask();
+  if (cur_mask != pe_scene.built_glb_mask || pe_scene.tree_units.size() != sim.trees().size()) {
+    if (pe_scene.trees_group) {
+      populateDriveSimBlastTreeList(*pe_scene.trees_group, pe_scene.tree_units, pe_scene.built_glb_mask, sim.trees());
+    }
+  }
+
+  if (pe_scene.east_mach_wall_mesh) {
+    const bool active = (sum.blast_phase >= 1 && sum.wavefront_x_m > -72.0 && sum.wavefront_x_m < 68.0);
+    pe_scene.east_mach_wall_mesh->visible = active;
+    if (active) {
+      pe_scene.east_mach_wall_mesh->position.set(sum.wavefront_x_m, 21.0, 0.0);
+      if (pe_scene.mach_wall_time) pe_scene.mach_wall_time->value = sum.sim_time_s;
+      if (pe_scene.mach_wall_intensity) {
+        const double fade = std::clamp((sum.wavefront_x_m + 72.0) / 36.0, 0.12, 1.0);
+        pe_scene.mach_wall_intensity->value = 0.86 * fade;
+      }
+    }
+  }
+  if (pe_scene.east_horizon_glow_mesh) {
+    const bool glow_vis = (sum.blast_phase >= 1 && sum.blast_age_s < 5.5);
+    pe_scene.east_horizon_glow_mesh->visible = glow_vis;
+    if (glow_vis) {
+      const double sc = 0.85 + 0.55 * std::min(1.6, sum.blast_age_s * 0.45);
+      pe_scene.east_horizon_glow_mesh->position.set(112.0, 12.0 + 4.5 * std::min(2.5, sum.blast_age_s), 0.0);
+      pe_scene.east_horizon_glow_mesh->scale.set(sc, sc * 1.08, sc * 1.15);
+      if (pe_scene.horizon_glow_time) pe_scene.horizon_glow_time->value = sum.sim_time_s;
+      if (pe_scene.horizon_glow_heat) {
+        pe_scene.horizon_glow_heat->value = std::clamp(1.25 - sum.blast_age_s * 0.24, 0.14, 1.25);
+      }
+    }
+  }
+
+  if (pe_scene.hall_frame_group) {
+    pe_scene.hall_frame_group->rotation.set(0.0, 0.0, sum.hall_frame_sway_rad);
+  }
+
+  const auto& pans = sim.panels();
+  for (std::size_t i = 0; i < pe_scene.panel_meshes.size() && i < pans.size(); ++i) {
+    auto& m = pe_scene.panel_meshes[i];
+    if (!m) continue;
+    m->position.set(pans[i].x, pans[i].y, pans[i].z);
+    m->rotation.set(pans[i].rx, pans[i].ry, pans[i].rz);
+  }
+
+  const auto& blks = sim.masonry();
+  for (std::size_t i = 0; i < pe_scene.masonry_groups.size() && i < blks.size(); ++i) {
+    auto& g = pe_scene.masonry_groups[i];
+    if (!g) continue;
+    g->position.set(blks[i].x, blks[i].y, blks[i].z);
+    g->rotation.set(blks[i].rx, blks[i].ry, blks[i].rz);
+  }
+
+  const auto& wins = sim.windows();
+  for (std::size_t i = 0; i < pe_scene.window_meshes.size() && i < wins.size(); ++i) {
+    if (pe_scene.window_meshes[i]) pe_scene.window_meshes[i]->visible = !wins[i].shattered;
+  }
+
+  const auto& silos = sim.silos();
+  for (std::size_t i = 0; i < pe_scene.silo_groups.size() && i < silos.size(); ++i) {
+    auto& sg = pe_scene.silo_groups[i];
+    if (!sg) continue;
+    sg->position.set(silos[i].x - 0.55 * silos[i].dent_east, 0.0, silos[i].z);
+    sg->scale.set(1.0 - 0.34 * silos[i].dent_east, 1.0, 1.0 + 0.14 * silos[i].dent_east);
+    sg->rotation.set(0.0, 0.0, silos[i].tilt_west_rad);
+  }
+
+  const auto& pls = sim.poles();
+  for (std::size_t i = 0; i < pe_scene.pole_groups.size() && i < pls.size(); ++i) {
+    if (pe_scene.pole_groups[i]) pe_scene.pole_groups[i]->rotation.set(0.0, 0.0, pls[i].bend_rad);
+  }
+
+  const auto& trs = sim.trees();
+  for (std::size_t i = 0; i < pe_scene.tree_units.size() && i < trs.size(); ++i) {
+    auto& unit = pe_scene.tree_units[i];
+    const auto& tr = trs[i];
+    const double cy = std::cos(tr.yaw_rad), sy = std::sin(tr.yaw_rad);
+    const double loc_dx = tr.blast_dir_x * cy - tr.blast_dir_z * sy;
+    const double loc_dz = tr.blast_dir_x * sy + tr.blast_dir_z * cy;
+    const double inv_h = 1.0 / std::max(0.5, unit.model_height);
+    const double snap_h = (tr.failure == TreeFailureState::SnappedMidTrunk) ? tr.snap_height_norm : -1.0;
+
+    unit.root_group->position.set(tr.x, 0.0, tr.z);
+    unit.root_group->rotation.set(0.0, tr.yaw_rad, 0.0);
+    for (auto& h : unit.lower_handles) {
+      h.u_blast_a->value = fs::Vector4(loc_dx, loc_dz, tr.bend_rad, tr.crown_whip_rad);
+      h.u_blast_b->value = fs::Vector4(unit.model_min_y, inv_h, tr.flutter_amp, sum.sim_time_s);
+      h.u_blast_c->value = fs::Vector4(snap_h, 0.0, tr.leaf_keep, tr.scorch);
+      if (h.u_blast_d) h.u_blast_d->value = fs::Vector4(tr.branch_keep, 1.0, unit.model_cx, unit.model_cz);
+    }
+    if (tr.failure == TreeFailureState::SnappedMidTrunk && !unit.upper_handles.empty()) {
+      unit.upper_group->visible = true;
+      unit.upper_group->position.set(tr.upper_x, tr.upper_y, tr.upper_z);
+      unit.upper_group->rotation.set(tr.upper_rx, tr.yaw_rad + tr.upper_ry, tr.upper_rz);
+      for (auto& h : unit.upper_handles) {
+        h.u_blast_a->value = fs::Vector4(loc_dx, loc_dz, 0.15 * tr.crown_whip_rad, 0.0);
+        h.u_blast_b->value = fs::Vector4(unit.model_min_y, inv_h, tr.flutter_amp * 0.7, sum.sim_time_s);
+        h.u_blast_c->value = fs::Vector4(snap_h, 1.0, tr.leaf_keep, tr.scorch);
+        if (h.u_blast_d) h.u_blast_d->value = fs::Vector4(tr.branch_keep, 1.0, unit.model_cx, unit.model_cz);
+      }
+      if (unit.splinter_stump) {
+        unit.splinter_stump->visible = true;
+        unit.splinter_stump->position.set(tr.x, tr.height_m * tr.snap_height_norm, tr.z);
+        const double sc = std::clamp(tr.trunk_diam_m / 0.45, 0.55, 1.35);
+        unit.splinter_stump->scale.set(sc, sc, sc);
+      }
+    } else {
+      unit.upper_group->visible = false;
+      if (unit.splinter_stump) unit.splinter_stump->visible = false;
+    }
+  }
+
+  const auto& brs = sim.branches();
+  for (std::size_t bi = 0; bi < pe_scene.torn_branch_units.size(); ++bi) {
+    auto& bru = pe_scene.torn_branch_units[bi];
+    if (!bru.group) continue;
+    if (bi < brs.size()) {
+      const auto& br = brs[bi];
+      bru.group->visible = true;
+      bru.group->position.set(br.x, br.y, br.z);
+      bru.group->rotation.set(br.rx, br.ry, br.rz);
+      const double ls = std::clamp(br.length_m, 1.1, 3.2);
+      const double rs = std::clamp(br.radius_m / 0.085, 0.65, 1.30);
+      bru.group->scale.set(rs * 0.95, ls, rs * 0.95);
+      const std::size_t keep_cards = static_cast<std::size_t>(std::round(br.leaf_frac * static_cast<double>(bru.foliage_cards.size())));
+      for (std::size_t ci = 0; ci < bru.foliage_cards.size(); ++ci) {
+        if (bru.foliage_cards[ci]) bru.foliage_cards[ci]->visible = (ci < keep_cards);
+      }
+    } else {
+      bru.group->visible = false;
+    }
+  }
+
+  const auto& pts = sim.particles();
+  std::size_t li = 0, si = 0, bi = 0, gi = 0;
+  std::vector<float> dp, dc, sp, sc;
+  for (const auto& p : pts) {
+    if (p.kind == 0 && li < pe_scene.leaf_meshes.size()) {
+      auto& m = pe_scene.leaf_meshes[li++];
+      m->visible = true;
+      m->position.set(p.x, p.y, p.z);
+      m->rotation.set(p.rx, p.ry, p.rz);
+      const double lsc = p.scale * 1.48;
+      m->scale.set(lsc * 1.15, lsc * 0.88, lsc);
+    } else if (p.kind == 1 && si < pe_scene.splinter_meshes.size()) {
+      auto& m = pe_scene.splinter_meshes[si++];
+      m->visible = true;
+      m->position.set(p.x, p.y, p.z);
+      m->rotation.set(p.rx, p.ry, p.rz);
+      m->scale.set(p.scale * 0.85, p.scale * 1.75, p.scale * 0.85);
+    } else if (p.kind == 4 && bi < pe_scene.bark_shard_meshes.size()) {
+      auto& m = pe_scene.bark_shard_meshes[bi++];
+      m->visible = true;
+      m->position.set(p.x, p.y, p.z);
+      m->rotation.set(p.rx, p.ry, p.rz);
+      m->scale.set(p.scale * 1.15, p.scale * 1.35, p.scale);
+    } else if (p.kind == 3 && gi < pe_scene.glass_shard_meshes.size()) {
+      auto& m = pe_scene.glass_shard_meshes[gi++];
+      m->visible = true;
+      m->position.set(p.x, p.y, p.z);
+      m->rotation.set(p.rx, p.ry, p.rz);
+      m->scale.set(p.scale * 1.4, p.scale * 1.4, p.scale);
+    } else if (p.kind == 2) {
+      const float fade = static_cast<float>(std::clamp(1.0 - p.age_s / std::max(0.2, p.max_age_s), 0.14, 0.90));
+      dp.push_back(static_cast<float>(p.x));
+      dp.push_back(static_cast<float>(p.y));
+      dp.push_back(static_cast<float>(p.z));
+      dc.push_back(0.66f * fade);
+      dc.push_back(0.58f * fade);
+      dc.push_back(0.47f * fade);
+    } else if (p.kind == 5) {
+      const float fade = static_cast<float>(std::clamp(1.0 - p.age_s / std::max(0.2, p.max_age_s), 0.10, 1.0));
+      sp.push_back(static_cast<float>(p.x));
+      sp.push_back(static_cast<float>(p.y));
+      sp.push_back(static_cast<float>(p.z));
+      sc.push_back(0.70f * fade);
+      sc.push_back(0.92f * fade);
+      sc.push_back(1.00f * fade);
+    }
+  }
+  for (; li < pe_scene.leaf_meshes.size(); ++li) pe_scene.leaf_meshes[li]->visible = false;
+  for (; si < pe_scene.splinter_meshes.size(); ++si) pe_scene.splinter_meshes[si]->visible = false;
+  for (; bi < pe_scene.bark_shard_meshes.size(); ++bi) pe_scene.bark_shard_meshes[bi]->visible = false;
+  for (; gi < pe_scene.glass_shard_meshes.size(); ++gi) pe_scene.glass_shard_meshes[gi]->visible = false;
+
+  if (pe_scene.dust_cloud && pe_scene.dust_cloud->geometry) {
+    if (!dp.empty()) {
+      pe_scene.dust_cloud->geometry->setAttribute("position", fs::attr(std::move(dp), 3));
+      pe_scene.dust_cloud->geometry->setAttribute("color", fs::attr(std::move(dc), 3));
+      pe_scene.dust_cloud->geometry->computeBoundingSphere();
+      pe_scene.dust_cloud->visible = true;
+    } else {
+      pe_scene.dust_cloud->visible = false;
+    }
+  }
+  if (pe_scene.spark_cloud && pe_scene.spark_cloud->geometry) {
+    if (!sp.empty()) {
+      pe_scene.spark_cloud->geometry->setAttribute("position", fs::attr(std::move(sp), 3));
+      pe_scene.spark_cloud->geometry->setAttribute("color", fs::attr(std::move(sc), 3));
+      pe_scene.spark_cloud->geometry->computeBoundingSphere();
+      pe_scene.spark_cloud->visible = true;
+    } else {
+      pe_scene.spark_cloud->visible = false;
     }
   }
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);

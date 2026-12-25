@@ -55,7 +55,8 @@ int main() {
     assert(s.avg_branch_retention_pct < 92.0);
     assert(sol.branches().size() >= 10u);
     assert(s.total_leaves_torn >= 40);
-    assert(sol.statusJson().find("\"brn\"") != std::string::npos);
+    assert(s.bark_shards >= 4 && s.wood_splinters >= 8);
+    assert(sol.statusJson().find("\"bark\"") != std::string::npos);
 
     // Check at least one snapped tree has its 6-DOF upper crown displaced downwind!
     int flying_crowns = 0;

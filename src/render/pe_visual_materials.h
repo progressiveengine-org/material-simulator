@@ -131,6 +131,12 @@ struct DriveSimBlastTreePatchHandles {
     fs::UniformPtr& out_heat,
     const char* name = "volumetric_blast_fireball");
 
+/// Advancing East-to-West Supersonic Mach-Stem Atmospheric Condensation Wall & Ground Dust Skirt (GLSL ES 3.00).
+[[nodiscard]] fs::MaterialPtr createEastMachWallMaterial(
+    fs::UniformPtr& out_time,
+    fs::UniformPtr& out_intensity,
+    const char* name = "east_mach_wavefront_wall");
+
 /// PBR 4.0 Multi-Channel Surface Damage, Scorch/Burn & Wet/Ice Fresnel Decal ShaderPatch.
 [[nodiscard]] fs::ShaderPatchPtr createPbr4DamageDecalPatch(
     double crack_damage = 0.0,

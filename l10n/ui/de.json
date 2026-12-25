@@ -472,5 +472,14 @@
   "ui.m49_hob": "Detonationshoehe — HOB (m, 0 = Boden, >0 = Mach-Stamm)",
   "ui.m49_soil": "Bodenfestigkeit Wurzelballen (0.15 = Entwurzelung, 1.0 = Stammbruch)",
   "ui.m49_detonate": "Druckwelle zuenden (oder 3D-Boden klicken!)",
-  "ui.m49_reset": "DriveSim Wald wiederherstellen"
+  "ui.m49_reset": "DriveSim Wald wiederherstellen",
+  "ui.quick_urban_blast12": "Ost-Druckwelle gegen Industrie & Wohnviertel",
+  "showcase.urban_blast_12": "Industriehallen, Schornstein & 5-Geschosser unter Ost-Druckwelle (+ DriveSim Bäume)",
+  "ui.m50_preset": "Ost-Druckwellen-Szenario (O -> W)",
+  "ui.m50_view": "Kameraperspektive (Ost rechts -> West links)",
+  "ui.m50_yield": "TNT-Äquivalent (Tonnen)",
+  "ui.m50_standoff": "Entfernung zum Epizentrum im Osten (m)",
+  "ui.m50_strength": "Bauwerks- & Holzfestigkeitsfaktor",
+  "ui.m50_detonate": "Druckwelle aus Osten auslösen (O -> W)",
+  "ui.m50_reset": "Stadtviertel wiederherstellen"
 }

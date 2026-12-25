@@ -90,6 +90,7 @@
 #include "physics/structural_codecheck_cad_3d_solver.h"
 #include "physics/structural_collapse_rebar_3d_solver.h"
 #include "physics/tree_blast_wave_3d_solver.h"
+#include "physics/urban_blast_wave_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/thermochem_cea_solver.h"
@@ -1116,6 +1117,7 @@ struct TreeBlastWavePeScene {
   std::vector<TornBranchRenderUnit> torn_branch_units;
   std::vector<std::shared_ptr<fs::Mesh>> leaf_meshes;
   std::vector<std::shared_ptr<fs::Mesh>> splinter_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> bark_shard_meshes;
   std::shared_ptr<fs::Points> dust_smoke_cloud;
   std::shared_ptr<fs::Points> ember_cloud;
   int built_glb_mask = 0;
@@ -1124,6 +1126,38 @@ struct TreeBlastWavePeScene {
 
 [[nodiscard]] TreeBlastWavePeScene buildTreeBlastWave3DPEScene(const TreeBlastWave3DSolver& sim);
 void syncTreeBlastWave3DPEScene(TreeBlastWavePeScene& pe_scene, const TreeBlastWave3DSolver& sim);
+
+/// Scene 94 (Tab #50): Complex Industrial & Residential Quarter vs Large East-to-West Blast Wave!
+struct UrbanBlastWavePeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Group> hall_frame_group;
+  std::shared_ptr<fs::Group> trees_group;
+  std::shared_ptr<fs::Mesh> east_mach_wall_mesh;
+  fs::UniformPtr mach_wall_time;
+  fs::UniformPtr mach_wall_intensity;
+  std::shared_ptr<fs::Mesh> east_horizon_glow_mesh;
+  fs::UniformPtr horizon_glow_time;
+  fs::UniformPtr horizon_glow_heat;
+  std::vector<std::shared_ptr<fs::Mesh>> panel_meshes;
+  std::vector<std::shared_ptr<fs::Group>> masonry_groups;
+  std::vector<std::shared_ptr<fs::Mesh>> window_meshes;
+  std::vector<std::shared_ptr<fs::Group>> silo_groups;
+  std::vector<std::shared_ptr<fs::Group>> pole_groups;
+  std::vector<TreeBlastRenderUnit> tree_units;
+  std::vector<TornBranchRenderUnit> torn_branch_units;
+  std::vector<std::shared_ptr<fs::Mesh>> leaf_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> splinter_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> bark_shard_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> glass_shard_meshes;
+  std::shared_ptr<fs::Points> dust_cloud;
+  std::shared_ptr<fs::Points> spark_cloud;
+  int built_glb_mask = 0;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] UrbanBlastWavePeScene buildUrbanBlastWave3DPEScene(const UrbanBlastWave3DSolver& sim);
+void syncUrbanBlastWave3DPEScene(UrbanBlastWavePeScene& pe_scene, const UrbanBlastWave3DSolver& sim);
+void setUrbanBlastCameraView(UrbanBlastWavePeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

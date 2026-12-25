@@ -2376,6 +2376,74 @@ void main() {
   return fs::shaderMaterial(kFbVs, kFbFs, std::move(uniforms), mp);
 }
 
+fs::MaterialPtr createEastMachWallMaterial(
+    fs::UniformPtr& out_time,
+    fs::UniformPtr& out_intensity,
+    const char* name) {
+  static constexpr const char* kWallVs = R"GLSL(
+varying vec2 vUv;
+varying vec3 vWorldPos;
+void main() {
+  vUv = uv;
+  // Gentle cylindrical Mach-stem bow: center leads slightly Westward while flanks curve Eastward!
+  vec3 pos = position;
+  float zNorm = (uv.x - 0.5) * 2.0;
+  pos.z += (zNorm * zNorm) * 4.8;
+  vec4 wp = modelMatrix * vec4(pos, 1.0);
+  vWorldPos = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)GLSL";
+
+  static constexpr const char* kWallFs = R"GLSL(
+uniform float uTime;
+uniform float uIntensity;
+varying vec2 vUv;
+varying vec3 vWorldPos;
+
+float mwHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+float mwNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mwHash(i), mwHash(i + vec2(1.0, 0.0)), f.x),
+             mix(mwHash(i + vec2(0.0, 1.0)), mwHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+void main() {
+  if (vWorldPos.y < 0.05) discard;
+  float sideFade = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x);
+  float topFade = smoothstep(1.0, 0.16, vUv.y);
+  float n1 = mwNoise(vec2(vUv.x * 16.0, vUv.y * 8.0 - uTime * 2.4));
+  float n2 = mwNoise(vec2(vUv.x * 34.0 + uTime * 1.1, vUv.y * 18.0 - uTime * 4.2));
+  float turb = n1 * 0.65 + n2 * 0.35;
+
+  // Boiling Mach-stem ground-contact dust skirt (0..5.5 m) + luminous atmospheric Wilson condensation wall!
+  float dustBand = exp(-pow(vWorldPos.y / 5.0, 1.65)) * (0.64 + 0.52 * turb);
+  float shockSheet = (0.20 + 0.24 * turb) * topFade;
+  float alpha = clamp((dustBand * 0.72 + shockSheet * 0.54) * sideFade * uIntensity, 0.0, 0.74);
+
+  vec3 condWhite = vec3(0.88, 0.94, 1.00);
+  vec3 dustTan   = vec3(0.74, 0.64, 0.50);
+  vec3 col = mix(condWhite, dustTan, clamp(dustBand * 1.18, 0.0, 0.92));
+  gl_FragColor = vec4(col, alpha);
+}
+)GLSL";
+
+  out_time = fs::uniform(0.0);
+  out_intensity = fs::uniform(0.85);
+  std::map<std::string, fs::UniformPtr> uniforms;
+  uniforms["uTime"] = out_time;
+  uniforms["uIntensity"] = out_intensity;
+  fs::MaterialParams mp{};
+  mp.transparent = true;
+  mp.depthWrite = false;
+  mp.side = fs::Side::Double;
+  mp.name = name;
+  return fs::shaderMaterial(kWallVs, kWallFs, std::move(uniforms), mp);
+}
+
 fs::TexturePtr proceduralLabFloorTexture() {
   static fs::TexturePtr cached = []() {
     constexpr int kS = 128;

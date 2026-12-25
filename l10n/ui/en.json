@@ -472,5 +472,14 @@
   "ui.m49_hob": "Height of Burst — HOB (m, 0 = Surface, >0 = Mach Stem)",
   "ui.m49_soil": "Soil Root-Plate Firmness (0.15 = Muddy Uproot, 1.0 = Rocky Trunk Snap)",
   "ui.m49_detonate": "Detonate Blast Wave (or Click Ground in 3D!)",
-  "ui.m49_reset": "Regrow DriveSim Forest"
+  "ui.m49_reset": "Regrow DriveSim Forest",
+  "ui.quick_urban_blast12": "East Mega Blast Wave vs Industrial & City Quarter",
+  "showcase.urban_blast_12": "Industrial & Residential Quarter vs East Mega Blast Wave (Halls + Chimney + 5F + DriveSim Trees)",
+  "ui.m50_preset": "East Blast Wave Scenario (E -> W)",
+  "ui.m50_view": "Camera Framing (East = Right -> West = Left)",
+  "ui.m50_yield": "TNT-Equivalent Yield (metric tons)",
+  "ui.m50_standoff": "East Epicenter Standoff Distance (m)",
+  "ui.m50_strength": "Building & Timber Structural Strength Factor",
+  "ui.m50_detonate": "Launch East Blast Wave (E -> W)",
+  "ui.m50_reset": "Rebuild Intact District"
 }

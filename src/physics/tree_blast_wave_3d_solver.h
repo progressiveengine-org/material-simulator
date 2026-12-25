@@ -124,7 +124,7 @@ struct BlastBranchChunk3D {
   bool grounded = false;
 };
 
-/// 3D Blast Particle: torn leaf cards, pale-wood splinters, dust skirt & thermal pyrolysis smoke!
+/// 3D Blast Particle: 0=torn leaf sprig, 1=pale wood splinter, 2=dust/smoke, 3=ember, 4=ripped bark shard!
 struct TreeBlastParticle3D {
   double x = 0.0, y = 0.0, z = 0.0;
   double vx = 0.0, vy = 0.0, vz = 0.0;
@@ -134,7 +134,7 @@ struct TreeBlastParticle3D {
   double age_s = 0.0;
   double max_age_s = 3.5;
   double scorch = 0.0;
-  int kind = 0;  // 0=torn foliage leaf card, 1=wood splinter/branch, 2=blast dust/thermal smoke, 3=fireball ember
+  int kind = 0;  // 0=torn foliage leaf sprig, 1=pale wood splinter, 2=blast dust/thermal smoke, 3=fireball ember, 4=ripped bark shard
 };
 
 struct TreeBlastWaveSummary {
@@ -160,6 +160,8 @@ struct TreeBlastWaveSummary {
   int torn_branches = 0;
   int airborne_leaves = 0;
   int total_leaves_torn = 0;
+  int bark_shards = 0;
+  int wood_splinters = 0;
   int active_particles = 0;
   int blast_phase = 0;  // 0=Pre-Detonation, 1=Thermal Flash, 2=Positive Shock Wave, 3=Negative Suction Rebound, 4=Settling
   std::string status_label = "ARMED";
@@ -212,6 +214,7 @@ class TreeBlastWave3DSolver {
   void spawnLeafBurst(const BlastTreeInstance3D& tr, double wind_ms, int count);
   void spawnTornBranch(const BlastTreeInstance3D& tr, double wind_ms, int count);
   void spawnSplinterBurst(const BlastTreeInstance3D& tr, double snap_y, double wind_ms, int count);
+  void spawnBarkBurst(const BlastTreeInstance3D& tr, double y_m, double wind_ms, int count);
   void spawnDustSmokeBurst(double x, double y, double z, double vx, double vy, double vz,
                            double scale, double life_s, int kind, int count);
 

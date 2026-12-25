@@ -86,6 +86,7 @@
 #include "physics/structural_codecheck_cad_3d_solver.h"
 #include "physics/structural_collapse_rebar_3d_solver.h"
 #include "physics/tree_blast_wave_3d_solver.h"
+#include "physics/urban_blast_wave_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/unified_destruction_sandbox_3d_solver.h"
@@ -712,6 +713,13 @@ struct Pe3DViewportApp {
   double tb11_yield_kg = 2500.0, tb11_hob_m = 14.0, tb11_soil = 0.65;
   bool tb11_user_interacted = false;
   std::unique_ptr<ms::TreeBlastWave3DSolver> tb11_sim; ms::TreeBlastWavePeScene tb11_pe{}; std::string last_tb11_json = "{}";
+
+  // Scene 94: Complex Industrial & Residential Quarter vs Large East-to-West Blast Wave!
+  std::string ub12_preset = "airburst_15kt_east";
+  double ub12_yield_t = 15000.0, ub12_standoff_m = 1100.0, ub12_strength = 1.0;
+  int ub12_view = 0;
+  bool ub12_user_interacted = false;
+  std::unique_ptr<ms::UrbanBlastWave3DSolver> ub12_sim; ms::UrbanBlastWavePeScene ub12_pe{}; std::string last_ub12_json = "{}";
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -1708,6 +1716,17 @@ struct Pe3DViewportApp {
     c.blast_z = 0.0;
     tb11_sim = std::make_unique<ms::TreeBlastWave3DSolver>(c);
     tb11_pe = ms::buildTreeBlastWave3DPEScene(*tb11_sim);
+  }
+  void rebuildUrbanBlast12() {
+    ub12_user_interacted = false;
+    ms::UrbanBlastWaveConfig c{};
+    c.preset = ms::parseUrbanBlastPreset(ub12_preset);
+    c.yield_tons_tnt = std::clamp(ub12_yield_t, 5.0, 100000.0);
+    c.east_standoff_m = std::clamp(ub12_standoff_m, 75.0, 2600.0);
+    c.hob_m = (c.preset == ms::UrbanBlastPreset::PortPlantExplosion20tEast) ? 4.0 : 320.0;
+    c.structural_strength = std::clamp(ub12_strength, 0.45, 1.85);
+    ub12_sim = std::make_unique<ms::UrbanBlastWave3DSolver>(c);
+    ub12_pe = ms::buildUrbanBlastWave3DPEScene(*ub12_sim);
   }
 
   void rebuildMpmTaylor() {
@@ -2816,7 +2835,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 93:  // DriveSim High+ Trees (Poly Haven CC0 GLBs) vs Supersonic Blast Wave & Mach Stem!
-      default:
         if (!tb11_sim) rebuildTreeBlast11();
         if (tb11_sim && tb11_pe.scene) {
           if (!paused) {
@@ -2830,6 +2848,29 @@ struct Pe3DViewportApp {
           }
           sc = tb11_pe.scene.get(); cam = tb11_pe.camera.get();
           tx = -1.0; ty = 4.6; tz = 0.0; dist = 42.0;
+        }
+        break;
+      case 94:  // Complex Industrial & Residential Quarter vs Large East-to-West Blast Wave!
+      default:
+        if (!ub12_sim) rebuildUrbanBlast12();
+        if (ub12_sim && ub12_pe.scene) {
+          if (!paused) {
+            if (ub12_sim->lastSummary().blast_age_s > 9.5 && !ub12_user_interacted) {
+              ub12_sim->detonateFromEast();
+            }
+            (void)ub12_sim->step(dt);
+            ms::syncUrbanBlastWave3DPEScene(ub12_pe, *ub12_sim);
+          } else if (ub12_pe.built_glb_mask != ms::driveSimTreeGlbLoadedMask()) {
+            ms::syncUrbanBlastWave3DPEScene(ub12_pe, *ub12_sim);
+          }
+          sc = ub12_pe.scene.get(); cam = ub12_pe.camera.get();
+          if (ub12_view == 1) {
+            tx = 25.0; ty = 7.8; tz = -1.0; dist = 46.0;
+          } else if (ub12_view == 2) {
+            tx = -13.0; ty = 7.2; tz = -9.0; dist = 42.0;
+          } else {
+            tx = 4.0; ty = 6.2; tz = -2.0; dist = 80.0;
+          }
         }
         break;
     }
@@ -2853,10 +2894,10 @@ struct Pe3DViewportApp {
       orbit.pitch += (orbit.target_pitch - orbit.pitch) * alpha;
       orbit.zoom += (orbit.target_zoom - orbit.zoom) * alpha;
 
-      // Outdoor alpine bridge, crash, urban & forest Scenes 63, 88, 90, 91, 92, 93 preserve natural daylight studio when user hasn't picked Blueprint CAD!
+      // Outdoor alpine bridge, crash, urban & forest Scenes 63, 88, 90, 91, 92, 93, 94 preserve natural daylight studio when user hasn't picked Blueprint CAD!
       const ms::PeStudioTheme eff_theme =
           ((active_scene == 63 || active_scene == 88 || active_scene == 90 ||
-            active_scene == 91 || active_scene == 92 || active_scene == 93) &&
+            active_scene == 91 || active_scene == 92 || active_scene == 93 || active_scene == 94) &&
            visual.theme == ms::PeStudioTheme::DarkroomLab)
               ? ms::PeStudioTheme::DaylightStudio
               : visual.theme;
@@ -2865,8 +2906,8 @@ struct Pe3DViewportApp {
         // Crisp alpine river-valley atmospheric horizon haze (sky dome & river handle distant fade seamlessly!)
         const double sp = std::max(24.0, br3_sim->config().span_m);
         sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc8daecu), sp * 2.1, sp * 7.8);
-      } else if (active_scene == 93 && tb11_sim && eff_theme == ms::PeStudioTheme::DaylightStudio) {
-        sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc6daeeu), 92.0, 340.0);
+      } else if ((active_scene == 93 || active_scene == 94) && eff_theme == ms::PeStudioTheme::DaylightStudio) {
+        sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc6daeeu), active_scene == 94 ? 115.0 : 92.0, 360.0);
       } else if (active_scene == 92 && rebar10_sim &&
           (rebar10_sim->config().preset == ms::CollapseStructurePreset::PanelHighrise9F ||
            rebar10_sim->config().preset == ms::CollapseStructurePreset::PlattenbauWbs70) &&
@@ -3520,7 +3561,8 @@ struct Pe3DViewportApp {
         grad = "linear-gradient(90deg,#ef4444,#22c55e,#3b82f6,#facc15)";
         break;
       case 93:
-        title = "Friedlander Blast Overpressure & Thermal Scorch"; unit = "kPa"; lo = 0.0; mid = 120.0; hi = 400.0;
+      case 94:
+        title = "East->West Blast Overpressure & Structural Damage"; unit = "kPa"; lo = 0.0; mid = 60.0; hi = 200.0;
         grad = "linear-gradient(90deg,#22c55e,#84cc16,#f59e0b,#ef4444,#fffbeb)";
         break;
       default:
@@ -3568,7 +3610,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 93);
+  const int next = std::clamp(scene_index, 0, 94);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -3578,6 +3620,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Cinematic wide 3/4 forest corridor framing: detonation on left, DriveSim High+ trees sweeping right!
     g_app.orbit.target_yaw = 0.20;
     g_app.orbit.target_pitch = 0.14;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 94 && g_app.active_scene != 94) {
+    // Wide panoramic Industrial + Residential Quarter view: EAST (+X) on right -> WEST (-X) on left!
+    g_app.orbit.target_yaw = 0.06;
+    g_app.orbit.target_pitch = 0.28;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -5644,6 +5691,9 @@ PE3D_EXPORT int pe3d_load_drivesim_tree_glb(int species_kind, const std::uint8_t
   if (ok && g_app.tb11_sim && g_app.tb11_pe.scene) {
     ms::syncTreeBlastWave3DPEScene(g_app.tb11_pe, *g_app.tb11_sim);
   }
+  if (ok && g_app.ub12_sim && g_app.ub12_pe.scene) {
+    ms::syncUrbanBlastWave3DPEScene(g_app.ub12_pe, *g_app.ub12_sim);
+  }
   return ok ? 1 : 0;
 }
 PE3D_EXPORT int pe3d_drivesim_tree_glb_mask() {
@@ -5687,6 +5737,51 @@ PE3D_EXPORT const char* pe3d_tree_blast11_status_json() {
   if (!g_app.tb11_sim) g_app.rebuildTreeBlast11();
   g_app.last_tb11_json = g_app.tb11_sim ? g_app.tb11_sim->statusJson() : "{}";
   return g_app.last_tb11_json.c_str();
+}
+
+// --- Material Simulator 12.0 C-APIs: Complex Industrial & Residential Quarter vs East Blast Wave (Scene 94) ---
+PE3D_EXPORT void pe3d_set_urban_blast12_params(const char* preset, double yield_tons,
+                                               double standoff_m, double strength) {
+  const bool preset_changed = (preset && preset[0] && g_app.ub12_preset != preset);
+  if (preset && preset[0]) g_app.ub12_preset = preset;
+  g_app.ub12_yield_t = yield_tons;
+  g_app.ub12_standoff_m = standoff_m;
+  g_app.ub12_strength = strength;
+  if (g_app.ready) {
+    if (!g_app.ub12_sim || preset_changed) {
+      g_app.rebuildUrbanBlast12();
+    } else {
+      g_app.ub12_sim->setLiveParams(yield_tons, standoff_m, strength);
+    }
+  }
+}
+PE3D_EXPORT void pe3d_urban_blast12_detonate() {
+  if (!g_app.ub12_sim) g_app.rebuildUrbanBlast12();
+  if (!g_app.ub12_sim) return;
+  g_app.ub12_user_interacted = true;
+  g_app.ub12_sim->detonateFromEast();
+  (void)g_app.ub12_sim->step(0.016);
+  if (g_app.ub12_pe.scene) ms::syncUrbanBlastWave3DPEScene(g_app.ub12_pe, *g_app.ub12_sim);
+}
+PE3D_EXPORT void pe3d_urban_blast12_reset() {
+  if (!g_app.ready) return;
+  if (!g_app.ub12_sim) g_app.rebuildUrbanBlast12();
+  if (g_app.ub12_sim) {
+    g_app.ub12_user_interacted = true;
+    g_app.ub12_sim->armIntactDistrict();
+    if (g_app.ub12_pe.scene) ms::syncUrbanBlastWave3DPEScene(g_app.ub12_pe, *g_app.ub12_sim);
+  }
+}
+PE3D_EXPORT void pe3d_urban_blast12_set_view(int view_idx) {
+  g_app.ub12_view = std::clamp(view_idx, 0, 2);
+  g_app.orbit.target_yaw = (g_app.ub12_view == 1) ? 0.14 : ((g_app.ub12_view == 2) ? -0.10 : 0.06);
+  g_app.orbit.target_pitch = (g_app.ub12_view == 0) ? 0.28 : 0.22;
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_urban_blast12_status_json() {
+  if (!g_app.ub12_sim) g_app.rebuildUrbanBlast12();
+  g_app.last_ub12_json = g_app.ub12_sim ? g_app.ub12_sim->statusJson() : "{}";
+  return g_app.last_ub12_json.c_str();
 }
 
 }  // extern "C"

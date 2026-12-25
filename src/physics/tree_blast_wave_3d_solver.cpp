@@ -77,7 +77,7 @@ TreeBlastWave3DSolver::SpeciesProps TreeBlastWave3DSolver::speciesProps(TreeSpec
 
 double TreeBlastWave3DSolver::analyticalKingeryOverpressureKpa(double w_tnt_kg, double r_m,
                                                                double hob_m) noexcept {
-  const double w = clampV(w_tnt_kg, 1.0, 2.0e6);
+  const double w = clampV(w_tnt_kg, 1.0, 1.0e8);
   const double r_slant = std::max(1.5, std::hypot(r_m, hob_m));
   // Hemispherical ground reflection factor: 1.8x for surface burst, Mach-stem boost up to 1.65x for airburst!
   const double refl = (hob_m < 1.5) ? 1.80 : (1.15 + 0.55 * std::exp(-std::pow(hob_m / std::max(6.0, r_m), 2.0)));
@@ -302,7 +302,7 @@ void TreeBlastWave3DSolver::sampleBlastFieldAt(double r_m, double t_blast_s,
 
 void TreeBlastWave3DSolver::spawnLeafBurst(const BlastTreeInstance3D& tr, double wind_ms, int count) {
   for (int k = 0; k < count; ++k) {
-    if (particles_.size() >= 720) particles_.erase(particles_.begin());
+    if (particles_.size() >= 960) particles_.erase(particles_.begin());
     const int sd = tr.id * 97 + k * 31 + static_cast<int>(sim_time_s_ * 140.0) + total_leaves_torn_;
     ++total_leaves_torn_;
     TreeBlastParticle3D p{};
@@ -371,35 +371,65 @@ void TreeBlastWave3DSolver::spawnTornBranch(const BlastTreeInstance3D& tr, doubl
     br.species = tr.species;
     branches_.push_back(br);
 
-    // Every torn branch rips off a trailing spray of leaves & pale sapwood splinters right at the branch collar!
+    // Every torn branch rips off a trailing spray of leaves, pale sapwood splinters & outer bark shards at the collar!
     spawnLeafBurst(tr, wind_ms, 5);
-    spawnSplinterBurst(tr, br.y, wind_ms, 2);
+    spawnSplinterBurst(tr, br.y, wind_ms, 3);
+    spawnBarkBurst(tr, br.y, wind_ms, 2);
   }
 }
 
 void TreeBlastWave3DSolver::spawnSplinterBurst(const BlastTreeInstance3D& tr, double snap_y,
                                                double wind_ms, int count) {
   for (int k = 0; k < count; ++k) {
-    if (particles_.size() >= 720) particles_.erase(particles_.begin());
+    if (particles_.size() >= 960) particles_.erase(particles_.begin());
     const int sd = tr.id * 131 + k * 43 + static_cast<int>(sim_time_s_ * 100.0);
     TreeBlastParticle3D p{};
-    p.x = tr.x + 0.35 * hashDet(sd + 1);
-    p.y = std::max(0.6, snap_y + 0.4 * hashDet(sd + 3));
-    p.z = tr.z + 0.35 * hashDet(sd + 5);
-    const double v_sp = clampV(wind_ms * 0.28, 6.0, 38.0);
-    p.vx = tr.blast_dir_x * v_sp + 5.5 * hashDet(sd + 7);
-    p.vy = 3.5 + 6.5 * std::abs(hashDet(sd + 11));
-    p.vz = tr.blast_dir_z * v_sp + 5.5 * hashDet(sd + 13);
+    p.x = tr.x + 0.38 * hashDet(sd + 1);
+    p.y = std::max(0.55, snap_y + 0.55 * hashDet(sd + 3));
+    p.z = tr.z + 0.38 * hashDet(sd + 5);
+    const double v_sp = clampV(wind_ms * 0.24 + 5.0, 5.0, 34.0);
+    p.vx = tr.blast_dir_x * v_sp + 6.2 * hashDet(sd + 7);
+    p.vy = 2.8 + 6.8 * std::abs(hashDet(sd + 11));
+    p.vz = tr.blast_dir_z * v_sp + 6.2 * hashDet(sd + 13);
     p.rx = hashDet(sd + 17) * kPi;
     p.ry = hashDet(sd + 19) * kPi;
     p.rz = hashDet(sd + 23) * kPi;
-    p.wx = 7.0 * hashDet(sd + 29);
-    p.wy = 8.0 * hashDet(sd + 31);
-    p.wz = 7.5 * hashDet(sd + 37);
-    p.scale = 0.45 + 0.45 * std::abs(hashDet(sd + 41));
-    p.max_age_s = 4.5;
+    p.wx = 8.5 * hashDet(sd + 29);
+    p.wy = 9.5 * hashDet(sd + 31);
+    p.wz = 8.0 * hashDet(sd + 37);
+    p.scale = 0.42 + 0.58 * std::abs(hashDet(sd + 41));
+    p.max_age_s = 5.0;
     p.scorch = tr.scorch;
-    p.kind = 1;  // Pale-wood splinter / snapped branch
+    p.kind = 1;  // Pale fibrous sapwood splinter
+    particles_.push_back(p);
+  }
+}
+
+void TreeBlastWave3DSolver::spawnBarkBurst(const BlastTreeInstance3D& tr, double y_m,
+                                           double wind_ms, int count) {
+  for (int k = 0; k < count; ++k) {
+    if (particles_.size() >= 960) particles_.erase(particles_.begin());
+    const int sd = tr.id * 197 + k * 59 + static_cast<int>(sim_time_s_ * 130.0);
+    TreeBlastParticle3D p{};
+    const double ang = hashDet(sd + 1) * kPi;
+    const double rad = tr.trunk_diam_m * 0.65;
+    p.x = tr.x + std::cos(ang) * rad + tr.blast_dir_x * 0.25;
+    p.y = std::max(0.45, y_m + 0.85 * hashDet(sd + 3));
+    p.z = tr.z + std::sin(ang) * rad + tr.blast_dir_z * 0.25;
+    const double v_bk = clampV(wind_ms * 0.26 + 4.5, 4.0, 32.0);
+    p.vx = tr.blast_dir_x * v_bk + 5.8 * hashDet(sd + 7);
+    p.vy = 2.2 + 5.6 * std::abs(hashDet(sd + 11));
+    p.vz = tr.blast_dir_z * v_bk + 5.8 * hashDet(sd + 13);
+    p.rx = hashDet(sd + 17) * kPi;
+    p.ry = hashDet(sd + 19) * kPi;
+    p.rz = hashDet(sd + 23) * kPi;
+    p.wx = 10.5 * hashDet(sd + 29);
+    p.wy = 12.0 * hashDet(sd + 31);
+    p.wz = 9.5 * hashDet(sd + 37);
+    p.scale = 0.48 + 0.52 * std::abs(hashDet(sd + 41));
+    p.max_age_s = 5.2;
+    p.scorch = tr.scorch;
+    p.kind = 4;  // Dark curved outer bark slab / ripped phloem shard
     particles_.push_back(p);
   }
 }
@@ -408,7 +438,7 @@ void TreeBlastWave3DSolver::spawnDustSmokeBurst(double x, double y, double z,
                                                 double vx, double vy, double vz,
                                                 double scale, double life_s, int kind, int count) {
   for (int k = 0; k < count; ++k) {
-    if (particles_.size() >= 720) particles_.erase(particles_.begin());
+    if (particles_.size() >= 960) particles_.erase(particles_.begin());
     const int sd = static_cast<int>(particles_.size()) * 29 + k * 53 + static_cast<int>(sim_time_s_ * 100.0);
     TreeBlastParticle3D p{};
     p.x = x + 1.6 * hashDet(sd + 1);
@@ -610,7 +640,8 @@ TreeBlastWaveSummary TreeBlastWave3DSolver::step(double dt_s) {
             tr.upper_wz = -spin * tr.blast_dir_x;
             tr.bend_rad *= 0.35;  // Stump recoils upright after upper crown detaches!
             tr.bend_vel = -tr.bend_vel * 0.55;
-            spawnSplinterBurst(tr, snap_y, wind_ms, 14);
+            spawnSplinterBurst(tr, snap_y, wind_ms, 22);
+            spawnBarkBurst(tr, snap_y, wind_ms, 14);
             spawnTornBranch(tr, wind_ms, 3);
             spawnLeafBurst(tr, wind_ms, 28);
           }
@@ -752,16 +783,21 @@ TreeBlastWaveSummary TreeBlastWave3DSolver::step(double dt_s) {
       p.ry += p.wy * dt_frame;
       p.rz += p.wz * dt_frame;
       if (p.y < 0.08) { p.y = 0.08; p.vx *= 0.65; p.vz *= 0.65; p.vy = 0.0; }
-    } else if (p.kind == 1) {
-      // Heavy wood splinter / snapped branch
-      p.vy -= kGravity * dt_frame;
+    } else if (p.kind == 1 || p.kind == 4) {
+      // Heavy wood splinter (kind 1) or flat curved outer bark slab (kind 4 — higher wind drag!)
+      const double drag_k = (p.kind == 4) ? 1.55 : 0.72;
+      const double target_vx = (dx / r) * (uw * (p.kind == 4 ? 0.30 : 0.20));
+      const double target_vz = (dz / r) * (uw * (p.kind == 4 ? 0.30 : 0.20));
+      p.vx += (target_vx - p.vx) * clampV(dt_frame * drag_k, 0.0, 1.0);
+      p.vz += (target_vz - p.vz) * clampV(dt_frame * drag_k, 0.0, 1.0);
+      p.vy -= kGravity * (p.kind == 4 ? 0.78 : 0.96) * dt_frame;
       p.x += p.vx * dt_frame;
       p.y += p.vy * dt_frame;
       p.z += p.vz * dt_frame;
       p.rx += p.wx * dt_frame;
       p.ry += p.wy * dt_frame;
       p.rz += p.wz * dt_frame;
-      if (p.y < 0.12) { p.y = 0.12; p.vy *= -0.22; p.vx *= 0.55; p.vz *= 0.55; }
+      if (p.y < 0.10) { p.y = 0.10; p.vy *= -0.22; p.vx *= 0.55; p.vz *= 0.55; p.wx *= 0.5; p.wz *= 0.5; }
     } else {
       // Blast dust skirt / thermal pyrolysis smoke / fireball embers (buoyant rise + expansion!)
       p.vx *= std::exp(-0.85 * dt_frame);
@@ -792,8 +828,12 @@ TreeBlastWaveSummary TreeBlastWave3DSolver::step(double dt_s) {
       case TreeFailureState::UprootedRootPlate: ++n_uproot; break;
     }
   }
-  int air_leaves = 0;
-  for (const auto& p : particles_) if (p.kind == 0) ++air_leaves;
+  int air_leaves = 0, bark_n = 0, spl_n = 0;
+  for (const auto& p : particles_) {
+    if (p.kind == 0) ++air_leaves;
+    else if (p.kind == 1) ++spl_n;
+    else if (p.kind == 4) ++bark_n;
+  }
 
   summary_.sim_time_s = sim_time_s_;
   summary_.blast_age_s = blast_age_s_;
@@ -819,6 +859,8 @@ TreeBlastWaveSummary TreeBlastWave3DSolver::step(double dt_s) {
   summary_.torn_branches = static_cast<int>(branches_.size());
   summary_.airborne_leaves = air_leaves;
   summary_.total_leaves_torn = total_leaves_torn_;
+  summary_.bark_shards = bark_n;
+  summary_.wood_splinters = spl_n;
   summary_.active_particles = static_cast<int>(particles_.size());
 
   if (!detonated_) {
@@ -841,19 +883,19 @@ TreeBlastWaveSummary TreeBlastWave3DSolver::step(double dt_s) {
 }
 
 std::string TreeBlastWave3DSolver::statusJson() const {
-  char buf[720];
+  char buf[760];
   std::snprintf(
       buf, sizeof(buf),
       "{\"preset\":\"%s\",\"layout\":\"%s\",\"t\":%.3f,\"rs\":%.1f,\"mach\":%.2f,"
       "\"p_kpa\":%.1f,\"u_pos\":%.1f,\"u_neg\":%.1f,\"leaf\":%.1f,\"brk_pct\":%.1f,\"bend\":%.1f,"
-      "\"tot\":%d,\"int\":%d,\"whip\":%d,\"snap\":%d,\"upr\":%d,\"brn\":%d,\"lvs\":%d,\"pts\":%d,\"ph\":%d,\"st\":\"%s\"}",
+      "\"tot\":%d,\"int\":%d,\"whip\":%d,\"snap\":%d,\"upr\":%d,\"brn\":%d,\"lvs\":%d,\"bark\":%d,\"spl\":%d,\"pts\":%d,\"ph\":%d,\"st\":\"%s\"}",
       treeBlastPresetLabel(cfg_.preset), treeBlastStandLayoutLabel(cfg_.layout),
       summary_.blast_age_s, summary_.shock_radius_m, summary_.shock_mach,
       summary_.peak_overpressure_kpa, summary_.peak_wind_ms, summary_.min_suction_wind_ms,
       summary_.avg_leaf_retention_pct, summary_.avg_branch_retention_pct, summary_.max_bend_deg,
       summary_.total_trees, summary_.intact_trees, summary_.whipped_trees,
       summary_.snapped_trees, summary_.uprooted_trees, summary_.torn_branches,
-      summary_.airborne_leaves, summary_.active_particles,
+      summary_.airborne_leaves, summary_.bark_shards, summary_.wood_splinters, summary_.active_particles,
       summary_.blast_phase, summary_.status_label.c_str());
   return buf;
 }

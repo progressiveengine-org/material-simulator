@@ -60,6 +60,7 @@
     <button type="button" class="quick-pill" data-quick="renault_ft10" data-i18n="ui.quick_ft10">Renault FT-17 Armor &amp; Turret Pop</button>
     <button type="button" class="quick-pill" data-quick="rebar_collapse10" data-i18n="ui.quick_rebar10">Knock Out Brick / RC Rebar Collapse</button>
     <button type="button" class="quick-pill" data-quick="tree_blast11" data-i18n="ui.quick_tree_blast11">Blast Wave vs DriveSim High+ Trees</button>
+    <button type="button" class="quick-pill" data-quick="urban_blast12" data-i18n="ui.quick_urban_blast12">East Mega Blast Wave vs Industrial &amp; City Quarter</button>
   </div>
 
   <nav class="tabs" role="tablist">
@@ -112,6 +113,7 @@
     <button class="tab" data-tab="renault_ft_10" data-cat="ballistics" data-i18n="showcase.renault_ft_10">Renault FT-17 Museum Armor &amp; Ballistics 5.0 (Crater / ERA / Cook-Off)</button>
     <button class="tab" data-tab="rebar_collapse_10" data-cat="structures" data-i18n="showcase.rebar_collapse_10">Brick-by-Brick &amp; RC Exposed Rebar 3D Collapse 2.0 (Click to Knock Out)</button>
     <button class="tab" data-tab="tree_blast_11" data-cat="ballistics" data-i18n="showcase.tree_blast_11">DriveSim High+ Trees vs Supersonic Blast Wave (GLB + Flex + Snap + Leaf Strip)</button>
+    <button class="tab" data-tab="urban_blast_12" data-cat="ballistics" data-i18n="showcase.urban_blast_12">Industrial &amp; Residential Quarter vs East Mega Blast Wave (Halls + Chimney + 5F + DriveSim Trees)</button>
   </nav>
 
   <main class="workspace">
@@ -2265,6 +2267,36 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m50" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m50_preset">East Blast Wave Scenario (E -&gt; W)</span>
+          <select id="inp-m50-preset">
+            <option value="airburst_15kt_east">15 kt Eastward Mach Stem (Shed Stripping + Chimney Snap + 45 Windows)</option>
+            <option value="extreme_50kt_east">50 kt Extreme East Mach Wave (5F Residential Bay Collapse + Full Ruin)</option>
+            <option value="port_plant_20t_east">20 t East Port / Plant Explosion (Beirut/Tianjin Spatial Gradient)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m50_view">Camera Framing (East = Right -&gt; West = Left)</span>
+          <select id="inp-m50-view">
+            <option value="0">Full District Panorama (East Industrial -&gt; West Residential)</option>
+            <option value="1">Close-Up: Steel Industrial Hall, 26 m Smokestack &amp; Silos</option>
+            <option value="2">Close-Up: 5-Story Apartment Block, Timber House &amp; DriveSim Trees</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m50_yield">TNT-Equivalent Yield (metric tons)</span>: <strong id="val-m50-yield">15000</strong>
+          <input id="inp-m50-yield" type="range" min="10" max="60000" step="10" value="15000" />
+        </label>
+        <label class="field"><span data-i18n="ui.m50_standoff">East Epicenter Standoff Distance (m)</span>: <strong id="val-m50-standoff">1100</strong>
+          <input id="inp-m50-standoff" type="range" min="90" max="2200" step="10" value="1100" />
+        </label>
+        <label class="field"><span data-i18n="ui.m50_strength">Building &amp; Timber Structural Strength Factor</span>: <strong id="val-m50-strength">1.00</strong>
+          <input id="inp-m50-strength" type="range" min="0.50" max="1.60" step="0.05" value="1.00" />
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m50-detonate" type="button" class="primary" data-i18n="ui.m50_detonate">Launch East Blast Wave (E -&gt; W)</button>
+          <button id="btn-m50-reset" type="button" data-i18n="ui.m50_reset">Rebuild Intact District</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -2371,6 +2403,6 @@ G01 X-110 Y20 Z-24</textarea>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=53"></script>
+  <script src="app.js?v=54"></script>
 </body>
 </html>

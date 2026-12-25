@@ -96,6 +96,7 @@
     renault_ft_10: 91,
     rebar_collapse_10: 92,
     tree_blast_11: 93,
+    urban_blast_12: 94,
   };
 
   let pe3dDebounceTimer = 0;
@@ -272,6 +273,10 @@
     }
     if (activeTab === "tree_blast_11") {
       sc = 93;
+      loadDriveSimTreeGlbsIntoPe3D();
+    }
+    if (activeTab === "urban_blast_12") {
+      sc = 94;
       loadDriveSimTreeGlbsIntoPe3D();
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
@@ -1024,6 +1029,13 @@
         const sf = parseFloat(document.getElementById("inp-m49-soil").value) || 0.65;
         pe3dMod.ccall("pe3d_set_tree_blast11_params", null, ["string", "string", "number", "number", "number"], [pr, ly, yk, hb, sf]);
       }
+      if (scope === "all" || scope === "urban_blast_12") {
+        const pr = document.getElementById("inp-m50-preset").value;
+        const yt = parseFloat(document.getElementById("inp-m50-yield").value) || 15000.0;
+        const sd = parseFloat(document.getElementById("inp-m50-standoff").value) || 1100.0;
+        const st = parseFloat(document.getElementById("inp-m50-strength").value) || 1.0;
+        pe3dMod.ccall("pe3d_set_urban_blast12_params", null, ["string", "number", "number", "number"], [pr, yt, sd, st]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1034,7 +1046,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1043,7 +1055,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=53";
+  const WASM_VER = "v=54";
   let driveSimTreeGlbsStarted = false;
   async function loadDriveSimTreeGlbsIntoPe3D() {
     if (driveSimTreeGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -1068,7 +1080,7 @@
         console.warn("DriveSim High+ tree GLB load warning:", path, err);
       }
     }
-    if (loaded > 0 && activeTab === "tree_blast_11") {
+    if (loaded > 0 && (activeTab === "tree_blast_11" || activeTab === "urban_blast_12")) {
       showPe3DInspector(`Loaded ${loaded}/3 genuine DriveSim High+ Poly Haven 3D tree GLBs (Broadleaf + Conifer + Shrub)!`);
       forceTelemetryRefresh = true;
     }
@@ -4275,6 +4287,7 @@
       document.getElementById("panel-m47").classList.toggle("hidden", activeTab !== "renault_ft_10");
       document.getElementById("panel-m48").classList.toggle("hidden", activeTab !== "rebar_collapse_10");
       document.getElementById("panel-m49").classList.toggle("hidden", activeTab !== "tree_blast_11");
+      document.getElementById("panel-m50").classList.toggle("hidden", activeTab !== "urban_blast_12");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -7324,6 +7337,13 @@
         document.getElementById("inp-m49-hob").value = "14";
         document.getElementById("val-m49-hob").textContent = "14";
         clickTab("tree_blast_11");
+      } else if (q === "urban_blast12") {
+        document.getElementById("inp-m50-preset").value = "airburst_15kt_east";
+        document.getElementById("inp-m50-yield").value = "15000";
+        document.getElementById("val-m50-yield").textContent = "15000";
+        document.getElementById("inp-m50-standoff").value = "1100";
+        document.getElementById("val-m50-standoff").textContent = "1100";
+        clickTab("urban_blast_12");
       }
     });
   });
@@ -7584,6 +7604,43 @@
     if (pe3dReady && pe3dMod) {
       pe3dMod.ccall("pe3d_tree_blast11_reset", null, [], []);
       showPe3DInspector("DriveSim High+ forest regrown intact — blast wave armed!");
+    }
+    forceTelemetryRefresh = true;
+  });
+
+  // Tab #50: Complex Industrial & Residential Quarter vs East-to-West Mega Blast Wave (Scene 94)
+  document.getElementById("inp-m50-preset").addEventListener("change", () => {
+    const pr = document.getElementById("inp-m50-preset").value;
+    const def = (pr === "extreme_50kt_east") ? [50000, 1100]
+              : (pr === "port_plant_20t_east") ? [20, 130]
+              : [15000, 1100];
+    document.getElementById("inp-m50-yield").value = String(def[0]);
+    document.getElementById("val-m50-yield").textContent = String(def[0]);
+    document.getElementById("inp-m50-standoff").value = String(def[1]);
+    document.getElementById("val-m50-standoff").textContent = String(def[1]);
+    simClockS = 0; syncPe3DScene(); pushSlidersToPe3D("urban_blast_12", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m50-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m50-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_urban_blast12_set_view", null, ["number"], [v]);
+  });
+  ["inp-m50-yield", "inp-m50-standoff", "inp-m50-strength"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("urban_blast_12", false); forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m50-detonate").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_urban_blast12_detonate", null, [], []);
+      showPe3DInspector("Launched large supersonic Mach blast wave from the EAST (+X -> -X) across Industrial & Residential Quarter!");
+    }
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m50-reset").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_urban_blast12_reset", null, [], []);
+      showPe3DInspector("Industrial halls, 26 m smokestack, 5F apartments & DriveSim avenue rebuilt intact — ready!");
     }
     forceTelemetryRefresh = true;
   });
@@ -8254,10 +8311,49 @@
       ["Blast Shock Front / Mach", `R = ${Number(s.rs ?? 0).toFixed(1)} m | Mach ${Number(s.mach ?? 1).toFixed(2)} | Peak ${Number(s.p_kpa ?? 0).toFixed(0)} kPa`],
       ["Positive Wind / Neg Suction", `+${Number(s.u_pos ?? 0).toFixed(0)} m/s outward | ${Number(s.u_neg ?? 0).toFixed(0)} m/s reverse suction`],
       ["DriveSim Trees (Intact/Snap)", `${s.int ?? 0} intact | ${s.whip ?? 0} whipped | ${s.snap ?? 0} snapped | ${s.upr ?? 0} uprooted`],
-      ["Canopy / Torn Branches / Leaves", `Foliage ${Number(s.leaf ?? 100).toFixed(0)}% | Limbs ${Number(s.brk_pct ?? 100).toFixed(0)}% | ${s.brn ?? 0} torn boughs | ${s.lvs ?? 0} airborne leaves`],
+      ["Canopy / Torn Branches / Bark", `Foliage ${Number(s.leaf ?? 100).toFixed(0)}% | Limbs ${Number(s.brk_pct ?? 100).toFixed(0)}% | ${s.brn ?? 0} boughs | ${s.bark ?? 0} bark & ${s.spl ?? 0} splinters | ${s.lvs ?? 0} leaves`],
       ["DriveSim High+ GLB Assets", `${glbCount}/3 Poly Haven CC0 GLBs loaded (Broadleaf + Conifer + Shrub)`],
     ];
     const kind = ((s.snap ?? 0) + (s.upr ?? 0) > 0) ? "danger" : ((s.ph === 1 || s.ph === 2 || s.ph === 3) ? "warn" : "safe");
+    updateTelemetry(items, kind, s.st || "ARMED");
+  }
+
+  function renderTab50UrbanBlast12() {
+    let s = {};
+    let glbMask = 0;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_urban_blast12_status_json", "string", [], []) || "{}");
+        glbMask = pe3dMod.ccall("pe3d_drivesim_tree_glb_mask", "number", [], []) || 0;
+      }
+    } catch (_e) {}
+
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText(`East -> West Mega Blast Wave vs Industrial & Residential Quarter — ${s.st || "ARMED"}`, 22, 32);
+    ctx.fillStyle = "#38bdf8"; ctx.font = "13px system-ui, sans-serif";
+    ctx.fillText(`Wavefront X = ${Number(s.fx ?? 66).toFixed(1)} m (E -> W) | Mach ${Number(s.mach ?? 1).toFixed(2)} | East ${Number(s.pe ?? 0).toFixed(0)} kPa -> West ${Number(s.pw ?? 0).toFixed(0)} kPa`, 22, 56);
+
+    const bx = 56, bw = W - 112;
+    const stripFrac = Math.max(0, Math.min(1, Number(s.pstr ?? 0) / Math.max(1, Number(s.ptot ?? 58))));
+    ctx.fillStyle = "#1e293b"; ctx.fillRect(bx, 90, bw, 26);
+    ctx.fillStyle = stripFrac > 0.5 ? "#ef4444" : (stripFrac > 0.1 ? "#f59e0b" : "#22c55e");
+    ctx.fillRect(bx, 90, stripFrac * bw, 26);
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillText(`Industrial Cladding Stripped: ${s.pstr ?? 0}/${s.ptot ?? 58} | Chimney Rings Fallen: ${s.chim ?? 0}/8 | Windows Shattered: ${s.wbrk ?? 0}/${s.wtot ?? 55}`, bx, 82);
+    ctx.fillStyle = "#94a3b8"; ctx.font = "12px system-ui, sans-serif";
+    ctx.fillText("Switch to '3D Progressive Engine (WebGL2)' to watch the East Mach Wall sweep Steel Hall #1, 26 m Smokestack, 5F Apartments & DriveSim Trees!", bx, H - 24);
+
+    const glbCount = ((glbMask & 1) ? 1 : 0) + ((glbMask & 2) ? 1 : 0) + ((glbMask & 4) ? 1 : 0);
+    const items = [
+      ["East -> West Mach Front", `X = ${Number(s.fx ?? 66).toFixed(1)} m | Mach ${Number(s.mach ?? 1).toFixed(2)} | East ${Number(s.pe ?? 0).toFixed(0)} -> West ${Number(s.pw ?? 0).toFixed(0)} kPa`],
+      ["Blast Wind / Reverse Suction", `-${Number(s.uw ?? 0).toFixed(0)} m/s Westward | +${Number(s.ue ?? 0).toFixed(0)} m/s East suction`],
+      ["Industrial Halls & Smokestack", `Cladding ${s.pstr ?? 0}/${s.ptot ?? 58} stripped | Chimney ${s.chim ?? 0}/8 rings fallen`],
+      ["5F Apartments & Timber House", `Windows ${s.wbrk ?? 0}/${s.wtot ?? 55} blown (${s.gls ?? 0} glass) | 5F bays ${s.aptc ?? 0} collapsed | Timber ${s.timb ?? 0}`],
+      ["DriveSim Trees (Bark/Splinters)", `${s.tsnap ?? 0}/${s.ttot ?? 16} snapped | ${s.brn ?? 0} boughs | ${s.bark ?? 0} bark & ${s.spl ?? 0} splinters | ${s.lvs ?? 0} leaves (${glbCount}/3 GLB)`],
+    ];
+    const kind = ((s.chim ?? 0) > 0 || (s.aptc ?? 0) > 0 || (s.pstr ?? 0) > 10) ? "danger" : ((s.ph === 1 || s.ph === 2 || s.ph === 3) ? "warn" : "safe");
     updateTelemetry(items, kind, s.st || "ARMED");
   }
 
@@ -8350,6 +8446,7 @@
     else if (activeTab === "renault_ft_10") renderTab47RenaultFt10();
     else if (activeTab === "rebar_collapse_10") renderTab48RebarCollapse10();
     else if (activeTab === "tree_blast_11") renderTab49TreeBlast11();
+    else if (activeTab === "urban_blast_12") renderTab50UrbanBlast12();
     else renderMillingEmMultiscale();
   }
 
