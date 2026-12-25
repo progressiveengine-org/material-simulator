@@ -41,41 +41,45 @@ struct UrbanBlastWaveConfig {
   double structural_strength = 1.0;  // Multiplier on building resistance [0.45 .. 1.85]
 };
 
-/// 6-DOF Detachable Sheet / Plank / Rafter / Tile: corrugated metal sheets (with crumple factor),
-/// timber siding boards, roof rafters, terracotta roof tiles, balcony railings & apartment roof parapets.
+/// 6-DOF Detachable Sheet / Plank / Rafter / Tile with true physical mass (kg), inertia & projected area (m^2)!
 struct UrbanCladdingPanel3D {
   int id = 0;
   int group = 0;          // 0=SteelHallWall, 1=SteelHallRoof, 2=BrickShopRoof, 3=TimberPlank, 4=TimberRoofTile, 5=AptParapet, 6=TimberRafter
   double hx = 1.5, hy = 1.5, hz = 0.08;
+  double mass_kg = 95.0;  // Real physical mass from material density & sheet thickness
+  double area_m2 = 8.0;   // Real face surface area for quadratic aerodynamic drag & lift
+  double cd = 1.15;       // Flat-plate aerodynamic drag coefficient
   double x = 0.0, y = 0.0, z = 0.0;
   double vx = 0.0, vy = 0.0, vz = 0.0;
   double rx = 0.0, ry = 0.0, rz = 0.0;
   double wx = 0.0, wy = 0.0, wz = 0.0;
   double fail_p_kpa = 14.0;
   double reflected_mul = 1.0;
-  double crumple = 0.0;   // [0..1] plastic sheet bending/buckling once torn loose!
+  double crumple = 0.0;   // [0..1] plastic sheet bending/buckling once torn loose
   double scorch = 0.0;
   bool detached = false;
   bool grounded = false;
 };
 
-/// 6-DOF Individual Masonry Brick Block, Hollow Chimney Arc Segment, Precast Wall Panel, Spandrel,
-/// Balcony Slab, Floor Slab, or Stove Chimney Brick!
+/// 6-DOF Individual Masonry Brick Block, Hollow Chimney Arc, Precast Wall Panel, Balcony Slab,
+/// or RC Floor Slab — integrated by true F = m*a with material density (1900-2400 kg/m^3) & rubble stacking!
 struct UrbanMasonryBlock3D {
   int id = 0;
   int kind = 0;           // 0=ChimneyArcBrick, 1=BrickWorkshopBlock, 2=AptExteriorWallPanel,
                           // 3=AptFloorSlab, 4=AptBalconySlab, 5=StoveChimneyBrick, 6=HallBrickPlinth
-  int section = 0;        // Tier / bay / column index
-  int floor = 0;          // Row / floor index
-  int variant = 0;        // Color/material sub-variant (e.g., 1=red aviation band, 2=white band)
+  int section = 0;
+  int floor = 0;
+  int variant = 0;
   double hx = 0.6, hy = 0.4, hz = 0.2;
+  double mass_kg = 1200.0;  // Real SI mass: rho * 8*hx*hy*hz (brick 1900, RC concrete 2400 kg/m^3!)
+  double area_m2 = 2.0;     // Cross-sectional area exposed to East->West blast flow
   double x = 0.0, y = 0.0, z = 0.0;
   double vx = 0.0, vy = 0.0, vz = 0.0;
   double rx = 0.0, ry = 0.0, rz = 0.0;
   double wx = 0.0, wy = 0.0, wz = 0.0;
   double fail_p_kpa = 28.0;
   double reflected_mul = 1.35;
-  double damage = 0.0;    // [0..1] mortar/concrete cracking damage
+  double damage = 0.0;
   double scorch = 0.0;
   bool failed = false;
   bool grounded = false;
@@ -126,16 +130,19 @@ struct UrbanPole3D {
   bool sparked = false;
 };
 
-/// 3D Debris & Multi-Material Dust Particle in Scene 94.
+/// 3D Debris & Multi-Material Dust Particle in Scene 94 (true mass & ballistic drag!).
 struct UrbanDebrisParticle3D {
   double x = 0.0, y = 0.0, z = 0.0;
   double vx = 0.0, vy = 0.0, vz = 0.0;
   double rx = 0.0, ry = 0.0, rz = 0.0;
   double wx = 0.0, wy = 0.0, wz = 0.0;
+  double mass_kg = 4.0;
+  double area_m2 = 0.06;
   double scale = 0.4;
   double age_s = 0.0;
   double max_age_s = 4.5;
   double scorch = 0.0;
+  bool grounded = false;
   int dust_mat = 0;  // For kind==2 dust: 0=earth/tan, 1=red brick dust, 2=grey concrete dust, 3=dark soot/smoke
   int kind = 0;      // 0=sunlit leaf sprig, 1=pale wood splinter, 2=dust/smoke plume,
                      // 3=glass shard, 4=dark bark shard, 5=ember/spark,
@@ -205,17 +212,24 @@ class UrbanBlastWave3DSolver {
  private:
   void buildDistrict();
   void sampleWaveAtX(double x_m, double t_blast_s,
-                     double& out_p_kpa, double& out_q_kpa, double& out_wind_x_ms) const noexcept;
+                     double& out_p_kpa, double& out_q_kpa, double& out_wind_x_ms,
+                     double& out_rho_air) const noexcept;
+  [[nodiscard]] double sampleRubbleFloorY(double x_m, double z_m) const noexcept;
+  void depositRubbleHeight(double x_m, double z_m, double dh_m) noexcept;
   void spawnParticle(double x, double y, double z, double vx, double vy, double vz,
                      double scale, double life_s, double scorch, int kind, int count,
                      int seed_base, int dust_mat = 0);
   void spawnTreeBranch(const BlastTreeInstance3D& tr, double wind_x_ms, int count);
 
+  static constexpr int kRubbleNx = 64;
+  static constexpr int kRubbleNz = 32;
+  double rubble_h_[kRubbleNx * kRubbleNz] = {};  // 2D ground debris pile heightfield (m) over x in [-64,64], z in [-32,32]
+
   UrbanBlastWaveConfig cfg_{};
   double sim_time_s_ = 0.0;
   double blast_age_s_ = 0.0;
   bool detonated_ = false;
-  double visual_wave_speed_ms_ = 62.0;
+  double shock_speed_ms_ = 402.0;  // True Rankine-Hugoniot physical Mach shock speed U_s = M_s * c_0 (m/s)!
   double start_x_m_ = 66.0;
   double wavefront_x_m_ = 66.0;
   double hall_frame_sway_rad_ = 0.0;

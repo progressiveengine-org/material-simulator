@@ -6,9 +6,11 @@
 //   3. 20 t Port/Plant Blast: steep spatial attenuation gradient (East > 3x West) + Rebuild/Arm reset!
 //   4. Progressive Engine 3D Scene 94 + 3/3 DriveSim High+ CC0 GLB integration check!
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <vector>
 
 #include "physics/urban_blast_wave_3d_solver.h"
 #if MS_HAS_PROGRESSIVE_ENGINE
@@ -26,9 +28,39 @@ int main() {
     assert(sol.windows().size() >= 50u);
     assert(sol.trees().size() == 16u);
 
-    ms::UrbanBlastWaveSummary s{};
-    for (int k = 0; k < 160; ++k) s = sol.step(0.025);
+    // Record initial heights to verify ZERO fake upward floating on heavy masonry/bricks!
+    std::vector<double> init_y(sol.masonry().size(), 0.0);
+    for (std::size_t i = 0; i < sol.masonry().size(); ++i) init_y[i] = sol.masonry()[i].y;
 
+    ms::UrbanBlastWaveSummary s{};
+    double max_masonry_y_gain = 0.0;
+    double fx_at_040s = 66.0;
+    int wshop_failed_24s = 0, wshop_grounded_24s = 0;
+    for (int k = 0; k < 160; ++k) {
+      s = sol.step(0.025);
+      for (std::size_t i = 0; i < sol.masonry().size(); ++i) {
+        const auto& m = sol.masonry()[i];
+        assert(std::isfinite(m.x) && std::isfinite(m.y) && std::isfinite(m.z));
+        max_masonry_y_gain = std::max(max_masonry_y_gain, m.y - init_y[i]);
+      }
+      if (k == 15) fx_at_040s = s.wavefront_x_m;  // t = 0.40 s
+      if (k == 95) {  // t = 2.40 s: Workshop #2 bricks must already have landed under 9.81 m/s^2 gravity!
+        for (const auto& m : sol.masonry()) {
+          if (m.kind == 1 && m.failed) {
+            ++wshop_failed_24s;
+            if (m.grounded) ++wshop_grounded_24s;
+          }
+        }
+      }
+    }
+    for (const auto& p : sol.particles()) {
+      assert(std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z));
+    }
+
+    assert(fx_at_040s < -55.0);                // True 1:1 physical Mach shock speed (> 400 m/s)!
+    assert(max_masonry_y_gain < 0.25);         // ZERO synthetic upward brick launch!
+    assert(wshop_failed_24s >= 30 && wshop_grounded_24s * 4 >= wshop_failed_24s * 3);  // >= 75% landed by 2.4 s!
+    assert(s.flying_bricks == 0);              // By t = 4.0 s ZERO heavy clay bricks linger in mid-air!
     assert(s.wavefront_x_m < -45.0);
     assert(s.east_peak_p_kpa > 40.0 && s.east_peak_p_kpa > s.west_peak_p_kpa);
     assert(s.peak_wind_west_ms > 70.0);
@@ -43,25 +75,47 @@ int main() {
     assert(!sol.silos().empty() && sol.silos()[0].dent_east > 0.25);
     assert(sol.statusJson().find("\"fbrk\"") != std::string::npos);
 
-    std::printf("[URBAN-BLAST-1] 15kt Brick-by-Brick OK | Pe=%.1fkPa Pw=%.1fkPa chim=%d/%d wshop_brk=%d apt_p=%d tank=%d\n",
-                s.east_peak_p_kpa, s.west_peak_p_kpa, s.chimney_bricks_fallen, s.chimney_bricks_total,
-                s.workshop_bricks_fallen, s.apt_panels_blown, s.tank_car_derailed ? 1 : 0);
+    std::printf("[URBAN-BLAST-1] 15kt Newtonian 1:1 OK | fx(0.4s)=%.1fm maxYGain=%.2fm wshopLand=%d/%d@2.4s fbrk(4s)=%d chim=%d/%d\n",
+                fx_at_040s, max_masonry_y_gain, wshop_grounded_24s, wshop_failed_24s,
+                s.flying_bricks, s.chimney_bricks_fallen, s.chimney_bricks_total);
   }
 
-  // 2. 50 kt Extreme Mach Wave: exterior precast panels & RC floor slabs collapse exposing inner rooms & rebar!
+  // 2. 50 kt Extreme Mach Wave: mass/inertia separation (steel sheets >> 63-ton RC floor slabs!)
   {
     ms::UrbanBlastWaveConfig cfg{};
     cfg.preset = ms::UrbanBlastPreset::ExtremeMach50KtEast;
     ms::UrbanBlastWave3DSolver sol(cfg);
+    std::vector<double> init_pan_x(sol.panels().size(), 0.0);
+    for (std::size_t i = 0; i < sol.panels().size(); ++i) init_pan_x[i] = sol.panels()[i].x;
+    std::vector<double> init_blk_x(sol.masonry().size(), 0.0);
+    for (std::size_t i = 0; i < sol.masonry().size(); ++i) init_blk_x[i] = sol.masonry()[i].x;
+
     ms::UrbanBlastWaveSummary s{};
     for (int k = 0; k < 130; ++k) s = sol.step(0.025);
     assert(s.east_peak_p_kpa > 95.0);
     assert(s.apt_panels_blown >= 20);         // Exterior apartment wall panels & balconies blown off!
     assert(s.apt_slabs_collapsed >= 4);       // Eastern RC floor slabs collapse!
     assert(s.trees_snapped >= 2);
-    std::printf("[URBAN-BLAST-2] 50kt Extreme OK | Pe=%.1fkPa apt_panels=%d apt_slabs=%d fbrk=%d fcon=%d snap=%d\n",
-                s.east_peak_p_kpa, s.apt_panels_blown, s.apt_slabs_collapsed,
-                s.flying_bricks, s.flying_concrete, s.trees_snapped);
+
+    double sheet_dx_sum = 0.0, slab_dx_sum = 0.0;
+    int sheet_n = 0, slab_n = 0;
+    for (std::size_t i = 0; i < sol.panels().size(); ++i) {
+      if (sol.panels()[i].detached && (sol.panels()[i].group == 0 || sol.panels()[i].group == 1)) {
+        sheet_dx_sum += (init_pan_x[i] - sol.panels()[i].x);
+        ++sheet_n;
+      }
+    }
+    for (std::size_t i = 0; i < sol.masonry().size(); ++i) {
+      if (sol.masonry()[i].failed && sol.masonry()[i].kind == 3) {
+        slab_dx_sum += (init_blk_x[i] - sol.masonry()[i].x);
+        ++slab_n;
+      }
+    }
+    const double mean_sheet_dx = (sheet_n > 0) ? (sheet_dx_sum / sheet_n) : 0.0;
+    const double mean_slab_dx = (slab_n > 0) ? (slab_dx_sum / slab_n) : 100.0;
+    assert(mean_sheet_dx > 2.5 * std::max(0.5, mean_slab_dx));  // Light steel sheets fly >> 63-ton RC floor slabs!
+    std::printf("[URBAN-BLAST-2] 50kt Inertia Separation OK | sheet_dx=%.1fm vs 63t_slab_dx=%.1fm apt_p=%d apt_s=%d snap=%d\n",
+                mean_sheet_dx, mean_slab_dx, s.apt_panels_blown, s.apt_slabs_collapsed, s.trees_snapped);
   }
 
   // 3. 20 t Port/Plant Blast: steep spatial attenuation gradient (East > 3x West) + Rebuild/Arm reset!

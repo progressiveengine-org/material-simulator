@@ -352,11 +352,11 @@ void TreeBlastWave3DSolver::spawnTornBranch(const BlastTreeInstance3D& tr, doubl
     br.y = std::max(1.2, tr.height_m * frac_h * std::max(0.22, std::cos(bend_eff)));
     br.z = tr.z + tr.blast_dir_z * (bend_off + 0.45) + tr.blast_dir_x * side;
 
-    // Realistic heavy timber bough ballistic launch (stays visible tumbling across forest & asphalt road!)
-    const double v_br = clampV(wind_ms * 0.14 + 4.5, -18.0, 22.0);
-    const double lat_v = 4.2 * hashDet(sd + 7);
+    // Realistic heavy timber bough ballistic launch (zero synthetic upward fountain!)
+    const double v_br = clampV(wind_ms * 0.12 + 3.0, -16.0, 18.0);
+    const double lat_v = 3.2 * hashDet(sd + 7);
     br.vx = tr.blast_dir_x * v_br - tr.blast_dir_z * lat_v;
-    br.vy = 2.4 + 4.2 * std::abs(hashDet(sd + 11));
+    br.vy = 0.4 + 1.5 * std::abs(hashDet(sd + 11));
     br.vz = tr.blast_dir_z * v_br + tr.blast_dir_x * lat_v;
     br.rx = hashDet(sd + 13) * kPi;
     br.ry = hashDet(sd + 17) * kPi;
@@ -387,10 +387,10 @@ void TreeBlastWave3DSolver::spawnSplinterBurst(const BlastTreeInstance3D& tr, do
     p.x = tr.x + 0.38 * hashDet(sd + 1);
     p.y = std::max(0.55, snap_y + 0.55 * hashDet(sd + 3));
     p.z = tr.z + 0.38 * hashDet(sd + 5);
-    const double v_sp = clampV(wind_ms * 0.24 + 5.0, 5.0, 34.0);
-    p.vx = tr.blast_dir_x * v_sp + 6.2 * hashDet(sd + 7);
-    p.vy = 2.8 + 6.8 * std::abs(hashDet(sd + 11));
-    p.vz = tr.blast_dir_z * v_sp + 6.2 * hashDet(sd + 13);
+    const double v_sp = clampV(wind_ms * 0.18 + 3.5, 3.5, 26.0);
+    p.vx = tr.blast_dir_x * v_sp + 4.5 * hashDet(sd + 7);
+    p.vy = 0.6 + 1.9 * std::abs(hashDet(sd + 11));
+    p.vz = tr.blast_dir_z * v_sp + 4.5 * hashDet(sd + 13);
     p.rx = hashDet(sd + 17) * kPi;
     p.ry = hashDet(sd + 19) * kPi;
     p.rz = hashDet(sd + 23) * kPi;
@@ -416,10 +416,10 @@ void TreeBlastWave3DSolver::spawnBarkBurst(const BlastTreeInstance3D& tr, double
     p.x = tr.x + std::cos(ang) * rad + tr.blast_dir_x * 0.25;
     p.y = std::max(0.45, y_m + 0.85 * hashDet(sd + 3));
     p.z = tr.z + std::sin(ang) * rad + tr.blast_dir_z * 0.25;
-    const double v_bk = clampV(wind_ms * 0.26 + 4.5, 4.0, 32.0);
-    p.vx = tr.blast_dir_x * v_bk + 5.8 * hashDet(sd + 7);
-    p.vy = 2.2 + 5.6 * std::abs(hashDet(sd + 11));
-    p.vz = tr.blast_dir_z * v_bk + 5.8 * hashDet(sd + 13);
+    const double v_bk = clampV(wind_ms * 0.20 + 3.2, 3.0, 24.0);
+    p.vx = tr.blast_dir_x * v_bk + 4.2 * hashDet(sd + 7);
+    p.vy = 0.5 + 1.6 * std::abs(hashDet(sd + 11));
+    p.vz = tr.blast_dir_z * v_bk + 4.2 * hashDet(sd + 13);
     p.rx = hashDet(sd + 17) * kPi;
     p.ry = hashDet(sd + 19) * kPi;
     p.rz = hashDet(sd + 23) * kPi;
@@ -723,7 +723,7 @@ TreeBlastWaveSummary TreeBlastWave3DSolver::step(double dt_s) {
       const double target_vz = (dz / r) * (uw * 0.22);
       br.vx += (target_vx - br.vx) * clampV(dt_frame * 1.15, 0.0, 1.0);
       br.vz += (target_vz - br.vz) * clampV(dt_frame * 1.15, 0.0, 1.0);
-      br.vy -= kGravity * 0.88 * dt_frame;  // Slight aerodynamic drag lift from attached twigs/foliage
+      br.vy -= kGravity * dt_frame;  // Strict 1.0 * 9.81 m/s^2 gravity on severed limbs!
       br.x += br.vx * dt_frame;
       br.y += br.vy * dt_frame;
       br.z += br.vz * dt_frame;
@@ -790,14 +790,22 @@ TreeBlastWaveSummary TreeBlastWave3DSolver::step(double dt_s) {
       const double target_vz = (dz / r) * (uw * (p.kind == 4 ? 0.30 : 0.20));
       p.vx += (target_vx - p.vx) * clampV(dt_frame * drag_k, 0.0, 1.0);
       p.vz += (target_vz - p.vz) * clampV(dt_frame * drag_k, 0.0, 1.0);
-      p.vy -= kGravity * (p.kind == 4 ? 0.78 : 0.96) * dt_frame;
+      p.vy -= kGravity * dt_frame;
       p.x += p.vx * dt_frame;
       p.y += p.vy * dt_frame;
       p.z += p.vz * dt_frame;
       p.rx += p.wx * dt_frame;
       p.ry += p.wy * dt_frame;
       p.rz += p.wz * dt_frame;
-      if (p.y < 0.10) { p.y = 0.10; p.vy *= -0.22; p.vx *= 0.55; p.vz *= 0.55; p.wx *= 0.5; p.wz *= 0.5; }
+      if (p.y < 0.10) {
+        p.y = 0.10;
+        p.vy *= -0.16;
+        p.vx *= 0.42;
+        p.vz *= 0.42;
+        p.wx *= 0.40;
+        p.wy *= 0.40;
+        p.wz *= 0.40;
+      }
     } else {
       // Blast dust skirt / thermal pyrolysis smoke / fireball embers (buoyant rise + expansion!)
       p.vx *= std::exp(-0.85 * dt_frame);
