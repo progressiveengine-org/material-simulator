@@ -481,5 +481,14 @@
   "ui.m50_standoff": "东方爆心距离 (米)",
   "ui.m50_strength": "建筑与树木结构强度系数",
   "ui.m50_detonate": "从东方发射冲击波 (东 -> 西)",
-  "ui.m50_reset": "重建完整街区"
+  "ui.m50_reset": "重建完整街区",
+  "ui.quick_underground_blast13": "强力地下爆炸 (地质剖面 + 弹坑 + 沉降漏斗)",
+  "showcase.underground_blast_13": "强力地下爆炸 3D (地质剖面 + 抛掷弹坑 + 深埋封闭空腔坍塌)",
+  "ui.m51_preset": "地下爆炸模式与工况",
+  "ui.m51_view": "3D视角与地质剖面模式",
+  "ui.m51_rock": "围岩地质与密度",
+  "ui.m51_yield": "地下装药当量 (公吨 TNT)",
+  "ui.m51_dob": "埋深 DOB (米：浅埋=抛掷弹坑，深埋=封闭沉降坑)",
+  "ui.m51_detonate": "引爆地下装药",
+  "ui.m51_reset": "恢复原始地层与钻井架"
 }

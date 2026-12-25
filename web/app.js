@@ -97,6 +97,7 @@
     rebar_collapse_10: 92,
     tree_blast_11: 93,
     urban_blast_12: 94,
+    underground_blast_13: 95,
   };
 
   let pe3dDebounceTimer = 0;
@@ -277,6 +278,10 @@
     }
     if (activeTab === "urban_blast_12") {
       sc = 94;
+      loadDriveSimTreeGlbsIntoPe3D();
+    }
+    if (activeTab === "underground_blast_13") {
+      sc = 95;
       loadDriveSimTreeGlbsIntoPe3D();
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
@@ -1036,6 +1041,13 @@
         const st = parseFloat(document.getElementById("inp-m50-strength").value) || 1.0;
         pe3dMod.ccall("pe3d_set_urban_blast12_params", null, ["string", "number", "number", "number"], [pr, yt, sd, st]);
       }
+      if (scope === "all" || scope === "underground_blast_13") {
+        const pr = document.getElementById("inp-m51-preset").value;
+        const rk = document.getElementById("inp-m51-rock").value;
+        const yt = parseFloat(document.getElementById("inp-m51-yield").value) || 1000.0;
+        const db = parseFloat(document.getElementById("inp-m51-dob").value) || 34.0;
+        pe3dMod.ccall("pe3d_set_underground_blast13_params", null, ["string", "string", "number", "number"], [pr, rk, yt, db]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1046,7 +1058,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1055,7 +1067,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=57";
+  const WASM_VER = "v=58";
   let driveSimTreeGlbsStarted = false;
   async function loadDriveSimTreeGlbsIntoPe3D() {
     if (driveSimTreeGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -1080,7 +1092,7 @@
         console.warn("DriveSim High+ tree GLB load warning:", path, err);
       }
     }
-    if (loaded > 0 && (activeTab === "tree_blast_11" || activeTab === "urban_blast_12")) {
+    if (loaded > 0 && (activeTab === "tree_blast_11" || activeTab === "urban_blast_12" || activeTab === "underground_blast_13")) {
       showPe3DInspector(`Loaded ${loaded}/3 genuine DriveSim High+ Poly Haven 3D tree GLBs (Broadleaf + Conifer + Shrub)!`);
       forceTelemetryRefresh = true;
     }
@@ -4288,6 +4300,7 @@
       document.getElementById("panel-m48").classList.toggle("hidden", activeTab !== "rebar_collapse_10");
       document.getElementById("panel-m49").classList.toggle("hidden", activeTab !== "tree_blast_11");
       document.getElementById("panel-m50").classList.toggle("hidden", activeTab !== "urban_blast_12");
+      document.getElementById("panel-m51").classList.toggle("hidden", activeTab !== "underground_blast_13");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -7344,6 +7357,14 @@
         document.getElementById("inp-m50-standoff").value = "1100";
         document.getElementById("val-m50-standoff").textContent = "1100";
         clickTab("urban_blast_12");
+      } else if (q === "underground_blast13") {
+        document.getElementById("inp-m51-preset").value = "optimum_crater_1kt";
+        document.getElementById("inp-m51-rock").value = "desert_alluvium";
+        document.getElementById("inp-m51-yield").value = "1000";
+        document.getElementById("val-m51-yield").textContent = "1000";
+        document.getElementById("inp-m51-dob").value = "34";
+        document.getElementById("val-m51-dob").textContent = "34";
+        clickTab("underground_blast_13");
       }
     });
   });
@@ -7641,6 +7662,48 @@
     if (pe3dReady && pe3dMod) {
       pe3dMod.ccall("pe3d_urban_blast12_reset", null, [], []);
       showPe3DInspector("Industrial halls, 26 m smokestack, 5F apartments & DriveSim avenue rebuilt intact — ready!");
+    }
+    forceTelemetryRefresh = true;
+  });
+
+  // Tab #51: Powerful Underground Explosion 3D — Geological Cutaway, Cratering & Subsidence (Scene 95)
+  document.getElementById("inp-m51-preset").addEventListener("change", () => {
+    const pr = document.getElementById("inp-m51-preset").value;
+    const def = (pr === "granite_spall_2kt") ? ["hard_granite", 2000, 44]
+              : (pr === "deep_subsidence_400t") ? ["layered_limestone", 400, 72]
+              : (pr === "shallow_venting_150t") ? ["wet_clay", 150, 11]
+              : ["desert_alluvium", 1000, 34];
+    document.getElementById("inp-m51-rock").value = String(def[0]);
+    document.getElementById("inp-m51-yield").value = String(def[1]);
+    document.getElementById("val-m51-yield").textContent = String(def[1]);
+    document.getElementById("inp-m51-dob").value = String(def[2]);
+    document.getElementById("val-m51-dob").textContent = String(def[2]);
+    simClockS = 0; syncPe3DScene(); pushSlidersToPe3D("underground_blast_13", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m51-rock").addEventListener("change", () => {
+    simClockS = 0; pushSlidersToPe3D("underground_blast_13", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m51-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m51-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_underground_blast13_set_view", null, ["number"], [v]);
+  });
+  ["inp-m51-yield", "inp-m51-dob"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("underground_blast_13", false); forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m51-detonate").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_underground_blast13_detonate", null, [], []);
+      showPe3DInspector("Detonated subsurface charge — tracking molten cavity, P/S seismic shock, dome swell & crater ejecta!");
+    }
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m51-reset").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_underground_blast13_reset", null, [], []);
+      showPe3DInspector("Geological strata, emplacement shaft, drilling derrick & bunkers restored intact — armed!");
     }
     forceTelemetryRefresh = true;
   });
@@ -8357,6 +8420,37 @@
     updateTelemetry(items, kind, s.st || "ARMED");
   }
 
+  function renderTab51UndergroundBlast13() {
+    let s = {};
+    let glbMask = 0;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_underground_blast13_status_json", "string", [], []) || "{}");
+        glbMask = pe3dMod.ccall("pe3d_drivesim_tree_glb_mask", "number", [], []) || 0;
+      }
+    } catch (_e) {}
+
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText(`Powerful Underground Explosion 3D — ${s.reg || "OPTIMUM THROWOUT CRATERING"}`, 22, 32);
+    ctx.fillStyle = "#f59e0b"; ctx.font = "13px system-ui, sans-serif";
+    ctx.fillText(`Yield ${Number(s.y ?? 1000).toFixed(0)} t TNT | DOB ${Number(s.dob ?? 34).toFixed(1)} m (sDOB ${Number(s.sdob ?? 34).toFixed(1)} m/kt^1/3) | Seismic m_b ${Number(s.mb ?? 4.0).toFixed(2)}`, 22, 56);
+    ctx.fillStyle = "#94a3b8"; ctx.font = "12px system-ui, sans-serif";
+    ctx.fillText("Switch to '3D Progressive Engine (WebGL2)' for live Geological Cutaway (4 strata + molten cavity + P/S waves + cratering boulders & subsidence sinkhole)!", 22, H - 24);
+
+    const glbCount = ((glbMask & 1) ? 1 : 0) + ((glbMask & 2) ? 1 : 0) + ((glbMask & 4) ? 1 : 0);
+    const items = [
+      ["Subsurface Regime & sDOB", `${s.cont ? "CONTAINED CAMOUFLET" : "THROWOUT CRATER"} | DOB ${Number(s.dob ?? 34).toFixed(0)} m (sDOB ${Number(s.sdob ?? 34).toFixed(1)} m/kt^1/3)`],
+      ["Molten Cavity & Seismic m_b", `R_c ${Number(s.rc ?? 0).toFixed(1)} / ${Number(s.rcmax ?? 16).toFixed(1)} m | ${Number(s.tk ?? 300).toFixed(0)} K | m_b ${Number(s.mb ?? 4.0).toFixed(2)} (PGA ${Number(s.pga ?? 0).toFixed(1)} g)`],
+      ["Crater / Sinkhole & Dome", `Radius ${Number(s.cra ?? 0).toFixed(1)} m | Depth ${Number(s.cda ?? 0).toFixed(1)} m | Rim +${Number(s.lip ?? 0).toFixed(1)} m | Dome +${Number(s.dome ?? 0).toFixed(1)} m`],
+      ["Newtonian Boulders & Chimney", `Airborne ${s.bair ?? 0} | Landed ${s.bland ?? 0}/${s.btot ?? 140} | Chimney ${s.chblk ?? 0}/48 | Base Surge ${Number(s.bsr ?? 0).toFixed(0)} m`],
+      ["P/S/Rayleigh Waves & Trees", `P-Wave ${Number(s.rp ?? 0).toFixed(0)} m | S-Wave ${Number(s.rs ?? 0).toFixed(0)} m | Trees snapped ${s.tsnap ?? 0}/14 (${glbCount}/3 GLB)`],
+    ];
+    const kind = ((s.cda ?? 0) > 6 || (s.chblk ?? 0) > 10) ? "danger" : ((s.ph === 1 || s.ph === 2 || s.ph === 3) ? "warn" : "safe");
+    updateTelemetry(items, kind, s.st || "ARMED");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -8447,6 +8541,7 @@
     else if (activeTab === "rebar_collapse_10") renderTab48RebarCollapse10();
     else if (activeTab === "tree_blast_11") renderTab49TreeBlast11();
     else if (activeTab === "urban_blast_12") renderTab50UrbanBlast12();
+    else if (activeTab === "underground_blast_13") renderTab51UndergroundBlast13();
     else renderMillingEmMultiscale();
   }
 

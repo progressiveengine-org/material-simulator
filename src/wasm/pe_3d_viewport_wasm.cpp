@@ -87,6 +87,7 @@
 #include "physics/structural_collapse_rebar_3d_solver.h"
 #include "physics/tree_blast_wave_3d_solver.h"
 #include "physics/urban_blast_wave_3d_solver.h"
+#include "physics/underground_blast_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/unified_destruction_sandbox_3d_solver.h"
@@ -720,6 +721,13 @@ struct Pe3DViewportApp {
   int ub12_view = 0;
   bool ub12_user_interacted = false;
   std::unique_ptr<ms::UrbanBlastWave3DSolver> ub12_sim; ms::UrbanBlastWavePeScene ub12_pe{}; std::string last_ub12_json = "{}";
+
+  // Scene 95: Powerful Underground Explosion — 3D Geological Cutaway, Cratering & Deep Subsidence Sinkhole!
+  std::string ug13_preset = "optimum_crater_1kt", ug13_rock = "desert_alluvium";
+  double ug13_yield_t = 1000.0, ug13_dob_m = 34.0;
+  int ug13_view = 0;
+  bool ug13_user_interacted = false;
+  std::unique_ptr<ms::UndergroundBlast3DSolver> ug13_sim; ms::UndergroundBlastPeScene ug13_pe{}; std::string last_ug13_json = "{}";
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -1727,6 +1735,17 @@ struct Pe3DViewportApp {
     c.structural_strength = std::clamp(ub12_strength, 0.45, 1.85);
     ub12_sim = std::make_unique<ms::UrbanBlastWave3DSolver>(c);
     ub12_pe = ms::buildUrbanBlastWave3DPEScene(*ub12_sim);
+  }
+  void rebuildUndergroundBlast13() {
+    ug13_user_interacted = false;
+    ms::UndergroundBlastConfig c{};
+    c.preset = ms::parseUndergroundBlastPreset(ug13_preset);
+    c.rock = ms::parseUndergroundRockType(ug13_rock);
+    c.yield_tons_tnt = std::clamp(ug13_yield_t, 25.0, 5000.0);
+    c.depth_of_burial_m = std::clamp(ug13_dob_m, 6.0, 78.0);
+    ug13_sim = std::make_unique<ms::UndergroundBlast3DSolver>(c);
+    ug13_pe = ms::buildUndergroundBlast3DPEScene(*ug13_sim);
+    ms::setUndergroundBlastCameraView(ug13_pe, ug13_view);
   }
 
   void rebuildMpmTaylor() {
@@ -2851,7 +2870,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 94:  // Complex Industrial & Residential Quarter vs Large East-to-West Blast Wave!
-      default:
         if (!ub12_sim) rebuildUrbanBlast12();
         if (ub12_sim && ub12_pe.scene) {
           if (!paused) {
@@ -2870,6 +2888,29 @@ struct Pe3DViewportApp {
             tx = -13.0; ty = 7.2; tz = -9.0; dist = 42.0;
           } else {
             tx = 4.0; ty = 6.2; tz = -2.0; dist = 80.0;
+          }
+        }
+        break;
+      case 95:  // Powerful Underground Explosion — 3D Geological Cutaway, Cratering & Subsidence!
+      default:
+        if (!ug13_sim) rebuildUndergroundBlast13();
+        if (ug13_sim && ug13_pe.scene) {
+          if (!paused) {
+            if (ug13_sim->lastSummary().blast_age_s > 11.5 && !ug13_user_interacted) {
+              ug13_sim->detonate();
+            }
+            (void)ug13_sim->step(dt);
+            ms::syncUndergroundBlast3DPEScene(ug13_pe, *ug13_sim);
+          } else if (ug13_pe.built_glb_mask != ms::driveSimTreeGlbLoadedMask()) {
+            ms::syncUndergroundBlast3DPEScene(ug13_pe, *ug13_sim);
+          }
+          sc = ug13_pe.scene.get(); cam = ug13_pe.camera.get();
+          if (ug13_view == 1) {
+            tx = 0.0; ty = 4.0; tz = -4.0; dist = 122.0;
+          } else if (ug13_view == 2) {
+            tx = 0.0; ty = -26.0; tz = 0.0; dist = 94.0;
+          } else {
+            tx = 0.0; ty = -14.0; tz = -6.0; dist = 148.0;
           }
         }
         break;
@@ -2894,10 +2935,11 @@ struct Pe3DViewportApp {
       orbit.pitch += (orbit.target_pitch - orbit.pitch) * alpha;
       orbit.zoom += (orbit.target_zoom - orbit.zoom) * alpha;
 
-      // Outdoor alpine bridge, crash, urban & forest Scenes 63, 88, 90, 91, 92, 93, 94 preserve natural daylight studio when user hasn't picked Blueprint CAD!
+      // Outdoor alpine bridge, crash, urban, forest & underground Scenes 63, 88, 90..95 preserve natural daylight studio!
       const ms::PeStudioTheme eff_theme =
           ((active_scene == 63 || active_scene == 88 || active_scene == 90 ||
-            active_scene == 91 || active_scene == 92 || active_scene == 93 || active_scene == 94) &&
+            active_scene == 91 || active_scene == 92 || active_scene == 93 ||
+            active_scene == 94 || active_scene == 95) &&
            visual.theme == ms::PeStudioTheme::DarkroomLab)
               ? ms::PeStudioTheme::DaylightStudio
               : visual.theme;
@@ -2906,8 +2948,8 @@ struct Pe3DViewportApp {
         // Crisp alpine river-valley atmospheric horizon haze (sky dome & river handle distant fade seamlessly!)
         const double sp = std::max(24.0, br3_sim->config().span_m);
         sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc8daecu), sp * 2.1, sp * 7.8);
-      } else if ((active_scene == 93 || active_scene == 94) && eff_theme == ms::PeStudioTheme::DaylightStudio) {
-        sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc6daeeu), active_scene == 94 ? 115.0 : 92.0, 360.0);
+      } else if ((active_scene == 93 || active_scene == 94 || active_scene == 95) && eff_theme == ms::PeStudioTheme::DaylightStudio) {
+        sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc6daeeu), active_scene == 95 ? 185.0 : (active_scene == 94 ? 115.0 : 92.0), active_scene == 95 ? 540.0 : 360.0);
       } else if (active_scene == 92 && rebar10_sim &&
           (rebar10_sim->config().preset == ms::CollapseStructurePreset::PanelHighrise9F ||
            rebar10_sim->config().preset == ms::CollapseStructurePreset::PlattenbauWbs70) &&
@@ -3565,6 +3607,10 @@ struct Pe3DViewportApp {
         title = "East->West Blast Overpressure & Structural Damage"; unit = "kPa"; lo = 0.0; mid = 60.0; hi = 200.0;
         grad = "linear-gradient(90deg,#22c55e,#84cc16,#f59e0b,#ef4444,#fffbeb)";
         break;
+      case 95:
+        title = "Subsurface Cavity Temp, P/S Seismic Shock & Ejecta"; unit = "K"; lo = 300.0; mid = 1600.0; hi = 3400.0;
+        grad = "linear-gradient(90deg,#3b82f6,#64748b,#d97706,#ef4444,#fffbeb)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -3610,7 +3656,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 94);
+  const int next = std::clamp(scene_index, 0, 95);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -3625,6 +3671,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Wide panoramic Industrial + Residential Quarter view: EAST (+X) on right -> WEST (-X) on left!
     g_app.orbit.target_yaw = 0.06;
     g_app.orbit.target_pitch = 0.28;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 95 && g_app.active_scene != 95) {
+    // Iconic 3D Geological Cutaway + Surface Crater overview!
+    g_app.orbit.target_yaw = 0.12;
+    g_app.orbit.target_pitch = 0.24;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -5694,6 +5745,9 @@ PE3D_EXPORT int pe3d_load_drivesim_tree_glb(int species_kind, const std::uint8_t
   if (ok && g_app.ub12_sim && g_app.ub12_pe.scene) {
     ms::syncUrbanBlastWave3DPEScene(g_app.ub12_pe, *g_app.ub12_sim);
   }
+  if (ok && g_app.ug13_sim && g_app.ug13_pe.scene) {
+    ms::syncUndergroundBlast3DPEScene(g_app.ug13_pe, *g_app.ug13_sim);
+  }
   return ok ? 1 : 0;
 }
 PE3D_EXPORT int pe3d_drivesim_tree_glb_mask() {
@@ -5782,6 +5836,56 @@ PE3D_EXPORT const char* pe3d_urban_blast12_status_json() {
   if (!g_app.ub12_sim) g_app.rebuildUrbanBlast12();
   g_app.last_ub12_json = g_app.ub12_sim ? g_app.ub12_sim->statusJson() : "{}";
   return g_app.last_ub12_json.c_str();
+}
+
+// --- Material Simulator 13.0 C-APIs: Powerful Underground Explosion Cutaway & Cratering (Scene 95) ---
+PE3D_EXPORT void pe3d_set_underground_blast13_params(const char* preset, const char* rock,
+                                                     double yield_tons, double dob_m) {
+  const bool preset_changed = (preset && preset[0] && g_app.ug13_preset != preset);
+  const bool rock_changed = (rock && rock[0] && g_app.ug13_rock != rock);
+  if (preset && preset[0]) g_app.ug13_preset = preset;
+  if (rock && rock[0]) g_app.ug13_rock = rock;
+  g_app.ug13_yield_t = yield_tons;
+  g_app.ug13_dob_m = dob_m;
+  if (g_app.ready) {
+    if (!g_app.ug13_sim || preset_changed || rock_changed) {
+      g_app.rebuildUndergroundBlast13();
+    } else {
+      g_app.ug13_sim->setLiveParams(yield_tons, dob_m, ms::parseUndergroundRockType(g_app.ug13_rock));
+    }
+  }
+}
+PE3D_EXPORT void pe3d_underground_blast13_detonate() {
+  if (!g_app.ug13_sim) g_app.rebuildUndergroundBlast13();
+  if (!g_app.ug13_sim) return;
+  g_app.ug13_user_interacted = true;
+  g_app.ug13_sim->detonate();
+  (void)g_app.ug13_sim->step(0.016);
+  if (g_app.ug13_pe.scene) ms::syncUndergroundBlast3DPEScene(g_app.ug13_pe, *g_app.ug13_sim);
+}
+PE3D_EXPORT void pe3d_underground_blast13_reset() {
+  if (!g_app.ready) return;
+  if (!g_app.ug13_sim) g_app.rebuildUndergroundBlast13();
+  if (g_app.ug13_sim) {
+    g_app.ug13_user_interacted = true;
+    g_app.ug13_sim->armIntactSite();
+    if (g_app.ug13_pe.scene) ms::syncUndergroundBlast3DPEScene(g_app.ug13_pe, *g_app.ug13_sim);
+  }
+}
+PE3D_EXPORT void pe3d_underground_blast13_set_view(int view_idx) {
+  g_app.ug13_view = std::clamp(view_idx, 0, 2);
+  if (g_app.ug13_pe.scene) {
+    ms::setUndergroundBlastCameraView(g_app.ug13_pe, g_app.ug13_view);
+    if (g_app.ug13_sim) ms::syncUndergroundBlast3DPEScene(g_app.ug13_pe, *g_app.ug13_sim);
+  }
+  g_app.orbit.target_yaw = (g_app.ug13_view == 1) ? 0.16 : ((g_app.ug13_view == 2) ? 0.08 : 0.12);
+  g_app.orbit.target_pitch = (g_app.ug13_view == 1) ? 0.38 : ((g_app.ug13_view == 2) ? 0.10 : 0.24);
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_underground_blast13_status_json() {
+  if (!g_app.ug13_sim) g_app.rebuildUndergroundBlast13();
+  g_app.last_ug13_json = g_app.ug13_sim ? g_app.ug13_sim->statusJson() : "{}";
+  return g_app.last_ug13_json.c_str();
 }
 
 }  // extern "C"

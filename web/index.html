@@ -61,6 +61,7 @@
     <button type="button" class="quick-pill" data-quick="rebar_collapse10" data-i18n="ui.quick_rebar10">Knock Out Brick / RC Rebar Collapse</button>
     <button type="button" class="quick-pill" data-quick="tree_blast11" data-i18n="ui.quick_tree_blast11">Blast Wave vs DriveSim High+ Trees</button>
     <button type="button" class="quick-pill" data-quick="urban_blast12" data-i18n="ui.quick_urban_blast12">East Mega Blast Wave vs Industrial &amp; City Quarter</button>
+    <button type="button" class="quick-pill" data-quick="underground_blast13" data-i18n="ui.quick_underground_blast13">Powerful Underground Explosion (Cutaway + Crater + Subsidence)</button>
   </div>
 
   <nav class="tabs" role="tablist">
@@ -114,6 +115,7 @@
     <button class="tab" data-tab="rebar_collapse_10" data-cat="structures" data-i18n="showcase.rebar_collapse_10">Brick-by-Brick &amp; RC Exposed Rebar 3D Collapse 2.0 (Click to Knock Out)</button>
     <button class="tab" data-tab="tree_blast_11" data-cat="ballistics" data-i18n="showcase.tree_blast_11">DriveSim High+ Trees vs Supersonic Blast Wave (GLB + Flex + Snap + Leaf Strip)</button>
     <button class="tab" data-tab="urban_blast_12" data-cat="ballistics" data-i18n="showcase.urban_blast_12">Industrial &amp; Residential Quarter vs East Mega Blast Wave (Halls + Chimney + 5F + DriveSim Trees)</button>
+    <button class="tab" data-tab="underground_blast_13" data-cat="ballistics" data-i18n="showcase.underground_blast_13">Powerful Underground Explosion 3D (Geological Cutaway + Cratering + Deep Subsidence)</button>
   </nav>
 
   <main class="workspace">
@@ -2297,6 +2299,42 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m51" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m51_preset">Underground Explosion Regime &amp; Event</span>
+          <select id="inp-m51-preset">
+            <option value="optimum_crater_1kt">1 kt @ 34 m Desert Alluvium (Optimum Throwout Crater + Base Surge)</option>
+            <option value="granite_spall_2kt">2 kt @ 44 m Hard Granite (5.4 km/s P-Wave + 18t Megaboulders + m_b 4.5)</option>
+            <option value="deep_subsidence_400t">400 t @ 72 m Limestone (Contained Camouflet -&gt; Chimney Collapse Sinkhole)</option>
+            <option value="shallow_venting_150t">150 t @ 11 m Wet Clay (Shallow Super-Venting Gas Jet + Airblast)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m51_view">3D Camera &amp; Cutaway Mode</span>
+          <select id="inp-m51-view">
+            <option value="0">3D Geological Cutaway + Surface Crater / Dome (Strata + Cavity + P/S Waves)</option>
+            <option value="1">Full 360-Degree Surface Crater, Ejecta Rim &amp; Base Surge Panorama</option>
+            <option value="2">Underground Cavity, Melt Liner &amp; Rubble Chimney Close-Up</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m51_rock">Host Rock Geology &amp; Density</span>
+          <select id="inp-m51-rock">
+            <option value="desert_alluvium">Desert Alluvium / Sandstone (1950 kg/m3, cP = 2400 m/s)</option>
+            <option value="hard_granite">Hard Crystalline Granite (2700 kg/m3, cP = 5400 m/s)</option>
+            <option value="layered_limestone">Layered Fractured Limestone (2350 kg/m3, cP = 3900 m/s)</option>
+            <option value="wet_clay">Wet Clay / Soft Soil (2050 kg/m3, cP = 1950 m/s)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m51_yield">Underground Charge Yield (metric tons TNT)</span>: <strong id="val-m51-yield">1000</strong>
+          <input id="inp-m51-yield" type="range" min="50" max="4000" step="50" value="1000" />
+        </label>
+        <label class="field"><span data-i18n="ui.m51_dob">Depth of Burial — DOB (m, shallow = crater, deep = camouflet sinkhole)</span>: <strong id="val-m51-dob">34</strong>
+          <input id="inp-m51-dob" type="range" min="8" max="76" step="2" value="34" />
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m51-detonate" type="button" class="primary" data-i18n="ui.m51_detonate">Detonate Underground Charge</button>
+          <button id="btn-m51-reset" type="button" data-i18n="ui.m51_reset">Restore Intact Geology &amp; Derrick</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -2403,6 +2441,6 @@ G01 X-110 Y20 Z-24</textarea>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=57"></script>
+  <script src="app.js?v=58"></script>
 </body>
 </html>

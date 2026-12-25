@@ -15339,6 +15339,844 @@ void syncUrbanBlastWave3DPEScene(UrbanBlastWavePeScene& pe_scene, const UrbanBla
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// =================================================================================================
+// Scene 95 (Tab #51): Powerful Underground Explosion — 3D Geological Cutaway, Cratering & Subsidence!
+//   - Dynamic 56x56 split terrain heightfield (rear z<=0 always visible; front z>=0 in Full 360 View!)
+//   - Live 56x30 vertical geological cutaway wall on z=0 (4 folded strata, recessed molten cavity,
+//     crushed/fractured halos, chimney shaft, live propagating compressive P-wave & shear S-wave rings!)
+//   - Volumetric incandescent molten cavity core + vertical emplacement shaft + drilling derrick
+//   - 188 faceted 6-DOF Newtonian rock boulders, spall bedrock slabs & underground chimney blocks
+//   - 2 concrete instrumentation bunkers, 4 seismic masts, 14 DriveSim High+ GLB trees, radial base surge!
+// =================================================================================================
+namespace {
+
+std::shared_ptr<fs::BufferGeometry> makeFacetedRockBoulderGeometry(int seed) {
+  auto geo = fs::sphereGeometry(1.0, 7, 5);
+  const auto pos_attr = geo->getAttribute("position");
+  if (pos_attr && pos_attr->count() > 0) {
+    const std::size_t nv = pos_attr->count();
+    std::vector<float> out_pos(nv * 3u);
+    for (std::size_t i = 0; i < nv; ++i) {
+      const float vx = static_cast<float>(pos_attr->getX(i));
+      const float vy = static_cast<float>(pos_attr->getY(i));
+      const float vz = static_cast<float>(pos_attr->getZ(i));
+      // Deterministic rock facet cragginess keyed by direction (preserves closed watertight seam!)
+      const float n1 = std::sin(vx * 3.7f + static_cast<float>(seed) * 1.13f) *
+                       std::cos(vy * 4.3f - vz * 2.9f);
+      const float n2 = std::cos(vz * 5.1f + vx * 3.1f + static_cast<float>(seed) * 0.71f);
+      const float r = 0.84f + 0.19f * n1 + 0.11f * n2;
+      out_pos[i * 3u + 0u] = vx * r;
+      out_pos[i * 3u + 1u] = vy * r;
+      out_pos[i * 3u + 2u] = vz * r;
+    }
+    geo->setAttribute("position", fs::attr(std::move(out_pos), 3));
+    geo->computeVertexNormals();
+    geo->computeBoundingSphere();
+  }
+  return geo;
+}
+
+void buildTerrainHalfGridGeometry(const std::shared_ptr<fs::BufferGeometry>& geo,
+                                  const UndergroundBlast3DSolver& sim,
+                                  bool rear_half) {
+  constexpr int N = UndergroundBlast3DSolver::kGridN;
+  const int iz_start = rear_half ? 0 : (N / 2 - 1);
+  const int iz_end = rear_half ? (N / 2 - 1) : (N - 1);
+  const int nz = iz_end - iz_start + 1;
+  const double half = UndergroundBlast3DSolver::kHalfExtentM;
+  const double step_m = (2.0 * half) / static_cast<double>(N - 1);
+  const auto& hg = sim.terrainHeightGrid();
+  const auto& dep = sim.ejectaDepositGrid();
+  const auto& sum = sim.lastSummary();
+  const auto rock = sim.config().rock;
+
+  // Base undisturbed steppe biome palette by geology
+  float br = 0.44f, bg = 0.47f, bb = 0.34f;
+  float er = 0.62f, eg = 0.48f, eb = 0.34f;  // Overturned ejecta blanket color
+  float cr = 0.34f, cg = 0.27f, cb = 0.22f;  // Crushed inner crater floor color
+  if (rock == UndergroundRockType::HardGranite) {
+    br = 0.43f; bg = 0.45f; bb = 0.38f;
+    er = 0.50f; eg = 0.49f; eb = 0.47f;
+    cr = 0.26f; cg = 0.26f; cb = 0.27f;
+  } else if (rock == UndergroundRockType::LayeredLimestone) {
+    br = 0.50f; bg = 0.49f; bb = 0.39f;
+    er = 0.68f; eg = 0.64f; eb = 0.55f;
+    cr = 0.40f; cg = 0.37f; cb = 0.32f;
+  } else if (rock == UndergroundRockType::WetClay) {
+    br = 0.36f; bg = 0.44f; bb = 0.28f;
+    er = 0.44f; eg = 0.34f; eb = 0.24f;
+    cr = 0.22f; cg = 0.18f; cb = 0.14f;
+  }
+
+  std::vector<float> pos;
+  std::vector<float> nrm;
+  std::vector<float> col;
+  pos.reserve(static_cast<std::size_t>(N * nz * 3));
+  nrm.reserve(static_cast<std::size_t>(N * nz * 3));
+  col.reserve(static_cast<std::size_t>(N * nz * 3));
+
+  const double ra = std::max(8.0, sum.crater_radius_m > 1.0 ? sum.crater_radius_m : 32.0);
+  for (int j = 0; j < nz; ++j) {
+    const int iz = iz_start + j;
+    // Clamp the cutaway seam row cleanly to z = 0.0 so terrain meets the cutaway wall with ZERO seam gap!
+    const double z = ((rear_half && iz == iz_end) || (!rear_half && iz == iz_start))
+                         ? 0.0
+                         : (-half + static_cast<double>(iz) * step_m);
+    for (int ix = 0; ix < N; ++ix) {
+      const double x = -half + static_cast<double>(ix) * step_m;
+      const double y = hg[static_cast<std::size_t>(iz * N + ix)];
+      pos.push_back(static_cast<float>(x));
+      pos.push_back(static_cast<float>(y));
+      pos.push_back(static_cast<float>(z));
+
+      // Central-difference smooth terrain normal
+      const int ix0 = std::max(0, ix - 1), ix1 = std::min(N - 1, ix + 1);
+      const int iz0 = std::max(0, iz - 1), iz1 = std::min(N - 1, iz + 1);
+      const double dx_h = (hg[static_cast<std::size_t>(iz * N + ix1)] - hg[static_cast<std::size_t>(iz * N + ix0)]) /
+                          std::max(0.5, static_cast<double>(ix1 - ix0) * step_m);
+      const double dz_h = (hg[static_cast<std::size_t>(iz1 * N + ix)] - hg[static_cast<std::size_t>(iz0 * N + ix)]) /
+                          std::max(0.5, static_cast<double>(iz1 - iz0) * step_m);
+      const double len = std::sqrt(dx_h * dx_h + 1.0 + dz_h * dz_h);
+      nrm.push_back(static_cast<float>(-dx_h / len));
+      nrm.push_back(static_cast<float>(1.0 / len));
+      nrm.push_back(static_cast<float>(-dz_h / len));
+
+      // Blend steppe -> overturned ejecta rim -> crushed inner crater floor + seismic wave shimmer
+      const double r = std::hypot(x, z);
+      const float tex_n = 0.05f * std::sin(static_cast<float>(x) * 0.29f + static_cast<float>(z) * 0.23f) +
+                          0.03f * std::cos(static_cast<float>(x) * 0.71f - static_cast<float>(z) * 0.57f);
+      float mr = br + tex_n, mg = bg + tex_n, mb = bb + tex_n * 0.8f;
+
+      const double d_eject = dep[static_cast<std::size_t>(iz * N + ix)];
+      const float ej_blend = static_cast<float>(std::clamp(
+          d_eject * 0.75 + ((sum.crater_radius_m > 3.0 && !sum.is_contained_camouflet && r > ra * 0.85 && r < ra * 1.85)
+                                ? (0.78 * std::exp(-std::pow((r - ra * 1.15) / (ra * 0.42), 2.0)))
+                                : 0.0),
+          0.0, 1.0));
+      mr = mr * (1.0f - ej_blend) + er * ej_blend;
+      mg = mg * (1.0f - ej_blend) + eg * ej_blend;
+      mb = mb * (1.0f - ej_blend) + eb * ej_blend;
+
+      if (sum.crater_depth_m > 0.5 && r < ra * 1.05) {
+        const float bowl_w = static_cast<float>(std::clamp(1.0 - (r / (ra * 1.05)) * (r / (ra * 1.05)), 0.0, 1.0));
+        mr = mr * (1.0f - bowl_w) + cr * bowl_w;
+        mg = mg * (1.0f - bowl_w) + cg * bowl_w;
+        mb = mb * (1.0f - bowl_w) + cb * bowl_w;
+        // Subtle glowing hot vitrified crater bottom right after venting
+        if (!sum.is_contained_camouflet && sum.blast_age_s < 4.5 && r < ra * 0.32) {
+          const float glow = static_cast<float>((1.0 - r / (ra * 0.32)) * std::exp(-sum.blast_age_s * 0.55) * 0.55);
+          mr = std::min(1.0f, mr + glow * 0.95f);
+          mg = std::min(1.0f, mg + glow * 0.38f);
+          mb = std::min(1.0f, mb + glow * 0.08f);
+        }
+      }
+
+      // Live Rayleigh seismic surface ripple tint ring!
+      if (sum.blast_phase >= 1 && sum.rayleigh_radius_m > 6.0 && sum.blast_age_s < 4.0) {
+        const double dr = std::abs(r - sum.rayleigh_radius_m);
+        if (dr < 5.5) {
+          const float sw = static_cast<float>((1.0 - dr / 5.5) * std::exp(-sum.blast_age_s * 0.55) * 0.32);
+          mr = std::min(1.0f, mr + sw * 0.65f);
+          mg = std::min(1.0f, mg + sw * 0.55f);
+          mb = std::min(1.0f, mb + sw * 0.35f);
+        }
+      }
+
+      col.push_back(std::clamp(mr, 0.04f, 1.0f));
+      col.push_back(std::clamp(mg, 0.04f, 1.0f));
+      col.push_back(std::clamp(mb, 0.04f, 1.0f));
+    }
+  }
+
+  geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  geo->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo->setAttribute("color", fs::attr(std::move(col), 3));
+  if (!geo->index) {
+    std::vector<std::uint32_t> idx;
+    idx.reserve(static_cast<std::size_t>((N - 1) * (nz - 1) * 6));
+    for (int j = 0; j < nz - 1; ++j) {
+      for (int i = 0; i < N - 1; ++i) {
+        const std::uint32_t a = static_cast<std::uint32_t>(j * N + i);
+        const std::uint32_t b = a + 1u;
+        const std::uint32_t c = static_cast<std::uint32_t>((j + 1) * N + i);
+        const std::uint32_t d = c + 1u;
+        idx.push_back(a); idx.push_back(c); idx.push_back(b);
+        idx.push_back(b); idx.push_back(c); idx.push_back(d);
+      }
+    }
+    geo->setIndex(std::move(idx));
+  }
+  geo->computeBoundingSphere();
+}
+
+void buildGeologicalCutawayWallGeometry(const std::shared_ptr<fs::BufferGeometry>& geo,
+                                        const UndergroundBlast3DSolver& sim) {
+  constexpr int Nx = UndergroundBlast3DSolver::kGridN;
+  constexpr int Ny = 30;
+  const double half = UndergroundBlast3DSolver::kHalfExtentM;
+  const double bot_y = -UndergroundBlast3DSolver::kCutDepthM;
+  const double step_x = (2.0 * half) / static_cast<double>(Nx - 1);
+  const auto& sum = sim.lastSummary();
+  const double dob = sum.depth_of_burial_m;
+  const double rc = sum.cavity_radius_m;
+  const double rp = sum.p_wave_radius_m;
+  const double rs = sum.s_wave_radius_m;
+  const auto rock = sim.config().rock;
+
+  std::vector<float> pos;
+  std::vector<float> nrm;
+  std::vector<float> col;
+  pos.reserve(static_cast<std::size_t>(Nx * Ny * 3));
+  nrm.reserve(static_cast<std::size_t>(Nx * Ny * 3));
+  col.reserve(static_cast<std::size_t>(Nx * Ny * 3));
+
+  for (int iy = 0; iy < Ny; ++iy) {
+    const double vy_frac = static_cast<double>(iy) / static_cast<double>(Ny - 1);  // 0=bottom, 1=surface!
+    for (int ix = 0; ix < Nx; ++ix) {
+      const double x = -half + static_cast<double>(ix) * step_x;
+      const double surf_y = sim.sampleTerrainY(x, 0.0);
+      const double y = bot_y + vy_frac * (surf_y - bot_y);
+
+      const double dx = x;
+      const double dy = y + dob;
+      const double r_gz = std::hypot(dx, dy);
+
+      // Physically recess the cutaway wall inward inside the glowing vaporized cavity & rubble chimney!
+      double z = 0.0;
+      if (rc > 0.5 && r_gz < rc * 1.05) {
+        const double u = r_gz / std::max(0.5, rc * 1.05);
+        z = -std::min(14.0, rc * 0.78 * std::sqrt(std::max(0.0, 1.0 - u * u)));
+      }
+      // Recess vertical chimney shaft in deep contained camouflet!
+      const bool in_chimney = (sum.is_contained_camouflet && sum.chimney_blocks_fallen > 0 &&
+                               std::abs(x) < sum.cavity_max_radius_m * 0.88 &&
+                               y > -dob && y < sum.chimney_top_y_m + 3.0);
+      if (in_chimney) {
+        const double cu = std::abs(x) / std::max(1.0, sum.cavity_max_radius_m * 0.88);
+        z = std::min(z, -6.5 * std::sqrt(std::max(0.0, 1.0 - cu * cu)));
+      }
+
+      pos.push_back(static_cast<float>(x));
+      pos.push_back(static_cast<float>(y));
+      pos.push_back(static_cast<float>(z));
+      nrm.push_back(0.0f);
+      nrm.push_back(0.0f);
+      nrm.push_back(1.0f);
+
+      // 4 Realistic Folded Geological Strata (Topsoil -> Sandstone -> Fractured Limestone -> Crystalline Granite!)
+      const double fold = 2.6 * std::sin(x * 0.042 + 0.4) + 1.1 * std::cos(x * 0.095);
+      const double yf = y + fold;
+      const float bed_band = 0.045f * std::sin(static_cast<float>(yf) * 1.65f) +
+                             0.030f * std::cos(static_cast<float>(x) * 0.35f + static_cast<float>(yf) * 0.62f);
+
+      float cr = 0.40f, cg = 0.34f, cb = 0.25f;
+      if (yf > -6.5) {
+        // Layer 1: Topsoil & weathered clay-alluvium
+        cr = 0.46f; cg = 0.36f; cb = 0.24f;
+      } else if (yf > -23.0) {
+        // Layer 2: Ochre / terracotta sedimentary sandstone
+        cr = (rock == UndergroundRockType::HardGranite) ? 0.48f : 0.62f;
+        cg = (rock == UndergroundRockType::HardGranite) ? 0.44f : 0.45f;
+        cb = (rock == UndergroundRockType::HardGranite) ? 0.39f : 0.29f;
+      } else if (yf > -44.0) {
+        // Layer 3: Banded pale grey-beige fractured limestone / siltstone
+        cr = (rock == UndergroundRockType::HardGranite) ? 0.38f : 0.54f;
+        cg = (rock == UndergroundRockType::HardGranite) ? 0.39f : 0.52f;
+        cb = (rock == UndergroundRockType::HardGranite) ? 0.41f : 0.46f;
+      } else {
+        // Layer 4: Deep crystalline granite bedrock
+        cr = 0.30f; cg = 0.31f; cb = 0.34f;
+      }
+      cr += bed_band; cg += bed_band; cb += bed_band * 0.85f;
+
+      // Crushed & radial fracture zones around the underground detonation cavity!
+      if (rc > 0.5) {
+        if (r_gz < rc * 1.08) {
+          // Glowing vitrified molten cavity liner (incandescent orange-red cooling over time!)
+          const float melt_t = static_cast<float>(std::clamp((sum.cavity_temp_k - 350.0) / 2800.0, 0.08, 1.0));
+          const float wall_f = static_cast<float>(std::clamp(1.0 - r_gz / std::max(0.5, rc * 1.08), 0.15, 1.0));
+          cr = 0.18f + 0.82f * melt_t * (0.45f + 0.55f * wall_f);
+          cg = 0.07f + 0.48f * melt_t * wall_f;
+          cb = 0.04f + 0.14f * melt_t * wall_f * wall_f;
+        } else if (r_gz < rc * 2.2) {
+          // Pulverized crushed rock zone (dark shattered rock halo)
+          const float k = static_cast<float>(1.0 - (r_gz - rc * 1.08) / (rc * 1.12));
+          cr *= (1.0f - 0.52f * k);
+          cg *= (1.0f - 0.55f * k);
+          cb *= (1.0f - 0.55f * k);
+        } else if (r_gz < rc * 3.5) {
+          // Radial tensile crack zone (crisp dark fracture rays!)
+          const double ang = std::atan2(dy, dx);
+          const float ray = static_cast<float>(std::pow(std::max(0.0, std::cos(ang * 14.0)), 6.0));
+          const float k = static_cast<float>(1.0 - (r_gz - rc * 2.2) / (rc * 1.3)) * ray;
+          cr *= (1.0f - 0.42f * k);
+          cg *= (1.0f - 0.42f * k);
+          cb *= (1.0f - 0.42f * k);
+        }
+      }
+      if (in_chimney) {
+        cr *= 0.42f; cg *= 0.40f; cb *= 0.38f;
+      }
+
+      // Live propagating Compressive P-Wave (amber-white shock ring!) & Shear S-Wave (cyan-blue ring!)
+      if (sum.blast_phase >= 1 && sum.blast_age_s < 4.2) {
+        const float fade = static_cast<float>(std::exp(-sum.blast_age_s * 0.55));
+        const double dp = std::abs(r_gz - rp);
+        if (rp > 2.0 && dp < 4.2) {
+          const float pw = static_cast<float>(1.0 - dp / 4.2) * fade;
+          cr = std::min(1.0f, cr + pw * 0.85f);
+          cg = std::min(1.0f, cg + pw * 0.52f);
+          cb = std::min(1.0f, cb + pw * 0.14f);
+        }
+        const double ds = std::abs(r_gz - rs);
+        if (rs > 2.0 && ds < 3.6) {
+          const float sw = static_cast<float>(1.0 - ds / 3.6) * fade;
+          cr = std::min(1.0f, cr + sw * 0.14f);
+          cg = std::min(1.0f, cg + sw * 0.55f);
+          cb = std::min(1.0f, cb + sw * 0.88f);
+        }
+      }
+
+      col.push_back(std::clamp(cr, 0.03f, 1.0f));
+      col.push_back(std::clamp(cg, 0.03f, 1.0f));
+      col.push_back(std::clamp(cb, 0.03f, 1.0f));
+    }
+  }
+
+  geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  geo->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo->setAttribute("color", fs::attr(std::move(col), 3));
+  if (!geo->index) {
+    std::vector<std::uint32_t> idx;
+    idx.reserve(static_cast<std::size_t>((Nx - 1) * (Ny - 1) * 6));
+    for (int j = 0; j < Ny - 1; ++j) {
+      for (int i = 0; i < Nx - 1; ++i) {
+        const std::uint32_t a = static_cast<std::uint32_t>(j * Nx + i);
+        const std::uint32_t b = a + 1u;
+        const std::uint32_t c = static_cast<std::uint32_t>((j + 1) * Nx + i);
+        const std::uint32_t d = c + 1u;
+        idx.push_back(a); idx.push_back(b); idx.push_back(c);
+        idx.push_back(b); idx.push_back(d); idx.push_back(c);
+      }
+    }
+    geo->setIndex(std::move(idx));
+  }
+  geo->computeVertexNormals();
+  geo->computeBoundingSphere();
+}
+
+}  // namespace
+
+void setUndergroundBlastCameraView(UndergroundBlastPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 2);
+  pe_scene.cutaway_enabled = (pe_scene.view_mode != 1);
+  if (pe_scene.front_terrain_mesh) pe_scene.front_terrain_mesh->visible = !pe_scene.cutaway_enabled;
+  if (pe_scene.cutaway_wall_mesh) pe_scene.cutaway_wall_mesh->visible = pe_scene.cutaway_enabled;
+  if (pe_scene.cutaway_backing_mesh) pe_scene.cutaway_backing_mesh->visible = pe_scene.cutaway_enabled;
+  if (pe_scene.borehole_shaft_mesh) pe_scene.borehole_shaft_mesh->visible = pe_scene.cutaway_enabled;
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // Full 360-degree surface crater & boulder ejecta panorama!
+    pe_scene.camera->position.set(16.0, 44.0, 106.0);
+    pe_scene.camera->lookAt(0.0, 4.0, -4.0);
+  } else if (pe_scene.view_mode == 2) {
+    // Close-up underground cavity, geological strata & chimney collapse cutaway!
+    pe_scene.camera->position.set(8.0, -14.0, 88.0);
+    pe_scene.camera->lookAt(0.0, -26.0, 0.0);
+  } else {
+    // Default View 0: Iconic 3D Geological Cutaway + Surface Crater/Dome/Boulders combined!
+    pe_scene.camera->position.set(14.0, 26.0, 134.0);
+    pe_scene.camera->lookAt(0.0, -14.0, -6.0);
+  }
+  pe_scene.camera->updateMatrixWorld(true);
+}
+
+UndergroundBlastPeScene buildUndergroundBlast3DPEScene(const UndergroundBlast3DSolver& sim) {
+#ifndef __EMSCRIPTEN__
+  ensureNativeDriveSimTreeGlbsLoaded();
+#endif
+  UndergroundBlastPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_underground_blast_95";
+  out.scene->background = fs::Color(0xa6c4dfu);
+  out.scene->fog = fs::make<fs::Fog>(fs::Color(0xc2d5e6u), 165.0, 520.0);
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.5, 760.0);
+  setUndergroundBlastCameraView(out, 0);
+  out.camera->updateProjectionMatrix();
+
+  out.scene->add(fs::hemisphereLight(fs::Color(0xd2e6f8u), fs::Color(0x524c42u), 0.80));
+  auto sun = fs::directionalLight(fs::Color(0xfff0d4u), 1.65);
+  sun->position.set(78.0, 118.0, 84.0);
+  sun->target = fs::make<fs::Object3D>();
+  sun->target->position.set(0.0, -6.0, -10.0);
+  out.scene->add(sun->target);
+  sun->castShadow = true;
+  sun->shadow.mapSize.set(2048, 2048);
+  sun->shadow.bias = -0.00045;
+  sun->shadow.normalBias = 0.12;
+  sun->shadow.camera = fs::orthographicCamera(-98.0, 98.0, 98.0, -98.0, 4.0, 360.0);
+  out.scene->add(sun);
+
+  auto rim = fs::directionalLight(fs::Color(0x88b4e6u), 0.36);
+  rim->position.set(-72.0, 42.0, -62.0);
+  rim->target = sun->target;
+  out.scene->add(rim);
+
+  // Daylight Cloud Sky Dome (fog-exempt) + Distant Desert/Steppe Mesas
+  fs::MaterialParams skyp{};
+  skyp.map = proceduralDaylightCloudSkyTexture();
+  skyp.color = fs::Color(0xffffffu);
+  skyp.side = fs::Side::Double;
+  skyp.depthWrite = false;
+  skyp.fog = false;
+  auto sky_dome = fs::make<fs::Mesh>(fs::sphereGeometry(520.0, 28, 16), fs::basic(skyp));
+  sky_dome->position.set(0.0, 18.0, 0.0);
+  out.scene->add(sky_dome);
+
+  fs::MaterialParams mesa_p{};
+  mesa_p.color = fs::Color(0x7d7668u);
+  mesa_p.shininess = 4.0;
+  auto mesa_mat = fs::phong(mesa_p);
+  const double mesas[6][5] = {
+      {-145.0, -125.0, 74.0, 24.0, 44.0}, {-42.0, -155.0, 86.0, 28.0, 48.0},
+      {  64.0, -148.0, 78.0, 25.0, 46.0}, {152.0, -118.0, 68.0, 22.0, 42.0},
+      {-160.0,  -22.0, 46.0, 19.0, 64.0}, {162.0,  -18.0, 48.0, 20.0, 64.0},
+  };
+  for (int mi = 0; mi < 6; ++mi) {
+    auto mm = fs::make<fs::Mesh>(fs::sphereGeometry(1.0, 14, 10), mesa_mat);
+    mm->position.set(mesas[mi][0], -4.0, mesas[mi][1]);
+    mm->scale.set(mesas[mi][2], mesas[mi][3], mesas[mi][4]);
+    out.scene->add(mm);
+  }
+
+  // 1. Dynamic Split Terrain Meshes (rear z<=0 always visible; front z>=0 toggled in View 1 Full 360)
+  fs::MaterialParams terr_p{};
+  terr_p.vertexColors = true;
+  terr_p.shininess = 6.0;
+  terr_p.side = fs::Side::Double;
+  auto terr_mat = fs::phong(terr_p);
+
+  auto rear_geo = fs::make<fs::BufferGeometry>();
+  buildTerrainHalfGridGeometry(rear_geo, sim, true);
+  out.rear_terrain_mesh = fs::make<fs::Mesh>(rear_geo, terr_mat);
+  out.rear_terrain_mesh->receiveShadow = true;
+  out.scene->add(out.rear_terrain_mesh);
+
+  auto front_geo = fs::make<fs::BufferGeometry>();
+  buildTerrainHalfGridGeometry(front_geo, sim, false);
+  out.front_terrain_mesh = fs::make<fs::Mesh>(front_geo, terr_mat);
+  out.front_terrain_mesh->receiveShadow = true;
+  out.front_terrain_mesh->visible = !out.cutaway_enabled;
+  out.scene->add(out.front_terrain_mesh);
+
+  // 2. Dynamic Vertical Geological Cutaway Cross-Section Wall (z = 0) + Solid Dark Earth Side/Bottom Skirts
+  fs::MaterialParams cut_p{};
+  cut_p.vertexColors = true;
+  cut_p.shininess = 8.0;
+  cut_p.side = fs::Side::Double;
+  auto cut_mat = fs::phong(cut_p);
+  auto cut_geo = fs::make<fs::BufferGeometry>();
+  buildGeologicalCutawayWallGeometry(cut_geo, sim);
+  out.cutaway_wall_mesh = fs::make<fs::Mesh>(cut_geo, cut_mat);
+  out.cutaway_wall_mesh->receiveShadow = true;
+  out.cutaway_wall_mesh->visible = out.cutaway_enabled;
+  out.scene->add(out.cutaway_wall_mesh);
+
+  // Solid dark bedrock backing shell behind the cutaway block (left/right/back/bottom walls so it looks like a museum-grade 3D block!)
+  fs::MaterialParams back_p{};
+  back_p.color = fs::Color(0x2d2b2au);
+  back_p.shininess = 4.0;
+  auto back_mat = fs::phong(back_p);
+  out.cutaway_backing_mesh = fs::make<fs::Mesh>(
+      fs::boxGeometry(UndergroundBlast3DSolver::kHalfExtentM * 2.0, UndergroundBlast3DSolver::kCutDepthM,
+                      UndergroundBlast3DSolver::kHalfExtentM),
+      back_mat);
+  out.cutaway_backing_mesh->position.set(0.0, -UndergroundBlast3DSolver::kCutDepthM * 0.5 - 0.6,
+                                         -UndergroundBlast3DSolver::kHalfExtentM * 0.5 - 0.45);
+  out.cutaway_backing_mesh->visible = out.cutaway_enabled;
+  out.scene->add(out.cutaway_backing_mesh);
+
+  // 3. Steel-Cased Vertical Emplacement Borehole Shaft & Incandescent Molten Underground Cavity Core!
+  fs::MaterialParams sh_p{};
+  sh_p.color = fs::Color(0x6c757du);
+  sh_p.map = proceduralBrushedMetalTexture();
+  sh_p.shininess = 32.0;
+  out.borehole_shaft_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.65, 0.65, 1.0, 10), fs::phong(sh_p));
+  out.borehole_shaft_mesh->position.set(0.0, -20.0, -0.3);
+  out.borehole_shaft_mesh->visible = out.cutaway_enabled;
+  out.scene->add(out.borehole_shaft_mesh);
+
+  out.cavity_core_mesh = fs::make<fs::Mesh>(
+      fs::sphereGeometry(1.0, 32, 22),
+      createVolumetricBlastFireballMaterial(out.cavity_time, out.cavity_heat, "underground_molten_cavity"));
+  out.cavity_core_mesh->visible = false;
+  out.scene->add(out.cavity_core_mesh);
+
+  // 4. 188 Faceted 6-DOF Rock Boulders, Spall Bedrock Slabs & Chimney Collapse Blocks!
+  std::vector<std::shared_ptr<fs::BufferGeometry>> rock_geos;
+  for (int g = 0; g < 6; ++g) rock_geos.push_back(makeFacetedRockBoulderGeometry(g * 17 + 5));
+
+  fs::MaterialParams rmat_p[5]{};
+  rmat_p[0].color = fs::Color(0x6b563eu); rmat_p[0].shininess = 5.0;   // Topsoil/alluvium clod
+  rmat_p[1].color = fs::Color(0x9a704au); rmat_p[1].shininess = 7.0;   // Sandstone block
+  rmat_p[2].color = fs::Color(0x8e8a7eu); rmat_p[2].shininess = 10.0;  // Fractured limestone
+  rmat_p[3].color = fs::Color(0x52555bu); rmat_p[3].shininess = 14.0;  // Crystalline granite
+  rmat_p[4].color = fs::Color(0x5c4134u); rmat_p[4].emissive = fs::Color(0xff5a18u);
+  rmat_p[4].emissiveIntensity = 0.65; rmat_p[4].shininess = 10.0;      // Hot glowing cavity-arch rock!
+  std::shared_ptr<fs::Material> rock_mats[5];
+  for (int m = 0; m < 5; ++m) {
+    rmat_p[m].map = proceduralConcreteMasonryTexture();
+    rock_mats[m] = fs::phong(rmat_p[m]);
+  }
+
+  for (const auto& blk : sim.blocks()) {
+    const int mat_idx = (blk.heat > 0.25) ? 4 : std::clamp(blk.stratum, 0, 3);
+    auto mesh = fs::make<fs::Mesh>(rock_geos[static_cast<std::size_t>(blk.id % 6)], rock_mats[mat_idx]);
+    mesh->scale.set(blk.hx, blk.hy, blk.hz);
+    mesh->castShadow = true;
+    mesh->receiveShadow = true;
+    mesh->visible = blk.active;
+    out.scene->add(mesh);
+    out.block_meshes.push_back(std::move(mesh));
+  }
+
+  // 5. Surface Test-Site Structures: Steel Drilling Derrick + 2 Reinforced Concrete Bunkers + 4 Seismic Masts
+  fs::MaterialParams steel_p{};
+  steel_p.color = fs::Color(0x454e56u);
+  steel_p.map = proceduralBrushedMetalTexture();
+  steel_p.shininess = 36.0;
+  auto steel_mat = fs::phong(steel_p);
+
+  fs::MaterialParams derrick_red_p{};
+  derrick_red_p.color = fs::Color(0xb83828u);
+  derrick_red_p.shininess = 24.0;
+  auto derrick_red_mat = fs::phong(derrick_red_p);
+
+  fs::MaterialParams conc_p{};
+  conc_p.color = fs::Color(0x9a978eu);
+  conc_p.map = proceduralConcreteMasonryTexture();
+  conc_p.shininess = 10.0;
+  auto conc_mat = fs::phong(conc_p);
+  conc_mat->patch = createArchitecturalPbrPatch(0.40, 0.88, 0.30, 0.06, 0.12);
+
+  fs::MaterialParams yellow_p{};
+  yellow_p.color = fs::Color(0xe6b422u);
+  yellow_p.shininess = 28.0;
+  auto yellow_mat = fs::phong(yellow_p);
+
+  for (const auto& st : sim.structures()) {
+    auto grp = fs::make<fs::Group>();
+    if (st.kind == 0) {
+      // Steel Emplacement Drilling Derrick / Headframe (H = 19.5 m over Ground Zero!)
+      auto pad = fs::make<fs::Mesh>(fs::boxGeometry(7.2, 0.6, 7.2), conc_mat);
+      pad->position.set(0.0, 0.3, 0.0);
+      grp->add(pad);
+      const double legs[4][2] = {{-2.4, -2.4}, {2.4, -2.4}, {-2.4, 2.4}, {2.4, 2.4}};
+      for (int li = 0; li < 4; ++li) {
+        auto leg = fs::make<fs::Mesh>(fs::cylinderGeometry(0.14, 0.24, 18.8, 6), steel_mat);
+        leg->position.set(legs[li][0] * 0.65, 9.4, legs[li][1] * 0.65);
+        leg->rotation.set(legs[li][1] > 0 ? -0.09 : 0.09, 0.0, legs[li][0] > 0 ? 0.09 : -0.09);
+        leg->castShadow = true;
+        grp->add(leg);
+      }
+      for (int lv = 1; lv <= 4; ++lv) {
+        const double ly = lv * 4.2;
+        const double hw = 2.4 - lv * 0.32;
+        auto ring = fs::make<fs::Mesh>(fs::boxGeometry(hw * 2.0, 0.22, hw * 2.0), (lv == 4) ? derrick_red_mat : steel_mat);
+        ring->position.set(0.0, ly, 0.0);
+        grp->add(ring);
+      }
+      auto crown = fs::make<fs::Mesh>(fs::boxGeometry(2.2, 1.4, 2.2), derrick_red_mat);
+      crown->position.set(0.0, 18.8, 0.0);
+      grp->add(crown);
+      auto shed = fs::make<fs::Mesh>(fs::boxGeometry(3.4, 2.6, 2.8), yellow_mat);
+      shed->position.set(3.2, 1.6, 0.0);
+      grp->add(shed);
+    } else if (st.kind == 1) {
+      // Heavy Reinforced Concrete Instrumentation Bunker with blast-deflector parapet & dish!
+      auto body = fs::make<fs::Mesh>(fs::boxGeometry(8.6, 3.6, 6.4), conc_mat);
+      body->position.set(0.0, 1.8, 0.0);
+      body->castShadow = true;
+      body->receiveShadow = true;
+      grp->add(body);
+      auto roof = fs::make<fs::Mesh>(fs::boxGeometry(9.4, 0.75, 7.0), conc_mat);
+      roof->position.set(0.0, 3.9, 0.0);
+      roof->castShadow = true;
+      grp->add(roof);
+      auto mast = fs::make<fs::Mesh>(fs::cylinderGeometry(0.10, 0.14, 4.2, 6), steel_mat);
+      mast->position.set(2.4, 6.0, 0.0);
+      grp->add(mast);
+      auto sensor = fs::make<fs::Mesh>(fs::boxGeometry(1.1, 0.9, 0.6), yellow_mat);
+      sensor->position.set(2.4, 7.6, 0.0);
+      grp->add(sensor);
+    } else {
+      // Steel Seismic Telemetry Mast with yellow accelerometer enclosure!
+      auto base = fs::make<fs::Mesh>(fs::boxGeometry(1.8, 0.5, 1.8), conc_mat);
+      base->position.set(0.0, 0.25, 0.0);
+      grp->add(base);
+      auto pole = fs::make<fs::Mesh>(fs::cylinderGeometry(0.12, 0.20, 9.4, 6), steel_mat);
+      pole->position.set(0.0, 4.8, 0.0);
+      pole->castShadow = true;
+      grp->add(pole);
+      auto box = fs::make<fs::Mesh>(fs::boxGeometry(0.95, 0.95, 0.75), yellow_mat);
+      box->position.set(0.0, 7.8, 0.0);
+      grp->add(box);
+    }
+    grp->position.set(st.x, st.y, st.z);
+    out.scene->add(grp);
+    out.struct_groups.push_back(std::move(grp));
+  }
+
+  // 6. 14 Genuine DriveSim High+ CC0 GLB Trees on the surrounding steppe!
+  out.trees_group = fs::make<fs::Group>();
+  out.scene->add(out.trees_group);
+  populateDriveSimBlastTreeList(*out.trees_group, out.tree_units, out.built_glb_mask, sim.trees());
+
+  // 7. Pools for Rock Chips, Torn Leaf Sprigs, Wood Splinters & Volumetric Base-Surge Dust / Molten Embers!
+  for (int i = 0; i < 80; ++i) {
+    auto cm = fs::make<fs::Mesh>(rock_geos[static_cast<std::size_t>(i % 6)], rock_mats[i % 4]);
+    cm->visible = false;
+    out.scene->add(cm);
+    out.chip_meshes.push_back(std::move(cm));
+  }
+  auto torn_leaf_tex = proceduralTornLeafClusterTexture();
+  auto leaf_quad = fs::planeGeometry(0.76, 0.76);
+  for (int i = 0; i < 64; ++i) {
+    fs::MaterialParams lmp{};
+    lmp.map = torn_leaf_tex;
+    lmp.color = fs::Color((i % 3 == 0) ? 0x92ba56u : 0x6f9940u);
+    lmp.emissive = fs::Color(0x3a521cu);
+    lmp.emissiveIntensity = 0.28;
+    lmp.transparent = true;
+    lmp.alphaTest = 0.16;
+    lmp.side = fs::Side::Double;
+    lmp.shininess = 12.0;
+    auto lm = fs::make<fs::Mesh>(leaf_quad, fs::phong(lmp));
+    lm->visible = false;
+    out.scene->add(lm);
+    out.leaf_meshes.push_back(std::move(lm));
+  }
+  auto spl_geo = fs::boxGeometry(0.11, 1.20, 0.07);
+  fs::MaterialParams spl_p{};
+  spl_p.color = fs::Color(0xe4cb9au);
+  spl_p.map = proceduralTimberGrainTexture();
+  spl_p.shininess = 10.0;
+  auto spl_mat = fs::phong(spl_p);
+  for (int i = 0; i < 40; ++i) {
+    auto sm = fs::make<fs::Mesh>(spl_geo, spl_mat);
+    sm->visible = false;
+    out.scene->add(sm);
+    out.splinter_meshes.push_back(std::move(sm));
+  }
+
+  auto d_geo = fs::make<fs::BufferGeometry>();
+  d_geo->setAttribute("position", fs::attr(std::vector<float>{0.0f, -120.0f, 0.0f}, 3));
+  d_geo->setAttribute("color", fs::attr(std::vector<float>{0.62f, 0.52f, 0.40f}, 3));
+  out.dust_cloud = fs::make<fs::Points>(d_geo, createVolumetricPlumeMaterial(78.0, false, "underground_base_surge"));
+  out.dust_cloud->visible = false;
+  out.scene->add(out.dust_cloud);
+
+  auto e_geo = fs::make<fs::BufferGeometry>();
+  e_geo->setAttribute("position", fs::attr(std::vector<float>{0.0f, -120.0f, 0.0f}, 3));
+  e_geo->setAttribute("color", fs::attr(std::vector<float>{1.0f, 0.62f, 0.18f}, 3));
+  out.ember_cloud = fs::make<fs::Points>(e_geo, createVolumetricPlumeMaterial(26.0, true, "underground_molten_embers"));
+  out.ember_cloud->visible = false;
+  out.scene->add(out.ember_cloud);
+
+  syncUndergroundBlast3DPEScene(out, sim);
+  return out;
+}
+
+void syncUndergroundBlast3DPEScene(UndergroundBlastPeScene& pe_scene, const UndergroundBlast3DSolver& sim) {
+  const auto& sum = sim.lastSummary();
+  const int cur_mask = driveSimTreeGlbLoadedMask();
+  if (cur_mask != pe_scene.built_glb_mask || pe_scene.tree_units.size() != sim.trees().size()) {
+    if (pe_scene.trees_group) {
+      populateDriveSimBlastTreeList(*pe_scene.trees_group, pe_scene.tree_units, pe_scene.built_glb_mask, sim.trees());
+    }
+  }
+
+  // 1. Update Dynamic Deforming Terrain Heightfields & Live Geological Cutaway Wall!
+  if (pe_scene.rear_terrain_mesh && pe_scene.rear_terrain_mesh->geometry) {
+    buildTerrainHalfGridGeometry(pe_scene.rear_terrain_mesh->geometry, sim, true);
+  }
+  if (pe_scene.front_terrain_mesh && pe_scene.front_terrain_mesh->geometry) {
+    pe_scene.front_terrain_mesh->visible = !pe_scene.cutaway_enabled;
+    if (!pe_scene.cutaway_enabled) {
+      buildTerrainHalfGridGeometry(pe_scene.front_terrain_mesh->geometry, sim, false);
+    }
+  }
+  if (pe_scene.cutaway_wall_mesh && pe_scene.cutaway_wall_mesh->geometry) {
+    pe_scene.cutaway_wall_mesh->visible = pe_scene.cutaway_enabled;
+    if (pe_scene.cutaway_enabled) {
+      buildGeologicalCutawayWallGeometry(pe_scene.cutaway_wall_mesh->geometry, sim);
+    }
+  }
+  if (pe_scene.cutaway_backing_mesh) pe_scene.cutaway_backing_mesh->visible = pe_scene.cutaway_enabled;
+
+  // 2. Sync Vertical Emplacement Borehole Shaft & Glowing Underground Molten Cavity Core!
+  if (pe_scene.borehole_shaft_mesh) {
+    const double top_y = sim.sampleTerrainY(0.0, 0.0);
+    const double bot_y = -sum.depth_of_burial_m + sum.cavity_radius_m * 0.85;
+    const double len = std::max(0.0, top_y - bot_y);
+    const bool show_shaft = pe_scene.cutaway_enabled && (len > 1.5) && (sum.crater_depth_m < sum.depth_of_burial_m * 0.72);
+    pe_scene.borehole_shaft_mesh->visible = show_shaft;
+    if (show_shaft) {
+      pe_scene.borehole_shaft_mesh->position.set(0.0, 0.5 * (top_y + bot_y), -0.35);
+      pe_scene.borehole_shaft_mesh->scale.set(1.0, len, 1.0);
+    }
+  }
+  if (pe_scene.cavity_core_mesh) {
+    const bool show_cav = (sum.blast_phase >= 1 && sum.cavity_radius_m > 0.6 && pe_scene.cutaway_enabled);
+    pe_scene.cavity_core_mesh->visible = show_cav;
+    if (show_cav) {
+      const double r_vis = sum.cavity_radius_m * 0.86;
+      pe_scene.cavity_core_mesh->position.set(0.0, -sum.depth_of_burial_m, -r_vis * 0.42);
+      pe_scene.cavity_core_mesh->scale.set(r_vis, r_vis * 0.92, r_vis * 0.52);
+      if (pe_scene.cavity_time) pe_scene.cavity_time->value = sum.sim_time_s;
+      if (pe_scene.cavity_heat) {
+        pe_scene.cavity_heat->value = std::clamp((sum.cavity_temp_k - 320.0) / 2600.0, 0.14, 1.35);
+      }
+    }
+  }
+
+  // 3. Sync ALL 188 Faceted 6-DOF Rock Boulders, Spall Slabs & Underground Chimney Blocks!
+  const auto& blks = sim.blocks();
+  for (std::size_t i = 0; i < pe_scene.block_meshes.size() && i < blks.size(); ++i) {
+    auto& m = pe_scene.block_meshes[i];
+    if (!m) continue;
+    const auto& b = blks[i];
+    const bool hide_front_in_cutaway = (pe_scene.cutaway_enabled && b.kind != 2 && b.z > 2.5 && b.y < 1.5 && b.grounded);
+    m->visible = b.active && !hide_front_in_cutaway;
+    if (m->visible) {
+      m->position.set(b.x, b.y, b.z);
+      m->rotation.set(b.rx, b.ry, b.rz);
+    }
+  }
+
+  // 4. Sync Surface Drilling Derrick, Concrete Bunkers & Seismic Masts!
+  const auto& sts = sim.structures();
+  for (std::size_t i = 0; i < pe_scene.struct_groups.size() && i < sts.size(); ++i) {
+    auto& g = pe_scene.struct_groups[i];
+    if (!g) continue;
+    g->position.set(sts[i].x, sts[i].y, sts[i].z);
+    g->rotation.set(sts[i].rx, sts[i].ry, sts[i].rz);
+  }
+
+  // 5. Sync 14 Genuine DriveSim High+ GLB Trees grounded strictly on the live terrain surface!
+  const auto& trs = sim.trees();
+  for (std::size_t i = 0; i < pe_scene.tree_units.size() && i < trs.size(); ++i) {
+    auto& unit = pe_scene.tree_units[i];
+    const auto& tr = trs[i];
+    const double ty = sim.sampleTerrainY(tr.x, tr.z);
+    const double cy = std::cos(tr.yaw_rad), sy = std::sin(tr.yaw_rad);
+    const double loc_dx = tr.blast_dir_x * cy - tr.blast_dir_z * sy;
+    const double loc_dz = tr.blast_dir_x * sy + tr.blast_dir_z * cy;
+    const double inv_h = 1.0 / std::max(0.5, unit.model_height);
+    const double snap_h = (tr.failure == TreeFailureState::SnappedMidTrunk) ? tr.snap_height_norm : -1.0;
+
+    unit.root_group->position.set(tr.x, ty, tr.z);
+    unit.root_group->rotation.set(0.0, tr.yaw_rad, 0.0);
+    for (auto& h : unit.lower_handles) {
+      h.u_blast_a->value = fs::Vector4(loc_dx, loc_dz, tr.bend_rad, tr.crown_whip_rad);
+      h.u_blast_b->value = fs::Vector4(unit.model_min_y, inv_h, tr.flutter_amp, sum.sim_time_s);
+      h.u_blast_c->value = fs::Vector4(snap_h, 0.0, tr.leaf_keep, tr.scorch);
+      if (h.u_blast_d) h.u_blast_d->value = fs::Vector4(tr.branch_keep, 1.0, unit.model_cx, unit.model_cz);
+    }
+    if (tr.failure == TreeFailureState::SnappedMidTrunk && !unit.upper_handles.empty()) {
+      unit.upper_group->visible = true;
+      unit.upper_group->position.set(tr.upper_x, tr.upper_y, tr.upper_z);
+      unit.upper_group->rotation.set(tr.upper_rx, tr.yaw_rad + tr.upper_ry, tr.upper_rz);
+      for (auto& h : unit.upper_handles) {
+        h.u_blast_a->value = fs::Vector4(loc_dx, loc_dz, 0.15 * tr.crown_whip_rad, 0.0);
+        h.u_blast_b->value = fs::Vector4(unit.model_min_y, inv_h, tr.flutter_amp * 0.7, sum.sim_time_s);
+        h.u_blast_c->value = fs::Vector4(snap_h, 1.0, tr.leaf_keep, tr.scorch);
+        if (h.u_blast_d) h.u_blast_d->value = fs::Vector4(tr.branch_keep, 1.0, unit.model_cx, unit.model_cz);
+      }
+      if (unit.splinter_stump) {
+        unit.splinter_stump->visible = true;
+        unit.splinter_stump->position.set(tr.x, ty + tr.height_m * tr.snap_height_norm, tr.z);
+      }
+    } else {
+      unit.upper_group->visible = false;
+      if (unit.splinter_stump) unit.splinter_stump->visible = false;
+    }
+  }
+
+  // 6. Sync Rock Chips, Leaves, Splinters, Volumetric Base-Surge Dust & Molten Embers!
+  const auto& pts = sim.particles();
+  std::size_t ci = 0, li = 0, si = 0;
+  std::vector<float> dp, dc, ep, ec;
+  const auto rock = sim.config().rock;
+  for (const auto& p : pts) {
+    if (p.kind == 3 && ci < pe_scene.chip_meshes.size()) {
+      auto& m = pe_scene.chip_meshes[ci++];
+      m->visible = true;
+      m->position.set(p.x, p.y, p.z);
+      m->rotation.set(p.rx, p.ry, p.rz);
+      m->scale.set(p.scale * 0.42, p.scale * 0.34, p.scale * 0.38);
+    } else if (p.kind == 4 && li < pe_scene.leaf_meshes.size()) {
+      auto& m = pe_scene.leaf_meshes[li++];
+      m->visible = true;
+      m->position.set(p.x, p.y, p.z);
+      m->rotation.set(p.rx, p.ry, p.rz);
+      m->scale.set(p.scale * 1.4, p.scale * 1.1, p.scale * 1.2);
+    } else if (p.kind == 5 && si < pe_scene.splinter_meshes.size()) {
+      auto& m = pe_scene.splinter_meshes[si++];
+      m->visible = true;
+      m->position.set(p.x, p.y, p.z);
+      m->rotation.set(p.rx, p.ry, p.rz);
+      m->scale.set(p.scale * 0.85, p.scale * 1.65, p.scale * 0.85);
+    } else if (p.kind == 0 || p.kind == 1) {
+      const float fade = static_cast<float>(std::clamp(1.0 - p.age_s / std::max(0.2, p.max_age_s), 0.14, 0.90));
+      dp.push_back(static_cast<float>(p.x));
+      dp.push_back(static_cast<float>(p.y));
+      dp.push_back(static_cast<float>(p.z));
+      const float ht = static_cast<float>(std::clamp(p.heat, 0.0, 1.0));
+      float r0 = (rock == UndergroundRockType::HardGranite) ? 0.56f : 0.66f;
+      float g0 = (rock == UndergroundRockType::HardGranite) ? 0.55f : 0.54f;
+      float b0 = (rock == UndergroundRockType::HardGranite) ? 0.53f : 0.42f;
+      dc.push_back(std::min(1.0f, (r0 + 0.42f * ht) * fade));
+      dc.push_back(std::min(1.0f, (g0 + 0.16f * ht) * fade));
+      dc.push_back(std::min(1.0f, (b0 - 0.10f * ht) * fade));
+    } else if (p.kind == 2) {
+      const float fade = static_cast<float>(std::clamp(1.0 - p.age_s / std::max(0.2, p.max_age_s), 0.15, 1.0));
+      ep.push_back(static_cast<float>(p.x));
+      ep.push_back(static_cast<float>(p.y));
+      ep.push_back(static_cast<float>(p.z));
+      ec.push_back(1.00f * fade);
+      ec.push_back(0.58f * fade);
+      ec.push_back(0.14f * fade);
+    }
+  }
+  for (; ci < pe_scene.chip_meshes.size(); ++ci) pe_scene.chip_meshes[ci]->visible = false;
+  for (; li < pe_scene.leaf_meshes.size(); ++li) pe_scene.leaf_meshes[li]->visible = false;
+  for (; si < pe_scene.splinter_meshes.size(); ++si) pe_scene.splinter_meshes[si]->visible = false;
+
+  if (pe_scene.dust_cloud && pe_scene.dust_cloud->geometry) {
+    if (!dp.empty()) {
+      pe_scene.dust_cloud->geometry->setAttribute("position", fs::attr(std::move(dp), 3));
+      pe_scene.dust_cloud->geometry->setAttribute("color", fs::attr(std::move(dc), 3));
+      pe_scene.dust_cloud->geometry->computeBoundingSphere();
+      pe_scene.dust_cloud->visible = true;
+    } else {
+      pe_scene.dust_cloud->visible = false;
+    }
+  }
+  if (pe_scene.ember_cloud && pe_scene.ember_cloud->geometry) {
+    if (!ep.empty()) {
+      pe_scene.ember_cloud->geometry->setAttribute("position", fs::attr(std::move(ep), 3));
+      pe_scene.ember_cloud->geometry->setAttribute("color", fs::attr(std::move(ec), 3));
+      pe_scene.ember_cloud->geometry->computeBoundingSphere();
+      pe_scene.ember_cloud->visible = true;
+    } else {
+      pe_scene.ember_cloud->visible = false;
+    }
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

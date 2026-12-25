@@ -481,5 +481,14 @@
   "ui.m50_standoff": "East Epicenter Standoff Distance (m)",
   "ui.m50_strength": "Building & Timber Structural Strength Factor",
   "ui.m50_detonate": "Launch East Blast Wave (E -> W)",
-  "ui.m50_reset": "Rebuild Intact District"
+  "ui.m50_reset": "Rebuild Intact District",
+  "ui.quick_underground_blast13": "Powerful Underground Explosion (Cutaway + Crater + Subsidence)",
+  "showcase.underground_blast_13": "Powerful Underground Explosion 3D (Geological Cutaway + Cratering + Deep Subsidence)",
+  "ui.m51_preset": "Underground Explosion Regime & Event",
+  "ui.m51_view": "3D Camera & Cutaway Mode",
+  "ui.m51_rock": "Host Rock Geology & Density",
+  "ui.m51_yield": "Underground Charge Yield (metric tons TNT)",
+  "ui.m51_dob": "Depth of Burial — DOB (m, shallow = crater, deep = camouflet sinkhole)",
+  "ui.m51_detonate": "Detonate Underground Charge",
+  "ui.m51_reset": "Restore Intact Geology & Derrick"
 }

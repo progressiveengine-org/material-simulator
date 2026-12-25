@@ -481,5 +481,14 @@
   "ui.m50_standoff": "Distancia al Epicentro al Este (m)",
   "ui.m50_strength": "Factor de Resistencia Estructural",
   "ui.m50_detonate": "Lanzar Onda de Choque desde el Este (E -> O)",
-  "ui.m50_reset": "Reconstruir Distrito Intacto"
+  "ui.m50_reset": "Reconstruir Distrito Intacto",
+  "ui.quick_underground_blast13": "Explosión Subterránea Potente (Corte + Cráter + Hundimiento)",
+  "showcase.underground_blast_13": "Explosión Subterránea 3D (Corte Geológico + Cráter de Eyección + Subsidencia)",
+  "ui.m51_preset": "Régimen y Escenario de Explosión Subterránea",
+  "ui.m51_view": "Cámara 3D y Modo de Corte Geológico",
+  "ui.m51_rock": "Geología de la Roca Encajante y Densidad",
+  "ui.m51_yield": "Potencia de Carga Subterránea (toneladas TNT)",
+  "ui.m51_dob": "Profundidad de Enterramiento — DOB (m: somero = cráter, profundo = subsidencia)",
+  "ui.m51_detonate": "Detonar Carga Subterránea",
+  "ui.m51_reset": "Restaurar Geología y Torre de Perforación"
 }

@@ -481,5 +481,14 @@
   "ui.m50_standoff": "Entfernung zum Epizentrum im Osten (m)",
   "ui.m50_strength": "Bauwerks- & Holzfestigkeitsfaktor",
   "ui.m50_detonate": "Druckwelle aus Osten auslösen (O -> W)",
-  "ui.m50_reset": "Stadtviertel wiederherstellen"
+  "ui.m50_reset": "Stadtviertel wiederherstellen",
+  "ui.quick_underground_blast13": "Starke Untergrundexplosion (Schnitt + Krater + Senkung)",
+  "showcase.underground_blast_13": "Starke Untergrundexplosion 3D (Geologischer Schnitt + Auswurfkrater + Einsturztrichter)",
+  "ui.m51_preset": "Untergrund-Explosionsregime & Szenario",
+  "ui.m51_view": "3D-Kamera & Geologie-Schnittmodus",
+  "ui.m51_rock": "Wirtsgestein & Dichte",
+  "ui.m51_yield": "Sprengkraft der Untergrundladung (Tonnen TNT)",
+  "ui.m51_dob": "Verlegetiefe — DOB (m, flach = Krater, tief = Kamuflet-Senke)",
+  "ui.m51_detonate": "Untergrundladung zünden",
+  "ui.m51_reset": "Gestein & Bohrturm wiederherstellen"
 }
