@@ -646,19 +646,21 @@ UndergroundBlastSummary UndergroundBlast3DSolver::step(double dt_s) {
               spawnParticle(0.0, cur_dome_m_ * 0.7, -2.5, 0.0, jet_v, 0.0, 4.8, 5.2, 0.95, 1, 24, 1200);
               spawnParticle(0.0, cur_dome_m_ * 0.5, -2.5, 0.0, jet_v * 0.85, 0.0, 1.4, 2.6, 1.0, 2, 32, 1300);
             }
-            if (sub == 0 && t_v < 3.6) {
+            if (sub == 0 && t_v < 4.2) {
               ++dust_tick_;
-              // Ring of rolling base-surge dust clouds expanding along the ground!
-              const double ang = hashDet(dust_tick_ * 43 + 7) * kPi;  // Rear/flank bias
-              const double ang_rear = -0.15 - std::abs(ang) * 0.92;   // Mostly z <= 0 so cutaway stays crisp!
-              const double bx = std::cos(ang_rear) * std::max(8.0, base_surge_r_m_);
-              const double bz = std::sin(ang_rear) * std::max(8.0, base_surge_r_m_);
-              const double by = sampleTerrainY(bx, bz) + 1.2;
-              spawnParticle(bx, by, bz, std::cos(ang_rear) * surge_v * 0.65, 2.8,
-                            std::sin(ang_rear) * surge_v * 0.65, 4.6, 4.2, 0.0, 0, 2, dust_tick_ + 2000);
-              if (t_v < 1.4) {
-                spawnParticle(0.0, 2.0, -2.5, 0.0, 16.0 * std::exp(-t_v), 0.0, 5.2, 4.8,
-                              std::max(0.0, 0.85 - t_v * 0.65), 1, 2, dust_tick_ + 2500);
+              // Dense toroidal base-surge dust ring rolling outward along the ground around the crater rim!
+              for (int sr = 0; sr < 3; ++sr) {
+                const double ang_rear = -0.10 - (static_cast<double>(sr) * 0.31 + 0.30 * std::abs(hashDet(dust_tick_ * 43 + sr * 17))) * kPi;
+                const double r_s = std::max(10.0, base_surge_r_m_ + 3.0 * hashDet(dust_tick_ * 19 + sr));
+                const double bx = std::cos(ang_rear) * r_s;
+                const double bz = std::sin(ang_rear) * r_s;
+                const double by = sampleTerrainY(bx, bz) + 1.6;
+                spawnParticle(bx, by, bz, std::cos(ang_rear) * surge_v * 0.68, 3.0,
+                              std::sin(ang_rear) * surge_v * 0.68, 5.0, 4.4, 0.0, 0, 1, dust_tick_ + 2000 + sr * 31);
+              }
+              if (t_v < 1.8) {
+                spawnParticle(0.0, 2.5, -2.5, 0.0, 18.0 * std::exp(-t_v * 0.7), 0.0, 5.6, 5.0,
+                              std::max(0.0, 0.90 - t_v * 0.55), 1, 2, dust_tick_ + 2500);
               }
             }
           }

@@ -1169,7 +1169,7 @@ struct UndergroundBlastPeScene {
   std::shared_ptr<fs::Mesh> rear_terrain_mesh;
   std::shared_ptr<fs::Mesh> front_terrain_mesh;
   std::shared_ptr<fs::Mesh> cutaway_wall_mesh;
-  std::shared_ptr<fs::Mesh> cutaway_backing_mesh;
+  std::shared_ptr<fs::Group> cutaway_backing_group;
   std::shared_ptr<fs::Mesh> borehole_shaft_mesh;
   std::shared_ptr<fs::Mesh> cavity_core_mesh;
   fs::UniformPtr cavity_time;

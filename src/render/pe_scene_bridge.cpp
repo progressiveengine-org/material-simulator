@@ -15672,7 +15672,7 @@ void setUndergroundBlastCameraView(UndergroundBlastPeScene& pe_scene, int view_i
   pe_scene.cutaway_enabled = (pe_scene.view_mode != 1);
   if (pe_scene.front_terrain_mesh) pe_scene.front_terrain_mesh->visible = !pe_scene.cutaway_enabled;
   if (pe_scene.cutaway_wall_mesh) pe_scene.cutaway_wall_mesh->visible = pe_scene.cutaway_enabled;
-  if (pe_scene.cutaway_backing_mesh) pe_scene.cutaway_backing_mesh->visible = pe_scene.cutaway_enabled;
+  if (pe_scene.cutaway_backing_group) pe_scene.cutaway_backing_group->visible = pe_scene.cutaway_enabled;
   if (pe_scene.borehole_shaft_mesh) pe_scene.borehole_shaft_mesh->visible = pe_scene.cutaway_enabled;
   if (!pe_scene.camera) return;
   if (pe_scene.view_mode == 1) {
@@ -15734,18 +15734,19 @@ UndergroundBlastPeScene buildUndergroundBlast3DPEScene(const UndergroundBlast3DS
   sky_dome->position.set(0.0, 18.0, 0.0);
   out.scene->add(sky_dome);
 
+  // Subtle hazy distant desert ridge silhouettes far on the horizon (never encroaching on the cutaway block!)
   fs::MaterialParams mesa_p{};
-  mesa_p.color = fs::Color(0x7d7668u);
-  mesa_p.shininess = 4.0;
+  mesa_p.color = fs::Color(0x98a4aau);
+  mesa_p.shininess = 2.0;
   auto mesa_mat = fs::phong(mesa_p);
   const double mesas[6][5] = {
-      {-145.0, -125.0, 74.0, 24.0, 44.0}, {-42.0, -155.0, 86.0, 28.0, 48.0},
-      {  64.0, -148.0, 78.0, 25.0, 46.0}, {152.0, -118.0, 68.0, 22.0, 42.0},
-      {-160.0,  -22.0, 46.0, 19.0, 64.0}, {162.0,  -18.0, 48.0, 20.0, 64.0},
+      {-240.0, -250.0, 95.0, 14.0, 38.0}, {-70.0, -285.0, 115.0, 16.0, 42.0},
+      {  95.0, -275.0, 105.0, 15.0, 40.0}, {245.0, -235.0, 90.0, 13.0, 36.0},
+      {-275.0,  -95.0, 44.0, 11.0, 88.0}, {275.0,  -90.0, 46.0, 12.0, 88.0},
   };
   for (int mi = 0; mi < 6; ++mi) {
-    auto mm = fs::make<fs::Mesh>(fs::sphereGeometry(1.0, 14, 10), mesa_mat);
-    mm->position.set(mesas[mi][0], -4.0, mesas[mi][1]);
+    auto mm = fs::make<fs::Mesh>(fs::cylinderGeometry(0.68, 1.0, 1.0, 10), mesa_mat);
+    mm->position.set(mesas[mi][0], mesas[mi][3] * 0.42 - 2.0, mesas[mi][1]);
     mm->scale.set(mesas[mi][2], mesas[mi][3], mesas[mi][4]);
     out.scene->add(mm);
   }
@@ -15783,19 +15784,35 @@ UndergroundBlastPeScene buildUndergroundBlast3DPEScene(const UndergroundBlast3DS
   out.cutaway_wall_mesh->visible = out.cutaway_enabled;
   out.scene->add(out.cutaway_wall_mesh);
 
-  // Solid dark bedrock backing shell behind the cutaway block (left/right/back/bottom walls so it looks like a museum-grade 3D block!)
-  fs::MaterialParams back_p{};
-  back_p.color = fs::Color(0x2d2b2au);
-  back_p.shininess = 4.0;
-  auto back_mat = fs::phong(back_p);
-  out.cutaway_backing_mesh = fs::make<fs::Mesh>(
-      fs::boxGeometry(UndergroundBlast3DSolver::kHalfExtentM * 2.0, UndergroundBlast3DSolver::kCutDepthM,
-                      UndergroundBlast3DSolver::kHalfExtentM),
-      back_mat);
-  out.cutaway_backing_mesh->position.set(0.0, -UndergroundBlast3DSolver::kCutDepthM * 0.5 - 0.6,
-                                         -UndergroundBlast3DSolver::kHalfExtentM * 0.5 - 0.45);
-  out.cutaway_backing_mesh->visible = out.cutaway_enabled;
-  out.scene->add(out.cutaway_backing_mesh);
+  // Hollow 4-wall bedrock outer enclosure (Left, Right, Back, Bottom — ZERO top lid & ZERO z=0 front blocker!)
+  // so the 22.5 m deep excavated crater bowl, recessed incandescent molten cavity & 48 chimney blocks stay 100% unobstructed!
+  out.cutaway_backing_group = fs::make<fs::Group>();
+  fs::MaterialParams side_strata_p{};
+  side_strata_p.color = fs::Color(0x524c44u);
+  side_strata_p.map = proceduralConcreteMasonryTexture();
+  side_strata_p.shininess = 5.0;
+  auto side_mat = fs::phong(side_strata_p);
+  fs::MaterialParams bot_p{};
+  bot_p.color = fs::Color(0x303135u);
+  bot_p.shininess = 4.0;
+  auto bot_mat = fs::phong(bot_p);
+
+  const double H = UndergroundBlast3DSolver::kHalfExtentM;
+  const double D = UndergroundBlast3DSolver::kCutDepthM;
+  auto left_wall = fs::make<fs::Mesh>(fs::boxGeometry(0.6, D, H), side_mat);
+  left_wall->position.set(-H - 0.3, -D * 0.5, -H * 0.5);
+  out.cutaway_backing_group->add(left_wall);
+  auto right_wall = fs::make<fs::Mesh>(fs::boxGeometry(0.6, D, H), side_mat);
+  right_wall->position.set(H + 0.3, -D * 0.5, -H * 0.5);
+  out.cutaway_backing_group->add(right_wall);
+  auto back_wall = fs::make<fs::Mesh>(fs::boxGeometry(H * 2.0 + 0.6, D, 0.6), side_mat);
+  back_wall->position.set(0.0, -D * 0.5, -H - 0.3);
+  out.cutaway_backing_group->add(back_wall);
+  auto bottom_slab = fs::make<fs::Mesh>(fs::boxGeometry(H * 2.0 + 0.6, 0.8, H + 0.6), bot_mat);
+  bottom_slab->position.set(0.0, -D - 0.4, -H * 0.5);
+  out.cutaway_backing_group->add(bottom_slab);
+  out.cutaway_backing_group->visible = out.cutaway_enabled;
+  out.scene->add(out.cutaway_backing_group);
 
   // 3. Steel-Cased Vertical Emplacement Borehole Shaft & Incandescent Molten Underground Cavity Core!
   fs::MaterialParams sh_p{};
@@ -15973,7 +15990,7 @@ UndergroundBlastPeScene buildUndergroundBlast3DPEScene(const UndergroundBlast3DS
   auto d_geo = fs::make<fs::BufferGeometry>();
   d_geo->setAttribute("position", fs::attr(std::vector<float>{0.0f, -120.0f, 0.0f}, 3));
   d_geo->setAttribute("color", fs::attr(std::vector<float>{0.62f, 0.52f, 0.40f}, 3));
-  out.dust_cloud = fs::make<fs::Points>(d_geo, createVolumetricPlumeMaterial(78.0, false, "underground_base_surge"));
+  out.dust_cloud = fs::make<fs::Points>(d_geo, createVolumetricPlumeMaterial(92.0, false, "underground_base_surge"));
   out.dust_cloud->visible = false;
   out.scene->add(out.dust_cloud);
 
@@ -16013,7 +16030,7 @@ void syncUndergroundBlast3DPEScene(UndergroundBlastPeScene& pe_scene, const Unde
       buildGeologicalCutawayWallGeometry(pe_scene.cutaway_wall_mesh->geometry, sim);
     }
   }
-  if (pe_scene.cutaway_backing_mesh) pe_scene.cutaway_backing_mesh->visible = pe_scene.cutaway_enabled;
+  if (pe_scene.cutaway_backing_group) pe_scene.cutaway_backing_group->visible = pe_scene.cutaway_enabled;
 
   // 2. Sync Vertical Emplacement Borehole Shaft & Glowing Underground Molten Cavity Core!
   if (pe_scene.borehole_shaft_mesh) {
@@ -16031,12 +16048,12 @@ void syncUndergroundBlast3DPEScene(UndergroundBlastPeScene& pe_scene, const Unde
     const bool show_cav = (sum.blast_phase >= 1 && sum.cavity_radius_m > 0.6 && pe_scene.cutaway_enabled);
     pe_scene.cavity_core_mesh->visible = show_cav;
     if (show_cav) {
-      const double r_vis = sum.cavity_radius_m * 0.86;
-      pe_scene.cavity_core_mesh->position.set(0.0, -sum.depth_of_burial_m, -r_vis * 0.42);
-      pe_scene.cavity_core_mesh->scale.set(r_vis, r_vis * 0.92, r_vis * 0.52);
+      const double r_vis = sum.cavity_radius_m * 0.90;
+      pe_scene.cavity_core_mesh->position.set(0.0, -sum.depth_of_burial_m, -r_vis * 0.22);
+      pe_scene.cavity_core_mesh->scale.set(r_vis, r_vis * 0.92, r_vis * 0.55);
       if (pe_scene.cavity_time) pe_scene.cavity_time->value = sum.sim_time_s;
       if (pe_scene.cavity_heat) {
-        pe_scene.cavity_heat->value = std::clamp((sum.cavity_temp_k - 320.0) / 2600.0, 0.14, 1.35);
+        pe_scene.cavity_heat->value = std::clamp((sum.cavity_temp_k - 320.0) / 2200.0, 0.22, 1.45);
       }
     }
   }
