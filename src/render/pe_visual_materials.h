@@ -72,6 +72,9 @@ struct PeVisualSettings {
 [[nodiscard]] fs::TexturePtr proceduralUrbanLawnGrassTexture();
 [[nodiscard]] fs::TexturePtr proceduralDaylightCloudSkyTexture();
 [[nodiscard]] fs::TexturePtr proceduralDistantBlockFacadeTexture();
+[[nodiscard]] fs::TexturePtr proceduralGdrPlattenbauTexture();
+[[nodiscard]] fs::TexturePtr proceduralWindowSkyReflectionTexture(bool warm_lit = false, bool glass_block = false);
+[[nodiscard]] fs::TexturePtr proceduralTreeFoliageCardTexture();
 
 /// PBR 4.0 Multi-Channel Surface Damage, Scorch/Burn & Wet/Ice Fresnel Decal ShaderPatch.
 [[nodiscard]] fs::ShaderPatchPtr createPbr4DamageDecalPatch(

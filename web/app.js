@@ -1030,7 +1030,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=40";
+  const WASM_VER = "v=41";
   function initPe3DBridge() {
     const statusBadge = document.getElementById("pe3d-status");
     const script = document.createElement("script");
@@ -7266,7 +7266,7 @@
         document.getElementById("inp-m47-xray").checked = true;
         clickTab("renault_ft_10");
       } else if (q === "rebar_collapse10") {
-        document.getElementById("inp-m48-preset").value = "panel_9f";
+        document.getElementById("inp-m48-preset").value = "wbs70_gdr";
         document.getElementById("inp-m48-load").value = "12";
         document.getElementById("val-m48-load").textContent = "12";
         document.getElementById("inp-m48-auto").checked = true;

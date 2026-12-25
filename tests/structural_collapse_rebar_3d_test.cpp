@@ -9,18 +9,18 @@
 int main() {
   using namespace ms;
 
-  // 1. All 5 structural collapse presets (including 9-story Panel High-Rise P-44!): chain collapse, rebar & ZERO floor clipping!
-  for (int pr = 0; pr < 5; ++pr) {
+  // 1. All 6 structural collapse presets (incl. 9F Soviet Panel & Long 4-Entrance GDR WBS 70 Plattenbau!):
+  for (int pr = 0; pr < 6; ++pr) {
     StructuralCollapseRebarConfig c{};
     c.preset = static_cast<CollapseStructurePreset>(pr);
     c.live_load_kpa = (pr == 2) ? 28.0 : ((pr == 3) ? 18.0 : 12.0);
     c.rebar_ratio_pct = 0.85;
     c.auto_knockout_corner = true;
     StructuralCollapseRebar3DSolver sol(c);
-    const int n_steps = (pr == 4) ? 240 : 170;
+    const int n_steps = (pr >= 4) ? 260 : 170;
     for (int k = 0; k < n_steps; ++k) (void)sol.step(1.0 / 60.0);
     const auto& s = sol.summary();
-    assert(s.total_blocks >= (pr == 4 ? 160 : 40));
+    assert(s.total_blocks >= (pr == 5 ? 250 : (pr == 4 ? 160 : 40)));
     assert(s.progressive_collapse_active);
     assert(s.failed_blocks > s.knocked_blocks + 4);
     for (const auto& b : sol.blocks()) {
@@ -28,7 +28,7 @@ int main() {
         assert(std::isfinite(b.y) && (b.y - 0.5 * b.sy) >= -1e-4);
       }
     }
-    if (pr <= 2 || pr == 4) {
+    if (pr <= 2 || pr >= 4) {
       const auto rmesh = sol.buildExposedRebarMesh();
       assert(!rmesh.positions.empty() && !rmesh.indices.empty());
     }
@@ -39,10 +39,18 @@ int main() {
       assert(s.active_rubble > 0);
     }
     if (pr == 4) {
-      // 9-Story Precast Large-Panel High-Rise: 35 front windows, staggered story-by-story cascade & massive glass/rubble/dust!
+      // 9-Story Precast Large-Panel High-Rise: 35 front windows, staggered story-by-story cascade & full ~6 m drop!
       assert(s.total_windows == 35);
       assert(s.shattered_windows >= 14 && s.active_glass_shards >= 60);
       assert(s.active_rubble >= 40 && s.active_dust >= 100);
+      assert(s.max_deflection_mm >= 3500.0);
+    }
+    if (pr == 5) {
+      // Long 4-Entrance GDR WBS 70 Plattenbau: 68 windows, V-shaped center collapse of Entrances 2 & 3 leaving flanks standing!
+      assert(s.total_windows == 68);
+      assert(s.shattered_windows >= 24 && s.active_glass_shards >= 100);
+      assert(s.active_rubble >= 60 && s.active_dust >= 200);
+      assert(s.max_deflection_mm >= 3000.0);
     }
   }
 

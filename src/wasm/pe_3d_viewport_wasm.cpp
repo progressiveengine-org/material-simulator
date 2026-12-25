@@ -700,8 +700,8 @@ struct Pe3DViewportApp {
   double ft10_obliq = 15.0, ft10_range = 150.0; bool ft10_xray = true;
   std::unique_ptr<ms::RenaultFtBallistics5Solver> ft10_sim; ms::RenaultFtBallistics5PeScene ft10_pe{}; std::string last_ft10_json = "{}";
 
-  // Scene 92: Brick-by-Brick & 9-Story Precast Large-Panel High-Rise 3D Collapse 4.0 (93 Total Live PE 3D Scenes!)
-  std::string rebar10_preset = "panel_9f";
+  // Scene 92: Brick-by-Brick, 9-Story Panel High-Rise & Long 4-Entrance GDR WBS 70 Plattenbau 5.0!
+  std::string rebar10_preset = "wbs70_gdr";
   double rebar10_load = 12.0, rebar10_ratio = 0.85, rebar10_grade = 7.5; bool rebar10_auto = true;
   bool rebar10_user_interacted = false;
   std::unique_ptr<ms::StructuralCollapseRebar3DSolver> rebar10_sim; ms::StructuralCollapseRebarPeScene rebar10_pe{}; std::string last_rebar10_json = "{}";
@@ -2764,20 +2764,24 @@ struct Pe3DViewportApp {
           tx = -0.15; ty = 1.25; tz = 0.0; dist = 5.65;
         }
         break;
-      case 92:  // Brick-by-Brick & 9-Story Precast Large-Panel High-Rise 3D Collapse 4.0
+      case 92:  // Brick-by-Brick, 9-Story Panel High-Rise & Long 4-Entrance GDR WBS 70 Plattenbau 5.0
       default:
         if (!rebar10_sim) rebuildRebar10();
         if (rebar10_sim && rebar10_pe.scene) {
-          const bool is_p9 = (rebar10_sim->config().preset == ms::CollapseStructurePreset::PanelHighrise9F);
+          const auto pr = rebar10_sim->config().preset;
+          const bool is_wbs70 = (pr == ms::CollapseStructurePreset::PlattenbauWbs70);
+          const bool is_p9 = (pr == ms::CollapseStructurePreset::PanelHighrise9F);
           if (!paused) {
             // Keep manual user demolition intact without auto-resetting once user clicks/knocks out a block!
-            const double reset_t = is_p9 ? 11.5 : 8.5;
+            const double reset_t = (is_wbs70 || is_p9) ? 12.0 : 8.5;
             if (rebar10_sim->summary().sim_time_s > reset_t && rebar10_auto && !rebar10_user_interacted) rebar10_sim->reset();
             (void)rebar10_sim->step(dt);
             ms::syncStructuralCollapseRebarPEScene(rebar10_pe, *rebar10_sim);
           }
           sc = rebar10_pe.scene.get(); cam = rebar10_pe.camera.get();
-          if (is_p9) {
+          if (is_wbs70) {
+            tx = 0.0; ty = 3.05; tz = 0.0; dist = 17.6;
+          } else if (is_p9) {
             tx = -0.25; ty = 4.15; tz = 0.0; dist = 14.2;
           } else {
             tx = 0.0; ty = 1.95; tz = 0.0; dist = 8.4;
@@ -2813,10 +2817,12 @@ struct Pe3DViewportApp {
               : visual.theme;
       ms::applyStudioThemeToScene(*sc, eff_theme, std::max(0.2, dist));
       if (active_scene == 92 && rebar10_sim &&
-          rebar10_sim->config().preset == ms::CollapseStructurePreset::PanelHighrise9F &&
+          (rebar10_sim->config().preset == ms::CollapseStructurePreset::PanelHighrise9F ||
+           rebar10_sim->config().preset == ms::CollapseStructurePreset::PlattenbauWbs70) &&
           eff_theme == ms::PeStudioTheme::DaylightStudio) {
         // Atmospheric aerial-perspective urban horizon haze (sky dome has fog=false so sunlit clouds shine cleanly!)
-        sc->fog = std::make_shared<fs::Fog>(fs::Color(0xcadbecu), 24.0, 82.0);
+        const bool is_wbs = (rebar10_sim->config().preset == ms::CollapseStructurePreset::PlattenbauWbs70);
+        sc->fog = std::make_shared<fs::Fog>(fs::Color(0xcadbecu), is_wbs ? 28.0 : 24.0, is_wbs ? 95.0 : 82.0);
       }
       positionOrbitCamera(*cam, tx, ty, tz, dist);
       if (visual.cad_quad_view) {

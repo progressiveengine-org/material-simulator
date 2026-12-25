@@ -1071,6 +1071,175 @@ fs::TexturePtr proceduralDistantBlockFacadeTexture() {
   return cached;
 }
 
+// Authentic East German GDR WBS 70 / P2 Plattenbau Waschbeton (exposed-aggregate washed concrete) panel texture
+// with bold dark bitumen inter-panel expansion joints (Fugen), recessed edge chamfers & rainwater weathering!
+fs::TexturePtr proceduralGdrPlattenbauTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 256;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    for (int y = 0; y < kS; ++y) {
+      for (int x = 0; x < kS; ++x) {
+        // Classic horizontal & vertical WBS 70 prefabricated concrete slab joints (Fugen)
+        const bool is_seam = (x < 5 || x >= kS - 5 || y < 5 || y >= kS - 5 || (y >= 126 && y <= 130));
+        const bool is_bevel = (!is_seam) && (x < 9 || x >= kS - 9 || y < 9 || y >= kS - 9 || (y >= 123 && y <= 133));
+        // Exposed-pebble Waschbeton fine gravel aggregate (signature East German facade texture!)
+        const double peb1 = hash01(x / 2, y / 2, 0x3b17u);
+        const double peb2 = hash01(x, y, 0x92a5u);
+        const double macro = hash01((x / 12) & 31, (y / 12) & 31, 0x51e3u);
+        const double streak_col = hash01((x / 5) & 63, 19, 0x77c1u);
+        const double rain = std::max(0.0, 1.0 - static_cast<double>(y) / static_cast<double>(kS)) *
+                            (streak_col > 0.60 ? (streak_col - 0.60) * 0.60 : 0.0);
+
+        // Pale cool-warm washed limestone concrete base with mineral pebble contrast
+        double base = 196.0 + 14.0 * macro + 16.0 * (peb1 - 0.5) + 18.0 * (peb2 - 0.5);
+        double r = base * 1.01;
+        double g = base * 1.00;
+        double b = base * 0.97;
+        if (peb2 > 0.86) { r += 14.0; g += 13.0; b += 11.0; }       // Quartz pebble glints
+        else if (peb2 < 0.14) { r -= 22.0; g -= 21.0; b -= 19.0; }  // Dark basalt aggregate pits
+
+        if (is_seam) {
+          r = 52.0 + 12.0 * peb1;
+          g = 54.0 + 12.0 * peb1;
+          b = 58.0 + 12.0 * peb1;
+        } else if (is_bevel) {
+          r *= 0.85; g *= 0.85; b *= 0.86;
+        }
+        const double w_dark = 1.0 - std::clamp(rain, 0.0, 0.22);
+        r *= w_dark; g *= w_dark; b *= w_dark;
+
+        putPx(px, kS, kS, x, y,
+              static_cast<std::uint8_t>(std::clamp(r, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(g, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(b, 0.0, 255.0)));
+      }
+    }
+    auto tex = makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_gdr_plattenbau_waschbeton");
+    tex->repeat.set(1.0, 1.0);
+    return tex;
+  }();
+  return cached;
+}
+
+// Architectural window glazing texture with realistic upper-pane cloud sky reflection, deep dark apartment interior
+// depth below, subtle sheer curtain folds, warm golden interior lighting, or classic GDR stairwell glass-blocks!
+fs::TexturePtr proceduralWindowSkyReflectionTexture(bool warm_lit, bool glass_block) {
+  auto makeTex = [](bool lit, bool block, const char* name) -> fs::TexturePtr {
+    constexpr int kS = 128;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    for (int y = 0; y < kS; ++y) {
+      const double v = static_cast<double>(y) / static_cast<double>(kS - 1);  // 0=bottom, 1=top
+      for (int x = 0; x < kS; ++x) {
+        const double u = static_cast<double>(x) / static_cast<double>(kS - 1);
+        double r = 0.0, g = 0.0, b = 0.0;
+        if (block) {
+          // Iconic East German WBS 70 stairwell Glasbaustein (translucent ribbed glass bricks!)
+          const int gx = x % 16;
+          const int gy = y % 16;
+          const bool mortar = (gx < 2 || gy < 2);
+          const double rib = 0.88 + 0.12 * std::sin(static_cast<double>(gx) * 1.1) * std::sin(static_cast<double>(gy) * 1.1);
+          const double sky = 0.35 + 0.45 * v;
+          if (mortar) {
+            r = 162.0; g = 168.0; b = 172.0;
+          } else {
+            r = (118.0 + 78.0 * sky) * rib;
+            g = (154.0 + 68.0 * sky) * rib;
+            b = (170.0 + 62.0 * sky) * rib;
+          }
+        } else {
+          // Deep shadowed apartment interior vs warm sunlit golden interior + sheer curtain hint
+          const double curtain = (u < 0.22 || u > 0.78) ? (0.45 + 0.20 * std::sin(u * 48.0)) : 0.0;
+          if (lit) {
+            // Warm cozy amber interior lamp glow strongest in upper-center of room
+            const double glow = 0.65 + 0.35 * std::exp(-((u - 0.5) * (u - 0.5) * 4.0 + (v - 0.55) * (v - 0.55) * 4.0));
+            r = 236.0 * glow;
+            g = 178.0 * glow;
+            b = 88.0 * glow;
+          } else {
+            // Deep realistic dark navy-charcoal apartment depth
+            r = 22.0 + 18.0 * (1.0 - v);
+            g = 32.0 + 22.0 * (1.0 - v);
+            b = 46.0 + 28.0 * (1.0 - v);
+            // Subtle pale sheer net curtain near left/right window edges
+            r = r * (1.0 - curtain * 0.45) + 168.0 * (curtain * 0.45);
+            g = g * (1.0 - curtain * 0.45) + 178.0 * (curtain * 0.45);
+            b = b * (1.0 - curtain * 0.45) + 190.0 * (curtain * 0.45);
+          }
+          // Crisp Fresnel daylight sky & drifting cloud reflection streak across upper diagonal glass!
+          const double cloud = 0.5 + 0.5 * std::sin(u * 7.5 + v * 5.2 + std::cos(u * 13.0));
+          const double refl = std::clamp((v - 0.25) * 0.85, 0.0, 0.72) * (lit ? 0.28 : (0.48 + 0.34 * cloud));
+          const double sky_r = 148.0 + 96.0 * cloud;
+          const double sky_g = 186.0 + 64.0 * cloud;
+          const double sky_b = 226.0 + 28.0 * cloud;
+          r = r * (1.0 - refl) + sky_r * refl;
+          g = g * (1.0 - refl) + sky_g * refl;
+          b = b * (1.0 - refl) + sky_b * refl;
+        }
+        putPx(px, kS, kS, x, y,
+              static_cast<std::uint8_t>(std::clamp(r, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(g, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(b, 0.0, 255.0)));
+      }
+    }
+    auto tex = makeRepeatSrgbTexture(std::move(px), kS, kS, name);
+    tex->wrapS = fs::Wrapping::ClampToEdge;
+    tex->wrapT = fs::Wrapping::ClampToEdge;
+    tex->repeat.set(1.0, 1.0);
+    return tex;
+  };
+  if (glass_block) {
+    static fs::TexturePtr cached_gb = makeTex(false, true, "proc_gdr_glasbaustein");
+    return cached_gb;
+  }
+  if (warm_lit) {
+    static fs::TexturePtr cached_lit = makeTex(true, false, "proc_window_refl_lit");
+    return cached_lit;
+  }
+  static fs::TexturePtr cached_dark = makeTex(false, false, "proc_window_refl_dark");
+  return cached_dark;
+}
+
+// Alpha-masked organic botanical tree branch & serrated foliage card texture (eliminates sphere-balloon trees!)
+fs::TexturePtr proceduralTreeFoliageCardTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 128;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 0);
+    // Stamp ~110 overlapping individual dark/sunlit ovate birch/linden leaves in an airy organic crown silhouette!
+    for (int y = 0; y < kS; ++y) {
+      for (int x = 0; x < kS; ++x) {
+        const double nx = (static_cast<double>(x) / static_cast<double>(kS - 1)) * 2.0 - 1.0;
+        const double ny = (static_cast<double>(y) / static_cast<double>(kS - 1)) * 2.0 - 1.0;
+        const double r = std::hypot(nx * 1.05, ny * 0.96);
+        const double ang = std::atan2(ny, nx);
+        // Organic ragged leafy perimeter with airy sky gaps between twigs
+        const double lobe = 0.78 + 0.14 * std::sin(ang * 7.0 + 0.5) + 0.08 * std::cos(ang * 13.0 - 0.8);
+        const double leaf_cell = hash01(x / 5, y / 5, 0x4199u);
+        const double sub_leaf = hash01(x / 3, y / 3, 0x87b3u);
+        const double twig = (std::abs(nx) < 0.045 && ny < 0.15) ? 1.0 : 0.0;
+        const double gap_thresh = (r < 0.45) ? 0.16 : (r < lobe ? 0.34 : 1.1);
+        const bool is_leaf = (r < lobe) && (leaf_cell * 0.65 + sub_leaf * 0.35 > gap_thresh);
+        const std::size_t o = static_cast<std::size_t>((y * kS + x) * 4);
+        if (is_leaf) {
+          // Sunlit upper-left leaves vs cool shaded lower-right interior canopy leaves!
+          const double sun = std::clamp(0.50 + 0.38 * ny - 0.25 * nx + 0.25 * (leaf_cell - 0.5), 0.12, 1.0);
+          px[o + 0] = static_cast<std::uint8_t>(std::clamp(44.0 + 78.0 * sun, 0.0, 255.0));
+          px[o + 1] = static_cast<std::uint8_t>(std::clamp(68.0 + 96.0 * sun, 0.0, 255.0));
+          px[o + 2] = static_cast<std::uint8_t>(std::clamp(32.0 + 48.0 * sun, 0.0, 255.0));
+          px[o + 3] = 255;
+        } else if (twig > 0.5) {
+          px[o + 0] = 88; px[o + 1] = 74; px[o + 2] = 58; px[o + 3] = 255;
+        }
+      }
+    }
+    auto tex = makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_tree_foliage_card");
+    tex->wrapS = fs::Wrapping::ClampToEdge;
+    tex->wrapT = fs::Wrapping::ClampToEdge;
+    tex->repeat.set(1.0, 1.0);
+    return tex;
+  }();
+  return cached;
+}
+
 fs::ShaderPatchPtr createPbr4DamageDecalPatch(
     double crack_damage,
     double scorch_heat,

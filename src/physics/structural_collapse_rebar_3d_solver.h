@@ -17,6 +17,7 @@ enum class CollapseStructurePreset : std::uint8_t {
   CantileverBalconySlab = 2,     // Anchored concrete balcony slab + top tension rebar -> root hinge failure & break-off
   TimberIzbaLogHouse = 3,        // Traditional Russian notched-log izba + gable roof rafters under heavy snow load
   PanelHighrise9F = 4,           // 9-story Soviet/post-Soviet precast large-panel high-rise (P-44 / II-49 progressive collapse!)
+  PlattenbauWbs70 = 5,           // Long 4-entrance 6-story East German GDR WBS 70 Plattenbau (V-shaped center collapse!)
 };
 
 enum class StructuralBlockRole : std::uint8_t {
