@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 
+#include "physics/metal_tube_shell_3d_solver.h"
+
+#include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -119,6 +122,43 @@ struct BridgeRiverFloe3D {
   int kind = 0;  // 0=ice floe, 1=flood log
 };
 
+/// Multi-node elastic whipping snapped steel cable / hanger recoiling from rupture!
+struct BridgeWhipCable3D {
+  static constexpr int kPts = 6;
+  int anchor_node = -1;               // Intact bridge node this severed half remains attached to
+  double seg_len_m = 0.8;
+  double radius_m = 0.14;
+  double age_s = 0.0;
+  std::array<double, kPts> px{};
+  std::array<double, kPts> py{};
+  std::array<double, kPts> pz{};
+  std::array<double, kPts> vx{};
+  std::array<double, kPts> vy{};
+  std::array<double, kPts> vz{};
+  bool is_main_cable = false;
+  bool splashed = false;
+};
+
+/// Real 6-DOF tumbling broken paved asphalt roadway deck slab plunging into the river!
+struct BridgeDeckChunk3D {
+  double x = 0.0, y = 0.0, z = 0.0;
+  double vx = 0.0, vy = 0.0, vz = 0.0;
+  double rx = 0.0, ry = 0.0, rz = 0.0;
+  double wx = 0.0, wy = 0.0, wz = 0.0;
+  double len_m = 3.0;
+  double width_m = 6.4;
+  bool splashed = false;
+};
+
+/// Expanding concentric white-water ripple ring spawned on river surface on debris/vehicle/deck impact!
+struct BridgeWaterRipple3D {
+  double x = 0.0, z = 0.0;
+  double radius_m = 1.0;
+  double max_radius_m = 12.0;
+  double age_s = 0.0;
+  double max_age_s = 3.0;
+};
+
 /// Multi-axle articulated vehicle unit (65t MBT, 80t Tractor+Trailer, or 4-Car 240t Freight Train).
 struct BridgeVehicle3D {
   double x = -18.0;
@@ -155,6 +195,9 @@ struct BridgeMechanicsSummary {
   int plastic_hinges = 0;
   int debris_count = 0;
   int splash_count = 0;
+  int whip_cable_count = 0;
+  int deck_chunk_count = 0;
+  int ripple_count = 0;
   int tension_members = 0;
   int compression_members = 0;
   double max_tension_mpa = 0.0;
@@ -222,6 +265,14 @@ class BridgeMechanics3DSolver {
   [[nodiscard]] const std::vector<BridgeDebrisFragment3D>& debris() const noexcept { return debris_; }
   [[nodiscard]] const std::vector<BridgeSplashParticle3D>& splashes() const noexcept { return splashes_; }
   [[nodiscard]] const std::vector<BridgeRiverFloe3D>& riverFloes() const noexcept { return floes_; }
+  [[nodiscard]] const std::vector<BridgeWhipCable3D>& whipCables() const noexcept { return whip_cables_; }
+  [[nodiscard]] const std::vector<BridgeDeckChunk3D>& deckChunks() const noexcept { return deck_chunks_; }
+  [[nodiscard]] const std::vector<BridgeWaterRipple3D>& waterRipples() const noexcept { return water_ripples_; }
+  [[nodiscard]] TubeShellMeshData buildWhippingCablesMesh() const;
+  [[nodiscard]] bool bargeActive() const noexcept { return barge_active_; }
+  [[nodiscard]] double bargeX() const noexcept { return barge_x_; }
+  [[nodiscard]] double bargeZ() const noexcept { return barge_z_; }
+  [[nodiscard]] double bargeYaw() const noexcept { return barge_yaw_; }
   [[nodiscard]] const BridgeMechanicsSummary& lastSummary() const noexcept { return summary_; }
   [[nodiscard]] std::string statusJson() const;
 
@@ -239,6 +290,9 @@ class BridgeMechanics3DSolver {
   int addMember(int a, int b, BridgeMemberRole role, double area_m2, double inertia_m4,
                 bool tension_only = false, bool compression_only = false);
   void spawnDebrisForMember(const BridgeMember3D& m);
+  void spawnWhipCableForMember(const BridgeMember3D& m);
+  void spawnDeckChunkForBay(int col_idx);
+  void spawnWaterRipple(double x, double z, double max_radius_m);
   void spawnSplashBurst(double x, double y, double z, int kind, int count);
   void buildBridgeTopology();
   void recomputeNodeMasses();
@@ -253,12 +307,22 @@ class BridgeMechanics3DSolver {
   double pier_scour_m_ = 0.0;
   bool impact_triggered_ = false;
   bool snap_triggered_ = false;
+  bool barge_active_ = false;
+  double barge_x_ = -8.0;
+  double barge_z_ = -26.0;
+  double barge_vz_ = 14.0;
+  double barge_yaw_ = 0.0;
+  double barge_impact_time_s_ = -1.0;
+  std::vector<bool> bay_slab_spawned_;
   std::vector<BridgeNode3D> nodes_;
   std::vector<BridgeMember3D> members_;
   std::vector<BridgeVehicle3D> vehicles_;
   std::vector<BridgeDebrisFragment3D> debris_;
   std::vector<BridgeSplashParticle3D> splashes_;
   std::vector<BridgeRiverFloe3D> floes_;
+  std::vector<BridgeWhipCable3D> whip_cables_;
+  std::vector<BridgeDeckChunk3D> deck_chunks_;
+  std::vector<BridgeWaterRipple3D> water_ripples_;
   BridgeMechanicsSummary summary_{};
 };
 

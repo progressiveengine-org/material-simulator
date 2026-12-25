@@ -1030,7 +1030,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=45";
+  const WASM_VER = "v=46";
   function initPe3DBridge() {
     const statusBadge = document.getElementById("pe3d-status");
     const script = document.createElement("script");
@@ -6646,9 +6646,11 @@
   });
   document.getElementById("btn-br-truck").addEventListener("click", () => {
     const load = parseFloat(document.getElementById("inp-br-load").value) || 80;
+    const vehVal = document.getElementById("inp-br-veh")?.value || "0";
+    const vehLabel = vehVal === "2" ? "4-car freight train" : (vehVal === "1" ? "articulated semi-truck" : "heavy tank convoy");
     if (pe3dReady && pe3dMod) {
       pe3dMod.ccall("pe3d_bridge_spawn_vehicle", null, ["number", "number"], [load, 11.5]);
-      showPe3DInspector(`Launched ${load.toFixed(0)}t heavy convoy vehicle onto live 3D bridge deck!`);
+      showPe3DInspector(`Launched ${load.toFixed(0)}t ${vehLabel} onto live 3D bridge deck!`);
     }
     forceTelemetryRefresh = true;
   });
@@ -6777,7 +6779,7 @@
     const items = [
       ["3D Structural Mesh", `${s.nodes ?? 0} nodes | ${s.mems ?? 0} members (${s.nt ?? 0} T / ${s.nc ?? 0} C)`],
       ["Max Tension / Compression", `+${Number(s.sigt ?? 0).toFixed(1)} MPa / -${Number(s.sigc ?? 0).toFixed(1)} MPa`],
-      ["Timoshenko M_max / Hinges", `${Number(s.mom ?? 0).toFixed(0)} kNm | ${s.hng ?? 0} plastic hinges | ${s.deb ?? 0} 6-DOF debris`],
+      ["Timoshenko M_max / Hinges", `${Number(s.mom ?? 0).toFixed(0)} kNm | ${s.hng ?? 0} hinges | ${s.deb ?? 0} debris | ${s.whip ?? 0} whip | ${s.dchk ?? 0} slabs`],
       ["Max Deck Sag / Safety Factor", `${Number(s.def ?? 0).toFixed(1)} mm | SF ${Number(s.sf ?? 2).toFixed(2)}`],
       ["Broken / Buckled / Scour", `${s.brk ?? 0} snapped | ${s.bkl ?? 0} buckled | scour ${Number(s.scr ?? 0).toFixed(2)} m`],
     ];

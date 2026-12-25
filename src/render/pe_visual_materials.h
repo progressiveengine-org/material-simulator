@@ -101,6 +101,9 @@ struct PeVisualSettings {
 /// Procedural 256x256 Stratified Rocky Canyon Cliff & Alpine Granite Texture.
 [[nodiscard]] fs::TexturePtr proceduralCanyonCliffRockTexture();
 
+/// Procedural 128x128 Alpha-Feathered Concentric White-Water River Impact Ripple Ring Texture.
+[[nodiscard]] fs::TexturePtr proceduralWaterRippleRingTexture();
+
 /// PBR 4.0 Multi-Channel Surface Damage, Scorch/Burn & Wet/Ice Fresnel Decal ShaderPatch.
 [[nodiscard]] fs::ShaderPatchPtr createPbr4DamageDecalPatch(
     double crack_damage = 0.0,

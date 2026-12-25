@@ -1912,22 +1912,25 @@ void main() {
 
   // Deep emerald-teal glacial river water body with subtle under-bridge shadow darkening!
   float underBridge = exp(-pow(xz.y / 5.5, 2.0)) * smoothstep(uHalfSpan + 2.0, uHalfSpan - 3.0, abs(xz.x));
-  vec3 deepWater = vec3(0.035, 0.135, 0.165);
-  vec3 shallowWater = vec3(0.075, 0.24, 0.24);
+  vec3 deepWater = vec3(0.024, 0.145, 0.185);
+  vec3 shallowWater = vec3(0.068, 0.275, 0.275);
   float shoreT = smoothstep(uHalfSpan * 0.55, uHalfSpan * 1.02, abs(xz.x));
-  vec3 waterBody = mix(deepWater, shallowWater, shoreT) * (1.0 - 0.38 * underBridge);
+  vec3 waterBody = mix(deepWater, shallowWater, shoreT) * (1.0 - 0.42 * underBridge);
 
   // Sun specular glitter path across flowing wave crests (dual-lobe crisp + broad golden shimmer!)
   vec3 H = normalize(sunDir + V);
   float ndoth = max(0.0, dot(N, H));
-  float sunGlint = pow(ndoth, 280.0) * 3.4 + pow(ndoth, 42.0) * 0.42;
+  float sunGlint = pow(ndoth, 240.0) * 3.8 + pow(ndoth, 36.0) * 0.48;
   vec3 sunCol = vec3(1.0, 0.91, 0.72) * sunGlint * (1.0 - 0.65 * underBridge);
 
-  // Natural white-water shoreline rapids & river-pier wake foam streaks!
+  // Natural white-water shoreline rapids & river-pier downstream V-wake foam streaks!
   float foamNoise = rwNoise(xz * 0.75 + vec2(0.0, -t * 1.45)) * 0.65 + rwNoise(xz * 1.8 + vec2(0.2, -t * 2.2)) * 0.35;
   float shoreFoam = smoothstep(uHalfSpan * 0.84, uHalfSpan * 1.04, abs(xz.x)) * smoothstep(0.42, 0.76, foamNoise);
-  float crestFoam = smoothstep(0.66, 0.88, h0 * 0.5 + 0.5) * smoothstep(0.62, 0.86, foamNoise) * 0.35;
-  float foam = clamp(shoreFoam * 0.82 + crestFoam, 0.0, 0.85);
+  float pierX = uHalfSpan * 0.38;
+  float pierWake = exp(-pow((abs(xz.x) - pierX) / (1.8 + max(0.0, xz.y) * 0.18), 2.0))
+                 * smoothstep(-4.5, 1.5, xz.y) * smoothstep(22.0, 2.5, xz.y) * smoothstep(0.36, 0.74, foamNoise);
+  float crestFoam = smoothstep(0.64, 0.88, h0 * 0.5 + 0.5) * smoothstep(0.60, 0.86, foamNoise) * 0.38;
+  float foam = clamp(shoreFoam * 0.84 + pierWake * 0.68 + crestFoam, 0.0, 0.90);
 
   vec3 col = mix(waterBody, skyRefl, fresnel) + sunCol;
   col = mix(col, vec3(0.90, 0.94, 0.97), foam);
@@ -1962,6 +1965,41 @@ void main() {
     }
   };
   return mat;
+}
+
+// 128x128 Concentric Alpha-Feathered White-Water Impact Ripple Ring Texture (zero hard square borders!)
+fs::TexturePtr proceduralWaterRippleRingTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 128;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 0);
+    for (int y = 0; y < kS; ++y) {
+      for (int x = 0; x < kS; ++x) {
+        const double nx = (static_cast<double>(x) / static_cast<double>(kS - 1)) * 2.0 - 1.0;
+        const double ny = (static_cast<double>(y) / static_cast<double>(kS - 1)) * 2.0 - 1.0;
+        const double r = std::hypot(nx, ny);
+        const double ang = std::atan2(ny, nx);
+        const double chop = 0.78 + 0.22 * std::sin(ang * 11.0 + r * 14.0) * std::cos(ang * 7.0 - r * 9.0);
+        const double n = hash01(x / 2, y / 2, 0x71b5u);
+        // Three crisp concentric expanding white-water shockwave rings!
+        const double r1 = std::exp(-std::pow((r - 0.82) / 0.085, 2.0));
+        const double r2 = std::exp(-std::pow((r - 0.58) / 0.075, 2.0)) * 0.74;
+        const double r3 = std::exp(-std::pow((r - 0.34) / 0.090, 2.0)) * 0.52;
+        const double edge_fade = std::clamp((1.0 - r) * 6.0, 0.0, 1.0);
+        const double a = std::clamp((r1 + r2 + r3) * chop * (0.72 + 0.28 * n) * edge_fade, 0.0, 0.94);
+        const std::size_t o = static_cast<std::size_t>((y * kS + x) * 4);
+        px[o + 0] = static_cast<std::uint8_t>(std::clamp(228.0 + 26.0 * n, 0.0, 255.0));
+        px[o + 1] = static_cast<std::uint8_t>(std::clamp(242.0 + 13.0 * n, 0.0, 255.0));
+        px[o + 2] = 255;
+        px[o + 3] = static_cast<std::uint8_t>(std::clamp(a * 255.0, 0.0, 255.0));
+      }
+    }
+    auto tex = makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_water_ripple_ring");
+    tex->wrapS = fs::Wrapping::ClampToEdge;
+    tex->wrapT = fs::Wrapping::ClampToEdge;
+    tex->repeat.set(1.0, 1.0);
+    return tex;
+  }();
+  return cached;
 }
 
 fs::TexturePtr proceduralLabFloorTexture() {

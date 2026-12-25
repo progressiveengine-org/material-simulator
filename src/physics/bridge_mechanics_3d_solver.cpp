@@ -122,9 +122,22 @@ void BridgeMechanics3DSolver::configure(const BridgeMechanicsConfig& cfg) {
 void BridgeMechanics3DSolver::setLiveLoads(
     BridgeLoadScenario scenario, double live_load_tons, double hazard_intensity, int vehicle_kind) {
   const double clamped_load = clampV(live_load_tons, 5.0, 400.0);
+  const bool entering_barge = (scenario == BridgeLoadScenario::ShipPierImpact &&
+                               cfg_.scenario != BridgeLoadScenario::ShipPierImpact);
+  const bool entering_snap = (scenario == BridgeLoadScenario::CableMemberSnap &&
+                              cfg_.scenario != BridgeLoadScenario::CableMemberSnap);
   cfg_.scenario = scenario;
   cfg_.live_load_tons = clamped_load;
   cfg_.hazard_intensity = clampV(hazard_intensity, 0.0, 2.0);
+  if (entering_snap) snap_triggered_ = false;
+  if (entering_barge) {
+    barge_active_ = true;
+    barge_z_ = -28.0;
+    barge_vz_ = 13.5 + 8.5 * cfg_.hazard_intensity;
+    barge_yaw_ = 0.0;
+    barge_impact_time_s_ = -1.0;
+    impact_triggered_ = false;
+  }
   if (vehicle_kind >= 0 && vehicle_kind <= 2 && vehicle_kind != cfg_.vehicle_kind) {
     cfg_.vehicle_kind = vehicle_kind;
     spawnHeavyVehicle(clamped_load, 11.5, vehicle_kind);
@@ -207,7 +220,109 @@ void BridgeMechanics3DSolver::spawnSplashBurst(double x, double y, double z, int
   }
 }
 
+void BridgeMechanics3DSolver::spawnWaterRipple(double x, double z, double max_radius_m) {
+  if (water_ripples_.size() >= 32) water_ripples_.erase(water_ripples_.begin());
+  BridgeWaterRipple3D r{};
+  r.x = x;
+  r.z = z;
+  r.radius_m = 0.9;
+  r.max_radius_m = clampV(max_radius_m, 4.5, 18.0);
+  r.age_s = 0.0;
+  r.max_age_s = 2.8 + 0.08 * r.max_radius_m;
+  water_ripples_.push_back(r);
+}
+
+void BridgeMechanics3DSolver::spawnWhipCableForMember(const BridgeMember3D& m) {
+  const auto& na = nodes_[static_cast<std::size_t>(m.node_a)];
+  const auto& nb = nodes_[static_cast<std::size_t>(m.node_b)];
+  const double dx = nb.x - na.x, dy = nb.y - na.y, dz = nb.z - na.z;
+  const double len = std::max(0.8, std::sqrt(dx * dx + dy * dy + dz * dz));
+  const double ux = dx / len, uy = dy / len, uz = dz / len;
+  // Elastic recoil velocity proportional to stored tensile stress sqrt(sigma / rho) -> dramatic steel whip!
+  const double recoil = clampV(6.5 + 0.032 * std::abs(m.stress_mpa), 7.5, 24.0);
+
+  for (int end = 0; end < 2; ++end) {
+    if (whip_cables_.size() >= 24) whip_cables_.erase(whip_cables_.begin());
+    BridgeWhipCable3D wc{};
+    const int anchor = (end == 0) ? m.node_a : m.node_b;
+    const auto& n_anc = nodes_[static_cast<std::size_t>(anchor)];
+    const double dir = (end == 0) ? 1.0 : -1.0;
+    const double half_l = 0.48 * len;
+    wc.anchor_node = anchor;
+    wc.seg_len_m = half_l / static_cast<double>(BridgeWhipCable3D::kPts - 1);
+    wc.radius_m = (m.role == BridgeMemberRole::TensionCable) ? 0.24 : 0.13;
+    wc.is_main_cable = (m.role == BridgeMemberRole::TensionCable);
+    const int sd = m.id * 41 + end * 19 + static_cast<int>(time_s_ * 60.0);
+    for (int k = 0; k < BridgeWhipCable3D::kPts; ++k) {
+      const double f = static_cast<double>(k) / static_cast<double>(BridgeWhipCable3D::kPts - 1);
+      wc.px[static_cast<std::size_t>(k)] = n_anc.x + dir * ux * (half_l * f);
+      wc.py[static_cast<std::size_t>(k)] = n_anc.y + dir * uy * (half_l * f);
+      wc.pz[static_cast<std::size_t>(k)] = n_anc.z + dir * uz * (half_l * f);
+      // Tip whips violently backward & curls laterally with sinusoidal snap wave!
+      const double w_amp = f * f;
+      wc.vx[static_cast<std::size_t>(k)] = n_anc.vx - dir * ux * recoil * w_amp + 4.8 * hashDet(sd + k * 3) * f;
+      wc.vy[static_cast<std::size_t>(k)] = n_anc.vy - dir * uy * recoil * w_amp + (3.6 + 3.2 * std::sin(f * kPi)) * f;
+      wc.vz[static_cast<std::size_t>(k)] = n_anc.vz - dir * uz * recoil * w_amp + 6.4 * hashDet(sd + k * 7 + 11) * f;
+    }
+    whip_cables_.push_back(wc);
+  }
+  const double mx = 0.5 * (na.x + nb.x), my = 0.5 * (na.y + nb.y), mz = 0.5 * (na.z + nb.z);
+  spawnSplashBurst(mx, my, mz, 1, 16);
+}
+
+void BridgeMechanics3DSolver::spawnDeckChunkForBay(int col_idx) {
+  if (col_idx < 0 || col_idx >= static_cast<int>(bay_slab_spawned_.size())) return;
+  if (bay_slab_spawned_[static_cast<std::size_t>(col_idx)]) return;
+  bay_slab_spawned_[static_cast<std::size_t>(col_idx)] = true;
+
+  // Locate the 4 deck corner nodes of this severed roadway bay to inherit exact world position & drop velocity!
+  double x_sum = 0.0, y_sum = 0.0, z_sum = 0.0, vx_sum = 0.0, vy_sum = 0.0, vz_sum = 0.0;
+  double x_min = 1e9, x_max = -1e9;
+  int cnt = 0;
+  for (const auto& n : nodes_) {
+    if (n.is_deck && (n.span_col == col_idx || n.span_col == col_idx + 1)) {
+      x_sum += n.x; y_sum += n.y; z_sum += n.z;
+      vx_sum += n.vx; vy_sum += n.vy; vz_sum += n.vz;
+      x_min = std::min(x_min, n.x);
+      x_max = std::max(x_max, n.x);
+      ++cnt;
+    }
+  }
+  if (cnt == 0) return;
+  const double cx = x_sum / cnt, cy = y_sum / cnt, cz = z_sum / cnt;
+  const double cvx = vx_sum / cnt, cvy = vy_sum / cnt, cvz = vz_sum / cnt;
+  const double bay_l = clampV(x_max - x_min, 2.2, 12.0);
+
+  // Split severed roadway deck bay into 2 fractured 6-DOF tumbling asphalt highway slab halves!
+  for (int h = 0; h < 2; ++h) {
+    if (deck_chunks_.size() >= 28) deck_chunks_.erase(deck_chunks_.begin());
+    const double sgn = (h == 0) ? -1.0 : 1.0;
+    const int sd = col_idx * 53 + h * 29 + static_cast<int>(time_s_ * 60.0);
+    BridgeDeckChunk3D dc{};
+    dc.x = cx + sgn * 0.24 * bay_l;
+    dc.y = cy;
+    dc.z = cz;
+    dc.vx = cvx + sgn * (0.9 + 0.8 * std::abs(hashDet(sd)));
+    dc.vy = std::min(cvy, -0.6);
+    dc.vz = cvz + 1.2 * hashDet(sd + 5);
+    dc.rx = 0.12 * hashDet(sd + 9);
+    dc.ry = 0.08 * hashDet(sd + 13);
+    dc.rz = -sgn * (0.28 + 0.18 * std::abs(hashDet(sd + 17)));
+    dc.wx = 1.4 * hashDet(sd + 21);
+    dc.wy = 0.9 * hashDet(sd + 23);
+    dc.wz = -sgn * (1.8 + 1.1 * std::abs(hashDet(sd + 27)));
+    dc.len_m = 0.49 * bay_l;
+    dc.width_m = deck_width_m_;
+    deck_chunks_.push_back(dc);
+  }
+  spawnSplashBurst(cx, cy, cz, 2, 10);
+}
+
 void BridgeMechanics3DSolver::spawnDebrisForMember(const BridgeMember3D& m) {
+  if (m.role == BridgeMemberRole::TensionCable || m.role == BridgeMemberRole::HangerStay) {
+    // High-tension steel cables & hangers whip violently back instead of splitting into rigid straight boxes!
+    spawnWhipCableForMember(m);
+  }
   const auto& na = nodes_[static_cast<std::size_t>(m.node_a)];
   const auto& nb = nodes_[static_cast<std::size_t>(m.node_b)];
   const double mx = 0.5 * (na.x + nb.x);
@@ -256,6 +371,9 @@ void BridgeMechanics3DSolver::buildBridgeTopology() {
   debris_.clear();
   splashes_.clear();
   floes_.clear();
+  whip_cables_.clear();
+  deck_chunks_.clear();
+  water_ripples_.clear();
   pier_scour_m_ = 0.0;
 
   const double L = clampV(cfg_.span_m, 24.0, 120.0);
@@ -688,6 +806,21 @@ void BridgeMechanics3DSolver::buildBridgeTopology() {
     floes_.push_back(fl);
   }
 
+  const int nbays_final = nbays;
+  bay_slab_spawned_.assign(static_cast<std::size_t>(nbays_final), false);
+
+  // Configure physical 24 m Steel River Cargo Barge target pier for ShipPierImpact scenario!
+  barge_active_ = (cfg_.scenario == BridgeLoadScenario::ShipPierImpact);
+  double pier_x_target = -halfL + (L / 3.0);
+  for (const auto& n : nodes_) {
+    if (n.is_pier_base && n.x0 < 0.0) { pier_x_target = n.x0; break; }
+  }
+  barge_x_ = pier_x_target;
+  barge_z_ = -28.0;
+  barge_vz_ = 13.5 + 8.5 * clampV(cfg_.hazard_intensity, 0.0, 2.0);
+  barge_yaw_ = 0.0;
+  barge_impact_time_s_ = -1.0;
+
   recomputeNodeMasses();
   spawnHeavyVehicle(cfg_.live_load_tons, 11.0, cfg_.vehicle_kind);
 
@@ -922,8 +1055,24 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
 
   if (cfg_.scenario == BridgeLoadScenario::CableMemberSnap && !snap_triggered_ && time_s_ > 0.35) {
     snap_triggered_ = true;
-    (void)severCriticalMember();
-    (void)severCriticalMember();
+    int snapped = 0;
+    for (int pass = 0; pass < 2 && snapped < 2; ++pass) {
+      int best_c = -1;
+      double best_u = -1.0;
+      for (int i = 0; i < static_cast<int>(members_.size()); ++i) {
+        const auto& m = members_[static_cast<std::size_t>(i)];
+        if (m.broken) continue;
+        if (m.role != BridgeMemberRole::TensionCable && m.role != BridgeMemberRole::HangerStay) continue;
+        const double sc = 0.1 + m.utilization + (m.role == BridgeMemberRole::TensionCable ? 0.5 : 0.0);
+        if (sc > best_u) { best_u = sc; best_c = i; }
+      }
+      if (best_c >= 0 && severMember(best_c)) ++snapped;
+      else break;
+    }
+    while (snapped < 2) {
+      if (severCriticalMember() < 0) break;
+      ++snapped;
+    }
   }
 
   // 2-Way FSI River Flood Surge, Floating Ice Floes & Pier Scour!
@@ -938,6 +1087,57 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
     }
   } else {
     water_level_y_ = base_water_y_ + (cfg_.type == BridgeArchType::FloatingPontoon ? 0.18 * std::sin(time_s_ * 2.2) : 0.0);
+  }
+
+  // Real physical 24 m Steel River Cargo Barge cruise, bow wake & pier-collision physics (ShipPierImpact)!
+  barge_active_ = (cfg_.scenario == BridgeLoadScenario::ShipPierImpact);
+  if (barge_active_) {
+    const double impact_z = -11.4;  // Bow (+11.2 m from barge center) strikes pier at z = -0.2 m!
+    if (barge_z_ < impact_z) {
+      barge_z_ += barge_vz_ * dt_frame;
+      if (static_cast<int>(time_s_ * 12.0) != static_cast<int>((time_s_ + dt_frame) * 12.0)) {
+        // Continuous white-water V-bow wake & foam ripple behind advancing barge!
+        spawnSplashBurst(barge_x_, water_level_y_, barge_z_ + 10.8, 0, 4);
+        spawnWaterRipple(barge_x_, barge_z_ + 10.6, 8.5);
+      }
+      if (barge_z_ >= impact_z) {
+        barge_z_ = impact_z;
+        impact_triggered_ = true;
+        barge_impact_time_s_ = time_s_;
+        barge_vz_ = -2.4;  // Violent elastic hull rebound + yaw spin after crushing the river pier!
+        spawnSplashBurst(barge_x_, water_level_y_, 0.0, 0, 34);
+        spawnSplashBurst(barge_x_, water_level_y_ + 2.5, 0.0, 2, 22);
+        spawnSplashBurst(barge_x_, water_level_y_ + 2.0, 0.0, 1, 18);
+        spawnWaterRipple(barge_x_, 0.0, 17.5);
+        // Massive 2,500-ton barge impact shears struck river pier footing & pier columns!
+        if (cfg_.hazard_intensity >= 0.65) {
+          for (auto& nd : nodes_) {
+            if (nd.is_pier_base && std::abs(nd.x0 - barge_x_) < 3.5) {
+              nd.fixed = false;
+              nd.vz += 5.5 + 4.0 * cfg_.hazard_intensity;
+            }
+          }
+          for (auto& m : members_) {
+            if (m.broken) continue;
+            const auto& na = nodes_[static_cast<std::size_t>(m.node_a)];
+            const auto& nb = nodes_[static_cast<std::size_t>(m.node_b)];
+            const bool hits_pier = (m.role == BridgeMemberRole::PylonPier) &&
+                                   (std::abs(0.5 * (na.x0 + nb.x0) - barge_x_) < 3.5) &&
+                                   (std::min(na.y0, nb.y0) < 1.5);
+            if (hits_pier) {
+              m.broken = true;
+              m.stress_mpa = -mp.yield_mpa * 1.4;
+              spawnDebrisForMember(m);
+            }
+          }
+        }
+      }
+    } else {
+      barge_vz_ *= std::exp(-1.8 * dt_frame);
+      barge_z_ += barge_vz_ * dt_frame;
+      const double since_hit = std::max(0.0, time_s_ - std::max(0.0, barge_impact_time_s_));
+      barge_yaw_ = clampV(barge_yaw_ + 0.34 * dt_frame * std::exp(-0.55 * since_hit), -0.48, 0.48);
+    }
   }
 
   std::vector<double> fx(nodes_.size(), 0.0);
@@ -982,9 +1182,14 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
         fz[i] += q_dyn * 12.0 * (0.6 + 0.4 * std::cos(phase * 0.7));
       }
 
-      if (cfg_.scenario == BridgeLoadScenario::ShipPierImpact && n.is_pier_base && time_s_ > 0.25 && time_s_ < 0.75) {
-        impact_triggered_ = true;
-        fz[i] += (4.5e6 + 1.4e7 * hazard) * ((n.x0 < 0.0) ? 1.0 : 0.0);
+      if (cfg_.scenario == BridgeLoadScenario::ShipPierImpact && impact_triggered_ &&
+          barge_impact_time_s_ >= 0.0 && (time_s_ - barge_impact_time_s_) < 2.2) {
+        if (n.is_pier_base && std::abs(n.x0 - barge_x_) < 3.5) {
+          fz[i] += (6.5e6 + 1.8e7 * hazard);
+        } else if (n.is_deck && std::abs(n.x0 - barge_x_) < 6.0) {
+          fz[i] += (3.0e6 + 7.5e6 * hazard);
+          fy[i] -= (1.5e6 + 3.5e6 * hazard);
+        }
       }
 
       // Hydrodynamic flood drag & ice-jam impact on submerged piers & decks!
@@ -1080,8 +1285,9 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
         const bool in_water = (v.y < water_level_y_);
         if (in_water && !v.splashed) {
           v.splashed = true;
-          // Heavy vehicle slamming into river throws a towering 10-14 m white-water geyser plume!
+          // Heavy vehicle slamming into river throws a towering 10-14 m white-water geyser plume + shockwave ripple!
           spawnSplashBurst(v.x, water_level_y_, v.z, 0, 28);
+          spawnWaterRipple(v.x, v.z, 15.5);
         }
         const double g_eff = in_water ? (kGravity * 0.45) : kGravity;
         v.vy -= g_eff * dt;
@@ -1243,6 +1449,7 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
       n.z += n.vz * dt;
       if (n.is_deck && !n.is_pontoon && prev_y >= water_level_y_ && n.y < water_level_y_ && n.vy < -2.2) {
         spawnSplashBurst(n.x, water_level_y_, n.z, 0, 14);
+        spawnWaterRipple(n.x, n.z, 11.5);
       }
       if (n.y < canyon_floor_y_) {
         n.y = canyon_floor_y_;
@@ -1253,12 +1460,31 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
     }
   }
 
-  // 6. Step real 6-DOF tumbling debris fragments & 3D water-splash / spark particles!
+  // 6. Step real 6-DOF tumbling debris beams, severed asphalt deck slabs, whipping snapped cables & river ripples!
+  // Detect any newly severed roadway bays (both left & right DeckGirders broken) -> spawn tumbling asphalt slabs!
+  for (int ci = 0; ci < static_cast<int>(bay_slab_spawned_.size()); ++ci) {
+    if (bay_slab_spawned_[static_cast<std::size_t>(ci)]) continue;
+    bool has_intact_girder = false;
+    for (const auto& m : members_) {
+      if (m.broken || m.role != BridgeMemberRole::DeckGirder) continue;
+      const auto& na = nodes_[static_cast<std::size_t>(m.node_a)];
+      const auto& nb = nodes_[static_cast<std::size_t>(m.node_b)];
+      if (std::min(na.span_col, nb.span_col) == ci && std::max(na.span_col, nb.span_col) == ci + 1) {
+        has_intact_girder = true;
+        break;
+      }
+    }
+    if (!has_intact_girder) {
+      spawnDeckChunkForBay(ci);
+    }
+  }
+
   for (auto& d : debris_) {
     const bool in_water = (d.y < water_level_y_);
     if (in_water && !d.splashed) {
       d.splashed = true;
       spawnSplashBurst(d.x, water_level_y_, d.z, 0, 14);
+      spawnWaterRipple(d.x, d.z, 9.5);
     }
     const double g_eff = in_water ? (kGravity * 0.45) : kGravity;
     d.vy -= g_eff * dt_frame;
@@ -1281,6 +1507,96 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
       d.wy *= 0.65;
       d.wz *= 0.65;
     }
+  }
+
+  // Step 6-DOF tumbling broken asphalt roadway deck slabs plunging into the river!
+  for (auto& dc : deck_chunks_) {
+    const bool in_water = (dc.y < water_level_y_);
+    if (in_water && !dc.splashed) {
+      dc.splashed = true;
+      spawnSplashBurst(dc.x, water_level_y_, dc.z, 0, 24);
+      spawnWaterRipple(dc.x, dc.z, 14.5);
+    }
+    const double g_eff = in_water ? (kGravity * 0.38) : kGravity;
+    dc.vy -= g_eff * dt_frame;
+    if (in_water) {
+      dc.vx *= 0.88; dc.vy *= 0.85; dc.vz *= 0.88;
+      dc.wx *= 0.88; dc.wy *= 0.88; dc.wz *= 0.88;
+    }
+    dc.x += dc.vx * dt_frame;
+    dc.y += dc.vy * dt_frame;
+    dc.z += dc.vz * dt_frame;
+    dc.rx += dc.wx * dt_frame;
+    dc.ry += dc.wy * dt_frame;
+    dc.rz += dc.wz * dt_frame;
+    if (dc.y <= canyon_floor_y_ + 0.45) {
+      dc.y = canyon_floor_y_ + 0.45;
+      dc.vy *= -0.14;
+      dc.vx *= 0.58; dc.vz *= 0.58;
+      dc.wx *= 0.50; dc.wy *= 0.50; dc.wz *= 0.50;
+    }
+  }
+
+  // Step 6-node elastic whipping snapped cables (PBD distance constraints + air drag + water splash!)
+  for (auto& wc : whip_cables_) {
+    wc.age_s += dt_frame;
+    if (wc.anchor_node >= 0 && wc.anchor_node < static_cast<int>(nodes_.size())) {
+      const auto& anc = nodes_[static_cast<std::size_t>(wc.anchor_node)];
+      wc.px[0] = anc.x; wc.py[0] = anc.y; wc.pz[0] = anc.z;
+      wc.vx[0] = anc.vx; wc.vy[0] = anc.vy; wc.vz[0] = anc.vz;
+    }
+    const double damp = std::exp(-0.65 * dt_frame);
+    for (int k = 1; k < BridgeWhipCable3D::kPts; ++k) {
+      const std::size_t uk = static_cast<std::size_t>(k);
+      wc.vy[uk] -= kGravity * dt_frame;
+      wc.vx[uk] *= damp; wc.vy[uk] *= damp; wc.vz[uk] *= damp;
+      wc.px[uk] += wc.vx[uk] * dt_frame;
+      wc.py[uk] += wc.vy[uk] * dt_frame;
+      wc.pz[uk] += wc.vz[uk] * dt_frame;
+      if (wc.py[uk] < canyon_floor_y_ + 0.2) {
+        wc.py[uk] = canyon_floor_y_ + 0.2;
+        wc.vy[uk] *= -0.18;
+      }
+      if (!wc.splashed && wc.py[uk] < water_level_y_) {
+        wc.splashed = true;
+        spawnSplashBurst(wc.px[uk], water_level_y_, wc.pz[uk], 0, 10);
+        spawnWaterRipple(wc.px[uk], wc.pz[uk], 7.5);
+      }
+    }
+    // 4 Gauss-Seidel inextensible cable length passes so the recoiling steel wire whips smoothly!
+    for (int iter = 0; iter < 4; ++iter) {
+      for (int k = 0; k + 1 < BridgeWhipCable3D::kPts; ++k) {
+        const std::size_t a = static_cast<std::size_t>(k);
+        const std::size_t b = static_cast<std::size_t>(k + 1);
+        const double dx = wc.px[b] - wc.px[a];
+        const double dy = wc.py[b] - wc.py[a];
+        const double dz = wc.pz[b] - wc.pz[a];
+        const double d = std::max(1e-5, std::sqrt(dx * dx + dy * dy + dz * dz));
+        const double corr = (d - wc.seg_len_m) / d;
+        if (k == 0) {
+          wc.px[b] -= dx * corr; wc.py[b] -= dy * corr; wc.pz[b] -= dz * corr;
+          wc.vx[b] -= (dx * corr) / dt_frame * 0.45;
+          wc.vy[b] -= (dy * corr) / dt_frame * 0.45;
+          wc.vz[b] -= (dz * corr) / dt_frame * 0.45;
+        } else {
+          wc.px[a] += 0.5 * dx * corr; wc.py[a] += 0.5 * dy * corr; wc.pz[a] += 0.5 * dz * corr;
+          wc.px[b] -= 0.5 * dx * corr; wc.py[b] -= 0.5 * dy * corr; wc.pz[b] -= 0.5 * dz * corr;
+        }
+      }
+    }
+  }
+
+  // Step expanding concentric river water impact ripple rings!
+  for (std::size_t i = 0; i < water_ripples_.size();) {
+    auto& r = water_ripples_[i];
+    r.age_s += dt_frame;
+    if (r.age_s >= r.max_age_s) {
+      water_ripples_.erase(water_ripples_.begin() + static_cast<std::ptrdiff_t>(i));
+      continue;
+    }
+    const double t = r.age_s / std::max(0.1, r.max_age_s);
+    r.radius_m = 0.9 + (r.max_radius_m - 0.9) * std::sqrt(t);
+    ++i;
   }
   for (std::size_t i = 0; i < splashes_.size();) {
     auto& p = splashes_[i];
@@ -1376,6 +1692,9 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
   summary_.plastic_hinges = n_hinges;
   summary_.debris_count = static_cast<int>(debris_.size());
   summary_.splash_count = static_cast<int>(splashes_.size());
+  summary_.whip_cable_count = static_cast<int>(whip_cables_.size());
+  summary_.deck_chunk_count = static_cast<int>(deck_chunks_.size());
+  summary_.ripple_count = static_cast<int>(water_ripples_.size());
   summary_.tension_members = n_tens;
   summary_.compression_members = n_comp;
   summary_.max_tension_mpa = max_t;
@@ -1398,20 +1717,89 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
   return summary_;
 }
 
+TubeShellMeshData BridgeMechanics3DSolver::buildWhippingCablesMesh() const {
+  TubeShellMeshData out{};
+  if (whip_cables_.empty()) return out;
+
+  // Build smooth 6-sided orthonormal 3D steel rope tubes along every violently whipping snapped cable!
+  constexpr int kSides = 6;
+  for (const auto& wc : whip_cables_) {
+    const double rad = wc.radius_m;
+    const std::uint32_t base_i = static_cast<std::uint32_t>(out.positions.size() / 3);
+    const float cr = wc.is_main_cable ? 0.78f : 0.82f;
+    const float cg = wc.is_main_cable ? 0.36f : 0.85f;
+    const float cb = wc.is_main_cable ? 0.24f : 0.90f;
+    for (int s = 0; s < BridgeWhipCable3D::kPts; ++s) {
+      const std::size_t us = static_cast<std::size_t>(s);
+      const std::size_t u0 = static_cast<std::size_t>(std::max(0, s - 1));
+      const std::size_t u1 = static_cast<std::size_t>(std::min(BridgeWhipCable3D::kPts - 1, s + 1));
+      double tx = wc.px[u1] - wc.px[u0];
+      double ty = wc.py[u1] - wc.py[u0];
+      double tz = wc.pz[u1] - wc.pz[u0];
+      const double tl = std::max(1e-5, std::sqrt(tx * tx + ty * ty + tz * tz));
+      tx /= tl; ty /= tl; tz /= tl;
+      // Construct stable orthonormal frame (u_vec, v_vec) perpendicular to tangent t
+      double rx = (std::abs(ty) < 0.9) ? 0.0 : 1.0;
+      double ry = (std::abs(ty) < 0.9) ? 1.0 : 0.0;
+      double rz = 0.0;
+      double ux = ty * rz - tz * ry;
+      double uy = tz * rx - tx * rz;
+      double uz = tx * ry - ty * rx;
+      const double ul = std::max(1e-5, std::sqrt(ux * ux + uy * uy + uz * uz));
+      ux /= ul; uy /= ul; uz /= ul;
+      const double vx = ty * uz - tz * uy;
+      const double vy = tz * ux - tx * uz;
+      const double vz = tx * uy - ty * ux;
+
+      const double cx = wc.px[us], cy = wc.py[us], cz = wc.pz[us];
+      // Frayed snapped steel tip glows warm metallic amber right after rupture!
+      const float tip_hot = (s == BridgeWhipCable3D::kPts - 1 && wc.age_s < 1.2)
+                                ? static_cast<float>(1.0 - wc.age_s / 1.2)
+                                : 0.0f;
+      for (int c = 0; c < kSides; ++c) {
+        const double ang = (2.0 * kPi * static_cast<double>(c)) / static_cast<double>(kSides);
+        const double ca = std::cos(ang), sa = std::sin(ang);
+        out.positions.push_back(static_cast<float>(cx + rad * (ca * ux + sa * vx)));
+        out.positions.push_back(static_cast<float>(cy + rad * (ca * uy + sa * vy)));
+        out.positions.push_back(static_cast<float>(cz + rad * (ca * uz + sa * vz)));
+        out.colors.push_back(std::min(1.0f, cr + 0.45f * tip_hot));
+        out.colors.push_back(std::min(1.0f, cg + 0.25f * tip_hot));
+        out.colors.push_back(cb * (1.0f - 0.5f * tip_hot));
+      }
+    }
+    for (int s = 0; s + 1 < BridgeWhipCable3D::kPts; ++s) {
+      const std::uint32_t r0 = base_i + static_cast<std::uint32_t>(s * kSides);
+      const std::uint32_t r1 = r0 + static_cast<std::uint32_t>(kSides);
+      for (int c = 0; c < kSides; ++c) {
+        const std::uint32_t cn = static_cast<std::uint32_t>((c + 1) % kSides);
+        out.indices.push_back(r0 + static_cast<std::uint32_t>(c));
+        out.indices.push_back(r1 + static_cast<std::uint32_t>(c));
+        out.indices.push_back(r0 + cn);
+        out.indices.push_back(r0 + cn);
+        out.indices.push_back(r1 + static_cast<std::uint32_t>(c));
+        out.indices.push_back(r1 + cn);
+      }
+    }
+  }
+  return out;
+}
+
 std::string BridgeMechanics3DSolver::statusJson() const {
-  char buf[640];
+  char buf[720];
   std::snprintf(
       buf, sizeof(buf),
       "{\"type\":\"%s\",\"nodes\":%d,\"mems\":%d,\"brk\":%d,\"bkl\":%d,\"hng\":%d,\"deb\":%d,\"spl\":%d,"
+      "\"whip\":%d,\"dchk\":%d,\"rip\":%d,"
       "\"nt\":%d,\"nc\":%d,\"sigt\":%.1f,\"sigc\":%.1f,\"mom\":%.0f,\"shr\":%.0f,\"def\":%.1f,\"sf\":%.2f,"
       "\"f1\":%.2f,\"mass\":%.1f,\"cab\":%.0f,\"drft\":%.0f,\"scr\":%.2f,\"col\":%d,\"mode\":\"%s\"}",
       bridgeArchTypeLabel(cfg_.type), summary_.node_count, summary_.member_count,
       summary_.broken_members, summary_.buckled_members, summary_.plastic_hinges,
-      summary_.debris_count, summary_.splash_count, summary_.tension_members,
-      summary_.compression_members, summary_.max_tension_mpa, summary_.max_compression_mpa,
-      summary_.max_moment_knm, summary_.max_shear_kn, summary_.max_deflection_mm,
-      summary_.min_safety_factor, summary_.fundamental_freq_hz, summary_.total_mass_tons,
-      summary_.cable_horiz_tension_kn, summary_.pontoon_draft_mm, summary_.pier_scour_depth_m,
+      summary_.debris_count, summary_.splash_count,
+      summary_.whip_cable_count, summary_.deck_chunk_count, summary_.ripple_count,
+      summary_.tension_members, summary_.compression_members, summary_.max_tension_mpa, summary_.max_compression_mpa,
+      summary_.max_moment_knm, summary_.max_shear_kn, summary_.max_deflection_mm, summary_.min_safety_factor,
+      summary_.fundamental_freq_hz, summary_.total_mass_tons, summary_.cable_horiz_tension_kn,
+      summary_.pontoon_draft_mm, summary_.pier_scour_depth_m,
       summary_.collapsed ? 1 : 0, summary_.failure_mode.c_str());
   return buf;
 }

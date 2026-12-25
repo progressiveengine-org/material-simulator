@@ -119,9 +119,10 @@ int main() {
       if (v.fallen && v.y < -5.5) ++fallen_trucks;
     }
     assert(fallen_trucks >= 1);
-    std::printf("[REGRESSION] Full Box-Girder Demolition OK | cuts=%d/%d defl=%.0fmm SF=%.2f fallen=%d (%s)\n",
+    assert(sol.deckChunks().size() >= 2u);
+    std::printf("[REGRESSION] Full Box-Girder Demolition OK | cuts=%d/%d defl=%.0fmm SF=%.2f fallen=%d chunks=%zu (%s)\n",
                 s.broken_members, s.member_count, s.max_deflection_mm, s.min_safety_factor,
-                fallen_trucks, s.failure_mode.c_str());
+                fallen_trucks, sol.deckChunks().size(), s.failure_mode.c_str());
   }
 
   // 3c. REGRESSION: Changing live vehicle weight / hazard MUST NOT reset bridge damage!
@@ -172,6 +173,40 @@ int main() {
     assert(s.max_moment_knm > 0.0);
     std::printf("[BRIDGES 2.0] Custom+Train+Flood OK | debris=%zu splashes=%zu scour=%.2fm maxM=%.1fkNm\n",
                 sol.debris().size(), sol.splashes().size(), s.pier_scour_depth_m, s.max_moment_knm);
+  }
+
+  // 3e. Bridges 4.0: Elastic Whipping Snapped Cables, River Impact Ripples & Physical 24 m Barge Pier-Ramming!
+  {
+    ms::BridgeMechanicsConfig scfg{};
+    scfg.type = ms::BridgeArchType::SuspensionCatenary;
+    scfg.material = ms::BridgeMaterialKind::StructuralSteel;
+    scfg.scenario = ms::BridgeLoadScenario::CableMemberSnap;
+    scfg.span_m = 64.0;
+    scfg.live_load_tons = 120.0;
+    ms::BridgeMechanics3DSolver susp(scfg);
+    for (int k = 0; k < 45; ++k) (void)susp.step(0.03);
+    assert(susp.whipCables().size() >= 2u);
+    const auto wmesh = susp.buildWhippingCablesMesh();
+    assert(!wmesh.positions.empty() && !wmesh.indices.empty());
+
+    ms::BridgeMechanicsConfig bcfg{};
+    bcfg.type = ms::BridgeArchType::BeamBoxGirder;
+    bcfg.material = ms::BridgeMaterialKind::ReinforcedConcrete;
+    bcfg.scenario = ms::BridgeLoadScenario::ShipPierImpact;
+    bcfg.span_m = 56.0;
+    bcfg.live_load_tons = 80.0;
+    bcfg.hazard_intensity = 1.4;
+    ms::BridgeMechanics3DSolver barge_sol(bcfg);
+    ms::BridgeMechanicsSummary bs{};
+    for (int k = 0; k < 70; ++k) bs = barge_sol.step(0.03);
+    assert(barge_sol.bargeActive());
+    assert(barge_sol.bargeZ() > -20.0);
+    assert(bs.broken_members >= 1);
+    assert(!barge_sol.waterRipples().empty() || bs.splash_count >= 1);
+    std::printf("[BRIDGES 4.0] WhipCables=%zu (tris=%zu) | BargeImpact brk=%d rip=%zu z=%.1fm yaw=%.2f\n",
+                susp.whipCables().size(), wmesh.indices.size() / 3,
+                bs.broken_members, barge_sol.waterRipples().size(),
+                barge_sol.bargeZ(), barge_sol.bargeYaw());
   }
 
   // 4. Verify 75/75 Experimental & Analytical V&V 4.0 benchmarks (including VV-51..VV-75)

@@ -6236,11 +6236,12 @@ void syncQuantumBioV4PEScene(GenericNodeBlockPeScene& pe_scene, const QuantumDft
 }
 
 namespace {
-// Forward declaration of shared alpha-cutout leafy tree builder (defined in same unnamed namespace below)
+// Forward declarations of shared helpers (defined in same unnamed namespace below)
 std::shared_ptr<fs::Group> buildAlphaCardTreeGroup(
     double x, double z, double scale,
     const fs::MaterialPtr& bark_mat,
     const fs::MaterialPtr& leaf_card_mat);
+void uploadTubeShellGeometry(fs::BufferGeometry& geo, const TubeShellMeshData& data);
 
 // Tiled 2-lane asphalt approach highway slab with crisp 6 m repeating dashed lane markings along X!
 std::shared_ptr<fs::BufferGeometry> buildApproachHighwayGeometry(double len_x, double thick_y, double width_z) {
@@ -6659,7 +6660,7 @@ std::shared_ptr<fs::Group> buildDetailedBridgeVehicleGroup(int vehicle_kind, int
   return grp;
 }
 
-// Detailed 1:1 Metric 24 m Steel River Cargo Barge (for ShipPierImpact scenario!)
+// Detailed 1:1 Metric 24 m Steel River Cargo Barge (cargo hold, wheelhouse, radar mast & nav lights!)
 std::shared_ptr<fs::Group> buildRiverCargoBargeGroup() {
   auto grp = fs::make<fs::Group>();
   fs::MaterialParams hull_p{};
@@ -6675,6 +6676,14 @@ std::shared_ptr<fs::Group> buildRiverCargoBargeGroup() {
   cab_p.color = fs::Color(0xe6e8ecu);
   cab_p.shininess = 68.0;
   auto cab_mat = fs::phong(cab_p);
+  fs::MaterialParams gravel_p{};
+  gravel_p.color = fs::Color(0x7c786eu);
+  gravel_p.map = proceduralConcreteMasonryTexture();
+  auto gravel_mat = fs::phong(gravel_p);
+  fs::MaterialParams glass_p{};
+  glass_p.color = fs::Color(0x162838u);
+  glass_p.shininess = 180.0;
+  auto glass_mat = fs::phong(glass_p);
 
   auto lower = fs::make<fs::Mesh>(fs::boxGeometry(6.4, 1.6, 22.0), red_mat);
   lower->position.set(0.0, 0.2, 0.0);
@@ -6683,10 +6692,31 @@ std::shared_ptr<fs::Group> buildRiverCargoBargeGroup() {
   upper->position.set(0.0, 1.6, 0.0);
   upper->castShadow = true;
   grp->add(upper);
+  // Crushed-stone aggregate cargo heaped inside the steel barge hold
+  auto cargo = fs::make<fs::Mesh>(fs::boxGeometry(5.2, 1.4, 13.5), gravel_mat);
+  cargo->position.set(0.0, 2.55, 2.4);
+  cargo->castShadow = true;
+  grp->add(cargo);
+  // White steel rear wheelhouse cabin + bridge windows + radar mast + port/starboard nav beacons
   auto cabin = fs::make<fs::Mesh>(fs::boxGeometry(4.6, 3.2, 4.2), cab_mat);
   cabin->position.set(0.0, 3.8, -7.8);
   cabin->castShadow = true;
   grp->add(cabin);
+  auto wind = fs::make<fs::Mesh>(fs::boxGeometry(4.72, 0.95, 2.8), glass_mat);
+  wind->position.set(0.0, 4.45, -7.1);
+  grp->add(wind);
+  auto mast = fs::make<fs::Mesh>(fs::cylinderGeometry(0.10, 0.14, 4.0, 8), cab_mat);
+  mast->position.set(0.0, 6.8, -7.8);
+  grp->add(mast);
+  for (int side : {-1, 1}) {
+    fs::MaterialParams np{};
+    np.color = fs::Color(side < 0 ? 0xff3b30u : 0x34d399u);
+    np.emissive = np.color;
+    np.emissiveIntensity = 2.0;
+    auto nav = fs::make<fs::Mesh>(fs::sphereGeometry(0.24, 8, 6), fs::phong(np));
+    nav->position.set(side * 2.45, 5.2, -7.4);
+    grp->add(nav);
+  }
   return grp;
 }
 
@@ -6822,6 +6852,85 @@ BridgeMechanicsPeScene buildBridgeMechanics3DPEScene(const BridgeMechanics3DSolv
       gr->position.set(sx * (halfL + 24.0), 0.72, gz);
       out.scene->add(gr);
     }
+    // Suspension Bridge Massive Concrete Bedrock Cable Anchorage Monoliths (Verankerungsbloecke!)
+    if (cfg.type == BridgeArchType::SuspensionCatenary) {
+      for (double az : {-3.2, 3.2}) {
+        auto anc = fs::make<fs::Mesh>(fs::boxGeometry(4.8, 3.4, 2.4), abut_mat);
+        anc->position.set(sx * (halfL + 4.4), -0.6, az);
+        anc->castShadow = true; anc->receiveShadow = true;
+        out.scene->add(anc);
+      }
+    }
+  }
+
+  // 3b. Heavy Concrete Waterline River-Pier Cutwater Caissons (Strompfeiler) & Red Aviation Pylon Beacons!
+  {
+    std::vector<double> pier_xs;
+    for (const auto& nd : sim.nodes()) {
+      if (!nd.is_pier_base) continue;
+      bool dup = false;
+      for (double px : pier_xs) if (std::abs(px - nd.x0) < 1.5) dup = true;
+      if (!dup) pier_xs.push_back(nd.x0);
+    }
+    for (double px : pier_xs) {
+      // Submerged + waterline concrete caisson footing splitting the river current!
+      auto cais = fs::make<fs::Mesh>(fs::boxGeometry(3.6, 8.2, 9.8), abut_mat);
+      cais->position.set(px, water_y - 2.6, 0.0);
+      cais->castShadow = true; cais->receiveShadow = true;
+      out.scene->add(cais);
+      // Pointed upstream & downstream ice-breaker cutwater prows
+      for (double cz : {-5.2, 5.2}) {
+        auto prow = fs::make<fs::Mesh>(fs::cylinderGeometry(1.75, 2.05, 8.0, 4), abut_mat);
+        prow->rotation.y = 0.785398;
+        prow->position.set(px, water_y - 2.6, cz);
+        prow->castShadow = true;
+        out.scene->add(prow);
+      }
+    }
+    // Red Aviation Obstruction Beacons (HDR Bloom) atop tall suspension/cable-stayed pylons (y > 9.5 m)!
+    fs::MaterialParams bcn_p{};
+    bcn_p.color = fs::Color(0xff3b30u);
+    bcn_p.emissive = fs::Color(0xff1e14u);
+    bcn_p.emissiveIntensity = 3.2;
+    auto bcn_mat = fs::phong(bcn_p);
+    for (const auto& nd : sim.nodes()) {
+      if (nd.y0 > 9.5 && std::abs(nd.z0) > 2.0) {
+        bool is_top = true;
+        for (const auto& oth : sim.nodes()) {
+          if (std::abs(oth.x0 - nd.x0) < 0.8 && std::abs(oth.z0 - nd.z0) < 0.8 && oth.y0 > nd.y0 + 0.5) {
+            is_top = false; break;
+          }
+        }
+        if (is_top) {
+          auto bm = fs::make<fs::Mesh>(fs::sphereGeometry(0.36, 10, 8), bcn_mat);
+          bm->position.set(nd.x0, nd.y0 + 0.55, nd.z0);
+          out.scene->add(bm);
+        }
+      }
+    }
+    // Warm Bridge Approach Streetlamps framing both riverbanks!
+    fs::MaterialParams lpole_p{};
+    lpole_p.color = fs::Color(0x475569u);
+    lpole_p.shininess = 80.0;
+    auto lpole_mat = fs::phong(lpole_p);
+    fs::MaterialParams bulb_p{};
+    bulb_p.color = fs::Color(0xfff3d1u);
+    bulb_p.emissive = fs::Color(0xfbbf24u);
+    bulb_p.emissiveIntensity = 2.4;
+    auto bulb_mat = fs::phong(bulb_p);
+    for (int side : {-1, 1}) {
+      for (double off : {2.2, 16.0}) {
+        const double lx = static_cast<double>(side) * (halfL + off);
+        for (double lz : {-3.55, 3.55}) {
+          auto pole = fs::make<fs::Mesh>(fs::cylinderGeometry(0.08, 0.12, 6.2, 8), lpole_mat);
+          pole->position.set(lx, 3.1, lz);
+          out.scene->add(pole);
+          auto lamp = fs::make<fs::Mesh>(fs::boxGeometry(0.45, 0.16, 0.72), bulb_mat);
+          lamp->position.set(lx, 6.2, lz * 0.82);
+          out.scene->add(lamp);
+        }
+      }
+    }
   }
 
   // 4. 32 Lush 10-16 m Tall Alpha-Cutout Leafy Alpine Trees Grounded Flush on BOTH Left & Right Canyon Slopes!
@@ -6874,6 +6983,50 @@ BridgeMechanicsPeScene buildBridgeMechanics3DPEScene(const BridgeMechanics3DSolv
     dm->receiveShadow = true;
     out.scene->add(dm);
     out.deck_slab_meshes.push_back(std::move(dm));
+  }
+
+  // 6b. Pool of 28 Falling 6-DOF Fractured Paved Asphalt Roadway Deck Slabs (plunging into the river on span break!)
+  for (int dci = 0; dci < 28; ++dci) {
+    auto dcm = fs::make<fs::Mesh>(deck_seg_geo, app_mat);
+    dcm->castShadow = true;
+    dcm->receiveShadow = true;
+    dcm->visible = false;
+    out.scene->add(dcm);
+    out.deck_chunk_meshes.push_back(std::move(dcm));
+  }
+
+  // 6c. Pool of 32 Expanding Concentric White-Water River Impact Ripple Rings!
+  auto rip_geo = fs::planeGeometry(2.0, 2.0);
+  auto rip_tex = proceduralWaterRippleRingTexture();
+  for (int ri = 0; ri < 32; ++ri) {
+    fs::MaterialParams rmp{};
+    rmp.color = fs::Color(0xffffffu);
+    rmp.map = rip_tex;
+    rmp.transparent = true;
+    rmp.opacity = 0.0;
+    rmp.depthWrite = false;
+    rmp.polygonOffset = true;
+    rmp.polygonOffsetFactor = -2.0;
+    rmp.polygonOffsetUnits = -2.0;
+    auto rm = fs::make<fs::Mesh>(rip_geo, fs::basic(rmp));
+    rm->rotation.x = -1.5707963267948966;
+    rm->visible = false;
+    out.scene->add(rm);
+    out.ripple_meshes.push_back(std::move(rm));
+  }
+
+  // 6d. Dynamic Multi-Segment Tubular 3D Mesh for Violently Whipping Snapped Steel Cables!
+  {
+    auto wgeo = fs::make<fs::BufferGeometry>();
+    fs::MaterialParams wmp{};
+    wmp.vertexColors = true;
+    wmp.side = fs::Side::Double;
+    wmp.specular = fs::Color(0xf8fafcu);
+    wmp.shininess = 140.0;
+    out.whip_cable_mesh = fs::make<fs::Mesh>(wgeo, fs::phong(wmp));
+    out.whip_cable_mesh->castShadow = true;
+    out.whip_cable_mesh->visible = false;
+    out.scene->add(out.whip_cable_mesh);
   }
 
   // 7. Profiled 1:1 Metric Structural Bridge Members (I-Beams, Cylindrical Steel Cables, Tapered Piers!)
@@ -7189,16 +7342,61 @@ void syncBridgeMechanics3DPEScene(
     pe_scene.water_mesh->position.y = sim.lastSummary().water_level_y;
   }
 
-  // Sync Cargo Barge during ShipPierImpact scenario!
+  // Sync Real Physical 24 m Steel River Cargo Barge during ShipPierImpact scenario!
   if (pe_scene.cargo_barge_group) {
-    if (cfg.scenario == BridgeLoadScenario::ShipPierImpact) {
+    if (sim.bargeActive()) {
       pe_scene.cargo_barge_group->visible = true;
-      const double t = sim.lastSummary().sim_time_s;
-      const double pier_x = -0.5 * cfg.span_m + (cfg.span_m / 3.0);
-      const double bz = std::min(-2.8, -22.0 + t * 28.0);
-      pe_scene.cargo_barge_group->position.set(pier_x, sim.lastSummary().water_level_y - 0.1, bz);
+      pe_scene.cargo_barge_group->position.set(sim.bargeX(), sim.lastSummary().water_level_y - 0.15, sim.bargeZ());
+      pe_scene.cargo_barge_group->rotation.set(0.0, sim.bargeYaw(), 0.0);
     } else {
       pe_scene.cargo_barge_group->visible = false;
+    }
+  }
+
+  // Sync Falling 6-DOF Broken Asphalt Roadway Deck Slabs!
+  const auto& dchunks = sim.deckChunks();
+  for (std::size_t dci = 0; dci < pe_scene.deck_chunk_meshes.size(); ++dci) {
+    auto& dcm = pe_scene.deck_chunk_meshes[dci];
+    if (!dcm) continue;
+    if (dci < dchunks.size()) {
+      const auto& dc = dchunks[dci];
+      dcm->visible = true;
+      dcm->position.set(dc.x, dc.y, dc.z);
+      dcm->rotation.set(dc.rx, dc.ry, dc.rz);
+      dcm->scale.set(std::max(0.8, dc.len_m), 1.0, 1.0);
+    } else {
+      dcm->visible = false;
+    }
+  }
+
+  // Sync Expanding Concentric White-Water River Impact Ripple Rings!
+  const auto& rips = sim.waterRipples();
+  const double wy_rip = sim.lastSummary().water_level_y + 0.09;
+  for (std::size_t ri = 0; ri < pe_scene.ripple_meshes.size(); ++ri) {
+    auto& rm = pe_scene.ripple_meshes[ri];
+    if (!rm) continue;
+    if (ri < rips.size()) {
+      const auto& rp = rips[ri];
+      rm->visible = true;
+      rm->position.set(rp.x, wy_rip, rp.z);
+      rm->scale.set(rp.radius_m, rp.radius_m, 1.0);
+      if (rm->material) {
+        const double fade = std::clamp(1.0 - rp.age_s / std::max(0.1, rp.max_age_s), 0.0, 1.0);
+        rm->material->opacity = std::clamp(fade * 0.90, 0.0, 0.90);
+      }
+    } else {
+      rm->visible = false;
+    }
+  }
+
+  // Sync Violently Whipping Snapped Steel Cables (smooth tubular 3D ropes!)
+  if (pe_scene.whip_cable_mesh && pe_scene.whip_cable_mesh->geometry) {
+    const auto wmesh = sim.buildWhippingCablesMesh();
+    if (!wmesh.positions.empty() && !wmesh.indices.empty()) {
+      uploadTubeShellGeometry(*pe_scene.whip_cable_mesh->geometry, wmesh);
+      pe_scene.whip_cable_mesh->visible = true;
+    } else {
+      pe_scene.whip_cable_mesh->visible = false;
     }
   }
 
