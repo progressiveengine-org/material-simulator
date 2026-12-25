@@ -748,11 +748,20 @@ void BridgeMechanics3DSolver::buildBridgeTopology() {
         }
         for (int i = 0; i <= nbays; ++i) {
           if (i == t1 || i == t2) continue;
-          const int ti = (std::abs(i - t1) <= std::abs(i - t2)) ? 0 : 1;
-          const int col = (ti == 0) ? t1 : t2;
-          const int anchor = (std::abs(i - col) <= 1) ? py_mid[s][ti] : py_top[s][ti];
-          addMember(deck[s][static_cast<std::size_t>(i)], anchor,
-                    BridgeMemberRole::HangerStay, A_cable * 1.45, I_web * 0.05, true, false);
+          const int d1 = std::abs(i - t1);
+          const int d2 = std::abs(i - t2);
+          auto addStay = [&](int ti_use) {
+            const int col = (ti_use == 0) ? t1 : t2;
+            const int anchor = (std::abs(i - col) <= 1) ? py_mid[s][ti_use] : py_top[s][ti_use];
+            const int mid_stay = addMember(deck[s][static_cast<std::size_t>(i)], anchor,
+                                           BridgeMemberRole::HangerStay, A_cable * 1.65, I_web * 0.05, true, false);
+            if (mid_stay >= 0) {
+              // Authentic construction stay cable prestress (0.12% dead-load camber, Millau/Russky design!)
+              members_[static_cast<std::size_t>(mid_stay)].rest_len_m *= 0.9988;
+            }
+          };
+          if (d1 <= d2) addStay(0);
+          if (d2 <= d1) addStay(1);
         }
       }
       // Cable-stayed bridge box deck carries continuous stay axial compression -> stiffen deck girder I & M_p
@@ -1362,7 +1371,13 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
           f_axial *= 0.65;  // Elasto-plastic hinge rotation softening
         }
         if (m.role == BridgeMemberRole::DeckGirder) {
-          const double bend_mpa = (mp.e_pa * 0.45 * dy_sag / std::max(4.0, L * L * 0.04)) * 1.0e-6;
+          // Exact Euler-Bernoulli simply-supported bending stress sigma_b = E*(h/2)*(8*delta / L^2);
+          // multi-stay/suspension decks bend mainly across local bay kink |dy_rel| rather than global cable stretch!
+          const bool cable_supported = (cfg_.type == BridgeArchType::CableStayedFan ||
+                                        cfg_.type == BridgeArchType::SuspensionCatenary ||
+                                        cfg_.type == BridgeArchType::FloatingPontoon);
+          const double dy_eff = cable_supported ? (0.35 * dy_sag + 0.65 * std::abs(nb.y - na.y)) : dy_sag;
+          const double bend_mpa = (mp.e_pa * 0.45 * dy_eff / std::max(8.0, L * L * 0.125)) * 1.0e-6;
           sig_mpa += (sig_mpa >= 0.0 ? bend_mpa : -bend_mpa);
         }
       }
