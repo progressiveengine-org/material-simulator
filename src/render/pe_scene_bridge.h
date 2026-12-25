@@ -1102,6 +1102,8 @@ struct TreeBlastWavePeScene {
   std::shared_ptr<fs::Mesh> shockwave_shell_mesh;
   fs::UniformPtr shockwave_intensity;
   std::shared_ptr<fs::Mesh> fireball_core_mesh;
+  fs::UniformPtr fireball_time;
+  fs::UniformPtr fireball_heat;
   std::shared_ptr<fs::Mesh> fireball_halo_mesh;
   std::vector<TreeBlastRenderUnit> tree_units;
   std::vector<std::shared_ptr<fs::Mesh>> leaf_meshes;

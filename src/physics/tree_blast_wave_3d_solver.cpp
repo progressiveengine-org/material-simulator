@@ -126,6 +126,19 @@ void TreeBlastWave3DSolver::reset() {
   detonateAt(cfg_.blast_x, cfg_.blast_z);
 }
 
+void TreeBlastWave3DSolver::armIntactForest() {
+  buildForestStand();
+  detonated_ = false;
+  shock_radius_m_ = 0.8;
+  shock_speed_ms_ = kSoundSpeed0;
+  prepareBlastWaveParameters();
+  summary_ = {};
+  summary_.total_trees = static_cast<int>(trees_.size());
+  summary_.intact_trees = summary_.total_trees;
+  summary_.avg_leaf_retention_pct = 100.0;
+  summary_.status_label = "FOREST STAND ARMED — CLICK GROUND OR DETONATE";
+}
+
 void TreeBlastWave3DSolver::buildForestStand() {
   trees_.clear();
   particles_.clear();
@@ -160,10 +173,10 @@ void TreeBlastWave3DSolver::buildForestStand() {
       const TreeSpeciesKind sp_r = (i % 3 == 2) ? TreeSpeciesKind::Conifer : TreeSpeciesKind::Broadleaf;
       pushTree(sp_l, xs[i] + jx, -8.2 - 0.6 * std::abs(hashDet(i * 7)),
                (sp_l == TreeSpeciesKind::Conifer ? 12.6 : 10.4) + 1.1 * hashDet(i * 11),
-               (sp_l == TreeSpeciesKind::Conifer ? 0.34 : 0.38), 3.3, static_cast<double>(i) * 1.37);
+               (sp_l == TreeSpeciesKind::Conifer ? 0.44 : 0.50), 3.3, static_cast<double>(i) * 1.37);
       pushTree(sp_r, xs[i] - jx, 8.2 + 0.6 * std::abs(hashDet(i * 13)),
                (sp_r == TreeSpeciesKind::Conifer ? 12.8 : 10.2) + 1.1 * hashDet(i * 29),
-               (sp_r == TreeSpeciesKind::Conifer ? 0.34 : 0.37), 3.2, static_cast<double>(i) * 2.11 + 0.6);
+               (sp_r == TreeSpeciesKind::Conifer ? 0.44 : 0.49), 3.2, static_cast<double>(i) * 2.11 + 0.6);
     }
     // 6 DriveSim High+ roadside shrubs between avenue trees!
     const double sxs[6] = {-11.0, -4.0, 3.0, 10.5, 18.5, 27.0};
@@ -186,7 +199,7 @@ void TreeBlastWave3DSolver::buildForestStand() {
       if (cfg_.layout == TreeBlastStandLayout::BroadleafOakGrove) sp = TreeSpeciesKind::Broadleaf;
       else if (cfg_.layout == TreeBlastStandLayout::ConiferSpruceForest) sp = TreeSpeciesKind::Conifer;
       const double base_h = (sp == TreeSpeciesKind::Conifer) ? 13.0 : 10.6;
-      const double base_d = (sp == TreeSpeciesKind::Conifer) ? 0.34 : 0.39;
+      const double base_d = (sp == TreeSpeciesKind::Conifer) ? 0.45 : 0.52;
       pushTree(sp, spots[i].x, spots[i].z, base_h * spots[i].h_mul, base_d * spots[i].h_mul,
                (sp == TreeSpeciesKind::Conifer ? 2.85 : 3.45) * spots[i].h_mul,
                static_cast<double>(i) * 1.6180339);
@@ -242,12 +255,14 @@ void TreeBlastWave3DSolver::sampleBlastFieldAt(double r_m, double t_blast_s,
                                                double& out_t_arr, double& out_t_pos) const noexcept {
   const double p_pk = analyticalKingeryOverpressureKpa(cfg_.tnt_yield_kg, r_m, cfg_.height_of_burst_m);
   const double u_shock_avg = kSoundSpeed0 * std::sqrt(1.0 + 3.2 * p_pk / (7.0 * kAmbientP0Kpa));
-  // Slow visual wave speed slightly ONLY for huge yields so the human eye clearly tracks the Mach wall crossing 70 m!
-  const double t_arr = std::max(0.04, (r_m - 1.2) / std::max(180.0, u_shock_avg * 0.34));
+  // High-speed blast cinematography propagation scale (~40-65 m/s visual sweep across the 70 m forest stand)
+  // so every viewer clearly watches the translucent Mach shock wall bend, strip & snap trees progressively!
+  const double vis_wave_speed = clampV(u_shock_avg * 0.11, 34.0, 68.0);
+  const double t_arr = std::max(0.05, (r_m - 1.2) / vis_wave_speed);
   const double z = std::max(0.4, r_m / std::cbrt(std::max(10.0, cfg_.tnt_yield_kg)));
-  double t_pos = clampV(0.075 * std::cbrt(cfg_.tnt_yield_kg) * (0.65 + 0.14 * z), 0.24, 1.45);
-  if (cfg_.preset == TreeBlastPreset::Thermobaric10tFuelAir) t_pos *= 1.45;
-  const double t_neg = t_pos * ((cfg_.preset == TreeBlastPreset::Thermobaric10tFuelAir) ? 2.4 : 1.95);
+  double t_pos = clampV(0.065 * std::cbrt(cfg_.tnt_yield_kg) * (0.65 + 0.10 * z), 0.45, 1.35);
+  if (cfg_.preset == TreeBlastPreset::Thermobaric10tFuelAir) t_pos *= 1.35;
+  const double t_neg = t_pos * ((cfg_.preset == TreeBlastPreset::Thermobaric10tFuelAir) ? 2.1 : 1.75);
 
   out_t_arr = t_arr;
   out_t_pos = t_pos;
@@ -370,27 +385,31 @@ TreeBlastWaveSummary TreeBlastWave3DSolver::step(double dt_s) {
   sim_time_s_ += dt_frame;
   if (detonated_) {
     blast_age_s_ += dt_frame;
-    // Advance hemispherical Mach shock front at scaled physical propagation speed!
+    // Advance hemispherical Mach shock front strictly synchronized with sampleBlastFieldAt()!
     const double p_front = analyticalKingeryOverpressureKpa(cfg_.tnt_yield_kg, shock_radius_m_, cfg_.height_of_burst_m);
     const double u_phys = kSoundSpeed0 * std::sqrt(1.0 + 6.0 * p_front / (7.0 * kAmbientP0Kpa));
     shock_speed_ms_ = u_phys;
-    shock_radius_m_ += std::max(180.0, u_phys * 0.34) * dt_frame;
+    const double u_vis = clampV(kSoundSpeed0 * std::sqrt(1.0 + 3.2 * p_front / (7.0 * kAmbientP0Kpa)) * 0.11, 34.0, 68.0);
+    shock_radius_m_ += u_vis * dt_frame;
 
-    // Emit Mach stem ground dust skirt ring right behind the expanding shock front!
+    // Emit dense Mach-stem ground dust skirt wave right behind the expanding translucent shock shell!
     if (shock_radius_m_ < 78.0 &&
-        static_cast<int>(blast_age_s_ * 18.0) != static_cast<int>((blast_age_s_ - dt_frame) * 18.0)) {
-      for (int a = 0; a < 3; ++a) {
-        const double ang = -0.85 + 0.85 * static_cast<double>(a) + 0.25 * hashDet(static_cast<int>(sim_time_s_ * 90.0) + a * 17);
-        const double px = cfg_.blast_x + std::cos(ang) * std::max(2.0, shock_radius_m_ - 1.8);
-        const double pz = cfg_.blast_z + std::sin(ang) * std::max(2.0, shock_radius_m_ - 1.8);
-        spawnDustSmokeBurst(px, 0.7, pz, std::cos(ang) * 14.0, 2.2, std::sin(ang) * 14.0, 1.85, 2.6, 2, 1);
+        static_cast<int>(blast_age_s_ * 22.0) != static_cast<int>((blast_age_s_ - dt_frame) * 22.0)) {
+      for (int a = 0; a < 5; ++a) {
+        const double ang = -1.05 + 0.52 * static_cast<double>(a) + 0.20 * hashDet(static_cast<int>(sim_time_s_ * 90.0) + a * 17);
+        const double px = cfg_.blast_x + std::cos(ang) * std::max(2.0, shock_radius_m_ - 1.5);
+        const double pz = cfg_.blast_z + std::sin(ang) * std::max(2.0, shock_radius_m_ - 1.5);
+        spawnDustSmokeBurst(px, 0.9, pz, std::cos(ang) * 14.0, 2.8, std::sin(ang) * 14.0, 2.2, 3.2, 2, 1);
       }
     }
-    // Rising fireball smoke stem at ground zero!
-    if (blast_age_s_ < 3.6 &&
-        static_cast<int>(blast_age_s_ * 10.0) != static_cast<int>((blast_age_s_ - dt_frame) * 10.0)) {
-      const double stem_y = std::max(1.2, cfg_.height_of_burst_m * 0.35) + blast_age_s_ * 6.5;
-      spawnDustSmokeBurst(cfg_.blast_x, stem_y, cfg_.blast_z, 0.0, 7.5, 0.0, 2.8 + blast_age_s_ * 0.65, 3.8, 2, 2);
+    // Rising convective mushroom stem smoke + glowing embers at ground zero!
+    if (blast_age_s_ < 4.5 &&
+        static_cast<int>(blast_age_s_ * 12.0) != static_cast<int>((blast_age_s_ - dt_frame) * 12.0)) {
+      const double stem_y = std::max(1.5, cfg_.height_of_burst_m * 0.35) + blast_age_s_ * 4.8;
+      spawnDustSmokeBurst(cfg_.blast_x, stem_y, cfg_.blast_z, 0.0, 6.2, 0.0, 3.2 + blast_age_s_ * 0.65, 4.4, 2, 3);
+      if (blast_age_s_ < 1.8) {
+        spawnDustSmokeBurst(cfg_.blast_x, stem_y * 0.75, cfg_.blast_z, 0.0, 9.0, 0.0, 2.4, 2.2, 3, 2);
+      }
     }
   }
 
@@ -429,26 +448,27 @@ TreeBlastWaveSummary TreeBlastWave3DSolver::step(double dt_s) {
         tr.shock_hit = true;
       }
 
-      // Aerodynamic Drag Torque with Vogel Streamlining (C_d drops as branches flag downwind!)
+      // Aerodynamic Drag Torque with realistic Vogel Streamlining (branches flag parallel to hurricane blast!)
       const double u_abs = std::abs(wind_ms);
-      const double vogel = (u_abs > 10.0) ? std::pow(u_abs / 10.0, sp.vogel_exp) : 1.0;
-      const double cd_eff = sp.cd0 * clampV(vogel, 0.28, 1.0);
-      // Canopy frontal area shrinks dynamically as leaves strip off the branches (bare trunk keeps ~22% area!)
-      const double a_crown = (kPi * tr.crown_radius_m * tr.crown_radius_m) * (0.22 + 0.78 * tr.leaf_keep);
+      const double vogel = (u_abs > 10.0) ? std::pow(u_abs / 10.0, sp.vogel_exp - 0.14) : 1.0;
+      const double cd_eff = sp.cd0 * 0.52 * clampV(vogel, 0.14, 0.85);
+      // Canopy frontal area shrinks dynamically as leaves strip off the branches (bare trunk keeps ~20% area!)
+      const double a_crown = (kPi * tr.crown_radius_m * tr.crown_radius_m) * (0.20 + 0.80 * tr.leaf_keep);
       const double q_dyn_pa = 0.5 * kAmbientRho0 * wind_ms * u_abs;
-      // Blast pressure diffraction impulse across crown + trunk
-      const double f_drag_n = cd_eff * a_crown * q_dyn_pa + (p_kpa * 1000.0) * (tr.trunk_diam_m * tr.height_m * 0.14);
-      const double lever_m = tr.height_m * 0.62;
+      // Blast drag + modest trunk diffraction (so near-field snaps, mid-field whips 45-68 deg & far-field sways!)
+      const double f_drag_n = cd_eff * a_crown * q_dyn_pa + (p_kpa * 1000.0) * (tr.trunk_diam_m * tr.height_m * 0.042);
+      const double lever_m = tr.height_m * 0.58;
       const double m_wind_nm = f_drag_n * lever_m;
 
-      // Progressive Canopy Defoliation (individual DriveSim leaf cards strip off above species tear speed!)
-      if (u_abs > sp.leaf_tear_wind_ms && tr.leaf_keep > 0.05) {
-        const double excess = (u_abs - sp.leaf_tear_wind_ms) / 35.0;
-        const double strip_rate = clampV(excess * 2.4, 0.0, 6.5);
+      // Progressive Canopy Defoliation (graded leaf-stripping: near trees lose 80-95%, mid trees lose 35-65%, far keep 80%+)
+      const double tear_u = sp.leaf_tear_wind_ms * 1.45;
+      if (u_abs > tear_u && tr.leaf_keep > 0.08) {
+        const double excess = (u_abs - tear_u) / 85.0;
+        const double strip_rate = clampV(excess * 1.35, 0.0, 3.2);
         const double old_keep = tr.leaf_keep;
-        tr.leaf_keep = std::max(0.05, tr.leaf_keep - strip_rate * dt);
-        if (sub == 0 && (old_keep - tr.leaf_keep) > 0.004) {
-          const int n_leaves = std::max(1, std::min(7, static_cast<int>((old_keep - tr.leaf_keep) * 260.0)));
+        tr.leaf_keep = std::max(0.08, tr.leaf_keep - strip_rate * dt);
+        if (sub == 0 && (old_keep - tr.leaf_keep) > 0.0025) {
+          const int n_leaves = std::max(2, std::min(9, static_cast<int>((old_keep - tr.leaf_keep) * 420.0)));
           spawnLeafBurst(tr, wind_ms, n_leaves);
         }
       }
@@ -482,17 +502,17 @@ TreeBlastWaveSummary TreeBlastWave3DSolver::step(double dt_s) {
         tr.crown_whip_vel += alpha_2 * dt;
         tr.crown_whip_rad = clampV(tr.crown_whip_rad + tr.crown_whip_vel * dt, -0.95, 1.15);
 
-        // Evaluate Bending Stress vs Green-Wood MOR AND Base Overturning vs Root-Plate Anchor!
-        const double m_base_knm = std::abs(m_restore + m_wind_nm * 0.35) * 0.001;
-        const double m_mor_knm = analyticalTimberMorMomentKnm(tr.trunk_diam_m, sp.mor_mpa);
+        // Evaluate Bending Stress vs Dynamic Impact Green-Wood MOR (+50% FPL strain-rate factor!) & Root-Plate Anchor!
+        const double m_base_knm = std::abs(m_restore + m_wind_nm * 0.22) * 0.001;
+        const double m_mor_knm = analyticalTimberMorMomentKnm(tr.trunk_diam_m, sp.mor_mpa) * 1.55;
         const double m_root_knm = m_mor_knm * (0.48 + 0.95 * cfg_.soil_firmness);
         const double sig_ratio = m_base_knm / std::max(1.0, m_mor_knm);
         const double rt_ratio = m_base_knm / std::max(1.0, m_root_knm);
         tr.stress_ratio = std::max(tr.stress_ratio, sig_ratio);
         tr.root_ratio = std::max(tr.root_ratio, rt_ratio);
 
-        // Plastic wood fiber compression lean above 55% of MOR!
-        if (sig_ratio > 0.55 && tr.species != TreeSpeciesKind::Shrub) {
+        // Plastic wood fiber compression lean above 50% of MOR!
+        if (sig_ratio > 0.50 && tr.species != TreeSpeciesKind::Shrub) {
           const double target_lean = clampV(tr.bend_rad * 0.34, -0.35, 0.42);
           tr.plastic_lean_rad += (target_lean - tr.plastic_lean_rad) * clampV(dt * 3.5, 0.0, 1.0);
           tr.failure = TreeFailureState::WhippedPlasticLean;
@@ -504,31 +524,30 @@ TreeBlastWaveSummary TreeBlastWave3DSolver::step(double dt_s) {
             // Soil root-plate fails first -> whole tree pivots out of the ground exposing root ball!
             tr.failure = TreeFailureState::UprootedRootPlate;
             tr.uproot_rad = std::max(0.08, std::abs(tr.bend_rad) * 0.65);
-            tr.uproot_vel = std::max(1.6, std::abs(tr.bend_vel) + u_abs * 0.022);
-            spawnDustSmokeBurst(tr.x, 0.4, tr.z, tr.blast_dir_x * 4.5, 3.2, tr.blast_dir_z * 4.5, 1.6, 2.8, 2, 10);
+            tr.uproot_vel = std::max(1.6, std::abs(tr.bend_vel) + u_abs * 0.018);
+            spawnDustSmokeBurst(tr.x, 0.4, tr.z, tr.blast_dir_x * 4.5, 3.2, tr.blast_dir_z * 4.5, 1.8, 3.0, 2, 10);
           } else {
-            // Fibrous Mid-Trunk Bending Snap -> stump stays anchored, upper trunk+crown launches 6-DOF!
+            // Fibrous Mid-Trunk Bending Snap -> stump stays anchored, upper trunk+crown tumbles 6-DOF into clearing!
             tr.failure = TreeFailureState::SnappedMidTrunk;
             const double snap_y = tr.height_m * tr.snap_height_norm;
             tr.upper_x = tr.x;
             tr.upper_y = 0.0;
             tr.upper_z = tr.z;
-            const double launch_v = clampV(6.0 + u_abs * 0.19, 5.5, 34.0);
+            const double launch_v = clampV(4.2 + u_abs * 0.045, 4.0, 14.5);
             tr.upper_vx = tr.blast_dir_x * launch_v;
-            tr.upper_vy = 2.6 + 0.055 * u_abs;
+            tr.upper_vy = 1.8 + 0.018 * u_abs;
             tr.upper_vz = tr.blast_dir_z * launch_v;
-            // Pitch axis perpendicular to blast_dir in XZ plane: axis = (-dir_z, 0, +dir_x)
             tr.upper_rx = tr.bend_rad * tr.blast_dir_z;
             tr.upper_ry = 0.0;
             tr.upper_rz = -tr.bend_rad * tr.blast_dir_x;
-            const double spin = clampV(1.6 + u_abs * 0.018, 1.2, 4.8);
+            const double spin = clampV(1.4 + u_abs * 0.010, 1.1, 3.2);
             tr.upper_wx = spin * tr.blast_dir_z;
-            tr.upper_wy = 0.7 * hashDet(tr.id * 59 + 11);
+            tr.upper_wy = 0.5 * hashDet(tr.id * 59 + 11);
             tr.upper_wz = -spin * tr.blast_dir_x;
             tr.bend_rad *= 0.35;  // Stump recoils upright after upper crown detaches!
             tr.bend_vel = -tr.bend_vel * 0.55;
             spawnSplinterBurst(tr, snap_y, wind_ms, 14);
-            spawnLeafBurst(tr, wind_ms, 18);
+            spawnLeafBurst(tr, wind_ms, 22);
           }
         }
       } else if (tr.failure == TreeFailureState::SnappedMidTrunk) {
@@ -538,9 +557,9 @@ TreeBlastWaveSummary TreeBlastWave3DSolver::step(double dt_s) {
         tr.bend_rad = clampV(tr.bend_rad + tr.bend_vel * dt, -0.45, 0.45);
 
         if (!tr.upper_grounded) {
-          // Blast wind keeps pushing flying crown downwind during positive phase & slowing it during negative suction!
-          const double drag_acc = clampV((wind_ms - (tr.upper_vx * tr.blast_dir_x + tr.upper_vz * tr.blast_dir_z)) * 0.32,
-                                         -22.0, 28.0);
+          // Moderate aerodynamic carry so broken DriveSim crowns crash & tumble right inside the forest!
+          const double drag_acc = clampV((wind_ms * 0.18 - (tr.upper_vx * tr.blast_dir_x + tr.upper_vz * tr.blast_dir_z)) * 0.45,
+                                         -12.0, 12.0);
           tr.upper_vx += tr.blast_dir_x * drag_acc * dt;
           tr.upper_vz += tr.blast_dir_z * drag_acc * dt;
           tr.upper_vy -= kGravity * dt;
@@ -666,11 +685,11 @@ TreeBlastWaveSummary TreeBlastWave3DSolver::step(double dt_s) {
   summary_.blast_age_s = blast_age_s_;
   summary_.shock_radius_m = shock_radius_m_;
   summary_.shock_mach = shock_speed_ms_ / kSoundSpeed0;
-  // Expanding luminous fireball core rising via thermal buoyancy
-  const double fb_scale = clampV(1.6 + 0.55 * std::cbrt(cfg_.tnt_yield_kg), 2.5, 16.0);
-  summary_.fireball_radius_m = detonated_ ? fb_scale * (1.0 - std::exp(-blast_age_s_ * 5.5)) * (1.0 + 0.35 * std::min(3.0, blast_age_s_)) : 0.0;
-  summary_.fireball_y_m = std::max(1.6, cfg_.height_of_burst_m * 0.48) + blast_age_s_ * 4.8;
-  summary_.fireball_intensity = detonated_ ? std::exp(-blast_age_s_ * 0.92) : 0.0;
+  // Expanding boiling cauliflower fireball core rising via thermal buoyancy
+  const double fb_scale = clampV(1.8 + 0.42 * std::cbrt(cfg_.tnt_yield_kg), 2.6, 11.5);
+  summary_.fireball_radius_m = detonated_ ? fb_scale * (1.0 - std::exp(-blast_age_s_ * 4.5)) * (1.0 + 0.25 * std::min(3.5, blast_age_s_)) : 0.0;
+  summary_.fireball_y_m = std::max(2.2, cfg_.height_of_burst_m * 0.48) + blast_age_s_ * 3.8;
+  summary_.fireball_intensity = detonated_ ? std::exp(-blast_age_s_ * 0.62) : 0.0;
   summary_.thermal_flash_intensity = (detonated_ && has_thermal_flash) ? std::exp(-blast_age_s_ * 5.2) : 0.0;
   summary_.peak_overpressure_kpa = peak_p_seen_;
   summary_.peak_wind_ms = peak_wind_seen_;

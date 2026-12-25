@@ -42,14 +42,16 @@ int main() {
 
     assert(sol.trees().size() == 22u);
     ms::TreeBlastWaveSummary s{};
-    for (int k = 0; k < 140; ++k) s = sol.step(0.025);  // 3.5 s full wave sweep + negative suction rebound!
+    for (int k = 0; k < 200; ++k) s = sol.step(0.025);  // 5.0 s full cinematic wave sweep + negative suction rebound!
 
     assert(s.shock_radius_m > 60.0);
     assert(s.peak_overpressure_kpa > 120.0);
     assert(s.peak_wind_ms > 120.0);
     assert(s.min_suction_wind_ms < -15.0);  // Authentic Friedlander negative suction wind reversal!
     assert(s.snapped_trees >= 2);
-    assert(s.avg_leaf_retention_pct < 85.0);
+    // Verify genuine graded forest survival (near trees snap, mid/far trees whip & survive instead of 100% snapping!)
+    assert(s.intact_trees + s.whipped_trees >= 8);
+    assert(s.avg_leaf_retention_pct < 92.0);
     assert(sol.statusJson().find("\"snap\"") != std::string::npos);
 
     // Check at least one snapped tree has its 6-DOF upper crown displaced downwind!

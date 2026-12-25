@@ -2163,6 +2163,120 @@ void main() {
   return fs::shaderMaterial(kShockVs, kShockFs, std::move(uniforms), mp);
 }
 
+fs::MaterialPtr createVolumetricBlastFireballMaterial(
+    fs::UniformPtr& out_time,
+    fs::UniformPtr& out_heat,
+    const char* name) {
+  static constexpr const char* kFbVs = R"GLSL(
+uniform float uTime;
+uniform float uHeat;
+varying vec3 vObjPos;
+varying vec3 vWorldPos;
+varying vec3 vWorldNorm;
+varying float vCrevice;
+
+float fbHash(vec3 p) {
+  p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+float fbNoise(vec3 x) {
+  vec3 i = floor(x);
+  vec3 f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(fbHash(i + vec3(0,0,0)), fbHash(i + vec3(1,0,0)), f.x),
+        mix(fbHash(i + vec3(0,1,0)), fbHash(i + vec3(1,1,0)), f.x), f.y),
+    mix(mix(fbHash(i + vec3(0,0,1)), fbHash(i + vec3(1,0,1)), f.x),
+        mix(fbHash(i + vec3(0,1,1)), fbHash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+float fbFbm(vec3 p) {
+  float v = 0.0, a = 0.5;
+  for (int i = 0; i < 4; ++i) { v += a * fbNoise(p); p *= 2.06; a *= 0.5; }
+  return v;
+}
+
+void main() {
+  // Boiling convective cauliflower mushroom billow displacement!
+  vec3 pRoll = position * 2.1 - vec3(0.0, uTime * 1.4, 0.0);
+  float n1 = fbFbm(pRoll);
+  float n2 = fbFbm(position * 4.4 + vec3(uTime * 0.6, -uTime * 2.2, 0.0));
+  float billow = (n1 * 0.72 + n2 * 0.28);
+  vec3 disp = position + normal * (billow * 0.56 - 0.16);
+  vObjPos = disp;
+  vCrevice = clamp(1.0 - billow * 1.25, 0.0, 1.0);
+  vec4 wp = modelMatrix * vec4(disp, 1.0);
+  vWorldPos = wp.xyz;
+  vWorldNorm = normalize(mat3(modelMatrix) * normalize(normal + (disp - position) * 0.9));
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)GLSL";
+
+  static constexpr const char* kFbFs = R"GLSL(
+uniform float uTime;
+uniform float uHeat;
+varying vec3 vObjPos;
+varying vec3 vWorldPos;
+varying vec3 vWorldNorm;
+varying float vCrevice;
+
+float fbHashF(vec3 p) {
+  p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+float fbNoiseF(vec3 x) {
+  vec3 i = floor(x);
+  vec3 f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(fbHashF(i + vec3(0,0,0)), fbHashF(i + vec3(1,0,0)), f.x),
+        mix(fbHashF(i + vec3(0,1,0)), fbHashF(i + vec3(1,1,0)), f.x), f.y),
+    mix(mix(fbHashF(i + vec3(0,0,1)), fbHashF(i + vec3(1,0,1)), f.x),
+        mix(fbHashF(i + vec3(0,1,1)), fbHashF(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+void main() {
+  if (vWorldPos.y < 0.05) discard;
+  vec3 q = vObjPos * 3.8 - vec3(0.0, uTime * 2.1, 0.0);
+  float turb = fbNoiseF(q) * 0.62 + fbNoiseF(q * 2.25) * 0.38;
+  vec3 N = normalize(vWorldNorm);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  vec3 sunDir = normalize(vec3(0.49, 0.73, 0.48));
+  float ndl = max(0.0, dot(N, sunDir));
+  float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+
+  // Authentic convective detonation temperature ramp: incandescent core crevices -> boiling molten orange -> dark soot smoke crust!
+  float coreTemp = clamp(uHeat * (0.45 + 0.95 * vCrevice + 0.45 * turb) - (1.0 - ndv) * 0.28, 0.0, 1.45);
+  vec3 sootSmoke = mix(vec3(0.07, 0.06, 0.055), vec3(0.28, 0.24, 0.20), ndl * 0.75 + turb * 0.25);
+  vec3 deepRed   = vec3(0.82, 0.16, 0.03);
+  vec3 orange    = vec3(1.18, 0.48, 0.06);
+  vec3 whiteHot  = vec3(1.55, 1.38, 0.92);
+
+  vec3 col = sootSmoke;
+  col = mix(col, deepRed, smoothstep(0.18, 0.46, coreTemp));
+  col = mix(col, orange, smoothstep(0.42, 0.78, coreTemp));
+  col = mix(col, whiteHot, smoothstep(0.76, 1.15, coreTemp));
+
+  float edgeSoft = smoothstep(0.02, 0.32, ndv + turb * 0.22);
+  float alpha = clamp(edgeSoft * clamp(uHeat * 1.45 + 0.32, 0.0, 0.96), 0.0, 0.96);
+  gl_FragColor = vec4(col, alpha);
+}
+)GLSL";
+
+  out_time = fs::uniform(0.0);
+  out_heat = fs::uniform(1.0);
+  std::map<std::string, fs::UniformPtr> uniforms;
+  uniforms["uTime"] = out_time;
+  uniforms["uHeat"] = out_heat;
+  fs::MaterialParams mp{};
+  mp.transparent = true;
+  mp.depthWrite = true;
+  mp.side = fs::Side::Double;
+  mp.toneMapped = true;
+  mp.name = name;
+  return fs::shaderMaterial(kFbVs, kFbFs, std::move(uniforms), mp);
+}
+
 fs::TexturePtr proceduralLabFloorTexture() {
   static fs::TexturePtr cached = []() {
     constexpr int kS = 128;

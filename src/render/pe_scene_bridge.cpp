@@ -13880,35 +13880,19 @@ TreeBlastWavePeScene buildTreeBlastWave3DPEScene(const TreeBlastWave3DSolver& si
   out.scene->add(out.trees_group);
   populateDriveSimBlastTreeUnits(out, sim);
 
-  // 5. Translucent Hemispherical Mach Shockwave Compression Shell + Luminous HDR Fireball Core & Halo!
+  // 5. Translucent Hemispherical Mach Shockwave Compression Shell + Boiling Cauliflower Volumetric Blast Fireball!
   out.shockwave_shell_mesh = fs::make<fs::Mesh>(
-      fs::sphereGeometry(1.0, 40, 22),
+      fs::sphereGeometry(1.0, 44, 24),
       createBlastShockwaveShellMaterial(out.shockwave_intensity, "drivesim_tree_blast_shock_shell"));
   out.shockwave_shell_mesh->position.set(cfg.blast_x, 0.0, cfg.blast_z);
   out.shockwave_shell_mesh->visible = false;
   out.scene->add(out.shockwave_shell_mesh);
 
-  fs::MaterialParams fb_core_p{};
-  fb_core_p.color = fs::Color(0xfff6d4u);
-  fb_core_p.emissive = fs::Color(0xffb444u);
-  fb_core_p.emissiveIntensity = 3.8;
-  fb_core_p.transparent = true;
-  fb_core_p.opacity = 0.92;
-  fb_core_p.depthWrite = false;
-  out.fireball_core_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(1.0, 22, 16), fs::phong(fb_core_p));
+  out.fireball_core_mesh = fs::make<fs::Mesh>(
+      fs::sphereGeometry(1.0, 36, 26),
+      createVolumetricBlastFireballMaterial(out.fireball_time, out.fireball_heat, "drivesim_tree_blast_fireball"));
   out.fireball_core_mesh->visible = false;
   out.scene->add(out.fireball_core_mesh);
-
-  fs::MaterialParams fb_halo_p{};
-  fb_halo_p.color = fs::Color(0xff6b1au);
-  fb_halo_p.emissive = fs::Color(0xea3c08u);
-  fb_halo_p.emissiveIntensity = 2.4;
-  fb_halo_p.transparent = true;
-  fb_halo_p.opacity = 0.55;
-  fb_halo_p.depthWrite = false;
-  out.fireball_halo_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(1.0, 20, 14), fs::phong(fb_halo_p));
-  out.fireball_halo_mesh->visible = false;
-  out.scene->add(out.fireball_halo_mesh);
 
   // 6. Pool of 140 3D Fluttering Torn Foliage Leaf Cards + 48 Tumbling Pale-Wood Splinters!
   auto leaf_quad = fs::planeGeometry(0.95, 0.95);
@@ -13942,12 +13926,12 @@ TreeBlastWavePeScene buildTreeBlastWave3DPEScene(const TreeBlastWave3DSolver& si
 
   // 7. Depth-Soft Volumetric Blast Dust Skirt, Thermal Canopy Smoke & Fireball Ember Plumes!
   auto dust_geo = fs::make<fs::BufferGeometry>();
-  out.dust_smoke_cloud = fs::make<fs::Points>(dust_geo, createVolumetricPlumeMaterial(34.0, false, "tree_blast_dust_smoke"));
+  out.dust_smoke_cloud = fs::make<fs::Points>(dust_geo, createVolumetricPlumeMaterial(56.0, false, "tree_blast_dust_smoke"));
   out.dust_smoke_cloud->visible = false;
   out.scene->add(out.dust_smoke_cloud);
 
   auto emb_geo = fs::make<fs::BufferGeometry>();
-  out.ember_cloud = fs::make<fs::Points>(emb_geo, createVolumetricPlumeMaterial(28.0, true, "tree_blast_fire_embers"));
+  out.ember_cloud = fs::make<fs::Points>(emb_geo, createVolumetricPlumeMaterial(42.0, true, "tree_blast_fire_embers"));
   out.ember_cloud->visible = false;
   out.scene->add(out.ember_cloud);
 
@@ -14064,26 +14048,17 @@ void syncTreeBlastWave3DPEScene(TreeBlastWavePeScene& pe_scene, const TreeBlastW
     }
   }
 
-  // 4. Sync Luminous HDR Fireball Core & Outer Orange Plasma Halo!
-  if (pe_scene.fireball_core_mesh && pe_scene.fireball_halo_mesh) {
-    if (sum.fireball_radius_m > 0.4 && sum.fireball_intensity > 0.04) {
+  // 4. Sync Volumetric Boiling Cauliflower Blast Fireball (incandescent plasma crevices -> soot-crusted smoke!)
+  if (pe_scene.fireball_core_mesh && pe_scene.fireball_time && pe_scene.fireball_heat) {
+    if (sum.fireball_radius_m > 0.4 && sum.blast_age_s < 6.5) {
       const double fr = sum.fireball_radius_m;
       pe_scene.fireball_core_mesh->visible = true;
       pe_scene.fireball_core_mesh->position.set(cfg.blast_x, sum.fireball_y_m, cfg.blast_z);
-      pe_scene.fireball_core_mesh->scale.set(fr * 0.85, fr * 0.78, fr * 0.85);
-      if (pe_scene.fireball_core_mesh->material) {
-        pe_scene.fireball_core_mesh->material->opacity = std::clamp(sum.fireball_intensity * 0.95, 0.0, 0.95);
-        pe_scene.fireball_core_mesh->material->emissiveIntensity = 1.2 + 3.2 * sum.fireball_intensity;
-      }
-      pe_scene.fireball_halo_mesh->visible = true;
-      pe_scene.fireball_halo_mesh->position.set(cfg.blast_x, sum.fireball_y_m, cfg.blast_z);
-      pe_scene.fireball_halo_mesh->scale.set(fr * 1.42, fr * 1.25, fr * 1.42);
-      if (pe_scene.fireball_halo_mesh->material) {
-        pe_scene.fireball_halo_mesh->material->opacity = std::clamp(sum.fireball_intensity * 0.56, 0.0, 0.56);
-      }
+      pe_scene.fireball_core_mesh->scale.set(fr * 1.08, fr * 0.96, fr * 1.08);
+      pe_scene.fireball_time->value = sum.blast_age_s;
+      pe_scene.fireball_heat->value = std::clamp(sum.fireball_intensity * 1.15, 0.0, 1.25);
     } else {
       pe_scene.fireball_core_mesh->visible = false;
-      pe_scene.fireball_halo_mesh->visible = false;
     }
   }
 
@@ -14098,7 +14073,7 @@ void syncTreeBlastWave3DPEScene(TreeBlastWavePeScene& pe_scene, const TreeBlastW
         lm->visible = true;
         lm->position.set(p.x, p.y, p.z);
         lm->rotation.set(p.rx, p.ry, p.rz);
-        lm->scale.set(p.scale * 2.2, p.scale * 2.2, p.scale * 2.2);
+        lm->scale.set(p.scale * 2.9, p.scale * 2.9, p.scale * 2.9);
         if (lm->material) {
           fs::Color lc(0x7ca252u);
           if (p.scorch > 0.05) lc.lerp(fs::Color(0x6e4a2au), std::clamp(p.scorch * 0.85, 0.0, 0.85));

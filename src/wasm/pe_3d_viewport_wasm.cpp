@@ -2829,7 +2829,7 @@ struct Pe3DViewportApp {
             ms::syncTreeBlastWave3DPEScene(tb11_pe, *tb11_sim);
           }
           sc = tb11_pe.scene.get(); cam = tb11_pe.camera.get();
-          tx = 1.5; ty = 5.4; tz = 0.0; dist = 52.0;
+          tx = -1.0; ty = 4.6; tz = 0.0; dist = 42.0;
         }
         break;
     }
@@ -5675,7 +5675,13 @@ PE3D_EXPORT void pe3d_tree_blast11_detonate(double x, double z) {
   if (g_app.tb11_pe.scene) ms::syncTreeBlastWave3DPEScene(g_app.tb11_pe, *g_app.tb11_sim);
 }
 PE3D_EXPORT void pe3d_tree_blast11_reset() {
-  if (g_app.ready) g_app.rebuildTreeBlast11();
+  if (!g_app.ready) return;
+  if (!g_app.tb11_sim) g_app.rebuildTreeBlast11();
+  if (g_app.tb11_sim) {
+    g_app.tb11_user_interacted = true;
+    g_app.tb11_sim->armIntactForest();
+    if (g_app.tb11_pe.scene) ms::syncTreeBlastWave3DPEScene(g_app.tb11_pe, *g_app.tb11_sim);
+  }
 }
 PE3D_EXPORT const char* pe3d_tree_blast11_status_json() {
   if (!g_app.tb11_sim) g_app.rebuildTreeBlast11();

@@ -160,6 +160,8 @@ class TreeBlastWave3DSolver {
   void configure(const TreeBlastWaveConfig& cfg);
   void setLiveParams(double tnt_yield_kg, double hob_m, double soil_firmness);
   void reset();
+  /// Regrow all DriveSim High+ trees 100% intact and wait armed (no detonation yet).
+  void armIntactForest();
   /// Detonate (or re-detonate live on existing forest stand!) at world (x, z).
   void detonateAt(double x, double z);
   TreeBlastWaveSummary step(double dt_s);
