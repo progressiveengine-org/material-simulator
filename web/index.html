@@ -33,7 +33,7 @@
 
   <div class="lab-nav-bar">
     <div id="cat-pills" class="pill-group" role="group" aria-label="Lab category filter">
-      <button type="button" class="pill active" data-cat-filter="all" data-i18n="cat.all">All 48 Labs</button>
+      <button type="button" class="pill active" data-cat-filter="all" data-i18n="cat.all">All 49 Labs</button>
       <button type="button" class="pill" data-cat-filter="structures" data-i18n="cat.structures">Structures &amp; Civil</button>
       <button type="button" class="pill" data-cat-filter="ballistics" data-i18n="cat.ballistics">Ballistics &amp; Fracture</button>
       <button type="button" class="pill" data-cat-filter="automotive" data-i18n="cat.automotive">Auto, CNC &amp; CAD</button>
@@ -59,6 +59,7 @@
     <button type="button" class="quick-pill" data-quick="press_sota9" data-i18n="ui.quick_press9">500t Press: 7-Material Fracture</button>
     <button type="button" class="quick-pill" data-quick="renault_ft10" data-i18n="ui.quick_ft10">Renault FT-17 Armor &amp; Turret Pop</button>
     <button type="button" class="quick-pill" data-quick="rebar_collapse10" data-i18n="ui.quick_rebar10">Knock Out Brick / RC Rebar Collapse</button>
+    <button type="button" class="quick-pill" data-quick="tree_blast11" data-i18n="ui.quick_tree_blast11">Blast Wave vs DriveSim High+ Trees</button>
   </div>
 
   <nav class="tabs" role="tablist">
@@ -110,6 +111,7 @@
     <button class="tab" data-tab="hydraulic_press_9" data-cat="ballistics" data-i18n="showcase.hydraulic_press_9">500t Industrial Hydraulic Press 2.0 (7 Real Materials + Live F-d)</button>
     <button class="tab" data-tab="renault_ft_10" data-cat="ballistics" data-i18n="showcase.renault_ft_10">Renault FT-17 Museum Armor &amp; Ballistics 5.0 (Crater / ERA / Cook-Off)</button>
     <button class="tab" data-tab="rebar_collapse_10" data-cat="structures" data-i18n="showcase.rebar_collapse_10">Brick-by-Brick &amp; RC Exposed Rebar 3D Collapse 2.0 (Click to Knock Out)</button>
+    <button class="tab" data-tab="tree_blast_11" data-cat="ballistics" data-i18n="showcase.tree_blast_11">DriveSim High+ Trees vs Supersonic Blast Wave (GLB + Flex + Snap + Leaf Strip)</button>
   </nav>
 
   <main class="workspace">
@@ -2230,6 +2232,39 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <!-- Tab #49: DriveSim High+ Trees (Poly Haven CC0 GLBs) vs Supersonic Friedlander Blast Wave -->
+      <div id="panel-m49" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m49_preset">Blast Wave Event &amp; Waveform</span>
+          <select id="inp-m49-preset">
+            <option value="airburst_1kt">1 kt Airburst Mach Stem (Thermal Flash Smoke -&gt; Shock -&gt; Suction)</option>
+            <option value="thermobaric_10t">10 t TNT-eq Thermobaric Fuel-Air Blast (Extreme Negative Suction)</option>
+            <option value="tnt_500kg">500 kg TNT Industrial / Artillery Surface Detonation</option>
+            <option value="roadside_ied_50kg">50 kg C4 DriveSim Roadside Avenue Blast</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m49_layout">DriveSim High+ Forest / Boulevard Stand</span>
+          <select id="inp-m49-layout">
+            <option value="drivesim_mixed">DriveSim High+ Mixed Forest (Broadleaf + Conifer + Shrub GLBs)</option>
+            <option value="drivesim_boulevard">DriveSim High+ German Boulevard (Asphalt Road + Avenue Trees)</option>
+            <option value="broadleaf_grove">DriveSim High+ Broadleaf Grove (ph_tree_broadleaf_lod0.glb)</option>
+            <option value="conifer_forest">DriveSim High+ Conifer Spruce Stand (ph_tree_conifer_lod0.glb)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m49_yield">TNT Equivalent Charge Yield (kg)</span>: <strong id="val-m49-yield">2500</strong>
+          <input id="inp-m49-yield" type="range" min="100" max="20000" step="100" value="2500" />
+        </label>
+        <label class="field"><span data-i18n="ui.m49_hob">Height of Burst — HOB (m, 0 = Surface, &gt;0 = Mach Stem)</span>: <strong id="val-m49-hob">14</strong>
+          <input id="inp-m49-hob" type="range" min="0" max="35" step="1" value="14" />
+        </label>
+        <label class="field"><span data-i18n="ui.m49_soil">Soil Root-Plate Firmness (0.15 = Muddy Uproot, 1.0 = Rocky Trunk Snap)</span>: <strong id="val-m49-soil">0.65</strong>
+          <input id="inp-m49-soil" type="range" min="0.15" max="1.00" step="0.05" value="0.65" />
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m49-detonate" type="button" class="primary" data-i18n="ui.m49_detonate">Detonate Blast Wave (or Click Ground in 3D!)</button>
+          <button id="btn-m49-reset" type="button" data-i18n="ui.m49_reset">Regrow DriveSim Forest</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -2336,6 +2371,6 @@ G01 X-110 Y20 Z-24</textarea>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=49"></script>
+  <script src="app.js?v=50"></script>
 </body>
 </html>

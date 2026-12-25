@@ -4,12 +4,14 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <fstream>
 #include <initializer_list>
 #include <string>
 #include <vector>
 
 #if MS_HAS_PROGRESSIVE_ENGINE
 #include "engine/geometries.h"
+#include "engine/gltf.h"
 #include "render/marching_cubes_3d.h"
 #include "render/pe_visual_materials.h"
 #endif
@@ -13286,6 +13288,871 @@ void syncStructuralCollapseRebarPEScene(StructuralCollapseRebarPeScene& pe_scene
       pe_scene.dust_cloud->visible = true;
     } else {
       pe_scene.dust_cloud->visible = false;
+    }
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 93: DriveSim High+ Trees (Poly Haven CC0 GLBs) vs Supersonic Blast Wave
+// ============================================================================
+namespace {
+
+struct DriveSimTreePartProto {
+  fs::GeometryPtr full_geo;
+  fs::GeometryPtr mid_geo;
+  fs::MaterialPtr base_mat;
+  bool is_foliage = false;
+};
+
+struct DriveSimTreeSpeciesProto {
+  bool loaded = false;
+  double min_y = 0.0;
+  double max_y = 5.0;
+  double cx = 0.0;
+  double cz = 0.0;
+  std::vector<DriveSimTreePartProto> parts;
+};
+
+std::array<DriveSimTreeSpeciesProto, 3>& driveSimTreeCache() {
+  static std::array<DriveSimTreeSpeciesProto, 3> cache{};
+  return cache;
+}
+
+// DriveSim treemodels.cpp spherical canopy normal smoothing (65% outward radial + 0.35 upward)
+fs::GeometryPtr blendDriveSimCrownNormals(const fs::BufferGeometry& src, const fs::Vector3& crown_center) {
+  auto g = src.clone();
+  const auto pos = g->getAttribute("position");
+  if (!pos || pos->count() == 0) return g;
+  if (!g->getAttribute("normal")) g->computeVertexNormals();
+  const auto nor = g->getAttribute("normal");
+  if (!nor || nor->count() != pos->count()) return g;
+
+  std::vector<float> blended(pos->count() * 3u);
+  for (std::size_t i = 0; i < pos->count(); ++i) {
+    double rx = pos->getX(i) - crown_center.x;
+    double ry = pos->getY(i) - crown_center.y;
+    double rz = pos->getZ(i) - crown_center.z;
+    const double rl = std::max(1.0e-5, std::sqrt(rx * rx + ry * ry + rz * rz));
+    rx /= rl; ry = ry / rl + 0.35; rz /= rl;
+    const double rl2 = std::max(1.0e-5, std::sqrt(rx * rx + ry * ry + rz * rz));
+    rx /= rl2; ry /= rl2; rz /= rl2;
+
+    double nx = nor->getX(i), ny = nor->getY(i), nz = nor->getZ(i);
+    const double nl = std::sqrt(nx * nx + ny * ny + nz * nz);
+    if (nl > 1.0e-5) { nx /= nl; ny /= nl; nz /= nl; }
+    else { nx = rx; ny = ry; nz = rz; }
+
+    nx = nx * 0.35 + rx * 0.65;
+    ny = ny * 0.35 + ry * 0.65;
+    nz = nz * 0.35 + rz * 0.65;
+    const double ol = std::max(1.0e-5, std::sqrt(nx * nx + ny * ny + nz * nz));
+    blended[i * 3u + 0u] = static_cast<float>(nx / ol);
+    blended[i * 3u + 1u] = static_cast<float>(ny / ol);
+    blended[i * 3u + 2u] = static_cast<float>(nz / ol);
+  }
+  g->setAttribute("normal", fs::attr(std::move(blended), 3));
+  g->computeBoundingSphere();
+  return g;
+}
+
+// DriveSim treemodels.cpp quad-growing foliage decimation for outer background trees & shrubs (keeps crown lush on iGPU!)
+fs::GeometryPtr thinDriveSimFoliage(const fs::BufferGeometry& g, double keep) {
+  const auto pos = g.getAttribute("position");
+  const auto nor = g.getAttribute("normal");
+  const auto uv = g.getAttribute("uv");
+  auto out = fs::make<fs::BufferGeometry>();
+  if (!pos || pos->count() == 0) return out;
+  const std::size_t tris = g.index ? (g.index->count() / 3u) : (pos->count() / 3u);
+  if (keep >= 0.99 || tris < 64u) return g.clone();
+  const auto corner = [&](std::size_t k) -> std::size_t {
+    return g.index ? static_cast<std::size_t>(g.index->getX(k)) : k;
+  };
+  const double grow = std::min(2.2, 1.0 / std::sqrt(std::max(0.12, keep)));
+  std::vector<float> p, n, t;
+  p.reserve(static_cast<std::size_t>(static_cast<double>(tris) * keep * 9.5));
+
+  for (std::size_t tri = 0; tri + 1 < tris; tri += 2) {
+    const double h = std::sin(static_cast<double>(tri / 2u) * 12.9898 + 78.233) * 43758.5453;
+    if ((h - std::floor(h)) >= keep) continue;
+    double cx = 0.0, cy = 0.0, cz = 0.0;
+    int nc = 0;
+    for (std::size_t dt = 0; dt < 2; ++dt) {
+      for (std::size_t c = 0; c < 3; ++c) {
+        const std::size_t v = corner((tri + dt) * 3u + c);
+        if (v < pos->count()) {
+          cx += pos->getX(v); cy += pos->getY(v); cz += pos->getZ(v); ++nc;
+        }
+      }
+    }
+    if (nc == 0) continue;
+    cx /= nc; cy /= nc; cz /= nc;
+    for (std::size_t dt = 0; dt < 2; ++dt) {
+      for (std::size_t c = 0; c < 3; ++c) {
+        const std::size_t v = corner((tri + dt) * 3u + c);
+        if (v >= pos->count()) continue;
+        p.push_back(static_cast<float>(cx + (pos->getX(v) - cx) * grow));
+        p.push_back(static_cast<float>(cy + (pos->getY(v) - cy) * grow));
+        p.push_back(static_cast<float>(cz + (pos->getZ(v) - cz) * grow));
+        if (nor && v < nor->count()) {
+          n.push_back(static_cast<float>(nor->getX(v)));
+          n.push_back(static_cast<float>(nor->getY(v)));
+          n.push_back(static_cast<float>(nor->getZ(v)));
+        }
+        if (uv && v < uv->count()) {
+          t.push_back(static_cast<float>(uv->getX(v)));
+          t.push_back(static_cast<float>(uv->getY(v)));
+        }
+      }
+    }
+  }
+  const std::size_t nv = p.size() / 3u;
+  out->setAttribute("position", fs::attr(std::move(p), 3));
+  if (n.size() == nv * 3u) out->setAttribute("normal", fs::attr(std::move(n), 3));
+  else out->computeVertexNormals();
+  if (t.size() == nv * 2u && nv > 0) out->setAttribute("uv", fs::attr(std::move(t), 2));
+  out->computeBoundingSphere();
+  return out;
+}
+
+#ifndef __EMSCRIPTEN__
+void ensureNativeDriveSimTreeGlbsLoaded() {
+  static bool attempted = false;
+  if (attempted) return;
+  attempted = true;
+  const char* files[3] = {
+      "web/game_assets/ph_tree_broadleaf_lod0.glb",
+      "web/game_assets/ph_tree_conifer_lod0.glb",
+      "web/game_assets/ph_shrub_lod0.glb",
+  };
+  std::vector<std::string> prefixes = {""};
+#ifdef MS_SOURCE_DIR
+  prefixes.push_back(std::string(MS_SOURCE_DIR) + "/");
+#endif
+  prefixes.push_back("../");
+  prefixes.push_back("../../");
+  for (int k = 0; k < 3; ++k) {
+    if (driveSimTreeCache()[static_cast<std::size_t>(k)].loaded) continue;
+    for (const auto& pre : prefixes) {
+      std::ifstream in(pre + files[k], std::ios::binary | std::ios::ate);
+      if (!in.is_open()) continue;
+      const std::streamsize sz = in.tellg();
+      if (sz <= 20 || sz > 24 * 1024 * 1024) continue;
+      in.seekg(0, std::ios::beg);
+      std::vector<std::uint8_t> buf(static_cast<std::size_t>(sz));
+      if (in.read(reinterpret_cast<char*>(buf.data()), sz)) {
+        if (registerDriveSimTreeGlb(k, buf.data(), buf.size())) break;
+      }
+    }
+  }
+}
+#endif
+
+// Sunlit rolling European grassland terrain (flat test corridor in center, soft hills near horizon!)
+std::shared_ptr<fs::BufferGeometry> buildEuropeanBlastTerrainGeometry() {
+  constexpr int kNx = 84;
+  constexpr int kNz = 84;
+  constexpr double kHalf = 220.0;
+  std::vector<float> pos, col, uvs;
+  std::vector<std::uint32_t> idx;
+  pos.reserve(static_cast<std::size_t>((kNx + 1) * (kNz + 1) * 3));
+  col.reserve(static_cast<std::size_t>((kNx + 1) * (kNz + 1) * 3));
+  uvs.reserve(static_cast<std::size_t>((kNx + 1) * (kNz + 1) * 2));
+
+  for (int iz = 0; iz <= kNz; ++iz) {
+    const double vz = static_cast<double>(iz) / static_cast<double>(kNz);
+    const double z = (vz * 2.0 - 1.0) * kHalf;
+    for (int ix = 0; ix <= kNx; ++ix) {
+      const double vx = static_cast<double>(ix) / static_cast<double>(kNx);
+      const double x = (vx * 2.0 - 1.0) * kHalf;
+      const double r = std::hypot(x, z);
+      // Keep central 52 m test stand strictly flat at y = 0 so every tree trunk & road sits flush!
+      const double hill_blend = std::clamp((r - 56.0) / 80.0, 0.0, 1.0);
+      const double hb2 = hill_blend * hill_blend * (3.0 - 2.0 * hill_blend);
+      const double hills = (11.5 * std::sin(x * 0.022 + 0.6) * std::cos(z * 0.020 - 0.3) +
+                            6.5 * std::sin(x * 0.048 - z * 0.036) + 9.0) * hb2;
+      pos.push_back(static_cast<float>(x));
+      pos.push_back(static_cast<float>(hills));
+      pos.push_back(static_cast<float>(z));
+      uvs.push_back(static_cast<float>(vx * 28.0));
+      uvs.push_back(static_cast<float>(vz * 28.0));
+
+      // Natural European meadow palette: olive-green grass, subtle dry earth patches, atmospheric blue-green distant hills
+      const double patch = 0.5 + 0.5 * std::sin(x * 0.09 + std::cos(z * 0.08) * 1.4) * std::cos(z * 0.11 - x * 0.05);
+      const double dist_t = std::clamp((r - 90.0) / 130.0, 0.0, 1.0);
+      double cr = (0.31 + 0.09 * patch) * (1.0 - 0.28 * dist_t) + 0.18 * dist_t;
+      double cg = (0.41 + 0.07 * patch) * (1.0 - 0.20 * dist_t) + 0.24 * dist_t;
+      double cb = (0.21 + 0.05 * patch) * (1.0 - 0.12 * dist_t) + 0.22 * dist_t;
+      col.push_back(static_cast<float>(std::clamp(cr, 0.0, 1.0)));
+      col.push_back(static_cast<float>(std::clamp(cg, 0.0, 1.0)));
+      col.push_back(static_cast<float>(std::clamp(cb, 0.0, 1.0)));
+    }
+  }
+  for (int iz = 0; iz < kNz; ++iz) {
+    for (int ix = 0; ix < kNx; ++ix) {
+      const std::uint32_t a = static_cast<std::uint32_t>(iz * (kNx + 1) + ix);
+      const std::uint32_t b = a + 1u;
+      const std::uint32_t c = a + static_cast<std::uint32_t>(kNx + 1);
+      const std::uint32_t d = c + 1u;
+      idx.push_back(a); idx.push_back(c); idx.push_back(b);
+      idx.push_back(b); idx.push_back(c); idx.push_back(d);
+    }
+  }
+  auto geo = fs::make<fs::BufferGeometry>();
+  geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  geo->setAttribute("color", fs::attr(std::move(col), 3));
+  geo->setAttribute("uv", fs::attr(std::move(uvs), 2));
+  geo->setIndex(std::move(idx));
+  geo->computeVertexNormals();
+  geo->computeBoundingSphere();
+  return geo;
+}
+
+// Helper: populate or hot-swap all DriveSim High+ tree render units inside pe_scene.trees_group!
+void populateDriveSimBlastTreeUnits(TreeBlastWavePeScene& out, const TreeBlastWave3DSolver& sim) {
+  if (!out.trees_group) return;
+  for (auto& u : out.tree_units) {
+    if (u.root_group) out.trees_group->remove(u.root_group);
+    if (u.upper_group) out.trees_group->remove(u.upper_group);
+    if (u.splinter_stump) out.trees_group->remove(u.splinter_stump);
+    if (u.root_ball_mesh) out.trees_group->remove(u.root_ball_mesh);
+  }
+  out.tree_units.clear();
+
+  // Shared fallback textures (only used briefly in WASM before fetch('game_assets/*.glb') finishes!)
+  auto bark_tex = proceduralTimberGrainTexture();
+  auto leaf_tex = proceduralTreeFoliageCardTexture();
+
+  fs::MaterialParams sp_p{};
+  sp_p.color = fs::Color(0xdcc296u);  // Fresh pale torn sapwood at splintered trunk snap!
+  sp_p.map = bark_tex;
+  sp_p.shininess = 14.0;
+  auto splinter_mat = fs::phong(sp_p);
+
+  fs::MaterialParams rb_p{};
+  rb_p.color = fs::Color(0x4b3b2cu);  // Dark overturned forest soil + tangled roots disk
+  rb_p.map = proceduralConcreteMasonryTexture();
+  rb_p.shininess = 6.0;
+  auto rootball_mat = fs::phong(rb_p);
+
+  auto stump_geo = fs::cylinderGeometry(0.18, 0.42, 0.95, 7);
+  auto root_geo = fs::cylinderGeometry(1.45, 1.15, 0.55, 10);
+
+  const auto& cache = driveSimTreeCache();
+  const auto& trs = sim.trees();
+  out.built_glb_mask = driveSimTreeGlbLoadedMask();
+
+  for (std::size_t ti = 0; ti < trs.size(); ++ti) {
+    const auto& tr = trs[ti];
+    const int sp_idx = std::clamp(static_cast<int>(tr.species), 0, 2);
+    const auto& proto = cache[static_cast<std::size_t>(sp_idx)];
+    const bool use_mid_lod = (ti >= 10u || tr.species == TreeSpeciesKind::Shrub);
+
+    TreeBlastRenderUnit unit{};
+    unit.root_group = fs::make<fs::Group>();
+    unit.upper_group = fs::make<fs::Group>();
+    unit.upper_group->visible = false;
+
+    if (proto.loaded && !proto.parts.empty()) {
+      unit.model_min_y = proto.min_y;
+      unit.model_height = std::max(0.5, proto.max_y - proto.min_y);
+      unit.scale_factor = tr.height_m / unit.model_height;
+
+      for (const auto& part : proto.parts) {
+        const auto& geo = (use_mid_lod && part.mid_geo) ? part.mid_geo : part.full_geo;
+        // Standing / Stump instance mesh with independent per-tree GPU blast uniforms!
+        auto lmat = part.base_mat->clone();
+        auto lhand = createDriveSimBlastTreePatch(part.is_foliage);
+        lmat->patch = lhand.patch;
+        auto lm = fs::make<fs::Mesh>(geo, lmat);
+        lm->position.set(-proto.cx, -proto.min_y, -proto.cz);
+        lm->castShadow = !part.is_foliage;  // Matches DriveSim High/iGPU: opaque trunks cast crisp PCF shadows!
+        lm->receiveShadow = !part.is_foliage;
+        unit.root_group->add(lm);
+        unit.lower_handles.push_back(std::move(lhand));
+
+        // Paired 6-DOF flying upper trunk+crown mesh (ONLY drawn when this tree snaps!)
+        if (tr.species != TreeSpeciesKind::Shrub) {
+          auto umat = part.base_mat->clone();
+          auto uhand = createDriveSimBlastTreePatch(part.is_foliage);
+          umat->patch = uhand.patch;
+          auto um = fs::make<fs::Mesh>(geo, umat);
+          um->position.set(-proto.cx, -proto.min_y, -proto.cz);
+          um->castShadow = !part.is_foliage;
+          um->receiveShadow = !part.is_foliage;
+          unit.upper_group->add(um);
+          unit.upper_handles.push_back(std::move(uhand));
+        }
+      }
+    } else {
+      // High-detail procedural fallback (instantly hot-swapped to real DriveSim High+ GLBs once fetched!)
+      unit.model_min_y = 0.0;
+      unit.model_height = 5.0;
+      unit.scale_factor = tr.height_m / 5.0;
+      fs::MaterialParams bp{};
+      bp.color = fs::Color(0x6c5744u);
+      bp.map = bark_tex;
+      bp.shininess = 12.0;
+      auto bmat = fs::phong(bp);
+      auto bhand = createDriveSimBlastTreePatch(false);
+      bmat->patch = bhand.patch;
+      auto trunk_m = fs::make<fs::Mesh>(fs::cylinderGeometry(0.10, 0.22, 3.2, 8), bmat);
+      trunk_m->position.set(0.0, 1.6, 0.0);
+      trunk_m->castShadow = true;
+      unit.root_group->add(trunk_m);
+      unit.lower_handles.push_back(std::move(bhand));
+
+      fs::MaterialParams fp{};
+      fp.color = fs::Color(tr.species == TreeSpeciesKind::Conifer ? 0x628058u : 0x7b985cu);
+      fp.map = leaf_tex;
+      fp.alphaTest = 0.45;
+      fp.side = fs::Side::Double;
+      fp.shininess = 8.0;
+      auto fmat = fs::phong(fp);
+      auto fhand = createDriveSimBlastTreePatch(true);
+      fmat->patch = fhand.patch;
+      auto cr_m = fs::make<fs::Mesh>(
+          tr.species == TreeSpeciesKind::Conifer ? fs::cylinderGeometry(0.15, 1.45, 3.9, 8) : fs::sphereGeometry(1.55, 10, 8),
+          fmat);
+      cr_m->position.set(0.0, tr.species == TreeSpeciesKind::Shrub ? 1.5 : 3.3, 0.0);
+      unit.root_group->add(cr_m);
+      unit.lower_handles.push_back(std::move(fhand));
+    }
+
+    unit.root_group->scale.set(unit.scale_factor, unit.scale_factor, unit.scale_factor);
+    unit.root_group->position.set(tr.x, 0.0, tr.z);
+    unit.upper_group->scale.set(unit.scale_factor, unit.scale_factor, unit.scale_factor);
+    out.trees_group->add(unit.root_group);
+    out.trees_group->add(unit.upper_group);
+
+    unit.splinter_stump = fs::make<fs::Mesh>(stump_geo, splinter_mat);
+    unit.splinter_stump->visible = false;
+    unit.splinter_stump->castShadow = true;
+    out.trees_group->add(unit.splinter_stump);
+
+    unit.root_ball_mesh = fs::make<fs::Mesh>(root_geo, rootball_mat);
+    unit.root_ball_mesh->visible = false;
+    unit.root_ball_mesh->castShadow = true;
+    out.trees_group->add(unit.root_ball_mesh);
+
+    out.tree_units.push_back(std::move(unit));
+  }
+}
+
+}  // namespace
+
+bool registerDriveSimTreeGlb(int species_kind, const std::uint8_t* bytes, std::size_t size) {
+  if (species_kind < 0 || species_kind > 2 || !bytes || size < 24u) return false;
+  fs::Bytes raw(bytes, bytes + size);
+  if (!fs::gltf::isGlb(raw)) return false;
+
+  fs::gltf::Model model{};
+  std::string why;
+  if (!fs::gltf::parseGlb(raw, model, &why)) return false;
+
+  // Build DriveSim High+ prototype meshes with Phong materials so RE_Direct_MsDsFoliage SSS wrap applies cleanly!
+  auto maker = [](const fs::MaterialParams& plain, const fs::gltf::Material& of) -> fs::MaterialPtr {
+    fs::MaterialParams mp = plain;
+    const bool is_fol = (of.alphaMode == "MASK" || mp.alphaTest > 0.0);
+    if (is_fol) {
+      mp.alphaTest = 0.45;
+      mp.transparent = false;
+      mp.depthWrite = true;
+      mp.side = fs::Side::Double;
+      mp.shininess = 12.0;
+      mp.specular = fs::Color(0x28301cu);
+    } else {
+      mp.shininess = 16.0;
+      mp.specular = fs::Color(0x1c1a16u);
+    }
+    return fs::phong(mp);
+  };
+
+  auto root = fs::gltf::buildObject(model, maker);
+  if (!root) return false;
+  root->updateMatrixWorld(true);
+
+  std::vector<std::shared_ptr<fs::Mesh>> meshes;
+  root->traverse([&](fs::Object3D& obj) {
+    if (obj.type == fs::ObjectType::Mesh) {
+      auto& mm = static_cast<fs::Mesh&>(obj);
+      if (mm.geometry && mm.material) {
+        meshes.push_back(std::static_pointer_cast<fs::Mesh>(obj.shared_from_this()));
+      }
+    }
+  });
+  if (meshes.empty()) return false;
+
+  double x0 = 1e18, y0 = 1e18, z0 = 1e18, x1 = -1e18, y1 = -1e18, z1 = -1e18;
+  double fx0 = 1e18, fy0 = 1e18, fz0 = 1e18, fx1 = -1e18, fy1 = -1e18, fz1 = -1e18;
+  bool has_fol_box = false;
+  for (const auto& mm : meshes) {
+    const auto pos = mm->geometry->getAttribute("position");
+    if (!pos) continue;
+    const bool is_fol = (mm->material->alphaTest > 0.0 || mm->material->transparent);
+    for (std::size_t i = 0; i < pos->count(); ++i) {
+      const double px = pos->getX(i), py = pos->getY(i), pz = pos->getZ(i);
+      x0 = std::min(x0, px); x1 = std::max(x1, px);
+      y0 = std::min(y0, py); y1 = std::max(y1, py);
+      z0 = std::min(z0, pz); z1 = std::max(z1, pz);
+      if (is_fol) {
+        fx0 = std::min(fx0, px); fx1 = std::max(fx1, px);
+        fy0 = std::min(fy0, py); fy1 = std::max(fy1, py);
+        fz0 = std::min(fz0, pz); fz1 = std::max(fz1, pz);
+        has_fol_box = true;
+      }
+    }
+  }
+  if (!(y1 > y0)) return false;
+
+  const fs::Vector3 crown_center = has_fol_box
+      ? fs::Vector3(0.5 * (fx0 + fx1), fy0 + 0.45 * (fy1 - fy0), 0.5 * (fz0 + fz1))
+      : fs::Vector3(0.5 * (x0 + x1), y0 + 0.55 * (y1 - y0), 0.5 * (z0 + z1));
+
+  DriveSimTreeSpeciesProto proto{};
+  proto.loaded = true;
+  proto.min_y = y0;
+  proto.max_y = y1;
+  // Center trunk collar XZ from lowest 15% of opaque bark vertices (so bend/uproot pivots right at the root!)
+  double bx_sum = 0.0, bz_sum = 0.0;
+  int b_cnt = 0;
+  const double base_cut_y = y0 + 0.15 * (y1 - y0);
+  for (const auto& mm : meshes) {
+    const bool is_fol = (mm->material->alphaTest > 0.0 || mm->material->transparent);
+    if (is_fol) continue;
+    const auto pos = mm->geometry->getAttribute("position");
+    if (!pos) continue;
+    for (std::size_t i = 0; i < pos->count(); ++i) {
+      if (pos->getY(i) <= base_cut_y) {
+        bx_sum += pos->getX(i);
+        bz_sum += pos->getZ(i);
+        ++b_cnt;
+      }
+    }
+  }
+  proto.cx = (b_cnt > 0) ? (bx_sum / static_cast<double>(b_cnt)) : (0.5 * (x0 + x1));
+  proto.cz = (b_cnt > 0) ? (bz_sum / static_cast<double>(b_cnt)) : (0.5 * (z0 + z1));
+  for (const auto& mm : meshes) {
+    const bool is_fol = (mm->material->alphaTest > 0.0 || mm->material->transparent);
+    DriveSimTreePartProto pp{};
+    pp.is_foliage = is_fol;
+    pp.full_geo = is_fol ? blendDriveSimCrownNormals(*mm->geometry, crown_center) : mm->geometry;
+    pp.mid_geo = is_fol ? thinDriveSimFoliage(*pp.full_geo, species_kind == 2 ? 0.30 : 0.42) : pp.full_geo;
+    pp.base_mat = mm->material;
+    proto.parts.push_back(std::move(pp));
+  }
+
+  driveSimTreeCache()[static_cast<std::size_t>(species_kind)] = std::move(proto);
+  return true;
+}
+
+int driveSimTreeGlbLoadedMask() {
+  const auto& cache = driveSimTreeCache();
+  int mask = 0;
+  for (int k = 0; k < 3; ++k) {
+    if (cache[static_cast<std::size_t>(k)].loaded) mask |= (1 << k);
+  }
+  return mask;
+}
+
+TreeBlastWavePeScene buildTreeBlastWave3DPEScene(const TreeBlastWave3DSolver& sim) {
+#ifndef __EMSCRIPTEN__
+  ensureNativeDriveSimTreeGlbsLoaded();
+#endif
+  TreeBlastWavePeScene out{};
+  const auto& cfg = sim.config();
+
+  // 1. Dedicated 1:1 Sunlit European Forest / DriveSim Boulevard Outdoor Rig (PE 0.2 GI + 2048px PCF!)
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_drivesim_tree_blast_wave_93";
+  out.scene->background = fs::Color(0xc4d8ecu);
+  out.camera = fs::perspectiveCamera(38.0, 16.0 / 9.0, 0.4, 920.0);
+  out.camera->position.set(14.0, 12.5, 46.0);
+  out.camera->lookAt(0.0, 5.2, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  out.scene->add(fs::hemisphereLight(fs::Color(0xb2d8fcu), fs::Color(0x4d593eu), 0.76));
+
+  auto sun = fs::directionalLight(fs::Color(0xffecd0u), 1.68);
+  sun->position.set(54.0, 78.0, 50.0);
+  sun->target = fs::make<fs::Object3D>();
+  sun->target->position.set(0.0, 3.0, 0.0);
+  out.scene->add(sun->target);
+  sun->castShadow = true;
+  sun->shadow.mapSize.set(2048, 2048);
+  sun->shadow.bias = -0.0005;
+  sun->shadow.normalBias = 0.08;
+  sun->shadow.camera = fs::orthographicCamera(-62.0, 62.0, 52.0, -52.0, 4.0, 220.0);
+  out.scene->add(sun);
+
+  auto rim = fs::directionalLight(fs::Color(0x88b8f0u), 0.40);
+  rim->position.set(-48.0, 32.0, -42.0);
+  rim->target = sun->target;
+  out.scene->add(rim);
+
+  // Daylight atmospheric sky dome (fog-exempt)
+  fs::MaterialParams sky_p{};
+  sky_p.color = fs::Color(0xffffffu);
+  sky_p.map = proceduralDaylightCloudSkyTexture();
+  sky_p.side = fs::Side::Double;
+  sky_p.depthWrite = false;
+  sky_p.fog = false;
+  auto sky_dome = fs::make<fs::Mesh>(fs::sphereGeometry(460.0, 32, 18), fs::basic(sky_p));
+  sky_dome->position.set(0.0, 14.0, 0.0);
+  out.scene->add(sky_dome);
+
+  // 2. Expansive Sunlit European Meadow Terrain (+ Optional DriveSim 2-Lane Asphalt Boulevard & Streetlamps!)
+  fs::MaterialParams gnd_p{};
+  gnd_p.color = fs::Color(0xffffffu);
+  gnd_p.vertexColors = true;
+  gnd_p.map = proceduralConcreteMasonryTexture();
+  gnd_p.shininess = 8.0;
+  auto gnd_mat = fs::phong(gnd_p);
+  gnd_mat->patch = createArchitecturalPbrPatch(0.28, 0.92, 0.14, 0.02, 0.0);
+  out.ground_mesh = fs::make<fs::Mesh>(buildEuropeanBlastTerrainGeometry(), gnd_mat);
+  out.ground_mesh->receiveShadow = true;
+  out.ground_mesh->name = "blast_forest_ground";
+  out.scene->add(out.ground_mesh);
+
+  if (cfg.layout == TreeBlastStandLayout::DriveSimRoadsideBoulevard) {
+    fs::MaterialParams rd_p{};
+    rd_p.color = fs::Color(0xffffffu);
+    rd_p.map = proceduralBridgeRoadwayDeckTexture();
+    rd_p.shininess = 14.0;
+    auto rd_mat = fs::phong(rd_p);
+    rd_mat->patch = createArchitecturalPbrPatch(0.32, 0.86, 0.16, 0.14, 0.0);
+    auto road = fs::make<fs::Mesh>(buildApproachHighwayGeometry(148.0, 0.24, 8.6), rd_mat);
+    road->position.set(6.0, -0.02, 0.0);
+    road->receiveShadow = true;
+    out.scene->add(road);
+
+    fs::MaterialParams sw_p{};
+    sw_p.color = fs::Color(0xa8a69eu);
+    sw_p.map = proceduralConcreteMasonryTexture();
+    auto sw_mat = fs::phong(sw_p);
+    for (double sz : {-5.2, 5.2}) {
+      auto walk = fs::make<fs::Mesh>(fs::boxGeometry(148.0, 0.22, 1.8), sw_mat);
+      walk->position.set(6.0, 0.04, sz);
+      walk->receiveShadow = true;
+      out.scene->add(walk);
+    }
+    fs::MaterialParams lp_p{};
+    lp_p.color = fs::Color(0x475569u);
+    lp_p.shininess = 75.0;
+    auto lp_mat = fs::phong(lp_p);
+    fs::MaterialParams lb_p{};
+    lb_p.color = fs::Color(0xfff5d6u);
+    lb_p.emissive = fs::Color(0xfbbf24u);
+    lb_p.emissiveIntensity = 2.0;
+    auto lb_mat = fs::phong(lb_p);
+    for (double lx : {-12.0, 2.0, 16.0, 30.0}) {
+      for (double lz : {-5.8, 5.8}) {
+        auto pole = fs::make<fs::Mesh>(fs::cylinderGeometry(0.08, 0.12, 7.2, 8), lp_mat);
+        pole->position.set(lx, 3.6, lz);
+        pole->castShadow = true;
+        out.scene->add(pole);
+        auto head = fs::make<fs::Mesh>(fs::boxGeometry(0.45, 0.16, 0.85), lb_mat);
+        head->position.set(lx, 7.2, lz * 0.86);
+        out.scene->add(head);
+      }
+    }
+  }
+
+  // 3. Ground Blast Scorch Crater Decal
+  fs::MaterialParams cr_p{};
+  cr_p.color = fs::Color(0x28211bu);
+  cr_p.map = proceduralDemolitionFalloutDecalTexture();
+  cr_p.transparent = true;
+  cr_p.opacity = 0.0;
+  cr_p.depthWrite = false;
+  cr_p.polygonOffset = true;
+  cr_p.polygonOffsetFactor = -2.0;
+  cr_p.polygonOffsetUnits = -2.0;
+  out.scorch_crater_mesh = fs::make<fs::Mesh>(fs::planeGeometry(2.0, 2.0), fs::basic(cr_p));
+  out.scorch_crater_mesh->rotation.x = -1.5707963267948966;
+  out.scorch_crater_mesh->position.set(cfg.blast_x, 0.08, cfg.blast_z);
+  out.scorch_crater_mesh->visible = false;
+  out.scene->add(out.scorch_crater_mesh);
+
+  // 4. Genuine DriveSim High+ Trees & Shrubs Group (auto-loads GLB & hot-swaps seamlessly in WASM!)
+  out.trees_group = fs::make<fs::Group>();
+  out.scene->add(out.trees_group);
+  populateDriveSimBlastTreeUnits(out, sim);
+
+  // 5. Translucent Hemispherical Mach Shockwave Compression Shell + Luminous HDR Fireball Core & Halo!
+  out.shockwave_shell_mesh = fs::make<fs::Mesh>(
+      fs::sphereGeometry(1.0, 40, 22),
+      createBlastShockwaveShellMaterial(out.shockwave_intensity, "drivesim_tree_blast_shock_shell"));
+  out.shockwave_shell_mesh->position.set(cfg.blast_x, 0.0, cfg.blast_z);
+  out.shockwave_shell_mesh->visible = false;
+  out.scene->add(out.shockwave_shell_mesh);
+
+  fs::MaterialParams fb_core_p{};
+  fb_core_p.color = fs::Color(0xfff6d4u);
+  fb_core_p.emissive = fs::Color(0xffb444u);
+  fb_core_p.emissiveIntensity = 3.8;
+  fb_core_p.transparent = true;
+  fb_core_p.opacity = 0.92;
+  fb_core_p.depthWrite = false;
+  out.fireball_core_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(1.0, 22, 16), fs::phong(fb_core_p));
+  out.fireball_core_mesh->visible = false;
+  out.scene->add(out.fireball_core_mesh);
+
+  fs::MaterialParams fb_halo_p{};
+  fb_halo_p.color = fs::Color(0xff6b1au);
+  fb_halo_p.emissive = fs::Color(0xea3c08u);
+  fb_halo_p.emissiveIntensity = 2.4;
+  fb_halo_p.transparent = true;
+  fb_halo_p.opacity = 0.55;
+  fb_halo_p.depthWrite = false;
+  out.fireball_halo_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(1.0, 20, 14), fs::phong(fb_halo_p));
+  out.fireball_halo_mesh->visible = false;
+  out.scene->add(out.fireball_halo_mesh);
+
+  // 6. Pool of 140 3D Fluttering Torn Foliage Leaf Cards + 48 Tumbling Pale-Wood Splinters!
+  auto leaf_quad = fs::planeGeometry(0.95, 0.95);
+  auto leaf_tex = proceduralTreeFoliageCardTexture();
+  for (int i = 0; i < 140; ++i) {
+    fs::MaterialParams lmp{};
+    lmp.color = fs::Color(0x7c9c56u);
+    lmp.map = leaf_tex;
+    lmp.alphaTest = 0.42;
+    lmp.side = fs::Side::Double;
+    lmp.shininess = 10.0;
+    auto lm = fs::make<fs::Mesh>(leaf_quad, fs::phong(lmp));
+    lm->visible = false;
+    out.scene->add(lm);
+    out.leaf_meshes.push_back(std::move(lm));
+  }
+
+  auto spl_geo = fs::boxGeometry(0.18, 1.35, 0.14);
+  fs::MaterialParams spl_mp{};
+  spl_mp.color = fs::Color(0xd2b484u);
+  spl_mp.map = proceduralTimberGrainTexture();
+  spl_mp.shininess = 12.0;
+  auto spl_mat = fs::phong(spl_mp);
+  for (int i = 0; i < 48; ++i) {
+    auto sm = fs::make<fs::Mesh>(spl_geo, spl_mat);
+    sm->castShadow = true;
+    sm->visible = false;
+    out.scene->add(sm);
+    out.splinter_meshes.push_back(std::move(sm));
+  }
+
+  // 7. Depth-Soft Volumetric Blast Dust Skirt, Thermal Canopy Smoke & Fireball Ember Plumes!
+  auto dust_geo = fs::make<fs::BufferGeometry>();
+  out.dust_smoke_cloud = fs::make<fs::Points>(dust_geo, createVolumetricPlumeMaterial(34.0, false, "tree_blast_dust_smoke"));
+  out.dust_smoke_cloud->visible = false;
+  out.scene->add(out.dust_smoke_cloud);
+
+  auto emb_geo = fs::make<fs::BufferGeometry>();
+  out.ember_cloud = fs::make<fs::Points>(emb_geo, createVolumetricPlumeMaterial(28.0, true, "tree_blast_fire_embers"));
+  out.ember_cloud->visible = false;
+  out.scene->add(out.ember_cloud);
+
+  syncTreeBlastWave3DPEScene(out, sim);
+  return out;
+}
+
+void syncTreeBlastWave3DPEScene(TreeBlastWavePeScene& pe_scene, const TreeBlastWave3DSolver& sim) {
+  // Seamless hot-swap if real DriveSim High+ GLB bytes finished loading asynchronously in WASM!
+  if (pe_scene.built_glb_mask != driveSimTreeGlbLoadedMask() ||
+      pe_scene.tree_units.size() != sim.trees().size()) {
+    populateDriveSimBlastTreeUnits(pe_scene, sim);
+  }
+
+  const auto& cfg = sim.config();
+  const auto& sum = sim.lastSummary();
+  const auto& trs = sim.trees();
+
+  // 1. Sync every DriveSim High+ tree & shrub: GPU cantilever bending, crown whip, snap split, leaf-strip & uproot!
+  const std::size_t nt = std::min(trs.size(), pe_scene.tree_units.size());
+  for (std::size_t i = 0; i < nt; ++i) {
+    const auto& tr = trs[i];
+    auto& unit = pe_scene.tree_units[i];
+    const double cy = std::cos(tr.yaw_rad * 0.5);
+    const double sy = std::sin(tr.yaw_rad * 0.5);
+    // Transform world blast direction into local tree space (accounting for yaw_rad around Y!)
+    const double loc_dx = tr.blast_dir_x * std::cos(tr.yaw_rad) - tr.blast_dir_z * std::sin(tr.yaw_rad);
+    const double loc_dz = tr.blast_dir_x * std::sin(tr.yaw_rad) + tr.blast_dir_z * std::cos(tr.yaw_rad);
+    const double inv_h = 1.0 / std::max(0.5, unit.model_height);
+
+    // Standing / Uprooting root transform (exact quaternion q_uproot * q_yaw around horizontal perpendicular axis!)
+    const double ut = (tr.failure == TreeFailureState::UprootedRootPlate) ? tr.uproot_rad : 0.0;
+    const double ct = std::cos(ut * 0.5);
+    const double st = std::sin(ut * 0.5);
+    unit.root_group->position.set(tr.x, (ut > 0.05) ? (0.35 * std::sin(ut)) : 0.0, tr.z);
+    unit.root_group->quaternion.set(
+        st * (tr.blast_dir_z * cy + tr.blast_dir_x * sy),
+        ct * sy,
+        st * (tr.blast_dir_z * sy - tr.blast_dir_x * cy),
+        ct * cy);
+
+    const double snap_h = (tr.failure == TreeFailureState::SnappedMidTrunk) ? tr.snap_height_norm : -1.0;
+    for (auto& h : unit.lower_handles) {
+      h.u_blast_a->value = fs::Vector4(loc_dx, loc_dz, tr.bend_rad, tr.crown_whip_rad);
+      h.u_blast_b->value = fs::Vector4(unit.model_min_y, inv_h, tr.flutter_amp, sum.sim_time_s);
+      h.u_blast_c->value = fs::Vector4(snap_h, 0.0, tr.leaf_keep, tr.scorch);
+    }
+
+    // Paired 6-DOF Flying Upper Crown when SnappedMidTrunk!
+    if (tr.failure == TreeFailureState::SnappedMidTrunk && unit.upper_group) {
+      unit.upper_group->visible = true;
+      unit.upper_group->position.set(tr.upper_x, tr.upper_y, tr.upper_z);
+      unit.upper_group->rotation.set(tr.upper_rx, tr.yaw_rad + tr.upper_ry, tr.upper_rz);
+      for (auto& h : unit.upper_handles) {
+        h.u_blast_a->value = fs::Vector4(loc_dx, loc_dz, 0.15 * tr.crown_whip_rad, 0.0);
+        h.u_blast_b->value = fs::Vector4(unit.model_min_y, inv_h, tr.flutter_amp * 0.7, sum.sim_time_s);
+        h.u_blast_c->value = fs::Vector4(snap_h, 1.0, tr.leaf_keep, tr.scorch);
+      }
+      if (unit.splinter_stump) {
+        unit.splinter_stump->visible = true;
+        const double sy_pos = tr.height_m * tr.snap_height_norm;
+        unit.splinter_stump->position.set(
+            tr.x + tr.blast_dir_x * std::sin(tr.bend_rad) * sy_pos * 0.35,
+            sy_pos - 0.18,
+            tr.z + tr.blast_dir_z * std::sin(tr.bend_rad) * sy_pos * 0.35);
+        const double rs = std::clamp(tr.trunk_diam_m * 1.45, 0.35, 1.15);
+        unit.splinter_stump->scale.set(rs, 1.0, rs);
+      }
+    } else {
+      if (unit.upper_group) unit.upper_group->visible = false;
+      if (unit.splinter_stump) unit.splinter_stump->visible = false;
+    }
+
+    // Upturned 3D Root-Ball Soil Disk when UprootedRootPlate!
+    if (unit.root_ball_mesh) {
+      if (tr.failure == TreeFailureState::UprootedRootPlate && tr.uproot_rad > 0.12) {
+        unit.root_ball_mesh->visible = true;
+        unit.root_ball_mesh->position.set(
+            tr.x - tr.blast_dir_x * 0.55 * std::sin(tr.uproot_rad),
+            0.75 * std::sin(tr.uproot_rad),
+            tr.z - tr.blast_dir_z * 0.55 * std::sin(tr.uproot_rad));
+        unit.root_ball_mesh->quaternion.set(
+            st * tr.blast_dir_z, 0.0, -st * tr.blast_dir_x, ct);
+      } else {
+        unit.root_ball_mesh->visible = false;
+      }
+    }
+  }
+
+  // 2. Sync Ground Blast Crater Scorch Decal
+  if (pe_scene.scorch_crater_mesh && pe_scene.scorch_crater_mesh->material) {
+    if (sum.blast_age_s > 0.02) {
+      const double cr = std::clamp(3.0 + std::cbrt(cfg.tnt_yield_kg) * 0.72 * std::min(1.0, sum.blast_age_s * 3.5), 3.0, 22.0);
+      pe_scene.scorch_crater_mesh->visible = true;
+      pe_scene.scorch_crater_mesh->position.set(cfg.blast_x, 0.08, cfg.blast_z);
+      pe_scene.scorch_crater_mesh->scale.set(cr, cr, 1.0);
+      pe_scene.scorch_crater_mesh->material->opacity = std::clamp(0.84 * std::min(1.0, sum.blast_age_s * 4.0), 0.0, 0.84);
+    } else {
+      pe_scene.scorch_crater_mesh->visible = false;
+    }
+  }
+
+  // 3. Sync Expanding Translucent Hemispherical Mach Shockwave Compression Shell!
+  if (pe_scene.shockwave_shell_mesh && pe_scene.shockwave_intensity) {
+    const double rs = sum.shock_radius_m;
+    const double inten = std::clamp((1.0 - (rs - 4.0) / 88.0) * 1.15, 0.0, 1.0);
+    if (rs > 1.3 && rs < 92.0 && inten > 0.02) {
+      pe_scene.shockwave_shell_mesh->visible = true;
+      pe_scene.shockwave_shell_mesh->position.set(cfg.blast_x, 0.0, cfg.blast_z);
+      pe_scene.shockwave_shell_mesh->scale.set(rs, rs * 0.82, rs);
+      pe_scene.shockwave_intensity->value = inten;
+    } else {
+      pe_scene.shockwave_shell_mesh->visible = false;
+    }
+  }
+
+  // 4. Sync Luminous HDR Fireball Core & Outer Orange Plasma Halo!
+  if (pe_scene.fireball_core_mesh && pe_scene.fireball_halo_mesh) {
+    if (sum.fireball_radius_m > 0.4 && sum.fireball_intensity > 0.04) {
+      const double fr = sum.fireball_radius_m;
+      pe_scene.fireball_core_mesh->visible = true;
+      pe_scene.fireball_core_mesh->position.set(cfg.blast_x, sum.fireball_y_m, cfg.blast_z);
+      pe_scene.fireball_core_mesh->scale.set(fr * 0.85, fr * 0.78, fr * 0.85);
+      if (pe_scene.fireball_core_mesh->material) {
+        pe_scene.fireball_core_mesh->material->opacity = std::clamp(sum.fireball_intensity * 0.95, 0.0, 0.95);
+        pe_scene.fireball_core_mesh->material->emissiveIntensity = 1.2 + 3.2 * sum.fireball_intensity;
+      }
+      pe_scene.fireball_halo_mesh->visible = true;
+      pe_scene.fireball_halo_mesh->position.set(cfg.blast_x, sum.fireball_y_m, cfg.blast_z);
+      pe_scene.fireball_halo_mesh->scale.set(fr * 1.42, fr * 1.25, fr * 1.42);
+      if (pe_scene.fireball_halo_mesh->material) {
+        pe_scene.fireball_halo_mesh->material->opacity = std::clamp(sum.fireball_intensity * 0.56, 0.0, 0.56);
+      }
+    } else {
+      pe_scene.fireball_core_mesh->visible = false;
+      pe_scene.fireball_halo_mesh->visible = false;
+    }
+  }
+
+  // 5. Sync 3D Fluttering Torn Foliage Leaf Cards, Pale-Wood Splinters & Depth-Soft Dust/Smoke/Ember Clouds!
+  const auto& pts = sim.particles();
+  std::size_t leaf_i = 0, spl_i = 0;
+  std::vector<float> dp, dc, ep, ec;
+  for (const auto& p : pts) {
+    if (p.kind == 0) {
+      if (leaf_i < pe_scene.leaf_meshes.size()) {
+        auto& lm = pe_scene.leaf_meshes[leaf_i++];
+        lm->visible = true;
+        lm->position.set(p.x, p.y, p.z);
+        lm->rotation.set(p.rx, p.ry, p.rz);
+        lm->scale.set(p.scale * 2.2, p.scale * 2.2, p.scale * 2.2);
+        if (lm->material) {
+          fs::Color lc(0x7ca252u);
+          if (p.scorch > 0.05) lc.lerp(fs::Color(0x6e4a2au), std::clamp(p.scorch * 0.85, 0.0, 0.85));
+          lm->material->color = lc;
+        }
+      }
+    } else if (p.kind == 1) {
+      if (spl_i < pe_scene.splinter_meshes.size()) {
+        auto& sm = pe_scene.splinter_meshes[spl_i++];
+        sm->visible = true;
+        sm->position.set(p.x, p.y, p.z);
+        sm->rotation.set(p.rx, p.ry, p.rz);
+        sm->scale.set(p.scale, p.scale * 1.6, p.scale);
+      }
+    } else if (p.kind == 2) {
+      const float fade = static_cast<float>(std::clamp(1.0 - p.age_s / std::max(0.2, p.max_age_s), 0.12, 0.92));
+      dp.push_back(static_cast<float>(p.x));
+      dp.push_back(static_cast<float>(p.y));
+      dp.push_back(static_cast<float>(p.z));
+      // Warm sunlit earth/dust skirt + light thermal pyrolysis steam
+      dc.push_back(0.86f * fade);
+      dc.push_back(0.82f * fade);
+      dc.push_back(0.74f * fade);
+    } else if (p.kind == 3) {
+      const float fade = static_cast<float>(std::clamp(1.0 - p.age_s / std::max(0.2, p.max_age_s), 0.08, 0.98));
+      ep.push_back(static_cast<float>(p.x));
+      ep.push_back(static_cast<float>(p.y));
+      ep.push_back(static_cast<float>(p.z));
+      ec.push_back(1.00f * fade);
+      ec.push_back(0.56f * fade);
+      ec.push_back(0.18f * fade);
+    }
+  }
+  for (; leaf_i < pe_scene.leaf_meshes.size(); ++leaf_i) pe_scene.leaf_meshes[leaf_i]->visible = false;
+  for (; spl_i < pe_scene.splinter_meshes.size(); ++spl_i) pe_scene.splinter_meshes[spl_i]->visible = false;
+
+  if (pe_scene.dust_smoke_cloud && pe_scene.dust_smoke_cloud->geometry) {
+    if (!dp.empty()) {
+      pe_scene.dust_smoke_cloud->geometry->setAttribute("position", fs::attr(std::move(dp), 3));
+      pe_scene.dust_smoke_cloud->geometry->setAttribute("color", fs::attr(std::move(dc), 3));
+      pe_scene.dust_smoke_cloud->geometry->computeBoundingSphere();
+      pe_scene.dust_smoke_cloud->visible = true;
+    } else {
+      pe_scene.dust_smoke_cloud->visible = false;
+    }
+  }
+  if (pe_scene.ember_cloud && pe_scene.ember_cloud->geometry) {
+    if (!ep.empty()) {
+      pe_scene.ember_cloud->geometry->setAttribute("position", fs::attr(std::move(ep), 3));
+      pe_scene.ember_cloud->geometry->setAttribute("color", fs::attr(std::move(ec), 3));
+      pe_scene.ember_cloud->geometry->computeBoundingSphere();
+      pe_scene.ember_cloud->visible = true;
+    } else {
+      pe_scene.ember_cloud->visible = false;
     }
   }
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);

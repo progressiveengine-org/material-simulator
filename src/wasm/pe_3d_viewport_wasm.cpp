@@ -85,6 +85,7 @@
 #include "physics/sparse_fem_modal_3d_solver.h"
 #include "physics/structural_codecheck_cad_3d_solver.h"
 #include "physics/structural_collapse_rebar_3d_solver.h"
+#include "physics/tree_blast_wave_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/unified_destruction_sandbox_3d_solver.h"
@@ -705,6 +706,12 @@ struct Pe3DViewportApp {
   double rebar10_load = 12.0, rebar10_ratio = 0.85, rebar10_grade = 7.5; bool rebar10_auto = true;
   bool rebar10_user_interacted = false;
   std::unique_ptr<ms::StructuralCollapseRebar3DSolver> rebar10_sim; ms::StructuralCollapseRebarPeScene rebar10_pe{}; std::string last_rebar10_json = "{}";
+
+  // Scene 93: DriveSim High+ Trees (Poly Haven CC0 GLBs) vs Supersonic Blast Wave & Mach Stem!
+  std::string tb11_preset = "airburst_1kt", tb11_layout = "drivesim_mixed";
+  double tb11_yield_kg = 2500.0, tb11_hob_m = 14.0, tb11_soil = 0.65;
+  bool tb11_user_interacted = false;
+  std::unique_ptr<ms::TreeBlastWave3DSolver> tb11_sim; ms::TreeBlastWavePeScene tb11_pe{}; std::string last_tb11_json = "{}";
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -1688,6 +1695,19 @@ struct Pe3DViewportApp {
     c.auto_knockout_corner = rebar10_auto;
     rebar10_sim = std::make_unique<ms::StructuralCollapseRebar3DSolver>(c);
     rebar10_pe = ms::buildStructuralCollapseRebarPEScene(*rebar10_sim);
+  }
+  void rebuildTreeBlast11() {
+    tb11_user_interacted = false;
+    ms::TreeBlastWaveConfig c{};
+    c.preset = ms::parseTreeBlastPreset(tb11_preset);
+    c.layout = ms::parseTreeBlastStandLayout(tb11_layout);
+    c.tnt_yield_kg = std::clamp(tb11_yield_kg, 10.0, 1.0e6);
+    c.height_of_burst_m = std::clamp(tb11_hob_m, 0.0, 45.0);
+    c.soil_firmness = std::clamp(tb11_soil, 0.15, 1.0);
+    c.blast_x = -26.0;
+    c.blast_z = 0.0;
+    tb11_sim = std::make_unique<ms::TreeBlastWave3DSolver>(c);
+    tb11_pe = ms::buildTreeBlastWave3DPEScene(*tb11_sim);
   }
 
   void rebuildMpmTaylor() {
@@ -2772,7 +2792,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 92:  // Brick-by-Brick, 9-Story Panel High-Rise & Long 4-Entrance GDR WBS 70 Plattenbau 5.0
-      default:
         if (!rebar10_sim) rebuildRebar10();
         if (rebar10_sim && rebar10_pe.scene) {
           const auto pr = rebar10_sim->config().preset;
@@ -2796,6 +2815,23 @@ struct Pe3DViewportApp {
           }
         }
         break;
+      case 93:  // DriveSim High+ Trees (Poly Haven CC0 GLBs) vs Supersonic Blast Wave & Mach Stem!
+      default:
+        if (!tb11_sim) rebuildTreeBlast11();
+        if (tb11_sim && tb11_pe.scene) {
+          if (!paused) {
+            if (tb11_sim->lastSummary().blast_age_s > 9.5 && !tb11_user_interacted) {
+              tb11_sim->reset();
+            }
+            (void)tb11_sim->step(dt);
+            ms::syncTreeBlastWave3DPEScene(tb11_pe, *tb11_sim);
+          } else if (tb11_pe.built_glb_mask != ms::driveSimTreeGlbLoadedMask()) {
+            ms::syncTreeBlastWave3DPEScene(tb11_pe, *tb11_sim);
+          }
+          sc = tb11_pe.scene.get(); cam = tb11_pe.camera.get();
+          tx = 1.5; ty = 5.4; tz = 0.0; dist = 52.0;
+        }
+        break;
     }
 
     if (sc && cam) {
@@ -2817,9 +2853,10 @@ struct Pe3DViewportApp {
       orbit.pitch += (orbit.target_pitch - orbit.pitch) * alpha;
       orbit.zoom += (orbit.target_zoom - orbit.zoom) * alpha;
 
-      // Outdoor alpine bridge, crash & urban Scenes 63, 88, 90, 91, 92 preserve natural daylight studio when user hasn't picked Blueprint CAD!
+      // Outdoor alpine bridge, crash, urban & forest Scenes 63, 88, 90, 91, 92, 93 preserve natural daylight studio when user hasn't picked Blueprint CAD!
       const ms::PeStudioTheme eff_theme =
-          ((active_scene == 63 || active_scene == 88 || active_scene == 90 || active_scene == 91 || active_scene == 92) &&
+          ((active_scene == 63 || active_scene == 88 || active_scene == 90 ||
+            active_scene == 91 || active_scene == 92 || active_scene == 93) &&
            visual.theme == ms::PeStudioTheme::DarkroomLab)
               ? ms::PeStudioTheme::DaylightStudio
               : visual.theme;
@@ -2828,6 +2865,8 @@ struct Pe3DViewportApp {
         // Crisp alpine river-valley atmospheric horizon haze (sky dome & river handle distant fade seamlessly!)
         const double sp = std::max(24.0, br3_sim->config().span_m);
         sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc8daecu), sp * 2.1, sp * 7.8);
+      } else if (active_scene == 93 && tb11_sim && eff_theme == ms::PeStudioTheme::DaylightStudio) {
+        sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc6daeeu), 92.0, 340.0);
       } else if (active_scene == 92 && rebar10_sim &&
           (rebar10_sim->config().preset == ms::CollapseStructurePreset::PanelHighrise9F ||
            rebar10_sim->config().preset == ms::CollapseStructurePreset::PlattenbauWbs70) &&
@@ -2885,6 +2924,24 @@ struct Pe3DViewportApp {
   int handleClick(double ndc_x, double ndc_y) {
     if (!ready) return 0;
     char buf[256];
+    if (active_scene == 93 && tb11_sim && tb11_pe.ground_mesh && tb11_pe.camera) {
+      fs::Raycaster ray;
+      ray.setFromCamera(fs::Vector2(ndc_x, ndc_y), *tb11_pe.camera);
+      std::vector<fs::ObjectPtr> gnd_list = {tb11_pe.ground_mesh};
+      const auto hits = ray.intersectObjects(gnd_list, false);
+      if (!hits.empty()) {
+        const auto& pt = hits.front().point;
+        tb11_user_interacted = true;
+        tb11_sim->detonateAt(pt.x, pt.z);
+        (void)tb11_sim->step(0.016);
+        ms::syncTreeBlastWave3DPEScene(tb11_pe, *tb11_sim);
+        std::snprintf(buf, sizeof(buf),
+                      "Detonated %.0f kg TNT blast wave @ (%.1f m, %.1f m) — watch DriveSim High+ trees flex, strip & snap!",
+                      tb11_sim->config().tnt_yield_kg, pt.x, pt.z);
+        last_inspect_info = buf;
+        return 1;
+      }
+    }
     if (active_scene == 92 && rebar10_sim && rebar10_pe.structure_group && rebar10_pe.camera) {
       fs::Raycaster ray;
       ray.setFromCamera(fs::Vector2(ndc_x, ndc_y), *rebar10_pe.camera);
@@ -3462,6 +3519,10 @@ struct Pe3DViewportApp {
         title = "CRT P22 RGB & Magnet Field"; unit = "mT"; lo = 0.0; mid = 180.0; hi = 450.0;
         grad = "linear-gradient(90deg,#ef4444,#22c55e,#3b82f6,#facc15)";
         break;
+      case 93:
+        title = "Friedlander Blast Overpressure & Thermal Scorch"; unit = "kPa"; lo = 0.0; mid = 120.0; hi = 400.0;
+        grad = "linear-gradient(90deg,#22c55e,#84cc16,#f59e0b,#ef4444,#fffbeb)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -3507,10 +3568,15 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 92);
+  const int next = std::clamp(scene_index, 0, 93);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
+    g_app.orbit.target_pitch = 0.14;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 93 && g_app.active_scene != 93) {
+    // Cinematic wide 3/4 forest corridor framing: detonation on left, DriveSim High+ trees sweeping right!
+    g_app.orbit.target_yaw = 0.20;
     g_app.orbit.target_pitch = 0.14;
     g_app.orbit.target_zoom = 1.0;
   }
@@ -5569,6 +5635,52 @@ PE3D_EXPORT const char* pe3d_rebar10_status_json() {
   if (!g_app.rebar10_sim) g_app.rebuildRebar10();
   g_app.last_rebar10_json = g_app.rebar10_sim ? g_app.rebar10_sim->statusJson() : "{}";
   return g_app.last_rebar10_json.c_str();
+}
+
+// --- Material Simulator 11.0 C-APIs: DriveSim High+ Trees (Poly Haven GLBs) vs Blast Wave (Scene 93) ---
+PE3D_EXPORT int pe3d_load_drivesim_tree_glb(int species_kind, const std::uint8_t* ptr, int size) {
+  if (!ptr || size <= 24) return 0;
+  const bool ok = ms::registerDriveSimTreeGlb(species_kind, ptr, static_cast<std::size_t>(size));
+  if (ok && g_app.tb11_sim && g_app.tb11_pe.scene) {
+    ms::syncTreeBlastWave3DPEScene(g_app.tb11_pe, *g_app.tb11_sim);
+  }
+  return ok ? 1 : 0;
+}
+PE3D_EXPORT int pe3d_drivesim_tree_glb_mask() {
+  return ms::driveSimTreeGlbLoadedMask();
+}
+PE3D_EXPORT void pe3d_set_tree_blast11_params(const char* preset, const char* layout,
+                                              double yield_kg, double hob_m, double soil_firmness) {
+  const bool layout_changed = (layout && layout[0] && g_app.tb11_layout != layout);
+  const bool preset_changed = (preset && preset[0] && g_app.tb11_preset != preset);
+  if (preset && preset[0]) g_app.tb11_preset = preset;
+  if (layout && layout[0]) g_app.tb11_layout = layout;
+  g_app.tb11_yield_kg = yield_kg;
+  g_app.tb11_hob_m = hob_m;
+  g_app.tb11_soil = soil_firmness;
+  if (g_app.ready) {
+    if (!g_app.tb11_sim || layout_changed || preset_changed) {
+      g_app.rebuildTreeBlast11();
+    } else {
+      g_app.tb11_sim->setLiveParams(yield_kg, hob_m, soil_firmness);
+    }
+  }
+}
+PE3D_EXPORT void pe3d_tree_blast11_detonate(double x, double z) {
+  if (!g_app.tb11_sim) g_app.rebuildTreeBlast11();
+  if (!g_app.tb11_sim) return;
+  g_app.tb11_user_interacted = true;
+  g_app.tb11_sim->detonateAt(x, z);
+  (void)g_app.tb11_sim->step(0.016);
+  if (g_app.tb11_pe.scene) ms::syncTreeBlastWave3DPEScene(g_app.tb11_pe, *g_app.tb11_sim);
+}
+PE3D_EXPORT void pe3d_tree_blast11_reset() {
+  if (g_app.ready) g_app.rebuildTreeBlast11();
+}
+PE3D_EXPORT const char* pe3d_tree_blast11_status_json() {
+  if (!g_app.tb11_sim) g_app.rebuildTreeBlast11();
+  g_app.last_tb11_json = g_app.tb11_sim ? g_app.tb11_sim->statusJson() : "{}";
+  return g_app.last_tb11_json.c_str();
 }
 
 }  // extern "C"

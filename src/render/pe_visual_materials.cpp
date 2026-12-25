@@ -2002,6 +2002,167 @@ fs::TexturePtr proceduralWaterRippleRingTexture() {
   return cached;
 }
 
+DriveSimBlastTreePatchHandles createDriveSimBlastTreePatch(bool is_foliage) {
+  DriveSimBlastTreePatchHandles h{};
+  auto patch = std::make_shared<fs::ShaderPatch>();
+  patch->key = is_foliage ? "ms_ds_tree_foliage_blast_v1" : "ms_ds_tree_bark_blast_v1";
+  h.u_blast_a = fs::uniform(fs::Vector4(1.0, 0.0, 0.0, 0.0));
+  h.u_blast_b = fs::uniform(fs::Vector4(0.0, 0.2, 0.0, 0.0));
+  h.u_blast_c = fs::uniform(fs::Vector4(-1.0, 0.0, 1.0, 0.0));
+  patch->uniform("uMsClipPlane", sharedClipPlaneUniform());
+  patch->uniform("uDsBlastA", h.u_blast_a);
+  patch->uniform("uDsBlastB", h.u_blast_b);
+  patch->uniform("uDsBlastC", h.u_blast_c);
+
+  patch->after(
+      fs::ShaderPatch::Vertex,
+      "common",
+      "uniform vec4 uDsBlastA;\n"
+      "uniform vec4 uDsBlastB;\n"
+      "varying vec3 vDsLocalPos;\n"
+      "varying float vDsHeightN;\n"
+      "varying vec3 vDsWorldPos;\n");
+
+  // Nonlinear arc-length-preserving 2-mode cantilever bending + high-frequency aerodynamic foliage flutter!
+  patch->after(
+      fs::ShaderPatch::Vertex,
+      "begin_vertex",
+      "{\n"
+      "  vDsLocalPos = transformed;\n"
+      "  float hN = clamp((transformed.y - uDsBlastB.x) * uDsBlastB.y, 0.0, 1.0);\n"
+      "  vDsHeightN = hN;\n"
+      "  float ang = uDsBlastA.z * pow(hN, 1.42) + uDsBlastA.w * pow(hN, 2.35);\n"
+      "  float clampedA = clamp(ang, -1.46, 1.46);\n"
+      "  float spanY = max(0.0, transformed.y - uDsBlastB.x);\n"
+      "  float lat = sin(clampedA) * spanY * 0.76;\n"
+      "  float drop = (1.0 - cos(abs(clampedA))) * spanY * 0.60;\n"
+      "  float flut = sin(uDsBlastB.w * 20.0 + transformed.x * 5.4 + transformed.z * 4.8 + transformed.y * 2.3)\n"
+      "             * uDsBlastB.z * (0.03 + 0.16 * hN * hN);\n"
+      "  transformed.x += uDsBlastA.x * lat - uDsBlastA.y * flut;\n"
+      "  transformed.z += uDsBlastA.y * lat + uDsBlastA.x * flut;\n"
+      "  transformed.y -= drop;\n"
+      "}\n");
+
+  patch->after(
+      fs::ShaderPatch::Vertex,
+      "project_vertex",
+      "{\n"
+      "  vec4 dsWp = vec4(transformed, 1.0);\n"
+      "  #ifdef USE_INSTANCING\n"
+      "    dsWp = instanceMatrix * dsWp;\n"
+      "  #endif\n"
+      "  vDsWorldPos = (modelMatrix * dsWp).xyz;\n"
+      "}\n");
+
+  patch->after(
+      fs::ShaderPatch::Fragment,
+      "common",
+      "uniform vec4 uMsClipPlane;\n"
+      "uniform vec4 uDsBlastC;\n"
+      "varying vec3 vDsLocalPos;\n"
+      "varying float vDsHeightN;\n"
+      "varying vec3 vDsWorldPos;\n");
+
+  // DriveSim High+ FOLIAGE_WRAP backlit subsurface translucency for alpha-tested Poly Haven leaf cards!
+  if (is_foliage) {
+    patch->after(
+        fs::ShaderPatch::Fragment,
+        "lights_phong_pars_fragment",
+        "void RE_Direct_MsDsFoliage( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in BlinnPhongMaterial material, inout ReflectedLight reflectedLight ) {\n"
+        "  float dotNL = dot( geometryNormal, directLight.direction );\n"
+        "  float wrapNL = clamp( ( dotNL + 0.35 ) / 1.35, 0.0, 1.0 );\n"
+        "  float backLight = pow( max( dot( -geometryViewDir, directLight.direction ), 0.0 ), 3.0 );\n"
+        "  float transMask = mix( 0.35, 1.0, clamp( -dotNL * 0.5 + 0.5, 0.0, 1.0 ) );\n"
+        "  vec3 sssCol = material.diffuseColor * vec3( 1.15, 1.24, 0.68 );\n"
+        "  reflectedLight.directDiffuse += ( wrapNL * BRDF_Lambert( material.diffuseColor ) + backLight * transMask * 0.42 * BRDF_Lambert( sssCol ) ) * directLight.color;\n"
+        "}\n"
+        "#undef RE_Direct\n"
+        "#define RE_Direct RE_Direct_MsDsFoliage\n");
+  }
+
+  // Jagged mid-trunk splinter snap split + progressive per-leaf-card blast defoliation discard + CAD clip!
+  std::string clip_frag =
+      "if (dot(vDsWorldPos, uMsClipPlane.xyz) + uMsClipPlane.w > 0.0) discard;\n"
+      "if (uDsBlastC.x > 0.0) {\n"
+      "  float jag = 0.032 * sin(atan(vDsLocalPos.z, vDsLocalPos.x) * 7.0 + vDsLocalPos.x * 8.0);\n"
+      "  float cutH = uDsBlastC.x + jag;\n"
+      "  if (uDsBlastC.y < 0.5 && vDsHeightN > cutH) discard;\n"
+      "  if (uDsBlastC.y >= 0.5 && vDsHeightN < cutH) discard;\n"
+      "}\n";
+  if (is_foliage) {
+    clip_frag +=
+        "if (uDsBlastC.z < 0.995) {\n"
+        "  vec3 leafCell = floor(vDsLocalPos * 5.2);\n"
+        "  float cardHash = fract(sin(dot(leafCell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);\n"
+        "  float stripRank = mix(cardHash, 1.0 - vDsHeightN * 0.35, 0.22);\n"
+        "  if (stripRank > uDsBlastC.z) discard;\n"
+        "}\n";
+  }
+  patch->after(fs::ShaderPatch::Fragment, "clipping_planes_fragment", clip_frag);
+
+  // Thermal radiation flash leaf/bark scorching tint before & during shock wave arrival!
+  if (is_foliage) {
+    patch->before(
+        fs::ShaderPatch::Fragment,
+        "opaque_fragment",
+        "if (uDsBlastC.w > 0.01) {\n"
+        "  outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.64, 0.44, 0.22), clamp(uDsBlastC.w * 0.85, 0.0, 0.85));\n"
+        "}\n");
+  } else {
+    patch->before(
+        fs::ShaderPatch::Fragment,
+        "opaque_fragment",
+        "if (uDsBlastC.w > 0.01) {\n"
+        "  outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.38, 0.30, 0.24), clamp(uDsBlastC.w * 0.62, 0.0, 0.62));\n"
+        "}\n");
+  }
+
+  h.patch = std::move(patch);
+  return h;
+}
+
+fs::MaterialPtr createBlastShockwaveShellMaterial(
+    fs::UniformPtr& out_intensity,
+    const char* name) {
+  static constexpr const char* kShockVs = R"GLSL(
+varying vec3 vWorldPos;
+varying vec3 vWorldNorm;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vWorldNorm = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)GLSL";
+
+  static constexpr const char* kShockFs = R"GLSL(
+uniform float uIntensity;
+varying vec3 vWorldPos;
+varying vec3 vWorldNorm;
+void main() {
+  if (vWorldPos.y < 0.04) discard;
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  vec3 N = normalize(vWorldNorm);
+  float fres = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 2.5);
+  // Bright Mach-stem ground-contact compression band where hemispherical shock meets terrain!
+  float groundBand = exp(-pow(vWorldPos.y / 2.6, 2.0)) * 0.72;
+  float alpha = clamp((fres * 0.58 + groundBand * 0.48 + 0.04) * uIntensity, 0.0, 0.68);
+  vec3 col = mix(vec3(0.84, 0.91, 0.98), vec3(1.0, 0.92, 0.78), clamp(groundBand + fres * 0.45, 0.0, 1.0));
+  gl_FragColor = vec4(col, alpha);
+}
+)GLSL";
+
+  out_intensity = fs::uniform(0.85);
+  fs::UniformMap uniforms;
+  uniforms["uIntensity"] = out_intensity;
+  fs::MaterialParams mp{};
+  mp.transparent = true;
+  mp.depthWrite = false;
+  mp.side = fs::Side::Double;
+  mp.name = name;
+  return fs::shaderMaterial(kShockVs, kShockFs, std::move(uniforms), mp);
+}
+
 fs::TexturePtr proceduralLabFloorTexture() {
   static fs::TexturePtr cached = []() {
     constexpr int kS = 128;

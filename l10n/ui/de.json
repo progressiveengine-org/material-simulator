@@ -463,5 +463,14 @@
   "ui.m48_rebar": "B500B Betonstahl-Bewehrungsgrad (%)",
   "ui.m48_grade": "Moertel- / Betondruckfestigkeit (MPa)",
   "ui.m48_auto": "Eckstuetze automatisch entfernen (t = 0.45 s)",
-  "ui.m48_knockout": "+ Naechste Stuetze entfernen (oder 3D-Block klicken!)"
+  "ui.m48_knockout": "+ Naechste Stuetze entfernen (oder 3D-Block klicken!)",
+  "ui.quick_tree_blast11": "Druckwelle vs. DriveSim High+ Baeume",
+  "showcase.tree_blast_11": "DriveSim High+ Baeume gegen Ueberschall-Druckwelle (GLB + Biegung + Bruch + Laub)",
+  "ui.m49_preset": "Druckwellen-Ereignis & Wellenform",
+  "ui.m49_layout": "DriveSim High+ Wald- / Allee-Bestand",
+  "ui.m49_yield": "TNT-Aequivalent Sprengkraft (kg)",
+  "ui.m49_hob": "Detonationshoehe — HOB (m, 0 = Boden, >0 = Mach-Stamm)",
+  "ui.m49_soil": "Bodenfestigkeit Wurzelballen (0.15 = Entwurzelung, 1.0 = Stammbruch)",
+  "ui.m49_detonate": "Druckwelle zuenden (oder 3D-Boden klicken!)",
+  "ui.m49_reset": "DriveSim Wald wiederherstellen"
 }

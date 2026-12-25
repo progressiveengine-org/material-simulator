@@ -463,5 +463,14 @@
   "ui.m48_rebar": "Cuantia de Acero B500B (%)",
   "ui.m48_grade": "Resistencia Mortero / Hormigon (MPa)",
   "ui.m48_auto": "Derribo automatico de columna esquinera (t = 0.45 s)",
-  "ui.m48_knockout": "+ Derribar siguiente columna (o clic en cualquier bloque 3D!)"
+  "ui.m48_knockout": "+ Derribar siguiente columna (o clic en cualquier bloque 3D!)",
+  "ui.quick_tree_blast11": "Onda Expansiva vs Arboles DriveSim High+",
+  "showcase.tree_blast_11": "Arboles DriveSim High+ contra Onda Expansiva Supersonica (GLB + Flexion + Rotura)",
+  "ui.m49_preset": "Evento y Perfil de Onda Expansiva",
+  "ui.m49_layout": "Bosque / Avenida DriveSim High+",
+  "ui.m49_yield": "Carga Equivalente en TNT (kg)",
+  "ui.m49_hob": "Altura de Detonacion — HOB (m, 0 = Suelo, >0 = Tallo de Mach)",
+  "ui.m49_soil": "Firmeza del Suelo (0.15 = Desarraigo, 1.0 = Rotura de Tronco)",
+  "ui.m49_detonate": "Detonar Onda (o clic en el suelo 3D!)",
+  "ui.m49_reset": "Regenerar Bosque DriveSim"
 }

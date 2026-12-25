@@ -104,6 +104,21 @@ struct PeVisualSettings {
 /// Procedural 128x128 Alpha-Feathered Concentric White-Water River Impact Ripple Ring Texture.
 [[nodiscard]] fs::TexturePtr proceduralWaterRippleRingTexture();
 
+/// DriveSim High+ Tree Blast-Wave GPU Vertex Bending + Mid-Trunk Snap Clip + Leaf-Card Defoliation
+/// + Thermal Flash Scorch + DriveSim FOLIAGE_WRAP backlit SSS ShaderPatch!
+struct DriveSimBlastTreePatchHandles {
+  fs::ShaderPatchPtr patch;
+  fs::UniformPtr u_blast_a;  // (local_dir_x, local_dir_z, bend_rad, whip_rad)
+  fs::UniformPtr u_blast_b;  // (y_min, inv_height, flutter_amp, time_s)
+  fs::UniformPtr u_blast_c;  // (snap_h_or_neg1, is_upper_01, leaf_keep_01, scorch_01)
+};
+[[nodiscard]] DriveSimBlastTreePatchHandles createDriveSimBlastTreePatch(bool is_foliage);
+
+/// Translucent Fresnel-Rimmed Hemispherical Mach Shockwave Compression Dome Material (GLSL ES 3.00).
+[[nodiscard]] fs::MaterialPtr createBlastShockwaveShellMaterial(
+    fs::UniformPtr& out_intensity,
+    const char* name = "blast_mach_shockwave_shell");
+
 /// PBR 4.0 Multi-Channel Surface Damage, Scorch/Burn & Wet/Ice Fresnel Decal ShaderPatch.
 [[nodiscard]] fs::ShaderPatchPtr createPbr4DamageDecalPatch(
     double crack_damage = 0.0,

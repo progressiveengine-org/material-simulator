@@ -89,6 +89,7 @@
 #include "physics/sparse_fem_modal_3d_solver.h"
 #include "physics/structural_codecheck_cad_3d_solver.h"
 #include "physics/structural_collapse_rebar_3d_solver.h"
+#include "physics/tree_blast_wave_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/thermochem_cea_solver.h"
@@ -1075,6 +1076,43 @@ struct StructuralCollapseRebarPeScene {
 
 [[nodiscard]] StructuralCollapseRebarPeScene buildStructuralCollapseRebarPEScene(const StructuralCollapseRebar3DSolver& sim);
 void syncStructuralCollapseRebarPEScene(StructuralCollapseRebarPeScene& pe_scene, const StructuralCollapseRebar3DSolver& sim);
+
+// Scene 93: DriveSim High+ Trees (Poly Haven CC0 GLBs) vs Supersonic Friedlander Blast Wave & Mach Stem!
+bool registerDriveSimTreeGlb(int species_kind, const std::uint8_t* bytes, std::size_t size);
+[[nodiscard]] int driveSimTreeGlbLoadedMask();
+
+struct TreeBlastRenderUnit {
+  std::shared_ptr<fs::Group> root_group;
+  std::shared_ptr<fs::Group> upper_group;       // 6-DOF flying upper crown active when SnappedMidTrunk!
+  std::shared_ptr<fs::Mesh> splinter_stump;     // Jagged pale-wood fracture cone revealed on trunk snap
+  std::shared_ptr<fs::Mesh> root_ball_mesh;     // Upturned soil + root-plate disk revealed on uprooting
+  std::vector<DriveSimBlastTreePatchHandles> lower_handles;
+  std::vector<DriveSimBlastTreePatchHandles> upper_handles;
+  double model_min_y = 0.0;
+  double model_height = 5.0;
+  double scale_factor = 1.0;
+};
+
+struct TreeBlastWavePeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Group> trees_group;
+  std::shared_ptr<fs::Mesh> ground_mesh;
+  std::shared_ptr<fs::Mesh> scorch_crater_mesh;
+  std::shared_ptr<fs::Mesh> shockwave_shell_mesh;
+  fs::UniformPtr shockwave_intensity;
+  std::shared_ptr<fs::Mesh> fireball_core_mesh;
+  std::shared_ptr<fs::Mesh> fireball_halo_mesh;
+  std::vector<TreeBlastRenderUnit> tree_units;
+  std::vector<std::shared_ptr<fs::Mesh>> leaf_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> splinter_meshes;
+  std::shared_ptr<fs::Points> dust_smoke_cloud;
+  std::shared_ptr<fs::Points> ember_cloud;
+  int built_glb_mask = 0;
+  std::shared_ptr<fs::Camera> camera;
+};
+
+[[nodiscard]] TreeBlastWavePeScene buildTreeBlastWave3DPEScene(const TreeBlastWave3DSolver& sim);
+void syncTreeBlastWave3DPEScene(TreeBlastWavePeScene& pe_scene, const TreeBlastWave3DSolver& sim);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

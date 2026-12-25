@@ -463,5 +463,14 @@
   "ui.m48_rebar": "B500B Steel Rebar Reinforcement Ratio (%)",
   "ui.m48_grade": "Mortar / Concrete Strength Grade (MPa)",
   "ui.m48_auto": "Auto-Trigger Corner Pier Knockout (t = 0.45 s)",
-  "ui.m48_knockout": "+ Knock Out Next Column (or Click Any 3D Block!)"
+  "ui.m48_knockout": "+ Knock Out Next Column (or Click Any 3D Block!)",
+  "ui.quick_tree_blast11": "Blast Wave vs DriveSim High+ Trees",
+  "showcase.tree_blast_11": "DriveSim High+ Trees vs Supersonic Blast Wave (GLB + Flex + Snap + Leaf Strip)",
+  "ui.m49_preset": "Blast Wave Event & Waveform",
+  "ui.m49_layout": "DriveSim High+ Forest / Boulevard Stand",
+  "ui.m49_yield": "TNT Equivalent Charge Yield (kg)",
+  "ui.m49_hob": "Height of Burst — HOB (m, 0 = Surface, >0 = Mach Stem)",
+  "ui.m49_soil": "Soil Root-Plate Firmness (0.15 = Muddy Uproot, 1.0 = Rocky Trunk Snap)",
+  "ui.m49_detonate": "Detonate Blast Wave (or Click Ground in 3D!)",
+  "ui.m49_reset": "Regrow DriveSim Forest"
 }

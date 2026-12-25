@@ -463,5 +463,14 @@
   "ui.m48_rebar": "B500B 钢筋配筋率 (%)",
   "ui.m48_grade": "砂浆 / 混凝土强度等级 (MPa)",
   "ui.m48_auto": "自动敲除角柱触发连续倒塌 (t = 0.45 s)",
-  "ui.m48_knockout": "+ 敲除下一根立柱 (或直接点击任意3D砖块!)"
+  "ui.m48_knockout": "+ 敲除下一根立柱 (或直接点击任意3D砖块!)",
+  "ui.quick_tree_blast11": "冲击波 vs DriveSim High+ 高清树木",
+  "showcase.tree_blast_11": "DriveSim High+ 高清树木抗超音速冲击波 (GLB + 弯曲 + 折断 + 剥叶)",
+  "ui.m49_preset": "冲击波场景与波形",
+  "ui.m49_layout": "DriveSim High+ 森林 / 林荫大道布局",
+  "ui.m49_yield": "TNT 当量装药 (kg)",
+  "ui.m49_hob": "起爆高度 HOB (米，0=地面，>0=马赫反射)",
+  "ui.m49_soil": "根系土壤紧实度 (0.15=连根拔起，1.0=树干折断)",
+  "ui.m49_detonate": "引爆冲击波 (或直接点击3D地面!)",
+  "ui.m49_reset": "恢复 DriveSim 森林"
 }

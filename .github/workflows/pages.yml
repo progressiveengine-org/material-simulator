@@ -38,9 +38,10 @@ jobs:
 
       - name: Compile C++26 Physics Core + Progressive Engine 3D WebGL2 (.wasm)
         run: |
-          mkdir -p site/wasm site/l10n/ui site/data
+          mkdir -p site/wasm site/l10n/ui site/data site/game_assets
           cp web/index.html web/styles.css web/app.js web/hp_worker.js web/webgpu_mpm_compute.js web/physics_audio.js web/manifest.webmanifest web/sw.js site/
           cp web/data/materials_index.json site/data/
+          cp web/game_assets/*.glb site/game_assets/
           cp l10n/ui/*.json site/l10n/ui/
           em++ -O2 -msimd128 -std=c++23 -Wall -Wextra -Wno-unused-parameter \
             -DMS_HAS_PROGRESSIVE_ENGINE=0 \
@@ -146,6 +147,7 @@ jobs:
             src/physics/hydraulic_press_sota_9_solver.cpp \
             src/physics/renault_ft_ballistics_5_solver.cpp \
             src/physics/structural_collapse_rebar_3d_solver.cpp \
+            src/physics/tree_blast_wave_3d_solver.cpp \
             src/physics/vv_benchmark_suite.cpp \
             src/render/marching_cubes_3d.cpp \
             src/wasm/ms_wasm_api.cpp \
