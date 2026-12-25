@@ -7082,7 +7082,7 @@ void syncBridgeMechanics3DPEScene(
 
     if (m->material) {
       const double u = std::clamp(mem.utilization, 0.0, 1.0);
-      const fs::Color base_c(bridgeBaseMaterialColor(cfg.type, cfg.material, mem.role));
+      fs::Color base_c(bridgeBaseMaterialColor(cfg.type, cfg.material, mem.role));
       if (mem.plastic_hinge) {
         // Active Timoshenko Plastic Hinge |M| >= M_p glows bright magenta-gold!
         m->material->color = fs::Color(0xf0abfcu);
