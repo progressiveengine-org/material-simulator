@@ -1044,9 +1044,10 @@
       if (scope === "all" || scope === "underground_blast_13") {
         const pr = document.getElementById("inp-m51-preset").value;
         const rk = document.getElementById("inp-m51-rock").value;
+        const fc = document.getElementById("inp-m51-facility").value;
         const yt = parseFloat(document.getElementById("inp-m51-yield").value) || 1000.0;
         const db = parseFloat(document.getElementById("inp-m51-dob").value) || 34.0;
-        pe3dMod.ccall("pe3d_set_underground_blast13_params", null, ["string", "string", "number", "number"], [pr, rk, yt, db]);
+        pe3dMod.ccall("pe3d_set_underground_blast13_params", null, ["string", "string", "string", "number", "number"], [pr, rk, fc, yt, db]);
       }
     };
 
@@ -1067,7 +1068,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=59";
+  const WASM_VER = "v=60";
   let driveSimTreeGlbsStarted = false;
   async function loadDriveSimTreeGlbsIntoPe3D() {
     if (driveSimTreeGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -7683,6 +7684,9 @@
   document.getElementById("inp-m51-rock").addEventListener("change", () => {
     simClockS = 0; pushSlidersToPe3D("underground_blast_13", true); forceTelemetryRefresh = true;
   });
+  document.getElementById("inp-m51-facility").addEventListener("change", () => {
+    simClockS = 0; pushSlidersToPe3D("underground_blast_13", true); forceTelemetryRefresh = true;
+  });
   document.getElementById("inp-m51-view").addEventListener("change", () => {
     const v = parseInt(document.getElementById("inp-m51-view").value, 10) || 0;
     if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_underground_blast13_set_view", null, ["number"], [v]);
@@ -8444,8 +8448,8 @@
       ["Subsurface Regime & sDOB", `${s.cont ? "CONTAINED CAMOUFLET" : "THROWOUT CRATER"} | DOB ${Number(s.dob ?? 34).toFixed(0)} m (sDOB ${Number(s.sdob ?? 34).toFixed(1)} m/kt^1/3)`],
       ["Molten Cavity & Seismic m_b", `R_c ${Number(s.rc ?? 0).toFixed(1)} / ${Number(s.rcmax ?? 16).toFixed(1)} m | ${Number(s.tk ?? 300).toFixed(0)} K | m_b ${Number(s.mb ?? 4.0).toFixed(2)} (PGA ${Number(s.pga ?? 0).toFixed(1)} g)`],
       ["Crater / Sinkhole & Dome", `Radius ${Number(s.cra ?? 0).toFixed(1)} m | Depth ${Number(s.cda ?? 0).toFixed(1)} m | Rim +${Number(s.lip ?? 0).toFixed(1)} m | Dome +${Number(s.dome ?? 0).toFixed(1)} m`],
-      ["Newtonian Boulders & Chimney", `Airborne ${s.bair ?? 0} | Landed ${s.bland ?? 0}/${s.btot ?? 140} | Chimney ${s.chblk ?? 0}/48 | Base Surge ${Number(s.bsr ?? 0).toFixed(0)} m`],
-      ["P/S/Rayleigh Waves & Trees", `P-Wave ${Number(s.rp ?? 0).toFixed(0)} m | S-Wave ${Number(s.rs ?? 0).toFixed(0)} m | Trees snapped ${s.tsnap ?? 0}/14 (${glbCount}/3 GLB)`],
+      ["Factory Hall & Rock Boulders", `Factory ${s.fcol ?? 0}/${s.ftot ?? 0} failed (${s.fcr ?? 0} in crater, ${s.fair ?? 0} air) | Rocks ${s.bland ?? 0}/${s.btot ?? 140} landed`],
+      ["Chimney, Base Surge & Trees", `Chimney ${s.chblk ?? 0}/48 | Base Surge ${Number(s.bsr ?? 0).toFixed(0)} m | P ${Number(s.rp ?? 0).toFixed(0)} m / S ${Number(s.rs ?? 0).toFixed(0)} m (${glbCount}/3 GLB)`],
     ];
     const kind = ((s.cda ?? 0) > 6 || (s.chblk ?? 0) > 10) ? "danger" : ((s.ph === 1 || s.ph === 2 || s.ph === 3) ? "warn" : "safe");
     updateTelemetry(items, kind, s.st || "ARMED");

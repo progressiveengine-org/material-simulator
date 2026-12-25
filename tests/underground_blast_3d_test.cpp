@@ -65,6 +65,9 @@ int main() {
     for (const auto& p : sol.particles()) {
       assert(std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z));
     }
+    for (const auto& fp : sol.factoryPieces()) {
+      assert(std::isfinite(fp.x) && std::isfinite(fp.y) && std::isfinite(fp.z));
+    }
 
     assert(!s.is_contained_camouflet);
     assert(max_dome_seen > 10.0);           // Dramatic earth dome upheaval before breach!
@@ -74,68 +77,79 @@ int main() {
     assert(sol.sampleTerrainY(0.0, 0.0) < -15.0);  // Deep excavated crater bowl at Ground Zero!
     assert(max_airborne >= 60);                     // Dense Newtonian boulder ejecta curtain in flight!
     assert(s.boulders_landed >= 115);               // Nearly all 140 boulders landed under g = 9.81 m/s^2 by t = 7 s!
+    assert(s.factory_total >= 120);                 // Full Brick-and-Steel Factory Workshop + 22 m Smokestack over GZ!
+    assert(s.factory_collapsed >= 95);              // Factory hall breaks apart element-by-element!
+    assert(s.factory_in_crater >= 25);              // Heavy foundation slabs, crane & machines plunge into crater bowl!
+    assert(s.factory_airborne <= 8);                // Heavy factory debris lands cleanly under g = 9.81 m/s^2!
     assert(s.base_surge_radius_m > 50.0);
-    assert(sol.statusJson().find("\"cra\"") != std::string::npos);
-    std::printf("[UG-BLAST-2] 1kt Optimum Crater OK | dome=%.1fm Ra=%.1fm Da=%.1fm lip=%.1fm airPeak=%d landed=%d/140 mb=%.2f\n",
-                max_dome_seen, s.crater_radius_m, s.crater_depth_m, s.ejecta_lip_height_m,
-                max_airborne, s.boulders_landed, s.seismic_mb);
+    assert(sol.statusJson().find("\"fcol\"") != std::string::npos);
+    std::printf("[UG-BLAST-2] 1kt Factory Over Crater OK | dome=%.1fm Ra=%.1fm Da=%.1fm landed=%d/140 fac=%d/%d (inCrater=%d air=%d)\n",
+                max_dome_seen, s.crater_radius_m, s.crater_depth_m, s.boulders_landed,
+                s.factory_collapsed, s.factory_total, s.factory_in_crater, s.factory_airborne);
   }
 
-  // 3. Deep Contained Camouflet (400 t @ 72 m Limestone): chimney collapse -> surface subsidence sinkhole!
+  // 3. Deep Contained Camouflet (400 t @ 72 m Limestone): chimney collapse -> factory center swallowed into sinkhole!
   {
     ms::UndergroundBlastConfig cfg{};
     cfg.preset = ms::UndergroundBlastPreset::DeepSubsidence400t;
+    cfg.facility = ms::UndergroundFacilityKind::FactoryAndSubTunnel;
     ms::UndergroundBlast3DSolver sol(cfg);
     ms::UndergroundBlastSummary s{};
-    for (int k = 0; k < 200; ++k) s = sol.step(0.025);  // 5.0 s
+    for (int k = 0; k < 220; ++k) s = sol.step(0.025);  // 5.5 s
     assert(s.is_contained_camouflet);
     assert(s.ejecta_lip_height_m == 0.0);      // Contained underground shot has ZERO throwout lip!
     assert(s.chimney_blocks_fallen >= 40);     // Underground rubble chimney collapses upward!
     assert(s.crater_depth_m > 6.0);            // Circular surface subsidence sinkhole forms!
     assert(sol.sampleTerrainY(0.0, 0.0) < -5.0);
-    assert(!sol.structures().empty() && sol.structures()[0].swallowed);  // Derrick swallowed into sinkhole!
+    assert(s.factory_collapsed >= 30);         // Center of factory workshop collapses into subsidence sinkhole!
+    assert(s.factory_in_crater >= 12);
+    assert(s.factory_airborne == 0);           // Zero floating factory debris after sinkhole settles!
     sol.armIntactSite();
     assert(std::abs(sol.sampleTerrainY(0.0, 0.0)) < 0.05);
-    std::printf("[UG-BLAST-3] Deep Contained Subsidence OK | sDOB=%.1f Rc=%.1fm chimBlk=%d sinkDepth=%.1fm\n",
-                s.scaled_dob_m_kt13, s.cavity_radius_m, s.chimney_blocks_fallen, s.crater_depth_m);
+    std::printf("[UG-BLAST-3] Deep Contained Factory Subsidence OK | sDOB=%.1f Rc=%.1fm chimBlk=%d sinkDepth=%.1fm facInSink=%d\n",
+                s.scaled_dob_m_kt13, s.cavity_radius_m, s.chimney_blocks_fallen, s.crater_depth_m, s.factory_in_crater);
   }
 
-  // 4. Hard Granite Spall (2 kt @ 44 m) & Shallow Venting (150 t @ 11 m)
+  // 4. Hard Granite Spall (2 kt @ 44 m) with Drilling Derrick mode check
   {
     ms::UndergroundBlastConfig cfg{};
     cfg.preset = ms::UndergroundBlastPreset::GraniteSpall2Kt;
+    cfg.facility = ms::UndergroundFacilityKind::DrillingDerrick;
     ms::UndergroundBlast3DSolver sol(cfg);
+    assert(sol.factoryPieces().empty());
     ms::UndergroundBlastSummary s{};
     for (int k = 0; k < 140; ++k) s = sol.step(0.025);
     assert(s.seismic_mb > 4.4 && s.peak_ground_accel_g > 2.0);
-    std::printf("[UG-BLAST-4] 2kt Hard Granite Spall OK | mb=%.2f PGA=%.1fg PPV=%.1fm/s Ra=%.1fm\n",
+    std::printf("[UG-BLAST-4] 2kt Hard Granite Derrick OK | mb=%.2f PGA=%.1fg PPV=%.1fm/s Ra=%.1fm\n",
                 s.seismic_mb, s.peak_ground_accel_g, s.peak_particle_vel_ms, s.crater_radius_m);
   }
 
-  // 5. Progressive Engine 3D Scene 95 Geological Cutaway + Full 360 View + 3/3 DriveSim High+ GLB check!
+  // 5. Progressive Engine 3D Scene 95 Geological Cutaway + Factory Meshes + View 3 + 3/3 DriveSim GLB check!
 #if MS_HAS_PROGRESSIVE_ENGINE
   {
     ms::UndergroundBlastConfig cfg{};
     cfg.preset = ms::UndergroundBlastPreset::OptimumCrater1Kt;
+    cfg.facility = ms::UndergroundFacilityKind::FactoryWorkshop;
     ms::UndergroundBlast3DSolver sol(cfg);
     auto pe = ms::buildUndergroundBlast3DPEScene(sol);
     assert(pe.scene != nullptr && pe.camera != nullptr);
     assert(pe.rear_terrain_mesh != nullptr && pe.front_terrain_mesh != nullptr && pe.cutaway_wall_mesh != nullptr);
     assert(pe.block_meshes.size() == sol.blocks().size());
+    assert(pe.factory_meshes.size() == sol.factoryPieces().size() && pe.factory_meshes.size() >= 120u);
     assert(pe.struct_groups.size() == sol.structures().size());
     assert(ms::driveSimTreeGlbLoadedMask() == 7);
     assert(pe.cutaway_enabled && pe.cutaway_wall_mesh->visible && !pe.front_terrain_mesh->visible);
     ms::setUndergroundBlastCameraView(pe, 1);  // Full 360 surface view!
     assert(!pe.cutaway_enabled && !pe.cutaway_wall_mesh->visible && pe.front_terrain_mesh->visible);
-    ms::setUndergroundBlastCameraView(pe, 2);  // Close-up underground cavity cutaway!
+    ms::setUndergroundBlastCameraView(pe, 3);  // Close-up factory breakup view!
     assert(pe.cutaway_enabled && pe.cutaway_wall_mesh->visible);
     ms::setUndergroundBlastCameraView(pe, 0);
     for (int k = 0; k < 45; ++k) {
       (void)sol.step(0.025);
       ms::syncUndergroundBlast3DPEScene(pe, sol);
     }
-    std::printf("[UG-BLAST-5] PE 3D Scene 95 Cutaway & 360 OK | blocks=%zu structs=%zu trees=%zu glb_mask=%d\n",
-                pe.block_meshes.size(), pe.struct_groups.size(), pe.tree_units.size(), ms::driveSimTreeGlbLoadedMask());
+    std::printf("[UG-BLAST-5] PE 3D Scene 95 Factory + Cutaway OK | blocks=%zu factory=%zu trees=%zu glb_mask=%d\n",
+                pe.block_meshes.size(), pe.factory_meshes.size(), pe.tree_units.size(), ms::driveSimTreeGlbLoadedMask());
   }
 #endif
 

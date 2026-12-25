@@ -139,6 +139,21 @@ const char* undergroundRockTypeLabel(UndergroundRockType r) noexcept {
   return "desert_alluvium";
 }
 
+UndergroundFacilityKind parseUndergroundFacilityKind(const std::string& s) noexcept {
+  if (s == "factory_and_tunnel" || s == "tunnel") return UndergroundFacilityKind::FactoryAndSubTunnel;
+  if (s == "drilling_derrick" || s == "derrick") return UndergroundFacilityKind::DrillingDerrick;
+  return UndergroundFacilityKind::FactoryWorkshop;
+}
+
+const char* undergroundFacilityKindLabel(UndergroundFacilityKind f) noexcept {
+  switch (f) {
+    case UndergroundFacilityKind::FactoryWorkshop: return "factory_workshop";
+    case UndergroundFacilityKind::FactoryAndSubTunnel: return "factory_and_tunnel";
+    case UndergroundFacilityKind::DrillingDerrick: return "drilling_derrick";
+  }
+  return "factory_workshop";
+}
+
 double UndergroundBlast3DSolver::rockDensityKgM3() const noexcept {
   switch (cfg_.rock) {
     case UndergroundRockType::DesertAlluvium: return 1950.0;
@@ -256,10 +271,11 @@ void UndergroundBlast3DSolver::configure(const UndergroundBlastConfig& cfg) {
 }
 
 void UndergroundBlast3DSolver::setLiveParams(double yield_tons_tnt, double depth_of_burial_m,
-                                             UndergroundRockType rock) {
+                                             UndergroundRockType rock, UndergroundFacilityKind facility) {
   cfg_.yield_tons_tnt = clampV(yield_tons_tnt, 25.0, 5000.0);
   cfg_.depth_of_burial_m = clampV(depth_of_burial_m, 6.0, 78.0);
   cfg_.rock = rock;
+  cfg_.facility = facility;
   computeScaling();
 }
 
@@ -286,6 +302,7 @@ void UndergroundBlast3DSolver::buildSite() {
   terrain_y_.assign(static_cast<std::size_t>(kGridN * kGridN), 0.0);
   ejecta_dep_.assign(static_cast<std::size_t>(kGridN * kGridN), 0.0);
   blocks_.clear();
+  factory_pieces_.clear();
   structs_.clear();
   trees_.clear();
   particles_.clear();
@@ -370,9 +387,143 @@ void UndergroundBlast3DSolver::buildSite() {
     blocks_.push_back(b);
   }
 
-  // 3. Surface Structures: Emplacement Drilling Derrick over Ground Zero + 2 Concrete Bunkers + 4 Seismic Masts
-  //    (All positioned in the rear/flank half z <= -2 m so they remain 100% intact in Cutaway View!)
-  structs_.push_back({0, 0,  0.0, 0.0, -3.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, false});
+  // 3. Surface Facility Directly Over Ground Zero:
+  //    Default = Full 37 m x 17 m Brick-and-Steel Industrial Factory Workshop + 22 m Boiler Smokestack + Crane + Machines!
+  if (cfg_.facility != UndergroundFacilityKind::DrillingDerrick) {
+    int fid = 0;
+    auto addFP = [&](int kind, int var, double x, double y, double z,
+                     double hx, double hy, double hz, double rx, double ry, double rz,
+                     double mass_kg, double area_m2, double cd, bool flat_sheet,
+                     double fail_heave, double fail_slope) {
+      UndergroundFactoryPiece3D p{};
+      p.id = fid++;
+      p.kind = kind;
+      p.variant = var;
+      p.hx = hx; p.hy = hy; p.hz = hz;
+      p.mass_kg = mass_kg;
+      p.area_m2 = area_m2;
+      p.cd = cd;
+      p.flat_sheet = flat_sheet;
+      p.init_x = x; p.init_y = y; p.init_z = z;
+      p.x = x; p.y = y; p.z = z;
+      p.rx = rx; p.ry = ry; p.rz = rz;
+      p.fail_heave_m = fail_heave;
+      p.fail_slope = fail_slope;
+      factory_pieces_.push_back(p);
+    };
+
+    // 3a. 12 Reinforced Concrete Foundation Slabs (6 x 2 grid over x in [-18.5, +18.5], z in [-18.5, -1.5], ~16.5 t each!)
+    for (int ix = 0; ix < 6; ++ix) {
+      const double cx = -15.4 + static_cast<double>(ix) * 6.16;
+      for (int iz = 0; iz < 2; ++iz) {
+        const double cz = -5.7 - static_cast<double>(iz) * 8.5;
+        addFP(0, 0, cx, 0.32, cz, 3.02, 0.32, 4.18, 0.0, 0.0, 0.0,
+              16500.0, 12.0, 1.05, false, 1.65, 0.14);
+      }
+    }
+
+    // 3b. 44 Staggered Red-Brick Masonry Perimeter Wall Blocks (with bay window openings on South facade!)
+    const double bh = 1.62;
+    // South wall (z = -1.65, facing cutaway camera — 3 window openings in rows 1-2 so crane & machines show through!)
+    for (int r = 0; r < 4; ++r) {
+      const int cols = 8;
+      const double bw = 36.8 / static_cast<double>(cols);
+      for (int c = 0; c < cols; ++c) {
+        if ((r == 1 || r == 2) && (c == 1 || c == 3 || c == 5 || c == 6)) continue;
+        const double cx = -18.4 + (static_cast<double>(c) + 0.5) * bw;
+        const double cy = 0.64 + (static_cast<double>(r) + 0.5) * bh;
+        addFP(1, (r + c) % 3, cx, cy, -1.65, bw * 0.49, bh * 0.49, 0.24, 0.0, 0.0, 0.0,
+              1900.0 * (8.0 * bw * 0.49 * bh * 0.49 * 0.24), 4.0 * bw * 0.49 * bh * 0.49, 1.08, false,
+              0.95 + 0.20 * (3 - r), 0.08 + 0.02 * (3 - r));
+      }
+    }
+    // North rear brick wall (z = -18.35, 3 rows x 4 wide bays = 12 blocks)
+    for (int r = 0; r < 3; ++r) {
+      for (int c = 0; c < 4; ++c) {
+        const double cx = -13.8 + static_cast<double>(c) * 9.2;
+        const double cy = 0.64 + (static_cast<double>(r) + 0.5) * 2.15;
+        addFP(1, (r + c) % 3, cx, cy, -18.35, 4.52, 1.06, 0.24, 0.0, 0.0, 0.0,
+              1900.0 * 9.2 * 2.12 * 0.48, 19.0, 1.08, false, 1.15, 0.10);
+      }
+    }
+    // West & East brick gable walls (x = -18.5 & +18.5, 4 blocks each = 8 blocks)
+    for (int side = 0; side < 2; ++side) {
+      const double gx = (side == 0) ? -18.5 : 18.5;
+      for (int r = 0; r < 2; ++r) {
+        for (int c = 0; c < 2; ++c) {
+          const double cz = -5.8 - static_cast<double>(c) * 8.4;
+          const double cy = 0.64 + (static_cast<double>(r) + 0.5) * 3.2;
+          addFP(1, (r + side) % 3, gx, cy, cz, 0.24, 1.56, 4.10, 0.0, 0.0, 0.0,
+                1900.0 * 0.48 * 3.12 * 8.2, 24.0, 1.08, false, 1.25, 0.11);
+        }
+      }
+    }
+
+    // 3c. 18 Heavy Steel Portal Frame Columns & Pitched Roof Trusses (6 structural bays along x = -17.5..+17.5!)
+    for (int bay = 0; bay < 6; ++bay) {
+      const double bx = -17.5 + static_cast<double>(bay) * 7.0;
+      addFP(2, 0, bx, 4.35, -2.05, 0.22, 3.75, 0.22, 0.0, 0.0, 0.0, 1850.0, 3.2, 1.15, false, 1.45, 0.12);
+      addFP(2, 0, bx, 4.35, -17.95, 0.22, 3.75, 0.22, 0.0, 0.0, 0.0, 1850.0, 3.2, 1.15, false, 1.45, 0.12);
+      addFP(2, 1, bx, 8.65, -10.0, 0.20, 0.42, 8.45, 0.0, 0.0, 0.0, 2650.0, 14.0, 1.15, false, 1.35, 0.11);
+    }
+
+    // 3d. 24 Corrugated Galvanized Steel Roof & Clerestory Cladding Sheets (~125-185 kg -> fly far on venting!)
+    for (int bay = 0; bay < 6; ++bay) {
+      const double cx = -15.0 + static_cast<double>(bay) * 6.0;
+      addFP(3, 0, cx, 9.65, -5.8, 2.95, 0.06, 4.45, -0.18, 0.0, 0.0, 175.0, 26.2, 1.24, true, 0.85, 0.07);
+      addFP(3, 0, cx, 9.65, -14.2, 2.95, 0.06, 4.45, 0.18, 0.0, 0.0, 175.0, 26.2, 1.24, true, 0.85, 0.07);
+      // Upper corrugated wall frieze panels above the brick walls
+      addFP(3, 1, cx, 7.65, -1.62, 2.95, 0.88, 0.06, 0.0, 0.0, 0.0, 115.0, 10.4, 1.22, true, 0.80, 0.07);
+      addFP(3, 1, cx, 7.65, -18.38, 2.95, 0.88, 0.06, 0.0, 0.0, 0.0, 115.0, 10.4, 1.22, true, 0.80, 0.07);
+    }
+
+    // 3e. Heavy Yellow Overhead Bridge Crane Girder (26 t!) + 4 Green Heavy CNC / Hydraulic Press Machines (8-12 t each!)
+    addFP(4, 1, -2.0, 6.75, -10.0, 0.85, 0.62, 7.65, 0.0, 0.0, 0.0, 26000.0, 12.0, 1.12, false, 1.55, 0.13);
+    const double mx[4] = {-11.5, -3.5, 4.5, 12.0};
+    for (int mi = 0; mi < 4; ++mi) {
+      addFP(4, 2, mx[mi], 2.05, -9.8 + (mi % 2 == 0 ? 1.8 : -1.8), 1.65, 1.40, 1.35, 0.0, 0.0, 0.0,
+            9500.0 + 1200.0 * static_cast<double>(mi % 2), 9.0, 1.10, false, 1.50, 0.13);
+    }
+
+    // 3f. 22 m Red-and-White Brick Factory Boiler Smokestack right beside East gable (x = +23.2, z = -10.0, 6 tiers x 4 arcs = 24!)
+    for (int ti = 0; ti < 6; ++ti) {
+      const double r_mid = 1.45 - 0.08 * static_cast<double>(ti);
+      const double th = 3.55;
+      const double cy = (static_cast<double>(ti) + 0.5) * th;
+      const int cvar = (ti >= 4) ? ((ti % 2 == 0) ? 1 : 2) : 0;
+      for (int ai = 0; ai < 4; ++ai) {
+        const double ang = (ti % 2 == 1 ? 0.25 * kPi : 0.0) + 0.5 * kPi * static_cast<double>(ai);
+        const double ax = 23.2 + std::cos(ang) * r_mid;
+        const double az = -10.0 + std::sin(ang) * r_mid;
+        addFP(5, cvar, ax, cy, az, 0.30, th * 0.49, r_mid * 0.72, 0.0, -ang, 0.0,
+              1450.0, 4.2, 1.08, false, (ti == 0 ? 3.5 : 0.85 + 0.12 * ti), (ti == 0 ? 0.28 : 0.06));
+      }
+    }
+
+    // 3g. 8 Breakable Industrial Bay Window Panes on South facade (shatter immediately on P-wave shock!)
+    const int win_cols[4] = {1, 3, 5, 6};
+    const double bw_w = 36.8 / 8.0;
+    for (int wi = 0; wi < 4; ++wi) {
+      const double wx = -18.4 + (static_cast<double>(win_cols[wi]) + 0.5) * bw_w;
+      addFP(6, 0, wx, 0.64 + 2.0 * bh, -1.62, bw_w * 0.46, bh * 0.96, 0.05, 0.0, 0.0, 0.0,
+            65.0, 12.0, 1.25, true, 0.20, 0.02);
+    }
+
+    // 3h. Optional Subsurface Reinforced Concrete Utility Tunnel / Underground Shelter at y = -18 m right inside the cutaway!
+    if (cfg_.facility == UndergroundFacilityKind::FactoryAndSubTunnel) {
+      for (int si = 0; si < 8; ++si) {
+        const double tx = 20.0 + static_cast<double>(si % 4) * 4.4;
+        const double ty = (si < 4) ? -15.4 : -20.6;
+        addFP(7, si < 4 ? 0 : 1, tx, ty, -1.4, 2.12, 0.55, 2.2, 0.0, 0.0, 0.0,
+              11500.0, 9.5, 1.05, false, 0.5, 0.05);
+      }
+    }
+  } else {
+    // Classic Emplacement Drilling Derrick right over Ground Zero
+    structs_.push_back({0, 0,  0.0, 0.0, -3.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, false});
+  }
+
+  // Always include the 2 perimeter Reinforced Concrete Instrumentation Bunkers & 4 Seismic Telemetry Masts!
   structs_.push_back({1, 1, -46.0, 0.0, -24.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, false});
   structs_.push_back({2, 1,  52.0, 0.0, -20.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, false});
   const double mast_pos[4][2] = {{-32.0, -14.0}, {34.0, -12.0}, {-66.0, -38.0}, {68.0, -34.0}};
@@ -430,6 +581,7 @@ void UndergroundBlast3DSolver::armIntactSite() {
   summary_.cavity_max_radius_m = target_rc_m_;
   summary_.seismic_mb = analyticalSeismicMagnitudeMb(cfg_.yield_tons_tnt, cfg_.rock);
   summary_.boulders_total = 140;
+  summary_.factory_total = static_cast<int>(factory_pieces_.size());
   summary_.regime_label = contained_camouflet_ ? "DEEP CONTAINED CAMOUFLET & SUBSIDENCE" : "OPTIMUM THROWOUT CRATERING";
   summary_.status_label = "SUBSURFACE CHARGE ARMED — DETONATE UNDERGROUND";
 }
@@ -769,7 +921,116 @@ UndergroundBlastSummary UndergroundBlast3DSolver::step(double dt_s) {
         }
       }
 
-      // 5. Step Surface Structures (Drilling Derrick over GZ, 2 Concrete Bunkers, 4 Seismic Masts)
+      // 4b. Step Industrial Factory Hall, Boiler Smokestack & Subsurface Tunnel Pieces (TRUE NEWTONIAN 6-DOF!)
+      for (auto& fp : factory_pieces_) {
+        if (fp.kind == 7) {
+          // Subsurface RC Utility Tunnel / Shelter arch at y = -18 m: caves in when compressive P-wave hits!
+          const double r_gz = std::hypot(fp.x, fp.y + cfg_.depth_of_burial_m);
+          if (!fp.detached && p_wave_r_m_ >= r_gz && r_gz < target_rc_m_ * 3.8) {
+            fp.detached = true;
+            fp.damage = 1.0;
+            fp.vx = (fp.x / std::max(1.0, r_gz)) * 2.2;
+            fp.vy = (fp.variant == 0) ? -2.4 : 0.4;
+            fp.wz = 1.4 * hashDet(fp.id * 29 + 3);
+            if (sub == 0) spawnParticle(fp.x, fp.y, fp.z, 0.0, 1.0, 0.0, 2.5, 3.2, 0.0, 0, 2, fp.id + 7100);
+          } else if (fp.detached && !fp.grounded) {
+            const double tun_floor = -21.2 + fp.hy;
+            bool newly_g = false;
+            stepUndergroundBallisticBody(fp.x, fp.y, fp.z, fp.vx, fp.vy, fp.vz,
+                                         fp.rx, fp.ry, fp.rz, fp.wx, fp.wy, fp.wz,
+                                         fp.mass_kg, fp.area_m2, fp.cd, 0.0, 0.0,
+                                         tun_floor, 0.12, 0.80, dt, fp.grounded, newly_g);
+          }
+          continue;
+        }
+
+        const double surf_y = sampleTerrainY(fp.x, fp.z);
+        const double dh_dx = (sampleTerrainY(fp.x + 1.5, fp.z) - sampleTerrainY(fp.x - 1.5, fp.z)) / 3.0;
+        const double dh_dz = (sampleTerrainY(fp.x, fp.z + 1.5) - sampleTerrainY(fp.x, fp.z - 1.5)) / 3.0;
+        const double slope = std::hypot(dh_dx, dh_dz);
+        const double r_xy = std::max(0.5, std::hypot(fp.x, fp.z));
+
+        if (!fp.detached) {
+          // Track elastic surface upheaval / subsidence tilt before anchor bolts & mortar snap!
+          fp.y = fp.init_y + surf_y;
+          fp.rz = clampV(dh_dx * 0.85, -0.45, 0.45);
+          fp.rx = clampV(-dh_dz * 0.85, -0.45, 0.45);
+
+          const bool wave_arrived = (blast_age_s_ >= t_spall_s_ + 0.02);
+          const bool under_dome_or_sink = (std::abs(surf_y) >= fp.fail_heave_m || slope >= fp.fail_slope);
+          const bool shock_break = (wave_arrived && fp.kind == 6);  // Windows shatter on initial P-wave spall!
+          const bool vent_strip = (!contained_camouflet_ && vented_ && fp.kind == 3 && r_xy < target_ra_m_ * 1.15);
+          const bool chimney_whip = (fp.kind == 5 && blast_age_s_ >= t_spall_s_ + 0.25 &&
+                                     (slope > fp.fail_slope || rayleigh_r_m_ > r_xy * 0.85));
+
+          if (under_dome_or_sink || shock_break || vent_strip || chimney_whip) {
+            fp.detached = true;
+            fp.damage = 1.0;
+            const double dir_x = fp.x / r_xy;
+            const double dir_z = fp.z / r_xy;
+            if (contained_camouflet_) {
+              // Deep Contained Camouflet: ZERO fake upward explosion! Foundation drops & tilts straight into sinkhole!
+              const double pull_in = (r_xy < target_ra_m_ * 1.25) ? -1.4 : 0.3;
+              fp.vx = dir_x * pull_in + 0.6 * hashDet(fp.id * 17 + 1);
+              fp.vy = (fp.kind == 6) ? -0.5 : -0.35;
+              fp.vz = dir_z * pull_in + 0.6 * hashDet(fp.id * 23 + 3);
+              const double sp = clampV(1.6 * std::pow(2000.0 / std::max(100.0, fp.mass_kg), 0.22), 0.25, 3.2);
+              fp.wx = sp * hashDet(fp.id * 29 + 5);
+              fp.wy = sp * 0.5 * hashDet(fp.id * 31 + 7);
+              fp.wz = sp * (-dir_x * 0.9 + 0.4 * hashDet(fp.id * 37 + 11));
+            } else {
+              // Throwout Cratering: rising +16 m earth dome imparts authentic mass-scaled upward & outward heave!
+              const double r_n = clampV(r_xy / std::max(8.0, target_ra_m_), 0.05, 1.2);
+              const double dome_v = clampV(dome_max_m_ * 1.25 * std::max(0.12, 1.0 - 0.65 * r_n), 2.5, 22.0);
+              const double m_fac = clampV(std::pow(1800.0 / std::max(80.0, fp.mass_kg), 0.24), 0.42, 1.65);
+              const double v_up = (fp.kind == 5) ? (1.2 * m_fac) : (dome_v * m_fac * (0.65 + 0.35 * std::abs(hashDet(fp.id * 19 + 3))));
+              const double v_out = dome_v * m_fac * (0.35 + 0.55 * r_n);
+              fp.vx = dir_x * v_out + 1.4 * hashDet(fp.id * 17 + 1);
+              fp.vy = clampV(v_up, 0.5, 24.0);
+              fp.vz = dir_z * v_out + 1.4 * hashDet(fp.id * 23 + 3);
+              const double sp = clampV(2.6 * m_fac, 0.35, 5.2);
+              fp.wx = sp * hashDet(fp.id * 29 + 5);
+              fp.wy = sp * hashDet(fp.id * 31 + 7);
+              fp.wz = sp * hashDet(fp.id * 37 + 11);
+            }
+            if (sub == 0 && (fp.kind == 1 || fp.kind == 5 || fp.kind == 0)) {
+              spawnParticle(fp.x, fp.y, fp.z, fp.vx * 0.4, std::max(0.5, fp.vy * 0.3), fp.vz * 0.4,
+                            2.8, 3.6, 0.0, 0, 1, fp.id + 7500);
+            }
+          }
+        } else if (!fp.grounded) {
+          // True Newtonian 6-DOF integration under strict g = 9.81 m/s^2 + venting base-surge wind on light steel sheets!
+          double wx_air = 0.0, wz_air = 0.0;
+          if (!contained_camouflet_ && vented_ && fp.flat_sheet) {
+            const double w_rad = clampV(42.0 * std::exp(-std::max(0.0, blast_age_s_ - t_vent_s_) * 0.65), 0.0, 48.0);
+            wx_air = (fp.x / r_xy) * w_rad;
+            wz_air = (fp.z / r_xy) * w_rad;
+          }
+          const double min_h = std::max(0.18, std::min({fp.hx, fp.hy, fp.hz}));
+          const double floor_y = surf_y + min_h;
+          bool newly_g = false;
+          stepUndergroundBallisticBody(fp.x, fp.y, fp.z, fp.vx, fp.vy, fp.vz,
+                                       fp.rx, fp.ry, fp.rz, fp.wx, fp.wy, fp.wz,
+                                       fp.mass_kg, fp.area_m2, fp.cd, wx_air, wz_air,
+                                       floor_y, (fp.kind == 3 ? 0.22 : 0.14),
+                                       (fp.kind == 3 ? 0.58 : 0.76), dt, fp.grounded, newly_g);
+          if (newly_g && sub == 0 && (fp.kind == 0 || fp.kind == 1 || fp.kind == 4 || fp.kind == 5)) {
+            spawnParticle(fp.x, floor_y + 0.3, fp.z, 0.0, 1.5, 0.0, 2.2, 2.8, 0.0, 0, 1, fp.id + 8100);
+          }
+        } else {
+          // Grounded debris stays seated on the evolving crater/sinkhole terrain surface!
+          const double min_h = std::max(0.18, std::min({fp.hx, fp.hy, fp.hz}));
+          const double target_y = surf_y + min_h;
+          if (fp.y > target_y + 0.45) {
+            // If crater/sinkhole drops out further beneath a previously landed piece, wake it back up under gravity!
+            fp.grounded = false;
+          } else {
+            fp.y = target_y;
+          }
+        }
+      }
+
+      // 5. Step Surface Structures (Drilling Derrick if enabled, 2 Concrete Bunkers, 4 Seismic Masts)
       for (auto& st : structs_) {
         const double r = std::max(0.5, std::hypot(st.x, st.z));
         const double surf_y = sampleTerrainY(st.x, st.z);
@@ -944,6 +1205,14 @@ UndergroundBlastSummary UndergroundBlast3DSolver::step(double dt_s) {
   }
   int t_snap = 0;
   for (const auto& tr : trees_) if (tr.failure == TreeFailureState::SnappedMidTrunk) ++t_snap;
+  int f_col = 0, f_air = 0, f_cr = 0;
+  for (const auto& fp : factory_pieces_) {
+    if (fp.detached) {
+      ++f_col;
+      if (!fp.grounded) ++f_air;
+      if (fp.y < -1.0 && fp.kind != 7) ++f_cr;
+    }
+  }
 
   const double w_kt = std::max(0.01, cfg_.yield_tons_tnt / 1000.0);
   const double mb = analyticalSeismicMagnitudeMb(cfg_.yield_tons_tnt, cfg_.rock);
@@ -985,6 +1254,10 @@ UndergroundBlastSummary UndergroundBlast3DSolver::step(double dt_s) {
   summary_.boulders_airborne = b_air;
   summary_.boulders_landed = b_land;
   summary_.chimney_blocks_fallen = chim_fallen;
+  summary_.factory_total = static_cast<int>(factory_pieces_.size());
+  summary_.factory_collapsed = f_col;
+  summary_.factory_airborne = f_air;
+  summary_.factory_in_crater = f_cr;
   summary_.trees_snapped = t_snap;
   summary_.regime_label = contained_camouflet_ ? "DEEP CONTAINED CAMOUFLET & SUBSIDENCE" : "OPTIMUM THROWOUT CRATERING";
 
@@ -1011,15 +1284,16 @@ UndergroundBlastSummary UndergroundBlast3DSolver::step(double dt_s) {
 }
 
 std::string UndergroundBlast3DSolver::statusJson() const {
-  char buf[780];
+  char buf[900];
   std::snprintf(
       buf, sizeof(buf),
-      "{\"preset\":\"%s\",\"rock\":\"%s\",\"t\":%.3f,\"y\":%.0f,\"dob\":%.1f,\"sdob\":%.1f,"
+      "{\"preset\":\"%s\",\"rock\":\"%s\",\"fac\":\"%s\",\"t\":%.3f,\"y\":%.0f,\"dob\":%.1f,\"sdob\":%.1f,"
       "\"cont\":%d,\"rc\":%.1f,\"rcmax\":%.1f,\"tk\":%.0f,\"rp\":%.1f,\"rs\":%.1f,\"rr\":%.1f,"
       "\"dome\":%.1f,\"cra\":%.1f,\"cda\":%.1f,\"lip\":%.1f,\"chimy\":%.1f,\"mb\":%.2f,"
       "\"pga\":%.2f,\"ppv\":%.2f,\"bsr\":%.1f,\"btot\":%d,\"bair\":%d,\"bland\":%d,"
-      "\"chblk\":%d,\"tsnap\":%d,\"ph\":%d,\"reg\":\"%s\",\"st\":\"%s\"}",
+      "\"chblk\":%d,\"ftot\":%d,\"fcol\":%d,\"fair\":%d,\"fcr\":%d,\"tsnap\":%d,\"ph\":%d,\"reg\":\"%s\",\"st\":\"%s\"}",
       undergroundBlastPresetLabel(cfg_.preset), undergroundRockTypeLabel(cfg_.rock),
+      undergroundFacilityKindLabel(cfg_.facility),
       summary_.blast_age_s, summary_.yield_tons_tnt, summary_.depth_of_burial_m, summary_.scaled_dob_m_kt13,
       summary_.is_contained_camouflet ? 1 : 0,
       summary_.cavity_radius_m, summary_.cavity_max_radius_m, summary_.cavity_temp_k,
@@ -1028,7 +1302,8 @@ std::string UndergroundBlast3DSolver::statusJson() const {
       summary_.ejecta_lip_height_m, summary_.chimney_top_y_m, summary_.seismic_mb,
       summary_.peak_ground_accel_g, summary_.peak_particle_vel_ms, summary_.base_surge_radius_m,
       summary_.boulders_total, summary_.boulders_airborne, summary_.boulders_landed,
-      summary_.chimney_blocks_fallen, summary_.trees_snapped, summary_.blast_phase,
+      summary_.chimney_blocks_fallen, summary_.factory_total, summary_.factory_collapsed,
+      summary_.factory_airborne, summary_.factory_in_crater, summary_.trees_snapped, summary_.blast_phase,
       summary_.regime_label.c_str(), summary_.status_label.c_str());
   return buf;
 }

@@ -15555,6 +15555,12 @@ void buildGeologicalCutawayWallGeometry(const std::shared_ptr<fs::BufferGeometry
         const double cu = std::abs(x) / std::max(1.0, sum.cavity_max_radius_m * 0.88);
         z = std::min(z, -6.5 * std::sqrt(std::max(0.0, 1.0 - cu * cu)));
       }
+      // Recess subsurface RC utility tunnel chamber in FactoryAndSubTunnel mode (x in [18, 36], y in [-21, -15])!
+      const bool in_tunnel = (sim.config().facility == UndergroundFacilityKind::FactoryAndSubTunnel &&
+                              x > 18.0 && x < 35.6 && y > -21.2 && y < -14.8);
+      if (in_tunnel) {
+        z = std::min(z, -4.6);
+      }
 
       pos.push_back(static_cast<float>(x));
       pos.push_back(static_cast<float>(y));
@@ -15614,7 +15620,7 @@ void buildGeologicalCutawayWallGeometry(const std::shared_ptr<fs::BufferGeometry
           cb *= (1.0f - 0.42f * k);
         }
       }
-      if (in_chimney) {
+      if (in_chimney || in_tunnel) {
         cr *= 0.42f; cg *= 0.40f; cb *= 0.38f;
       }
 
@@ -15668,7 +15674,7 @@ void buildGeologicalCutawayWallGeometry(const std::shared_ptr<fs::BufferGeometry
 }  // namespace
 
 void setUndergroundBlastCameraView(UndergroundBlastPeScene& pe_scene, int view_idx) {
-  pe_scene.view_mode = std::clamp(view_idx, 0, 2);
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
   pe_scene.cutaway_enabled = (pe_scene.view_mode != 1);
   if (pe_scene.front_terrain_mesh) pe_scene.front_terrain_mesh->visible = !pe_scene.cutaway_enabled;
   if (pe_scene.cutaway_wall_mesh) pe_scene.cutaway_wall_mesh->visible = pe_scene.cutaway_enabled;
@@ -15683,8 +15689,12 @@ void setUndergroundBlastCameraView(UndergroundBlastPeScene& pe_scene, int view_i
     // Close-up underground cavity, geological strata & chimney collapse cutaway!
     pe_scene.camera->position.set(8.0, -14.0, 88.0);
     pe_scene.camera->lookAt(0.0, -26.0, 0.0);
+  } else if (pe_scene.view_mode == 3) {
+    // Close-up on the Industrial Factory Hall, 22 m Boiler Smokestack, Yellow Crane & Crater Foundation!
+    pe_scene.camera->position.set(14.0, 19.0, 56.0);
+    pe_scene.camera->lookAt(2.0, 2.5, -10.0);
   } else {
-    // Default View 0: Iconic 3D Geological Cutaway + Surface Crater/Dome/Boulders combined!
+    // Default View 0: Iconic 3D Geological Cutaway + Surface Factory/Crater/Dome combined!
     pe_scene.camera->position.set(14.0, 26.0, 134.0);
     pe_scene.camera->lookAt(0.0, -14.0, -6.0);
   }
@@ -15945,6 +15955,82 @@ UndergroundBlastPeScene buildUndergroundBlast3DPEScene(const UndergroundBlast3DS
     out.struct_groups.push_back(std::move(grp));
   }
 
+  // 5b. Build ALL 6-DOF Industrial Factory Hall, Boiler Smokestack, Bridge Crane, Machinery & Subsurface Tunnel Meshes!
+  fs::MaterialParams brick_a_p{};
+  brick_a_p.color = fs::Color(0x9a4b38u);
+  brick_a_p.map = proceduralRedClayBrickTexture();
+  brick_a_p.shininess = 8.0;
+  auto brick_a_mat = fs::phong(brick_a_p);
+  brick_a_mat->patch = createArchitecturalPbrPatch(0.45, 0.90, 0.35, 0.05, 0.14);
+
+  fs::MaterialParams brick_b_p{};
+  brick_b_p.color = fs::Color(0x883f2eu);
+  brick_b_p.map = proceduralRedClayBrickTexture();
+  brick_b_p.shininess = 8.0;
+  auto brick_b_mat = fs::phong(brick_b_p);
+
+  fs::MaterialParams white_band_p{};
+  white_band_p.color = fs::Color(0xdcd8d0u);
+  white_band_p.map = proceduralConcreteMasonryTexture();
+  white_band_p.shininess = 10.0;
+  auto white_band_mat = fs::phong(white_band_p);
+
+  fs::MaterialParams sheet_p{};
+  sheet_p.color = fs::Color(0x6d7f90u);
+  sheet_p.map = proceduralBrushedMetalTexture();
+  sheet_p.shininess = 28.0;
+  sheet_p.side = fs::Side::Double;
+  auto sheet_mat = fs::phong(sheet_p);
+
+  fs::MaterialParams sheet_frieze_p{};
+  sheet_frieze_p.color = fs::Color(0x556470u);
+  sheet_frieze_p.map = proceduralBrushedMetalTexture();
+  sheet_frieze_p.shininess = 22.0;
+  sheet_frieze_p.side = fs::Side::Double;
+  auto sheet_frieze_mat = fs::phong(sheet_frieze_p);
+
+  fs::MaterialParams mach_p{};
+  mach_p.color = fs::Color(0x3a6f54u);
+  mach_p.map = proceduralBrushedMetalTexture();
+  mach_p.shininess = 32.0;
+  auto mach_mat = fs::phong(mach_p);
+
+  fs::MaterialParams win_p{};
+  win_p.color = fs::Color(0x7cb8d8u);
+  win_p.emissive = fs::Color(0x284e68u);
+  win_p.emissiveIntensity = 0.25;
+  win_p.transparent = true;
+  win_p.opacity = 0.52;
+  win_p.shininess = 90.0;
+  win_p.side = fs::Side::Double;
+  auto win_mat = fs::phong(win_p);
+
+  fs::MaterialParams tun_p{};
+  tun_p.color = fs::Color(0x7c7a74u);
+  tun_p.map = proceduralConcreteMasonryTexture();
+  tun_p.shininess = 8.0;
+  auto tun_mat = fs::phong(tun_p);
+
+  for (const auto& fp : sim.factoryPieces()) {
+    std::shared_ptr<fs::Material> mat = conc_mat;
+    if (fp.kind == 0) mat = conc_mat;
+    else if (fp.kind == 1) mat = (fp.variant == 0) ? brick_a_mat : brick_b_mat;
+    else if (fp.kind == 2) mat = steel_mat;
+    else if (fp.kind == 3) mat = (fp.variant == 0) ? sheet_mat : sheet_frieze_mat;
+    else if (fp.kind == 4) mat = (fp.variant == 1) ? yellow_mat : mach_mat;
+    else if (fp.kind == 5) mat = (fp.variant == 1) ? white_band_mat : ((fp.variant == 2) ? derrick_red_mat : brick_a_mat);
+    else if (fp.kind == 6) mat = win_mat;
+    else if (fp.kind == 7) mat = tun_mat;
+
+    auto mesh = fs::make<fs::Mesh>(fs::boxGeometry(fp.hx * 2.0, fp.hy * 2.0, fp.hz * 2.0), mat);
+    mesh->position.set(fp.x, fp.y, fp.z);
+    mesh->rotation.set(fp.rx, fp.ry, fp.rz);
+    mesh->castShadow = (fp.kind != 6 && fp.kind != 7);
+    mesh->receiveShadow = true;
+    out.scene->add(mesh);
+    out.factory_meshes.push_back(std::move(mesh));
+  }
+
   // 6. 14 Genuine DriveSim High+ CC0 GLB Trees on the surrounding steppe!
   out.trees_group = fs::make<fs::Group>();
   out.scene->add(out.trees_group);
@@ -16069,6 +16155,28 @@ void syncUndergroundBlast3DPEScene(UndergroundBlastPeScene& pe_scene, const Unde
     if (m->visible) {
       m->position.set(b.x, b.y, b.z);
       m->rotation.set(b.rx, b.ry, b.rz);
+    }
+  }
+
+  // 3b. Sync ALL 6-DOF Industrial Factory Hall, Boiler Smokestack, Crane, Machinery & Subsurface Tunnel Pieces!
+  const auto& fps = sim.factoryPieces();
+  for (std::size_t i = 0; i < pe_scene.factory_meshes.size() && i < fps.size(); ++i) {
+    auto& m = pe_scene.factory_meshes[i];
+    if (!m) continue;
+    const auto& fp = fps[i];
+    if (fp.kind == 6 && fp.detached) {
+      m->visible = false;
+      continue;
+    }
+    if (fp.kind == 7) {
+      m->visible = pe_scene.cutaway_enabled;
+    } else {
+      const bool hide_front = (pe_scene.cutaway_enabled && fp.z > 2.5 && fp.y < 1.5 && fp.grounded);
+      m->visible = !hide_front;
+    }
+    if (m->visible) {
+      m->position.set(fp.x, fp.y, fp.z);
+      m->rotation.set(fp.rx, fp.ry, fp.rz);
     }
   }
 

@@ -30,16 +30,49 @@ enum class UndergroundRockType {
   WetClay = 3                 // rho=2050 kg/m^3, cP=1900 m/s, huge apparent crater & heavy base surge
 };
 
+enum class UndergroundFacilityKind {
+  FactoryWorkshop = 0,          // 38 m x 18 m Brick & Steel Industrial Factory Hall + 22 m Boiler Smokestack + Crane + Machines over GZ!
+  FactoryAndSubTunnel = 1,      // Industrial Factory Hall + Subsurface Reinforced Concrete Utility Tunnel at y = -18 m in cutaway!
+  DrillingDerrick = 2           // Classic Test-Site Emplacement Drilling Derrick over Ground Zero
+};
+
 [[nodiscard]] UndergroundBlastPreset parseUndergroundBlastPreset(const std::string& s) noexcept;
 [[nodiscard]] const char* undergroundBlastPresetLabel(UndergroundBlastPreset p) noexcept;
 [[nodiscard]] UndergroundRockType parseUndergroundRockType(const std::string& s) noexcept;
 [[nodiscard]] const char* undergroundRockTypeLabel(UndergroundRockType r) noexcept;
+[[nodiscard]] UndergroundFacilityKind parseUndergroundFacilityKind(const std::string& s) noexcept;
+[[nodiscard]] const char* undergroundFacilityKindLabel(UndergroundFacilityKind f) noexcept;
 
 struct UndergroundBlastConfig {
   UndergroundBlastPreset preset = UndergroundBlastPreset::OptimumCrater1Kt;
   UndergroundRockType rock = UndergroundRockType::DesertAlluvium;
+  UndergroundFacilityKind facility = UndergroundFacilityKind::FactoryWorkshop;
   double yield_tons_tnt = 0.0;       // 0 = auto from preset (150 t, 400 t, 1000 t = 1 kt, 2000 t = 2 kt)
   double depth_of_burial_m = 0.0;    // 0 = auto from preset (11 m .. 78 m)
+};
+
+/// 6-DOF Structural Piece of the Industrial Factory Hall / Boiler Smokestack / Subsurface Tunnel over Ground Zero!
+/// Integrated strictly by true SI volumetric/areal mass (kg), g = 9.81 m/s^2, semi-implicit quadratic drag & Coulomb friction.
+struct UndergroundFactoryPiece3D {
+  int id = 0;
+  int kind = 0;          // 0=RCFoundationSlab, 1=BrickWallBlock, 2=SteelPortalFrame, 3=CorrugatedSteelSheet,
+                         // 4=HeavyMachineOrCrane, 5=FactorySmokestackArc, 6=FactoryWindowPane, 7=SubsurfaceTunnelArch
+  int variant = 0;       // Visual variant (0=red brick/grey steel, 1=white stripe/yellow crane, 2=green machine)
+  double hx = 1.0, hy = 0.6, hz = 0.25;
+  double mass_kg = 1600.0;
+  double area_m2 = 4.0;
+  double cd = 1.10;
+  bool flat_sheet = false;
+  double init_x = 0.0, init_y = 0.0, init_z = 0.0;
+  double x = 0.0, y = 0.0, z = 0.0;
+  double vx = 0.0, vy = 0.0, vz = 0.0;
+  double rx = 0.0, ry = 0.0, rz = 0.0;
+  double wx = 0.0, wy = 0.0, wz = 0.0;
+  double fail_heave_m = 1.2;    // Ground heave/drop or differential tilt threshold to break anchor/mortar bond
+  double fail_slope = 0.12;
+  double damage = 0.0;
+  bool detached = false;
+  bool grounded = false;
 };
 
 /// 6-DOF Fractured Rock Boulder, Spall Slab, Chimney Collapse Block, or Surface Derrick/Bunker Fragment!
@@ -116,6 +149,10 @@ struct UndergroundBlastSummary {
   int boulders_airborne = 0;
   int boulders_landed = 0;
   int chimney_blocks_fallen = 0;
+  int factory_total = 0;
+  int factory_collapsed = 0;
+  int factory_airborne = 0;
+  int factory_in_crater = 0;
   int trees_snapped = 0;
   int blast_phase = 0;  // 0=Armed, 1=SubsurfaceShockAndDome, 2=VentingAndEjectaCurtain, 3=ChimneySubsidence, 4=BaseSurgeAndSettling
   std::string regime_label = "OPTIMUM THROWOUT CRATERING";
@@ -131,7 +168,8 @@ class UndergroundBlast3DSolver {
   explicit UndergroundBlast3DSolver(const UndergroundBlastConfig& cfg = {});
 
   void configure(const UndergroundBlastConfig& cfg);
-  void setLiveParams(double yield_tons_tnt, double depth_of_burial_m, UndergroundRockType rock);
+  void setLiveParams(double yield_tons_tnt, double depth_of_burial_m, UndergroundRockType rock,
+                     UndergroundFacilityKind facility = UndergroundFacilityKind::FactoryWorkshop);
   void armIntactSite();
   void detonate();
   UndergroundBlastSummary step(double dt_s);
@@ -154,6 +192,7 @@ class UndergroundBlast3DSolver {
   [[nodiscard]] const std::vector<double>& terrainHeightGrid() const noexcept { return terrain_y_; }
   [[nodiscard]] const std::vector<double>& ejectaDepositGrid() const noexcept { return ejecta_dep_; }
   [[nodiscard]] const std::vector<UndergroundRockBlock3D>& blocks() const noexcept { return blocks_; }
+  [[nodiscard]] const std::vector<UndergroundFactoryPiece3D>& factoryPieces() const noexcept { return factory_pieces_; }
   [[nodiscard]] const std::vector<UndergroundSurfaceStruct3D>& structures() const noexcept { return structs_; }
   [[nodiscard]] const std::vector<BlastTreeInstance3D>& trees() const noexcept { return trees_; }
   [[nodiscard]] const std::vector<UndergroundParticle3D>& particles() const noexcept { return particles_; }
@@ -199,6 +238,7 @@ class UndergroundBlast3DSolver {
   std::vector<double> terrain_y_;     // kGridN * kGridN current surface elevation (m)
   std::vector<double> ejecta_dep_;    // kGridN * kGridN deposited landed rock/soil height (m)
   std::vector<UndergroundRockBlock3D> blocks_;
+  std::vector<UndergroundFactoryPiece3D> factory_pieces_;
   std::vector<UndergroundSurfaceStruct3D> structs_;
   std::vector<BlastTreeInstance3D> trees_;
   std::vector<UndergroundParticle3D> particles_;

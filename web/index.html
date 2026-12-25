@@ -2308,11 +2308,19 @@ G01 X-110 Y20 Z-24</textarea>
             <option value="shallow_venting_150t">150 t @ 11 m Wet Clay (Shallow Super-Venting Gas Jet + Airblast)</option>
           </select>
         </label>
+        <label class="field"><span data-i18n="ui.m51_facility">Surface Structure Over Ground Zero</span>
+          <select id="inp-m51-facility">
+            <option value="factory_workshop">Brick &amp; Steel Industrial Factory Hall + 22 m Boiler Smokestack + Bridge Crane</option>
+            <option value="factory_and_tunnel">Industrial Factory Hall + Subsurface Concrete Utility Tunnel (-18 m)</option>
+            <option value="drilling_derrick">Test-Site Steel Emplacement Drilling Derrick</option>
+          </select>
+        </label>
         <label class="field"><span data-i18n="ui.m51_view">3D Camera &amp; Cutaway Mode</span>
           <select id="inp-m51-view">
-            <option value="0">3D Geological Cutaway + Surface Crater / Dome (Strata + Cavity + P/S Waves)</option>
-            <option value="1">Full 360-Degree Surface Crater, Ejecta Rim &amp; Base Surge Panorama</option>
-            <option value="2">Underground Cavity, Melt Liner &amp; Rubble Chimney Close-Up</option>
+            <option value="0">3D Geological Cutaway + Factory Hall &amp; Crater (Strata + Cavity + P/S Waves)</option>
+            <option value="3">Close-Up: Factory Workshop Brick Walls, Bridge Crane &amp; Crater Foundation</option>
+            <option value="1">Full 360-Degree Surface Crater, Factory Ruin &amp; Base Surge Panorama</option>
+            <option value="2">Underground Cavity, Tunnel &amp; Rubble Chimney Close-Up</option>
           </select>
         </label>
         <label class="field"><span data-i18n="ui.m51_rock">Host Rock Geology &amp; Density</span>
@@ -2441,6 +2449,6 @@ G01 X-110 Y20 Z-24</textarea>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=59"></script>
+  <script src="app.js?v=60"></script>
 </body>
 </html>

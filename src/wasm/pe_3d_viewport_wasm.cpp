@@ -722,8 +722,8 @@ struct Pe3DViewportApp {
   bool ub12_user_interacted = false;
   std::unique_ptr<ms::UrbanBlastWave3DSolver> ub12_sim; ms::UrbanBlastWavePeScene ub12_pe{}; std::string last_ub12_json = "{}";
 
-  // Scene 95: Powerful Underground Explosion — 3D Geological Cutaway, Cratering & Deep Subsidence Sinkhole!
-  std::string ug13_preset = "optimum_crater_1kt", ug13_rock = "desert_alluvium";
+  // Scene 95: Powerful Underground Explosion — 3D Geological Cutaway, Factory Hall, Cratering & Subsidence!
+  std::string ug13_preset = "optimum_crater_1kt", ug13_rock = "desert_alluvium", ug13_facility = "factory_workshop";
   double ug13_yield_t = 1000.0, ug13_dob_m = 34.0;
   int ug13_view = 0;
   bool ug13_user_interacted = false;
@@ -1741,6 +1741,7 @@ struct Pe3DViewportApp {
     ms::UndergroundBlastConfig c{};
     c.preset = ms::parseUndergroundBlastPreset(ug13_preset);
     c.rock = ms::parseUndergroundRockType(ug13_rock);
+    c.facility = ms::parseUndergroundFacilityKind(ug13_facility);
     c.yield_tons_tnt = std::clamp(ug13_yield_t, 25.0, 5000.0);
     c.depth_of_burial_m = std::clamp(ug13_dob_m, 6.0, 78.0);
     ug13_sim = std::make_unique<ms::UndergroundBlast3DSolver>(c);
@@ -2909,6 +2910,8 @@ struct Pe3DViewportApp {
             tx = 0.0; ty = 4.0; tz = -4.0; dist = 122.0;
           } else if (ug13_view == 2) {
             tx = 0.0; ty = -26.0; tz = 0.0; dist = 94.0;
+          } else if (ug13_view == 3) {
+            tx = 2.0; ty = 2.5; tz = -10.0; dist = 68.0;
           } else {
             tx = 0.0; ty = -14.0; tz = -6.0; dist = 148.0;
           }
@@ -5838,20 +5841,24 @@ PE3D_EXPORT const char* pe3d_urban_blast12_status_json() {
   return g_app.last_ub12_json.c_str();
 }
 
-// --- Material Simulator 13.0 C-APIs: Powerful Underground Explosion Cutaway & Cratering (Scene 95) ---
+// --- Material Simulator 13.0 C-APIs: Powerful Underground Explosion Cutaway, Factory & Cratering (Scene 95) ---
 PE3D_EXPORT void pe3d_set_underground_blast13_params(const char* preset, const char* rock,
-                                                     double yield_tons, double dob_m) {
+                                                     const char* facility, double yield_tons, double dob_m) {
   const bool preset_changed = (preset && preset[0] && g_app.ug13_preset != preset);
   const bool rock_changed = (rock && rock[0] && g_app.ug13_rock != rock);
+  const bool fac_changed = (facility && facility[0] && g_app.ug13_facility != facility);
   if (preset && preset[0]) g_app.ug13_preset = preset;
   if (rock && rock[0]) g_app.ug13_rock = rock;
+  if (facility && facility[0]) g_app.ug13_facility = facility;
   g_app.ug13_yield_t = yield_tons;
   g_app.ug13_dob_m = dob_m;
   if (g_app.ready) {
-    if (!g_app.ug13_sim || preset_changed || rock_changed) {
+    if (!g_app.ug13_sim || preset_changed || rock_changed || fac_changed) {
       g_app.rebuildUndergroundBlast13();
     } else {
-      g_app.ug13_sim->setLiveParams(yield_tons, dob_m, ms::parseUndergroundRockType(g_app.ug13_rock));
+      g_app.ug13_sim->setLiveParams(yield_tons, dob_m,
+                                    ms::parseUndergroundRockType(g_app.ug13_rock),
+                                    ms::parseUndergroundFacilityKind(g_app.ug13_facility));
     }
   }
 }
@@ -5873,13 +5880,13 @@ PE3D_EXPORT void pe3d_underground_blast13_reset() {
   }
 }
 PE3D_EXPORT void pe3d_underground_blast13_set_view(int view_idx) {
-  g_app.ug13_view = std::clamp(view_idx, 0, 2);
+  g_app.ug13_view = std::clamp(view_idx, 0, 3);
   if (g_app.ug13_pe.scene) {
     ms::setUndergroundBlastCameraView(g_app.ug13_pe, g_app.ug13_view);
     if (g_app.ug13_sim) ms::syncUndergroundBlast3DPEScene(g_app.ug13_pe, *g_app.ug13_sim);
   }
-  g_app.orbit.target_yaw = (g_app.ug13_view == 1) ? 0.16 : ((g_app.ug13_view == 2) ? 0.08 : 0.12);
-  g_app.orbit.target_pitch = (g_app.ug13_view == 1) ? 0.38 : ((g_app.ug13_view == 2) ? 0.10 : 0.24);
+  g_app.orbit.target_yaw = (g_app.ug13_view == 1) ? 0.16 : ((g_app.ug13_view == 3) ? 0.18 : ((g_app.ug13_view == 2) ? 0.08 : 0.12));
+  g_app.orbit.target_pitch = (g_app.ug13_view == 1) ? 0.38 : ((g_app.ug13_view == 3) ? 0.22 : ((g_app.ug13_view == 2) ? 0.10 : 0.24));
   g_app.orbit.target_zoom = 1.0;
 }
 PE3D_EXPORT const char* pe3d_underground_blast13_status_json() {

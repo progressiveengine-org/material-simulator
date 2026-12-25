@@ -485,6 +485,7 @@
   "ui.quick_underground_blast13": "强力地下爆炸 (地质剖面 + 弹坑 + 沉降漏斗)",
   "showcase.underground_blast_13": "强力地下爆炸 3D (地质剖面 + 抛掷弹坑 + 深埋封闭空腔坍塌)",
   "ui.m51_preset": "地下爆炸模式与工况",
+  "ui.m51_facility": "爆心上方地面建筑结构",
   "ui.m51_view": "3D视角与地质剖面模式",
   "ui.m51_rock": "围岩地质与密度",
   "ui.m51_yield": "地下装药当量 (公吨 TNT)",

@@ -485,6 +485,7 @@
   "ui.quick_underground_blast13": "Explosión Subterránea Potente (Corte + Cráter + Hundimiento)",
   "showcase.underground_blast_13": "Explosión Subterránea 3D (Corte Geológico + Cráter de Eyección + Subsidencia)",
   "ui.m51_preset": "Régimen y Escenario de Explosión Subterránea",
+  "ui.m51_facility": "Estructura en Superficie sobre el Epicentro",
   "ui.m51_view": "Cámara 3D y Modo de Corte Geológico",
   "ui.m51_rock": "Geología de la Roca Encajante y Densidad",
   "ui.m51_yield": "Potencia de Carga Subterránea (toneladas TNT)",

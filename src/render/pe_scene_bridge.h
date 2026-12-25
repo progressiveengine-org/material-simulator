@@ -1175,6 +1175,7 @@ struct UndergroundBlastPeScene {
   fs::UniformPtr cavity_time;
   fs::UniformPtr cavity_heat;
   std::vector<std::shared_ptr<fs::Mesh>> block_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> factory_meshes;
   std::vector<std::shared_ptr<fs::Group>> struct_groups;
   std::shared_ptr<fs::Group> trees_group;
   std::vector<TreeBlastRenderUnit> tree_units;

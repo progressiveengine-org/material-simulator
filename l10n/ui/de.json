@@ -485,6 +485,7 @@
   "ui.quick_underground_blast13": "Starke Untergrundexplosion (Schnitt + Krater + Senkung)",
   "showcase.underground_blast_13": "Starke Untergrundexplosion 3D (Geologischer Schnitt + Auswurfkrater + Einsturztrichter)",
   "ui.m51_preset": "Untergrund-Explosionsregime & Szenario",
+  "ui.m51_facility": "Bauwerk über dem Epizentrum",
   "ui.m51_view": "3D-Kamera & Geologie-Schnittmodus",
   "ui.m51_rock": "Wirtsgestein & Dichte",
   "ui.m51_yield": "Sprengkraft der Untergrundladung (Tonnen TNT)",
