@@ -2473,7 +2473,14 @@ struct Pe3DViewportApp {
           if (!paused) { (void)br3_sim->step(dt); }
           ms::syncBridgeMechanics3DPEScene(br3_pe, *br3_sim, br3_show_moment);
           sc = br3_pe.scene.get(); cam = br3_pe.camera.get();
-          tx = 0.0; ty = 0.02; tz = 0.0; dist = 0.74;
+          const auto bt = br3_sim->config().type;
+          const bool tall_pylons = (bt == ms::BridgeArchType::SuspensionCatenary ||
+                                    bt == ms::BridgeArchType::CableStayedFan ||
+                                    bt == ms::BridgeArchType::CantileverTruss);
+          tx = 0.0;
+          ty = tall_pylons ? 4.2 : 1.6;
+          tz = 0.0;
+          dist = std::clamp(br3_span * (tall_pylons ? 1.08 : 0.94), 34.0, 118.0);
         }
         break;
       case 64:
@@ -2810,14 +2817,18 @@ struct Pe3DViewportApp {
       orbit.pitch += (orbit.target_pitch - orbit.pitch) * alpha;
       orbit.zoom += (orbit.target_zoom - orbit.zoom) * alpha;
 
-      // Outdoor crash/proving-ground Scenes 88, 90, 91, 92 preserve natural daylight studio when user hasn't picked Blueprint CAD!
+      // Outdoor alpine bridge, crash & urban Scenes 63, 88, 90, 91, 92 preserve natural daylight studio when user hasn't picked Blueprint CAD!
       const ms::PeStudioTheme eff_theme =
-          ((active_scene == 88 || active_scene == 90 || active_scene == 91 || active_scene == 92) &&
+          ((active_scene == 63 || active_scene == 88 || active_scene == 90 || active_scene == 91 || active_scene == 92) &&
            visual.theme == ms::PeStudioTheme::DarkroomLab)
               ? ms::PeStudioTheme::DaylightStudio
               : visual.theme;
       ms::applyStudioThemeToScene(*sc, eff_theme, std::max(0.2, dist));
-      if (active_scene == 92 && rebar10_sim &&
+      if (active_scene == 63 && br3_sim && eff_theme == ms::PeStudioTheme::DaylightStudio) {
+        // Crisp alpine river-valley atmospheric horizon haze (sky dome & river handle distant fade seamlessly!)
+        const double sp = std::max(24.0, br3_sim->config().span_m);
+        sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc8daecu), sp * 2.1, sp * 7.8);
+      } else if (active_scene == 92 && rebar10_sim &&
           (rebar10_sim->config().preset == ms::CollapseStructurePreset::PanelHighrise9F ||
            rebar10_sim->config().preset == ms::CollapseStructurePreset::PlattenbauWbs70) &&
           eff_theme == ms::PeStudioTheme::DaylightStudio) {
@@ -3496,7 +3507,14 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  g_app.active_scene = std::clamp(scene_index, 0, 92);
+  const int next = std::clamp(scene_index, 0, 92);
+  if (next == 63 && g_app.active_scene != 63) {
+    // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
+    g_app.orbit.target_yaw = 0.44;
+    g_app.orbit.target_pitch = 0.14;
+    g_app.orbit.target_zoom = 1.0;
+  }
+  g_app.active_scene = next;
 }
 
 PE3D_EXPORT void pe3d_set_quad_view(int enabled) {

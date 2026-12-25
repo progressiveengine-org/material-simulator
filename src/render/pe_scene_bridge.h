@@ -829,16 +829,21 @@ void syncThermoChemCeaPEScene(GenericNodeBlockPeScene& pe_scene, const ThermoChe
 [[nodiscard]] GenericNodeBlockPeScene buildQuantumBioV4PEScene(const QuantumDftPhononBioSolver& sim);
 void syncQuantumBioV4PEScene(GenericNodeBlockPeScene& pe_scene, const QuantumDftPhononBioSolver& sim);
 
-// --- Scene 63: Multi-Type 3D Bridge 2.0 (Tumbling Debris, Water Splashes, Floes, 3D Moment Diagram) ---
+// --- Scene 63: Multi-Type 3D Bridge 3.0 (1:1 Metric River Gorge, Reflective Water, Profiled I-Beams, 3D Convoys) ---
 struct BridgeMechanicsPeScene {
   std::shared_ptr<fs::Scene> scene;
   std::shared_ptr<fs::Group> member_group;
   std::vector<std::shared_ptr<fs::Mesh>> member_meshes;
-  std::vector<std::shared_ptr<fs::Mesh>> vehicle_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> deck_slab_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> joint_gusset_meshes;
+  std::vector<std::shared_ptr<fs::Group>> vehicle_groups;
+  int built_vehicle_kind = -1;
+  std::shared_ptr<fs::Group> cargo_barge_group;
   std::vector<std::shared_ptr<fs::Mesh>> debris_meshes;
   std::vector<std::shared_ptr<fs::Mesh>> floe_meshes;
   std::vector<std::shared_ptr<fs::Mesh>> moment_bars;
   std::shared_ptr<fs::Points> splash_cloud;
+  std::shared_ptr<fs::Points> spark_cloud;
   std::shared_ptr<fs::Mesh> water_mesh;
   std::shared_ptr<fs::Camera> camera;
 };

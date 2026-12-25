@@ -189,18 +189,19 @@ int BridgeMechanics3DSolver::addMember(int a, int b, BridgeMemberRole role, doub
 
 void BridgeMechanics3DSolver::spawnSplashBurst(double x, double y, double z, int kind, int count) {
   for (int k = 0; k < count; ++k) {
-    if (splashes_.size() >= 140) splashes_.erase(splashes_.begin());
+    if (splashes_.size() >= 420) splashes_.erase(splashes_.begin());
     const int sd = static_cast<int>(splashes_.size()) * 13 + k * 29 + static_cast<int>(time_s_ * 100.0);
     BridgeSplashParticle3D p{};
-    p.x = x + 0.5 * hashDet(sd);
-    p.y = y + 0.25;
-    p.z = z + 0.5 * hashDet(sd + 7);
-    const double spd = (kind == 0) ? 5.2 : (kind == 1 ? 7.5 : 3.2);
-    p.vx = spd * 0.7 * hashDet(sd + 13);
-    p.vy = spd * (0.45 + 0.65 * std::abs(hashDet(sd + 23)));
-    p.vz = spd * 0.7 * hashDet(sd + 31);
+    p.x = x + (kind == 0 ? 1.15 : 0.65) * hashDet(sd);
+    p.y = y + 0.35;
+    p.z = z + (kind == 0 ? 1.15 : 0.65) * hashDet(sd + 7);
+    const double spd = (kind == 0) ? 9.2 : (kind == 1 ? 10.5 : 4.6);
+    p.vx = spd * 0.62 * hashDet(sd + 13);
+    p.vy = spd * ((kind == 0) ? (0.62 + 0.88 * std::abs(hashDet(sd + 23)))
+                              : (0.42 + 0.68 * std::abs(hashDet(sd + 23))));
+    p.vz = spd * 0.62 * hashDet(sd + 31);
     p.life_s = 0.0;
-    p.max_life_s = (kind == 0) ? 1.1 : 0.75;
+    p.max_life_s = (kind == 0) ? 1.85 : (kind == 1 ? 0.85 : 2.60);
     p.kind = kind;
     splashes_.push_back(p);
   }
@@ -216,7 +217,7 @@ void BridgeMechanics3DSolver::spawnDebrisForMember(const BridgeMember3D& m) {
 
   // Split fractured beam/strut/cable into 2 real 6-DOF tumbling rigid-body debris pieces!
   for (int half = 0; half < 2; ++half) {
-    if (debris_.size() >= 72) debris_.erase(debris_.begin());
+    if (debris_.size() >= 112) debris_.erase(debris_.begin());
     const double frac = (half == 0) ? 0.25 : 0.75;
     const int sd = m.id * 37 + half * 17 + static_cast<int>(time_s_ * 60.0);
     BridgeDebrisFragment3D d{};
@@ -241,7 +242,11 @@ void BridgeMechanics3DSolver::spawnDebrisForMember(const BridgeMember3D& m) {
                           cfg_.material == BridgeMaterialKind::ReinforcedConcrete)
                              ? 2
                              : 1;
-  spawnSplashBurst(mx, my, mz, spark_kind, 5);
+  spawnSplashBurst(mx, my, mz, spark_kind, 10);
+  if (spark_kind == 1) {
+    // Structural steel/cable rupture also kicks concrete deck dust at joints!
+    spawnSplashBurst(mx, my, mz, 2, 5);
+  }
 }
 
 void BridgeMechanics3DSolver::buildBridgeTopology() {
@@ -1075,7 +1080,8 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
         const bool in_water = (v.y < water_level_y_);
         if (in_water && !v.splashed) {
           v.splashed = true;
-          spawnSplashBurst(v.x, water_level_y_, v.z, 0, 10);
+          // Heavy vehicle slamming into river throws a towering 10-14 m white-water geyser plume!
+          spawnSplashBurst(v.x, water_level_y_, v.z, 0, 28);
         }
         const double g_eff = in_water ? (kGravity * 0.45) : kGravity;
         v.vy -= g_eff * dt;
@@ -1231,9 +1237,13 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
       n.vx = (n.vx + fx[i] * inv_m * dt) * 0.996;
       n.vy = (n.vy + fy[i] * inv_m * dt) * 0.996;
       n.vz = (n.vz + fz[i] * inv_m * dt) * 0.996;
+      const double prev_y = n.y;
       n.x += n.vx * dt;
       n.y += n.vy * dt;
       n.z += n.vz * dt;
+      if (n.is_deck && !n.is_pontoon && prev_y >= water_level_y_ && n.y < water_level_y_ && n.vy < -2.2) {
+        spawnSplashBurst(n.x, water_level_y_, n.z, 0, 14);
+      }
       if (n.y < canyon_floor_y_) {
         n.y = canyon_floor_y_;
         n.vy *= -0.15;
@@ -1248,7 +1258,7 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
     const bool in_water = (d.y < water_level_y_);
     if (in_water && !d.splashed) {
       d.splashed = true;
-      spawnSplashBurst(d.x, water_level_y_, d.z, 0, 6);
+      spawnSplashBurst(d.x, water_level_y_, d.z, 0, 14);
     }
     const double g_eff = in_water ? (kGravity * 0.45) : kGravity;
     d.vy -= g_eff * dt_frame;
@@ -1279,7 +1289,12 @@ BridgeMechanicsSummary BridgeMechanics3DSolver::step(double dt_s) {
       splashes_.erase(splashes_.begin() + static_cast<std::ptrdiff_t>(i));
       continue;
     }
-    p.vy -= kGravity * dt_frame;
+    const double g_p = (p.kind == 2) ? (kGravity * 0.16) : (p.kind == 0 ? (kGravity * 0.82) : kGravity);
+    p.vy -= g_p * dt_frame;
+    if (p.kind == 2) {
+      const double drag = std::exp(-1.1 * dt_frame);
+      p.vx *= drag; p.vz *= drag;
+    }
     p.x += p.vx * dt_frame;
     p.y += p.vy * dt_frame;
     p.z += p.vz * dt_frame;

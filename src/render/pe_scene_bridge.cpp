@@ -6235,111 +6235,748 @@ void syncQuantumBioV4PEScene(GenericNodeBlockPeScene& pe_scene, const QuantumDft
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
-// Scene 63: Multi-Type 3D Bridge Structural Mechanics & Progressive Collapse Lab (10 Types x 6 Materials)
+namespace {
+// Forward declaration of shared alpha-cutout leafy tree builder (defined in same unnamed namespace below)
+std::shared_ptr<fs::Group> buildAlphaCardTreeGroup(
+    double x, double z, double scale,
+    const fs::MaterialPtr& bark_mat,
+    const fs::MaterialPtr& leaf_card_mat);
+
+// Tiled 2-lane asphalt approach highway slab with crisp 6 m repeating dashed lane markings along X!
+std::shared_ptr<fs::BufferGeometry> buildApproachHighwayGeometry(double len_x, double thick_y, double width_z) {
+  std::vector<float> pos, nrm, uvs;
+  std::vector<std::uint32_t> idx;
+  const double hx = 0.5 * len_x, hy = 0.5 * thick_y, hz = 0.5 * width_z;
+  const double u_rep = std::max(1.0, len_x / 6.0);
+  auto addFace = [&](const std::array<std::array<double, 3>, 4>& pts, double nx, double ny, double nz,
+                     double u0, double v0, double u1, double v1) {
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+    const float fu[4] = {static_cast<float>(u0), static_cast<float>(u1), static_cast<float>(u1), static_cast<float>(u0)};
+    const float fv[4] = {static_cast<float>(v0), static_cast<float>(v0), static_cast<float>(v1), static_cast<float>(v1)};
+    for (int i = 0; i < 4; ++i) {
+      pos.push_back(static_cast<float>(pts[static_cast<std::size_t>(i)][0]));
+      pos.push_back(static_cast<float>(pts[static_cast<std::size_t>(i)][1]));
+      pos.push_back(static_cast<float>(pts[static_cast<std::size_t>(i)][2]));
+      nrm.push_back(static_cast<float>(nx)); nrm.push_back(static_cast<float>(ny)); nrm.push_back(static_cast<float>(nz));
+      uvs.push_back(fu[i]); uvs.push_back(fv[i]);
+    }
+    idx.push_back(base + 0); idx.push_back(base + 1); idx.push_back(base + 2);
+    idx.push_back(base + 0); idx.push_back(base + 2); idx.push_back(base + 3);
+  };
+  addFace({{{-hx,  hy,  hz}, { hx,  hy,  hz}, { hx,  hy, -hz}, {-hx,  hy, -hz}}}, 0.0,  1.0, 0.0, 0.0, 0.0, u_rep, 1.0);
+  addFace({{{-hx, -hy, -hz}, { hx, -hy, -hz}, { hx, -hy,  hz}, {-hx, -hy,  hz}}}, 0.0, -1.0, 0.0, 0.02, 0.02, 0.06, 0.06);
+  addFace({{{-hx, -hy,  hz}, { hx, -hy,  hz}, { hx,  hy,  hz}, {-hx,  hy,  hz}}}, 0.0,  0.0, 1.0, 0.02, 0.02, 0.06, 0.06);
+  addFace({{{ hx, -hy, -hz}, {-hx, -hy, -hz}, {-hx,  hy, -hz}, { hx,  hy, -hz}}}, 0.0,  0.0,-1.0, 0.02, 0.02, 0.06, 0.06);
+  addFace({{{ hx, -hy,  hz}, { hx, -hy, -hz}, { hx,  hy, -hz}, { hx,  hy,  hz}}}, 1.0,  0.0, 0.0, 0.02, 0.02, 0.06, 0.06);
+  addFace({{{-hx, -hy, -hz}, {-hx, -hy,  hz}, {-hx,  hy,  hz}, {-hx,  hy, -hz}}},-1.0,  0.0, 0.0, 0.02, 0.02, 0.06, 0.06);
+  auto geo = fs::make<fs::BufferGeometry>();
+  geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  geo->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo->setAttribute("uv", fs::attr(std::move(uvs), 2));
+  geo->setIndex(idx);
+  geo->computeBoundingSphere();
+  return geo;
+}
+
+// Unit-length (Z in [-0.5, +0.5]) Profiled Structural Steel I-Beam Geometry (top flange + bottom flange + recessed web!)
+std::shared_ptr<fs::BufferGeometry> buildBridgeIBeamGeometry(double w, double h) {
+  std::vector<float> pos, nrm, uvs;
+  std::vector<std::uint32_t> idx;
+  auto addBox = [&](double x0, double y0, double z0, double x1, double y1, double z1) {
+    auto addFace = [&](const std::array<std::array<double, 3>, 4>& pts, double nx, double ny, double nz) {
+      const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+      const float fu[4] = {0.0f, 1.0f, 1.0f, 0.0f};
+      const float fv[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+      for (int i = 0; i < 4; ++i) {
+        pos.push_back(static_cast<float>(pts[static_cast<std::size_t>(i)][0]));
+        pos.push_back(static_cast<float>(pts[static_cast<std::size_t>(i)][1]));
+        pos.push_back(static_cast<float>(pts[static_cast<std::size_t>(i)][2]));
+        nrm.push_back(static_cast<float>(nx)); nrm.push_back(static_cast<float>(ny)); nrm.push_back(static_cast<float>(nz));
+        uvs.push_back(fu[i]); uvs.push_back(fv[i]);
+      }
+      idx.push_back(base + 0); idx.push_back(base + 1); idx.push_back(base + 2);
+      idx.push_back(base + 0); idx.push_back(base + 2); idx.push_back(base + 3);
+    };
+    addFace({{{x0, y0, z1}, {x1, y0, z1}, {x1, y1, z1}, {x0, y1, z1}}}, 0.0, 0.0, 1.0);
+    addFace({{{x1, y0, z0}, {x0, y0, z0}, {x0, y1, z0}, {x1, y1, z0}}}, 0.0, 0.0, -1.0);
+    addFace({{{x1, y0, z1}, {x1, y0, z0}, {x1, y1, z0}, {x1, y1, z1}}}, 1.0, 0.0, 0.0);
+    addFace({{{x0, y0, z0}, {x0, y0, z1}, {x0, y1, z1}, {x0, y1, z0}}}, -1.0, 0.0, 0.0);
+    addFace({{{x0, y1, z1}, {x1, y1, z1}, {x1, y1, z0}, {x0, y1, z0}}}, 0.0, 1.0, 0.0);
+    addFace({{{x0, y0, z0}, {x1, y0, z0}, {x1, y0, z1}, {x0, y0, z1}}}, 0.0, -1.0, 0.0);
+  };
+  const double hx = 0.5 * w, hy = 0.5 * h;
+  const double ft = 0.22 * h;
+  const double wt = 0.34 * w;
+  addBox(-hx,  hy - ft, -0.5,  hx,  hy,      0.5);  // Top flange
+  addBox(-hx, -hy,      -0.5,  hx, -hy + ft, 0.5);  // Bottom flange
+  addBox(-0.5 * wt, -hy + ft, -0.5, 0.5 * wt, hy - ft, 0.5);  // Recessed structural web
+  auto geo = fs::make<fs::BufferGeometry>();
+  geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  geo->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo->setAttribute("uv", fs::attr(std::move(uvs), 2));
+  geo->setIndex(idx);
+  geo->computeBoundingSphere();
+  return geo;
+}
+
+// Unit-length (Z in [-0.5, +0.5]) Cylindrical Multi-Strand Bridge Cable / Hanger Geometry!
+std::shared_ptr<fs::BufferGeometry> buildBridgeCableZGeometry(double radius, int segs = 10) {
+  std::vector<float> pos, nrm, uvs;
+  std::vector<std::uint32_t> idx;
+  for (int i = 0; i <= segs; ++i) {
+    const double u = static_cast<double>(i) / static_cast<double>(segs);
+    const double a = u * 6.283185307179586;
+    const double ca = std::cos(a), sa = std::sin(a);
+    pos.push_back(static_cast<float>(radius * ca)); pos.push_back(static_cast<float>(radius * sa)); pos.push_back(-0.5f);
+    nrm.push_back(static_cast<float>(ca)); nrm.push_back(static_cast<float>(sa)); nrm.push_back(0.0f);
+    uvs.push_back(static_cast<float>(u)); uvs.push_back(0.0f);
+    pos.push_back(static_cast<float>(radius * ca)); pos.push_back(static_cast<float>(radius * sa)); pos.push_back(0.5f);
+    nrm.push_back(static_cast<float>(ca)); nrm.push_back(static_cast<float>(sa)); nrm.push_back(0.0f);
+    uvs.push_back(static_cast<float>(u)); uvs.push_back(1.0f);
+  }
+  for (int i = 0; i < segs; ++i) {
+    const std::uint32_t b = static_cast<std::uint32_t>(i * 2);
+    idx.push_back(b + 0); idx.push_back(b + 2); idx.push_back(b + 3);
+    idx.push_back(b + 0); idx.push_back(b + 3); idx.push_back(b + 1);
+  }
+  auto geo = fs::make<fs::BufferGeometry>();
+  geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  geo->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo->setAttribute("uv", fs::attr(std::move(uvs), 2));
+  geo->setIndex(idx);
+  geo->computeBoundingSphere();
+  return geo;
+}
+
+// Unit-length (X in [-0.5, +0.5]) Paved 2-Lane Bridge Roadway Deck Segment + Concrete Sidewalks & Steel Guardrails!
+std::shared_ptr<fs::BufferGeometry> buildBridgeRoadwaySegmentGeometry(double deck_w) {
+  std::vector<float> pos, nrm, uvs;
+  std::vector<std::uint32_t> idx;
+  auto addBoxUv = [&](double x0, double y0, double z0, double x1, double y1, double z1, bool top_road) {
+    auto addFace = [&](const std::array<std::array<double, 3>, 4>& pts, double nx, double ny, double nz,
+                       double u0, double v0, double u1, double v1) {
+      const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+      const float fu[4] = {static_cast<float>(u0), static_cast<float>(u1), static_cast<float>(u1), static_cast<float>(u0)};
+      const float fv[4] = {static_cast<float>(v0), static_cast<float>(v0), static_cast<float>(v1), static_cast<float>(v1)};
+      for (int i = 0; i < 4; ++i) {
+        pos.push_back(static_cast<float>(pts[static_cast<std::size_t>(i)][0]));
+        pos.push_back(static_cast<float>(pts[static_cast<std::size_t>(i)][1]));
+        pos.push_back(static_cast<float>(pts[static_cast<std::size_t>(i)][2]));
+        nrm.push_back(static_cast<float>(nx)); nrm.push_back(static_cast<float>(ny)); nrm.push_back(static_cast<float>(nz));
+        uvs.push_back(fu[i]); uvs.push_back(fv[i]);
+      }
+      idx.push_back(base + 0); idx.push_back(base + 1); idx.push_back(base + 2);
+      idx.push_back(base + 0); idx.push_back(base + 2); idx.push_back(base + 3);
+    };
+    const double su0 = top_road ? 0.0 : 0.02, su1 = top_road ? 1.0 : 0.06;
+    const double sv0 = top_road ? 0.0 : 0.02, sv1 = top_road ? 1.0 : 0.06;
+    addFace({{{x0, y1, z1}, {x1, y1, z1}, {x1, y1, z0}, {x0, y1, z0}}}, 0.0, 1.0, 0.0, su0, sv0, su1, sv1);
+    addFace({{{x0, y0, z0}, {x1, y0, z0}, {x1, y0, z1}, {x0, y0, z1}}}, 0.0, -1.0, 0.0, 0.02, 0.02, 0.06, 0.06);
+    addFace({{{x0, y0, z1}, {x1, y0, z1}, {x1, y1, z1}, {x0, y1, z1}}}, 0.0, 0.0, 1.0, 0.02, 0.02, 0.06, 0.06);
+    addFace({{{x1, y0, z0}, {x0, y0, z0}, {x0, y1, z0}, {x1, y1, z0}}}, 0.0, 0.0, -1.0, 0.02, 0.02, 0.06, 0.06);
+    addFace({{{x1, y0, z1}, {x1, y0, z0}, {x1, y1, z0}, {x1, y1, z1}}}, 1.0, 0.0, 0.0, 0.02, 0.02, 0.06, 0.06);
+    addFace({{{x0, y0, z0}, {x0, y0, z1}, {x0, y1, z1}, {x0, y1, z0}}}, -1.0, 0.0, 0.0, 0.02, 0.02, 0.06, 0.06);
+  };
+  const double hz = 0.5 * deck_w;
+  // Main reinforced concrete + asphalt deck slab (top at y = +0.16, underside at y = -0.34)
+  addBoxUv(-0.5, -0.34, -hz, 0.5, 0.16, hz, true);
+  // Side raised concrete curb parapets + steel W-beam crash barriers
+  for (double sz : {-1.0, 1.0}) {
+    const double zc = sz * (hz - 0.16);
+    addBoxUv(-0.5, 0.16, zc - 0.16, 0.5, 0.42, zc + 0.16, false);
+    addBoxUv(-0.5, 0.72, zc - 0.08, 0.5, 0.94, zc + 0.08, false);
+    for (double px : {-0.34, 0.0, 0.34}) {
+      addBoxUv(px - 0.03, 0.40, zc - 0.06, px + 0.03, 1.02, zc + 0.06, false);
+    }
+  }
+  auto geo = fs::make<fs::BufferGeometry>();
+  geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  geo->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo->setAttribute("uv", fs::attr(std::move(uvs), 2));
+  geo->setIndex(idx);
+  geo->computeBoundingSphere();
+  return geo;
+}
+
+// Sculpted 3D Alpine River Gorge Cliffs, Riverbed & Distant Mountain Skyline (single merged GPU VBO!)
+std::shared_ptr<fs::BufferGeometry> buildRiverGorgeTerrainGeometry(double halfL, double water_y, double floor_y) {
+  std::vector<float> pos, nrm, uvs;
+  std::vector<std::uint32_t> idx;
+  constexpr int kNx = 54;
+  constexpr int kNz = 40;
+  const double xMax = std::max(180.0, halfL * 5.2);
+  const double zMax = std::max(190.0, halfL * 5.6);
+
+  auto heightAt = [&](double x, double z) -> double {
+    // River bends gently in the distance while remaining centered straight under the bridge at z = 0!
+    const double bend = 16.0 * std::sin(z * 0.011) * std::clamp((std::abs(z) - 24.0) / 90.0, 0.0, 1.0);
+    const double dx = std::abs(x - bend);
+    const double bank_edge = halfL - 1.5;
+    // Smooth V-gorge channel dropping cleanly below water_y down to canyon riverbed floor_y
+    double h = floor_y;
+    if (dx > bank_edge - 9.0) {
+      const double t = std::clamp((dx - (bank_edge - 9.0)) / 10.5, 0.0, 1.0);
+      const double st = t * t * (3.0 - 2.0 * t);
+      h = floor_y + (0.0 - floor_y) * st;
+    }
+    // Keep approach roadway corridor (|z| < 5.5, dx >= halfL - 1.0) flat at y = -0.36 for clean paved highway!
+    const double road_clear = std::clamp((std::abs(z) - 5.8) / 8.5, 0.0, 1.0);
+    if (dx > bank_edge) {
+      // Rugged forested canyon terraces & rising alpine mountain slopes away from the roadway!
+      const double cliff_rise = std::clamp((dx - bank_edge) / 68.0, 0.0, 1.0);
+      const double ridge = 24.0 * std::pow(cliff_rise, 1.25) * road_clear;
+      const double crag = (3.8 * std::sin(x * 0.055 + z * 0.042) + 2.4 * std::cos(x * 0.11 - z * 0.085) +
+                           1.4 * std::sin(x * 0.23 + z * 0.19)) * road_clear;
+      h += ridge + crag;
+    }
+    // Distant alpine mountain peaks framing the far river valley horizon (z < -75 m)!
+    if (z < -68.0) {
+      const double far_t = std::clamp((-z - 68.0) / 110.0, 0.0, 1.0);
+      const double valley_notch = std::clamp((dx - 12.0) / 28.0, 0.22, 1.0);
+      const double peak = (52.0 * far_t * far_t) * valley_notch *
+                          (0.65 + 0.35 * std::sin(x * 0.032 + 0.7) * std::cos(z * 0.025));
+      h = std::max(h, water_y + peak - 1.5);
+    }
+    return h;
+  };
+
+  std::vector<double> hs(static_cast<std::size_t>((kNx + 1) * (kNz + 1)), 0.0);
+  for (int iz = 0; iz <= kNz; ++iz) {
+    const double vz = static_cast<double>(iz) / static_cast<double>(kNz);
+    const double z = -zMax + vz * (2.0 * zMax);
+    for (int ix = 0; ix <= kNx; ++ix) {
+      const double ux = static_cast<double>(ix) / static_cast<double>(kNx);
+      // Concentrate mesh density near the bridge gorge for razor-sharp canyon walls!
+      const double sx = (ux * 2.0 - 1.0);
+      const double x = xMax * (0.42 * sx + 0.58 * sx * sx * sx);
+      hs[static_cast<std::size_t>(iz * (kNx + 1) + ix)] = heightAt(x, z);
+    }
+  }
+
+  for (int iz = 0; iz <= kNz; ++iz) {
+    const double vz = static_cast<double>(iz) / static_cast<double>(kNz);
+    const double z = -zMax + vz * (2.0 * zMax);
+    for (int ix = 0; ix <= kNx; ++ix) {
+      const double ux = static_cast<double>(ix) / static_cast<double>(kNx);
+      const double sx = (ux * 2.0 - 1.0);
+      const double x = xMax * (0.42 * sx + 0.58 * sx * sx * sx);
+      const double y = hs[static_cast<std::size_t>(iz * (kNx + 1) + ix)];
+      const double hx_p = heightAt(x + 1.5, z), hx_m = heightAt(x - 1.5, z);
+      const double hz_p = heightAt(x, z + 1.5), hz_m = heightAt(x, z - 1.5);
+      double nx = -(hx_p - hx_m) / 3.0, ny = 1.0, nz = -(hz_p - hz_m) / 3.0;
+      const double nl = std::max(1e-6, std::sqrt(nx * nx + ny * ny + nz * nz));
+      pos.push_back(static_cast<float>(x)); pos.push_back(static_cast<float>(y)); pos.push_back(static_cast<float>(z));
+      nrm.push_back(static_cast<float>(nx / nl)); nrm.push_back(static_cast<float>(ny / nl)); nrm.push_back(static_cast<float>(nz / nl));
+      uvs.push_back(static_cast<float>(x * 0.045)); uvs.push_back(static_cast<float>(y * 0.065 + z * 0.035));
+    }
+  }
+  for (int iz = 0; iz < kNz; ++iz) {
+    for (int ix = 0; ix < kNx; ++ix) {
+      const std::uint32_t a = static_cast<std::uint32_t>(iz * (kNx + 1) + ix);
+      const std::uint32_t b = a + 1u;
+      const std::uint32_t c = a + static_cast<std::uint32_t>(kNx + 1);
+      const std::uint32_t d = c + 1u;
+      idx.push_back(a); idx.push_back(c); idx.push_back(b);
+      idx.push_back(b); idx.push_back(c); idx.push_back(d);
+    }
+  }
+  auto geo = fs::make<fs::BufferGeometry>();
+  geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  geo->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo->setAttribute("uv", fs::attr(std::move(uvs), 2));
+  geo->setIndex(idx);
+  geo->computeBoundingSphere();
+  return geo;
+}
+
+// Detailed 1:1 Metric 3D Bridge Convoy Vehicles (65t Tracked MBT, 80t Articulated Semi-Truck, 240t Heavy Freight Train!)
+std::shared_ptr<fs::Group> buildDetailedBridgeVehicleGroup(int vehicle_kind, int unit_index) {
+  auto grp = fs::make<fs::Group>();
+  auto gloss_pbr = createArchitecturalPbrPatch(0.0, 0.14, 0.08, 0.84, 0.0);
+  auto metal_pbr = createMetallicIblBumpPatch(0.72, 0.34, 0.20);
+
+  fs::MaterialParams tire_p{};
+  tire_p.color = fs::Color(0x1c2026u);
+  tire_p.shininess = 16.0;
+  auto tire_mat = fs::phong(tire_p);
+
+  fs::MaterialParams glass_p{};
+  glass_p.color = fs::Color(0x142230u);
+  glass_p.specular = fs::Color(0xe6f2ffu);
+  glass_p.shininess = 220.0;
+  auto glass_mat = fs::phong(glass_p);
+  glass_mat->patch = gloss_pbr;
+
+  fs::MaterialParams hl_p{};
+  hl_p.color = fs::Color(0xfffbebu);
+  hl_p.emissive = fs::Color(0xfef08au);
+  hl_p.emissiveIntensity = 1.8;
+  auto hl_mat = fs::phong(hl_p);
+
+  if (vehicle_kind == 0) {
+    // 65t Tracked Main Battle Tank (Leopard 2A6 / M1A2 1:1 metric proportions: 6.4 m hull, 3.5 m wide!)
+    fs::MaterialParams arm_p{};
+    arm_p.color = fs::Color(unit_index == 0 ? 0x556248u : 0x4b5842u);
+    arm_p.map = proceduralBrushedMetalTexture();
+    arm_p.shininess = 42.0;
+    auto arm_mat = fs::phong(arm_p);
+    arm_mat->patch = metal_pbr;
+
+    auto hull = fs::make<fs::Mesh>(fs::boxGeometry(6.2, 1.05, 3.35), arm_mat);
+    hull->position.set(0.0, 0.72, 0.0);
+    hull->castShadow = true; hull->receiveShadow = true;
+    grp->add(hull);
+
+    // Armored side skirts & heavy steel tracks
+    for (double sz : {-1.45, 1.45}) {
+      auto trk = fs::make<fs::Mesh>(fs::boxGeometry(6.0, 0.78, 0.62), tire_mat);
+      trk->position.set(0.0, 0.39, sz);
+      trk->castShadow = true;
+      grp->add(trk);
+      auto skirt = fs::make<fs::Mesh>(fs::boxGeometry(6.1, 0.42, 0.14), arm_mat);
+      skirt->position.set(0.0, 0.78, sz + (sz > 0 ? 0.28 : -0.28));
+      grp->add(skirt);
+    }
+    // Wedge composite turret + bustle rack + 120mm L/55 smoothbore main gun barrel!
+    auto turret = fs::make<fs::Mesh>(fs::boxGeometry(3.4, 0.82, 2.55), arm_mat);
+    turret->position.set(-0.25, 1.62, 0.0);
+    turret->castShadow = true;
+    grp->add(turret);
+    auto cupola = fs::make<fs::Mesh>(fs::cylinderGeometry(0.38, 0.42, 0.28, 10), arm_mat);
+    cupola->position.set(-0.85, 2.15, 0.55);
+    grp->add(cupola);
+    auto gun = fs::make<fs::Mesh>(fs::cylinderGeometry(0.11, 0.14, 5.2, 10), arm_mat);
+    gun->rotation.z = 1.5707963267948966;
+    gun->position.set(3.4, 1.68, 0.0);
+    gun->castShadow = true;
+    grp->add(gun);
+    auto evac = fs::make<fs::Mesh>(fs::cylinderGeometry(0.18, 0.18, 0.72, 10), arm_mat);
+    evac->rotation.z = 1.5707963267948966;
+    evac->position.set(2.9, 1.68, 0.0);
+    grp->add(evac);
+    for (double sz : {-1.15, 1.15}) {
+      auto hl = fs::make<fs::Mesh>(fs::boxGeometry(0.12, 0.18, 0.24), hl_mat);
+      hl->position.set(3.12, 0.95, sz);
+      grp->add(hl);
+    }
+  } else if (vehicle_kind == 1) {
+    // 80t Articulated Heavy Semi-Truck (unit 0 = Tractor Cab, unit 1+ = Loaded Steel Flatbed Trailer!)
+    if (unit_index == 0) {
+      fs::MaterialParams cab_p{};
+      cab_p.color = fs::Color(0xb92b27u);
+      cab_p.specular = fs::Color(0xffffffu);
+      cab_p.shininess = 140.0;
+      auto cab_mat = fs::phong(cab_p);
+      cab_mat->patch = gloss_pbr;
+
+      auto chassis = fs::make<fs::Mesh>(fs::boxGeometry(6.0, 0.52, 2.35), tire_mat);
+      chassis->position.set(0.0, 0.72, 0.0);
+      grp->add(chassis);
+      auto cab = fs::make<fs::Mesh>(fs::boxGeometry(2.7, 2.45, 2.52), cab_mat);
+      cab->position.set(1.55, 2.05, 0.0);
+      cab->castShadow = true;
+      grp->add(cab);
+      auto wind = fs::make<fs::Mesh>(fs::boxGeometry(0.12, 0.95, 2.28), glass_mat);
+      wind->position.set(2.90, 2.45, 0.0);
+      grp->add(wind);
+      for (double sz : {-0.95, 0.95}) {
+        auto hl = fs::make<fs::Mesh>(fs::boxGeometry(0.10, 0.22, 0.36), hl_mat);
+        hl->position.set(2.92, 1.18, sz);
+        grp->add(hl);
+      }
+    } else {
+      fs::MaterialParams tr_p{};
+      tr_p.color = fs::Color(0x334155u);
+      tr_p.shininess = 55.0;
+      auto tr_mat = fs::phong(tr_p);
+      tr_mat->patch = metal_pbr;
+      auto bed = fs::make<fs::Mesh>(fs::boxGeometry(6.6, 0.42, 2.58), tr_mat);
+      bed->position.set(0.0, 1.05, 0.0);
+      bed->castShadow = true;
+      grp->add(bed);
+      // Heavy industrial steel container / bridge girder cargo load!
+      fs::MaterialParams cg_p{};
+      cg_p.color = fs::Color(0x28547eu);
+      cg_p.map = proceduralBrushedMetalTexture();
+      cg_p.shininess = 48.0;
+      auto cargo = fs::make<fs::Mesh>(fs::boxGeometry(5.8, 2.15, 2.42), fs::phong(cg_p));
+      cargo->position.set(0.0, 2.32, 0.0);
+      cargo->castShadow = true;
+      grp->add(cargo);
+    }
+    auto wgeo = fs::cylinderGeometry(0.52, 0.52, 0.36, 12);
+    for (double wx : {-2.1, -0.7, 1.9}) {
+      for (double wz : {-1.18, 1.18}) {
+        auto wh = fs::make<fs::Mesh>(wgeo, tire_mat);
+        wh->rotation.x = 1.5707963267948966;
+        wh->position.set(wx, 0.52, wz);
+        grp->add(wh);
+      }
+    }
+  } else {
+    // 240t 4-Car Heavy Freight Train (unit 0 = Diesel Locomotive, units 1..3 = Heavy Industrial Railcars!)
+    fs::MaterialParams body_p{};
+    body_p.color = fs::Color(unit_index == 0 ? 0x1e4a7au : (unit_index % 2 == 1 ? 0x8f3a2bu : 0x525d6au));
+    body_p.map = proceduralBrushedMetalTexture();
+    body_p.shininess = 75.0;
+    auto body_mat = fs::phong(body_p);
+    body_mat->patch = (unit_index == 0) ? gloss_pbr : metal_pbr;
+
+    auto frame = fs::make<fs::Mesh>(fs::boxGeometry(6.7, 0.45, 2.95), tire_mat);
+    frame->position.set(0.0, 0.78, 0.0);
+    grp->add(frame);
+    auto body = fs::make<fs::Mesh>(fs::boxGeometry(6.5, unit_index == 0 ? 2.75 : 2.45, 2.88), body_mat);
+    body->position.set(0.0, unit_index == 0 ? 2.35 : 2.18, 0.0);
+    body->castShadow = true;
+    grp->add(body);
+    if (unit_index == 0) {
+      auto stripe = fs::make<fs::Mesh>(fs::boxGeometry(6.56, 0.34, 2.92), hl_mat);
+      stripe->position.set(0.0, 1.55, 0.0);
+      grp->add(stripe);
+      auto wind = fs::make<fs::Mesh>(fs::boxGeometry(0.14, 0.88, 2.45), glass_mat);
+      wind->position.set(3.26, 2.85, 0.0);
+      grp->add(wind);
+    }
+    auto wgeo = fs::cylinderGeometry(0.46, 0.46, 0.26, 10);
+    for (double wx : {-2.4, -1.4, 1.4, 2.4}) {
+      for (double wz : {-0.95, 0.95}) {
+        auto wh = fs::make<fs::Mesh>(wgeo, tire_mat);
+        wh->rotation.x = 1.5707963267948966;
+        wh->position.set(wx, 0.46, wz);
+        grp->add(wh);
+      }
+    }
+  }
+  return grp;
+}
+
+// Detailed 1:1 Metric 24 m Steel River Cargo Barge (for ShipPierImpact scenario!)
+std::shared_ptr<fs::Group> buildRiverCargoBargeGroup() {
+  auto grp = fs::make<fs::Group>();
+  fs::MaterialParams hull_p{};
+  hull_p.color = fs::Color(0x28323cu);
+  hull_p.map = proceduralBrushedMetalTexture();
+  hull_p.shininess = 48.0;
+  auto hull_mat = fs::phong(hull_p);
+  fs::MaterialParams red_p{};
+  red_p.color = fs::Color(0x8e2c24u);
+  red_p.shininess = 32.0;
+  auto red_mat = fs::phong(red_p);
+  fs::MaterialParams cab_p{};
+  cab_p.color = fs::Color(0xe6e8ecu);
+  cab_p.shininess = 68.0;
+  auto cab_mat = fs::phong(cab_p);
+
+  auto lower = fs::make<fs::Mesh>(fs::boxGeometry(6.4, 1.6, 22.0), red_mat);
+  lower->position.set(0.0, 0.2, 0.0);
+  grp->add(lower);
+  auto upper = fs::make<fs::Mesh>(fs::boxGeometry(6.6, 1.5, 22.4), hull_mat);
+  upper->position.set(0.0, 1.6, 0.0);
+  upper->castShadow = true;
+  grp->add(upper);
+  auto cabin = fs::make<fs::Mesh>(fs::boxGeometry(4.6, 3.2, 4.2), cab_mat);
+  cabin->position.set(0.0, 3.8, -7.8);
+  cabin->castShadow = true;
+  grp->add(cabin);
+  return grp;
+}
+
+// Compute realistic painted civil-engineering material base color for each BridgeArchType x BridgeMaterialKind!
+std::uint32_t bridgeBaseMaterialColor(BridgeArchType bt, BridgeMaterialKind mk, BridgeMemberRole role) {
+  if (role == BridgeMemberRole::TensionCable || role == BridgeMemberRole::HangerStay) {
+    return (bt == BridgeArchType::SuspensionCatenary) ? 0xc0523au : 0xd2d9e2u;
+  }
+  if (role == BridgeMemberRole::PylonPier) {
+    if (bt == BridgeArchType::SuspensionCatenary) return 0xb43e2bu;  // Golden Gate International Orange!
+    if (mk == BridgeMaterialKind::StoneMasonry) return 0x9c9588u;
+    return 0xc6c2b8u;  // Architectural cast reinforced concrete river piers & cable-stayed pylons!
+  }
+  switch (mk) {
+    case BridgeMaterialKind::StructuralSteel:
+      if (bt == BridgeArchType::SuspensionCatenary || bt == BridgeArchType::CantileverTruss) return 0xb43e2bu;
+      return (role == BridgeMemberRole::ArchRib || role == BridgeMemberRole::TopChord) ? 0x526374u : 0x627282u;
+    case BridgeMaterialKind::ReinforcedConcrete: return 0xbeb9b0u;
+    case BridgeMaterialKind::GlulamTimber:       return 0xb47b46u;
+    case BridgeMaterialKind::StoneMasonry:       return 0xa0988au;
+    case BridgeMaterialKind::CastIron:           return 0x424a54u;
+    case BridgeMaterialKind::CfrpComposite:      return 0x303842u;
+  }
+  return 0x627282u;
+}
+}  // namespace
+
+// Scene 63: Multi-Type 3D Bridge 3.0 — True 1:1 Metric Alpine River-Gorge Photorealistic Structural Lab!
 BridgeMechanicsPeScene buildBridgeMechanics3DPEScene(const BridgeMechanics3DSolver& sim) {
   BridgeMechanicsPeScene out{};
-  const double span = std::max(24.0, sim.config().span_m);
-  const double sc = 0.68 / span;  // Normalize any 24..120m span cleanly into Progressive Engine studio frustum!
-  const double half_w = 0.5 * span * sc;
+  const auto& cfg = sim.config();
+  const double span = std::max(24.0, cfg.span_m);
+  const double halfL = 0.5 * span;
+  const double water_y = (cfg.type == BridgeArchType::FloatingPontoon) ? -0.35 : -5.5;
+  const double floor_y = -11.5;
 
-  auto base = makeStudioBaseScene("ms_bridges_3d_scene", 0.34, 0.24, 0.72, 0.0, 0.03, 0.0);
-  out.scene = base.scene;
-  out.camera = base.camera;
+  // 1. Dedicated 1:1 Metric Outdoor Alpine River-Gorge Rig (synchronized golden-hour sun + PE 0.2 GI + 2048px PCF!)
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_bridges_3d_alpine_gorge_scene";
+  out.scene->background = fs::Color(0xc8daecu);
+  out.camera = fs::perspectiveCamera(38.0, 16.0 / 9.0, 0.35, 920.0);
+  out.camera->position.set(halfL * 0.85, 9.5, span * 0.88);
+  out.camera->lookAt(0.0, 2.0, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  auto hemi = fs::hemisphereLight(fs::Color(0xaed4fcu), fs::Color(0x525c48u), 0.72);
+  out.scene->add(hemi);
+
+  // Synchronized Golden-Hour Key Sun (+X, +Y, +Z matching PE 0.2 GI sunDir (0.49, 0.73, 0.48)!)
+  auto sun = fs::directionalLight(fs::Color(0xffebc8u), 1.62);
+  sun->position.set(span * 1.25, span * 1.38, span * 1.18);
+  sun->target = fs::make<fs::Object3D>();
+  sun->target->position.set(0.0, 1.5, 0.0);
+  out.scene->add(sun->target);
+  sun->castShadow = true;
+  sun->shadow.mapSize.set(2048, 2048);
+  sun->shadow.bias = -0.0005;
+  sun->shadow.normalBias = 0.08;
+  const double sh_r = std::max(38.0, halfL * 1.65);
+  sun->shadow.camera = fs::orthographicCamera(-sh_r, sh_r, sh_r * 0.85, -sh_r * 0.85, 2.0, span * 5.2);
+  out.scene->add(sun);
+
+  auto rim = fs::directionalLight(fs::Color(0x7eb8f4u), 0.42);
+  rim->position.set(-span * 1.1, span * 0.65, -span * 0.9);
+  rim->target = sun->target;
+  out.scene->add(rim);
+
+  // Procedural Atmospheric Rayleigh Daylight Cloud Sky Dome (R = 460 m, fog-exempt!)
+  fs::MaterialParams sky_p{};
+  sky_p.color = fs::Color(0xffffffu);
+  sky_p.map = proceduralDaylightCloudSkyTexture();
+  sky_p.side = fs::Side::Double;
+  sky_p.depthWrite = false;
+  sky_p.fog = false;
+  auto sky_dome = fs::make<fs::Mesh>(fs::sphereGeometry(460.0, 32, 18), fs::basic(sky_p));
+  sky_dome->position.set(0.0, 12.0, 0.0);
+  out.scene->add(sky_dome);
+
+  // 2. Sculpted 3D Rocky Canyon Cliffs, Riverbed & Distant Alpine Mountain Ridge Skyline!
+  auto cliff_pbr = createArchitecturalPbrPatch(0.55, 0.88, 0.36, 0.06, 0.0);
+  fs::MaterialParams cliff_mp{};
+  cliff_mp.color = fs::Color(0xd2cfc8u);
+  cliff_mp.map = proceduralCanyonCliffRockTexture();
+  cliff_mp.shininess = 8.0;
+  auto cliff_mat = fs::phong(cliff_mp);
+  cliff_mat->patch = cliff_pbr;
+  auto gorge_mesh = fs::make<fs::Mesh>(buildRiverGorgeTerrainGeometry(halfL, water_y, floor_y), cliff_mat);
+  gorge_mesh->receiveShadow = true;
+  out.scene->add(gorge_mesh);
+
+  // 3. Massive Reinforced-Concrete Bridge Abutments, Sloped Wing Walls & 160m Paved Approach Highways!
+  auto conc_pbr = createArchitecturalPbrPatch(0.45, 0.84, 0.42, 0.08, 0.0);
+  auto conc_tex = proceduralConcreteMasonryTexture();
+  fs::MaterialParams abut_mp{};
+  abut_mp.color = fs::Color(0xb8b5acu);
+  abut_mp.map = conc_tex;
+  abut_mp.shininess = 18.0;
+  auto abut_mat = fs::phong(abut_mp);
+  abut_mat->patch = conc_pbr;
+
+  auto road_tex = proceduralBridgeRoadwayDeckTexture();
+  fs::MaterialParams app_mp{};
+  app_mp.color = fs::Color(0xffffffu);
+  app_mp.map = road_tex;
+  app_mp.shininess = 14.0;
+  auto app_mat = fs::phong(app_mp);
+  app_mat->patch = createArchitecturalPbrPatch(0.32, 0.86, 0.16, 0.14, 0.0);
+
+  for (int side : {-1, 1}) {
+    const double sx = static_cast<double>(side);
+    // Main concrete abutment pier wall & bearing seat
+    auto abut = fs::make<fs::Mesh>(fs::boxGeometry(5.8, 12.2, 8.8), abut_mat);
+    abut->position.set(sx * (halfL + 2.8), -6.2, 0.0);
+    abut->castShadow = true; abut->receiveShadow = true;
+    out.scene->add(abut);
+    // Concrete wing retaining walls flanking approach road
+    for (double wz : {-4.1, 4.1}) {
+      auto wing = fs::make<fs::Mesh>(fs::boxGeometry(12.0, 5.2, 0.9), abut_mat);
+      wing->position.set(sx * (halfL + 8.5), -2.4, wz);
+      wing->castShadow = true; wing->receiveShadow = true;
+      out.scene->add(wing);
+    }
+    // Continuous 160 m paved 2-lane approach highway extending cleanly over both cliffs with tiled lane markings!
+    auto app_road = fs::make<fs::Mesh>(buildApproachHighwayGeometry(160.0, 0.50, 6.6), app_mat);
+    app_road->position.set(sx * (halfL + 80.0), -0.09, 0.0);
+    app_road->receiveShadow = true;
+    out.scene->add(app_road);
+    // Steel approach highway guardrails
+    for (double gz : {-3.15, 3.15}) {
+      auto gr = fs::make<fs::Mesh>(fs::boxGeometry(48.0, 0.34, 0.16), abut_mat);
+      gr->position.set(sx * (halfL + 24.0), 0.72, gz);
+      out.scene->add(gr);
+    }
+  }
+
+  // 4. 22 Lush 10-16 m Tall Alpha-Cutout Leafy Alpine/Birch Trees Along Both Canyon Cliffs!
+  fs::MaterialParams trk_p{};
+  trk_p.color = fs::Color(0x6d5d4eu);
+  trk_p.map = proceduralTimberGrainTexture();
+  auto trk_mat = fs::phong(trk_p);
+  fs::MaterialParams leaf_p{};
+  leaf_p.color = fs::Color(0xd2dcc8u);  // Restrained natural alpine forest tone (never neon green!)
+  leaf_p.map = proceduralTreeFoliageCardTexture();
+  leaf_p.alphaTest = 0.45;
+  leaf_p.side = fs::Side::Double;
+  leaf_p.shininess = 8.0;
+  auto leaf_mat = fs::phong(leaf_p);
+
+  const double tree_off[11][3] = {
+      { 6.5,  10.5, 4.2}, {13.0,  15.5, 4.8}, {21.0,  11.0, 3.9}, {29.0,  22.0, 5.2},
+      { 9.5, -11.0, 4.4}, {17.5, -16.5, 5.1}, {26.0, -10.0, 4.1}, {35.0, -24.0, 5.4},
+      {15.0,  28.0, 4.6}, {24.0, -32.0, 4.9}, {42.0,  14.0, 5.5},
+  };
+  for (int side : {-1, 1}) {
+    for (int ti = 0; ti < 11; ++ti) {
+      const double tx = static_cast<double>(side) * (halfL + tree_off[ti][0]);
+      const double tz = tree_off[ti][1];
+      const double ts = tree_off[ti][2];
+      auto grp = buildAlphaCardTreeGroup(tx, tz, ts, trk_mat, leaf_mat);
+      grp->position.y = 0.2 + 0.14 * tree_off[ti][0];
+      out.scene->add(grp);
+    }
+  }
+
+  // 5. Photorealistic Animated Flowing Fresnel River Water (440 m x 440 m seamless river valley!)
+  const double flow_spd = (cfg.scenario == BridgeLoadScenario::FloodIceScour) ? 2.4 : 1.0;
+  out.water_mesh = fs::make<fs::Mesh>(
+      fs::planeGeometry(440.0, 440.0),
+      createRealisticRiverWaterMaterial(halfL, flow_spd, "bridge_alpine_river_water"));
+  out.water_mesh->rotation.x = -1.5707963267948966;
+  out.water_mesh->position.set(0.0, water_y, 0.0);
+  out.scene->add(out.water_mesh);
+
+  // 6. Real Deforming Segmented Paved Asphalt Roadway Deck Slabs + Sidewalks + Guardrails!
+  auto deck_seg_geo = buildBridgeRoadwaySegmentGeometry(6.4);
+  int max_col = 0;
+  for (const auto& nd : sim.nodes()) if (nd.is_deck) max_col = std::max(max_col, nd.span_col);
+  for (int c = 0; c < max_col; ++c) {
+    auto dm = fs::make<fs::Mesh>(deck_seg_geo, app_mat);
+    dm->castShadow = true;
+    dm->receiveShadow = true;
+    out.scene->add(dm);
+    out.deck_slab_meshes.push_back(std::move(dm));
+  }
+
+  // 7. Profiled 1:1 Metric Structural Bridge Members (I-Beams, Cylindrical Steel Cables, Tapered Piers!)
   out.member_group = fs::make<fs::Group>();
   out.scene->add(out.member_group);
 
-  // Left & Right Concrete Abutments + Canyon Banks
-  fs::MaterialParams abut_mp{};
-  abut_mp.color = fs::Color(0x64748bu);
-  abut_mp.shininess = 28.0;
-  auto abut_mat = fs::phong(abut_mp);
-  abut_mat->map = proceduralConcreteMasonryTexture();
-  for (int side : {-1, 1}) {
-    auto bank = fs::make<fs::Mesh>(fs::boxGeometry(0.18, 0.24, 0.24), abut_mat);
-    bank->position.set(side * (half_w + 0.09), -0.12, 0.0);
-    out.scene->add(bank);
-  }
+  auto steel_tex = proceduralBrushedMetalTexture();
+  auto wood_tex = proceduralTimberGrainTexture();
+  auto cfrp_tex = proceduralCarbonFiberTexture();
+  auto metal_pbr = createMetallicIblBumpPatch(0.74, 0.30, 0.24);
+  const bool is_metallic = (cfg.material == BridgeMaterialKind::StructuralSteel ||
+                            cfg.material == BridgeMaterialKind::CastIron);
 
-  // Shimmering Translucent River Water Plane (raised to waterline for Floating Pontoon!)
-  const double water_y = (sim.config().type == BridgeArchType::FloatingPontoon) ? (-0.35 * sc) : (-5.5 * sc);
-  fs::MaterialParams wmp{};
-  wmp.color = fs::Color(0x0284c7u);
-  wmp.emissive = fs::Color(0x0369a1u);
-  wmp.emissiveIntensity = 0.28;
-  wmp.shininess = 120.0;
-  wmp.transparent = true;
-  wmp.opacity = 0.62;
-  out.water_mesh = fs::make<fs::Mesh>(fs::boxGeometry(half_w * 2.15, 0.014, 0.34), fs::phong(wmp));
-  out.water_mesh->position.set(0.0, water_y - 0.008, 0.0);
-  out.scene->add(out.water_mesh);
+  auto ibeam_deck = buildBridgeIBeamGeometry(0.68, 0.78);
+  auto ibeam_chord = buildBridgeIBeamGeometry(0.56, 0.64);
+  auto ibeam_web = buildBridgeIBeamGeometry(0.38, 0.44);
+  auto ibeam_brace = buildBridgeIBeamGeometry(0.28, 0.30);
+  auto cable_main = buildBridgeCableZGeometry(0.26, 10);
+  auto cable_stay = buildBridgeCableZGeometry(0.14, 8);
+  auto pier_geo = fs::boxGeometry(1.45, 1.45, 1.0);
+  auto pontoon_geo = fs::boxGeometry(1.95, 1.55, 1.0);
+  auto stone_arch_geo = fs::boxGeometry(1.05, 1.15, 1.0);
 
-  // Build one dynamically oriented 3D structural member mesh per truss/cable/arch/pylon element!
-  auto pbr = createPbrClearcoatSssPatch(0.70, 0.35, 0.20, 0.24);
   for (const auto& mem : sim.members()) {
-    double thick_w = 0.011;
-    double thick_h = 0.011;
-    switch (mem.role) {
-      case BridgeMemberRole::DeckGirder:   thick_w = 0.018; thick_h = 0.014; break;
-      case BridgeMemberRole::PylonPier:    thick_w = 0.020; thick_h = 0.020; break;
-      case BridgeMemberRole::ArchRib:      thick_w = 0.017; thick_h = 0.017; break;
-      case BridgeMemberRole::TopChord:     thick_w = 0.014; thick_h = 0.014; break;
-      case BridgeMemberRole::PontoonFloat: thick_w = 0.024; thick_h = 0.020; break;
-      case BridgeMemberRole::TensionCable: thick_w = 0.009; thick_h = 0.009; break;
-      case BridgeMemberRole::HangerStay:   thick_w = 0.006; thick_h = 0.006; break;
-      case BridgeMemberRole::LateralBrace: thick_w = 0.007; thick_h = 0.007; break;
-      default:                             thick_w = 0.010; thick_h = 0.010; break;
-    }
+    std::shared_ptr<fs::BufferGeometry> geo = ibeam_web;
+    if (mem.role == BridgeMemberRole::TensionCable) geo = cable_main;
+    else if (mem.role == BridgeMemberRole::HangerStay) geo = cable_stay;
+    else if (mem.role == BridgeMemberRole::PylonPier) geo = pier_geo;
+    else if (mem.role == BridgeMemberRole::PontoonFloat) geo = pontoon_geo;
+    else if (mem.role == BridgeMemberRole::ArchRib) {
+      geo = (cfg.material == BridgeMaterialKind::StoneMasonry) ? stone_arch_geo : ibeam_deck;
+    } else if (mem.role == BridgeMemberRole::DeckGirder) geo = ibeam_deck;
+    else if (mem.role == BridgeMemberRole::TopChord) geo = ibeam_chord;
+    else if (mem.role == BridgeMemberRole::LateralBrace) geo = ibeam_brace;
+
     fs::MaterialParams mp{};
-    mp.color = fs::Color(0x94a3b8u);
-    mp.shininess = 95.0;
+    mp.color = fs::Color(bridgeBaseMaterialColor(cfg.type, cfg.material, mem.role));
+    if (cfg.material == BridgeMaterialKind::GlulamTimber) mp.map = wood_tex;
+    else if (cfg.material == BridgeMaterialKind::CfrpComposite) mp.map = cfrp_tex;
+    else if (cfg.material == BridgeMaterialKind::ReinforcedConcrete ||
+             cfg.material == BridgeMaterialKind::StoneMasonry ||
+             mem.role == BridgeMemberRole::PylonPier) mp.map = conc_tex;
+    else mp.map = steel_tex;
+    mp.shininess = is_metallic ? 96.0 : 28.0;
     auto mat = fs::phong(mp);
-    mat->patch = pbr;
-    // Unit length 1.0 along local +Z so lookAt(B) + scale.z = length aligns any 3D strut seamlessly!
-    auto m = fs::make<fs::Mesh>(fs::boxGeometry(thick_w, thick_h, 1.0), mat);
+    mat->patch = (is_metallic && mem.role != BridgeMemberRole::PylonPier) ? metal_pbr : conc_pbr;
+    auto m = fs::make<fs::Mesh>(geo, mat);
+    m->castShadow = true;
+    m->receiveShadow = true;
     out.member_group->add(m);
     out.member_meshes.push_back(std::move(m));
   }
 
-  // Up to 6 live moving 3D articulated vehicles / 4-car freight train rolling across the deformed deck!
-  for (int vi = 0; vi < 6; ++vi) {
-    fs::MaterialParams vmp{};
-    vmp.color = fs::Color(vi == 0 ? 0xfacc15u : (vi % 2 == 1 ? 0xf97316u : 0x38bdf8u));
-    vmp.emissive = fs::Color(vi == 0 ? 0xeab308u : 0xd97706u);
-    vmp.emissiveIntensity = 0.35;
-    vmp.shininess = 100.0;
-    auto vm = fs::make<fs::Mesh>(fs::boxGeometry(0.068, 0.028, 0.036), fs::phong(vmp));
-    vm->visible = false;
-    out.scene->add(vm);
-    out.vehicle_meshes.push_back(std::move(vm));
+  // 7b. Bolted Steel / Concrete Structural Joint Gusset Plates at Every Truss/Arch Node!
+  auto gusset_geo = fs::boxGeometry(0.76, 0.76, 0.76);
+  fs::MaterialParams gmp{};
+  gmp.color = fs::Color(bridgeBaseMaterialColor(cfg.type, cfg.material, BridgeMemberRole::TopChord));
+  gmp.map = is_metallic ? steel_tex : conc_tex;
+  gmp.shininess = is_metallic ? 88.0 : 22.0;
+  auto gmat = fs::phong(gmp);
+  gmat->patch = is_metallic ? metal_pbr : conc_pbr;
+  for (std::size_t ni = 0; ni < sim.nodes().size(); ++ni) {
+    auto gm = fs::make<fs::Mesh>(gusset_geo, gmat);
+    gm->castShadow = true;
+    out.scene->add(gm);
+    out.joint_gusset_meshes.push_back(std::move(gm));
   }
 
-  // Pool of 48 real 6-DOF tumbling debris fragments spawned on member fracture!
-  for (int di = 0; di < 48; ++di) {
-    fs::MaterialParams dmp{};
-    dmp.color = fs::Color(0xf97316u);
-    dmp.emissive = fs::Color(0xdc2626u);
-    dmp.emissiveIntensity = 0.45;
-    dmp.shininess = 60.0;
-    auto dm = fs::make<fs::Mesh>(fs::boxGeometry(0.014, 0.012, 0.042), fs::phong(dmp));
+  // 8. Detailed 1:1 Metric 3D Articulated Convoys (65t MBT, 80t Semi-Truck, or 240t 4-Car Freight Train!)
+  out.built_vehicle_kind = cfg.vehicle_kind;
+  for (int vi = 0; vi < 6; ++vi) {
+    auto vg = buildDetailedBridgeVehicleGroup(cfg.vehicle_kind, vi);
+    vg->visible = false;
+    out.scene->add(vg);
+    out.vehicle_groups.push_back(std::move(vg));
+  }
+
+  // 8b. 24 m Steel River Cargo Barge (active visually during ShipPierImpact scenario!)
+  out.cargo_barge_group = buildRiverCargoBargeGroup();
+  out.cargo_barge_group->visible = false;
+  out.scene->add(out.cargo_barge_group);
+
+  // 9. Pool of 112 Real 6-DOF Tumbling Fractured Profiled Steel I-Beams / Concrete Debris!
+  fs::MaterialParams dmp{};
+  dmp.color = fs::Color(bridgeBaseMaterialColor(cfg.type, cfg.material, BridgeMemberRole::DeckGirder));
+  dmp.map = is_metallic ? steel_tex : conc_tex;
+  dmp.shininess = is_metallic ? 84.0 : 20.0;
+  auto deb_mat = fs::phong(dmp);
+  deb_mat->patch = is_metallic ? metal_pbr : conc_pbr;
+  for (int di = 0; di < 112; ++di) {
+    auto dm = fs::make<fs::Mesh>(ibeam_chord, deb_mat);
+    dm->castShadow = true;
     dm->visible = false;
     out.scene->add(dm);
     out.debris_meshes.push_back(std::move(dm));
   }
 
-  // Pool of 12 floating river ice floes / flood logs (2-Way FSI FloodIceScour)
+  // 10. Pool of 12 Floating River Ice Floes & Timber Flood Logs (2-Way FSI FloodIceScour)
   for (int fi = 0; fi < 12; ++fi) {
+    const bool is_log = (fi % 2 == 1);
     fs::MaterialParams fmp{};
-    fmp.color = fs::Color((fi % 3 == 0) ? 0x92400eu : 0xe0f2feu);
-    fmp.emissive = fs::Color((fi % 3 == 0) ? 0x451a03u : 0x38bdf8u);
-    fmp.emissiveIntensity = 0.25;
-    fmp.shininess = 85.0;
-    auto fm = fs::make<fs::Mesh>(fs::boxGeometry(0.042, 0.010, 0.032), fs::phong(fmp));
+    fmp.color = fs::Color(is_log ? 0x7c4e2au : 0xdff2fcu);
+    fmp.map = is_log ? wood_tex : conc_tex;
+    fmp.shininess = is_log ? 18.0 : 95.0;
+    auto fm = fs::make<fs::Mesh>(
+        is_log ? fs::cylinderGeometry(0.42, 0.38, 4.6, 8) : fs::boxGeometry(3.2, 0.45, 2.4),
+        fs::phong(fmp));
+    if (is_log) fm->rotation.z = 1.5707963267948966;
+    fm->castShadow = true;
     fm->visible = false;
     out.scene->add(fm);
     out.floe_meshes.push_back(std::move(fm));
   }
 
-  // Pool of 24 glowing 3D Timoshenko Bending Moment M(x) diagram bars
+  // 11. Pool of 24 Glowing 3D Timoshenko Bending Moment M(x) Diagram Bars (1:1 metric!)
   for (int mi = 0; mi < 24; ++mi) {
     fs::MaterialParams mmp{};
     mmp.color = fs::Color(0xd946efu);
@@ -6347,18 +6984,24 @@ BridgeMechanicsPeScene buildBridgeMechanics3DPEScene(const BridgeMechanics3DSolv
     mmp.emissiveIntensity = 0.85;
     mmp.transparent = true;
     mmp.opacity = 0.72;
-    auto mm = fs::make<fs::Mesh>(fs::boxGeometry(0.016, 1.0, 0.016), fs::phong(mmp));
+    auto mm = fs::make<fs::Mesh>(fs::boxGeometry(0.85, 1.0, 0.85), fs::phong(mmp));
     mm->visible = false;
     out.scene->add(mm);
     out.moment_bars.push_back(std::move(mm));
   }
 
-  // Lit 3D sphere particle cloud for water splashes, steel sparks & concrete dust!
+  // 12. Depth-Soft Volumetric White-Water Geyser & Concrete Dust Plume + Incandescent Steel Fracture Sparks!
   auto sp_geo = fs::make<fs::BufferGeometry>();
-  sp_geo->setAttribute("position", fs::attr(std::vector<float>{0.0f, -10.0f, 0.0f}, 3));
-  sp_geo->setAttribute("color", fs::attr(std::vector<float>{0.5f, 0.9f, 1.0f}, 3));
-  out.splash_cloud = fs::make<fs::Points>(sp_geo, createLitSphereParticlesMaterial(9.5, 1.2, "bridge_splashes"));
+  out.splash_cloud = fs::make<fs::Points>(
+      sp_geo, createVolumetricPlumeMaterial(118.0, false, "bridge_water_dust_plume"));
+  out.splash_cloud->visible = false;
   out.scene->add(out.splash_cloud);
+
+  auto sk_geo = fs::make<fs::BufferGeometry>();
+  out.spark_cloud = fs::make<fs::Points>(
+      sk_geo, createLitSphereParticlesMaterial(11.0, 1.85, "bridge_steel_sparks"));
+  out.spark_cloud->visible = false;
+  out.scene->add(out.spark_cloud);
 
   syncBridgeMechanics3DPEScene(out, sim, false);
   return out;
@@ -6368,25 +7011,45 @@ void syncBridgeMechanics3DPEScene(
     BridgeMechanicsPeScene& pe_scene,
     const BridgeMechanics3DSolver& sim,
     bool show_moment_diagram) {
-  const double span = std::max(24.0, sim.config().span_m);
-  const double sc = 0.68 / span;
+  const auto& cfg = sim.config();
   const auto& nds = sim.nodes();
   const auto& mems = sim.members();
 
   // Dynamically grow member_meshes if user added custom reinforcements in Designer mode!
   if (mems.size() > pe_scene.member_meshes.size() && pe_scene.member_group) {
-    auto pbr = createPbrClearcoatSssPatch(0.70, 0.35, 0.20, 0.24);
+    auto pbr = createMetallicIblBumpPatch(0.74, 0.30, 0.24);
+    auto ibeam = buildBridgeIBeamGeometry(0.46, 0.54);
     for (std::size_t i = pe_scene.member_meshes.size(); i < mems.size(); ++i) {
       fs::MaterialParams mp{};
-      mp.color = fs::Color(0x94a3b8u);
-      mp.shininess = 95.0;
+      mp.color = fs::Color(bridgeBaseMaterialColor(cfg.type, cfg.material, mems[i].role));
+      mp.map = proceduralBrushedMetalTexture();
+      mp.shininess = 92.0;
       auto mat = fs::phong(mp);
       mat->patch = pbr;
-      auto m = fs::make<fs::Mesh>(fs::boxGeometry(0.013, 0.013, 1.0), mat);
+      auto m = fs::make<fs::Mesh>(ibeam, mat);
+      m->castShadow = true;
       pe_scene.member_group->add(m);
       pe_scene.member_meshes.push_back(std::move(m));
     }
   }
+
+  // Rebuild 3D vehicle meshes live if user switched vehicle class (MBT <-> Semi-Truck <-> 4-Car Freight Train)!
+  if (pe_scene.scene && pe_scene.built_vehicle_kind != cfg.vehicle_kind) {
+    for (auto& old_v : pe_scene.vehicle_groups) {
+      if (old_v) pe_scene.scene->remove(old_v);
+    }
+    pe_scene.vehicle_groups.clear();
+    pe_scene.built_vehicle_kind = cfg.vehicle_kind;
+    for (int vi = 0; vi < 6; ++vi) {
+      auto vg = buildDetailedBridgeVehicleGroup(cfg.vehicle_kind, vi);
+      vg->visible = false;
+      pe_scene.scene->add(vg);
+      pe_scene.vehicle_groups.push_back(std::move(vg));
+    }
+  }
+
+  // Track which nodes still belong to at least one intact member (so gussets hide cleanly when severed!)
+  std::vector<bool> node_alive(nds.size(), false);
 
   const std::size_t n = std::min(mems.size(), pe_scene.member_meshes.size());
   for (std::size_t i = 0; i < n; ++i) {
@@ -6397,113 +7060,192 @@ void syncBridgeMechanics3DPEScene(
       continue;
     }
     m->visible = true;
+    node_alive[static_cast<std::size_t>(mem.node_a)] = true;
+    node_alive[static_cast<std::size_t>(mem.node_b)] = true;
+
     const auto& na = nds[static_cast<std::size_t>(mem.node_a)];
     const auto& nb = nds[static_cast<std::size_t>(mem.node_b)];
-    const double ax = na.x * sc, ay = na.y * sc, az = na.z * sc;
-    const double bx = nb.x * sc, by = nb.y * sc, bz = nb.z * sc;
-    const double dx = bx - ax, dy = by - ay, dz = bz - az;
+    const double dx = nb.x - na.x, dy = nb.y - na.y, dz = nb.z - na.z;
     const double seg_len = std::sqrt(dx * dx + dy * dy + dz * dz);
-    if (seg_len < 1.0e-5) {
+    if (seg_len < 1.0e-4) {
       m->visible = false;
       continue;
     }
 
-    m->position.set(0.5 * (ax + bx), 0.5 * (ay + by), 0.5 * (az + bz));
+    m->position.set(0.5 * (na.x + nb.x), 0.5 * (na.y + nb.y), 0.5 * (na.z + nb.z));
     m->scale.set(1.0, 1.0, seg_len);
-    if (std::hypot(dx, dz) < 1.0e-5) {
+    if (std::hypot(dx, dz) < 1.0e-4) {
       m->quaternion.set(0.70710678, 0.0, 0.0, 0.70710678);
     } else {
-      m->lookAt(bx, by, bz);
+      m->lookAt(nb.x, nb.y, nb.z);
     }
 
     if (m->material) {
       const double u = std::clamp(mem.utilization, 0.0, 1.0);
+      const fs::Color base_c(bridgeBaseMaterialColor(cfg.type, cfg.material, mem.role));
       if (mem.plastic_hinge) {
         // Active Timoshenko Plastic Hinge |M| >= M_p glows bright magenta-gold!
         m->material->color = fs::Color(0xf0abfcu);
         m->material->emissive = fs::Color(0xd946efu);
-        m->material->emissiveIntensity = 1.65;
+        m->material->emissiveIntensity = 1.45;
       } else if (mem.buckled) {
         m->material->color = fs::Color(0xfef08au);
-        m->material->emissive = fs::Color(0xfacc15u);
-        m->material->emissiveIntensity = 1.45;
-      } else if (mem.stress_mpa > 0.35) {
-        m->material->color = fs::Color(0x64748bu).lerp(fs::Color(0x38bdf8u), 0.35 + 0.65 * u);
+        m->material->emissive = fs::Color(0xf59e0bu);
+        m->material->emissiveIntensity = 1.25;
+      } else if (u > 0.35 && mem.stress_mpa > 0.35) {
+        // Realistic painted steel/concrete smoothly shifts to vivid tension cyan only under real engineering load!
+        const double blend = std::clamp((u - 0.35) / 0.65, 0.0, 1.0);
+        m->material->color = base_c.lerp(fs::Color(0x28b4f0u), blend * 0.85);
         m->material->emissive = fs::Color(0x0284c7u);
-        m->material->emissiveIntensity = 0.25 + 0.95 * u;
-      } else if (mem.stress_mpa < -0.35) {
-        m->material->color = fs::Color(0x94a3b8u).lerp(fs::Color(0xef4444u), 0.35 + 0.65 * u);
+        m->material->emissiveIntensity = blend * 0.55;
+      } else if (u > 0.35 && mem.stress_mpa < -0.35) {
+        // Realistic painted steel/concrete smoothly shifts to vivid compression crimson under high load!
+        const double blend = std::clamp((u - 0.35) / 0.65, 0.0, 1.0);
+        m->material->color = base_c.lerp(fs::Color(0xe53935u), blend * 0.88);
         m->material->emissive = fs::Color(0xdc2626u);
-        m->material->emissiveIntensity = 0.25 + 1.05 * u;
+        m->material->emissiveIntensity = blend * 0.62;
       } else {
-        m->material->color = fs::Color(mem.role == BridgeMemberRole::PontoonFloat ? 0x475569u : 0x7c8aa0u);
+        // Photorealistic painted bridge steel / weathered concrete / granite / timber (ZERO radioactive neon!)
+        m->material->color = base_c;
         m->material->emissive = fs::Color(0x000000u);
         m->material->emissiveIntensity = 0.0;
       }
     }
   }
 
-  // Sync dynamic river water height (rises visibly during FloodIceScour!)
-  if (pe_scene.water_mesh) {
-    pe_scene.water_mesh->position.y = sim.lastSummary().water_level_y * sc - 0.008;
+  // Sync structural joint gusset plates at intact nodes
+  const std::size_t ng = std::min(nds.size(), pe_scene.joint_gusset_meshes.size());
+  for (std::size_t ni = 0; ni < ng; ++ni) {
+    auto& gm = pe_scene.joint_gusset_meshes[ni];
+    if (!gm) continue;
+    if (!node_alive[ni]) {
+      gm->visible = false;
+      continue;
+    }
+    gm->visible = true;
+    gm->position.set(nds[ni].x, nds[ni].y, nds[ni].z);
   }
 
-  // Sync moving 3D articulated vehicles (MBT, 80t Tractor+Trailer, 4-Car 240t Freight Train)
-  const auto& vehs = sim.vehicles();
-  for (std::size_t vi = 0; vi < pe_scene.vehicle_meshes.size(); ++vi) {
-    auto& vm = pe_scene.vehicle_meshes[vi];
-    if (vi < vehs.size()) {
-      const auto& v = vehs[vi];
-      vm->visible = true;
-      vm->position.set(v.x * sc, v.y * sc + 0.012, v.z * sc);
-      vm->rotation.set(0.0, 0.0, v.pitch_rad);
-      const double len_s = std::clamp((v.length_m * sc) / 0.068, 0.55, 2.2);
-      vm->scale.set(len_s, (v.vehicle_kind == 2) ? 1.25 : 1.0, 1.0);
+  // Sync Real Deforming Paved Asphalt Roadway Deck Segments (strictly tied to intact DeckGirders!)
+  const std::size_t n_decks = pe_scene.deck_slab_meshes.size();
+  for (std::size_t ci = 0; ci < n_decks; ++ci) {
+    auto& dm = pe_scene.deck_slab_meshes[ci];
+    if (!dm) continue;
+    int left_m = -1, right_m = -1;
+    for (int mi = 0; mi < static_cast<int>(mems.size()); ++mi) {
+      const auto& mem = mems[static_cast<std::size_t>(mi)];
+      if (mem.broken || mem.role != BridgeMemberRole::DeckGirder) continue;
+      const auto& na = nds[static_cast<std::size_t>(mem.node_a)];
+      const auto& nb = nds[static_cast<std::size_t>(mem.node_b)];
+      const int c_lo = std::min(na.span_col, nb.span_col);
+      const int c_hi = std::max(na.span_col, nb.span_col);
+      if (c_lo == static_cast<int>(ci) && c_hi == static_cast<int>(ci + 1)) {
+        if (0.5 * (na.z0 + nb.z0) < 0.0) left_m = mi;
+        else right_m = mi;
+      }
+    }
+    if (left_m < 0 && right_m < 0) {
+      dm->visible = false;
+      continue;
+    }
+    const auto& ml = mems[static_cast<std::size_t>(left_m >= 0 ? left_m : right_m)];
+    const auto& mr = mems[static_cast<std::size_t>(right_m >= 0 ? right_m : left_m)];
+    const auto& la = nds[static_cast<std::size_t>(ml.node_a)];
+    const auto& lb = nds[static_cast<std::size_t>(ml.node_b)];
+    const auto& ra = nds[static_cast<std::size_t>(mr.node_a)];
+    const auto& rb = nds[static_cast<std::size_t>(mr.node_b)];
+    const double cx = 0.25 * (la.x + lb.x + ra.x + rb.x);
+    const double cy = 0.25 * (la.y + lb.y + ra.y + rb.y);
+    const double cz = 0.25 * (la.z + lb.z + ra.z + rb.z);
+    const double x_start = 0.5 * ((la.span_col < lb.span_col ? la.x : lb.x) + (ra.span_col < rb.span_col ? ra.x : rb.x));
+    const double x_end = 0.5 * ((la.span_col > lb.span_col ? la.x : lb.x) + (ra.span_col > rb.span_col ? ra.x : rb.x));
+    const double y_start = 0.5 * ((la.span_col < lb.span_col ? la.y : lb.y) + (ra.span_col < rb.span_col ? ra.y : rb.y));
+    const double y_end = 0.5 * ((la.span_col > lb.span_col ? la.y : lb.y) + (ra.span_col > rb.span_col ? ra.y : rb.y));
+    const double y_left = 0.5 * (la.y + lb.y);
+    const double y_right = 0.5 * (ra.y + rb.y);
+    const double bay_len = std::max(0.5, std::hypot(x_end - x_start, y_end - y_start));
+    const double pitch = std::atan2(y_end - y_start, std::max(0.1, x_end - x_start));
+    const double roll = std::atan2(y_right - y_left, 6.4);
+    dm->visible = true;
+    dm->position.set(cx, cy, cz);
+    dm->rotation.set(roll, 0.0, pitch);
+    dm->scale.set(bay_len + 0.08, 1.0, 1.0);
+  }
+
+  // Sync dynamic river water elevation (rises visibly during FloodIceScour!)
+  if (pe_scene.water_mesh) {
+    pe_scene.water_mesh->position.y = sim.lastSummary().water_level_y;
+  }
+
+  // Sync Cargo Barge during ShipPierImpact scenario!
+  if (pe_scene.cargo_barge_group) {
+    if (cfg.scenario == BridgeLoadScenario::ShipPierImpact) {
+      pe_scene.cargo_barge_group->visible = true;
+      const double t = sim.lastSummary().sim_time_s;
+      const double pier_x = -0.5 * cfg.span_m + (cfg.span_m / 3.0);
+      const double bz = std::min(-2.8, -22.0 + t * 28.0);
+      pe_scene.cargo_barge_group->position.set(pier_x, sim.lastSummary().water_level_y - 0.1, bz);
     } else {
-      vm->visible = false;
+      pe_scene.cargo_barge_group->visible = false;
     }
   }
 
-  // Sync real 6-DOF tumbling debris beams!
+  // Sync Detailed 1:1 Metric 3D Articulated Vehicles!
+  const auto& vehs = sim.vehicles();
+  for (std::size_t vi = 0; vi < pe_scene.vehicle_groups.size(); ++vi) {
+    auto& vg = pe_scene.vehicle_groups[vi];
+    if (!vg) continue;
+    if (vi < vehs.size()) {
+      const auto& v = vehs[vi];
+      vg->visible = true;
+      vg->position.set(v.x, v.y - 0.54, v.z);
+      vg->rotation.set(0.0, 0.0, v.pitch_rad);
+    } else {
+      vg->visible = false;
+    }
+  }
+
+  // Sync Real 6-DOF Tumbling Fractured Profiled Steel I-Beams / Debris!
   const auto& deb = sim.debris();
   for (std::size_t di = 0; di < pe_scene.debris_meshes.size(); ++di) {
     auto& dm = pe_scene.debris_meshes[di];
+    if (!dm) continue;
     if (di < deb.size()) {
       const auto& d = deb[di];
       dm->visible = true;
-      dm->position.set(d.x * sc, d.y * sc, d.z * sc);
+      dm->position.set(d.x, d.y, d.z);
       dm->rotation.set(d.rx, d.ry, d.rz);
-      dm->scale.set(1.0, 1.0, std::clamp((d.len_m * sc) / 0.042, 0.4, 2.5));
+      dm->scale.set(1.0, 1.0, std::max(0.6, d.len_m));
     } else {
       dm->visible = false;
     }
   }
 
-  // Sync floating river ice floes / flood logs
+  // Sync Floating River Ice Floes & Timber Flood Logs!
   const auto& floes = sim.riverFloes();
   for (std::size_t fi = 0; fi < pe_scene.floe_meshes.size(); ++fi) {
     auto& fm = pe_scene.floe_meshes[fi];
-    if (fi < floes.size() && sim.config().scenario == BridgeLoadScenario::FloodIceScour) {
+    if (!fm) continue;
+    if (fi < floes.size() && cfg.scenario == BridgeLoadScenario::FloodIceScour) {
       const auto& f = floes[fi];
       fm->visible = true;
-      fm->position.set(f.x * sc, f.y * sc + 0.005, f.z * sc);
-      fm->scale.set(std::clamp(f.sx * sc / 0.042, 0.5, 2.2), 1.0, std::clamp(f.sz * sc / 0.032, 0.5, 2.2));
+      fm->position.set(f.x, f.y + 0.08, f.z);
     } else {
       fm->visible = false;
     }
   }
 
-  // Sync optional glowing 3D Timoshenko Bending Moment M(x) ribbon bars!
+  // Sync Optional Glowing 3D Timoshenko Bending Moment M(x) Diagram Bars (1:1 metric!)
   std::size_t mb_idx = 0;
   for (const auto& mem : mems) {
     if (!show_moment_diagram || mb_idx >= pe_scene.moment_bars.size()) break;
     if (mem.broken || mem.role != BridgeMemberRole::DeckGirder) continue;
     const auto& na = nds[static_cast<std::size_t>(mem.node_a)];
     const auto& nb = nds[static_cast<std::size_t>(mem.node_b)];
-    const double h_bar = std::clamp(std::abs(mem.moment_knm) * 0.00018, 0.006, 0.14);
+    const double h_bar = std::clamp(std::abs(mem.moment_knm) * 0.0022, 0.30, 7.5);
     auto& mm = pe_scene.moment_bars[mb_idx++];
     mm->visible = true;
-    mm->position.set(0.5 * (na.x + nb.x) * sc, 0.5 * (na.y + nb.y) * sc + 0.025 + 0.5 * h_bar, 0.5 * (na.z + nb.z) * sc);
+    mm->position.set(0.5 * (na.x + nb.x), 0.5 * (na.y + nb.y) + 1.2 + 0.5 * h_bar, 0.5 * (na.z + nb.z));
     mm->scale.set(1.0, h_bar, 1.0);
     if (mm->material) {
       mm->material->color = fs::Color(mem.plastic_hinge ? 0xef4444u : (mem.moment_knm >= 0.0 ? 0xd946efu : 0x38bdf8u));
@@ -6511,32 +7253,46 @@ void syncBridgeMechanics3DPEScene(
     }
   }
   for (; mb_idx < pe_scene.moment_bars.size(); ++mb_idx) {
-    pe_scene.moment_bars[mb_idx]->visible = false;
+    if (pe_scene.moment_bars[mb_idx]) pe_scene.moment_bars[mb_idx]->visible = false;
   }
 
-  // Sync water splashes, steel fracture sparks & concrete dust particles!
-  if (pe_scene.splash_cloud) {
-    std::vector<float> pos, col;
-    for (const auto& sp : sim.splashes()) {
-      pos.push_back(static_cast<float>(sp.x * sc));
-      pos.push_back(static_cast<float>(sp.y * sc));
-      pos.push_back(static_cast<float>(sp.z * sc));
+  // Sync Depth-Soft Volumetric Water Geysers + Concrete Dust Plume AND Incandescent Steel Fracture Sparks!
+  std::vector<float> wp, wc, sp_p, sp_c;
+  for (const auto& sp : sim.splashes()) {
+    const float fade = static_cast<float>(std::clamp(1.0 - sp.life_s / std::max(0.1, sp.max_life_s), 0.25, 1.0));
+    if (sp.kind == 1) {
+      sp_p.push_back(static_cast<float>(sp.x)); sp_p.push_back(static_cast<float>(sp.y)); sp_p.push_back(static_cast<float>(sp.z));
+      sp_c.push_back(1.00f * fade); sp_c.push_back(0.76f * fade); sp_c.push_back(0.24f * fade);
+    } else {
+      wp.push_back(static_cast<float>(sp.x)); wp.push_back(static_cast<float>(sp.y)); wp.push_back(static_cast<float>(sp.z));
       if (sp.kind == 0) {
-        col.push_back(0.62f); col.push_back(0.92f); col.push_back(1.00f);
-      } else if (sp.kind == 1) {
-        col.push_back(1.00f); col.push_back(0.76f); col.push_back(0.24f);
+        // Sparkling sunlit white-water geyser spray!
+        wc.push_back(0.90f * fade); wc.push_back(0.96f * fade); wc.push_back(1.00f * fade);
       } else {
-        col.push_back(0.75f); col.push_back(0.78f); col.push_back(0.82f);
+        // Warm-grey concrete/masonry demolition dust!
+        wc.push_back(0.84f * fade); wc.push_back(0.81f * fade); wc.push_back(0.76f * fade);
       }
     }
-    if (pos.empty()) {
-      pos = {0.0f, -10.0f, 0.0f};
-      col = {0.5f, 0.8f, 1.0f};
+  }
+  if (pe_scene.splash_cloud && pe_scene.splash_cloud->geometry) {
+    if (!wp.empty()) {
+      pe_scene.splash_cloud->geometry->setAttribute("position", fs::attr(std::move(wp), 3));
+      pe_scene.splash_cloud->geometry->setAttribute("color", fs::attr(std::move(wc), 3));
+      pe_scene.splash_cloud->geometry->computeBoundingSphere();
+      pe_scene.splash_cloud->visible = true;
+    } else {
+      pe_scene.splash_cloud->visible = false;
     }
-    auto g = fs::make<fs::BufferGeometry>();
-    g->setAttribute("position", fs::attr(std::move(pos), 3));
-    g->setAttribute("color", fs::attr(std::move(col), 3));
-    pe_scene.splash_cloud->geometry = g;
+  }
+  if (pe_scene.spark_cloud && pe_scene.spark_cloud->geometry) {
+    if (!sp_p.empty()) {
+      pe_scene.spark_cloud->geometry->setAttribute("position", fs::attr(std::move(sp_p), 3));
+      pe_scene.spark_cloud->geometry->setAttribute("color", fs::attr(std::move(sp_c), 3));
+      pe_scene.spark_cloud->geometry->computeBoundingSphere();
+      pe_scene.spark_cloud->visible = true;
+    } else {
+      pe_scene.spark_cloud->visible = false;
+    }
   }
 
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);

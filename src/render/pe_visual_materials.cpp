@@ -1742,6 +1742,218 @@ void main() {
   return mat;
 }
 
+// 256x256 Paved 2-Lane Bridge Asphalt Roadway Deck Texture (painted white shoulder lines, dashed amber centerline & tire wear!)
+fs::TexturePtr proceduralBridgeRoadwayDeckTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 256;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    for (int y = 0; y < kS; ++y) {
+      const double v = static_cast<double>(y) / static_cast<double>(kS - 1);  // Across bridge width Z: 0..1
+      for (int x = 0; x < kS; ++x) {
+        const double u = static_cast<double>(x) / static_cast<double>(kS - 1);  // Along bridge span X: 0..1
+        const double coarse = hash01(x / 4, y / 4, 0x62a1u);
+        const double grit = hash01(x, y, 0x91e5u);
+        // Subtle darkened dual wheel-track wear in each lane (v ~ 0.28 and 0.72)
+        const double tr1 = std::exp(-((v - 0.28) * (v - 0.28)) * 95.0);
+        const double tr2 = std::exp(-((v - 0.72) * (v - 0.72)) * 95.0);
+        const double wear = 1.0 - 0.14 * (tr1 + tr2);
+        double base = (66.0 + 18.0 * coarse + 14.0 * (grit - 0.5)) * wear;
+        double r = base * 0.98, g = base * 1.00, b = base * 1.05;
+
+        // Concrete raised sidewalk curbs along outermost deck edges (v < 0.08 or v > 0.92)
+        if (v < 0.085 || v > 0.915) {
+          const double cb = 166.0 + 16.0 * coarse + 12.0 * (grit - 0.5);
+          r = cb * 1.01; g = cb * 1.00; b = cb * 0.97;
+        } else if ((v > 0.105 && v < 0.130) || (v > 0.870 && v < 0.895)) {
+          // Crisp painted white shoulder edge lines (slightly weathered by asphalt grit)
+          const double paint = 0.86 + 0.14 * grit;
+          r = 228.0 * paint; g = 230.0 * paint; b = 226.0 * paint;
+        } else if (std::abs(v - 0.50) < 0.015 && (u < 0.56)) {
+          // Dashed warm golden-white roadway centerline
+          const double paint = 0.88 + 0.12 * grit;
+          r = 238.0 * paint; g = 204.0 * paint; b = 108.0 * paint;
+        }
+        putPx(px, kS, kS, x, y,
+              static_cast<std::uint8_t>(std::clamp(r, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(g, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(b, 0.0, 255.0)));
+      }
+    }
+    auto tex = makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_bridge_roadway_deck");
+    tex->repeat.set(1.0, 1.0);
+    return tex;
+  }();
+  return cached;
+}
+
+// 256x256 Stratified Rocky Canyon Cliff & Alpine Granite Texture (mineral strata, dark fissures & mossy crevices!)
+fs::TexturePtr proceduralCanyonCliffRockTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 256;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    for (int y = 0; y < kS; ++y) {
+      const double v = static_cast<double>(y) / static_cast<double>(kS);
+      for (int x = 0; x < kS; ++x) {
+        const double u = static_cast<double>(x) / static_cast<double>(kS);
+        const double strata = 0.5 + 0.35 * std::sin(v * 34.0 + std::sin(u * 12.0) * 1.4) +
+                              0.15 * std::cos(v * 72.0 - u * 8.0);
+        const double blk = hash01(x / 8, y / 6, 0x45c3u);
+        const double fine = hash01(x / 2, y / 2, 0x89d1u);
+        const double fissure = (std::abs(std::sin(u * 18.0 + blk * 2.4)) < 0.055 || strata < 0.16) ? 0.52 : 1.0;
+        const double moss = std::clamp((v - 0.62) * 2.4, 0.0, 1.0) * (blk > 0.42 ? 0.65 : 0.15);
+        double r = (94.0 + 38.0 * strata + 22.0 * blk + 14.0 * (fine - 0.5)) * fissure;
+        double g = (92.0 + 34.0 * strata + 20.0 * blk + 14.0 * (fine - 0.5)) * fissure;
+        double b = (86.0 + 28.0 * strata + 18.0 * blk + 12.0 * (fine - 0.5)) * fissure;
+        // Desaturated alpine olive-pine moss patches along upper cliff ledges
+        r = r * (1.0 - moss) + 74.0 * moss;
+        g = g * (1.0 - moss) + 92.0 * moss;
+        b = b * (1.0 - moss) + 56.0 * moss;
+        putPx(px, kS, kS, x, y,
+              static_cast<std::uint8_t>(std::clamp(r, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(g, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(b, 0.0, 255.0)));
+      }
+    }
+    auto tex = makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_canyon_cliff_rock");
+    tex->repeat.set(3.0, 2.0);
+    return tex;
+  }();
+  return cached;
+}
+
+// Photorealistic Animated Flowing River Water Shader (GLSL ES 3.00):
+// Multi-octave Gerstner ripples flowing downstream (+Z), Schlick Fresnel sky/cloud reflection,
+// golden-hour sun glitter path, deep emerald-teal water absorption, riverbank & pier wake foam, and aerial fog!
+fs::MaterialPtr createRealisticRiverWaterMaterial(
+    double half_span_m,
+    double flow_speed,
+    const char* name) {
+  static const char* kRiverVs = R"GLSL(
+varying vec3 vWorldPos;
+varying float vCamDist;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vCamDist = max(0.1, -mv.z);
+  gl_Position = projectionMatrix * mv;
+}
+)GLSL";
+  static const char* kRiverFs = R"GLSL(
+uniform float uTime;
+uniform float uHalfSpan;
+uniform float uFlowSpeed;
+uniform vec4 uMsClipPlane;
+varying vec3 vWorldPos;
+varying float vCamDist;
+
+float rwHash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float rwNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(rwHash(i), rwHash(i + vec2(1.0, 0.0)), u.x),
+             mix(rwHash(i + vec2(0.0, 1.0)), rwHash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float rwWaveH(vec2 xz, float t) {
+  vec2 p1 = xz * 0.16 + vec2(0.0, -t * 0.55);
+  vec2 p2 = xz * 0.42 + vec2(t * 0.18, -t * 1.05);
+  vec2 p3 = xz * 1.15 + vec2(-t * 0.30, -t * 1.85);
+  float w = 0.52 * sin(p1.x * 2.1 + p1.y * 2.8 + rwNoise(p1 * 1.4) * 2.2)
+          + 0.30 * rwNoise(p2 * 2.4)
+          + 0.18 * rwNoise(p3 * 3.1);
+  return w;
+}
+
+void main() {
+  if (dot(vWorldPos, uMsClipPlane.xyz) + uMsClipPlane.w > 0.0) discard;
+
+  float t = uTime * max(0.3, uFlowSpeed);
+  vec2 xz = vWorldPos.xz;
+  // Analytic finite-difference animated surface normal for sparkling flowing ripples!
+  float eps = 0.22;
+  float h0 = rwWaveH(xz, t);
+  float hx = rwWaveH(xz + vec2(eps, 0.0), t);
+  float hz = rwWaveH(xz + vec2(0.0, eps), t);
+  vec3 N = normalize(vec3((h0 - hx) * 0.48, 1.0, (h0 - hz) * 0.48));
+
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  float ndotv = clamp(dot(N, V), 0.0, 1.0);
+  // Water Schlick Fresnel (IOR = 1.333 -> F0 = 0.02)
+  float fresnel = clamp(0.025 + 0.975 * pow(1.0 - ndotv, 4.6), 0.03, 0.95);
+
+  // Synchronized Golden-Hour Sun Direction (+X, +Y, +Z matching PE 0.2 GI sun!)
+  vec3 sunDir = normalize(vec3(0.55, 0.60, 0.52));
+  vec3 R = reflect(-V, N);
+  float up = clamp(R.y, 0.0, 1.0);
+  // Crisp alpine sky, sunlit cumulus clouds & subtle warm horizon glow reflected in the flowing river!
+  vec3 skyHor = vec3(0.84, 0.88, 0.92);
+  vec3 skyZen = vec3(0.24, 0.48, 0.82);
+  vec3 skyRefl = mix(skyHor, skyZen, smoothstep(0.0, 0.65, up));
+  float clouds = smoothstep(0.46, 0.78, rwNoise(R.xz / max(0.18, R.y + 0.28) * 1.8 + vec2(0.4, 0.2)));
+  skyRefl = mix(skyRefl, vec3(0.98, 0.95, 0.88), clouds * smoothstep(0.03, 0.35, up) * 0.52);
+  // Subtle dark mountain/canyon wall reflection near the banks
+  float bankRefl = smoothstep(uHalfSpan * 0.42, uHalfSpan * 0.98, abs(xz.x)) * (1.0 - smoothstep(0.05, 0.32, up));
+  skyRefl = mix(skyRefl, vec3(0.14, 0.18, 0.16), bankRefl * 0.65);
+
+  // Deep emerald-teal glacial river water body with subtle under-bridge shadow darkening!
+  float underBridge = exp(-pow(xz.z / 5.5, 2.0)) * smoothstep(uHalfSpan + 2.0, uHalfSpan - 3.0, abs(xz.x));
+  vec3 deepWater = vec3(0.035, 0.135, 0.165);
+  vec3 shallowWater = vec3(0.075, 0.24, 0.24);
+  float shoreT = smoothstep(uHalfSpan * 0.55, uHalfSpan * 1.02, abs(xz.x));
+  vec3 waterBody = mix(deepWater, shallowWater, shoreT) * (1.0 - 0.38 * underBridge);
+
+  // Sun specular glitter path across flowing wave crests (dual-lobe crisp + broad golden shimmer!)
+  vec3 H = normalize(sunDir + V);
+  float ndoth = max(0.0, dot(N, H));
+  float sunGlint = pow(ndoth, 280.0) * 3.4 + pow(ndoth, 42.0) * 0.42;
+  vec3 sunCol = vec3(1.0, 0.91, 0.72) * sunGlint * (1.0 - 0.65 * underBridge);
+
+  // Natural white-water shoreline rapids & river-pier wake foam streaks!
+  float foamNoise = rwNoise(xz * 0.75 + vec2(0.0, -t * 1.45)) * 0.65 + rwNoise(xz * 1.8 + vec2(0.2, -t * 2.2)) * 0.35;
+  float shoreFoam = smoothstep(uHalfSpan * 0.84, uHalfSpan * 1.04, abs(xz.x)) * smoothstep(0.42, 0.76, foamNoise);
+  float crestFoam = smoothstep(0.66, 0.88, h0 * 0.5 + 0.5) * smoothstep(0.62, 0.86, foamNoise) * 0.35;
+  float foam = clamp(shoreFoam * 0.82 + crestFoam, 0.0, 0.85);
+
+  vec3 col = mix(waterBody, skyRefl, fresnel) + sunCol;
+  col = mix(col, vec3(0.90, 0.94, 0.97), foam);
+
+  // Smooth atmospheric valley distance haze blending the 420m river seamlessly into the distant horizon!
+  float fogT = smoothstep(uHalfSpan * 3.6, uHalfSpan * 12.5, vCamDist);
+  col = mix(col, vec3(0.77, 0.84, 0.91), fogT);
+
+#ifdef TONE_MAPPING
+  col = toneMapping(col);
+#endif
+  gl_FragColor = linearToOutputTexel(vec4(col, 0.94));
+}
+)GLSL";
+  auto uTime = fs::uniform(0.0);
+  std::map<std::string, fs::UniformPtr> uniforms;
+  uniforms["uTime"] = uTime;
+  uniforms["uHalfSpan"] = fs::uniform(std::max(10.0, half_span_m));
+  uniforms["uFlowSpeed"] = fs::uniform(std::max(0.2, flow_speed));
+  uniforms["uMsClipPlane"] = sharedClipPlaneUniform();
+
+  fs::MaterialParams mp{};
+  mp.transparent = true;
+  mp.depthWrite = true;
+  mp.side = fs::Side::Double;
+  mp.toneMapped = true;
+  mp.name = name;
+  auto mat = fs::shaderMaterial(kRiverVs, kRiverFs, std::move(uniforms), mp);
+  mat->onBeforeRender = [uTime](fs::Renderer&, fs::Scene&, fs::Camera&) {
+    if (auto* tv = std::get_if<double>(&uTime->value)) {
+      *tv += 0.018;
+    }
+  };
+  return mat;
+}
+
 fs::TexturePtr proceduralLabFloorTexture() {
   static fs::TexturePtr cached = []() {
     constexpr int kS = 128;

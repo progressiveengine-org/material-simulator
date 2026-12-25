@@ -87,6 +87,20 @@ struct PeVisualSettings {
     double sky_refl = 0.14,
     double fracture_damage = 0.0);
 
+/// Photorealistic Animated Flowing River Water Material (GLSL ES 3.00):
+/// Multi-octave flowing ripples, Schlick Fresnel golden-hour sky & cloud reflections,
+/// dazzling sun glitter path, Beer-Lambert deep emerald-teal absorption & shore/pier foam wakes!
+[[nodiscard]] fs::MaterialPtr createRealisticRiverWaterMaterial(
+    double half_span_m = 24.0,
+    double flow_speed = 1.0,
+    const char* name = "realistic_river_water");
+
+/// Procedural 256x256 Paved 2-Lane Bridge Asphalt Roadway Deck Texture (lane stripes, wheel wear & aggregate).
+[[nodiscard]] fs::TexturePtr proceduralBridgeRoadwayDeckTexture();
+
+/// Procedural 256x256 Stratified Rocky Canyon Cliff & Alpine Granite Texture.
+[[nodiscard]] fs::TexturePtr proceduralCanyonCliffRockTexture();
+
 /// PBR 4.0 Multi-Channel Surface Damage, Scorch/Burn & Wet/Ice Fresnel Decal ShaderPatch.
 [[nodiscard]] fs::ShaderPatchPtr createPbr4DamageDecalPatch(
     double crack_damage = 0.0,
