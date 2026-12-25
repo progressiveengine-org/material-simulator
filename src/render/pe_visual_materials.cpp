@@ -747,7 +747,7 @@ fs::TexturePtr proceduralRedClayBrickTexture() {
   return cached;
 }
 
-// Natural military proving-ground earth, gravel, sparse grass & tank track ruts!
+// Natural seamless military proving-ground earth, gravel & sparse olive grass patches (zero tile grid seams!)
 fs::TexturePtr proceduralProvingGroundEarthTexture() {
   static fs::TexturePtr cached = []() {
     constexpr int kS = 256;
@@ -756,24 +756,24 @@ fs::TexturePtr proceduralProvingGroundEarthTexture() {
       const double v = static_cast<double>(y) / static_cast<double>(kS);
       for (int x = 0; x < kS; ++x) {
         const double u = static_cast<double>(x) / static_cast<double>(kS);
-        const double n1 = hash01(x / 4, y / 4, 0x3311u);
-        const double n2 = hash01(x / 2, y / 2, 0x7722u);
-        const double n3 = hash01(x, y, 0xaa44u);
-        // Packed clay-earth & crushed stone base
-        double r = 136.0 + 32.0 * n1 + 14.0 * n2 - 12.0 * n3;
-        double g = 124.0 + 28.0 * n1 + 12.0 * n2 - 10.0 * n3;
-        double b = 102.0 + 22.0 * n1 + 10.0 * n2 - 8.0 * n3;
-        // Subtle olive-grass tufts along proving-ground patches
-        const double patch = std::sin(u * 12.566 + std::cos(v * 6.283)) * std::cos(v * 12.566);
-        if (patch > 0.35 && n1 > 0.45) {
-          r = r * 0.72 + 28.0;
-          g = g * 0.85 + 24.0;
-          b = b * 0.65 + 14.0;
-        }
-        // Subtle parallel compacted track impressions
-        const double rut = std::abs(std::sin(u * 6.2831853 * 2.0));
-        if (rut < 0.14) {
-          r *= 0.84; g *= 0.83; b *= 0.81;
+        // Periodic wrapped noise indices for 100% seamless tiling across proving ground
+        const double n1 = hash01((x / 8) & 31, (y / 8) & 31, 0x3311u);
+        const double n2 = hash01((x / 3) & 63, (y / 3) & 63, 0x7722u);
+        const double n3 = hash01(x & 255, y & 255, 0xaa44u);
+        // Smooth toroidal soil undulation
+        const double w1 = 0.5 + 0.5 * std::sin(u * 6.2831853 + 0.6 * std::cos(v * 6.2831853));
+        const double w2 = 0.5 + 0.5 * std::cos(v * 12.5663706 - 0.5 * std::sin(u * 6.2831853));
+        // Packed loam-earth & crushed limestone base
+        double r = 128.0 + 20.0 * w1 + 18.0 * n1 + 12.0 * n2 - 10.0 * n3;
+        double g = 119.0 + 18.0 * w1 + 16.0 * n1 + 10.0 * n2 - 8.0 * n3;
+        double b = 96.0 + 14.0 * w2 + 12.0 * n1 + 8.0 * n2 - 6.0 * n3;
+        // Organic olive-meadow grass tufts
+        const double grass = w1 * w2 * (0.65 + 0.35 * n1);
+        if (grass > 0.34) {
+          const double blend = std::clamp((grass - 0.34) * 2.2, 0.0, 0.72);
+          r = r * (1.0 - blend) + 78.0 * blend;
+          g = g * (1.0 - blend) + 96.0 * blend;
+          b = b * (1.0 - blend) + 58.0 * blend;
         }
         putPx(px, kS, kS, x, y,
               static_cast<std::uint8_t>(std::clamp(r, 0.0, 255.0)),
@@ -782,7 +782,7 @@ fs::TexturePtr proceduralProvingGroundEarthTexture() {
       }
     }
     auto tex = makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_proving_ground_earth");
-    tex->repeat.set(6.0, 6.0);
+    tex->repeat.set(4.0, 4.0);
     return tex;
   }();
   return cached;

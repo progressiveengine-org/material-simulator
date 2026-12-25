@@ -10083,8 +10083,8 @@ RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBall
     gp.color = fs::Color(0xc9c2b2u);
     gp.map = proceduralProvingGroundEarthTexture();
     gp.shininess = 8.0;
-    auto ground = fs::make<fs::Mesh>(fs::boxGeometry(22.0, 0.08, 22.0), fs::phong(gp));
-    ground->position.set(0.0, -0.04, 0.0);
+    auto ground = fs::make<fs::Mesh>(fs::boxGeometry(24.0, 0.08, 24.0), fs::phong(gp));
+    ground->position.set(0.0, -0.036, 0.0);  // Top at +4 mm cleanly covers studio CAD grid lines!
     ground->receiveShadow = true;
     out.scene->add(ground);
 
@@ -10580,12 +10580,12 @@ RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBall
     out.scene->add(out.spark_cloud);
 
     auto pl_geo = fs::make<fs::BufferGeometry>();
-    out.cookoff_plume = fs::make<fs::Points>(pl_geo, createVolumetricPlumeMaterial(36.0, true, "ft10_cookoff_fire"));
+    out.cookoff_plume = fs::make<fs::Points>(pl_geo, createVolumetricPlumeMaterial(54.0, true, "ft10_cookoff_fire"));
     out.cookoff_plume->visible = false;
     out.scene->add(out.cookoff_plume);
 
     auto sm_geo = fs::make<fs::BufferGeometry>();
-    out.smoke_plume = fs::make<fs::Points>(sm_geo, createVolumetricPlumeMaterial(58.0, false, "ft10_cookoff_smoke"));
+    out.smoke_plume = fs::make<fs::Points>(sm_geo, createVolumetricPlumeMaterial(76.0, false, "ft10_cookoff_smoke"));
     out.smoke_plume->visible = false;
     out.scene->add(out.smoke_plume);
 
@@ -10661,27 +10661,27 @@ void syncRenaultFtBallistics5PEScene(RenaultFtBallistics5PeScene& pe_scene, cons
   if (pe_scene.cookoff_plume && pe_scene.cookoff_plume->geometry) {
     if (sum.ammo_cookoff) {
       std::vector<float> pp, pc, sp, sc;
-      for (int k = 0; k < 34; ++k) {
-        const double phase = std::fmod(sum.sim_time_s * 2.1 + static_cast<double>(k) * 0.11, 1.0);
-        const double ang = static_cast<double>(k) * 2.39996 + sum.sim_time_s * 1.4;
-        const double rad = 0.05 + 0.30 * phase;
+      for (int k = 0; k < 52; ++k) {
+        const double phase = std::fmod(sum.sim_time_s * 2.2 + static_cast<double>(k) * 0.073, 1.0);
+        const double ang = static_cast<double>(k) * 2.39996 + sum.sim_time_s * 1.6;
+        const double rad = 0.03 + 0.24 * phase;
         pp.push_back(static_cast<float>(std::cos(ang) * rad));
-        pp.push_back(static_cast<float>(1.28 + phase * 1.65));
+        pp.push_back(static_cast<float>(1.24 + phase * 1.25));
         pp.push_back(static_cast<float>(0.24 + std::sin(ang) * rad));
-        const float heat = static_cast<float>(1.0 - phase * 0.72);
-        pc.push_back(0.45f + 0.55f * heat);
-        pc.push_back(0.28f + 0.55f * heat * heat);
-        pc.push_back(0.10f);
+        const float heat = static_cast<float>(1.0 - phase * 0.68);
+        pc.push_back(0.55f + 0.45f * heat);
+        pc.push_back(0.24f + 0.60f * heat * heat);
+        pc.push_back(0.08f);
       }
       // Dense billowing dark charcoal-grey cordite & diesel smoke rising above the flame column!
-      for (int k = 0; k < 36; ++k) {
-        const double phase = std::fmod(sum.sim_time_s * 0.95 + static_cast<double>(k) * 0.087, 1.0);
-        const double ang = static_cast<double>(k) * 2.39996 - sum.sim_time_s * 0.6;
-        const double rad = 0.18 + 0.72 * phase;
-        sp.push_back(static_cast<float>(std::cos(ang) * rad - 0.35 * phase));
-        sp.push_back(static_cast<float>(1.65 + phase * 2.75));
+      for (int k = 0; k < 46; ++k) {
+        const double phase = std::fmod(sum.sim_time_s * 0.90 + static_cast<double>(k) * 0.068, 1.0);
+        const double ang = static_cast<double>(k) * 2.39996 - sum.sim_time_s * 0.55;
+        const double rad = 0.16 + 0.78 * phase;
+        sp.push_back(static_cast<float>(std::cos(ang) * rad - 0.40 * phase));
+        sp.push_back(static_cast<float>(1.78 + phase * 2.65));
         sp.push_back(static_cast<float>(0.24 + std::sin(ang) * rad));
-        const float shade = static_cast<float>(0.14 + 0.14 * phase);
+        const float shade = static_cast<float>(0.12 + 0.14 * phase);
         sc.push_back(shade);
         sc.push_back(shade * 0.96f);
         sc.push_back(shade * 0.92f);

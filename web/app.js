@@ -1030,7 +1030,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=35";
+  const WASM_VER = "v=36";
   function initPe3DBridge() {
     const statusBadge = document.getElementById("pe3d-status");
     const script = document.createElement("script");
@@ -4514,10 +4514,13 @@
     showPe3DInspector("");
     resetMillingWorkpiece();
     resetThermalPlate();
+    simClockS = 0;
+    const clkEl = document.getElementById("pe3d-sim-clock");
+    if (clkEl) clkEl.textContent = "t = 0.000 s";
     if (pe3dReady && pe3dMod) {
       pe3dMod.ccall("pe3d_reset", null, [], []);
       pushRenderQualityToPe3D();
-      pushSlidersToPe3D("all", true);
+      pushSlidersToPe3D(activeTab, true);
     }
     if (webGpuReady && webGpuLiveEngine) {
       webGpuLiveEngine.resetParticles();
@@ -7464,7 +7467,7 @@
   // Tab #47: Museum-Scale Renault FT-17 (alexeyw/renault-ft-by-code No. 73523) Ballistics 5.0 Controls
   ["inp-m47-proj", "inp-m47-armor", "inp-m47-zone", "inp-m47-xray"].forEach((id) => {
     document.getElementById(id).addEventListener("change", () => {
-      syncPe3DScene(); pushSlidersToPe3D("renault_ft_10", true); forceTelemetryRefresh = true;
+      simClockS = 0; syncPe3DScene(); pushSlidersToPe3D("renault_ft_10", true); forceTelemetryRefresh = true;
     });
   });
   ["inp-m47-obliq", "inp-m47-range"].forEach((id) => {
@@ -7477,7 +7480,7 @@
   // Tab #48: Brick-by-Brick 3D Structural Collapse & Reinforced Concrete Exposed Rebar 2.0 Controls
   ["inp-m48-preset", "inp-m48-auto"].forEach((id) => {
     document.getElementById(id).addEventListener("change", () => {
-      syncPe3DScene(); pushSlidersToPe3D("rebar_collapse_10", true); forceTelemetryRefresh = true;
+      simClockS = 0; syncPe3DScene(); pushSlidersToPe3D("rebar_collapse_10", true); forceTelemetryRefresh = true;
     });
   });
   ["inp-m48-load", "inp-m48-rebar", "inp-m48-grade"].forEach((id) => {

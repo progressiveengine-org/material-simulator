@@ -360,11 +360,11 @@ void RenaultFtBallistics5Solver::resolveImpact() {
         cfg_.zone != FtTargetZone::CastTurret22mm) {
       summary_.ammo_cookoff = true;
       summary_.turret_popped = true;
-      turret_vx_ = -norm_x_ * 2.35 - 0.35;
-      turret_vy_ = 5.4;
-      turret_vz_ = 0.42;
-      turret_vpitch_ = 2.4;
-      turret_vroll_ = -2.1;
+      turret_vx_ = -norm_x_ * 1.15 - 0.18;
+      turret_vy_ = 4.4;
+      turret_vz_ = 0.92;
+      turret_vpitch_ = 2.1;
+      turret_vroll_ = -1.9;
       summary_.outcome = "PERFORATED_AMMO_COOKOFF_TURRET_POP";
     } else {
       summary_.outcome = "PERFORATED_SPALL_CONE";
