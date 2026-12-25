@@ -9916,10 +9916,13 @@ RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBall
   olive_p.map = proceduralBrushedMetalTexture();
   if (cfg.xray_cutaway) {
     olive_p.transparent = true;
-    olive_p.opacity = 0.56;
+    olive_p.opacity = 0.48;
+    olive_p.depthWrite = false;
   }
   auto hull_mat = fs::phong(olive_p);
-  hull_mat->patch = createMetallicIblBumpPatch(0.55, 0.42, 0.25);
+  if (!cfg.xray_cutaway) {
+    hull_mat->patch = createMetallicIblBumpPatch(0.55, 0.42, 0.25);
+  }
 
   fs::MaterialParams tur_p{};
   tur_p.color = fs::Color(0x434528u);  // PAL['green'] cast Berliet turret
@@ -9956,7 +9959,7 @@ RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBall
   out.hull_group = fs::make<fs::Group>();
   {
     auto addHullPart = [&](std::shared_ptr<fs::Mesh> m, bool track_shell = true) {
-      m->castShadow = true;
+      m->castShadow = !(track_shell && cfg.xray_cutaway);
       m->receiveShadow = true;
       out.hull_group->add(m);
       if (track_shell) out.hull_shell_meshes.push_back(m);
@@ -10004,12 +10007,13 @@ RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBall
     tail_blade->rotation.x = -0.45;
     addHullPart(tail_blade, false);
 
-    // Authentic 1918 Rivet Rows along both vertical hull flanks
+    // Authentic 1918 Rivet Rows along both vertical hull flanks (shared lightweight BufferGeometry!)
+    auto shared_rivet_geo = fs::boxGeometry(0.022, 0.022, 0.022);
     for (double side : {-0.468, 0.468}) {
-      for (int iz = 0; iz < 10; ++iz) {
-        const double rz = -0.95 + static_cast<double>(iz) * 0.16;
-        for (double ry : {0.56, 1.36}) {
-          auto riv = fs::make<fs::Mesh>(fs::sphereGeometry(0.013, 6, 5), worn_steel_mat);
+      for (int iz = 0; iz < 6; ++iz) {
+        const double rz = -0.88 + static_cast<double>(iz) * 0.28;
+        for (double ry : {0.58, 1.35}) {
+          auto riv = fs::make<fs::Mesh>(shared_rivet_geo, worn_steel_mat);
           riv->position.set(side, ry, rz);
           out.hull_group->add(riv);
         }
@@ -10046,7 +10050,10 @@ RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBall
       }
     }
 
-    // Twin Track Suspension Bogies (x = +-0.72 m, Front Spoked Idler R = 0.383 m, Rear Sprocket R = 0.31 m)
+    // Twin Track Suspension Bogies (shared geometries for fast single-frame WebGL2 upload!)
+    auto shared_idler_geo = fs::cylinderGeometry(0.383, 0.383, 0.24, 18);
+    auto shared_sprocket_geo = fs::cylinderGeometry(0.31, 0.31, 0.26, 14);
+    auto shared_roadwheel_geo = fs::cylinderGeometry(0.115, 0.115, 0.26, 10);
     for (double tx : {-0.72, 0.72}) {
       // Upper armored track frame girder & side mudguard
       auto frame = fs::make<fs::Mesh>(fs::boxGeometry(0.28, 0.34, 2.75), brown_mat);
@@ -10054,24 +10061,25 @@ RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBall
       addHullPart(frame, false);
 
       // Front large spoked idler wheel (R = 0.383 m, z = +1.42, y = 0.44)
-      auto idler = fs::make<fs::Mesh>(fs::cylinderGeometry(0.383, 0.383, 0.24, 20), worn_steel_mat);
+      auto idler = fs::make<fs::Mesh>(shared_idler_geo, worn_steel_mat);
       idler->rotation.z = 1.5707963267948966;
       idler->position.set(tx, 0.44, 1.42);
       addHullPart(idler, false);
 
       // Rear drive sprocket (R = 0.31 m, z = -1.42, y = 0.50)
-      auto sprocket = fs::make<fs::Mesh>(fs::cylinderGeometry(0.31, 0.31, 0.26, 16), dark_steel_mat);
+      auto sprocket = fs::make<fs::Mesh>(shared_sprocket_geo, dark_steel_mat);
       sprocket->rotation.z = 1.5707963267948966;
       sprocket->position.set(tx, 0.50, -1.42);
       addHullPart(sprocket, false);
 
-      // 9 Lower Road Wheels along ground contact patch
+      // 9 Lower Road Wheels along ground contact patch (shared geometry, no redundant shadow cast!)
       for (int w = 0; w < 9; ++w) {
         const double wz = -1.02 + static_cast<double>(w) * 0.26;
-        auto rw = fs::make<fs::Mesh>(fs::cylinderGeometry(0.115, 0.115, 0.26, 12), dark_steel_mat);
+        auto rw = fs::make<fs::Mesh>(shared_roadwheel_geo, dark_steel_mat);
         rw->rotation.z = 1.5707963267948966;
         rw->position.set(tx, 0.16, wz);
-        addHullPart(rw, false);
+        rw->receiveShadow = true;
+        out.hull_group->add(rw);
       }
 
       // Lower & Upper Steel Track Belt Runs
@@ -10179,14 +10187,14 @@ RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBall
     out.scene->add(out.shell_mesh);
   }
 
-  // 7. Pool of 96 Flying Rivets, SiC Voronoi Ceramic Shards, ERA Flyer Plates & Armor Fragments
-  for (int i = 0; i < 96; ++i) {
+  // 7. Pool of 48 Flying Rivets, SiC Voronoi Ceramic Shards, ERA Flyer Plates & Armor Fragments (shared BufferGeometry!)
+  auto shared_frag_geo = fs::boxGeometry(1.0, 1.0, 1.0);
+  for (int i = 0; i < 48; ++i) {
     fs::MaterialParams fm{};
     fm.color = fs::Color(0x94a3b8u);
     fm.flatShading = true;
     fm.shininess = 75.0;
-    auto m = fs::make<fs::Mesh>(fs::boxGeometry(1.0, 1.0, 1.0), fs::phong(fm));
-    m->castShadow = true;
+    auto m = fs::make<fs::Mesh>(shared_frag_geo, fs::phong(fm));
     m->visible = false;
     out.scene->add(m);
     out.fragment_meshes.push_back(std::move(m));

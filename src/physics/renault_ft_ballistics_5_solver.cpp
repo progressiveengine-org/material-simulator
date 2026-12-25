@@ -25,17 +25,17 @@ double ftHash(int a, int b, int c) noexcept {
 }  // namespace
 
 FtProjectileKind parseFtProjectileKind(std::string_view name) noexcept {
-  if (name == "rifle_792_smk" || name == "792") return FtProjectileKind::Rifle792SmkAp;
-  if (name == "mauser_132_tuf" || name == "132") return FtProjectileKind::Mauser132TufAt;
-  if (name == "kwk_75_apcbc" || name == "75mm") return FtProjectileKind::Kwk75mmApcbc;
-  if (name == "heat_105_fs" || name == "heat105") return FtProjectileKind::Heat105mmShaped;
-  if (name == "apfsds_120_dm53" || name == "dm53") return FtProjectileKind::Apfsds120mmDm53;
+  if (name == "rifle_792_smk" || name == "792_smk" || name == "792") return FtProjectileKind::Rifle792SmkAp;
+  if (name == "mauser_132_tuf" || name == "132_tuf" || name == "132") return FtProjectileKind::Mauser132TufAt;
+  if (name == "kwk_75_apcbc" || name == "75mm_apcbc" || name == "75mm") return FtProjectileKind::Kwk75mmApcbc;
+  if (name == "heat_105_fs" || name == "105mm_heat" || name == "heat105") return FtProjectileKind::Heat105mmShaped;
+  if (name == "apfsds_120_dm53" || name == "120mm_dm53" || name == "dm53") return FtProjectileKind::Apfsds120mmDm53;
   return FtProjectileKind::Pak37mmAphe;
 }
 
 FtArmorPackage parseFtArmorPackage(std::string_view name) noexcept {
   if (name == "composite_sic" || name == "ceramic") return FtArmorPackage::CompositeSicCeramicRha;
-  if (name == "modern_era_nera" || name == "era") return FtArmorPackage::ModernEraNeraSandwich;
+  if (name == "modern_era_nera" || name == "era_nera" || name == "era") return FtArmorPackage::ModernEraNeraSandwich;
   return FtArmorPackage::HistoricalRivetedFt17;
 }
 

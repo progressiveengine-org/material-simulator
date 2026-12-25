@@ -1013,25 +1013,33 @@
       }
     };
 
-    applyFast();
+    const applyHeavySafe = () => {
+      try {
+        applyHeavy();
+      } catch (err) {
+        console.warn("pushSlidersToPe3D error:", err);
+      }
+    };
+    try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
     const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
-      if (immediate) applyHeavy();
-      else pe3dDebounceTimer = setTimeout(applyHeavy, 80);
+      if (immediate) applyHeavySafe();
+      else pe3dDebounceTimer = setTimeout(applyHeavySafe, 80);
     }
   }
 
   let pe3dGpuLabel = "PE WebGL2";
+  const WASM_VER = "v=33";
   function initPe3DBridge() {
     const statusBadge = document.getElementById("pe3d-status");
     const script = document.createElement("script");
-    script.src = "wasm/pe_3d_viewport.js";
+    script.src = `wasm/pe_3d_viewport.js?${WASM_VER}`;
     script.async = true;
     script.onload = async () => {
       if (typeof window.createPe3DViewport !== "function") return;
       try {
-        pe3dMod = await window.createPe3DViewport();
+        pe3dMod = await window.createPe3DViewport({ locateFile: (p) => `wasm/${p}?${WASM_VER}` });
         const ok = pe3dMod.ccall("pe3d_init", "number", ["string", "number", "number"], ["pe-gl-canvas", 900, 560]);
         if (ok) {
           pe3dReady = true;
@@ -1044,10 +1052,11 @@
             statusBadge.textContent = pe3dGpuLabel;
           }
           syncPe3DScene();
-          pushSlidersToPe3D("all", true);
+          pushSlidersToPe3D(activeTab, true);
           setTimeout(runAndRenderVvTable, 300);
         }
-      } catch (_err) {
+      } catch (err) {
+        console.error("initPe3DBridge error:", err);
         pe3dMod = null;
         pe3dReady = false;
       }
@@ -1066,12 +1075,12 @@
     const badge = document.getElementById("wasm-badge");
     const loadSingleThread = () => {
       const script = document.createElement("script");
-      script.src = "wasm/ms_physics.js";
+      script.src = `wasm/ms_physics.js?${WASM_VER}`;
       script.async = true;
       script.onload = async () => {
         if (typeof window.createMaterialSimWasm !== "function") return;
         try {
-          wasmMod = await window.createMaterialSimWasm();
+          wasmMod = await window.createMaterialSimWasm({ locateFile: (p) => `wasm/${p}?${WASM_VER}` });
           if (badge) {
             badge.classList.add("wasm-live");
             badge.setAttribute("data-i18n", "ui.wasm_active");
@@ -1088,12 +1097,12 @@
     const canMt = Boolean(window.crossOriginIsolated && typeof SharedArrayBuffer !== "undefined");
     if (canMt) {
       const mtScript = document.createElement("script");
-      mtScript.src = "wasm/ms_physics_mt.js";
+      mtScript.src = `wasm/ms_physics_mt.js?${WASM_VER}`;
       mtScript.async = true;
       mtScript.onload = async () => {
         if (typeof window.createMaterialSimWasmMt !== "function") { loadSingleThread(); return; }
         try {
-          wasmMod = await window.createMaterialSimWasmMt();
+          wasmMod = await window.createMaterialSimWasmMt({ locateFile: (p) => `wasm/${p}?${WASM_VER}` });
           const cores = wasmMod.ccall("ms_wasm_hardware_concurrency", "number", [], []) || (navigator.hardwareConcurrency || 4);
           if (badge) {
             badge.classList.add("wasm-live");
@@ -7245,7 +7254,7 @@
         document.getElementById("inp-m46-speed").value = "16";
         document.getElementById("val-m46-speed").textContent = "16";
         clickTab("hydraulic_press_9");
-      } else if (preset === "renault_ft10") {
+      } else if (q === "renault_ft10") {
         document.getElementById("inp-m47-proj").value = "37mm_aphe";
         document.getElementById("inp-m47-armor").value = "ft17_riveted";
         document.getElementById("inp-m47-zone").value = "hull_side";
@@ -7253,7 +7262,7 @@
         document.getElementById("val-m47-obliq").textContent = "15";
         document.getElementById("inp-m47-xray").checked = true;
         clickTab("renault_ft_10");
-      } else if (preset === "rebar_collapse10") {
+      } else if (q === "rebar_collapse10") {
         document.getElementById("inp-m48-preset").value = "rc_frame_4f";
         document.getElementById("inp-m48-load").value = "14";
         document.getElementById("val-m48-load").textContent = "14";
@@ -8212,11 +8221,15 @@
       if (clk) clk.textContent = `t = ${simClockS.toFixed(3)} s`;
     }
     if (usePe3D && pe3dReady && pe3dMod) {
-      pe3dMod.ccall("pe3d_tick", null, ["number"], [dtScaled]);
-      if (frameTick % 20 === 0) {
-        const st = pe3dMod.ccall("pe3d_render_stats", "string", [], []);
-        const badge = document.getElementById("pe3d-stats");
-        if (badge && st) badge.textContent = st;
+      try {
+        pe3dMod.ccall("pe3d_tick", null, ["number"], [dtScaled]);
+        if (frameTick % 20 === 0) {
+          const st = pe3dMod.ccall("pe3d_render_stats", "string", [], []);
+          const badge = document.getElementById("pe3d-stats");
+          if (badge && st) badge.textContent = st;
+        }
+      } catch (err) {
+        console.error("pe3d_tick error:", err);
       }
     } else if (useWebGpu3D && webGpuReady && webGpuLiveEngine) {
       if (running) webGpuOrbit.yaw += 0.004 * simTimeScale;
