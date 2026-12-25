@@ -412,17 +412,17 @@ void DeepArmorPenetration3DSolver::armIntact() {
   } else if (is_he_hesh_) {
     pred_pen = 36.0;  // Direct blast cratering; real damage is rear Hopkinson spalling!
   } else {
-    // Classic De Marre steel AP scaling: e = d * (m*v^2 / (K^2 * d^3))^(1/1.4)
+    // Classic De Marre steel AP scaling in SI meters: e = d * (m*v^2 / (K_si^2 * d^3))^(1/1.4)
     const double d = std::max(0.005, proj_diam_m_);
-    const double k_dm = (cfg_.projectile == DeepProjectileKind::Rifle762M993Ap) ? 1480.0 : 1960.0;
+    const double k_dm = (cfg_.projectile == DeepProjectileKind::Rifle762M993Ap) ? 54000.0 : 72000.0;
     const double num = proj_mass_kg_ * proj_v0_m_s_ * proj_v0_m_s_;
     const double den = k_dm * k_dm * d * d * d;
     pred_pen = d * std::pow(std::max(1.0, num / den), 1.0 / 1.4) * 1e3;
   }
 
-  // Witness bulkhead placed cleanly behind the tilted armor stack
+  // Witness bulkhead placed cleanly behind the tilted armor stack for crisp spall-cone capture
   const double back_corner_x = stack_end_u_m_ * cos_ob_ + plateHalfHeightM() * sin_ob_;
-  const double witness_x = std::max(0.56, back_corner_x + 0.36);
+  const double witness_x = std::max(0.46, back_corner_x + 0.22);
 
   summary_ = {};
   summary_.impact_vel_m_s = proj_v0_m_s_;
@@ -681,7 +681,7 @@ void DeepArmorPenetration3DSolver::shearNearbyRivets(double impulse_gpa) {
     const double thresh = (impulse_gpa > 5.0) ? 0.34 : 0.24;
     if (dist <= thresh) {
       rv.sheared = true;
-      const double spd = (240.0 + 360.0 * (1.0 - dist / (thresh + 0.05))) * (0.75 + 0.45 * nextRand());
+      const double spd = (420.0 + 480.0 * (1.0 - dist / (thresh + 0.05))) * (0.78 + 0.44 * nextRand());
       rv.vx = cos_ob_ * spd;
       rv.vy = -sin_ob_ * spd + (rv.v_local_m * 420.0) + (nextRand() - 0.5) * 90.0;
       rv.vz = (rv.w_local_m * 300.0) + (nextRand() - 0.5) * 70.0;
@@ -743,8 +743,8 @@ void DeepArmorPenetration3DSolver::triggerHeshHopkinsonSpall() {
     scab.active = true;
     debris_.push_back(scab);
   }
-  spawnSpallCone(bx, by, 0.0, has_air_or_liner ? 240.0 : 560.0, n_spall, 0, 1280.0, 0.62);
-  spawnSparks(bx, by, 0.0, cos_ob_, -sin_ob_, 750.0, has_air_or_liner ? 18 : 54, 1650.0);
+  spawnSpallCone(bx, by, 0.0, has_air_or_liner ? 340.0 : 880.0, n_spall, 0, 1480.0, 0.56);
+  spawnSparks(bx, by, 0.0, cos_ob_, -sin_ob_, 1050.0, has_air_or_liner ? 22 : 68, 1850.0);
   shearNearbyRivets(9.5);
   summary_.outcome = has_air_or_liner ? "HESH ATTENUATED BY LINER" : "HESH HOPKINSON SCABBING";
 }
@@ -1226,8 +1226,8 @@ void DeepArmorPenetration3DSolver::substepMicro(double dt_us) {
     proj_x_m_ += proj_dir_x_ * ds;
     proj_y_m_ += proj_dir_y_ * ds;
 
-    // 37 mm Pak 36 APHE base fuze bursts inside the crew compartment (~0.24 m behind armor!)
-    if (has_aphe_fuze_ && proj_x_m_ >= stack_end_u_m_ * cos_ob_ + 0.22) {
+    // 37 mm Pak 36 APHE base fuze bursts inside the crew compartment (~0.14 m behind armor!)
+    if (has_aphe_fuze_ && proj_x_m_ >= stack_end_u_m_ * cos_ob_ + 0.14) {
       triggerApheInternalBurst();
     } else if (proj_x_m_ >= summary_.witness_x_m - 0.015) {
       proj_x_m_ = summary_.witness_x_m - 0.015;

@@ -2998,13 +2998,13 @@ struct Pe3DViewportApp {
           }
           sc = da15_pe.scene.get(); cam = da15_pe.camera.get();
           if (da15_view == 1) {
-            tx = 0.24; ty = -0.02; tz = 0.0; dist = 1.42;
+            tx = 0.20; ty = -0.02; tz = 0.0; dist = 1.26;
           } else if (da15_view == 2) {
-            tx = 0.44; ty = -0.02; tz = -0.04; dist = 1.32;
+            tx = 0.26; ty = -0.02; tz = -0.08; dist = 1.04;
           } else if (da15_view == 3) {
-            tx = 0.14; ty = -0.02; tz = 0.0; dist = 1.56;
+            tx = 0.14; ty = -0.02; tz = 0.0; dist = 1.42;
           } else {
-            tx = 0.24; ty = -0.02; tz = -0.05; dist = 1.48;
+            tx = 0.20; ty = -0.02; tz = -0.05; dist = 1.32;
           }
         }
         break;
@@ -6130,11 +6130,11 @@ PE3D_EXPORT void pe3d_deep_armor15_set_view(int view_idx) {
   if (g_app.da15_view == 1) {
     g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.03; g_app.orbit.target_zoom = 1.0;
   } else if (g_app.da15_view == 2) {
-    g_app.orbit.target_yaw = 0.62; g_app.orbit.target_pitch = 0.16; g_app.orbit.target_zoom = 1.0;
+    g_app.orbit.target_yaw = 0.12; g_app.orbit.target_pitch = 0.14; g_app.orbit.target_zoom = 1.0;
   } else if (g_app.da15_view == 3) {
     g_app.orbit.target_yaw = -0.68; g_app.orbit.target_pitch = 0.24; g_app.orbit.target_zoom = 1.0;
   } else {
-    g_app.orbit.target_yaw = -0.28; g_app.orbit.target_pitch = 0.22; g_app.orbit.target_zoom = 1.0;
+    g_app.orbit.target_yaw = -0.26; g_app.orbit.target_pitch = 0.20; g_app.orbit.target_zoom = 1.0;
   }
 }
 PE3D_EXPORT const char* pe3d_deep_armor15_status_json() {

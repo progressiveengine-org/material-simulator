@@ -8,7 +8,7 @@ const CORE_ASSETS = [
   "./",
   "./index.html",
   "./styles.css?v=28",
-  "./app.js?v=62",
+  "./app.js?v=63",
   "./webgpu_mpm_compute.js?v=28",
   "./physics_audio.js?v=28",
   "./hp_worker.js",

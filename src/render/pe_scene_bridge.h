@@ -1238,6 +1238,7 @@ struct DeepArmorPenetrationPeScene {
   std::shared_ptr<fs::Mesh> impact_flash_mesh;
   std::shared_ptr<fs::Mesh> aphe_flash_mesh;
   std::shared_ptr<fs::Mesh> shock_ring_mesh;
+  std::shared_ptr<fs::Mesh> spall_cone_mesh;
   std::vector<std::shared_ptr<fs::Mesh>> rivet_meshes;
   std::vector<std::shared_ptr<fs::Mesh>> debris_meshes;
   std::shared_ptr<fs::Points> spark_cloud;

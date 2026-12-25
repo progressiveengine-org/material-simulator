@@ -17306,10 +17306,18 @@ void setDeepArmorPenetrationCameraView(DeepArmorPenetrationPeScene& pe_scene, in
 }
 
 DeepArmorPenetrationPeScene buildDeepArmorPenetration3DPEScene(const DeepArmorPenetration3DSolver& sim) {
-  auto base = makeStudioBaseScene("ms_deep_armor_penetration_97", -0.18, 0.28, 1.38, 0.22, -0.02, -0.04);
   DeepArmorPenetrationPeScene out{};
-  out.scene = base.scene;
-  out.camera = base.camera;
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_deep_armor_penetration_97";
+  out.scene->background = fs::Color(0x0b1018u);
+  setupStudioLightingRig(*out.scene, 0.20, -0.02, -0.04, 1.45, true);
+  // Place subtle calibration grid FLUSH with top of ballistic bench (y = -0.457 m) - zero mid-air clipping!
+  addEngineeringFloorGrid(*out.scene, 0.22, -0.457, 0.0, 1.35, 22);
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.01, 20.0);
+  out.camera->position.set(-0.18, 0.26, 1.28);
+  out.camera->lookAt(0.20, -0.02, -0.04);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
   out.cutaway_enabled = sim.config().cutaway_mode;
 
   // 1. Proving-Ground Concrete Ballistic Test Bench + Metric Distance Scale Ticks (-0.5m .. +1.0m)
@@ -17428,8 +17436,8 @@ DeepArmorPenetrationPeScene buildDeepArmorPenetration3DPEScene(const DeepArmorPe
     wp.map = proceduralBrushedMetalTexture();
     wp.specular = fs::Color(0xe2e8f0u);
     wp.shininess = 96.0;
-    auto plate = fs::make<fs::Mesh>(fs::boxGeometry(0.022, 0.84, 0.80), fs::phong(wp));
-    plate->position.set(0.0, -0.02, -0.08);
+    auto plate = fs::make<fs::Mesh>(fs::boxGeometry(0.022, 0.84, 0.64), fs::phong(wp));
+    plate->position.set(0.0, -0.02, -0.14);
     plate->castShadow = true;
     plate->receiveShadow = true;
     out.witness_group->add(plate);
@@ -17439,11 +17447,11 @@ DeepArmorPenetrationPeScene buildDeepArmorPenetration3DPEScene(const DeepArmorPe
     gp.color = fs::Color(0x334155u);
     auto grid_mat = fs::phong(gp);
     for (int gi = -2; gi <= 2; ++gi) {
-      auto hbar = fs::make<fs::Mesh>(fs::boxGeometry(0.026, 0.005, 0.78), grid_mat);
-      hbar->position.set(0.0, gi * 0.16, -0.08);
+      auto hbar = fs::make<fs::Mesh>(fs::boxGeometry(0.026, 0.005, 0.62), grid_mat);
+      hbar->position.set(0.0, gi * 0.16, -0.14);
       out.witness_group->add(hbar);
       auto vbar = fs::make<fs::Mesh>(fs::boxGeometry(0.026, 0.82, 0.005), grid_mat);
-      vbar->position.set(0.0, -0.02, -0.08 + gi * 0.16);
+      vbar->position.set(0.0, -0.02, -0.14 + gi * 0.14);
       out.witness_group->add(vbar);
     }
 
@@ -17451,7 +17459,7 @@ DeepArmorPenetrationPeScene buildDeepArmorPenetration3DPEScene(const DeepArmorPe
     fs::MaterialParams fp{};
     fp.color = fs::Color(0x1e293bu);
     auto foot_mat = fs::phong(fp);
-    for (double fz : {-0.38, +0.22}) {
+    for (double fz : {-0.40, +0.12}) {
       auto foot = fs::make<fs::Mesh>(fs::boxGeometry(0.18, 0.04, 0.06), foot_mat);
       foot->position.set(0.05, -0.44, fz);
       out.witness_group->add(foot);
@@ -17573,6 +17581,20 @@ DeepArmorPenetrationPeScene buildDeepArmorPenetration3DPEScene(const DeepArmorPe
     out.shock_ring_mesh->rotation.z = 1.5707963267948966;
     out.shock_ring_mesh->visible = false;
     out.scene->add(out.shock_ring_mesh);
+
+    // Luminous incandescent behind-armor spall plume cone bridging exit face to witness bulkhead!
+    fs::MaterialParams scp{};
+    scp.color = fs::Color(0xf97316u);
+    scp.emissive = fs::Color(0xfef08au);
+    scp.emissiveIntensity = 1.45;
+    scp.transparent = true;
+    scp.opacity = 0.24;
+    scp.depthWrite = false;
+    scp.side = fs::Side::Double;
+    out.spall_cone_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.015, 0.14, 1.0, 20), fs::phong(scp));
+    out.spall_cone_mesh->rotation.z = 1.5707963267948966;
+    out.spall_cone_mesh->visible = false;
+    out.scene->add(out.spall_cone_mesh);
   }
 
   // 8. 24 Individual 3D Domed Forged Steel Rivets (Renault FT-17 Preset!)
@@ -17723,6 +17745,21 @@ void syncDeepArmorPenetration3DPEScene(DeepArmorPenetrationPeScene& pe_scene, co
       }
     }
   }
+  if (pe_scene.spall_cone_mesh) {
+    const bool show_cone = (sum.perforated || sum.hesh_spall_triggered) && (sum.spall_fragments > 10);
+    pe_scene.spall_cone_mesh->visible = show_cone;
+    if (show_cone) {
+      double bx = 0.0, by = 0.0, bz = 0.0;
+      sim.plateLocalToWorld(sum.total_stack_thickness_mm * 1e-3, 0.0, is_cut ? -0.02 : 0.0, bx, by, bz);
+      const double gap = std::max(0.08, sum.witness_x_m - bx - 0.02);
+      const double cone_len = std::clamp(gap * 0.85, 0.08, 0.36);
+      pe_scene.spall_cone_mesh->position.set(bx + 0.5 * cone_len, by, bz);
+      pe_scene.spall_cone_mesh->scale.set(1.0, cone_len, is_cut ? 0.55 : 1.0);
+      if (pe_scene.spall_cone_mesh->material) {
+        pe_scene.spall_cone_mesh->material->opacity = std::clamp(0.26 * std::exp(-std::max(0.0, sum.sim_time_us - 240.0) / 520.0), 0.05, 0.26);
+      }
+    }
+  }
 
   // 5. Sync Rear Steel Witness Plate position & 96 live glowing impact scars!
   if (pe_scene.witness_group) {
@@ -17735,8 +17772,8 @@ void syncDeepArmorPenetration3DPEScene(DeepArmorPenetrationPeScene& pe_scene, co
     if (i < marks.size()) {
       const auto& wm = marks[i];
       mk->visible = true;
-      mk->position.set(sum.witness_x_m - 0.013, wm.y, wm.z);
-      mk->scale.set(wm.radius_m, 1.0, wm.radius_m);
+      mk->position.set(sum.witness_x_m - 0.014, wm.y, wm.z);
+      mk->scale.set(wm.radius_m * 1.45, 1.0, wm.radius_m * 1.45);
       if (mk->material) {
         const std::uint32_t c_hex = (wm.kind == 1) ? 0x38bdf8u : ((wm.kind == 2) ? 0xfef08au : 0xf97316u);
         mk->material->color = fs::Color(c_hex);
@@ -17781,7 +17818,7 @@ void syncDeepArmorPenetration3DPEScene(DeepArmorPenetrationPeScene& pe_scene, co
       dm->visible = true;
       dm->position.set(d.x, d.y, d.z);
       dm->rotation.set(d.rx, d.ry, d.rz);
-      dm->scale.set(d.sx, d.sy, d.sz);
+      dm->scale.set(d.sx * 1.25, d.sy * 1.25, d.sz * 1.25);
       if (dm->material) {
         dm->material->color = fs::Color(d.color_hex);
         const double heat = std::clamp((d.temp_k - 550.0) / 1400.0, 0.0, 1.0);
