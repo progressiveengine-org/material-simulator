@@ -86,11 +86,13 @@ struct BlastTreeInstance3D {
   double crown_whip_vel = 0.0;
   double flutter_amp = 0.0;         // Turbulent aerodynamic foliage/twig vibration amplitude
 
-  // Canopy Defoliation, Thermal Flash Scorch & Structural Stress
+  // Canopy Defoliation, Branch Shearing, Thermal Flash Scorch & Structural Stress
   double leaf_keep = 1.0;           // Fraction of leaf cards still attached [0.04 .. 1.0]
+  double branch_keep = 1.0;         // Fraction of primary/secondary boughs still attached [0.16 .. 1.0]
   double scorch = 0.0;              // Thermal flash scorching [0.0 .. 1.0]
   double stress_ratio = 0.0;        // sigma_b / MOR peak utilization
   double root_ratio = 0.0;          // M_base / M_root peak utilization
+  int branches_lost = 0;            // Number of major limbs sheared off this tree
   bool shock_hit = false;
   bool thermal_smoke_emitted = false;
   TreeFailureState failure = TreeFailureState::Intact;
@@ -106,6 +108,20 @@ struct BlastTreeInstance3D {
   // Root-Plate Uprooting Angle (0 -> ~1.46 rad = 84 deg fallen tree + upturned root ball!)
   double uproot_rad = 0.0;
   double uproot_vel = 0.0;
+};
+
+/// Real 6-DOF Sheared Forked Branch Limb with attached twigs & foliage tumbling in blast wind!
+struct BlastBranchChunk3D {
+  double x = 0.0, y = 0.0, z = 0.0;
+  double vx = 0.0, vy = 0.0, vz = 0.0;
+  double rx = 0.0, ry = 0.0, rz = 0.0;
+  double wx = 0.0, wy = 0.0, wz = 0.0;
+  double length_m = 2.4;
+  double radius_m = 0.09;
+  double leaf_frac = 0.75;   // Remaining attached leaves on this flying branch (strips down during flight!)
+  double scorch = 0.0;
+  TreeSpeciesKind species = TreeSpeciesKind::Broadleaf;
+  bool grounded = false;
 };
 
 /// 3D Blast Particle: torn leaf cards, pale-wood splinters, dust skirt & thermal pyrolysis smoke!
@@ -134,12 +150,16 @@ struct TreeBlastWaveSummary {
   double peak_wind_ms = 0.0;
   double min_suction_wind_ms = 0.0;
   double avg_leaf_retention_pct = 100.0;
+  double avg_branch_retention_pct = 100.0;
   double max_bend_deg = 0.0;
   int total_trees = 0;
   int intact_trees = 0;
   int whipped_trees = 0;
   int snapped_trees = 0;
   int uprooted_trees = 0;
+  int torn_branches = 0;
+  int airborne_leaves = 0;
+  int total_leaves_torn = 0;
   int active_particles = 0;
   int blast_phase = 0;  // 0=Pre-Detonation, 1=Thermal Flash, 2=Positive Shock Wave, 3=Negative Suction Rebound, 4=Settling
   std::string status_label = "ARMED";
@@ -168,6 +188,7 @@ class TreeBlastWave3DSolver {
 
   [[nodiscard]] const TreeBlastWaveConfig& config() const noexcept { return cfg_; }
   [[nodiscard]] const std::vector<BlastTreeInstance3D>& trees() const noexcept { return trees_; }
+  [[nodiscard]] const std::vector<BlastBranchChunk3D>& branches() const noexcept { return branches_; }
   [[nodiscard]] const std::vector<TreeBlastParticle3D>& particles() const noexcept { return particles_; }
   [[nodiscard]] const TreeBlastWaveSummary& lastSummary() const noexcept { return summary_; }
   [[nodiscard]] std::string statusJson() const;
@@ -189,6 +210,7 @@ class TreeBlastWave3DSolver {
                           double& out_p_kpa, double& out_q_kpa, double& out_wind_ms,
                           double& out_t_arr, double& out_t_pos) const noexcept;
   void spawnLeafBurst(const BlastTreeInstance3D& tr, double wind_ms, int count);
+  void spawnTornBranch(const BlastTreeInstance3D& tr, double wind_ms, int count);
   void spawnSplinterBurst(const BlastTreeInstance3D& tr, double snap_y, double wind_ms, int count);
   void spawnDustSmokeBurst(double x, double y, double z, double vx, double vy, double vz,
                            double scale, double life_s, int kind, int count);
@@ -202,7 +224,9 @@ class TreeBlastWave3DSolver {
   double peak_wind_seen_ = 0.0;
   double min_suction_seen_ = 0.0;
   double peak_p_seen_ = 0.0;
+  int total_leaves_torn_ = 0;
   std::vector<BlastTreeInstance3D> trees_;
+  std::vector<BlastBranchChunk3D> branches_;
   std::vector<TreeBlastParticle3D> particles_;
   TreeBlastWaveSummary summary_{};
 };

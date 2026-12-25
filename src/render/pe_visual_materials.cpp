@@ -2002,28 +2002,101 @@ fs::TexturePtr proceduralWaterRippleRingTexture() {
   return cached;
 }
 
-DriveSimBlastTreePatchHandles createDriveSimBlastTreePatch(bool is_foliage) {
+// 128x128 Crisp Individual Serrated Broadleaf/Twig Leaf Cluster Sprite (for airborne leaf tornado & flying branches!)
+fs::TexturePtr proceduralTornLeafClusterTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 128;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 0);
+    struct LeafSpec { double cx, cy, ang, rx, ry, shade; };
+    const LeafSpec leaves[7] = {
+        { 0.00,  0.48,  0.00, 0.24, 0.36, 1.06},
+        {-0.36,  0.18,  0.72, 0.22, 0.34, 0.96},
+        { 0.36,  0.20, -0.68, 0.22, 0.34, 1.02},
+        {-0.42, -0.22,  1.12, 0.20, 0.32, 0.88},
+        { 0.42, -0.20, -1.08, 0.20, 0.32, 0.92},
+        {-0.18, -0.50,  0.48, 0.16, 0.26, 0.84},
+        { 0.18, -0.48, -0.52, 0.16, 0.26, 0.86},
+    };
+    for (int y = 0; y < kS; ++y) {
+      for (int x = 0; x < kS; ++x) {
+        const double nx = (static_cast<double>(x) / static_cast<double>(kS - 1)) * 2.0 - 1.0;
+        const double ny = (static_cast<double>(y) / static_cast<double>(kS - 1)) * 2.0 - 1.0;
+        const double n = hash01(x / 2, y / 2, 0x51a7u);
+        double best_a = 0.0;
+        double r_col = 0.0, g_col = 0.0, b_col = 0.0;
+
+        // Thin woody central twig stem connecting the 7 leaves
+        if (ny > -0.82 && ny < 0.45 && std::abs(nx - 0.04 * std::sin(ny * 4.0)) < 0.035) {
+          best_a = 0.95;
+          r_col = 82.0 + 18.0 * n;
+          g_col = 64.0 + 14.0 * n;
+          b_col = 42.0 + 10.0 * n;
+        }
+        for (const auto& lf : leaves) {
+          const double dx = nx - lf.cx, dy = ny - lf.cy;
+          const double ca = std::cos(lf.ang), sa = std::sin(lf.ang);
+          const double lx = dx * ca + dy * sa;
+          const double ly = -dx * sa + dy * ca;
+          // Pointed teardrop serrated leaf silhouette!
+          const double taper = std::max(0.35, 1.0 - 0.48 * std::clamp(ly / lf.ry, -1.0, 1.0));
+          const double serr = 1.0 + 0.08 * std::sin(ly * 28.0);
+          const double u = lx / (lf.rx * taper * serr);
+          const double v = ly / lf.ry;
+          const double d = std::hypot(u, v);
+          if (d < 1.0) {
+            const double edge = std::clamp((1.0 - d) * 7.5, 0.0, 1.0);
+            const double vein = 1.0 + 0.14 * std::exp(-std::pow(u * 6.5, 2.0));
+            if (edge > best_a) {
+              best_a = edge;
+              const double sh = lf.shade * vein * (0.86 + 0.18 * n);
+              r_col = std::clamp(112.0 * sh, 0.0, 255.0);
+              g_col = std::clamp(148.0 * sh, 0.0, 255.0);
+              b_col = std::clamp(74.0 * sh, 0.0, 255.0);
+            }
+          }
+        }
+        const std::size_t o = static_cast<std::size_t>((y * kS + x) * 4);
+        px[o + 0] = static_cast<std::uint8_t>(std::clamp(r_col, 0.0, 255.0));
+        px[o + 1] = static_cast<std::uint8_t>(std::clamp(g_col, 0.0, 255.0));
+        px[o + 2] = static_cast<std::uint8_t>(std::clamp(b_col, 0.0, 255.0));
+        px[o + 3] = static_cast<std::uint8_t>(std::clamp(best_a * 255.0, 0.0, 255.0));
+      }
+    }
+    auto tex = makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_torn_leaf_cluster");
+    tex->wrapS = fs::Wrapping::ClampToEdge;
+    tex->wrapT = fs::Wrapping::ClampToEdge;
+    tex->repeat.set(1.0, 1.0);
+    return tex;
+  }();
+  return cached;
+}
+
+DriveSimBlastTreePatchHandles createDriveSimBlastTreePatch(bool is_foliage, bool is_branch) {
   DriveSimBlastTreePatchHandles h{};
   auto patch = std::make_shared<fs::ShaderPatch>();
-  patch->key = is_foliage ? "ms_ds_tree_foliage_blast_v1" : "ms_ds_tree_bark_blast_v1";
+  patch->key = is_foliage ? "ms_ds_tree_foliage_blast_v2"
+                          : (is_branch ? "ms_ds_tree_branch_blast_v2" : "ms_ds_tree_bark_blast_v2");
   h.u_blast_a = fs::uniform(fs::Vector4(1.0, 0.0, 0.0, 0.0));
   h.u_blast_b = fs::uniform(fs::Vector4(0.0, 0.2, 0.0, 0.0));
   h.u_blast_c = fs::uniform(fs::Vector4(-1.0, 0.0, 1.0, 0.0));
+  h.u_blast_d = fs::uniform(fs::Vector4(1.0, is_branch ? 1.0 : 0.0, 0.0, 0.0));
   patch->uniform("uMsClipPlane", sharedClipPlaneUniform());
   patch->uniform("uDsBlastA", h.u_blast_a);
   patch->uniform("uDsBlastB", h.u_blast_b);
   patch->uniform("uDsBlastC", h.u_blast_c);
+  patch->uniform("uDsBlastD", h.u_blast_d);
 
   patch->after(
       fs::ShaderPatch::Vertex,
       "common",
       "uniform vec4 uDsBlastA;\n"
       "uniform vec4 uDsBlastB;\n"
+      "uniform vec4 uDsBlastD;\n"
       "varying vec3 vDsLocalPos;\n"
       "varying float vDsHeightN;\n"
       "varying vec3 vDsWorldPos;\n");
 
-  // Nonlinear arc-length-preserving 2-mode cantilever bending + high-frequency aerodynamic foliage flutter!
+  // Nonlinear arc-length-preserving 2-mode cantilever bending + outer-limb flagging + high-freq flutter!
   patch->after(
       fs::ShaderPatch::Vertex,
       "begin_vertex",
@@ -2031,13 +2104,16 @@ DriveSimBlastTreePatchHandles createDriveSimBlastTreePatch(bool is_foliage) {
       "  vDsLocalPos = transformed;\n"
       "  float hN = clamp((transformed.y - uDsBlastB.x) * uDsBlastB.y, 0.0, 1.0);\n"
       "  vDsHeightN = hN;\n"
+      "  vec2 radVec = transformed.xz - uDsBlastD.zw;\n"
+      "  float radLen = length(radVec);\n"
       "  float ang = uDsBlastA.z * pow(hN, 1.42) + uDsBlastA.w * pow(hN, 2.35);\n"
       "  float clampedA = clamp(ang, -1.46, 1.46);\n"
       "  float spanY = max(0.0, transformed.y - uDsBlastB.x);\n"
-      "  float lat = sin(clampedA) * spanY * 0.76;\n"
+      "  float limbFlag = sin(clampedA) * radLen * (0.18 + 0.32 * hN);\n"
+      "  float lat = sin(clampedA) * spanY * 0.76 + limbFlag;\n"
       "  float drop = (1.0 - cos(abs(clampedA))) * spanY * 0.60;\n"
-      "  float flut = sin(uDsBlastB.w * 20.0 + transformed.x * 5.4 + transformed.z * 4.8 + transformed.y * 2.3)\n"
-      "             * uDsBlastB.z * (0.03 + 0.16 * hN * hN);\n"
+      "  float flut = sin(uDsBlastB.w * 22.0 + transformed.x * 5.4 + transformed.z * 4.8 + transformed.y * 2.3)\n"
+      "             * uDsBlastB.z * (0.03 + 0.14 * hN * hN + 0.08 * radLen);\n"
       "  transformed.x += uDsBlastA.x * lat - uDsBlastA.y * flut;\n"
       "  transformed.z += uDsBlastA.y * lat + uDsBlastA.x * flut;\n"
       "  transformed.y -= drop;\n"
@@ -2058,7 +2134,9 @@ DriveSimBlastTreePatchHandles createDriveSimBlastTreePatch(bool is_foliage) {
       fs::ShaderPatch::Fragment,
       "common",
       "uniform vec4 uMsClipPlane;\n"
+      "uniform vec4 uDsBlastA;\n"
       "uniform vec4 uDsBlastC;\n"
+      "uniform vec4 uDsBlastD;\n"
       "varying vec3 vDsLocalPos;\n"
       "varying float vDsHeightN;\n"
       "varying vec3 vDsWorldPos;\n");
@@ -2080,7 +2158,7 @@ DriveSimBlastTreePatchHandles createDriveSimBlastTreePatch(bool is_foliage) {
         "#define RE_Direct RE_Direct_MsDsFoliage\n");
   }
 
-  // Jagged mid-trunk splinter snap split + progressive per-leaf-card blast defoliation discard + CAD clip!
+  // Jagged mid-trunk splinter snap split + progressive branch limb shearing + per-leaf-card defoliation!
   std::string clip_frag =
       "if (dot(vDsWorldPos, uMsClipPlane.xyz) + uMsClipPlane.w > 0.0) discard;\n"
       "if (uDsBlastC.x > 0.0) {\n"
@@ -2089,12 +2167,30 @@ DriveSimBlastTreePatchHandles createDriveSimBlastTreePatch(bool is_foliage) {
       "  if (uDsBlastC.y < 0.5 && vDsHeightN > cutH) discard;\n"
       "  if (uDsBlastC.y >= 0.5 && vDsHeightN < cutH) discard;\n"
       "}\n";
+  if (is_branch) {
+    // Progressive outer limb shearing on DriveSim Bark_branches (preserves central trunk core, rips outer boughs!)
+    clip_frag +=
+        "if (uDsBlastD.x < 0.995) {\n"
+        "  vec2 rVec = vDsLocalPos.xz - uDsBlastD.zw;\n"
+        "  float rDist = length(rVec);\n"
+        "  if (rDist > 0.22 && vDsHeightN > 0.24) {\n"
+        "    float secAng = floor((atan(rVec.y, rVec.x) + 3.14159) * 1.45);\n"
+        "    float tier = floor(vDsHeightN * 4.5);\n"
+        "    float limbHash = fract(sin(secAng * 19.13 + tier * 73.71) * 43758.5453);\n"
+        "    float windBias = clamp(-dot(normalize(rVec + vec2(1e-4)), uDsBlastA.xy) * 0.22, -0.18, 0.22);\n"
+        "    float outerBias = clamp((rDist - 0.35) * 0.28, 0.0, 0.32);\n"
+        "    if ((limbHash + windBias + outerBias) > uDsBlastD.x) discard;\n"
+        "  }\n"
+        "}\n";
+  }
   if (is_foliage) {
     clip_frag +=
         "if (uDsBlastC.z < 0.995) {\n"
+        "  vec2 rVecF = vDsLocalPos.xz - uDsBlastD.zw;\n"
         "  vec3 leafCell = floor(vDsLocalPos * 5.2);\n"
         "  float cardHash = fract(sin(dot(leafCell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);\n"
-        "  float stripRank = mix(cardHash, 1.0 - vDsHeightN * 0.35, 0.22);\n"
+        "  float windFace = clamp(-dot(normalize(rVecF + vec2(1e-4)), uDsBlastA.xy) * 0.16, -0.14, 0.16);\n"
+        "  float stripRank = mix(cardHash, 1.0 - vDsHeightN * 0.35, 0.22) + windFace;\n"
         "  if (stripRank > uDsBlastC.z) discard;\n"
         "}\n";
   }

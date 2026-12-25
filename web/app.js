@@ -1043,7 +1043,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=51";
+  const WASM_VER = "v=52";
   let driveSimTreeGlbsStarted = false;
   async function loadDriveSimTreeGlbsIntoPe3D() {
     if (driveSimTreeGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -8254,7 +8254,7 @@
       ["Blast Shock Front / Mach", `R = ${Number(s.rs ?? 0).toFixed(1)} m | Mach ${Number(s.mach ?? 1).toFixed(2)} | Peak ${Number(s.p_kpa ?? 0).toFixed(0)} kPa`],
       ["Positive Wind / Neg Suction", `+${Number(s.u_pos ?? 0).toFixed(0)} m/s outward | ${Number(s.u_neg ?? 0).toFixed(0)} m/s reverse suction`],
       ["DriveSim Trees (Intact/Snap)", `${s.int ?? 0} intact | ${s.whip ?? 0} whipped | ${s.snap ?? 0} snapped | ${s.upr ?? 0} uprooted`],
-      ["Canopy / Bend / Debris", `Foliage ${Number(s.leaf ?? 100).toFixed(0)}% | Max Bend ${Number(s.bend ?? 0).toFixed(0)} deg | ${s.pts ?? 0} leaves/dust`],
+      ["Canopy / Torn Branches / Leaves", `Foliage ${Number(s.leaf ?? 100).toFixed(0)}% | Limbs ${Number(s.brk_pct ?? 100).toFixed(0)}% | ${s.brn ?? 0} torn boughs | ${s.lvs ?? 0} airborne leaves`],
       ["DriveSim High+ GLB Assets", `${glbCount}/3 Poly Haven CC0 GLBs loaded (Broadleaf + Conifer + Shrub)`],
     ];
     const kind = ((s.snap ?? 0) + (s.upr ?? 0) > 0) ? "danger" : ((s.ph === 1 || s.ph === 2 || s.ph === 3) ? "warn" : "safe");

@@ -104,15 +104,21 @@ struct PeVisualSettings {
 /// Procedural 128x128 Alpha-Feathered Concentric White-Water River Impact Ripple Ring Texture.
 [[nodiscard]] fs::TexturePtr proceduralWaterRippleRingTexture();
 
-/// DriveSim High+ Tree Blast-Wave GPU Vertex Bending + Mid-Trunk Snap Clip + Leaf-Card Defoliation
-/// + Thermal Flash Scorch + DriveSim FOLIAGE_WRAP backlit SSS ShaderPatch!
+/// Procedural 128x128 Crisp Serrated Leaf-Twig Cluster RGBA Texture (for torn leaves & flying branches!).
+[[nodiscard]] fs::TexturePtr proceduralTornLeafClusterTexture();
+
+/// DriveSim High+ Tree Blast-Wave GPU Vertex Bending + Outer-Limb Flagging + Mid-Trunk Snap Clip
+/// + Progressive Branch Shearing + Leaf-Card Defoliation + Thermal Flash Scorch + DriveSim FOLIAGE_WRAP!
 struct DriveSimBlastTreePatchHandles {
   fs::ShaderPatchPtr patch;
   fs::UniformPtr u_blast_a;  // (local_dir_x, local_dir_z, bend_rad, whip_rad)
   fs::UniformPtr u_blast_b;  // (y_min, inv_height, flutter_amp, time_s)
   fs::UniformPtr u_blast_c;  // (snap_h_or_neg1, is_upper_01, leaf_keep_01, scorch_01)
+  fs::UniformPtr u_blast_d;  // (branch_keep_01, is_branch_01, trunk_cx, trunk_cz)
 };
-[[nodiscard]] DriveSimBlastTreePatchHandles createDriveSimBlastTreePatch(bool is_foliage);
+[[nodiscard]] DriveSimBlastTreePatchHandles createDriveSimBlastTreePatch(
+    bool is_foliage,
+    bool is_branch = false);
 
 /// Translucent Fresnel-Rimmed Hemispherical Mach Shockwave Compression Dome Material (GLSL ES 3.00).
 [[nodiscard]] fs::MaterialPtr createBlastShockwaveShellMaterial(

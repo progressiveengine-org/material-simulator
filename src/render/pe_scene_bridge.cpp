@@ -13303,6 +13303,7 @@ struct DriveSimTreePartProto {
   fs::GeometryPtr mid_geo;
   fs::MaterialPtr base_mat;
   bool is_foliage = false;
+  bool is_branch = false;
 };
 
 struct DriveSimTreeSpeciesProto {
@@ -13556,13 +13557,15 @@ void populateDriveSimBlastTreeUnits(TreeBlastWavePeScene& out, const TreeBlastWa
     if (proto.loaded && !proto.parts.empty()) {
       unit.model_min_y = proto.min_y;
       unit.model_height = std::max(0.5, proto.max_y - proto.min_y);
+      unit.model_cx = proto.cx;
+      unit.model_cz = proto.cz;
       unit.scale_factor = tr.height_m / unit.model_height;
 
       for (const auto& part : proto.parts) {
         const auto& geo = (use_mid_lod && part.mid_geo) ? part.mid_geo : part.full_geo;
         // Standing / Stump instance mesh with independent per-tree GPU blast uniforms!
         auto lmat = part.base_mat->clone();
-        auto lhand = createDriveSimBlastTreePatch(part.is_foliage);
+        auto lhand = createDriveSimBlastTreePatch(part.is_foliage, part.is_branch);
         lmat->patch = lhand.patch;
         auto lm = fs::make<fs::Mesh>(geo, lmat);
         lm->position.set(-proto.cx, -proto.min_y, -proto.cz);
@@ -13574,7 +13577,7 @@ void populateDriveSimBlastTreeUnits(TreeBlastWavePeScene& out, const TreeBlastWa
         // Paired 6-DOF flying upper trunk+crown mesh (ONLY drawn when this tree snaps!)
         if (tr.species != TreeSpeciesKind::Shrub) {
           auto umat = part.base_mat->clone();
-          auto uhand = createDriveSimBlastTreePatch(part.is_foliage);
+          auto uhand = createDriveSimBlastTreePatch(part.is_foliage, part.is_branch);
           umat->patch = uhand.patch;
           auto um = fs::make<fs::Mesh>(geo, umat);
           um->position.set(-proto.cx, -proto.min_y, -proto.cz);
@@ -13659,11 +13662,11 @@ bool registerDriveSimTreeGlb(int species_kind, const std::uint8_t* bytes, std::s
       mp.transparent = false;
       mp.depthWrite = true;
       mp.side = fs::Side::Double;
-      mp.shininess = 12.0;
-      mp.specular = fs::Color(0x28301cu);
+      mp.shininess = 6.0;
+      mp.specular = fs::Color(0x10140cu);
     } else {
-      mp.shininess = 16.0;
-      mp.specular = fs::Color(0x1c1a16u);
+      mp.shininess = 14.0;
+      mp.specular = fs::Color(0x181612u);
     }
     return fs::phong(mp);
   };
@@ -13734,8 +13737,13 @@ bool registerDriveSimTreeGlb(int species_kind, const std::uint8_t* bytes, std::s
   proto.cz = (b_cnt > 0) ? (bz_sum / static_cast<double>(b_cnt)) : (0.5 * (z0 + z1));
   for (const auto& mm : meshes) {
     const bool is_fol = (mm->material->alphaTest > 0.0 || mm->material->transparent);
+    const std::string& mname = mm->material->name;
+    const bool is_br = !is_fol && (mname.find("branch") != std::string::npos ||
+                                   mname.find("Branch") != std::string::npos ||
+                                   species_kind == 1);
     DriveSimTreePartProto pp{};
     pp.is_foliage = is_fol;
+    pp.is_branch = is_br;
     pp.full_geo = is_fol ? blendDriveSimCrownNormals(*mm->geometry, crown_center) : mm->geometry;
     pp.mid_geo = is_fol ? thinDriveSimFoliage(*pp.full_geo, species_kind == 2 ? 0.30 : 0.42) : pp.full_geo;
     pp.base_mat = mm->material;
@@ -13772,7 +13780,7 @@ TreeBlastWavePeScene buildTreeBlastWave3DPEScene(const TreeBlastWave3DSolver& si
   out.camera->updateProjectionMatrix();
   out.camera->updateMatrixWorld(true);
 
-  out.scene->add(fs::hemisphereLight(fs::Color(0xb2d8fcu), fs::Color(0x4d593eu), 0.76));
+  out.scene->add(fs::hemisphereLight(fs::Color(0xc8e0f6u), fs::Color(0x556442u), 0.78));
 
   auto sun = fs::directionalLight(fs::Color(0xffecd0u), 1.68);
   sun->position.set(54.0, 78.0, 50.0);
@@ -13894,16 +13902,73 @@ TreeBlastWavePeScene buildTreeBlastWave3DPEScene(const TreeBlastWave3DSolver& si
   out.fireball_core_mesh->visible = false;
   out.scene->add(out.fireball_core_mesh);
 
-  // 6. Pool of 140 3D Fluttering Torn Foliage Leaf Cards + 48 Tumbling Pale-Wood Splinters!
+  // 6. Pool of 64 6-DOF Forked 3D Torn Branches (bark bough + 2 twigs + torn sapwood butt + attached leaf clusters!),
+  //    320 3D Fluttering Serrated Torn Leaf Clusters & 48 Pale-Wood Splinters!
+  auto torn_leaf_tex = proceduralTornLeafClusterTexture();
   auto leaf_quad = fs::planeGeometry(0.95, 0.95);
-  auto leaf_tex = proceduralTreeFoliageCardTexture();
-  for (int i = 0; i < 140; ++i) {
+  fs::MaterialParams tbark_p{};
+  tbark_p.color = fs::Color(0x5a4636u);
+  tbark_p.map = proceduralTimberGrainTexture();
+  tbark_p.shininess = 10.0;
+  auto tbark_mat = fs::phong(tbark_p);
+  fs::MaterialParams tsap_p{};
+  tsap_p.color = fs::Color(0xdfc79cu);  // Fresh pale torn sapwood collar at sheared base of branch!
+  tsap_p.map = proceduralTimberGrainTexture();
+  tsap_p.shininess = 12.0;
+  auto tsap_mat = fs::phong(tsap_p);
+  auto main_bough_geo = fs::cylinderGeometry(0.035, 0.085, 1.0, 6);
+  auto sub_twig_geo = fs::cylinderGeometry(0.018, 0.045, 0.62, 5);
+  auto butt_splint_geo = fs::cylinderGeometry(0.085, 0.045, 0.16, 6);
+  auto branch_leaf_geo = fs::planeGeometry(0.88, 0.88);
+
+  for (int bi = 0; bi < 64; ++bi) {
+    TornBranchRenderUnit bru{};
+    bru.group = fs::make<fs::Group>();
+    bru.group->visible = false;
+    auto stem = fs::make<fs::Mesh>(main_bough_geo, tbark_mat);
+    stem->castShadow = true;
+    bru.group->add(stem);
+    auto butt = fs::make<fs::Mesh>(butt_splint_geo, tsap_mat);
+    butt->position.set(0.0, -0.54, 0.0);
+    bru.group->add(butt);
+    // Two angled forked secondary twigs off the torn bough
+    for (int tw = 0; tw < 2; ++tw) {
+      const double sgn = (tw == 0) ? 1.0 : -1.0;
+      auto twig = fs::make<fs::Mesh>(sub_twig_geo, tbark_mat);
+      twig->position.set(sgn * 0.22, 0.12 + tw * 0.18, (tw == 0 ? 0.10 : -0.10));
+      twig->rotation.set(sgn * 0.25, tw * 1.1, -sgn * 0.68);
+      twig->castShadow = true;
+      bru.group->add(twig);
+    }
+    // 4 crossed serrated foliage leaf clusters attached near branch tip (dynamically strip in flight!)
+    fs::MaterialParams bl_p{};
+    bl_p.color = fs::Color(0x7ca252u);
+    bl_p.map = torn_leaf_tex;
+    bl_p.alphaTest = 0.42;
+    bl_p.side = fs::Side::Double;
+    bl_p.shininess = 6.0;
+    bl_p.specular = fs::Color(0x10140cu);
+    auto bl_mat = fs::phong(bl_p);
+    const double lpos[4][3] = {{0.26, 0.36, 0.12}, {-0.28, 0.42, -0.10}, {0.06, 0.54, -0.18}, {-0.08, 0.24, 0.22}};
+    for (int lc = 0; lc < 4; ++lc) {
+      auto card = fs::make<fs::Mesh>(branch_leaf_geo, bl_mat);
+      card->position.set(lpos[lc][0], lpos[lc][1], lpos[lc][2]);
+      card->rotation.set(0.45 * lc, 1.15 * lc, 0.35 * lc);
+      bru.group->add(card);
+      bru.foliage_cards.push_back(std::move(card));
+    }
+    out.scene->add(bru.group);
+    out.torn_branch_units.push_back(std::move(bru));
+  }
+
+  for (int i = 0; i < 320; ++i) {
     fs::MaterialParams lmp{};
-    lmp.color = fs::Color(0x7c9c56u);
-    lmp.map = leaf_tex;
+    lmp.color = fs::Color((i % 3 == 0) ? 0x6c9048u : ((i % 3 == 1) ? 0x86a856u : 0x5d7e42u));
+    lmp.map = torn_leaf_tex;
     lmp.alphaTest = 0.42;
     lmp.side = fs::Side::Double;
-    lmp.shininess = 10.0;
+    lmp.shininess = 6.0;
+    lmp.specular = fs::Color(0x10140cu);
     auto lm = fs::make<fs::Mesh>(leaf_quad, fs::phong(lmp));
     lm->visible = false;
     out.scene->add(lm);
@@ -13978,6 +14043,9 @@ void syncTreeBlastWave3DPEScene(TreeBlastWavePeScene& pe_scene, const TreeBlastW
       h.u_blast_a->value = fs::Vector4(loc_dx, loc_dz, tr.bend_rad, tr.crown_whip_rad);
       h.u_blast_b->value = fs::Vector4(unit.model_min_y, inv_h, tr.flutter_amp, sum.sim_time_s);
       h.u_blast_c->value = fs::Vector4(snap_h, 0.0, tr.leaf_keep, tr.scorch);
+      if (h.u_blast_d) {
+        h.u_blast_d->value = fs::Vector4(tr.branch_keep, 1.0, unit.model_cx, unit.model_cz);
+      }
     }
 
     // Paired 6-DOF Flying Upper Crown when SnappedMidTrunk!
@@ -13989,6 +14057,9 @@ void syncTreeBlastWave3DPEScene(TreeBlastWavePeScene& pe_scene, const TreeBlastW
         h.u_blast_a->value = fs::Vector4(loc_dx, loc_dz, 0.15 * tr.crown_whip_rad, 0.0);
         h.u_blast_b->value = fs::Vector4(unit.model_min_y, inv_h, tr.flutter_amp * 0.7, sum.sim_time_s);
         h.u_blast_c->value = fs::Vector4(snap_h, 1.0, tr.leaf_keep, tr.scorch);
+        if (h.u_blast_d) {
+          h.u_blast_d->value = fs::Vector4(tr.branch_keep, 1.0, unit.model_cx, unit.model_cz);
+        }
       }
       if (unit.splinter_stump) {
         unit.splinter_stump->visible = true;
@@ -14062,7 +14133,36 @@ void syncTreeBlastWave3DPEScene(TreeBlastWavePeScene& pe_scene, const TreeBlastW
     }
   }
 
-  // 5. Sync 3D Fluttering Torn Foliage Leaf Cards, Pale-Wood Splinters & Depth-Soft Dust/Smoke/Ember Clouds!
+  // 5. Sync 64 6-DOF Forked Sheared Branches (with dynamically stripping attached foliage cards!)
+  const auto& brs = sim.branches();
+  for (std::size_t bi = 0; bi < pe_scene.torn_branch_units.size(); ++bi) {
+    auto& bru = pe_scene.torn_branch_units[bi];
+    if (!bru.group) continue;
+    if (bi < brs.size()) {
+      const auto& br = brs[bi];
+      bru.group->visible = true;
+      bru.group->position.set(br.x, br.y, br.z);
+      bru.group->rotation.set(br.rx, br.ry, br.rz);
+      const double ls = std::clamp(br.length_m, 1.0, 3.6);
+      const double rs = std::clamp(br.radius_m / 0.085, 0.65, 1.65);
+      bru.group->scale.set(rs * ls * 0.55, ls, rs * ls * 0.55);
+      const std::size_t keep_cards = static_cast<std::size_t>(std::round(br.leaf_frac * static_cast<double>(bru.foliage_cards.size())));
+      for (std::size_t ci = 0; ci < bru.foliage_cards.size(); ++ci) {
+        auto& card = bru.foliage_cards[ci];
+        if (!card) continue;
+        card->visible = (ci < keep_cards);
+        if (card->visible && card->material) {
+          fs::Color fc(br.species == TreeSpeciesKind::Conifer ? 0x527444u : 0x7fa654u);
+          if (br.scorch > 0.05) fc.lerp(fs::Color(0x6e4a2au), std::clamp(br.scorch * 0.85, 0.0, 0.85));
+          card->material->color = fc;
+        }
+      }
+    } else {
+      bru.group->visible = false;
+    }
+  }
+
+  // 6. Sync 320 3D Fluttering Torn Foliage Leaf Clusters, Pale-Wood Splinters & Depth-Soft Dust/Smoke/Ember Clouds!
   const auto& pts = sim.particles();
   std::size_t leaf_i = 0, spl_i = 0;
   std::vector<float> dp, dc, ep, ec;

@@ -52,7 +52,10 @@ int main() {
     // Verify genuine graded forest survival (near trees snap, mid/far trees whip & survive instead of 100% snapping!)
     assert(s.intact_trees + s.whipped_trees >= 8);
     assert(s.avg_leaf_retention_pct < 92.0);
-    assert(sol.statusJson().find("\"snap\"") != std::string::npos);
+    assert(s.avg_branch_retention_pct < 92.0);
+    assert(sol.branches().size() >= 10u);
+    assert(s.total_leaves_torn >= 40);
+    assert(sol.statusJson().find("\"brn\"") != std::string::npos);
 
     // Check at least one snapped tree has its 6-DOF upper crown displaced downwind!
     int flying_crowns = 0;
@@ -65,9 +68,10 @@ int main() {
     }
     assert(scorched_trees >= 4);
     assert(flying_crowns >= 2);
-    std::printf("[TREE-BLAST-2] Airburst Mach Stem OK | peakP=%.0fkPa +u=%.0fm/s -u=%.0fm/s snap=%d flying=%d leaf=%.1f%% scorch=%d\n",
+    std::printf("[TREE-BLAST-2] Airburst Mach Stem OK | peakP=%.0fkPa +u=%.0fm/s -u=%.0fm/s snap=%d brn=%zu lvs=%d leaf=%.1f%% scorch=%d\n",
                 s.peak_overpressure_kpa, s.peak_wind_ms, s.min_suction_wind_ms,
-                s.snapped_trees, flying_crowns, s.avg_leaf_retention_pct, scorched_trees);
+                s.snapped_trees, sol.branches().size(), s.total_leaves_torn,
+                s.avg_leaf_retention_pct, scorched_trees);
   }
 
   // 3. Verify Wet Muddy Soil Root-Plate Uprooting + DriveSim Boulevard Layout + Click-to-Detonate!
@@ -86,6 +90,8 @@ int main() {
     sol.detonateAt(8.0, 0.0);
     const auto s2 = sol.step(0.02);
     assert(s2.blast_age_s < 0.05);
+    sol.armIntactForest();
+    assert(sol.branches().empty() && sol.lastSummary().intact_trees == 22);
     std::printf("[TREE-BLAST-3] Boulevard Uprooting & Re-Detonate OK | uprooted=%d snapped=%d pts=%d\n",
                 s.uprooted_trees, s.snapped_trees, s.active_particles);
   }

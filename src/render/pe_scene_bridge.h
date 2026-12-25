@@ -1091,7 +1091,14 @@ struct TreeBlastRenderUnit {
   std::vector<DriveSimBlastTreePatchHandles> upper_handles;
   double model_min_y = 0.0;
   double model_height = 5.0;
+  double model_cx = 0.0;
+  double model_cz = 0.0;
   double scale_factor = 1.0;
+};
+
+struct TornBranchRenderUnit {
+  std::shared_ptr<fs::Group> group;
+  std::vector<std::shared_ptr<fs::Mesh>> foliage_cards;
 };
 
 struct TreeBlastWavePeScene {
@@ -1106,6 +1113,7 @@ struct TreeBlastWavePeScene {
   fs::UniformPtr fireball_heat;
   std::shared_ptr<fs::Mesh> fireball_halo_mesh;
   std::vector<TreeBlastRenderUnit> tree_units;
+  std::vector<TornBranchRenderUnit> torn_branch_units;
   std::vector<std::shared_ptr<fs::Mesh>> leaf_meshes;
   std::vector<std::shared_ptr<fs::Mesh>> splinter_meshes;
   std::shared_ptr<fs::Points> dust_smoke_cloud;
