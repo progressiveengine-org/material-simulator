@@ -2713,7 +2713,7 @@ struct Pe3DViewportApp {
             ms::syncHydraulicPressSota9PEScene(press9_pe, *press9_sim);
           }
           sc = press9_pe.scene.get(); cam = press9_pe.camera.get();
-          tx = 0.0; ty = 0.16; tz = 0.0; dist = 0.78;
+          tx = 0.0; ty = 0.22; tz = 0.0; dist = 0.94;
         }
         break;
     }

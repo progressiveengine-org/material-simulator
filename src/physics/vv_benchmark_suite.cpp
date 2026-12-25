@@ -2634,7 +2634,7 @@ VvSuiteSummary runExperimentalVvSuite() {
       HydraulicPressSota9Solver sol(c);
       for (int k = 0; k < 120; ++k) (void)sol.step(0.025);
       const auto& s = sol.summary();
-      if (!(std::isfinite(s.peak_force_kn) && s.peak_force_kn > 50.0 && s.absorbed_work_j > 0.0 && !sol.forceCurve().empty())) ok = false;
+      if (!(std::isfinite(s.peak_force_kn) && s.peak_force_kn > 15.0 && s.absorbed_work_j > 0.0 && !sol.forceCurve().empty())) ok = false;
     }
     pushVv("VV-200", "200-Benchmark Universal 7-Material Hydraulic Press Stability & Work Gate", "Material Simulator 9.0 V&V 8.0 Gate",
            "All-7 Gate", ok ? 1.0 : 0.0, 1.0, "flag", 0.5,

@@ -179,8 +179,8 @@ jobs:
               assert not (keys - set(data)), f"Missing {code.upper()} keys: {keys - set(data)}"
               assert set(data.keys()) == set(locales["en"].keys()), f"Key parity mismatch in {code}"
           tabs = re.findall(r'data-tab="([^"]+)"', html)
-          assert len(tabs) == 45, f"Expected 45 tabs, got {len(tabs)}"
-          print(f"Web Lab 8.7 audit passed: {len(tabs)} tabs, {len(js_ids)} DOM refs, {len(keys)} keys x 5 locales, {mdb['total']} indexed materials")
+          assert len(tabs) == 46, f"Expected 46 tabs, got {len(tabs)}"
+          print(f"Web Lab 9.0 audit passed: {len(tabs)} tabs, {len(js_ids)} DOM refs, {len(keys)} keys x 5 locales, {mdb['total']} indexed materials")
           PY
 
       - name: Setup Emscripten SDK

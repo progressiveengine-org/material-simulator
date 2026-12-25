@@ -9665,15 +9665,15 @@ HydraulicPressSota9PeScene buildHydraulicPressSota9PEScene(const HydraulicPressS
     cyl->castShadow = true;
     out.press_frame_group->add(cyl);
 
-    // Live Pressure Gauge Housing & Dynamic Fill Bar on Front-Right Tie-Column!
+    // Live Pressure Gauge Housing & Dynamic Fill Bar cleanly beside Front-Right Tie-Column!
     fs::MaterialParams gbox{}; gbox.color = fs::Color(0x0f172au);
     auto housing = fs::make<fs::Mesh>(fs::boxGeometry(0.036, 0.22, 0.024), fs::phong(gbox));
-    housing->position.set(0.305, 0.18, 0.19);
+    housing->position.set(0.355, 0.18, 0.19);
     out.press_frame_group->add(housing);
 
     fs::MaterialParams gfill{}; gfill.color = fs::Color(0x22c55eu); gfill.emissive = fs::Color(0x16a34au); gfill.emissiveIntensity = 0.85;
     out.gauge_fill_mesh = fs::make<fs::Mesh>(fs::boxGeometry(0.022, 0.19, 0.028), fs::phong(gfill));
-    out.gauge_fill_mesh->position.set(0.305, 0.09, 0.19);
+    out.gauge_fill_mesh->position.set(0.355, 0.09, 0.19);
     out.press_frame_group->add(out.gauge_fill_mesh);
 
     // 3. Moving Hydraulic Ram Assembly (bottom face of upper compression platen strictly at local y = 0.0!)
@@ -9764,11 +9764,12 @@ void syncHydraulicPressSota9PEScene(HydraulicPressSota9PeScene& pe_scene, const 
     pe_scene.ram_group->position.set(0.0, sum.platen_y_m, 0.0);
   }
 
-  // 2. Live Hydraulic Tonnage Pressure Gauge Bar
+  // 2. Live Hydraulic Tonnage Pressure Gauge Bar (uses peak-hold glow right after explosive shatter!)
   if (pe_scene.gauge_fill_mesh) {
-    const double frac = std::clamp(sum.force_kn / std::max(50.0, cfg.max_tonnage_t * 9.81), 0.02, 1.0);
+    const double show_kn = (sum.force_kn > 1.0) ? sum.force_kn : (sum.fractured ? sum.peak_force_kn * 0.85 : 0.0);
+    const double frac = std::clamp(show_kn / std::max(50.0, cfg.max_tonnage_t * 9.81), 0.04, 1.0);
     pe_scene.gauge_fill_mesh->scale.set(1.0, frac, 1.0);
-    pe_scene.gauge_fill_mesh->position.set(0.305, 0.085 + 0.095 * frac, 0.19);
+    pe_scene.gauge_fill_mesh->position.set(0.355, 0.085 + 0.095 * frac, 0.19);
     if (pe_scene.gauge_fill_mesh->material) {
       const std::uint32_t gcol = (frac > 0.80) ? 0xef4444u : (frac > 0.45 ? 0xf59e0bu : 0x22c55eu);
       pe_scene.gauge_fill_mesh->material->color = fs::Color(gcol);

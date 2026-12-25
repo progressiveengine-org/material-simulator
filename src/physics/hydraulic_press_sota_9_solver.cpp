@@ -116,15 +116,10 @@ void HydraulicPressSota9Solver::initSpecimenGeometry() {
 
   switch (cfg_.specimen) {
     case PressSpecimenKind::TemperedGlassCubeEsg:
-      spec_h0_ = 0.115; spec_d0_ = 0.115; spec_t_mm_ = 115.0;
-      summary_.analytical_ref_kn = 860.0 * (spec_d0_ * spec_d0_) * 1e3;  // 860 MPa * A -> ~11373 kN scaled to 0.055m effective core
-      // Calibrate cube side to 52 mm structural ESG optical block (fits cleanly inside 300t press -> shatters around ~230t!)
-      spec_h0_ = 0.110; spec_d0_ = 0.058;
-      summary_.analytical_ref_kn = 860.0 * (spec_d0_ * spec_d0_) * 1e3;  // ~2893 kN (~295t), realistic explosive burst!
-      // Actually use 52mm x 52mm x 95mm architectural ESG column block -> peak ~2325 kN (~237t) so 300t press bursts it violently!
-      spec_h0_ = 0.105; spec_d0_ = 0.052;
-      summary_.analytical_ref_kn = 860.0 * (spec_d0_ * spec_d0_) * 1e3;  // 2325.4 kN (~237 t)
-      // Pre-tessellate into 5x5x5 = 125 extruded 3D glass prism dice for Optical Glass 2.0 Voronoi explosion!
+      // 88mm x 88mm x 115mm architectural tempered ESG optical glass block -> bursts violently at ~2323 kN (~237 t)!
+      spec_h0_ = 0.115; spec_d0_ = 0.088; spec_t_mm_ = 88.0;
+      summary_.analytical_ref_kn = 300.0 * (spec_d0_ * spec_d0_) * 1e3;  // 2323.2 kN (~237 t)
+      // Pre-tessellate into 5x5x5 = 125 varied irregular crystal shards for Optical Glass 2.0 Voronoi explosion!
       {
         constexpr int kN = 5;
         const double dx = spec_d0_ / static_cast<double>(kN);
@@ -133,12 +128,15 @@ void HydraulicPressSota9Solver::initSpecimenGeometry() {
         for (int iy = 0; iy < kN; ++iy) {
           for (int ix = 0; ix < kN; ++ix) {
             for (int iz = 0; iz < kN; ++iz) {
+              const int sid = iy * 25 + ix * 5 + iz;
               PressVoronoiGlassShard sh{};
               sh.cx = -0.5 * spec_d0_ + (static_cast<double>(ix) + 0.5) * dx;
               sh.cy = (static_cast<double>(iy) + 0.5) * dy;
               sh.cz = -0.5 * spec_d0_ + (static_cast<double>(iz) + 0.5) * dz;
               sh.px = sh.cx; sh.py = sh.cy; sh.pz = sh.cz;
-              sh.half_x = 0.48 * dx; sh.half_y = 0.48 * dy; sh.half_z = 0.48 * dz;
+              sh.half_x = dx * (0.34 + 0.36 * pressHash(sid, 3, 11));
+              sh.half_y = dy * (0.28 + 0.38 * pressHash(sid, 7, 19));
+              sh.half_z = dz * (0.32 + 0.36 * pressHash(sid, 13, 29));
               glass_shards_.push_back(sh);
             }
           }
@@ -374,7 +372,7 @@ void HydraulicPressSota9Solver::stepSubstep(double dt) {
     case PressSpecimenKind::TemperedGlassCubeEsg: {
       constexpr double kE_mpa = 70000.0;
       constexpr double kNu = 0.22;
-      constexpr double kSigmaCrit = 860.0;  // Tempered ESG uniaxial compressive burst stress
+      constexpr double kSigmaCrit = 300.0;  // Tempered ESG block uniaxial Poisson transverse-splitting burst stress (~2323 kN)
       if (!fractured_ && in_contact) {
         eng_stress_mpa = kE_mpa * eps;
         true_stress_mpa = eng_stress_mpa / (1.0 + 2.0 * kNu * eps);
@@ -912,7 +910,8 @@ FracturedGlassMeshData HydraulicPressSota9Solver::buildOpticalGlassShatterMesh()
         {4, 5, 6, 7}, {1, 0, 3, 2}, {5, 1, 2, 6}, {0, 4, 7, 3}, {3, 7, 6, 2}, {0, 1, 5, 4},
     }};
     for (std::size_t f = 0; f < 6; ++f) {
-      const float r_ch = (f >= 2) ? edge_r : 0.0f;
+      // Keep 4 major faces crystal-clear optical glass & 2 side bevels sparkling TIR silver-green!
+      const float r_ch = (f >= 4) ? edge_r : 0.0f;
       pushTri(wv[faces[f][0]], wv[faces[f][1]], wv[faces[f][2]], r_ch, frost_g, 0.0f);
       pushTri(wv[faces[f][0]], wv[faces[f][2]], wv[faces[f][3]], r_ch, frost_g, 0.0f);
     }
@@ -945,10 +944,10 @@ FracturedGlassMeshData HydraulicPressSota9Solver::buildOpticalGlassShatterMesh()
       }
     }
   } else {
-    // 125 flying crystal-clear refractive 3D Voronoi glass dice with sparkling silver TIR fracture bevels!
+    // 125 flying crystal-clear refractive 3D Voronoi glass crystals with sparkling silver-green TIR fracture bevels!
     for (const auto& sh : glass_shards_) {
       if (!sh.detached) continue;
-      emitBoxShard(sh.px, sh.py, sh.pz, sh.rx, sh.ry, sh.rz, sh.half_x, sh.half_y, sh.half_z, 0.95f, 0.08f);
+      emitBoxShard(sh.px, sh.py, sh.pz, sh.rx, sh.ry, sh.rz, sh.half_x, sh.half_y, sh.half_z, 0.85f, 0.04f);
     }
   }
 
