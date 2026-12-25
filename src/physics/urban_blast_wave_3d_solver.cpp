@@ -738,7 +738,7 @@ UrbanBlastWaveSummary UrbanBlastWave3DSolver::step(double dt_s) {
       tr.bend_vel += acc * dt;
       tr.bend_rad = clampV(tr.bend_rad + tr.bend_vel * dt, -1.15, 1.25);
       tr.crown_whip_rad = clampV(tr.bend_rad * 0.55 + tr.bend_vel * 0.12, -0.75, 0.85);
-      if (std::abs(tr.bend_rad) > 0.14) tr.failure = TreeFailureState::WhippedPlastic;
+      if (std::abs(tr.bend_rad) > 0.14) tr.failure = TreeFailureState::WhippedPlasticLean;
 
       if (tr.species != TreeSpeciesKind::Shrub && m_wind > m_mor && tr.bend_rad > 0.30) {
         tr.failure = TreeFailureState::SnappedMidTrunk;
