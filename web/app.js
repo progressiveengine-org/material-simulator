@@ -99,6 +99,7 @@
     urban_blast_12: 94,
     underground_blast_13: 95,
     kilometer_rift_14: 96,
+    deep_armor_15: 97,
   };
 
   let pe3dDebounceTimer = 0;
@@ -288,6 +289,9 @@
     if (activeTab === "kilometer_rift_14") {
       sc = 96;
       loadDriveSimTreeGlbsIntoPe3D();
+    }
+    if (activeTab === "deep_armor_15") {
+      sc = 97;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1062,6 +1066,16 @@
         const dl = parseFloat(document.getElementById("inp-m52-delay").value);
         pe3dMod.ccall("pe3d_set_kilometer_rift14_params", null, ["string", "number", "number", "number", "number"], [tc, yk, ln, db, isNaN(dl) ? 0.15 : dl]);
       }
+      if (scope === "all" || scope === "deep_armor_15") {
+        const ar = document.getElementById("inp-m53-armor").value;
+        const pr = document.getElementById("inp-m53-proj").value;
+        const ob = parseFloat(document.getElementById("inp-m53-obliq").value);
+        const vs = parseFloat(document.getElementById("inp-m53-vel").value) || 1.0;
+        const sp = parseFloat(document.getElementById("inp-m53-speed").value) || 140.0;
+        const vw = parseInt(document.getElementById("inp-m53-view").value, 10) || 0;
+        pe3dMod.ccall("pe3d_set_deep_armor15_params", null, ["string", "string", "number", "number", "number", "number"],
+          [ar, pr, isNaN(ob) ? 25.0 : ob, vs, sp, vw === 3 ? 0 : 1]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1072,7 +1086,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1081,7 +1095,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=61";
+  const WASM_VER = "v=62";
   let driveSimTreeGlbsStarted = false;
   async function loadDriveSimTreeGlbsIntoPe3D() {
     if (driveSimTreeGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4316,6 +4330,7 @@
       document.getElementById("panel-m50").classList.toggle("hidden", activeTab !== "urban_blast_12");
       document.getElementById("panel-m51").classList.toggle("hidden", activeTab !== "underground_blast_13");
       document.getElementById("panel-m52").classList.toggle("hidden", activeTab !== "kilometer_rift_14");
+      document.getElementById("panel-m53").classList.toggle("hidden", activeTab !== "deep_armor_15");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -7387,6 +7402,13 @@
         document.getElementById("inp-m52-length").value = "1000";
         document.getElementById("val-m52-length").textContent = "1000";
         clickTab("kilometer_rift_14");
+      } else if (q === "deep_armor15") {
+        document.getElementById("inp-m53-armor").value = "modern_mbt_chobham_era";
+        document.getElementById("inp-m53-proj").value = "apfsds_120_dm53";
+        document.getElementById("inp-m53-obliq").value = "25";
+        document.getElementById("val-m53-obliq").textContent = "25";
+        document.getElementById("inp-m53-view").value = "0";
+        clickTab("deep_armor_15");
       }
     });
   });
@@ -7771,6 +7793,54 @@
     if (pe3dReady && pe3dMod) {
       pe3dMod.ccall("pe3d_kilometer_rift14_reset", null, [], []);
       showPe3DInspector("1.2 km valley, highway truss bridge, pipeline & brick depot restored intact — armed!");
+    }
+    forceTelemetryRefresh = true;
+  });
+
+  // Tab #53: Deep 3D Microsecond Armor Penetration & Composite Cutaway Lab (Scene 97)
+  document.getElementById("inp-m53-armor").addEventListener("change", () => {
+    const ar = document.getElementById("inp-m53-armor").value;
+    const def = (ar === "renault_ft17_riveted") ? ["aphe_37_pak36", "15"]
+              : (ar === "body_armor_nij4") ? ["rifle_762_m993", "0"]
+              : (ar === "monolithic_rha_thick") ? ["apfsds_120_dm53", "0"]
+              : ["apfsds_120_dm53", "25"];
+    document.getElementById("inp-m53-proj").value = def[0];
+    document.getElementById("inp-m53-obliq").value = def[1];
+    document.getElementById("val-m53-obliq").textContent = def[1];
+    simClockS = 0; syncPe3DScene(); pushSlidersToPe3D("deep_armor_15", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m53-proj").addEventListener("change", () => {
+    simClockS = 0; syncPe3DScene(); pushSlidersToPe3D("deep_armor_15", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m53-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m53-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_deep_armor15_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m53-obliq", "inp-m53-vel", "inp-m53-speed"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const val = document.getElementById(id).value;
+      document.getElementById(id.replace("inp-", "val-")).textContent = (id === "inp-m53-vel") ? Number(val).toFixed(2) : val;
+      pushSlidersToPe3D("deep_armor_15", false); forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m53-fire").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_deep_armor15_fire", null, [], []);
+      showPe3DInspector("Fired high-speed shot — tracking microsecond Tate erosion, ceramic dwell, ERA shear, spall cone & witness scars!");
+    }
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m53-step").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_deep_armor15_step_us", null, ["number"], [15.0]);
+    }
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m53-reset").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_deep_armor15_reset", null, [], []);
+      showPe3DInspector("Armor cross-section, rivets & steel witness bulkhead restored intact — ready to fire!");
     }
     forceTelemetryRefresh = true;
   });
@@ -8549,6 +8619,34 @@
     updateTelemetry(items, kind, s.st || "ARMED");
   }
 
+  function renderTab53DeepArmor15() {
+    let s = {};
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_deep_armor15_status_json", "string", [], []) || "{}");
+      }
+    } catch (_e) {}
+
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const H = canvas.height;
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText(`Deep 3D Armor Penetration Cutaway — ${s.armor || "Modern MBT Composite"}`, 22, 32);
+    ctx.fillStyle = "#f97316"; ctx.font = "13px system-ui, sans-serif";
+    ctx.fillText(`${s.projectile || "120 mm DM53 APFSDS"} @ ${Number(s.impact_vel_m_s ?? 1750).toFixed(0)} m/s | t = ${Number(s.sim_time_us ?? 0).toFixed(1)} us | ${s.outcome || "ARMED"}`, 22, 56);
+    ctx.fillStyle = "#94a3b8"; ctx.font = "12px system-ui, sans-serif";
+    ctx.fillText("Switch to '3D Progressive Engine (WebGL2)' for the live 10,000 fps volumetric cutaway bore, Tate erosion, ceramic cone & witness plate!", 22, H - 24);
+
+    const items = [
+      ["Penetration Depth & Stack", `${Number(s.penetrated_depth_mm ?? 0).toFixed(1)} / ${Number(s.total_stack_thickness_mm ?? 404).toFixed(0)} mm | RHAeq ${Number(s.total_rha_equiv_mm ?? 0).toFixed(0)} mm (Cap ${Number(s.predicted_rha_pen_mm ?? 0).toFixed(0)} mm)`],
+      ["Tate Erosion & Velocity", `v = ${Number(s.current_vel_m_s ?? 0).toFixed(0)} m/s (u = ${Number(s.penetration_vel_u_m_s ?? 0).toFixed(0)} m/s) | Rod ${Number(s.proj_len_current_mm ?? 0).toFixed(0)} / ${Number(s.proj_len_initial_mm ?? 640).toFixed(0)} mm`],
+      ["Peak Shock & Bore Heat", `P_max = ${Number(s.peak_pressure_gpa ?? 0).toFixed(1)} GPa | T_bore = ${Number(s.peak_temp_k ?? 293).toFixed(0)} K | Dwell ${Number(s.ceramic_dwell_us ?? 0).toFixed(1)} us`],
+      ["Behind-Armor Spall & Witness", `Spall ${s.spall_fragments ?? 0} | Witness Scars ${s.witness_hits ?? 0} | Rivets ${s.sheared_rivets ?? 0} | BFS ${Number(s.backface_bfs_mm ?? 0).toFixed(1)} mm`],
+      ["Time & Obliquity", `t = ${Number(s.sim_time_us ?? 0).toFixed(1)} us | Obliquity ${Number(s.obliquity_deg ?? 25).toFixed(0)} deg | ERA ${s.era_detonated ? "DETONATED" : "INTACT"}`],
+    ];
+    const kind = (s.perforated || s.hesh_spall_triggered || s.aphe_detonated) ? "danger" : (s.impacted ? "warn" : "safe");
+    updateTelemetry(items, kind, s.outcome || "ARMED");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -8641,6 +8739,7 @@
     else if (activeTab === "urban_blast_12") renderTab50UrbanBlast12();
     else if (activeTab === "underground_blast_13") renderTab51UndergroundBlast13();
     else if (activeTab === "kilometer_rift_14") renderTab52KilometerRift14();
+    else if (activeTab === "deep_armor_15") renderTab53DeepArmor15();
     else renderMillingEmMultiscale();
   }
 

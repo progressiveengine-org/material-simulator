@@ -93,6 +93,7 @@
 #include "physics/urban_blast_wave_3d_solver.h"
 #include "physics/underground_blast_3d_solver.h"
 #include "physics/kilometer_rift_3d_solver.h"
+#include "physics/deep_armor_penetration_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/thermochem_cea_solver.h"
@@ -1219,6 +1220,34 @@ struct KilometerRiftPeScene {
 [[nodiscard]] KilometerRiftPeScene buildKilometerRift3DPEScene(const KilometerRift3DSolver& sim);
 void syncKilometerRift3DPEScene(KilometerRiftPeScene& pe_scene, const KilometerRift3DSolver& sim);
 void setKilometerRiftCameraView(KilometerRiftPeScene& pe_scene, int view_idx);
+
+/// Scene 97: Deep 3D Microsecond Armor Penetration & Multi-Layer Composite Cutaway Lab.
+struct DeepArmorPenetrationPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::vector<std::shared_ptr<fs::Mesh>> layer_meshes;
+  std::shared_ptr<fs::Mesh> ceramic_cone_mesh;
+  std::shared_ptr<fs::Group> clamp_group;
+  std::shared_ptr<fs::Group> witness_group;
+  std::vector<std::shared_ptr<fs::Mesh>> witness_mark_meshes;
+  std::shared_ptr<fs::Group> proj_group;
+  std::shared_ptr<fs::Mesh> proj_body_mesh;
+  std::shared_ptr<fs::Mesh> proj_nose_mesh;
+  std::shared_ptr<fs::Mesh> proj_band_mesh;
+  std::shared_ptr<fs::Group> proj_fins_group;
+  std::shared_ptr<fs::Mesh> impact_flash_mesh;
+  std::shared_ptr<fs::Mesh> aphe_flash_mesh;
+  std::shared_ptr<fs::Mesh> shock_ring_mesh;
+  std::vector<std::shared_ptr<fs::Mesh>> rivet_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> debris_meshes;
+  std::shared_ptr<fs::Points> spark_cloud;
+  bool cutaway_enabled = true;
+  int view_mode = 0;  // 0=3/4 Cutaway Hero, 1=Side Cross-Section Elevation, 2=Behind-Armor Witness View, 3=Full 360 Exterior
+};
+
+[[nodiscard]] DeepArmorPenetrationPeScene buildDeepArmorPenetration3DPEScene(const DeepArmorPenetration3DSolver& sim);
+void syncDeepArmorPenetration3DPEScene(DeepArmorPenetrationPeScene& pe_scene, const DeepArmorPenetration3DSolver& sim);
+void setDeepArmorPenetrationCameraView(DeepArmorPenetrationPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

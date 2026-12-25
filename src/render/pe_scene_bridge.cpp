@@ -16931,6 +16931,895 @@ void syncKilometerRift3DPEScene(KilometerRiftPeScene& pe_scene, const KilometerR
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 97: Deep 3D Microsecond Armor Penetration & Multi-Layer Cutaway Lab
+// ============================================================================
+namespace {
+
+void deepArmorBaseRgb(DeepArmorLayerMat mat, double u_frac, double v_m, float& r, float& g, float& b) noexcept {
+  // Subtle micro-machined grain / multi-ply internal cross-section texture!
+  const float grain = 0.025f * std::sin(static_cast<float>(v_m * 145.0 + u_frac * 28.0));
+  switch (mat) {
+    case DeepArmorLayerMat::RhaSteel: {
+      // Classic rolled homogeneous armor steel (gunmetal-slate with subtle rolling bands)
+      const float band = 0.03f * std::sin(static_cast<float>(u_frac * 18.0));
+      r = 0.42f + band + grain;
+      g = 0.46f + band + grain;
+      b = 0.51f + band + grain;
+      break;
+    }
+    case DeepArmorLayerMat::HhaSteel: {
+      // High-Hardness Faceplate (brighter cold quenched blue-silver steel)
+      r = 0.56f + grain;
+      g = 0.61f + grain;
+      b = 0.68f + grain;
+      break;
+    }
+    case DeepArmorLayerMat::SicCeramic: {
+      // Sintered Silicon Carbide hexagonal/square ceramic tile seams visible on cutaway!
+      const double tile_pos = std::fmod(std::abs(v_m + 1.0), 0.095);
+      const bool seam = (tile_pos < 0.005 || tile_pos > 0.090);
+      r = seam ? 0.10f : (0.20f + grain);
+      g = seam ? 0.11f : (0.23f + grain);
+      b = seam ? 0.14f : (0.28f + grain);
+      break;
+    }
+    case DeepArmorLayerMat::B4cCeramic: {
+      // Ultra-hard Boron Carbide (dark glossy graphite-indigo ceramic)
+      r = 0.16f + grain;
+      g = 0.18f + grain;
+      b = 0.25f + grain;
+      break;
+    }
+    case DeepArmorLayerMat::NeraSandwich: {
+      // Iconic Chobham/NERA alternating thin steel plates + dark-teal rubber elastomer interlayers!
+      const int ply = static_cast<int>(std::floor(u_frac * 5.0));
+      const bool is_elastomer = (ply % 2 == 1);
+      if (is_elastomer) {
+        r = 0.11f; g = 0.24f; b = 0.26f;
+      } else {
+        r = 0.50f + grain; g = 0.54f + grain; b = 0.58f + grain;
+      }
+      break;
+    }
+    case DeepArmorLayerMat::EraExplosive: {
+      // Kontakt-5 ERA cassette: outer olive-steel flyer + yellow-amber PBX explosive core + rear steel!
+      if (u_frac > 0.26 && u_frac < 0.74) {
+        r = 0.84f; g = 0.62f; b = 0.16f;  // Energetic PBX explosive slab visible on cutaway edge!
+      } else {
+        r = 0.30f + grain; g = 0.37f + grain; b = 0.22f + grain;  // Military olive-drab flyer steel
+      }
+      break;
+    }
+    case DeepArmorLayerMat::UhmwpeDyneema: {
+      // Laminated white-ivory Dyneema polyethylene unidirectional plies
+      const float ply_s = 0.04f * std::sin(static_cast<float>(u_frac * 52.0));
+      r = 0.85f + ply_s; g = 0.87f + ply_s; b = 0.89f + ply_s;
+      break;
+    }
+    case DeepArmorLayerMat::KevlarSpallLiner: {
+      // Woven golden-aramid spall liner
+      const float weave = 0.05f * std::sin(static_cast<float>(v_m * 180.0));
+      r = 0.78f + weave; g = 0.64f + weave; b = 0.26f + weave;
+      break;
+    }
+    case DeepArmorLayerMat::BallisticClay: {
+      // Translucent amber-ochre Roma Plastilina / ballistic gelatin witness block
+      r = 0.82f + grain; g = 0.62f + grain; b = 0.32f + grain;
+      break;
+    }
+    default:
+      r = 0.45f; g = 0.48f; b = 0.52f;
+      break;
+  }
+}
+
+void applyBlackbodyThermalColor(double temp_k, float& r, float& g, float& b) noexcept {
+  if (temp_k <= 380.0) return;
+  const float ht = static_cast<float>(std::clamp((temp_k - 380.0) / 1850.0, 0.0, 1.0));
+  // 400K->750K dark cherry -> 1100K bright red-orange -> 1600K molten yellow-orange -> 2200K blinding white-gold!
+  float tr = 0.0f, tg = 0.0f, tb = 0.0f;
+  if (ht < 0.35f) {
+    const float k = ht / 0.35f;
+    tr = 0.42f + 0.56f * k;
+    tg = 0.08f + 0.14f * k;
+    tb = 0.03f;
+  } else if (ht < 0.72f) {
+    const float k = (ht - 0.35f) / 0.37f;
+    tr = 1.00f;
+    tg = 0.22f + 0.56f * k;
+    tb = 0.04f + 0.14f * k;
+  } else {
+    const float k = (ht - 0.72f) / 0.28f;
+    tr = 1.00f;
+    tg = 0.78f + 0.22f * k;
+    tb = 0.18f + 0.78f * k;
+  }
+  const float blend = std::clamp(ht * 1.45f, 0.0f, 1.0f);
+  r = r * (1.0f - blend) + tr * blend;
+  g = g * (1.0f - blend) + tg * blend;
+  b = b * (1.0f - blend) + tb * blend;
+}
+
+void buildDeepArmorLayerGeometry(const std::shared_ptr<fs::BufferGeometry>& geo,
+                                 const DeepArmorPenetration3DSolver& sim,
+                                 std::size_t layer_idx,
+                                 bool is_cutaway) {
+  const auto& layers = sim.layers();
+  if (layer_idx >= layers.size()) return;
+  const auto& ly = layers[layer_idx];
+  const auto& slices = ly.slices;
+  const int nu = static_cast<int>(slices.size());
+  if (nu < 2) return;
+
+  constexpr int nv_cut = 41;
+  constexpr int nv_face = 25;
+  constexpr int nw_face = 21;
+  const double hy = sim.plateHalfHeightM();
+  const double wz = sim.plateHalfDepthM();
+  const double w_min = -wz;
+  const double w_max = is_cutaway ? 0.0 : wz;
+  const bool is_ceramic =
+      (ly.material == DeepArmorLayerMat::SicCeramic || ly.material == DeepArmorLayerMat::B4cCeramic);
+  const bool is_nera = (ly.material == DeepArmorLayerMat::NeraSandwich);
+
+  std::vector<float> pos;
+  std::vector<float> nrm;
+  std::vector<float> col;
+  std::vector<std::uint32_t> idx;
+  pos.reserve(6500);
+  nrm.reserve(6500);
+  col.reserve(6500);
+  idx.reserve(12000);
+
+  auto pushVert = [&](double u, double v, double w, float cr, float cg, float cb) -> std::uint32_t {
+    double wx = 0.0, wy = 0.0, wz_out = 0.0;
+    sim.plateLocalToWorld(u, v, w, wx, wy, wz_out);
+    const std::uint32_t id = static_cast<std::uint32_t>(pos.size() / 3);
+    pos.push_back(static_cast<float>(wx));
+    pos.push_back(static_cast<float>(wy));
+    pos.push_back(static_cast<float>(wz_out));
+    nrm.push_back(0.0f);
+    nrm.push_back(0.0f);
+    nrm.push_back(1.0f);
+    col.push_back(std::clamp(cr, 0.02f, 1.0f));
+    col.push_back(std::clamp(cg, 0.02f, 1.0f));
+    col.push_back(std::clamp(cb, 0.02f, 1.0f));
+    return id;
+  };
+
+  // 1. Cutaway (+w = 0) or Right Exterior (+w = +W_z) Cross-Section Face (Nu x Nv_cut)
+  // In cutaway mode, carves a true 3D hollowed semicircular penetration tunnel into -w with blackbody glow!
+  const std::uint32_t cut_base = static_cast<std::uint32_t>(pos.size() / 3);
+  for (int j = 0; j < nv_cut; ++j) {
+    const double vf = -1.0 + 2.0 * static_cast<double>(j) / static_cast<double>(nv_cut - 1);
+    const double v = vf * hy;
+    for (int i = 0; i < nu; ++i) {
+      const auto& sl = slices[static_cast<std::size_t>(i)];
+      const double uf = static_cast<double>(i) / static_cast<double>(nu - 1);
+      double u = ly.u0_m + sl.u_local_m;
+      double w = w_max;
+      const double dv = std::abs(v - sl.center_v_m);
+
+      float cr = 0.5f, cg = 0.5f, cb = 0.5f;
+      deepArmorBaseRgb(ly.material, uf, v, cr, cg, cb);
+
+      // Sculpt entry rolled-back lip (-u) and exit back-face plastic dome / BFS (+u)
+      if (i == 0 && ly.entry_lip_m > 0.001 && sl.radius_m > 0.002) {
+        const double rim_d = std::abs(dv - sl.radius_m * 1.15);
+        const double lip_w = std::exp(-(rim_d * rim_d) / std::max(1e-5, sl.radius_m * sl.radius_m * 0.55));
+        u -= ly.entry_lip_m * lip_w;
+      }
+      if (i == nu - 1 && ly.exit_bulge_m > 0.001) {
+        const double bulge_r = std::max(0.055, sl.radius_m * 2.4);
+        const double dome_w = std::exp(-(dv * dv) / (bulge_r * bulge_r));
+        u += ly.exit_bulge_m * dome_w;
+      }
+      // NERA bulging steel-elastomer sandwich plates visibly bow outward along the channel!
+      if (is_nera && ly.nera_bulge_m > 0.002 && dv < 0.14) {
+        const double bow = std::sin(uf * 3.14159265358979323846) * std::exp(-(dv * dv) / (0.08 * 0.08));
+        u += ((uf < 0.5) ? -1.0 : 1.0) * ly.nera_bulge_m * 0.55 * bow;
+      }
+
+      if (is_cutaway) {
+        // Real 3D semicircular hollowed bore recess into -w!
+        if (sl.radius_m > 0.002 && dv < sl.radius_m * 1.02) {
+          const double q = std::min(1.0, dv / std::max(0.002, sl.radius_m));
+          w = -std::min(wz * 0.85, sl.radius_m * std::sqrt(std::max(0.0, 1.0 - q * q)));
+          // Incandescent blackbody molten shear layer inside the carved tunnel!
+          const double rim_hot = sl.wall_temp_k * (0.86 + 0.14 * (1.0 - q));
+          applyBlackbodyThermalColor(rim_hot, cr, cg, cb);
+        } else if (sl.radius_m > 0.002 && dv < sl.radius_m * 2.1) {
+          // Heat-affected zone (HAZ) tempering / scorched halo right around the bore wall!
+          const double haz = 1.0 - (dv - sl.radius_m) / std::max(0.005, sl.radius_m * 1.1);
+          const double t_haz = 293.0 + (sl.wall_temp_k - 293.0) * 0.42 * haz * haz;
+          applyBlackbodyThermalColor(t_haz, cr, cg, cb);
+        }
+
+        // Visible 65 deg Hertzian ceramic comminution fracture cone inside SiC/B4C!
+        if (is_ceramic && ly.ceramic_cone_r_m > 0.008) {
+          const double cone_r_here = std::max(0.014, ly.ceramic_cone_r_m * (0.28 + 0.72 * uf));
+          if (dv < cone_r_here && dv >= sl.radius_m) {
+            const float crack = 0.5f + 0.5f * std::sin(static_cast<float>(v * 210.0 + u * 260.0));
+            const float cf = static_cast<float>(1.0 - dv / cone_r_here);
+            cr = cr * (1.0f - 0.55f * cf) + 0.62f * cf * crack * (1.0f - 0.5f * cf);
+            cg = cg * (1.0f - 0.55f * cf) + 0.74f * cf * crack * (1.0f - 0.5f * cf);
+            cb = cb * (1.0f - 0.40f * cf) + 0.92f * cf * crack;
+          }
+        }
+
+        // Live propagating elastic-plastic P-wave / tensile stress contour across the cutaway face!
+        if (sl.stress_01 > 0.04) {
+          const double rad_falloff = std::exp(-(dv * dv) / (0.20 * 0.20));
+          const float sw = static_cast<float>(sl.stress_01 * rad_falloff);
+          // Luminous cyan-blue compression/tension wave highlight (contrasts vividly with hot orange bore!)
+          cr = std::min(1.0f, cr + 0.14f * sw);
+          cg = std::min(1.0f, cg + 0.58f * sw);
+          cb = std::min(1.0f, cb + 0.85f * sw);
+        }
+      }
+
+      pushVert(u, v, w, cr, cg, cb);
+    }
+  }
+  for (int j = 0; j < nv_cut - 1; ++j) {
+    for (int i = 0; i < nu - 1; ++i) {
+      const std::uint32_t a = cut_base + static_cast<std::uint32_t>(j * nu + i);
+      const std::uint32_t b = a + 1u;
+      const std::uint32_t c = a + static_cast<std::uint32_t>(nu);
+      const std::uint32_t d = c + 1u;
+      idx.push_back(a); idx.push_back(b); idx.push_back(d);
+      idx.push_back(a); idx.push_back(d); idx.push_back(c);
+    }
+  }
+
+  // 2. Front Impact Face (u = u0, outward normal -e_u) with REAL open circular crater hole + raised jagged petals!
+  const auto& sl_front = slices.front();
+  const std::uint32_t front_base = static_cast<std::uint32_t>(pos.size() / 3);
+  for (int k = 0; k < nw_face; ++k) {
+    const double wf = static_cast<double>(k) / static_cast<double>(nw_face - 1);
+    const double w = w_min + wf * (w_max - w_min);
+    for (int j = 0; j < nv_face; ++j) {
+      const double vf = -1.0 + 2.0 * static_cast<double>(j) / static_cast<double>(nv_face - 1);
+      const double v = vf * hy;
+      const double dv = v - sl_front.center_v_m;
+      const double r = std::hypot(dv, w);
+      double u = ly.u0_m;
+      float cr = 0.5f, cg = 0.5f, cb = 0.5f;
+      deepArmorBaseRgb(ly.material, 0.0, v, cr, cg, cb);
+
+      if (sl_front.radius_m > 0.002) {
+        if (r < sl_front.radius_m * 2.2) {
+          const double ang = std::atan2(dv, w);
+          const double petal_mod = 0.72 + 0.38 * std::cos(6.0 * ang);
+          const double rim = std::abs(r - sl_front.radius_m * 1.15);
+          const double lip_w = std::exp(-(rim * rim) / std::max(1e-5, sl_front.radius_m * sl_front.radius_m * 0.45));
+          u -= ly.entry_lip_m * petal_mod * lip_w;
+          const double t_lip = 293.0 + (sl_front.wall_temp_k - 293.0) * std::clamp(lip_w * 0.95, 0.0, 1.0);
+          applyBlackbodyThermalColor(t_lip, cr, cg, cb);
+        }
+      }
+      pushVert(u, v, w, cr, cg, cb);
+    }
+  }
+  for (int k = 0; k < nw_face - 1; ++k) {
+    const double w_mid = w_min + (static_cast<double>(k) + 0.5) / static_cast<double>(nw_face - 1) * (w_max - w_min);
+    for (int j = 0; j < nv_face - 1; ++j) {
+      const double v_mid = (-1.0 + 2.0 * (static_cast<double>(j) + 0.5) / static_cast<double>(nv_face - 1)) * hy;
+      // Leave the circular entry hole genuinely OPEN so you can look straight into the hollowed 3D bore!
+      if (sl_front.radius_m > 0.004 && std::hypot(v_mid - sl_front.center_v_m, w_mid) < sl_front.radius_m * 0.90) {
+        continue;
+      }
+      const std::uint32_t a = front_base + static_cast<std::uint32_t>(k * nv_face + j);
+      const std::uint32_t b = a + 1u;
+      const std::uint32_t c = a + static_cast<std::uint32_t>(nv_face);
+      const std::uint32_t d = c + 1u;
+      idx.push_back(a); idx.push_back(c); idx.push_back(d);
+      idx.push_back(a); idx.push_back(d); idx.push_back(b);
+    }
+  }
+
+  // 3. Rear Exit Face (u = u1, outward normal +e_u) with back-face plastic dome / BFS + open exit petaling!
+  const auto& sl_back = slices.back();
+  const double u_back = ly.u0_m + ly.thickness_m;
+  const std::uint32_t back_base = static_cast<std::uint32_t>(pos.size() / 3);
+  for (int k = 0; k < nw_face; ++k) {
+    const double wf = static_cast<double>(k) / static_cast<double>(nw_face - 1);
+    const double w = w_min + wf * (w_max - w_min);
+    for (int j = 0; j < nv_face; ++j) {
+      const double vf = -1.0 + 2.0 * static_cast<double>(j) / static_cast<double>(nv_face - 1);
+      const double v = vf * hy;
+      const double dv = v - sl_back.center_v_m;
+      const double r = std::hypot(dv, w);
+      double u = u_back;
+      float cr = 0.5f, cg = 0.5f, cb = 0.5f;
+      deepArmorBaseRgb(ly.material, 1.0, v, cr, cg, cb);
+
+      if (ly.exit_bulge_m > 0.001) {
+        const double bulge_r = std::max(0.055, sl_back.radius_m * 2.4);
+        const double dome_w = std::exp(-(r * r) / (bulge_r * bulge_r));
+        const double ang = std::atan2(dv, w);
+        const double petal = ly.perforated ? (0.75 + 0.42 * std::cos(5.0 * ang)) : 1.0;
+        u += ly.exit_bulge_m * dome_w * petal;
+      }
+      if (sl_back.radius_m > 0.002 && r < sl_back.radius_m * 2.2) {
+        const double rim_w = std::clamp(1.0 - std::abs(r - sl_back.radius_m) / std::max(0.008, sl_back.radius_m * 1.2), 0.0, 1.0);
+        const double t_lip = 293.0 + (sl_back.wall_temp_k - 293.0) * rim_w;
+        applyBlackbodyThermalColor(t_lip, cr, cg, cb);
+      }
+      pushVert(u, v, w, cr, cg, cb);
+    }
+  }
+  for (int k = 0; k < nw_face - 1; ++k) {
+    const double w_mid = w_min + (static_cast<double>(k) + 0.5) / static_cast<double>(nw_face - 1) * (w_max - w_min);
+    for (int j = 0; j < nv_face - 1; ++j) {
+      const double v_mid = (-1.0 + 2.0 * (static_cast<double>(j) + 0.5) / static_cast<double>(nv_face - 1)) * hy;
+      if (sl_back.radius_m > 0.004 && std::hypot(v_mid - sl_back.center_v_m, w_mid) < sl_back.radius_m * 0.90) {
+        continue;
+      }
+      const std::uint32_t a = back_base + static_cast<std::uint32_t>(k * nv_face + j);
+      const std::uint32_t b = a + 1u;
+      const std::uint32_t c = a + static_cast<std::uint32_t>(nv_face);
+      const std::uint32_t d = c + 1u;
+      idx.push_back(a); idx.push_back(b); idx.push_back(d);
+      idx.push_back(a); idx.push_back(d); idx.push_back(c);
+    }
+  }
+
+  // 4. Watertight Top (+v), Bottom (-v), and Back (-w) Exterior Faces
+  float tr = 0.5f, tg = 0.5f, tb = 0.5f;
+  deepArmorBaseRgb(ly.material, 0.5, 0.25, tr, tg, tb);
+  const double u0 = ly.u0_m;
+  const double u1 = u_back;
+
+  auto addQuad = [&](double uA, double vA, double wA,
+                     double uB, double vB, double wB,
+                     double uC, double vC, double wC,
+                     double uD, double vD, double wD, float shade) {
+    const std::uint32_t a = pushVert(uA, vA, wA, tr * shade, tg * shade, tb * shade);
+    const std::uint32_t b = pushVert(uB, vB, wB, tr * shade, tg * shade, tb * shade);
+    const std::uint32_t c = pushVert(uC, vC, wC, tr * shade, tg * shade, tb * shade);
+    const std::uint32_t d = pushVert(uD, vD, wD, tr * shade, tg * shade, tb * shade);
+    idx.push_back(a); idx.push_back(b); idx.push_back(c);
+    idx.push_back(a); idx.push_back(c); idx.push_back(d);
+  };
+  // Top cap (+e_v)
+  addQuad(u0, hy, w_min, u0, hy, w_max, u1, hy, w_max, u1, hy, w_min, 1.05f);
+  // Bottom cap (-e_v)
+  addQuad(u0, -hy, w_min, u1, -hy, w_min, u1, -hy, w_max, u0, -hy, w_max, 0.78f);
+  // Back wall (-e_w)
+  addQuad(u0, -hy, w_min, u0, hy, w_min, u1, hy, w_min, u1, -hy, w_min, 0.88f);
+
+  geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  geo->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo->setAttribute("color", fs::attr(std::move(col), 3));
+  geo->setIndex(std::move(idx));
+  geo->computeVertexNormals();
+  geo->computeBoundingSphere();
+}
+
+}  // namespace
+
+void setDeepArmorPenetrationCameraView(DeepArmorPenetrationPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+  pe_scene.cutaway_enabled = (pe_scene.view_mode != 3);
+}
+
+DeepArmorPenetrationPeScene buildDeepArmorPenetration3DPEScene(const DeepArmorPenetration3DSolver& sim) {
+  auto base = makeStudioBaseScene("ms_deep_armor_penetration_97", -0.18, 0.28, 1.38, 0.22, -0.02, -0.04);
+  DeepArmorPenetrationPeScene out{};
+  out.scene = base.scene;
+  out.camera = base.camera;
+  out.cutaway_enabled = sim.config().cutaway_mode;
+
+  // 1. Proving-Ground Concrete Ballistic Test Bench + Metric Distance Scale Ticks (-0.5m .. +1.0m)
+  {
+    fs::MaterialParams fp{};
+    fp.color = fs::Color(0x2a313cu);
+    fp.map = proceduralBrushedMetalTexture();
+    fp.shininess = 28.0;
+    auto bench = fs::make<fs::Mesh>(fs::boxGeometry(2.60, 0.08, 1.45), fs::phong(fp));
+    bench->position.set(0.25, -0.50, 0.0);
+    bench->receiveShadow = true;
+    out.scene->add(bench);
+
+    // High-contrast yellow/black 10 cm calibration ruler strip along front edge of test bench!
+    fs::MaterialParams y_p{};
+    y_p.color = fs::Color(0xfacc15u);
+    y_p.emissive = fs::Color(0xca8a04u);
+    y_p.emissiveIntensity = 0.28;
+    auto y_mat = fs::phong(y_p);
+    fs::MaterialParams blk_p{};
+    blk_p.color = fs::Color(0x0f172au);
+    auto blk_mat = fs::phong(blk_p);
+    auto tick_geo = fs::boxGeometry(0.098, 0.008, 0.048);
+    for (int i = 0; i < 16; ++i) {
+      auto tk = fs::make<fs::Mesh>(tick_geo, (i % 2 == 0) ? y_mat : blk_mat);
+      tk->position.set(-0.50 + i * 0.10, -0.456, 0.36);
+      out.scene->add(tk);
+    }
+  }
+
+  // 2. Heavy Bolted Steel Proving-Ground Armor Clamp Fixture (tilted to match obliquity!)
+  out.clamp_group = fs::make<fs::Group>();
+  {
+    fs::MaterialParams cp{};
+    cp.color = fs::Color(0x334155u);
+    cp.specular = fs::Color(0x94a3b8u);
+    cp.shininess = 78.0;
+    auto clamp_mat = fs::phong(cp);
+
+    const double u_tot = std::max(0.04, sim.summary().total_stack_thickness_mm * 1e-3);
+    const double u_mid = 0.5 * u_tot;
+    const double hy = sim.plateHalfHeightM();
+    const double wz = sim.plateHalfDepthM();
+    const double ob_rad = sim.config().obliquity_deg * (3.14159265358979323846 / 180.0);
+
+    // Tilted top & bottom clamp jaws gripping the armor stack along z <= 0 (cutaway-friendly!)
+    auto jaws = fs::make<fs::Group>();
+    jaws->rotation.z = -ob_rad;
+    for (double sy : {-(hy + 0.024), +(hy + 0.024)}) {
+      auto jaw = fs::make<fs::Mesh>(fs::boxGeometry(u_tot + 0.06, 0.046, wz + 0.04), clamp_mat);
+      jaw->position.set(u_mid, sy, -0.5 * wz);
+      jaw->castShadow = true;
+      jaw->receiveShadow = true;
+      jaws->add(jaw);
+    }
+    // Rear vertical steel tie-bar connecting top & bottom jaws at back edge z = -wz
+    auto back_tie = fs::make<fs::Mesh>(fs::boxGeometry(u_tot + 0.05, hy * 2.0 + 0.09, 0.036), clamp_mat);
+    back_tie->position.set(u_mid, 0.0, -(wz + 0.018));
+    jaws->add(back_tie);
+    out.clamp_group->add(jaws);
+
+    // Heavy floor mounting pedestal anchoring clamp cleanly to test bench at y = -0.46 m
+    auto ped = fs::make<fs::Mesh>(fs::boxGeometry(u_tot + 0.16, 0.09, wz + 0.08), clamp_mat);
+    ped->position.set(u_mid * std::cos(ob_rad), -0.415, -0.5 * wz);
+    ped->castShadow = true;
+    ped->receiveShadow = true;
+    out.clamp_group->add(ped);
+    out.scene->add(out.clamp_group);
+  }
+
+  // 3. Dynamic Sculpted 3D Cutaway Multi-Layer Armor Meshes (one per non-AirGap layer!)
+  const auto& layers = sim.layers();
+  for (std::size_t i = 0; i < layers.size(); ++i) {
+    if (layers[i].material == DeepArmorLayerMat::AirGap) {
+      out.layer_meshes.push_back(nullptr);
+      continue;
+    }
+    fs::MaterialParams lp{};
+    lp.vertexColors = true;
+    lp.color = fs::Color(0xffffffu);
+    lp.specular = fs::Color(0xcbd5e1u);
+    lp.shininess = (layers[i].material == DeepArmorLayerMat::BallisticClay) ? 45.0 : 84.0;
+    lp.side = fs::Side::Double;
+    if (layers[i].material == DeepArmorLayerMat::BallisticClay) {
+      lp.transparent = true;
+      lp.opacity = 0.78;
+    }
+    auto geo = fs::make<fs::BufferGeometry>();
+    auto m = fs::make<fs::Mesh>(geo, fs::phong(lp));
+    m->castShadow = true;
+    m->receiveShadow = true;
+    out.scene->add(m);
+    out.layer_meshes.push_back(std::move(m));
+  }
+
+  // 4. Translucent 65 deg Hertzian Ceramic Fracture Cone Highlight
+  {
+    fs::MaterialParams ccp{};
+    ccp.color = fs::Color(0x60a5fau);
+    ccp.emissive = fs::Color(0x3b82f6u);
+    ccp.emissiveIntensity = 0.75;
+    ccp.transparent = true;
+    ccp.opacity = 0.34;
+    ccp.depthWrite = false;
+    ccp.side = fs::Side::Double;
+    out.ceramic_cone_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.18, 1.0, 1.0, 20), fs::phong(ccp));
+    out.ceramic_cone_mesh->visible = false;
+    out.scene->add(out.ceramic_cone_mesh);
+  }
+
+  // 5. Rear Brushed-Steel Ballistic Witness Plate + Grid Bars + 96 Live Glowing Impact Scar Marks!
+  out.witness_group = fs::make<fs::Group>();
+  {
+    fs::MaterialParams wp{};
+    wp.color = fs::Color(0x94a3b8u);
+    wp.map = proceduralBrushedMetalTexture();
+    wp.specular = fs::Color(0xe2e8f0u);
+    wp.shininess = 96.0;
+    auto plate = fs::make<fs::Mesh>(fs::boxGeometry(0.022, 0.84, 0.80), fs::phong(wp));
+    plate->position.set(0.0, -0.02, -0.08);
+    plate->castShadow = true;
+    plate->receiveShadow = true;
+    out.witness_group->add(plate);
+
+    // Witness plate calibration grid bars (subtle dark etched lines every 16 cm)
+    fs::MaterialParams gp{};
+    gp.color = fs::Color(0x334155u);
+    auto grid_mat = fs::phong(gp);
+    for (int gi = -2; gi <= 2; ++gi) {
+      auto hbar = fs::make<fs::Mesh>(fs::boxGeometry(0.026, 0.005, 0.78), grid_mat);
+      hbar->position.set(0.0, gi * 0.16, -0.08);
+      out.witness_group->add(hbar);
+      auto vbar = fs::make<fs::Mesh>(fs::boxGeometry(0.026, 0.82, 0.005), grid_mat);
+      vbar->position.set(0.0, -0.02, -0.08 + gi * 0.16);
+      out.witness_group->add(vbar);
+    }
+
+    // Twin steel A-frame foot brackets bolting witness plate to bench
+    fs::MaterialParams fp{};
+    fp.color = fs::Color(0x1e293bu);
+    auto foot_mat = fs::phong(fp);
+    for (double fz : {-0.38, +0.22}) {
+      auto foot = fs::make<fs::Mesh>(fs::boxGeometry(0.18, 0.04, 0.06), foot_mat);
+      foot->position.set(0.05, -0.44, fz);
+      out.witness_group->add(foot);
+    }
+    out.witness_group->position.set(sim.summary().witness_x_m, 0.0, 0.0);
+    out.scene->add(out.witness_group);
+
+    // 96 Pooled Glowing Impact Scar Marks directly on front face of witness plate!
+    auto mark_geo = fs::cylinderGeometry(1.0, 1.0, 0.008, 12);
+    for (int i = 0; i < 96; ++i) {
+      fs::MaterialParams mp{};
+      mp.color = fs::Color(0xf97316u);
+      mp.emissive = fs::Color(0xfef08au);
+      mp.emissiveIntensity = 1.6;
+      auto mk = fs::make<fs::Mesh>(mark_geo, fs::phong(mp));
+      mk->rotation.z = 1.5707963267948966;
+      mk->visible = false;
+      out.scene->add(mk);
+      out.witness_mark_meshes.push_back(std::move(mk));
+    }
+  }
+
+  // 6. Multi-Part 3D Projectile Assembly (Rod / Copper HEAT Jet / APHE / APCBC / HE-FRAG / 7.62 AP)
+  out.proj_group = fs::make<fs::Group>();
+  {
+    const auto pk = sim.config().projectile;
+    const bool is_heat = (pk == DeepProjectileKind::Heat105Shaped);
+    const bool is_apfsds = (pk == DeepProjectileKind::Apfsds120Dm53);
+    const double d = std::max(0.012, sim.summary().proj_diam_mm * 1e-3);
+    const double r = 0.5 * d;
+
+    fs::MaterialParams bp{};
+    bp.color = fs::Color(is_heat ? 0xf59e0bu : (is_apfsds ? 0x334155u : 0x475569u));
+    bp.specular = fs::Color(0xf8fafcu);
+    bp.shininess = 130.0;
+    if (is_heat) {
+      bp.emissive = fs::Color(0xf97316u);
+      bp.emissiveIntensity = 1.35;
+    }
+    out.proj_body_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(r, r * (is_heat ? 0.45 : 1.0), 1.0, 18), fs::phong(bp));
+    out.proj_body_mesh->rotation.z = -1.5707963267948966;
+    out.proj_body_mesh->castShadow = true;
+    out.proj_group->add(out.proj_body_mesh);
+
+    // Incandescent nose cone (mushrooms & glows blinding white-gold during penetration!)
+    fs::MaterialParams np{};
+    np.color = fs::Color(is_heat ? 0xfef9c3u : 0x94a3b8u);
+    np.emissive = fs::Color(is_heat ? 0x38bdf8u : 0xf97316u);
+    np.emissiveIntensity = is_heat ? 1.85 : 0.35;
+    np.shininess = 140.0;
+    const double nose_len = std::clamp(d * 1.4, 0.022, 0.095);
+    out.proj_nose_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.0015, r * 1.02, nose_len, 18), fs::phong(np));
+    out.proj_nose_mesh->rotation.z = -1.5707963267948966;
+    out.proj_nose_mesh->position.set(-0.5 * nose_len, 0.0, 0.0);
+    out.proj_group->add(out.proj_nose_mesh);
+
+    // Copper driving band (authentic brass/copper ring on full-bore shells!)
+    fs::MaterialParams cp{};
+    cp.color = fs::Color(0xd97706u);
+    cp.specular = fs::Color(0xfde68au);
+    cp.shininess = 120.0;
+    out.proj_band_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(r * 1.08, r * 1.08, std::max(0.012, d * 0.28), 18), fs::phong(cp));
+    out.proj_band_mesh->rotation.z = -1.5707963267948966;
+    out.proj_band_mesh->visible = !is_apfsds && !is_heat;
+    out.proj_group->add(out.proj_band_mesh);
+
+    // 4 Cruciform Tail Stabilizer Fins (APFSDS tungsten dart & HEAT fin stabilizer!)
+    out.proj_fins_group = fs::make<fs::Group>();
+    fs::MaterialParams finp{};
+    finp.color = fs::Color(0x64748bu);
+    finp.specular = fs::Color(0xe2e8f0u);
+    finp.shininess = 100.0;
+    auto fin_mat = fs::phong(finp);
+    auto fin_geo = fs::boxGeometry(0.078, r * 3.8, 0.004);
+    for (int fi = 0; fi < 4; ++fi) {
+      auto fin = fs::make<fs::Mesh>(fin_geo, fin_mat);
+      fin->rotation.x = static_cast<double>(fi) * (3.14159265358979323846 * 0.25);
+      out.proj_fins_group->add(fin);
+    }
+    out.proj_fins_group->visible = is_apfsds || is_heat;
+    out.proj_group->add(out.proj_fins_group);
+
+    out.scene->add(out.proj_group);
+  }
+
+  // 7. Blazing Impact / ERA Flash Core, APHE Internal Detonation Fireball, & Shock Ring
+  {
+    fs::MaterialParams flp{};
+    flp.color = fs::Color(0xfef08au);
+    flp.emissive = fs::Color(0xf97316u);
+    flp.emissiveIntensity = 2.4;
+    flp.transparent = true;
+    flp.opacity = 0.82;
+    flp.depthWrite = false;
+    out.impact_flash_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(0.08, 16, 12), fs::phong(flp));
+    out.impact_flash_mesh->visible = false;
+    out.scene->add(out.impact_flash_mesh);
+
+    fs::MaterialParams ap{};
+    ap.color = fs::Color(0xfef9c3u);
+    ap.emissive = fs::Color(0xef4444u);
+    ap.emissiveIntensity = 2.6;
+    ap.transparent = true;
+    ap.opacity = 0.85;
+    ap.depthWrite = false;
+    out.aphe_flash_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(0.11, 16, 12), fs::phong(ap));
+    out.aphe_flash_mesh->visible = false;
+    out.scene->add(out.aphe_flash_mesh);
+
+    fs::MaterialParams srp{};
+    srp.color = fs::Color(0x38bdf8u);
+    srp.emissive = fs::Color(0x0ea5e9u);
+    srp.emissiveIntensity = 1.6;
+    srp.transparent = true;
+    srp.opacity = 0.35;
+    srp.depthWrite = false;
+    srp.side = fs::Side::Double;
+    out.shock_ring_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(1.0, 1.0, 0.012, 24), fs::phong(srp));
+    out.shock_ring_mesh->rotation.z = 1.5707963267948966;
+    out.shock_ring_mesh->visible = false;
+    out.scene->add(out.shock_ring_mesh);
+  }
+
+  // 8. 24 Individual 3D Domed Forged Steel Rivets (Renault FT-17 Preset!)
+  {
+    auto rv_geo = fs::cylinderGeometry(0.0085, 0.0115, 0.014, 10);
+    fs::MaterialParams rp{};
+    rp.color = fs::Color(0xdbe2e9u);
+    rp.specular = fs::Color(0xffffffu);
+    rp.shininess = 120.0;
+    auto rv_mat = fs::phong(rp);
+    for (int i = 0; i < 24; ++i) {
+      auto rv = fs::make<fs::Mesh>(rv_geo, rv_mat);
+      rv->rotation.z = 1.5707963267948966;
+      rv->visible = false;
+      out.scene->add(rv);
+      out.rivet_meshes.push_back(std::move(rv));
+    }
+  }
+
+  // 9. 200 Pooled 3D Tumbling Rigid Debris Meshes (Shear Plug, ERA Plates, Ceramic Shards, Spall Splinters)
+  {
+    auto box_geo = fs::boxGeometry(1.0, 1.0, 1.0);
+    for (int i = 0; i < 200; ++i) {
+      fs::MaterialParams dp{};
+      dp.color = fs::Color(0xf97316u);
+      dp.specular = fs::Color(0xfef08au);
+      dp.shininess = 86.0;
+      auto dm = fs::make<fs::Mesh>(box_geo, fs::phong(dp));
+      dm->visible = false;
+      dm->castShadow = true;
+      out.scene->add(dm);
+      out.debris_meshes.push_back(std::move(dm));
+    }
+  }
+
+  // 10. 220 Incandescent Molten Sparks & Plasma Spray Particles
+  {
+    auto sg = fs::make<fs::BufferGeometry>();
+    sg->setAttribute("position", fs::attr(std::vector<float>{0.0f, -10.0f, 0.0f}, 3));
+    sg->setAttribute("color", fs::attr(std::vector<float>{1.0f, 0.82f, 0.25f}, 3));
+    out.spark_cloud = fs::make<fs::Points>(sg, createLitSphereParticlesMaterial(7.8, 1.85, "deep_armor_sparks"));
+    out.spark_cloud->visible = false;
+    out.scene->add(out.spark_cloud);
+  }
+
+  syncDeepArmorPenetration3DPEScene(out, sim);
+  return out;
+}
+
+void syncDeepArmorPenetration3DPEScene(DeepArmorPenetrationPeScene& pe_scene, const DeepArmorPenetration3DSolver& sim) {
+  const auto& sum = sim.summary();
+  const auto& layers = sim.layers();
+  const bool is_cut = pe_scene.cutaway_enabled && sim.config().cutaway_mode;
+
+  // 1. Rebuild sculpted 3D cutaway/full armor layer meshes with live bore, lips, ceramic cone & stress waves!
+  for (std::size_t i = 0; i < layers.size() && i < pe_scene.layer_meshes.size(); ++i) {
+    auto& m = pe_scene.layer_meshes[i];
+    if (!m || !m->geometry) continue;
+    buildDeepArmorLayerGeometry(m->geometry, sim, i, is_cut);
+  }
+
+  // 2. Sync translucent 65 deg Hertzian ceramic comminution cone highlight
+  if (pe_scene.ceramic_cone_mesh) {
+    bool found_cone = false;
+    for (const auto& ly : layers) {
+      if ((ly.material == DeepArmorLayerMat::SicCeramic || ly.material == DeepArmorLayerMat::B4cCeramic) &&
+          ly.ceramic_cone_r_m > 0.010) {
+        double cx = 0.0, cy = 0.0, cz = 0.0;
+        sim.plateLocalToWorld(ly.u0_m + 0.5 * ly.thickness_m, 0.0, is_cut ? -0.025 : 0.0, cx, cy, cz);
+        pe_scene.ceramic_cone_mesh->visible = true;
+        pe_scene.ceramic_cone_mesh->position.set(cx, cy, cz);
+        const double ob_rad = sim.config().obliquity_deg * (3.14159265358979323846 / 180.0);
+        pe_scene.ceramic_cone_mesh->rotation.set(0.0, 0.0, -ob_rad + 1.5707963267948966);
+        pe_scene.ceramic_cone_mesh->scale.set(ly.ceramic_cone_r_m, ly.thickness_m * 0.96, ly.ceramic_cone_r_m * (is_cut ? 0.52 : 0.95));
+        found_cone = true;
+        break;
+      }
+    }
+    if (!found_cone) pe_scene.ceramic_cone_mesh->visible = false;
+  }
+
+  // 3. Sync multi-part eroding projectile / stretching HEAT jet
+  if (pe_scene.proj_group) {
+    const double cur_len = std::max(0.0, sum.proj_len_current_mm * 1e-3);
+    const bool show_proj = (cur_len > 0.008) && !sum.aphe_detonated;
+    pe_scene.proj_group->visible = show_proj;
+    if (show_proj) {
+      const double ang = std::atan2(sum.proj_dir_y, sum.proj_dir_x);
+      pe_scene.proj_group->position.set(sum.proj_tip_x_m, sum.proj_tip_y_m, is_cut ? -0.003 : 0.0);
+      pe_scene.proj_group->rotation.set(0.0, 0.0, ang);
+      const double nose_len = std::clamp(sum.proj_diam_mm * 1e-3 * 1.4, 0.022, 0.095);
+      const double body_len = std::max(0.015, cur_len - nose_len * 0.5);
+      if (pe_scene.proj_body_mesh) {
+        pe_scene.proj_body_mesh->scale.set(1.0, body_len, 1.0);
+        pe_scene.proj_body_mesh->position.set(-nose_len * 0.5 - 0.5 * body_len, 0.0, 0.0);
+      }
+      if (pe_scene.proj_band_mesh && pe_scene.proj_band_mesh->visible) {
+        pe_scene.proj_band_mesh->position.set(-nose_len * 0.5 - body_len * 0.78, 0.0, 0.0);
+      }
+      if (pe_scene.proj_fins_group && pe_scene.proj_fins_group->visible) {
+        pe_scene.proj_fins_group->position.set(-nose_len * 0.5 - body_len + 0.036, 0.0, 0.0);
+      }
+      if (pe_scene.proj_nose_mesh && pe_scene.proj_nose_mesh->material) {
+        const double glow = sum.impacted ? std::clamp((sum.peak_temp_k - 400.0) / 1400.0, 0.6, 2.2) : 0.25;
+        pe_scene.proj_nose_mesh->material->emissiveIntensity = glow;
+      }
+    }
+  }
+
+  // 4. Sync impact / ERA detonation flash & APHE internal bursting fireball & shock ring
+  if (pe_scene.impact_flash_mesh) {
+    const bool vis = sum.flash_intensity_01 > 0.05;
+    pe_scene.impact_flash_mesh->visible = vis;
+    if (vis) {
+      const double s = (sum.era_detonated ? 2.4 : 1.45) * (0.35 + 0.85 * sum.flash_intensity_01);
+      pe_scene.impact_flash_mesh->position.set(0.0, 0.0, is_cut ? 0.02 : 0.0);
+      pe_scene.impact_flash_mesh->scale.set(s, s, s * (is_cut ? 0.6 : 1.0));
+      if (pe_scene.impact_flash_mesh->material) {
+        pe_scene.impact_flash_mesh->material->opacity = std::clamp(sum.flash_intensity_01 * 0.88, 0.0, 0.90);
+      }
+    }
+  }
+  if (pe_scene.aphe_flash_mesh) {
+    const bool vis = sum.aphe_flash_01 > 0.05;
+    pe_scene.aphe_flash_mesh->visible = vis;
+    if (vis) {
+      const double s = 0.6 + 1.85 * (1.0 - sum.aphe_flash_01 * 0.5);
+      pe_scene.aphe_flash_mesh->position.set(sum.aphe_burst_x_m, sum.aphe_burst_y_m, is_cut ? -0.02 : 0.0);
+      pe_scene.aphe_flash_mesh->scale.set(s, s, s);
+      if (pe_scene.aphe_flash_mesh->material) {
+        pe_scene.aphe_flash_mesh->material->opacity = std::clamp(sum.aphe_flash_01 * 0.88, 0.0, 0.92);
+      }
+    }
+  }
+  if (pe_scene.shock_ring_mesh) {
+    const bool vis = sum.impacted && sum.shock_front_u_m > 0.004 && sum.sim_time_us < 260.0;
+    pe_scene.shock_ring_mesh->visible = vis;
+    if (vis) {
+      double sx = 0.0, sy = 0.0, sz = 0.0;
+      sim.plateLocalToWorld(sum.shock_front_u_m, 0.0, is_cut ? -0.02 : 0.0, sx, sy, sz);
+      const double ob_rad = sim.config().obliquity_deg * (3.14159265358979323846 / 180.0);
+      const double rad = std::clamp(0.05 + sum.shock_front_u_m * 0.85, 0.05, 0.30);
+      pe_scene.shock_ring_mesh->position.set(sx, sy, sz);
+      pe_scene.shock_ring_mesh->rotation.set(0.0, 0.0, -ob_rad + 1.5707963267948966);
+      pe_scene.shock_ring_mesh->scale.set(rad, 1.0, rad * (is_cut ? 0.5 : 1.0));
+      if (pe_scene.shock_ring_mesh->material) {
+        pe_scene.shock_ring_mesh->material->opacity = std::clamp(0.45 * std::exp(-sum.sim_time_us / 130.0), 0.04, 0.45);
+      }
+    }
+  }
+
+  // 5. Sync Rear Steel Witness Plate position & 96 live glowing impact scars!
+  if (pe_scene.witness_group) {
+    pe_scene.witness_group->position.set(sum.witness_x_m, 0.0, 0.0);
+  }
+  const auto& marks = sim.witnessMarks();
+  for (std::size_t i = 0; i < pe_scene.witness_mark_meshes.size(); ++i) {
+    auto& mk = pe_scene.witness_mark_meshes[i];
+    if (!mk) continue;
+    if (i < marks.size()) {
+      const auto& wm = marks[i];
+      mk->visible = true;
+      mk->position.set(sum.witness_x_m - 0.013, wm.y, wm.z);
+      mk->scale.set(wm.radius_m, 1.0, wm.radius_m);
+      if (mk->material) {
+        const std::uint32_t c_hex = (wm.kind == 1) ? 0x38bdf8u : ((wm.kind == 2) ? 0xfef08au : 0xf97316u);
+        mk->material->color = fs::Color(c_hex);
+        mk->material->emissive = fs::Color(wm.kind == 1 ? 0x0ea5e9u : 0xef4444u);
+        mk->material->emissiveIntensity = 0.45 + 1.8 * wm.heat_01;
+      }
+    } else {
+      mk->visible = false;
+    }
+  }
+
+  // 6. Sync 24 Individual Renault FT-17 Forged Steel Rivets (seated or flying across crew compartment!)
+  const auto& rivets = sim.rivets();
+  for (std::size_t i = 0; i < pe_scene.rivet_meshes.size(); ++i) {
+    auto& rm = pe_scene.rivet_meshes[i];
+    if (!rm) continue;
+    if (i < rivets.size()) {
+      const auto& rv = rivets[i];
+      const bool hide_front = is_cut && !rv.sheared && (rv.w_local_m > 0.01);
+      rm->visible = !hide_front;
+      if (rm->visible) {
+        rm->position.set(rv.x, rv.y, rv.z);
+        if (rv.sheared) {
+          rm->rotation.set(rv.rx, rv.ry, rv.rz);
+        } else {
+          const double ob_rad = sim.config().obliquity_deg * (3.14159265358979323846 / 180.0);
+          rm->rotation.set(0.0, 0.0, -ob_rad + 1.5707963267948966);
+        }
+      }
+    } else {
+      rm->visible = false;
+    }
+  }
+
+  // 7. Sync 200 Pooled 3D Tumbling Rigid Debris Meshes
+  const auto& deb = sim.debris();
+  for (std::size_t i = 0; i < pe_scene.debris_meshes.size(); ++i) {
+    auto& dm = pe_scene.debris_meshes[i];
+    if (!dm) continue;
+    if (i < deb.size() && deb[i].active) {
+      const auto& d = deb[i];
+      dm->visible = true;
+      dm->position.set(d.x, d.y, d.z);
+      dm->rotation.set(d.rx, d.ry, d.rz);
+      dm->scale.set(d.sx, d.sy, d.sz);
+      if (dm->material) {
+        dm->material->color = fs::Color(d.color_hex);
+        const double heat = std::clamp((d.temp_k - 550.0) / 1400.0, 0.0, 1.0);
+        dm->material->emissive = fs::Color(d.temp_k > 1450.0 ? 0xfef08au : 0xf97316u);
+        dm->material->emissiveIntensity = (d.kind == 1) ? 0.10 : (heat * 1.65);
+      }
+    } else {
+      dm->visible = false;
+    }
+  }
+
+  // 8. Sync 220 Incandescent Sparks & Molten Spray Particles
+  if (pe_scene.spark_cloud && pe_scene.spark_cloud->geometry) {
+    std::vector<float> sp_pos, sp_col;
+    for (const auto& sp : sim.sparks()) {
+      if (!sp.active) continue;
+      sp_pos.push_back(static_cast<float>(sp.x));
+      sp_pos.push_back(static_cast<float>(sp.y));
+      sp_pos.push_back(static_cast<float>(sp.z));
+      const float fade = static_cast<float>(std::clamp(1.0 - sp.age_us / std::max(10.0, sp.life_us), 0.15, 1.0));
+      const float hot = static_cast<float>(std::clamp((sp.temp_k - 600.0) / 1600.0, 0.0, 1.0));
+      sp_col.push_back(1.0f * fade);
+      sp_col.push_back((0.36f + 0.60f * hot) * fade);
+      sp_col.push_back((0.06f + 0.58f * hot * hot) * fade);
+    }
+    if (!sp_pos.empty()) {
+      pe_scene.spark_cloud->geometry->setAttribute("position", fs::attr(std::move(sp_pos), 3));
+      pe_scene.spark_cloud->geometry->setAttribute("color", fs::attr(std::move(sp_col), 3));
+      pe_scene.spark_cloud->geometry->computeBoundingSphere();
+      pe_scene.spark_cloud->visible = true;
+    } else {
+      pe_scene.spark_cloud->visible = false;
+    }
+  }
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

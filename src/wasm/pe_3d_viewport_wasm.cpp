@@ -89,6 +89,7 @@
 #include "physics/urban_blast_wave_3d_solver.h"
 #include "physics/underground_blast_3d_solver.h"
 #include "physics/kilometer_rift_3d_solver.h"
+#include "physics/deep_armor_penetration_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/unified_destruction_sandbox_3d_solver.h"
@@ -736,6 +737,14 @@ struct Pe3DViewportApp {
   int kr14_view = 0;
   bool kr14_user_interacted = false;
   std::unique_ptr<ms::KilometerRift3DSolver> kr14_sim; ms::KilometerRiftPeScene kr14_pe{}; std::string last_kr14_json = "{}";
+
+  // Scene 97: Deep 3D Microsecond Armor Penetration & Multi-Layer Composite Cutaway Lab!
+  std::string da15_armor = "modern_mbt_chobham_era", da15_proj = "apfsds_120_dm53";
+  double da15_obliq_deg = 25.0, da15_vel_scale = 1.0, da15_time_us_s = 140.0;
+  bool da15_cutaway = true;
+  int da15_view = 0;
+  bool da15_user_interacted = false;
+  std::unique_ptr<ms::DeepArmorPenetration3DSolver> da15_sim; ms::DeepArmorPenetrationPeScene da15_pe{}; std::string last_da15_json = "{}";
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -1767,6 +1776,20 @@ struct Pe3DViewportApp {
     kr14_sim = std::make_unique<ms::KilometerRift3DSolver>(c);
     kr14_pe = ms::buildKilometerRift3DPEScene(*kr14_sim);
     ms::setKilometerRiftCameraView(kr14_pe, kr14_view);
+  }
+  void rebuildDeepArmor15() {
+    da15_user_interacted = false;
+    ms::DeepArmorPenetrationConfig c{};
+    c.armor = ms::parseDeepArmorPreset(da15_armor);
+    c.projectile = ms::parseDeepProjectileKind(da15_proj);
+    c.obliquity_deg = std::clamp(da15_obliq_deg, 0.0, 68.0);
+    c.velocity_scale = std::clamp(da15_vel_scale, 0.50, 1.50);
+    c.time_scale_us_per_s = std::clamp(da15_time_us_s, 25.0, 600.0);
+    c.cutaway_mode = da15_cutaway && (da15_view != 3);
+    da15_sim = std::make_unique<ms::DeepArmorPenetration3DSolver>(c);
+    da15_sim->fire();
+    da15_pe = ms::buildDeepArmorPenetration3DPEScene(*da15_sim);
+    ms::setDeepArmorPenetrationCameraView(da15_pe, da15_view);
   }
 
   void rebuildMpmTaylor() {
@@ -2937,7 +2960,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 96:  // 1-Kilometer Earth Rift & Directional Mega-Blast 3D!
-      default:
         if (!kr14_sim) rebuildKilometerRift14();
         if (kr14_sim && kr14_pe.scene) {
           if (!paused) {
@@ -2958,6 +2980,31 @@ struct Pe3DViewportApp {
             tx = 40.0; ty = -18.0; tz = 0.0; dist = 640.0;
           } else {
             tx = 15.0; ty = -15.0; tz = -10.0; dist = 610.0;
+          }
+        }
+        break;
+      case 97:  // Deep 3D Microsecond Armor Penetration & Multi-Layer Composite Cutaway Lab!
+      default:
+        if (!da15_sim) rebuildDeepArmor15();
+        if (da15_sim && da15_pe.scene) {
+          if (!paused) {
+            if (da15_sim->summary().sim_time_us > 1150.0 && !da15_user_interacted) {
+              da15_sim->armIntact();
+              da15_sim->fire();
+            }
+            const double dt_us = std::clamp(dt * da15_sim->config().time_scale_us_per_s, 0.2, 40.0);
+            (void)da15_sim->step(dt_us);
+            ms::syncDeepArmorPenetration3DPEScene(da15_pe, *da15_sim);
+          }
+          sc = da15_pe.scene.get(); cam = da15_pe.camera.get();
+          if (da15_view == 1) {
+            tx = 0.24; ty = -0.02; tz = 0.0; dist = 1.42;
+          } else if (da15_view == 2) {
+            tx = 0.44; ty = -0.02; tz = -0.04; dist = 1.32;
+          } else if (da15_view == 3) {
+            tx = 0.14; ty = -0.02; tz = 0.0; dist = 1.56;
+          } else {
+            tx = 0.24; ty = -0.02; tz = -0.05; dist = 1.48;
           }
         }
         break;
@@ -3664,6 +3711,10 @@ struct Pe3DViewportApp {
         title = "1-km Crustal Rift Depth, Strata & Fissure Heat"; unit = "m"; lo = -65.0; mid = 0.0; hi = 20.0;
         grad = "linear-gradient(90deg,#ef4444,#475569,#b45309,#65a30d,#d97706)";
         break;
+      case 97:
+        title = "Bore Wall Blackbody Temp & Elastic-Plastic Shock"; unit = "K"; lo = 300.0; mid = 1250.0; hi = 2400.0;
+        grad = "linear-gradient(90deg,#38bdf8,#475569,#dc2626,#f97316,#fef9c3)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -3709,7 +3760,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 96);
+  const int next = std::clamp(scene_index, 0, 97);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -3734,6 +3785,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Sweeping aerial helicopter overview of the 1.2 km rift valley!
     g_app.orbit.target_yaw = -0.38;
     g_app.orbit.target_pitch = 0.42;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 97 && g_app.active_scene != 97) {
+    // High-speed ballistic laboratory 3/4 cutaway framing looking into the glowing hollowed bore!
+    g_app.orbit.target_yaw = -0.28;
+    g_app.orbit.target_pitch = 0.22;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -6007,6 +6063,84 @@ PE3D_EXPORT const char* pe3d_kilometer_rift14_status_json() {
   if (!g_app.kr14_sim) g_app.rebuildKilometerRift14();
   g_app.last_kr14_json = g_app.kr14_sim ? g_app.kr14_sim->statusJson() : "{}";
   return g_app.last_kr14_json.c_str();
+}
+
+// --- Material Simulator 15.0 C-APIs: Deep 3D Microsecond Armor Penetration & Composite Cutaway (Scene 97) ---
+PE3D_EXPORT void pe3d_set_deep_armor15_params(const char* armor, const char* proj,
+                                              double obliq_deg, double vel_scale,
+                                              double time_us_s, int cutaway) {
+  const bool preset_changed =
+      (armor && armor[0] && g_app.da15_armor != armor) ||
+      (proj && proj[0] && g_app.da15_proj != proj) ||
+      (std::abs(obliq_deg - g_app.da15_obliq_deg) > 0.25) ||
+      (std::abs(vel_scale - g_app.da15_vel_scale) > 0.015);
+  if (armor && armor[0]) g_app.da15_armor = armor;
+  if (proj && proj[0]) g_app.da15_proj = proj;
+  g_app.da15_obliq_deg = std::clamp(obliq_deg, 0.0, 68.0);
+  g_app.da15_vel_scale = std::clamp(vel_scale, 0.50, 1.50);
+  g_app.da15_time_us_s = std::clamp(time_us_s, 25.0, 600.0);
+  g_app.da15_cutaway = (cutaway != 0);
+  if (g_app.ready) {
+    if (!g_app.da15_sim || preset_changed) {
+      g_app.rebuildDeepArmor15();
+    } else {
+      g_app.da15_sim->setLiveParams(g_app.da15_obliq_deg, g_app.da15_vel_scale,
+                                    g_app.da15_time_us_s, g_app.da15_cutaway && (g_app.da15_view != 3));
+      g_app.da15_pe.cutaway_enabled = g_app.da15_cutaway && (g_app.da15_view != 3);
+      if (g_app.da15_pe.scene) ms::syncDeepArmorPenetration3DPEScene(g_app.da15_pe, *g_app.da15_sim);
+    }
+  }
+}
+PE3D_EXPORT void pe3d_deep_armor15_fire() {
+  if (!g_app.da15_sim) g_app.rebuildDeepArmor15();
+  if (!g_app.da15_sim) return;
+  g_app.da15_user_interacted = true;
+  g_app.da15_sim->armIntact();
+  g_app.da15_sim->fire();
+  (void)g_app.da15_sim->step(2.0);
+  if (g_app.da15_pe.scene) ms::syncDeepArmorPenetration3DPEScene(g_app.da15_pe, *g_app.da15_sim);
+}
+PE3D_EXPORT void pe3d_deep_armor15_reset() {
+  if (!g_app.ready) return;
+  if (!g_app.da15_sim) g_app.rebuildDeepArmor15();
+  if (g_app.da15_sim) {
+    g_app.da15_user_interacted = true;
+    g_app.da15_sim->armIntact();
+    if (g_app.da15_pe.scene) ms::syncDeepArmorPenetration3DPEScene(g_app.da15_pe, *g_app.da15_sim);
+  }
+}
+PE3D_EXPORT void pe3d_deep_armor15_step_us(double dt_us) {
+  if (!g_app.da15_sim) g_app.rebuildDeepArmor15();
+  if (!g_app.da15_sim) return;
+  g_app.da15_user_interacted = true;
+  if (!g_app.da15_sim->summary().fired) g_app.da15_sim->fire();
+  (void)g_app.da15_sim->step(std::clamp(dt_us, 1.0, 80.0));
+  if (g_app.da15_pe.scene) ms::syncDeepArmorPenetration3DPEScene(g_app.da15_pe, *g_app.da15_sim);
+}
+PE3D_EXPORT void pe3d_deep_armor15_set_view(int view_idx) {
+  g_app.da15_view = std::clamp(view_idx, 0, 3);
+  if (g_app.da15_pe.scene) {
+    ms::setDeepArmorPenetrationCameraView(g_app.da15_pe, g_app.da15_view);
+    if (g_app.da15_sim) {
+      g_app.da15_sim->setLiveParams(g_app.da15_obliq_deg, g_app.da15_vel_scale,
+                                    g_app.da15_time_us_s, g_app.da15_cutaway && (g_app.da15_view != 3));
+      ms::syncDeepArmorPenetration3DPEScene(g_app.da15_pe, *g_app.da15_sim);
+    }
+  }
+  if (g_app.da15_view == 1) {
+    g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.03; g_app.orbit.target_zoom = 1.0;
+  } else if (g_app.da15_view == 2) {
+    g_app.orbit.target_yaw = 0.62; g_app.orbit.target_pitch = 0.16; g_app.orbit.target_zoom = 1.0;
+  } else if (g_app.da15_view == 3) {
+    g_app.orbit.target_yaw = -0.68; g_app.orbit.target_pitch = 0.24; g_app.orbit.target_zoom = 1.0;
+  } else {
+    g_app.orbit.target_yaw = -0.28; g_app.orbit.target_pitch = 0.22; g_app.orbit.target_zoom = 1.0;
+  }
+}
+PE3D_EXPORT const char* pe3d_deep_armor15_status_json() {
+  if (!g_app.da15_sim) g_app.rebuildDeepArmor15();
+  g_app.last_da15_json = g_app.da15_sim ? g_app.da15_sim->statusJson() : "{}";
+  return g_app.last_da15_json.c_str();
 }
 
 }  // extern "C"

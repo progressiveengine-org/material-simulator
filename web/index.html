@@ -63,6 +63,7 @@
     <button type="button" class="quick-pill" data-quick="urban_blast12" data-i18n="ui.quick_urban_blast12">East Mega Blast Wave vs Industrial &amp; City Quarter</button>
     <button type="button" class="quick-pill" data-quick="underground_blast13" data-i18n="ui.quick_underground_blast13">Powerful Underground Explosion (Cutaway + Crater + Subsidence)</button>
     <button type="button" class="quick-pill" data-quick="kilometer_rift14" data-i18n="ui.quick_kilometer_rift14">1-Kilometer Earth Rift (Row Charges / Tectonic Fault / Shaped Wedge)</button>
+    <button type="button" class="quick-pill" data-quick="deep_armor15" data-i18n="ui.quick_deep_armor15">Deep 3D Armor Penetration Cutaway (APFSDS / HEAT / Renault FT / HESH / NIJ IV)</button>
   </div>
 
   <nav class="tabs" role="tablist">
@@ -118,6 +119,7 @@
     <button class="tab" data-tab="urban_blast_12" data-cat="ballistics" data-i18n="showcase.urban_blast_12">Industrial &amp; Residential Quarter vs East Mega Blast Wave (Halls + Chimney + 5F + DriveSim Trees)</button>
     <button class="tab" data-tab="underground_blast_13" data-cat="ballistics" data-i18n="showcase.underground_blast_13">Powerful Underground Explosion 3D (Geological Cutaway + Cratering + Deep Subsidence)</button>
     <button class="tab" data-tab="kilometer_rift_14" data-cat="ballistics" data-i18n="showcase.kilometer_rift_14">1-Kilometer Earth Rift &amp; Directional Mega-Blast (Row Charges / Tectonic Fault / Shaped Wedge / Karst)</button>
+    <button class="tab" data-tab="deep_armor_15" data-cat="ballistics" data-i18n="showcase.deep_armor_15">Deep 3D Armor Penetration Cutaway (10,000 fps Tate Erosion / ERA / Ceramic Dwell / FT-17 Rivets / Spall)</button>
   </nav>
 
   <main class="workspace">
@@ -2380,6 +2382,49 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m53" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m53_armor">Armor Package Cross-Section</span>
+          <select id="inp-m53-armor">
+            <option value="modern_mbt_chobham_era">Modern MBT Composite (Kontakt-5 ERA + Air + HHA + SiC Ceramic + NERA + RHA + Kevlar)</option>
+            <option value="renault_ft17_riveted">Renault FT-17 (1918 Riveted 16 mm Krupp Steel + 24 Poppable Steel Rivets)</option>
+            <option value="monolithic_rha_thick">Monolithic 180 mm RHA Steel Block (Hydrodynamic Bore + Shear Plug Benchmark)</option>
+            <option value="body_armor_nij4">NIJ IV Personal Plate (12 mm B4C Ceramic + 22 mm UHMWPE + Clay BFS Witness)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m53_proj">Anti-Armor Projectile / Warhead</span>
+          <select id="inp-m53-proj">
+            <option value="apfsds_120_dm53">120 mm DM53/M829A4 APFSDS (640 mm Eroding DU/WHA Rod @ 1750 m/s)</option>
+            <option value="heat_105_shaped">105/125 mm HEAT Shaped-Charge Copper Jet (8400 m/s Birkhoff-Tate)</option>
+            <option value="aphe_37_pak36">37 mm Pak 36 APHE (760 m/s + Post-Penetration Internal Burst)</option>
+            <option value="apcbc_75_kwk40">75 mm KwK 40 APCBC (6.8 kg @ 750 m/s, Normalization + Plug)</option>
+            <option value="he_frag_125_hesh">125 mm HE-FRAG / HESH (24 GPa Outer Blast -&gt; Hopkinson Rear Scabbing)</option>
+            <option value="rifle_762_m993">7.62x51 mm M993 Tungsten-Core AP (930 m/s -&gt; NIJ IV Dwell &amp; FT-17 Test)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m53_view">3D Camera &amp; Cutaway Mode</span>
+          <select id="inp-m53-view">
+            <option value="0">3/4 Ballistic Cutaway Hero (Hollowed Molten Bore + Clamp + Witness Plate)</option>
+            <option value="1">Pure Side Cross-Section Elevation (LS-DYNA Stress Waves &amp; Ceramic Cone)</option>
+            <option value="2">Behind-Armor Interior &amp; Witness View (Spall Cone + Flying Rivets + Scars)</option>
+            <option value="3">Full 360 deg Exterior Plate Mode (Front Crater Petals / ERA Blast / Ricochet)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m53_obliq">Armor Plate Obliquity Angle (deg, 60-68 deg = Ricochet)</span>: <strong id="val-m53-obliq">25</strong>
+          <input id="inp-m53-obliq" type="range" min="0" max="68" step="1" value="25" />
+        </label>
+        <label class="field"><span data-i18n="ui.m53_vel">Impact Velocity Multiplier (x)</span>: <strong id="val-m53-vel">1.00</strong>
+          <input id="inp-m53-vel" type="range" min="0.50" max="1.50" step="0.05" value="1.00" />
+        </label>
+        <label class="field"><span data-i18n="ui.m53_speed">Slow-Motion Replay Speed (us/s, 140 = ~10,000 fps)</span>: <strong id="val-m53-speed">140</strong>
+          <input id="inp-m53-speed" type="range" min="25" max="500" step="5" value="140" />
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m53-fire" type="button" class="primary" data-i18n="ui.m53_fire">Fire Shot (Slow-Mo)</button>
+          <button id="btn-m53-step" type="button" data-i18n="ui.m53_step">Step +15 us</button>
+          <button id="btn-m53-reset" type="button" data-i18n="ui.m53_reset">Reset Intact Armor</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -2486,6 +2531,6 @@ G01 X-110 Y20 Z-24</textarea>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=61"></script>
+  <script src="app.js?v=62"></script>
 </body>
 </html>

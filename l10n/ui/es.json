@@ -501,5 +501,16 @@
   "ui.m52_dob": "Profundidad de Enterramiento (m)",
   "ui.m52_delay": "Retardo en Cremallera entre Cargas (s, 0 = Simultáneo)",
   "ui.m52_detonate": "Disparar Secuencia de Grieta de 1 km",
-  "ui.m52_reset": "Restaurar Valle de 1.2 km y Puente"
+  "ui.m52_reset": "Restaurar Valle de 1.2 km y Puente",
+  "ui.quick_deep_armor15": "Penetración 3D Profunda en Blindaje (APFSDS / HEAT / Renault FT / HESH / NIJ IV)",
+  "showcase.deep_armor_15": "Laboratorio 3D de Penetración en Blindaje (10.000 fps: Erosión Tate / ERA / Cerámica / Remaches FT-17)",
+  "ui.m53_armor": "Sección de Blindaje Compuesto",
+  "ui.m53_proj": "Proyectil Antiblindaje / Ojiva",
+  "ui.m53_view": "Cámara 3D y Modo de Corte",
+  "ui.m53_obliq": "Ángulo de Oblicuidad del Blindaje (grados, 60–68° = Rebote)",
+  "ui.m53_vel": "Multiplicador de Velocidad de Impacto (×)",
+  "ui.m53_speed": "Velocidad en Cámara Lenta (µs/s, 140 ≈ 10.000 fps)",
+  "ui.m53_fire": "Disparar (Cámara Lenta)",
+  "ui.m53_step": "Paso +15 µs",
+  "ui.m53_reset": "Restaurar Blindaje Intacto"
 }
