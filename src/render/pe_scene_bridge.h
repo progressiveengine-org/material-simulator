@@ -101,6 +101,7 @@
 
 #if MS_HAS_PROGRESSIVE_ENGINE
 #include "engine/engine.h"
+#include "render/pe_visual_materials.h"
 #endif
 
 namespace ms {

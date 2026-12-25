@@ -2153,7 +2153,7 @@ void main() {
 )GLSL";
 
   out_intensity = fs::uniform(0.85);
-  fs::UniformMap uniforms;
+  std::map<std::string, fs::UniformPtr> uniforms;
   uniforms["uIntensity"] = out_intensity;
   fs::MaterialParams mp{};
   mp.transparent = true;
