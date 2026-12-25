@@ -9639,14 +9639,14 @@ HydraulicPressSota9PeScene buildHydraulicPressSota9PEScene(const HydraulicPressS
     haz_front->position.set(0.0, -0.028, 0.272);
     out.press_frame_group->add(haz_front);
 
-    // 4 Mirror-Polished Chrome Tie-Columns + Hex Nuts
+    // 4 Mirror-Polished Chrome Tie-Columns + Hex Nuts (open-throat daylight height = 0.54 m for 100% specimen visibility!)
     for (double sx : {-0.24, 0.24}) {
       for (double sz : {-0.19, 0.19}) {
-        auto rod = fs::make<fs::Mesh>(fs::cylinderGeometry(0.022, 0.022, 0.48, 16), chrome_mat);
-        rod->position.set(sx, 0.215, sz);
+        auto rod = fs::make<fs::Mesh>(fs::cylinderGeometry(0.022, 0.022, 0.56, 16), chrome_mat);
+        rod->position.set(sx, 0.255, sz);
         rod->castShadow = true;
         out.press_frame_group->add(rod);
-        for (double ny : {-0.016, 0.445}) {
+        for (double ny : {-0.016, 0.525}) {
           auto nut = fs::make<fs::Mesh>(fs::cylinderGeometry(0.034, 0.034, 0.022, 6), platen_mat);
           nut->position.set(sx, ny, sz);
           out.press_frame_group->add(nut);
@@ -9656,12 +9656,12 @@ HydraulicPressSota9PeScene buildHydraulicPressSota9PEScene(const HydraulicPressS
 
     // Upper Crown Crosshead + Hazard-Red 500t Hydraulic Main Cylinder
     auto crown = fs::make<fs::Mesh>(fs::boxGeometry(0.66, 0.075, 0.52), body_mat);
-    crown->position.set(0.0, 0.405, 0.0);
+    crown->position.set(0.0, 0.485, 0.0);
     crown->castShadow = true;
     out.press_frame_group->add(crown);
 
     auto cyl = fs::make<fs::Mesh>(fs::cylinderGeometry(0.105, 0.105, 0.24, 24), red_mat);
-    cyl->position.set(0.0, 0.56, 0.0);
+    cyl->position.set(0.0, 0.64, 0.0);
     cyl->castShadow = true;
     out.press_frame_group->add(cyl);
 
@@ -9676,20 +9676,25 @@ HydraulicPressSota9PeScene buildHydraulicPressSota9PEScene(const HydraulicPressS
     out.gauge_fill_mesh->position.set(0.355, 0.09, 0.19);
     out.press_frame_group->add(out.gauge_fill_mesh);
 
-    // 3. Moving Hydraulic Ram Assembly (bottom face of upper compression platen strictly at local y = 0.0!)
+    // 3. Moving Open-Throat Hydraulic Ram Assembly (cylindrical tool-steel punch keeps crushed specimen 100% visible!)
     out.ram_group = fs::make<fs::Group>();
-    auto upper_platen = fs::make<fs::Mesh>(fs::cylinderGeometry(0.140, 0.140, 0.036, 32), platen_mat);
-    upper_platen->position.set(0.0, 0.018, 0.0);
+    auto upper_platen = fs::make<fs::Mesh>(fs::cylinderGeometry(0.132, 0.132, 0.032, 32), platen_mat);
+    upper_platen->position.set(0.0, 0.016, 0.0);
     upper_platen->castShadow = true;
     out.ram_group->add(upper_platen);
 
+    auto punch_neck = fs::make<fs::Mesh>(fs::cylinderGeometry(0.072, 0.082, 0.11, 24), platen_mat);
+    punch_neck->position.set(0.0, 0.085, 0.0);
+    punch_neck->castShadow = true;
+    out.ram_group->add(punch_neck);
+
     auto slide_plate = fs::make<fs::Mesh>(fs::boxGeometry(0.54, 0.044, 0.44), body_mat);
-    slide_plate->position.set(0.0, 0.058, 0.0);
+    slide_plate->position.set(0.0, 0.160, 0.0);
     slide_plate->castShadow = true;
     out.ram_group->add(slide_plate);
 
     auto piston = fs::make<fs::Mesh>(fs::cylinderGeometry(0.062, 0.062, 0.36, 22), chrome_mat);
-    piston->position.set(0.0, 0.25, 0.0);
+    piston->position.set(0.0, 0.355, 0.0);
     piston->castShadow = true;
     out.ram_group->add(piston);
     out.scene->add(out.ram_group);
