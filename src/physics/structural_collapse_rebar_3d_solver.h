@@ -67,6 +67,16 @@ struct CollapseDustParticle3D {
   bool active = false;
 };
 
+struct CollapseRubbleChunk3D {
+  double x = 0.0, y = 0.0, z = 0.0;
+  double vx = 0.0, vy = 0.0, vz = 0.0;
+  double rx = 0.0, ry = 0.0, rz = 0.0;
+  double wx = 0.0, wy = 0.0, wz = 0.0;
+  double sx = 0.14, sy = 0.11, sz = 0.13;
+  std::uint32_t color_hex = 0x8b929au;
+  bool active = false;
+};
+
 struct StructuralCollapseRebarSummary {
   double sim_time_s = 0.0;
   int total_blocks = 0;
@@ -116,17 +126,20 @@ class StructuralCollapseRebar3DSolver {
   [[nodiscard]] const std::vector<StructuralBlock3D>& blocks() const noexcept { return blocks_; }
   [[nodiscard]] const std::vector<RebarRod3D>& rebars() const noexcept { return rebars_; }
   [[nodiscard]] const std::vector<CollapseDustParticle3D>& dust() const noexcept { return dust_; }
+  [[nodiscard]] const std::vector<CollapseRubbleChunk3D>& rubble() const noexcept { return rubble_; }
 
  private:
   void buildStructure();
   void solveLoadPaths();
   void emitDustBurst(double x, double y, double z, int count);
+  void emitRubbleSpall(double x, double y, double z, std::uint32_t color_hex, int count);
 
   StructuralCollapseRebarConfig cfg_{};
   StructuralCollapseRebarSummary summary_{};
   std::vector<StructuralBlock3D> blocks_;
   std::vector<RebarRod3D> rebars_;
   std::vector<CollapseDustParticle3D> dust_;
+  std::vector<CollapseRubbleChunk3D> rubble_;
 
   double time_s_ = 0.0;
   bool auto_triggered_ = false;

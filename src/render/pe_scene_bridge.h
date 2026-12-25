@@ -1015,7 +1015,7 @@ struct HydraulicPressSota9PeScene {
 [[nodiscard]] HydraulicPressSota9PeScene buildHydraulicPressSota9PEScene(const HydraulicPressSota9Solver& sim);
 void syncHydraulicPressSota9PEScene(HydraulicPressSota9PeScene& pe_scene, const HydraulicPressSota9Solver& sim);
 
-// Scene 91: Museum-Scale Renault FT-17 (alexeyw/renault-ft-by-code No. 73523) 3D Armor & Ballistics 5.0
+// Scene 91: Museum-Scale Renault FT-17 (alexeyw/renault-ft-by-code No. 73523) 3D Armor & Ballistics 6.0
 struct RenaultFtBallistics5PeScene {
   std::shared_ptr<fs::Scene> scene;
   std::shared_ptr<fs::Group> hull_group;
@@ -1024,21 +1024,24 @@ struct RenaultFtBallistics5PeScene {
   std::shared_ptr<fs::Mesh> ammo_rack_mesh;
   std::shared_ptr<fs::Mesh> deformed_plate_mesh;
   std::shared_ptr<fs::Mesh> shell_mesh;
+  std::shared_ptr<fs::Mesh> spark_ribbons_mesh;
   std::vector<std::shared_ptr<fs::Mesh>> hull_shell_meshes;
   std::vector<std::shared_ptr<fs::Mesh>> fragment_meshes;
   std::shared_ptr<fs::Points> spark_cloud;
   std::shared_ptr<fs::Points> cookoff_plume;
+  std::shared_ptr<fs::Points> smoke_plume;
   std::shared_ptr<fs::Camera> camera;
 };
 
 [[nodiscard]] RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBallistics5Solver& sim);
 void syncRenaultFtBallistics5PEScene(RenaultFtBallistics5PeScene& pe_scene, const RenaultFtBallistics5Solver& sim);
 
-// Scene 92: Brick-by-Brick 3D Structural Collapse & Reinforced Concrete Exposed Rebar 2.0 (93 Total Live PE 3D Scenes!)
+// Scene 92: Brick-by-Brick 3D Structural Collapse & Reinforced Concrete Exposed Rebar 3.0 (93 Total Live PE 3D Scenes!)
 struct StructuralCollapseRebarPeScene {
   std::shared_ptr<fs::Scene> scene;
   std::shared_ptr<fs::Group> structure_group;
   std::vector<std::shared_ptr<fs::Mesh>> block_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> rubble_meshes;
   std::shared_ptr<fs::Mesh> rebar_mesh;
   std::shared_ptr<fs::Points> dust_cloud;
   std::shared_ptr<fs::Camera> camera;

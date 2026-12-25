@@ -2,7 +2,9 @@
 #include "render/pe_scene_bridge.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <initializer_list>
 #include <string>
 #include <vector>
 
@@ -9875,144 +9877,375 @@ void syncHydraulicPressSota9PEScene(HydraulicPressSota9PeScene& pe_scene, const 
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
-// Scene 91: Museum-Scale Renault FT-17 (alexeyw/renault-ft-by-code No. 73523) 3D Armor & Ballistics 5.0
+namespace {
+
+// Builds exact faceted museum-measured Renault FT-17 No. 73523 armored hull mesh
+// (coordinates directly from alexeyw/renault-ft-by-code/src/tank.py mapped Blender(-Y fwd,+Z up) -> PE(+Z fwd,+Y up))!
+fs::GeometryPtr buildRenaultFtMuseumHullGeometry() {
+  std::vector<float> pos, uv;
+  std::vector<std::uint32_t> idx;
+
+  // Map Blender (x_bl, y_bl, z_bl) -> PE (x_pe = x_bl, y_pe = z_bl, z_pe = -y_bl)
+  auto pushTri = [&](std::array<double, 3> a, std::array<double, 3> b, std::array<double, 3> c) {
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+    for (const auto& p : {a, b, c}) {
+      const double px = p[0], py = p[2], pz = -p[1];
+      pos.push_back(static_cast<float>(px));
+      pos.push_back(static_cast<float>(py));
+      pos.push_back(static_cast<float>(pz));
+      // Tri-planar box projection UV for crisp WWI 3-tone camouflage across sloped plates
+      uv.push_back(static_cast<float>((pz + px * 0.45) * 0.45 + 0.5));
+      uv.push_back(static_cast<float>(py * 0.62 + 0.1));
+    }
+    idx.push_back(base);
+    idx.push_back(base + 1);
+    idx.push_back(base + 2);
+  };
+  auto pushPoly = [&](const std::vector<std::array<double, 3>>& pts, bool flip) {
+    for (std::size_t i = 1; i + 1 < pts.size(); ++i) {
+      if (!flip) pushTri(pts[0], pts[i], pts[i + 1]);
+      else pushTri(pts[0], pts[i + 1], pts[i]);
+    }
+  };
+
+  constexpr double W = 0.461, ZT = 1.438, BOT = 0.45, Y2 = 0.242;
+  const std::array<double, 3> A{W, 1.134, ZT}, B{W, 1.423, 1.305};
+  const std::array<double, 3> CT{0.19, 1.935, 1.205}, CB{0.2456, 1.83, 0.465};
+  const std::array<double, 3> HT{0.244, -0.819, ZT}, HB{0.239, -0.912, 1.169};
+  const std::array<double, 3> BT{0.455, -0.553, ZT}, BB{0.455, -0.673, 1.178};
+  const std::array<double, 3> GL{0.286, -1.520, 0.940};
+  const std::array<double, 3> NT{0.281, -1.546, 0.932}, NB{0.177, -1.726, 0.589}, NL{0.24, -1.633, 0.43};
+
+  const std::array<double, 3> a15{W, Y2, ZT}, a0 = A, a1 = B;
+  const std::array<double, 3> a2{W, 1.423, BOT}, a7{W, BB[1], BOT}, fb{GL[0], GL[1], BOT};
+  const std::array<double, 3> a5{W, BT[1], ZT}, a6{W, BB[1], BB[2]};
+
+  struct RoofSec { double y, w, z, m, zm, zc; };
+  const RoofSec roof[4] = {
+      {Y2, W, ZT, 0.24, 1.545, 1.585},
+      {1.134, W, ZT, 0.24, 1.540, 1.572},
+      {1.423, W, 1.305, 0.23, 1.425, 1.440},
+      {CT[1], CT[0], CT[2], 0.11, 1.216, 1.222},
+  };
+
+  auto mir = [](std::array<double, 3> p, double s) -> std::array<double, 3> { return {p[0] * s, p[1], p[2]}; };
+
+  for (double s : {1.0, -1.0}) {
+    const bool fl = (s < 0.0);
+    auto M = [&](std::initializer_list<std::array<double, 3>> l) {
+      std::vector<std::array<double, 3>> v;
+      for (const auto& p : l) v.push_back(mir(p, s));
+      return v;
+    };
+    // Armored side flank, rear stern cheek, driver cheek, glacis side & nose side
+    pushPoly(M({a5, a15, a0, a1, a2, a7, a6}), fl);
+    pushPoly(M({a1, CT, CB, a2}), fl);
+    pushPoly(M({a5, a6, HB, HT}), fl);
+    pushPoly(M({a6, GL, HB}), fl);
+    pushPoly(M({a6, a7, fb, GL}), fl);
+    pushPoly(M({GL, fb, NL, NB, NT}), fl);
+
+    // Gabled sloping engine deck roof panels (ROOF[0..3])
+    for (int i = 0; i < 3; ++i) {
+      const auto& r0 = roof[i];
+      const auto& r1 = roof[i + 1];
+      pushPoly(M({{r0.w, r0.y, r0.z}, {r0.m, r0.y, r0.zm}, {r1.m, r1.y, r1.zm}, {r1.w, r1.y, r1.z}}), fl);
+      pushPoly(M({{r0.m, r0.y, r0.zm}, {0.0, r0.y, r0.zc}, {0.0, r1.y, r1.zc}, {r1.m, r1.y, r1.zm}}), fl);
+    }
+    // Engine deck front bulkhead & stern transom
+    pushPoly(M({{roof[0].w, roof[0].y, roof[0].z}, {roof[0].m, roof[0].y, roof[0].zm}, {0.0, roof[0].y, roof[0].zc}, {0.0, roof[0].y, roof[0].z}}), fl);
+    pushPoly(M({{roof[3].w, roof[3].y, roof[3].z}, {roof[3].m, roof[3].y, roof[3].zm}, {0.0, roof[3].y, roof[3].zc}, {0.0, CB[1], CB[2]}, CB}), fl);
+
+    // Belly floor plates & flat turret deck
+    pushPoly(M({a2, CB, {0.0, CB[1], CB[2]}, {0.0, 1.423, BOT}}), fl);
+    pushPoly(M({a7, a2, {0.0, 1.423, BOT}, {0.0, BB[1], BOT}}), fl);
+    pushPoly(M({fb, a7, {0.0, BB[1], BOT}, {0.0, GL[1], BOT}}), fl);
+    pushPoly(M({NL, fb, {0.0, GL[1], BOT}, {0.0, NL[1], NL[2]}}), fl);
+    pushPoly(M({HT, a5, a15, {0.0, Y2, ZT}, {0.0, HT[1], ZT}}), fl);
+  }
+  // Centerline front armored nose & visor glacis plates
+  pushPoly({HT, HB, mir(HB, -1.0), mir(HT, -1.0)}, false);
+  pushPoly({HB, GL, mir(GL, -1.0), mir(HB, -1.0)}, false);
+  pushPoly({GL, NT, mir(NT, -1.0), mir(GL, -1.0)}, false);
+  pushPoly({NT, NB, mir(NB, -1.0), mir(NT, -1.0)}, false);
+  pushPoly({NB, NL, mir(NL, -1.0), mir(NB, -1.0)}, false);
+
+  auto geo = fs::make<fs::BufferGeometry>();
+  geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  geo->setAttribute("uv", fs::attr(std::move(uv), 2));
+  geo->setIndex(idx);
+  geo->computeVertexNormals();
+  geo->computeBoundingSphere();
+  return geo;
+}
+
+// Builds ONE unified continuous closed-loop steel track belt mesh with 42 grouser cleats wrapping
+// cleanly around the front idler (z=+1.42,y=0.44,R=0.39), 9 road wheels (y=0.02), rear sprocket (z=-1.42,y=0.50,R=0.32),
+// and sloped upper return run! (1 draw call for all 42 track shoes per side!)
+fs::GeometryPtr buildRenaultFtClosedTrackGeometry() {
+  std::vector<std::array<double, 2>> loop;
+  // 1. Front idler wrap (bottom -> front -> top, z = +1.42, y = 0.44, R = 0.40)
+  for (int i = 0; i <= 9; ++i) {
+    const double ang = -1.52 + (3.08 * static_cast<double>(i) / 9.0);
+    loop.push_back({1.42 + 0.405 * std::cos(ang), 0.44 + 0.405 * std::sin(ang)});
+  }
+  // 2. Sloped upper return run from front idler top to rear sprocket top
+  for (int i = 1; i <= 10; ++i) {
+    const double t = static_cast<double>(i) / 11.0;
+    const double z = 1.38 + (-1.38 - 1.38) * t;
+    const double y = 0.855 + (0.83 - 0.855) * t + 0.022 * std::sin(t * 3.14159265);
+    loop.push_back({z, y});
+  }
+  // 3. Rear drive sprocket wrap (top -> rear -> bottom, z = -1.42, y = 0.50, R = 0.33)
+  for (int i = 0; i <= 8; ++i) {
+    const double ang = 1.54 + (3.12 * static_cast<double>(i) / 8.0);
+    loop.push_back({-1.42 + 0.335 * std::cos(ang), 0.50 + 0.335 * std::sin(ang)});
+  }
+  // 4. Flat ground-contact lower track run along y = 0.028
+  for (int i = 1; i <= 11; ++i) {
+    const double t = static_cast<double>(i) / 12.0;
+    const double z = -1.36 + (1.36 - (-1.36)) * t;
+    const double y = (t < 0.10 || t > 0.90) ? 0.055 : 0.026;
+    loop.push_back({z, y});
+  }
+
+  std::vector<float> pos, uv;
+  std::vector<std::uint32_t> idx;
+  auto addShoeBox = [&](double cy, double cz, double ny, double nz, double ty, double tz,
+                        double hw, double hl, double ht) {
+    // 8 corners of a track shoe pad oriented along tangent (tz, ty) and outward normal (nz, ny)
+    const std::uint32_t b = static_cast<std::uint32_t>(pos.size() / 3);
+    for (int sx : {-1, 1}) {
+      for (int sl : {-1, 1}) {
+        for (int st : {-1, 1}) {
+          const double px = sx * hw;
+          const double py = cy + sl * hl * ty + st * ht * ny;
+          const double pz = cz + sl * hl * tz + st * ht * nz;
+          pos.push_back(static_cast<float>(px));
+          pos.push_back(static_cast<float>(py));
+          pos.push_back(static_cast<float>(pz));
+          uv.push_back(static_cast<float>(sx > 0 ? 1.0 : 0.0));
+          uv.push_back(static_cast<float>(sl > 0 ? 1.0 : 0.0));
+        }
+      }
+    }
+    const std::uint32_t q[6][4] = {
+        {0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1}, {2, 3, 7, 6}, {1, 5, 7, 3}, {0, 2, 6, 4}};
+    for (const auto& f : q) {
+      idx.push_back(b + f[0]); idx.push_back(b + f[1]); idx.push_back(b + f[2]);
+      idx.push_back(b + f[0]); idx.push_back(b + f[2]); idx.push_back(b + f[3]);
+    }
+  };
+
+  const std::size_t n = loop.size();
+  for (std::size_t i = 0; i < n; ++i) {
+    const auto& p0 = loop[i];
+    const auto& p1 = loop[(i + 1) % n];
+    const double cz = 0.5 * (p0[0] + p1[0]);
+    const double cy = 0.5 * (p0[1] + p1[1]);
+    const double dz = p1[0] - p0[0];
+    const double dy = p1[1] - p0[1];
+    const double len = std::max(0.02, std::hypot(dz, dy));
+    const double tz = dz / len, ty = dy / len;
+    // Outward normal pointing away from track loop center (0, 0.45)
+    double nz = ty, ny = -tz;
+    if (nz * cz + ny * (cy - 0.45) < 0.0) { nz = -nz; ny = -ny; }
+    // Main flat cast-steel track shoe plate (34 cm wide) + raised grouser traction cleat!
+    addShoeBox(cy, cz, ny, nz, ty, tz, 0.172, len * 0.44, 0.018);
+    addShoeBox(cy + ny * 0.022, cz + nz * 0.022, ny, nz, ty, tz, 0.165, len * 0.14, 0.011);
+  }
+
+  auto geo = fs::make<fs::BufferGeometry>();
+  geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  geo->setAttribute("uv", fs::attr(std::move(uv), 2));
+  geo->setIndex(idx);
+  geo->computeVertexNormals();
+  geo->computeBoundingSphere();
+  return geo;
+}
+
+}  // namespace
+
+// Scene 91: Museum-Scale Renault FT-17 (alexeyw/renault-ft-by-code No. 73523) 3D Armor & Ballistics 6.0
 RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBallistics5Solver& sim) {
-  // Camera framed at front-right 3/4 view inspecting sloped glacis, riveted hull side, tracks & cast Berliet turret!
-  auto base = makeStudioBaseScene("ms_renault_ft_ballistics_91", 3.35, 1.95, 2.95, 0.0, 1.05, 0.0);
+  // Wider cinematic 3/4 proving-ground camera so full tank + trench tail + flying turret stay cleanly in frame!
+  auto base = makeStudioBaseScene("ms_renault_ft_ballistics_91", 4.15, 2.15, 3.65, 0.0, 1.20, 0.0);
   RenaultFtBallistics5PeScene out{};
   out.scene = base.scene;
   out.camera = base.camera;
-  out.scene->background = fs::Color(0xd9e4eeu);
+  out.scene->background = fs::Color(0xcbdbeeu);
 
   const auto& cfg = sim.config();
 
-  // 1. Proving-Ground Earth/Concrete Firing Range Pad + Distance Marker Backstop
+  // 1. Open Military Proving-Ground Earth Terrain + Earthen Berm Backstop + Ballistic Calibration Board
   {
     fs::MaterialParams gp{};
-    gp.color = fs::Color(0x9a9586u);
-    gp.map = proceduralConcreteMasonryTexture();
-    gp.shininess = 10.0;
-    auto ground = fs::make<fs::Mesh>(fs::boxGeometry(12.0, 0.06, 12.0), fs::phong(gp));
-    ground->position.set(0.0, -0.03, 0.0);
+    gp.color = fs::Color(0xc9c2b2u);
+    gp.map = proceduralProvingGroundEarthTexture();
+    gp.shininess = 8.0;
+    auto ground = fs::make<fs::Mesh>(fs::boxGeometry(22.0, 0.08, 22.0), fs::phong(gp));
+    ground->position.set(0.0, -0.04, 0.0);
     ground->receiveShadow = true;
     out.scene->add(ground);
 
+    // Sloped earthen artillery backstop berm behind tank (replaces floating lab wall!)
+    fs::MaterialParams berm_p{};
+    berm_p.color = fs::Color(0x9a8f7au);
+    berm_p.map = proceduralProvingGroundEarthTexture();
+    berm_p.shininess = 6.0;
+    auto berm = fs::make<fs::Mesh>(fs::boxGeometry(2.6, 2.2, 14.0), fs::phong(berm_p));
+    berm->position.set(-4.8, 0.72, 0.0);
+    berm->rotation.z = -0.38;
+    berm->receiveShadow = true;
+    out.scene->add(berm);
+
+    // Compact ballistic range calibration witness board set beside berm
     fs::MaterialParams wp{};
-    wp.color = fs::Color(0xcbd5e1u);
+    wp.color = fs::Color(0xdbe2eau);
     wp.map = proceduralCrashTestWallTexture();
     wp.shininess = 12.0;
-    auto back_wall = fs::make<fs::Mesh>(fs::planeGeometry(7.2, 3.2), fs::phong(wp));
-    back_wall->position.set(-2.8, 1.55, 0.0);
-    back_wall->rotation.y = 1.5707963267948966;
-    back_wall->receiveShadow = true;
-    out.scene->add(back_wall);
+    auto board = fs::make<fs::Mesh>(fs::boxGeometry(0.10, 2.1, 3.6), fs::phong(wp));
+    board->position.set(-3.1, 1.05, -0.2);
+    board->receiveShadow = true;
+    out.scene->add(board);
   }
 
-  // Authentic WWI French Paint Palette directly from alexeyw/renault-ft-by-code (MIT, No. 73523)
-  fs::MaterialParams olive_p{};
-  olive_p.color = fs::Color(0x4a4325u);  // PAL['olive']
-  olive_p.specular = fs::Color(0x9ca3afu);
-  olive_p.shininess = 52.0;
-  olive_p.map = proceduralBrushedMetalTexture();
+  // Authentic French WWI 3-Tone Camouflage & Weathered Steel Materials (alexeyw/renault-ft-by-code palette)
+  auto camo_tex = proceduralFrenchWwiCamoTexture();
+
+  fs::MaterialParams hull_p{};
+  hull_p.color = fs::Color(0xd8d5ccu);  // White-tinted so French WWI 3-tone camo texture shines authentically!
+  hull_p.map = camo_tex;
+  hull_p.specular = fs::Color(0x9ca3afu);
+  hull_p.shininess = 46.0;
+  hull_p.side = fs::Side::Double;
   if (cfg.xray_cutaway) {
-    olive_p.transparent = true;
-    olive_p.opacity = 0.48;
-    olive_p.depthWrite = false;
+    hull_p.transparent = true;
+    hull_p.opacity = 0.44;
+    hull_p.depthWrite = false;
   }
-  auto hull_mat = fs::phong(olive_p);
+  auto hull_mat = fs::phong(hull_p);
   if (!cfg.xray_cutaway) {
-    hull_mat->patch = createMetallicIblBumpPatch(0.55, 0.42, 0.25);
+    hull_mat->patch = createMetallicIblBumpPatch(0.45, 0.48, 0.22);
   }
 
   fs::MaterialParams tur_p{};
-  tur_p.color = fs::Color(0x434528u);  // PAL['green'] cast Berliet turret
-  tur_p.specular = fs::Color(0xb0b8c0u);
-  tur_p.shininess = 62.0;
-  tur_p.map = proceduralBrushedMetalTexture();
+  tur_p.color = fs::Color(0xd4d2c8u);
+  tur_p.map = camo_tex;
+  tur_p.specular = fs::Color(0xb8c0c8u);
+  tur_p.shininess = 58.0;
+  tur_p.side = fs::Side::Double;
   auto turret_mat = fs::phong(tur_p);
-  turret_mat->patch = createMetallicIblBumpPatch(0.60, 0.38, 0.22);
+  turret_mat->patch = createMetallicIblBumpPatch(0.55, 0.42, 0.24);
 
-  fs::MaterialParams brown_p{};
-  brown_p.color = fs::Color(0x4a3925u);  // PAL['brown']
-  brown_p.shininess = 42.0;
-  auto brown_mat = fs::phong(brown_p);
+  fs::MaterialParams frame_p{};
+  frame_p.color = fs::Color(0x524937u);  // Mud-dusted olive/brown track frames
+  frame_p.map = proceduralBrushedMetalTexture();
+  frame_p.shininess = 34.0;
+  auto frame_mat = fs::phong(frame_p);
 
   fs::MaterialParams dark_steel_p{};
   dark_steel_p.color = fs::Color(0x2f2b26u);  // PAL['steel_dark']
   dark_steel_p.specular = fs::Color(0x94a3b8u);
-  dark_steel_p.shininess = 90.0;
+  dark_steel_p.shininess = 88.0;
   auto dark_steel_mat = fs::phong(dark_steel_p);
+
+  fs::MaterialParams track_steel_p{};
+  track_steel_p.color = fs::Color(0x463f35u);  // PAL['steel_brown'] muddy cast-manganese track shoes
+  track_steel_p.specular = fs::Color(0xa8a29eu);
+  track_steel_p.shininess = 72.0;
+  track_steel_p.flatShading = true;
+  auto track_steel_mat = fs::phong(track_steel_p);
 
   fs::MaterialParams worn_steel_p{};
   worn_steel_p.color = fs::Color(0x8a8680u);  // PAL['steel_worn']
   worn_steel_p.specular = fs::Color(0xe2e8f0u);
-  worn_steel_p.shininess = 120.0;
+  worn_steel_p.shininess = 125.0;
   auto worn_steel_mat = fs::phong(worn_steel_p);
+
+  fs::MaterialParams wood_hub_p{};
+  wood_hub_p.color = fs::Color(0x6d5033u);  // Historic wooden-core steel-rimmed FT-17 front idler!
+  wood_hub_p.map = proceduralTimberGrainTexture();
+  wood_hub_p.shininess = 22.0;
+  auto wood_hub_mat = fs::phong(wood_hub_p);
 
   fs::MaterialParams gun_p{};
   gun_p.color = fs::Color(0x45402fu);  // PAL['gun']
-  gun_p.specular = fs::Color(0xcbd5e1u);
-  gun_p.shininess = 110.0;
+  gun_p.specular = fs::Color(0xdbe2e9u);
+  gun_p.shininess = 115.0;
   auto gun_mat = fs::phong(gun_p);
 
-  // 2. Museum-Scale Renault FT-17 Armored Hull (W = 0.461 m half-width, ZT = 1.438 m, BOT = 0.45 m)
+  fs::MaterialParams rust_muff_p{};
+  rust_muff_p.color = fs::Color(0x5e3620u);  // PAL['rust'] heat-oxidized exhaust muffler
+  rust_muff_p.shininess = 32.0;
+  auto rust_muff_mat = fs::phong(rust_muff_p);
+
+  // 2. Exact Museum-Measured Faceted Renault FT-17 Armored Hull + Muffler + Curved Trench Tail + Closed Tracks!
   out.hull_group = fs::make<fs::Group>();
   {
-    auto addHullPart = [&](std::shared_ptr<fs::Mesh> m, bool track_shell = true) {
-      m->castShadow = !(track_shell && cfg.xray_cutaway);
-      m->receiveShadow = true;
-      out.hull_group->add(m);
-      if (track_shell) out.hull_shell_meshes.push_back(m);
-    };
+    // Single exact museum-measured faceted hull shell (all sloped glacis, driver hood & gabled engine deck!)
+    auto hull_mesh = fs::make<fs::Mesh>(buildRenaultFtMuseumHullGeometry(), hull_mat);
+    hull_mesh->castShadow = !cfg.xray_cutaway;
+    hull_mesh->receiveShadow = true;
+    out.hull_group->add(hull_mesh);
+    out.hull_shell_meshes.push_back(hull_mesh);
 
-    // Main central fighting compartment (x = [-0.461, +0.461], y = [0.45, 1.438], z = [-1.15, +0.62])
-    auto main_hull = fs::make<fs::Mesh>(fs::boxGeometry(0.922, 0.988, 1.77), hull_mat);
-    main_hull->position.set(0.0, 0.944, -0.265);
-    addHullPart(main_hull);
+    // Driver's armored visor doors + dark viewing slit on upper front hood
+    auto visor_frame = fs::make<fs::Mesh>(fs::boxGeometry(0.46, 0.24, 0.04), frame_mat);
+    visor_frame->position.set(0.0, 1.30, 0.87);
+    visor_frame->rotation.x = 0.34;
+    out.hull_group->add(visor_frame);
+    auto visor_slit = fs::make<fs::Mesh>(fs::boxGeometry(0.32, 0.026, 0.05), dark_steel_mat);
+    visor_slit->position.set(0.0, 1.32, 0.88);
+    visor_slit->rotation.x = 0.34;
+    out.hull_group->add(visor_slit);
 
-    // Front driver nose cheek taper & 42-deg sloped glacis (z = +0.62 .. +1.70 m)
-    auto driver_hood = fs::make<fs::Mesh>(fs::boxGeometry(0.68, 0.48, 0.56), hull_mat);
-    driver_hood->position.set(0.0, 1.18, 0.72);
-    driver_hood->rotation.x = 0.16;
-    addHullPart(driver_hood);
+    // Turret Ring Bearing Race (visible open ring when Berliet turret pops off!)
+    auto race = fs::make<fs::Mesh>(fs::cylinderGeometry(0.505, 0.515, 0.032, 24), dark_steel_mat);
+    race->position.set(0.0, 1.448, 0.254);
+    out.hull_group->add(race);
 
-    auto front_glacis = fs::make<fs::Mesh>(fs::boxGeometry(0.62, 0.12, 0.96), hull_mat);
-    front_glacis->position.set(0.0, 0.80, 1.24);
-    front_glacis->rotation.x = 0.73;  // ~42 deg museum-measured nose glacis slope!
-    addHullPart(front_glacis);
+    // Authentic Heat-Rusted Left-Flank Exhaust Muffler (x = -0.568, y = 1.222, z = -0.789..-1.472, r = 0.073)
+    auto muff = fs::make<fs::Mesh>(fs::cylinderGeometry(0.073, 0.073, 0.68, 16), rust_muff_mat);
+    muff->rotation.x = 1.5707963267948966;
+    muff->position.set(-0.568, 1.222, -1.13);
+    muff->castShadow = true;
+    out.hull_group->add(muff);
+    auto tailpipe = fs::make<fs::Mesh>(fs::cylinderGeometry(0.020, 0.020, 0.24, 10), dark_steel_mat);
+    tailpipe->rotation.x = 1.32;
+    tailpipe->position.set(-0.568, 1.20, -1.56);
+    out.hull_group->add(tailpipe);
 
-    auto lower_nose = fs::make<fs::Mesh>(fs::boxGeometry(0.54, 0.34, 0.78), hull_mat);
-    lower_nose->position.set(0.0, 0.58, 1.16);
-    addHullPart(lower_nose);
-
-    // Tapered rear engine deck & stern (z = -1.15 .. -1.935 m)
-    auto rear_deck = fs::make<fs::Mesh>(fs::boxGeometry(0.68, 0.78, 0.82), hull_mat);
-    rear_deck->position.set(0.0, 0.86, -1.52);
-    rear_deck->rotation.x = -0.18;
-    addHullPart(rear_deck);
-
-    // Iconic Renault FT-17 Trench-Crossing Tail Skid (z = -1.93 .. -2.86 m)
+    // Iconic Curved Renault FT-17 Trench-Crossing Tail Skid (SKID profile z = -1.925..-2.76, y = 0.432..1.108)
     for (double sx : {-0.20, 0.20}) {
-      auto upper_strut = fs::make<fs::Mesh>(fs::boxGeometry(0.045, 0.06, 0.96), brown_mat);
-      upper_strut->position.set(sx, 0.88, -2.35);
-      upper_strut->rotation.x = 0.46;
-      addHullPart(upper_strut, false);
-      auto lower_strut = fs::make<fs::Mesh>(fs::boxGeometry(0.045, 0.055, 0.90), brown_mat);
-      lower_strut->position.set(sx, 0.58, -2.32);
-      lower_strut->rotation.x = -0.05;
-      addHullPart(lower_strut, false);
-    }
-    auto tail_blade = fs::make<fs::Mesh>(fs::boxGeometry(0.46, 0.36, 0.045), dark_steel_mat);
-    tail_blade->position.set(0.0, 0.56, -2.76);
-    tail_blade->rotation.x = -0.45;
-    addHullPart(tail_blade, false);
+      auto upper_strut = fs::make<fs::Mesh>(fs::boxGeometry(0.042, 0.055, 0.94), frame_mat);
+      upper_strut->position.set(sx, 1.06, -2.34);
+      upper_strut->rotation.x = 0.16;
+      upper_strut->castShadow = true;
+      out.hull_group->add(upper_strut);
 
-    // Authentic 1918 Rivet Rows along both vertical hull flanks (shared lightweight BufferGeometry!)
-    auto shared_rivet_geo = fs::boxGeometry(0.022, 0.022, 0.022);
-    for (double side : {-0.468, 0.468}) {
-      for (int iz = 0; iz < 6; ++iz) {
-        const double rz = -0.88 + static_cast<double>(iz) * 0.28;
-        for (double ry : {0.58, 1.35}) {
+      auto lower_skid = fs::make<fs::Mesh>(fs::boxGeometry(0.046, 0.055, 1.05), dark_steel_mat);
+      lower_skid->position.set(sx, 0.72, -2.35);
+      lower_skid->rotation.x = -0.66;
+      lower_skid->castShadow = true;
+      out.hull_group->add(lower_skid);
+
+      auto mid_brace = fs::make<fs::Mesh>(fs::boxGeometry(0.032, 0.34, 0.036), frame_mat);
+      mid_brace->position.set(sx, 0.88, -2.34);
+      out.hull_group->add(mid_brace);
+    }
+    auto skid_plate = fs::make<fs::Mesh>(fs::boxGeometry(0.45, 0.032, 0.96), worn_steel_mat);
+    skid_plate->position.set(0.0, 0.71, -2.36);
+    skid_plate->rotation.x = -0.66;
+    skid_plate->castShadow = true;
+    out.hull_group->add(skid_plate);
+
+    // Authentic 1918 Rivet Rows along both vertical hull flanks (shared BufferGeometry)
+    auto shared_rivet_geo = fs::boxGeometry(0.018, 0.018, 0.018);
+    for (double side : {-0.466, 0.466}) {
+      for (int iz = 0; iz < 8; ++iz) {
+        const double rz = -1.10 + static_cast<double>(iz) * 0.24;
+        for (double ry : {0.52, 1.38}) {
           auto riv = fs::make<fs::Mesh>(shared_rivet_geo, worn_steel_mat);
           riv->position.set(side, ry, rz);
           out.hull_group->add(riv);
@@ -10020,18 +10253,18 @@ RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBall
       }
     }
 
-    // Add-on Composite SiC Ceramic Tile Array or Kontakt-5 ERA Bricks on right hull flank!
+    // Optional Add-On Armor Packages (Composite SiC Voronoi Tiles OR Angled Kontakt-5 ERA Bricks!)
     if (cfg.armor == FtArmorPackage::CompositeSicCeramicRha) {
       fs::MaterialParams sic_p{};
       sic_p.color = fs::Color(0x1e293bu);
       sic_p.specular = fs::Color(0x94a3b8u);
       sic_p.shininess = 130.0;
       auto sic_mat = fs::phong(sic_p);
+      auto tile_geo = fs::boxGeometry(0.034, 0.145, 0.145);
       for (int r = 0; r < 3; ++r) {
         for (int c = 0; c < 6; ++c) {
-          auto tile = fs::make<fs::Mesh>(fs::boxGeometry(0.032, 0.145, 0.145), sic_mat);
-          tile->position.set(0.482, 0.76 + r * 0.16, -0.35 + c * 0.16);
-          tile->castShadow = true;
+          auto tile = fs::make<fs::Mesh>(tile_geo, sic_mat);
+          tile->position.set(0.484, 0.76 + r * 0.16, -0.35 + c * 0.16);
           out.hull_group->add(tile);
         }
       }
@@ -10041,119 +10274,210 @@ RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBall
       era_p.specular = fs::Color(0xa3e635u);
       era_p.shininess = 68.0;
       auto era_mat = fs::phong(era_p);
+      auto era_geo = fs::boxGeometry(0.068, 0.24, 0.20);
       for (int c = 0; c < 5; ++c) {
-        auto brick = fs::make<fs::Mesh>(fs::boxGeometry(0.068, 0.24, 0.20), era_mat);
-        brick->position.set(0.502, 0.98, -0.32 + c * 0.22);
+        auto brick = fs::make<fs::Mesh>(era_geo, era_mat);
+        brick->position.set(0.504, 0.98, -0.32 + c * 0.22);
         brick->rotation.z = -0.18;
-        brick->castShadow = true;
         out.hull_group->add(brick);
       }
     }
 
-    // Twin Track Suspension Bogies (shared geometries for fast single-frame WebGL2 upload!)
-    auto shared_idler_geo = fs::cylinderGeometry(0.383, 0.383, 0.24, 18);
-    auto shared_sprocket_geo = fs::cylinderGeometry(0.31, 0.31, 0.26, 14);
-    auto shared_roadwheel_geo = fs::cylinderGeometry(0.115, 0.115, 0.26, 10);
+    // Twin Museum-Grade Track Suspension Bogies with Spoked Front Idlers, Closed 42-Shoe Tracks & Return Rollers!
+    auto shared_track_loop_geo = buildRenaultFtClosedTrackGeometry();
+    auto shared_idler_rim_geo = fs::cylinderGeometry(0.382, 0.382, 0.22, 22);
+    auto shared_idler_hub_geo = fs::cylinderGeometry(0.11, 0.11, 0.27, 14);
+    auto shared_spoke_geo = fs::boxGeometry(0.045, 0.70, 0.24);
+    auto shared_sprocket_geo = fs::cylinderGeometry(0.305, 0.305, 0.24, 16);
+    auto shared_roadwheel_geo = fs::cylinderGeometry(0.105, 0.105, 0.24, 10);
+    auto shared_roller_geo = fs::cylinderGeometry(0.065, 0.065, 0.22, 10);
+
     for (double tx : {-0.72, 0.72}) {
-      // Upper armored track frame girder & side mudguard
-      auto frame = fs::make<fs::Mesh>(fs::boxGeometry(0.28, 0.34, 2.75), brown_mat);
-      frame->position.set(tx, 0.62, 0.0);
-      addHullPart(frame, false);
+      // Unified closed-loop 42-shoe grouser steel track wrapping both wheels & upper/lower runs!
+      auto track_loop = fs::make<fs::Mesh>(shared_track_loop_geo, track_steel_mat);
+      track_loop->position.set(tx, 0.0, 0.0);
+      track_loop->castShadow = true;
+      track_loop->receiveShadow = true;
+      out.hull_group->add(track_loop);
 
-      // Front large spoked idler wheel (R = 0.383 m, z = +1.42, y = 0.44)
-      auto idler = fs::make<fs::Mesh>(shared_idler_geo, worn_steel_mat);
-      idler->rotation.z = 1.5707963267948966;
-      idler->position.set(tx, 0.44, 1.42);
-      addHullPart(idler, false);
+      // Sloped upper armored track girder beam + suspension spring housing
+      auto girder = fs::make<fs::Mesh>(fs::boxGeometry(0.24, 0.22, 2.52), frame_mat);
+      girder->position.set(tx, 0.62, -0.02);
+      girder->castShadow = true;
+      out.hull_group->add(girder);
 
-      // Rear drive sprocket (R = 0.31 m, z = -1.42, y = 0.50)
+      auto lower_beam = fs::make<fs::Mesh>(fs::boxGeometry(0.26, 0.14, 2.15), frame_mat);
+      lower_beam->position.set(tx, 0.28, -0.04);
+      out.hull_group->add(lower_beam);
+
+      // Heavy helical coil-spring tensioner cylinder on upper track frame
+      auto spring_cyl = fs::make<fs::Mesh>(fs::cylinderGeometry(0.068, 0.068, 0.42, 12), dark_steel_mat);
+      spring_cyl->rotation.x = 1.5707963267948966;
+      spring_cyl->position.set(tx, 0.66, 0.65);
+      out.hull_group->add(spring_cyl);
+
+      // Authentic Wooden-Core + Steel-Rimmed Spoked Front Idler Wheel (z = +1.42, y = 0.44, R = 0.383)
+      auto idler_core = fs::make<fs::Mesh>(shared_idler_rim_geo, wood_hub_mat);
+      idler_core->rotation.z = 1.5707963267948966;
+      idler_core->position.set(tx, 0.44, 1.42);
+      idler_core->castShadow = true;
+      out.hull_group->add(idler_core);
+
+      auto idler_hub = fs::make<fs::Mesh>(shared_idler_hub_geo, dark_steel_mat);
+      idler_hub->rotation.z = 1.5707963267948966;
+      idler_hub->position.set(tx, 0.44, 1.42);
+      out.hull_group->add(idler_hub);
+
+      // 4 Diametral Steel Spokes (= 8 radial spokes visible on outer face of front idler!)
+      for (int sp = 0; sp < 4; ++sp) {
+        auto spoke = fs::make<fs::Mesh>(shared_spoke_geo, worn_steel_mat);
+        spoke->position.set(tx, 0.44, 1.42);
+        spoke->rotation.x = static_cast<double>(sp) * 0.78539816;
+        out.hull_group->add(spoke);
+      }
+
+      // Rear Toothed Drive Sprocket (z = -1.42, y = 0.50, R = 0.305)
       auto sprocket = fs::make<fs::Mesh>(shared_sprocket_geo, dark_steel_mat);
       sprocket->rotation.z = 1.5707963267948966;
       sprocket->position.set(tx, 0.50, -1.42);
-      addHullPart(sprocket, false);
+      sprocket->castShadow = true;
+      out.hull_group->add(sprocket);
 
-      // 9 Lower Road Wheels along ground contact patch (shared geometry, no redundant shadow cast!)
+      // 9 Lower Road Wheels + 6 Upper Return Rollers
       for (int w = 0; w < 9; ++w) {
-        const double wz = -1.02 + static_cast<double>(w) * 0.26;
         auto rw = fs::make<fs::Mesh>(shared_roadwheel_geo, dark_steel_mat);
         rw->rotation.z = 1.5707963267948966;
-        rw->position.set(tx, 0.16, wz);
-        rw->receiveShadow = true;
+        rw->position.set(tx, 0.155, -1.04 + static_cast<double>(w) * 0.255);
         out.hull_group->add(rw);
       }
-
-      // Lower & Upper Steel Track Belt Runs
-      auto bot_belt = fs::make<fs::Mesh>(fs::boxGeometry(0.34, 0.06, 2.78), dark_steel_mat);
-      bot_belt->position.set(tx, 0.03, 0.0);
-      addHullPart(bot_belt, false);
-      auto top_belt = fs::make<fs::Mesh>(fs::boxGeometry(0.34, 0.06, 2.95), dark_steel_mat);
-      top_belt->position.set(tx, 0.86, 0.02);
-      addHullPart(top_belt, false);
+      for (int r = 0; r < 6; ++r) {
+        auto rr = fs::make<fs::Mesh>(shared_roller_geo, worn_steel_mat);
+        rr->rotation.z = 1.5707963267948966;
+        rr->position.set(tx, 0.795, -0.95 + static_cast<double>(r) * 0.38);
+        out.hull_group->add(rr);
+      }
     }
   }
   out.scene->add(out.hull_group);
 
-  // 3. Internal X-Ray Cutaway Components (Engine, Fuel Tank, 37mm Brass Ammo Rack, Driver Seat)
+  // 3. Detailed Internal X-Ray Cutaway Layout (4-Cyl Engine, Copper Radiator/Fuel Tank, 12x 37mm Brass Shells, Driver Controls!)
   out.interior_group = fs::make<fs::Group>();
   {
-    // 4-Cylinder Renault 18CV Inline Engine Block (rear compartment)
-    fs::MaterialParams eng_p{}; eng_p.color = fs::Color(0x64748bu); eng_p.shininess = 95.0;
-    auto eng = fs::make<fs::Mesh>(fs::boxGeometry(0.42, 0.48, 0.72), fs::phong(eng_p));
-    eng->position.set(0.0, 0.78, -0.82);
-    out.interior_group->add(eng);
+    // 4-Cylinder Renault 18CV Inline Engine Block + 4 Individual Cylinder Heads + Flywheel + Radiator
+    fs::MaterialParams eng_p{}; eng_p.color = fs::Color(0x526071u); eng_p.shininess = 95.0;
+    auto eng_mat = fs::phong(eng_p);
+    auto crankcase = fs::make<fs::Mesh>(fs::boxGeometry(0.36, 0.30, 0.68), eng_mat);
+    crankcase->position.set(0.0, 0.66, -0.84);
+    out.interior_group->add(crankcase);
+    auto cyl_geo = fs::cylinderGeometry(0.062, 0.062, 0.22, 10);
+    for (int c = 0; c < 4; ++c) {
+      auto cyl = fs::make<fs::Mesh>(cyl_geo, worn_steel_mat);
+      cyl->position.set(0.0, 0.90, -0.60 - static_cast<double>(c) * 0.155);
+      out.interior_group->add(cyl);
+    }
+    fs::MaterialParams rad_p{}; rad_p.color = fs::Color(0x9a3412u); rad_p.shininess = 78.0;
+    auto rad = fs::make<fs::Mesh>(fs::boxGeometry(0.42, 0.44, 0.10), fs::phong(rad_p));
+    rad->position.set(0.0, 0.84, -1.32);
+    out.interior_group->add(rad);
 
-    // Copper Fuel Tank
-    fs::MaterialParams fuel_p{}; fuel_p.color = fs::Color(0xb45309u); fuel_p.shininess = 80.0;
-    auto fuel = fs::make<fs::Mesh>(fs::boxGeometry(0.46, 0.36, 0.30), fs::phong(fuel_p));
+    // Cylindrical Copper Fuel Tank
+    fs::MaterialParams fuel_p{}; fuel_p.color = fs::Color(0xb45309u); fuel_p.shininess = 88.0;
+    auto fuel = fs::make<fs::Mesh>(fs::cylinderGeometry(0.18, 0.18, 0.44, 14), fs::phong(fuel_p));
+    fuel->rotation.z = 1.5707963267948966;
     fuel->position.set(0.0, 0.72, -0.32);
     out.interior_group->add(fuel);
 
-    // 37 mm Brass Ammunition Rack directly beneath turret basket (glows orange-red on cook-off!)
+    // 37 mm Brass Ammunition Rack + 12 Individual Visible Brass Cartridges beneath Turret Ring!
     fs::MaterialParams ammo_p{};
     ammo_p.color = fs::Color(0xeab308u);
     ammo_p.emissive = fs::Color(0x713f12u);
     ammo_p.emissiveIntensity = 0.25;
-    ammo_p.shininess = 135.0;
-    out.ammo_rack_mesh = fs::make<fs::Mesh>(fs::boxGeometry(0.36, 0.32, 0.34), fs::phong(ammo_p));
-    out.ammo_rack_mesh->position.set(0.0, 0.74, 0.16);
+    ammo_p.shininess = 145.0;
+    auto ammo_mat = fs::phong(ammo_p);
+    out.ammo_rack_mesh = fs::make<fs::Mesh>(fs::boxGeometry(0.38, 0.26, 0.30), ammo_mat);
+    out.ammo_rack_mesh->position.set(0.0, 0.68, 0.16);
     out.interior_group->add(out.ammo_rack_mesh);
+    auto shell_geo = fs::cylinderGeometry(0.018, 0.020, 0.19, 8);
+    for (int r = 0; r < 2; ++r) {
+      for (int c = 0; c < 6; ++c) {
+        auto cart = fs::make<fs::Mesh>(shell_geo, ammo_mat);
+        cart->position.set(-0.14 + c * 0.056, 0.88, 0.08 + r * 0.14);
+        out.interior_group->add(cart);
+      }
+    }
 
-    // Driver Seat & Steering Levers
-    fs::MaterialParams seat_p{}; seat_p.color = fs::Color(0x78350fu); seat_p.shininess = 28.0;
-    auto seat = fs::make<fs::Mesh>(fs::boxGeometry(0.38, 0.36, 0.34), fs::phong(seat_p));
-    seat->position.set(0.0, 0.74, 0.74);
+    // Driver Leather Seat + Twin Clutch Steering Levers
+    fs::MaterialParams seat_p{}; seat_p.color = fs::Color(0x78350fu); seat_p.shininess = 26.0;
+    auto seat = fs::make<fs::Mesh>(fs::boxGeometry(0.38, 0.14, 0.34), fs::phong(seat_p));
+    seat->position.set(0.0, 0.62, 0.72);
     out.interior_group->add(seat);
+    for (double lx : {-0.14, 0.14}) {
+      auto lev = fs::make<fs::Mesh>(fs::cylinderGeometry(0.012, 0.012, 0.44, 6), dark_steel_mat);
+      lev->position.set(lx, 0.84, 1.04);
+      lev->rotation.x = 0.22;
+      out.interior_group->add(lev);
+    }
   }
   out.scene->add(out.interior_group);
 
-  // 4. Cast Conical Berliet/Girod Turret + Cupola + Puteaux SA 18 37 mm Cannon (Pivot TUR = (0, 1.452, +0.254))
+  // 4. Museum Cast Berliet/Girod Conical Turret + Mushroom Cupola w/ 4 Sight Slits + Puteaux SA 18 37 mm Cannon!
   out.turret_group = fs::make<fs::Group>();
   out.turret_group->position.set(0.0, 1.452, 0.254);
   {
-    auto t_base = fs::make<fs::Mesh>(fs::cylinderGeometry(0.462, 0.519, 0.48, 22), turret_mat);
-    t_base->position.set(0.0, 0.24, 0.0);
+    auto t_ring = fs::make<fs::Mesh>(fs::cylinderGeometry(0.495, 0.510, 0.045, 24), dark_steel_mat);
+    t_ring->position.set(0.0, 0.02, 0.0);
+    out.turret_group->add(t_ring);
+
+    auto t_base = fs::make<fs::Mesh>(fs::cylinderGeometry(0.460, 0.518, 0.46, 26), turret_mat);
+    t_base->position.set(0.0, 0.25, 0.0);
     t_base->castShadow = true;
     out.turret_group->add(t_base);
 
-    auto t_dome = fs::make<fs::Mesh>(fs::cylinderGeometry(0.36, 0.462, 0.12, 22), turret_mat);
-    t_dome->position.set(0.0, 0.54, 0.0);
+    auto t_dome = fs::make<fs::Mesh>(fs::cylinderGeometry(0.355, 0.460, 0.13, 26), turret_mat);
+    t_dome->position.set(0.0, 0.545, 0.0);
     t_dome->castShadow = true;
     out.turret_group->add(t_dome);
 
-    // Commander's Mushroom Cupola (offset (+0.10, +0.62, -0.132))
-    auto cupola = fs::make<fs::Mesh>(fs::cylinderGeometry(0.17, 0.21, 0.16, 16), turret_mat);
-    cupola->position.set(0.10, 0.64, -0.132);
-    cupola->castShadow = true;
-    out.turret_group->add(cupola);
+    // Commander's Mushroom Cupola (neck + wide overhanging dome cap + 4 dark viewing slits!)
+    auto cup_neck = fs::make<fs::Mesh>(fs::cylinderGeometry(0.194, 0.215, 0.12, 20), turret_mat);
+    cup_neck->position.set(0.10, 0.65, -0.132);
+    cup_neck->castShadow = true;
+    out.turret_group->add(cup_neck);
 
-    // Gun Mantlet & Puteaux SA 18 37 mm Cannon Barrel (trunnion at (-0.13, +0.265, +0.366), muzzle out to +0.80)
-    auto mantlet = fs::make<fs::Mesh>(fs::boxGeometry(0.24, 0.26, 0.18), dark_steel_mat);
-    mantlet->position.set(-0.08, 0.265, 0.44);
+    auto cup_cap = fs::make<fs::Mesh>(fs::cylinderGeometry(0.15, 0.240, 0.095, 20), turret_mat);
+    cup_cap->position.set(0.10, 0.745, -0.132);
+    cup_cap->castShadow = true;
+    out.turret_group->add(cup_cap);
+
+    auto slit_geo = fs::boxGeometry(0.068, 0.018, 0.018);
+    for (int k = 0; k < 4; ++k) {
+      const double ang = static_cast<double>(k) * 1.5707963268;
+      auto slit = fs::make<fs::Mesh>(slit_geo, dark_steel_mat);
+      slit->position.set(0.10 + 0.198 * std::sin(ang), 0.66, -0.132 + 0.198 * std::cos(ang));
+      slit->rotation.y = ang;
+      out.turret_group->add(slit);
+    }
+
+    // Rear Curved Turret Access Hatch with Twin Hinges
+    auto rear_door = fs::make<fs::Mesh>(fs::boxGeometry(0.36, 0.38, 0.045), turret_mat);
+    rear_door->position.set(0.04, 0.26, -0.49);
+    rear_door->rotation.x = 0.11;
+    out.turret_group->add(rear_door);
+
+    // Semi-Cylindrical Armored Gun Mantlet + Puteaux SA 18 37 mm Barrel + Recoil Recuperator!
+    auto mantlet = fs::make<fs::Mesh>(fs::cylinderGeometry(0.125, 0.125, 0.24, 14), dark_steel_mat);
+    mantlet->rotation.z = 1.5707963267948966;
+    mantlet->position.set(-0.08, 0.265, 0.45);
     out.turret_group->add(mantlet);
 
-    auto barrel = fs::make<fs::Mesh>(fs::cylinderGeometry(0.028, 0.044, 0.68, 16), gun_mat);
+    auto recoil_cyl = fs::make<fs::Mesh>(fs::cylinderGeometry(0.048, 0.052, 0.26, 12), gun_mat);
+    recoil_cyl->rotation.x = 1.5707963267948966;
+    recoil_cyl->position.set(-0.08, 0.225, 0.56);
+    out.turret_group->add(recoil_cyl);
+
+    auto barrel = fs::make<fs::Mesh>(fs::cylinderGeometry(0.025, 0.042, 0.72, 16), gun_mat);
     barrel->rotation.x = 1.5707963267948966;
-    barrel->position.set(-0.08, 0.265, 0.72);
+    barrel->position.set(-0.08, 0.265, 0.78);
     barrel->castShadow = true;
     out.turret_group->add(barrel);
   }
@@ -10172,22 +10496,22 @@ RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBall
     out.scene->add(out.deformed_plate_mesh);
   }
 
-  // 6. Incoming / Perforating / Ricocheting Anti-Armor Projectile Mesh
+  // 6. Incoming / Perforating / Ricocheting Anti-Armor Projectile with Glowing Tracer Base
   {
     fs::MaterialParams sp{};
     sp.color = fs::Color(0xfacc15u);
     sp.emissive = fs::Color(0xf97316u);
-    sp.emissiveIntensity = 0.85;
+    sp.emissiveIntensity = 1.15;
     sp.shininess = 160.0;
     const double pr = (cfg.projectile == FtProjectileKind::Apfsds120mmDm53) ? 0.022 : 0.036;
-    const double pl = (cfg.projectile == FtProjectileKind::Apfsds120mmDm53) ? 0.42 : 0.24;
-    out.shell_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(pr * 0.45, pr, pl, 12), fs::phong(sp));
+    const double pl = (cfg.projectile == FtProjectileKind::Apfsds120mmDm53) ? 0.44 : 0.26;
+    out.shell_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(pr * 0.42, pr, pl, 12), fs::phong(sp));
     out.shell_mesh->rotation.z = 1.5707963267948966;
     out.shell_mesh->castShadow = true;
     out.scene->add(out.shell_mesh);
   }
 
-  // 7. Pool of 48 Flying Rivets, SiC Voronoi Ceramic Shards, ERA Flyer Plates & Armor Fragments (shared BufferGeometry!)
+  // 7. Pool of 48 Flying Rivets, SiC Voronoi Ceramic Shards, ERA Flyer Plates & Armor Fragments (shared geometry!)
   auto shared_frag_geo = fs::boxGeometry(1.0, 1.0, 1.0);
   for (int i = 0; i < 48; ++i) {
     fs::MaterialParams fm{};
@@ -10200,17 +10524,26 @@ RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBall
     out.fragment_meshes.push_back(std::move(m));
   }
 
-  // 8. Incandescent Impact Sparks, Internal Spall Cone & Ammo Cook-Off Fire Plume!
+  // 8. Velocity-Stretched 3D HDR Spark Ribbons + Point Sparks + Dual-Layer Fire & Dark Oil Smoke Plume!
   {
+    out.spark_ribbons_mesh = fs::make<fs::Mesh>(fs::make<fs::BufferGeometry>(), createSparkRibbonMaterial("ft10_spall_ribbons"));
+    out.spark_ribbons_mesh->visible = false;
+    out.scene->add(out.spark_ribbons_mesh);
+
     auto spk_geo = fs::make<fs::BufferGeometry>();
-    out.spark_cloud = fs::make<fs::Points>(spk_geo, createLitSphereParticlesMaterial(6.2, 2.5, "ft10_spall_sparks"));
+    out.spark_cloud = fs::make<fs::Points>(spk_geo, createLitSphereParticlesMaterial(6.5, 2.8, "ft10_spall_sparks"));
     out.spark_cloud->visible = false;
     out.scene->add(out.spark_cloud);
 
     auto pl_geo = fs::make<fs::BufferGeometry>();
-    out.cookoff_plume = fs::make<fs::Points>(pl_geo, createVolumetricPlumeMaterial(24.0, true, "ft10_cookoff_fire"));
+    out.cookoff_plume = fs::make<fs::Points>(pl_geo, createVolumetricPlumeMaterial(36.0, true, "ft10_cookoff_fire"));
     out.cookoff_plume->visible = false;
     out.scene->add(out.cookoff_plume);
+
+    auto sm_geo = fs::make<fs::BufferGeometry>();
+    out.smoke_plume = fs::make<fs::Points>(sm_geo, createVolumetricPlumeMaterial(58.0, false, "ft10_cookoff_smoke"));
+    out.smoke_plume->visible = false;
+    out.scene->add(out.smoke_plume);
   }
 
   syncRenaultFtBallistics5PEScene(out, sim);
@@ -10235,12 +10568,12 @@ void syncRenaultFtBallistics5PEScene(RenaultFtBallistics5PeScene& pe_scene, cons
     pe_scene.turret_group->rotation.set(sum.turret_pitch_rad, 0.0, sum.turret_roll_rad);
   }
 
-  // 3. Ammo Rack Glow + Volumetric Cook-Off Fire Plume erupting from open turret ring!
+  // 3. Ammo Rack Glow + Dual-Layer Cook-Off Fire Jet & Rising Black Cordite/Oil Smoke Column!
   if (pe_scene.ammo_rack_mesh && pe_scene.ammo_rack_mesh->material) {
     if (sum.ammo_cookoff) {
       pe_scene.ammo_rack_mesh->material->color = fs::Color(0xfef08au);
       pe_scene.ammo_rack_mesh->material->emissive = fs::Color(0xf97316u);
-      pe_scene.ammo_rack_mesh->material->emissiveIntensity = 1.6;
+      pe_scene.ammo_rack_mesh->material->emissiveIntensity = 1.85;
     } else {
       pe_scene.ammo_rack_mesh->material->color = fs::Color(0xeab308u);
       pe_scene.ammo_rack_mesh->material->emissive = fs::Color(0x713f12u);
@@ -10249,25 +10582,45 @@ void syncRenaultFtBallistics5PEScene(RenaultFtBallistics5PeScene& pe_scene, cons
   }
   if (pe_scene.cookoff_plume && pe_scene.cookoff_plume->geometry) {
     if (sum.ammo_cookoff) {
-      std::vector<float> pp, pc;
-      for (int k = 0; k < 28; ++k) {
-        const double phase = std::fmod(sum.sim_time_s * 1.8 + static_cast<double>(k) * 0.13, 1.0);
-        const double ang = static_cast<double>(k) * 2.39996;
-        const double rad = 0.06 + 0.34 * phase;
+      std::vector<float> pp, pc, sp, sc;
+      for (int k = 0; k < 34; ++k) {
+        const double phase = std::fmod(sum.sim_time_s * 2.1 + static_cast<double>(k) * 0.11, 1.0);
+        const double ang = static_cast<double>(k) * 2.39996 + sum.sim_time_s * 1.4;
+        const double rad = 0.05 + 0.30 * phase;
         pp.push_back(static_cast<float>(std::cos(ang) * rad));
-        pp.push_back(static_cast<float>(1.25 + phase * 1.95));
-        pp.push_back(static_cast<float>(0.22 + std::sin(ang) * rad));
-        const float heat = static_cast<float>(1.0 - phase * 0.85);
-        pc.push_back(0.25f + 0.75f * heat);
-        pc.push_back(0.18f + 0.45f * heat * heat);
-        pc.push_back(0.12f);
+        pp.push_back(static_cast<float>(1.28 + phase * 1.65));
+        pp.push_back(static_cast<float>(0.24 + std::sin(ang) * rad));
+        const float heat = static_cast<float>(1.0 - phase * 0.72);
+        pc.push_back(0.45f + 0.55f * heat);
+        pc.push_back(0.28f + 0.55f * heat * heat);
+        pc.push_back(0.10f);
+      }
+      // Dense billowing dark charcoal-grey cordite & diesel smoke rising above the flame column!
+      for (int k = 0; k < 36; ++k) {
+        const double phase = std::fmod(sum.sim_time_s * 0.95 + static_cast<double>(k) * 0.087, 1.0);
+        const double ang = static_cast<double>(k) * 2.39996 - sum.sim_time_s * 0.6;
+        const double rad = 0.18 + 0.72 * phase;
+        sp.push_back(static_cast<float>(std::cos(ang) * rad - 0.35 * phase));
+        sp.push_back(static_cast<float>(1.65 + phase * 2.75));
+        sp.push_back(static_cast<float>(0.24 + std::sin(ang) * rad));
+        const float shade = static_cast<float>(0.14 + 0.14 * phase);
+        sc.push_back(shade);
+        sc.push_back(shade * 0.96f);
+        sc.push_back(shade * 0.92f);
       }
       pe_scene.cookoff_plume->geometry->setAttribute("position", fs::attr(std::move(pp), 3));
       pe_scene.cookoff_plume->geometry->setAttribute("color", fs::attr(std::move(pc), 3));
       pe_scene.cookoff_plume->geometry->computeBoundingSphere();
       pe_scene.cookoff_plume->visible = true;
+      if (pe_scene.smoke_plume && pe_scene.smoke_plume->geometry) {
+        pe_scene.smoke_plume->geometry->setAttribute("position", fs::attr(std::move(sp), 3));
+        pe_scene.smoke_plume->geometry->setAttribute("color", fs::attr(std::move(sc), 3));
+        pe_scene.smoke_plume->geometry->computeBoundingSphere();
+        pe_scene.smoke_plume->visible = true;
+      }
     } else {
       pe_scene.cookoff_plume->visible = false;
+      if (pe_scene.smoke_plume) pe_scene.smoke_plume->visible = false;
     }
   }
 
@@ -10282,9 +10635,10 @@ void syncRenaultFtBallistics5PEScene(RenaultFtBallistics5PeScene& pe_scene, cons
     pe_scene.shell_mesh->visible = (!sum.impacted || sum.ricocheted || sum.perforated || sum.sim_time_s < 1.8);
   }
 
-  // 5. Sync 6-DOF Popped Rivets, Shattered SiC Ceramic Tiles, ERA Flyer Plates & Spall Sparks!
+  // 5. Sync 6-DOF Popped Rivets, Shattered SiC Ceramic Tiles, ERA Flyer Plates & Velocity-Stretched Spall Streaks!
   std::size_t fidx = 0;
   std::vector<float> spk_p, spk_c;
+  std::vector<std::array<double, 3>> r_pos, r_vel, r_col;
   for (const auto& f : sim.fragments()) {
     if (!f.active) continue;
     if (f.is_hot_spark) {
@@ -10294,6 +10648,9 @@ void syncRenaultFtBallistics5PEScene(RenaultFtBallistics5PeScene& pe_scene, cons
       spk_c.push_back(1.0f);
       spk_c.push_back(0.76f);
       spk_c.push_back(0.22f);
+      r_pos.push_back({f.x, f.y, f.z});
+      r_vel.push_back({f.vx, f.vy, f.vz});
+      r_col.push_back({1.0, 0.72, 0.20});
     } else if (fidx < pe_scene.fragment_meshes.size()) {
       auto& m = pe_scene.fragment_meshes[fidx++];
       if (m) {
@@ -10308,6 +10665,14 @@ void syncRenaultFtBallistics5PEScene(RenaultFtBallistics5PeScene& pe_scene, cons
   for (; fidx < pe_scene.fragment_meshes.size(); ++fidx) {
     if (pe_scene.fragment_meshes[fidx]) pe_scene.fragment_meshes[fidx]->visible = false;
   }
+  if (pe_scene.spark_ribbons_mesh) {
+    if (!r_pos.empty()) {
+      pe_scene.spark_ribbons_mesh->geometry = buildMotionSparkRibbonGeometry(r_pos, r_vel, r_col, 0.011, 0.032);
+      pe_scene.spark_ribbons_mesh->visible = true;
+    } else {
+      pe_scene.spark_ribbons_mesh->visible = false;
+    }
+  }
   if (pe_scene.spark_cloud && pe_scene.spark_cloud->geometry) {
     if (!spk_p.empty()) {
       pe_scene.spark_cloud->geometry->setAttribute("position", fs::attr(std::move(spk_p), 3));
@@ -10321,38 +10686,65 @@ void syncRenaultFtBallistics5PEScene(RenaultFtBallistics5PeScene& pe_scene, cons
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
-// Scene 92: Brick-by-Brick 3D Structural Collapse & Reinforced Concrete Exposed Rebar 2.0 (93 Total Live PE 3D Scenes!)
+// Scene 92: Brick-by-Brick 3D Structural Collapse & Reinforced Concrete Exposed Rebar 3.0 (93 Total Live PE 3D Scenes!)
 StructuralCollapseRebarPeScene buildStructuralCollapseRebarPEScene(const StructuralCollapseRebar3DSolver& sim) {
-  auto base = makeStudioBaseScene("ms_rebar_collapse_92", 6.2, 4.4, 7.6, 0.0, 2.2, 0.0);
+  auto base = makeStudioBaseScene("ms_rebar_collapse_92", 5.8, 4.0, 6.8, 0.0, 2.0, 0.0);
   StructuralCollapseRebarPeScene out{};
   out.scene = base.scene;
   out.camera = base.camera;
-  out.scene->background = fs::Color(0xdce7f3u);
+  out.scene->background = fs::Color(0xcfdff0u);
 
-  // 1. Concrete Foundation Testing Slab + Engineering Floor Grid strictly at y = 0.000
+  const auto& cfg = sim.config();
+
+  // 1. Structural Testing Yard Concrete Pad + Architectural Foundation Plinth strictly at y = 0.000
   {
     fs::MaterialParams gp{};
-    gp.color = fs::Color(0x9ea7b2u);
+    gp.color = fs::Color(0xa6aeb8u);
     gp.map = proceduralConcreteMasonryTexture();
     gp.shininess = 14.0;
-    auto pad = fs::make<fs::Mesh>(fs::boxGeometry(14.0, 0.08, 14.0), fs::phong(gp));
+    auto pad = fs::make<fs::Mesh>(fs::boxGeometry(18.0, 0.08, 18.0), fs::phong(gp));
     pad->position.set(0.0, -0.04, 0.0);
     pad->receiveShadow = true;
     out.scene->add(pad);
-    addEngineeringFloorGrid(*out.scene, 0.0, 0.002, 0.0, 6.0, 12);
+    addEngineeringFloorGrid(*out.scene, 0.0, 0.002, 0.0, 6.5, 13);
+
+    // Subtle poured-concrete foundation perimeter curb beneath the building
+    fs::MaterialParams cp{};
+    cp.color = fs::Color(0x7c8590u);
+    cp.map = proceduralConcreteMasonryTexture();
+    auto curb = fs::make<fs::Mesh>(fs::boxGeometry(4.2, 0.04, 2.6), fs::phong(cp));
+    curb->position.set(0.0, -0.015, 0.0);
+    curb->receiveShadow = true;
+    out.scene->add(curb);
   }
 
   // 2. Per-Block 3D Structure Meshes (1-to-1 with sim.blocks() for interactive PE Raycaster click-to-knockout!)
+  // Uses true red-clay brick masonry texture, architectural rebar-concrete texture, and notched pine timber grain!
   out.structure_group = fs::make<fs::Group>();
   auto conc_tex = proceduralConcreteMasonryTexture();
+  auto rebar_conc_tex = proceduralRebarConcreteTexture();
+  auto brick_tex = proceduralRedClayBrickTexture();
   auto wood_tex = proceduralTimberGrainTexture();
   const auto& blks = sim.blocks();
   out.block_meshes.reserve(blks.size());
   for (const auto& b : blks) {
+    const bool is_red_brick =
+        (cfg.preset == CollapseStructurePreset::BrickMasonryApartment4F && !b.is_slab) ||
+        (cfg.preset == CollapseStructurePreset::CantileverBalconySlab && !b.is_slab);
     fs::MaterialParams mp{};
-    mp.map = b.is_timber ? wood_tex : conc_tex;
-    mp.color = fs::Color(b.is_timber ? 0xb98249u : (b.is_slab ? 0xb8c1ccu : 0xb4533cu));
-    mp.shininess = b.is_timber ? 26.0 : 32.0;
+    if (b.is_timber) {
+      mp.map = wood_tex;
+      mp.color = fs::Color(b.is_slab ? 0xe5eef8u : 0xc68e52u);  // Snow-dusted roof vs warm pine logs!
+      mp.shininess = 22.0;
+    } else if (is_red_brick) {
+      mp.map = brick_tex;
+      mp.color = fs::Color(0xdcd8d4u);  // Lets authentic running-bond red-clay brick & mortar texture show clearly!
+      mp.shininess = 18.0;
+    } else {
+      mp.map = b.is_slab ? rebar_conc_tex : conc_tex;
+      mp.color = fs::Color(b.is_slab ? 0xc2cbd6u : 0xa3adbau);
+      mp.shininess = 30.0;
+    }
     auto m = fs::make<fs::Mesh>(fs::boxGeometry(b.sx, b.sy, b.sz), fs::phong(mp));
     m->castShadow = true;
     m->receiveShadow = true;
@@ -10361,23 +10753,36 @@ StructuralCollapseRebarPeScene buildStructuralCollapseRebarPEScene(const Structu
   }
   out.scene->add(out.structure_group);
 
-  // 3. Live Plastically Bending & Snapped B500B Steel Rebar Mesh sticking out of broken concrete!
+  // 3. Pool of 64 6-DOF Fractured Concrete & Brick Rubble Chunks Forming Conical Collapse Debris Piles!
+  auto shared_rubble_geo = fs::boxGeometry(1.0, 1.0, 1.0);
+  for (int i = 0; i < 64; ++i) {
+    fs::MaterialParams rm{};
+    rm.color = fs::Color(0x88919cu);
+    rm.flatShading = true;
+    rm.shininess = 18.0;
+    auto m = fs::make<fs::Mesh>(shared_rubble_geo, fs::phong(rm));
+    m->visible = false;
+    out.scene->add(m);
+    out.rubble_meshes.push_back(std::move(m));
+  }
+
+  // 4. Live Plastically Bending & Snapped 3-Bar B500B Steel Rebar Cage Bundles sticking out of broken concrete!
   {
     auto rgeo = fs::make<fs::BufferGeometry>();
     fs::MaterialParams rp{};
     rp.vertexColors = true;
     rp.side = fs::Side::Double;
     rp.specular = fs::Color(0xe2e8f0u);
-    rp.shininess = 140.0;
+    rp.shininess = 155.0;
     out.rebar_mesh = fs::make<fs::Mesh>(rgeo, fs::phong(rp));
     out.rebar_mesh->castShadow = true;
     out.scene->add(out.rebar_mesh);
   }
 
-  // 4. Volumetric Concrete & Brick Masonry Dust Plume Cloud
+  // 5. Dense Billowing fBM Base-Surge Concrete & Masonry Dust Cloud (no confetti circles!)
   {
     auto dgeo = fs::make<fs::BufferGeometry>();
-    out.dust_cloud = fs::make<fs::Points>(dgeo, createVolumetricPlumeMaterial(24.0, false, "rebar10_dust_plume"));
+    out.dust_cloud = fs::make<fs::Points>(dgeo, createVolumetricPlumeMaterial(54.0, false, "rebar10_dust_plume"));
     out.dust_cloud->visible = false;
     out.scene->add(out.dust_cloud);
   }
@@ -10403,28 +10808,50 @@ void syncStructuralCollapseRebarPEScene(StructuralCollapseRebarPeScene& pe_scene
     m->position.set(b.x, b.y, b.z);
     m->rotation.set(b.rx, b.ry, b.rz);
     if (m->material) {
-      std::uint32_t col = 0x9ca3afu;
+      std::uint32_t col = 0xa3adbau;
+      const bool is_red_brick =
+          (cfg.preset == CollapseStructurePreset::BrickMasonryApartment4F && !b.is_slab) ||
+          (cfg.preset == CollapseStructurePreset::CantileverBalconySlab && !b.is_slab);
       if (b.is_timber) {
-        col = b.collapsed ? 0x7c4a21u : (b.safety_factor < 1.35 ? 0xd97706u : 0xb98249u);
-      } else if (cfg.preset == CollapseStructurePreset::BrickMasonryApartment4F && !b.is_slab) {
-        col = b.collapsed ? 0x7f3d2eu : (b.safety_factor < 1.25 ? 0xef4444u : (b.safety_factor < 1.85 ? 0xea580cu : 0xb4533cu));
+        if (b.is_slab) col = b.collapsed ? 0xc2ccd6u : 0xe5eef8u;  // Snow-covered roof rafters
+        else col = b.collapsed ? 0x8a5b2eu : (b.safety_factor < 1.35 ? 0xd97706u : 0xc89254u);
+      } else if (is_red_brick) {
+        // Tint lightly so brick-and-mortar texture remains razor-sharp while showing live SF overload!
+        col = b.collapsed ? 0xa38e86u : (b.safety_factor < 1.25 ? 0xf87171u : (b.safety_factor < 1.85 ? 0xfb923cu : 0xe2dcd8u));
       } else {
-        // Architectural C30/37 concrete tinted by structural Safety Factor (SF) load path!
+        // Architectural C30/37 concrete tinted cleanly by live Safety Factor (SF) load path!
         if (b.collapsed) {
-          col = 0x6b7280u;
+          col = 0x7d8590u;
         } else if (b.safety_factor < 1.25) {
-          col = 0xef4444u;  // Critical imminent crushing!
+          col = 0xf87171u;  // Imminent crushing alert
         } else if (b.safety_factor < 1.80) {
-          col = 0xf59e0bu;  // High redistributed stress warning
+          col = 0xfbbf24u;  // Redistributed overload warning
         } else {
-          col = b.is_slab ? 0xbec7d2u : 0x9ca6b4u;
+          col = b.is_slab ? 0xc4cdd8u : 0xa3adbau;
         }
       }
       m->material->color = fs::Color(col);
     }
   }
 
-  // Sync Exposed Bent B500B Steel Rebar Mesh
+  // Sync 6-DOF Fractured Concrete/Brick Rubble Chunks
+  std::size_t ridx = 0;
+  for (const auto& c : sim.rubble()) {
+    if (!c.active || ridx >= pe_scene.rubble_meshes.size()) continue;
+    auto& rm = pe_scene.rubble_meshes[ridx++];
+    if (rm) {
+      rm->visible = true;
+      rm->position.set(c.x, c.y, c.z);
+      rm->rotation.set(c.rx, c.ry, c.rz);
+      rm->scale.set(c.sx, c.sy, c.sz);
+      if (rm->material) rm->material->color = fs::Color(c.color_hex);
+    }
+  }
+  for (; ridx < pe_scene.rubble_meshes.size(); ++ridx) {
+    if (pe_scene.rubble_meshes[ridx]) pe_scene.rubble_meshes[ridx]->visible = false;
+  }
+
+  // Sync Exposed Bent 3-Bar B500B Steel Rebar Cage Mesh
   const auto rmesh = sim.buildExposedRebarMesh();
   if (pe_scene.rebar_mesh && pe_scene.rebar_mesh->geometry) {
     if (!rmesh.positions.empty() && !rmesh.indices.empty()) {
@@ -10435,7 +10862,7 @@ void syncStructuralCollapseRebarPEScene(StructuralCollapseRebarPeScene& pe_scene
     }
   }
 
-  // Sync Billowing Volumetric Collapse Dust Plume
+  // Sync Dense Soft Billowing Concrete & Masonry Dust Plume
   if (pe_scene.dust_cloud && pe_scene.dust_cloud->geometry) {
     std::vector<float> dp, dc;
     for (const auto& d : sim.dust()) {
@@ -10443,10 +10870,10 @@ void syncStructuralCollapseRebarPEScene(StructuralCollapseRebarPeScene& pe_scene
       dp.push_back(static_cast<float>(d.x));
       dp.push_back(static_cast<float>(d.y));
       dp.push_back(static_cast<float>(d.z));
-      const float fade = static_cast<float>(std::clamp(1.0 - d.age_s / 5.0, 0.25, 0.92));
+      const float fade = static_cast<float>(std::clamp(1.0 - d.age_s / 6.0, 0.30, 0.94));
+      dc.push_back(0.84f * fade);
+      dc.push_back(0.81f * fade);
       dc.push_back(0.76f * fade);
-      dc.push_back(0.73f * fade);
-      dc.push_back(0.68f * fade);
     }
     if (!dp.empty()) {
       pe_scene.dust_cloud->geometry->setAttribute("position", fs::attr(std::move(dp), 3));

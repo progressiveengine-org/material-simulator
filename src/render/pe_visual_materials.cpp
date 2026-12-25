@@ -633,6 +633,149 @@ fs::TexturePtr proceduralKasselStreetBackdropTexture() {
   return cached;
 }
 
+// Authentic 1918 French WWI 3-tone Renault FT No. 73523 camouflage (PAL from alexeyw/renault-ft-by-code)
+// Blends olive (#4a4325), brown (#4a3925), green (#434528), pale ochre (#948a6b) with thin dark demarcation lines & grime!
+fs::TexturePtr proceduralFrenchWwiCamoTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 256;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    for (int y = 0; y < kS; ++y) {
+      const double v = static_cast<double>(y) / static_cast<double>(kS);
+      for (int x = 0; x < kS; ++x) {
+        const double u = static_cast<double>(x) / static_cast<double>(kS);
+        const double a = u * 6.2831853, b = v * 6.2831853;
+        // Seamless tileable organic WWI camouflage blobs
+        const double f1 = std::sin(a * 2.0 + std::cos(b * 2.0) * 1.15) + 0.45 * std::cos(a * 3.0 - b * 2.0 + 0.7);
+        const double f2 = std::cos(b * 2.0 + std::sin(a * 2.0 + 1.2) * 1.10) + 0.40 * std::sin(a * 2.0 + b * 3.0);
+        const double grain = hash01(x / 2, y / 2, 0x73523u);
+        const double micro = hash01(x, y, 0x1918u);
+
+        // Select French 1918 camouflage tone (brightened slightly for sRGB PBR albedo clarity)
+        double r = 104.0, g = 96.0, b_c = 58.0;  // Olive khaki base
+        if (f1 > 0.42) {
+          r = 96.0; g = 74.0; b_c = 50.0;        // Earthy chocolate brown patch
+        } else if (f2 > 0.38) {
+          r = 84.0; g = 94.0; b_c = 56.0;        // French field green patch
+        } else if (f1 < -0.55) {
+          r = 148.0; g = 138.0; b_c = 104.0;     // Pale sandy ochre patch
+        }
+
+        // Authentic thin dark hand-painted French WWI black demarcation lines between camo patches
+        const double edge1 = std::abs(f1 - 0.42);
+        const double edge2 = std::abs(f2 - 0.38);
+        const double edge3 = std::abs(f1 + 0.55);
+        if (edge1 < 0.055 || edge2 < 0.055 || edge3 < 0.055) {
+          r *= 0.42; g *= 0.42; b_c *= 0.42;
+        }
+
+        // Subtle steel edge scratches, rain streaks & mud dusting
+        const double streak = 0.90 + 0.14 * grain + 0.06 * micro;
+        r *= streak; g *= streak; b_c *= streak;
+        if (micro > 0.985 && grain > 0.72) {
+          // Exposed bare steel wear chip (#8a8680)
+          r = 148.0; g = 144.0; b_c = 138.0;
+        }
+        putPx(px, kS, kS, x, y,
+              static_cast<std::uint8_t>(std::clamp(r, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(g, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(b_c, 0.0, 255.0)));
+      }
+    }
+    auto tex = makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_french_wwi_camo");
+    tex->repeat.set(1.5, 1.5);
+    return tex;
+  }();
+  return cached;
+}
+
+// Realistic running-bond fired red-clay masonry brick texture with recessed lime-cement mortar joints!
+fs::TexturePtr proceduralRedClayBrickTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 256;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    constexpr int kRowH = 32;
+    constexpr int kColW = 64;
+    constexpr int kMortar = 4;
+    for (int y = 0; y < kS; ++y) {
+      const int row = y / kRowH;
+      const int ly = y % kRowH;
+      const int x_shift = (row % 2) * (kColW / 2);
+      for (int x = 0; x < kS; ++x) {
+        const int sx = (x + x_shift) % kS;
+        const int col = sx / kColW;
+        const int lx = sx % kColW;
+        const bool is_mortar = (ly < kMortar || lx < kMortar);
+        const double grain = hash01(x / 2, y / 2, 0xb21cu);
+        const double fine = hash01(x, y, 0x9931u);
+        double r = 0.0, g = 0.0, b = 0.0;
+        if (is_mortar) {
+          const double mv = 166.0 + 22.0 * grain + 10.0 * fine;
+          r = mv * 0.99; g = mv * 0.96; b = mv * 0.90;
+        } else {
+          const double brick_var = hash01(col + 7, row + 13, 0x44aau);
+          // Rich kiln-fired terracotta / red-brown clay variation per individual brick
+          r = 162.0 + 38.0 * brick_var + 18.0 * grain - 10.0 * fine;
+          g = 76.0 + 24.0 * brick_var + 12.0 * grain;
+          b = 54.0 + 18.0 * brick_var + 8.0 * grain;
+          // Dark bevel shading right beside mortar joint for 3D depth relief
+          if (ly == kMortar || ly == kRowH - 1 || lx == kMortar || lx == kColW - 1) {
+            r *= 0.78; g *= 0.76; b *= 0.76;
+          }
+        }
+        putPx(px, kS, kS, x, y,
+              static_cast<std::uint8_t>(std::clamp(r, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(g, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(b, 0.0, 255.0)));
+      }
+    }
+    auto tex = makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_red_clay_brick");
+    tex->repeat.set(2.0, 1.5);
+    return tex;
+  }();
+  return cached;
+}
+
+// Natural military proving-ground earth, gravel, sparse grass & tank track ruts!
+fs::TexturePtr proceduralProvingGroundEarthTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 256;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    for (int y = 0; y < kS; ++y) {
+      const double v = static_cast<double>(y) / static_cast<double>(kS);
+      for (int x = 0; x < kS; ++x) {
+        const double u = static_cast<double>(x) / static_cast<double>(kS);
+        const double n1 = hash01(x / 4, y / 4, 0x3311u);
+        const double n2 = hash01(x / 2, y / 2, 0x7722u);
+        const double n3 = hash01(x, y, 0xaa44u);
+        // Packed clay-earth & crushed stone base
+        double r = 136.0 + 32.0 * n1 + 14.0 * n2 - 12.0 * n3;
+        double g = 124.0 + 28.0 * n1 + 12.0 * n2 - 10.0 * n3;
+        double b = 102.0 + 22.0 * n1 + 10.0 * n2 - 8.0 * n3;
+        // Subtle olive-grass tufts along proving-ground patches
+        const double patch = std::sin(u * 12.566 + std::cos(v * 6.283)) * std::cos(v * 12.566);
+        if (patch > 0.35 && n1 > 0.45) {
+          r = r * 0.72 + 28.0;
+          g = g * 0.85 + 24.0;
+          b = b * 0.65 + 14.0;
+        }
+        // Subtle parallel compacted track impressions
+        const double rut = std::abs(std::sin(u * 6.2831853 * 2.0));
+        if (rut < 0.14) {
+          r *= 0.84; g *= 0.83; b *= 0.81;
+        }
+        putPx(px, kS, kS, x, y,
+              static_cast<std::uint8_t>(std::clamp(r, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(g, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(b, 0.0, 255.0)));
+      }
+    }
+    auto tex = makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_proving_ground_earth");
+    tex->repeat.set(6.0, 6.0);
+    return tex;
+  }();
+  return cached;
+}
+
 fs::ShaderPatchPtr createPbr4DamageDecalPatch(
     double crack_damage,
     double scorch_heat,
@@ -678,6 +821,7 @@ fs::MaterialPtr createVolumetricPlumeMaterial(
   static const char* kPlumeVs = R"GLSL(
 uniform float uPointSize;
 varying vec3 vColor;
+varying float vSeed;
 void main() {
   vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mvPos;
@@ -686,19 +830,33 @@ void main() {
 #else
   vColor = vec3(0.72, 0.75, 0.80);
 #endif
-  gl_PointSize = clamp(uPointSize, 6.0, 48.0);
+  vSeed = dot(position, vec3(13.7, 29.3, 17.9));
+  float persp = clamp(5.8 / max(1.1, -mvPos.z), 0.45, 2.4);
+  gl_PointSize = clamp(uPointSize * persp, 10.0, 108.0);
 }
 )GLSL";
   static const char* kPlumeFs = R"GLSL(
 uniform float uFiery;
 varying vec3 vColor;
+varying float vSeed;
 void main() {
   vec2 p = gl_PointCoord * 2.0 - 1.0;
   float r2 = dot(p, p);
   if (r2 > 1.0) discard;
-  float soft = pow(1.0 - r2, 1.85);
-  vec3 col = mix(vColor * (0.45 + 0.55 * soft), vec3(1.4, 0.62, 0.16) * (0.5 + 1.2 * soft), uFiery * 0.7);
-  gl_FragColor = vec4(col, soft * 0.52);
+  // Multi-lobe turbulent billow profile so smoke/dust/fire looks organic, never flat circles!
+  float ang = atan(p.y, p.x);
+  float wisp = 0.50 + 0.28 * sin(ang * 3.0 + vSeed) + 0.22 * cos(ang * 5.0 - vSeed * 1.7 + r2 * 4.2);
+  float edge = clamp(1.0 - r2 * (0.78 + 0.42 * wisp), 0.0, 1.0);
+  float density = pow(edge, 1.75) * (0.68 + 0.32 * wisp);
+  if (uFiery > 0.5) {
+    // Blackbody fire core (white-yellow center -> deep orange -> crimson ember edge)
+    vec3 flame = mix(vec3(1.15, 0.24, 0.04), vec3(1.85, 1.38, 0.62), smoothstep(0.18, 0.85, density));
+    gl_FragColor = vec4(flame * (0.55 + 0.95 * vColor.r), density * 0.78);
+  } else {
+    // Sunlit volumetric concrete dust / oil smoke with subtle top-lit self-shadowing
+    float topLit = 0.72 + 0.34 * clamp(-p.y * 0.65 + 0.35, 0.0, 1.0);
+    gl_FragColor = vec4(vColor * topLit, density * 0.46);
+  }
 }
 )GLSL";
   std::map<std::string, fs::UniformPtr> uniforms;

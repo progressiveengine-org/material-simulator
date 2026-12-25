@@ -24,8 +24,8 @@ double scHash(int a, int b, int c) noexcept {
 }  // namespace
 
 CollapseStructurePreset parseCollapseStructurePreset(std::string_view name) noexcept {
-  if (name == "brick_apartment_4f" || name == "brick") return CollapseStructurePreset::BrickMasonryApartment4F;
-  if (name == "cantilever_balcony" || name == "balcony") return CollapseStructurePreset::CantileverBalconySlab;
+  if (name == "brick_apartment_4f" || name == "brick_4f" || name == "brick") return CollapseStructurePreset::BrickMasonryApartment4F;
+  if (name == "cantilever_balcony" || name == "balcony_slab" || name == "balcony") return CollapseStructurePreset::CantileverBalconySlab;
   if (name == "timber_izba" || name == "izba") return CollapseStructurePreset::TimberIzbaLogHouse;
   return CollapseStructurePreset::ReinforcedConcreteFrame4F;
 }
@@ -65,6 +65,7 @@ void StructuralCollapseRebar3DSolver::buildStructure() {
   blocks_.clear();
   rebars_.clear();
   dust_.clear();
+  rubble_.clear();
   int next_id = 0;
 
   auto addBlk = [&](int fl, int bay, bool col, bool slab, bool timber,
@@ -271,24 +272,39 @@ void StructuralCollapseRebar3DSolver::solveLoadPaths() {
         b.vz = (scHash(b.id, 5, 11) - 0.5) * 1.4;
         b.wx = (scHash(b.id, 13, 17) - 0.5) * 3.5;
         b.wz = (scHash(b.id, 19, 23) - 0.5) * 3.5;
-        emitDustBurst(b.x, b.y, b.z, 8);
+        emitDustBurst(b.x, b.y, b.z, 10);
+        emitRubbleSpall(b.x, b.y, b.z, b.is_timber ? 0x8b5a2bu : (cfg_.preset == CollapseStructurePreset::BrickMasonryApartment4F ? 0xa3432fu : 0x8c95a0u), 4);
       }
     } else {
-      // Floor slab or infill wall: collapses when supporting columns underneath fail!
-      int sup_intact = 0;
+      // Realistic Left-End & Right-End Support Check for Floor Slabs, Spandrel Walls & Timber Izba Roof!
+      // Eliminates floating slabs: losing the corner column on either end immediately drops that bay into hinge collapse!
+      const int sup_floor = (b.is_timber && b.is_slab) ? (b.floor_idx - 1) : b.floor_idx;
+      bool left_sup = false;
+      bool right_sup = false;
+      int sup_cols = 0;
       for (const auto& col : blocks_) {
         if (!col.is_column || col.knocked_out || col.collapsed) continue;
-        if (col.floor_idx == b.floor_idx && std::hypot(col.x0 - b.x0, col.z0 - b.z0) < 1.35) ++sup_intact;
+        if (col.floor_idx == sup_floor && std::abs(col.z0 - b.z0) < 0.92 && std::abs(col.x0 - b.x0) < 1.25) {
+          if (col.x0 <= b.x0 - 0.05) left_sup = true;
+          if (col.x0 >= b.x0 + 0.05) right_sup = true;
+          ++sup_cols;
+        }
       }
-      b.safety_factor = (sup_intact >= 2) ? 2.8 : (sup_intact == 1 ? 1.05 : 0.25);
-      b.axial_stress_mpa = (cfg_.live_load_kpa * 0.12) / std::max(0.25, static_cast<double>(sup_intact));
-      b.damage_01 = std::clamp(1.0 - 0.4 * static_cast<double>(sup_intact), 0.0, 1.0);
-      if (sup_intact == 0 || (sup_intact == 1 && cfg_.live_load_kpa > 16.0)) {
+      const bool snow_over = (b.is_timber && b.is_slab && cfg_.live_load_kpa > 14.0);
+      const bool both_ends = left_sup && right_sup && !snow_over;
+      const bool one_end = (left_sup ^ right_sup) && !snow_over;
+      b.safety_factor = both_ends ? 2.8 : (one_end ? (0.55 + 0.25 * cfg_.rebar_ratio_pct) : 0.18);
+      b.axial_stress_mpa = (cfg_.live_load_kpa * 0.18) / std::max(0.20, static_cast<double>(sup_cols) * 0.5);
+      b.damage_01 = both_ends ? 0.08 : (one_end ? 0.85 : 1.0);
+      if (!both_ends) {
+        // Bay loses end support -> realistic gravity hinge rotation toward missing pier, pulling exposed B500B rebar!
         b.collapsed = true;
-        b.rebar_tethered = (cfg_.rebar_ratio_pct > 0.1);
-        b.wx = (scHash(b.id, 31, 37) - 0.5) * 1.8;
-        b.wz = (b.x0 < 0.0 ? -1.4 : 1.4);
-        emitDustBurst(b.x, b.y, b.z, 12);
+        b.rebar_tethered = (!b.is_timber && cfg_.rebar_ratio_pct > 0.1);
+        b.vx = (!left_sup && right_sup) ? -0.45 : (left_sup && !right_sup ? 0.45 : 0.0);
+        b.wx = (scHash(b.id, 31, 37) - 0.5) * 1.2;
+        b.wz = (!left_sup && right_sup) ? 2.15 : (left_sup && !right_sup ? -2.15 : (b.x0 < 0.0 ? 1.8 : -1.8));
+        emitDustBurst(b.x, b.y, b.z, 14);
+        emitRubbleSpall(b.x, b.y, b.z, b.is_timber ? 0x8b5a2bu : (cfg_.preset == CollapseStructurePreset::BrickMasonryApartment4F && !b.is_slab ? 0xa3432fu : 0x9aa3aeu), 5);
       }
     }
 
@@ -305,20 +321,45 @@ void StructuralCollapseRebar3DSolver::solveLoadPaths() {
 
 void StructuralCollapseRebar3DSolver::emitDustBurst(double x, double y, double z, int count) {
   for (int k = 0; k < count; ++k) {
-    if (dust_.size() >= 320) break;
+    if (dust_.size() >= 360) break;
     CollapseDustParticle3D p{};
     const int idx = static_cast<int>(dust_.size());
     const double ang = 6.2831853 * scHash(idx, 7, 13);
-    const double spd = 0.6 + 2.4 * scHash(idx, 17, 29);
-    p.x = x + (scHash(idx, 3, 5) - 0.5) * 0.35;
-    p.y = std::max(0.08, y);
-    p.z = z + (scHash(idx, 11, 19) - 0.5) * 0.35;
+    const double spd = 0.8 + 2.8 * scHash(idx, 17, 29);
+    p.x = x + (scHash(idx, 3, 5) - 0.5) * 0.55;
+    p.y = std::max(0.14, y * 0.65);
+    p.z = z + (scHash(idx, 11, 19) - 0.5) * 0.55;
     p.vx = std::cos(ang) * spd;
-    p.vy = 0.35 + 1.45 * scHash(idx, 23, 31);
+    p.vy = 0.25 + 1.15 * scHash(idx, 23, 31);
     p.vz = std::sin(ang) * spd;
     p.age_s = 0.0;
     p.active = true;
     dust_.push_back(p);
+  }
+}
+
+void StructuralCollapseRebar3DSolver::emitRubbleSpall(double x, double y, double z, std::uint32_t color_hex, int count) {
+  for (int k = 0; k < count; ++k) {
+    if (rubble_.size() >= 96) break;
+    CollapseRubbleChunk3D c{};
+    const int idx = static_cast<int>(rubble_.size());
+    const double ang = 6.2831853 * scHash(idx, 41, 47);
+    const double spd = 0.7 + 2.4 * scHash(idx, 53, 59);
+    c.x = x + (scHash(idx, 61, 67) - 0.5) * 0.42;
+    c.y = std::max(0.16, y + (scHash(idx, 71, 73) - 0.5) * 0.28);
+    c.z = z + (scHash(idx, 79, 83) - 0.5) * 0.42;
+    c.vx = std::cos(ang) * spd;
+    c.vy = 0.4 + 1.6 * scHash(idx, 89, 97);
+    c.vz = std::sin(ang) * spd;
+    c.wx = (scHash(idx, 101, 103) - 0.5) * 8.0;
+    c.wy = (scHash(idx, 107, 109) - 0.5) * 7.0;
+    c.wz = (scHash(idx, 113, 127) - 0.5) * 8.0;
+    c.sx = 0.11 + 0.14 * scHash(idx, 131, 137);
+    c.sy = 0.08 + 0.11 * scHash(idx, 139, 149);
+    c.sz = 0.10 + 0.13 * scHash(idx, 151, 157);
+    c.color_hex = color_hex;
+    c.active = true;
+    rubble_.push_back(c);
   }
 }
 
@@ -342,7 +383,8 @@ bool StructuralCollapseRebar3DSolver::knockoutBlock(int block_id) {
   b.collapsed = true;
   b.safety_factor = 0.0;
   b.damage_01 = 1.0;
-  emitDustBurst(b.x, b.y, b.z, 18);
+  emitDustBurst(b.x, b.y, b.z, 22);
+  emitRubbleSpall(b.x, b.y, b.z, b.is_timber ? 0x8b5a2bu : (cfg_.preset == CollapseStructurePreset::BrickMasonryApartment4F ? 0xa3432fu : 0x8b929au), 8);
   solveLoadPaths();
   return true;
 }
@@ -421,31 +463,50 @@ StructuralCollapseRebarSummary StructuralCollapseRebar3DSolver::step(double dt_s
     b.ry += b.wy * dt;
     b.rz += b.wz * dt;
 
-    // Exact rotated-OBB vertical half-extent guarantees ZERO floor penetration for all 8 corners!
+    // Exact rotated-OBB vertical half-extent + conical rubble pile stacking guarantees ZERO floor penetration!
     const double cx = std::cos(b.rx), sx_r = std::sin(b.rx);
     const double cz = std::cos(b.rz), sz_r = std::sin(b.rz);
     const double obb_half_h = 0.5 * (std::abs(sz_r) * b.sx + std::abs(cx * cz) * b.sy + std::abs(sx_r) * b.sz);
-    const double floor_y = std::max(0.5 * b.sy, obb_half_h) + 0.04 * static_cast<double>(b.floor_idx);
+    const double pile_lift = 0.14 * static_cast<double>(b.floor_idx) * std::exp(-0.22 * (b.x * b.x + b.z * b.z));
+    const double floor_y = std::max(0.5 * b.sy, obb_half_h) + pile_lift;
     if (b.y < floor_y) {
-      if (b.vy < -1.8) emitDustBurst(b.x, floor_y, b.z, 6);
+      if (b.vy < -1.8) {
+        emitDustBurst(b.x, floor_y + 0.15, b.z, 12);
+        emitRubbleSpall(b.x, floor_y + 0.10, b.z, b.is_timber ? 0x8b5a2bu : (cfg_.preset == CollapseStructurePreset::BrickMasonryApartment4F && !b.is_slab ? 0xa3432fu : 0x88919cu), 3);
+      }
       b.y = floor_y;
-      b.vy = -b.vy * 0.16;
-      b.vx *= 0.68; b.vz *= 0.68;
-      b.wx *= 0.45; b.wy *= 0.45; b.wz *= 0.45;
+      b.vy = -b.vy * 0.14;
+      b.vx *= 0.65; b.vz *= 0.65;
+      b.wx *= 0.42; b.wy *= 0.42; b.wz *= 0.42;
     }
     max_defl_mm = std::max(max_defl_mm, std::abs(b.y0 - b.y) * 1e3);
   }
 
-  // Step billowing volumetric dust plume!
+  // Step 6-DOF fractured concrete & brick rubble debris chunks!
+  for (auto& c : rubble_) {
+    if (!c.active) continue;
+    c.vy -= kGravityS * dt;
+    c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt;
+    c.rx += c.wx * dt; c.ry += c.wy * dt; c.rz += c.wz * dt;
+    const double fy = 0.5 * std::max({c.sx, c.sy, c.sz});
+    if (c.y < fy) {
+      c.y = fy;
+      c.vy = -c.vy * 0.22;
+      c.vx *= 0.70; c.vz *= 0.70;
+      c.wx *= 0.50; c.wy *= 0.50; c.wz *= 0.50;
+    }
+  }
+
+  // Step billowing base-surge volumetric concrete/brick dust plume!
   int act_dust = 0;
   for (auto& d : dust_) {
     if (!d.active) continue;
     d.age_s += dt;
-    const double drag = std::exp(-1.5 * dt);
+    const double drag = std::exp(-1.15 * dt);
     d.vx *= drag; d.vz *= drag;
-    d.vy = d.vy * drag + 0.25 * dt;  // Buoyant warm dust expansion
-    d.x += d.vx * dt; d.y = std::max(0.06, d.y + d.vy * dt); d.z += d.vz * dt;
-    if (d.age_s < 5.0) ++act_dust;
+    d.vy = d.vy * drag + 0.14 * dt;  // Gentle low-altitude expanding collapse dust cloud
+    d.x += d.vx * dt; d.y = std::max(0.18, d.y + d.vy * dt); d.z += d.vz * dt;
+    if (d.age_s < 6.0) ++act_dust;
     else d.active = false;
   }
 
@@ -473,50 +534,56 @@ TubeShellMeshData StructuralCollapseRebar3DSolver::buildExposedRebarMesh() const
   TubeShellMeshData out{};
   if (rebars_.empty()) return out;
 
-  // Render every yielded/exposed B500B steel rebar rod as a plastically bent 8-segment 3D steel bar!
-  const double rad = 0.014;
+  // Render realistic B500B steel rebar cage bundles (3 parallel ribbed bars per structural joint!)
+  // bending in plastic catenary arcs between separating concrete slabs and sticking out as bent stubs!
+  const double rad = 0.015;
+  const double bar_offsets[3][2] = {{0.0, 0.0}, {0.055, -0.04}, {-0.055, 0.04}};
   for (const auto& r : rebars_) {
     if (r.snapped && r.strain_01 < 0.02) continue;
     const auto& ba = blocks_[static_cast<std::size_t>(r.block_a)];
     const auto& bb = blocks_[static_cast<std::size_t>(r.block_b)];
     if (!ba.collapsed && !bb.collapsed && r.strain_01 < 0.01) continue;
 
-    // If snapped, show exposed bent stub sticking out of the remaining broken concrete block!
-    const double ax = r.ax, ay = r.ay, az = r.az;
-    const double bx = r.snapped ? (ax + (r.bx - ax) * 0.42) : r.bx;
-    const double by = r.snapped ? (ay + (r.by - ay) * 0.42 - 0.14) : r.by;
-    const double bz = r.snapped ? (az + (r.bz - az) * 0.42) : r.bz;
+    for (int bi = 0; bi < 3; ++bi) {
+      const double ox = bar_offsets[bi][0];
+      const double oz = bar_offsets[bi][1];
+      const double ax = r.ax + ox, ay = r.ay, az = r.az + oz;
+      const double bx = r.snapped ? (ax + (r.bx - r.ax) * 0.46) : (r.bx + ox);
+      const double by = r.snapped ? (ay + (r.by - r.ay) * 0.46 - 0.16 - 0.04 * bi) : r.by;
+      const double bz = r.snapped ? (az + (r.bz - r.az) * 0.46) : (r.bz + oz);
 
-    constexpr int kSegs = 8;
-    const std::uint32_t base_i = static_cast<std::uint32_t>(out.positions.size() / 3);
-    const float cr = r.yielded ? 0.72f : 0.42f;
-    const float cg = r.yielded ? 0.46f : 0.44f;
-    const float cb = r.yielded ? 0.28f : 0.48f;
-    for (int s = 0; s <= kSegs; ++s) {
-      const double f = static_cast<double>(s) / static_cast<double>(kSegs);
-      const double sag = -0.10 * std::sin(f * 3.14159265) * std::min(1.5, r.strain_01 * 4.0);
-      const double cx = ax + (bx - ax) * f;
-      const double cy = std::max(0.04, ay + (by - ay) * f + sag);
-      const double cz = az + (bz - az) * f;
-      for (int c = 0; c < 4; ++c) {
-        const double ang = static_cast<double>(c) * 1.5707963;
-        out.positions.push_back(static_cast<float>(cx + std::cos(ang) * rad));
-        out.positions.push_back(static_cast<float>(cy + std::sin(ang) * rad));
-        out.positions.push_back(static_cast<float>(cz + std::cos(ang + 0.7) * rad));
-        out.colors.push_back(cr); out.colors.push_back(cg); out.colors.push_back(cb);
+      constexpr int kSegs = 8;
+      const std::uint32_t base_i = static_cast<std::uint32_t>(out.positions.size() / 3);
+      // Dark gunmetal B500B steel shifts to warm copper-orange glow where plastically yielded!
+      const float cr = r.yielded ? 0.80f : 0.34f;
+      const float cg = r.yielded ? 0.44f : 0.37f;
+      const float cb = r.yielded ? 0.22f : 0.42f;
+      for (int s = 0; s <= kSegs; ++s) {
+        const double f = static_cast<double>(s) / static_cast<double>(kSegs);
+        const double sag = -0.14 * std::sin(f * 3.14159265) * std::min(1.8, r.strain_01 * 4.5 + 0.35);
+        const double cx = ax + (bx - ax) * f;
+        const double cy = std::max(0.05, ay + (by - ay) * f + sag);
+        const double cz = az + (bz - az) * f;
+        for (int c = 0; c < 4; ++c) {
+          const double ang = static_cast<double>(c) * 1.5707963;
+          out.positions.push_back(static_cast<float>(cx + std::cos(ang) * rad));
+          out.positions.push_back(static_cast<float>(cy + std::sin(ang) * rad));
+          out.positions.push_back(static_cast<float>(cz + std::cos(ang + 0.7) * rad));
+          out.colors.push_back(cr); out.colors.push_back(cg); out.colors.push_back(cb);
+        }
       }
-    }
-    for (int s = 0; s < kSegs; ++s) {
-      const std::uint32_t r0 = base_i + static_cast<std::uint32_t>(s * 4);
-      const std::uint32_t r1 = r0 + 4;
-      for (int c = 0; c < 4; ++c) {
-        const std::uint32_t cn = static_cast<std::uint32_t>((c + 1) % 4);
-        out.indices.push_back(r0 + static_cast<std::uint32_t>(c));
-        out.indices.push_back(r1 + static_cast<std::uint32_t>(c));
-        out.indices.push_back(r0 + cn);
-        out.indices.push_back(r0 + cn);
-        out.indices.push_back(r1 + static_cast<std::uint32_t>(c));
-        out.indices.push_back(r1 + cn);
+      for (int s = 0; s < kSegs; ++s) {
+        const std::uint32_t r0 = base_i + static_cast<std::uint32_t>(s * 4);
+        const std::uint32_t r1 = r0 + 4;
+        for (int c = 0; c < 4; ++c) {
+          const std::uint32_t cn = static_cast<std::uint32_t>((c + 1) % 4);
+          out.indices.push_back(r0 + static_cast<std::uint32_t>(c));
+          out.indices.push_back(r1 + static_cast<std::uint32_t>(c));
+          out.indices.push_back(r0 + cn);
+          out.indices.push_back(r0 + cn);
+          out.indices.push_back(r1 + static_cast<std::uint32_t>(c));
+          out.indices.push_back(r1 + cn);
+        }
       }
     }
   }

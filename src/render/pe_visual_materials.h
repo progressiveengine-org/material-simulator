@@ -63,6 +63,9 @@ struct PeVisualSettings {
 [[nodiscard]] fs::TexturePtr proceduralKasselLandscapePosterTexture();
 [[nodiscard]] fs::TexturePtr proceduralDfiDepartureLedTexture();
 [[nodiscard]] fs::TexturePtr proceduralKasselStreetBackdropTexture();
+[[nodiscard]] fs::TexturePtr proceduralFrenchWwiCamoTexture();
+[[nodiscard]] fs::TexturePtr proceduralRedClayBrickTexture();
+[[nodiscard]] fs::TexturePtr proceduralProvingGroundEarthTexture();
 
 /// PBR 4.0 Multi-Channel Surface Damage, Scorch/Burn & Wet/Ice Fresnel Decal ShaderPatch.
 [[nodiscard]] fs::ShaderPatchPtr createPbr4DamageDecalPatch(

@@ -700,9 +700,10 @@ struct Pe3DViewportApp {
   double ft10_obliq = 15.0, ft10_range = 150.0; bool ft10_xray = true;
   std::unique_ptr<ms::RenaultFtBallistics5Solver> ft10_sim; ms::RenaultFtBallistics5PeScene ft10_pe{}; std::string last_ft10_json = "{}";
 
-  // Scene 92: Brick-by-Brick 3D Structural Collapse & Reinforced Concrete Exposed Rebar 2.0 (93 Total Live PE 3D Scenes!)
+  // Scene 92: Brick-by-Brick 3D Structural Collapse & Reinforced Concrete Exposed Rebar 3.0 (93 Total Live PE 3D Scenes!)
   std::string rebar10_preset = "rc_frame_4f";
   double rebar10_load = 12.0, rebar10_ratio = 0.85, rebar10_grade = 7.5; bool rebar10_auto = true;
+  bool rebar10_user_interacted = false;
   std::unique_ptr<ms::StructuralCollapseRebar3DSolver> rebar10_sim; ms::StructuralCollapseRebarPeScene rebar10_pe{}; std::string last_rebar10_json = "{}";
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
@@ -1678,6 +1679,7 @@ struct Pe3DViewportApp {
     ft10_pe = ms::buildRenaultFtBallistics5PEScene(*ft10_sim);
   }
   void rebuildRebar10() {
+    rebar10_user_interacted = false;
     ms::StructuralCollapseRebarConfig c{};
     c.preset = ms::parseCollapseStructurePreset(rebar10_preset);
     c.live_load_kpa = std::clamp(rebar10_load, 1.0, 60.0);
@@ -2750,29 +2752,30 @@ struct Pe3DViewportApp {
           tx = 0.0; ty = 0.22; tz = 0.0; dist = 0.94;
         }
         break;
-      case 91:  // Museum-Scale Renault FT-17 (alexeyw/renault-ft-by-code No. 73523) 3D Armor & Ballistics 5.0
+      case 91:  // Museum-Scale Renault FT-17 (alexeyw/renault-ft-by-code No. 73523) 3D Armor & Ballistics 6.0
         if (!ft10_sim) rebuildFt10();
         if (ft10_sim && ft10_pe.scene) {
           if (!paused) {
-            if (ft10_sim->summary().sim_time_s > 4.6) ft10_sim->reset();
+            if (ft10_sim->summary().sim_time_s > 5.2) ft10_sim->reset();
             (void)ft10_sim->step(dt);
             ms::syncRenaultFtBallistics5PEScene(ft10_pe, *ft10_sim);
           }
           sc = ft10_pe.scene.get(); cam = ft10_pe.camera.get();
-          tx = 0.0; ty = 1.05; tz = 0.0; dist = 4.55;
+          tx = -0.15; ty = 1.25; tz = 0.0; dist = 5.65;
         }
         break;
-      case 92:  // Brick-by-Brick 3D Structural Collapse & Reinforced Concrete Exposed Rebar 2.0
+      case 92:  // Brick-by-Brick 3D Structural Collapse & Reinforced Concrete Exposed Rebar 3.0
       default:
         if (!rebar10_sim) rebuildRebar10();
         if (rebar10_sim && rebar10_pe.scene) {
           if (!paused) {
-            if (rebar10_sim->summary().sim_time_s > 7.5 && rebar10_auto) rebar10_sim->reset();
+            // Keep manual user demolition intact without auto-resetting once user clicks/knocks out a block!
+            if (rebar10_sim->summary().sim_time_s > 8.5 && rebar10_auto && !rebar10_user_interacted) rebar10_sim->reset();
             (void)rebar10_sim->step(dt);
             ms::syncStructuralCollapseRebarPEScene(rebar10_pe, *rebar10_sim);
           }
           sc = rebar10_pe.scene.get(); cam = rebar10_pe.camera.get();
-          tx = 0.0; ty = 2.05; tz = 0.0; dist = 9.2;
+          tx = 0.0; ty = 1.95; tz = 0.0; dist = 8.4;
         }
         break;
     }
@@ -2865,6 +2868,7 @@ struct Pe3DViewportApp {
                           bk.id, bk.floor_idx + 1, bk.axial_stress_mpa, bk.safety_factor,
                           rebar10_sim->summary().yielded_rebars);
             last_inspect_info = buf;
+            rebar10_user_interacted = true;
             rebar10_sim->knockoutBlock(bk.id);
             (void)rebar10_sim->step(0.016);
             ms::syncStructuralCollapseRebarPEScene(rebar10_pe, *rebar10_sim);
@@ -5518,6 +5522,7 @@ PE3D_EXPORT void pe3d_set_rebar10_params(const char* preset, double live_kpa, do
 PE3D_EXPORT int pe3d_rebar10_knockout(int block_id) {
   if (!g_app.rebar10_sim) g_app.rebuildRebar10();
   if (!g_app.rebar10_sim) return 0;
+  g_app.rebar10_user_interacted = true;
   const bool ok = g_app.rebar10_sim->knockoutBlock(block_id);
   (void)g_app.rebar10_sim->step(0.016);
   if (g_app.rebar10_pe.scene) ms::syncStructuralCollapseRebarPEScene(g_app.rebar10_pe, *g_app.rebar10_sim);
