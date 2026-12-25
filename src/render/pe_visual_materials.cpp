@@ -250,20 +250,32 @@ fs::TexturePtr proceduralGlassMicrocrackTexture() {
 fs::TexturePtr proceduralScorchSootDecalTexture() {
   static fs::TexturePtr cached = []() {
     constexpr int kS = 128;
-    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 0);
     for (int y = 0; y < kS; ++y) {
       for (int x = 0; x < kS; ++x) {
-        const double r = std::hypot(static_cast<double>(x - 64), static_cast<double>(y - 64)) / 64.0;
-        const double n = hash01(x / 2, y / 2, 0x7711u);
-        const double soot = std::clamp(0.18 + 0.65 * r + 0.16 * n, 0.08, 0.95);
+        const double dx = static_cast<double>(x - 64) / 64.0;
+        const double dy = static_cast<double>(y - 64) / 64.0;
+        const double r = std::hypot(dx, dy);
+        const double ang = std::atan2(dy, dx);
+        // Organic blast-soot tendrils radiating outward from turret opening, fading smoothly to zero at r >= 0.96!
+        const double rays = 0.5 + 0.5 * std::sin(ang * 9.0 + 0.7) * std::cos(ang * 5.0 - 0.4);
+        const double n = hash01(x / 3, y / 3, 0x7711u);
+        const double edge = std::clamp((0.94 - r + 0.14 * rays + 0.08 * (n - 0.5)) / 0.58, 0.0, 1.0);
+        const double alpha = (r < 0.96) ? (edge * edge * (0.78 + 0.22 * n)) : 0.0;
+        // Charred carbon black near core -> dark brownish cordite ash toward outer plume halo
+        const double shade = std::clamp(0.06 + 0.24 * r + 0.10 * n, 0.04, 0.42);
         const std::size_t o = static_cast<std::size_t>((y * kS + x) * 4);
-        px[o + 0] = toU8(soot * 1.04);
-        px[o + 1] = toU8(soot * 0.92);
-        px[o + 2] = toU8(soot * 0.84);
-        px[o + 3] = 255;
+        px[o + 0] = toU8(shade * 1.08);
+        px[o + 1] = toU8(shade * 0.92);
+        px[o + 2] = toU8(shade * 0.78);
+        px[o + 3] = toU8(alpha);
       }
     }
-    return makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_scorch_soot_decal");
+    auto tex = makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_scorch_soot_decal");
+    tex->wrapS = fs::Wrapping::ClampToEdge;
+    tex->wrapT = fs::Wrapping::ClampToEdge;
+    tex->repeat.set(1.0, 1.0);
+    return tex;
   }();
   return cached;
 }

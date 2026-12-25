@@ -87,7 +87,10 @@ void RenaultFtBallistics5Solver::reset() {
   impact_time_s_ = -1.0;
   turret_vx_ = 0.0; turret_vy_ = 0.0; turret_vz_ = 0.0;
   turret_vpitch_ = 0.0; turret_vroll_ = 0.0;
+  hull_vheave_ = 0.0; hull_vroll_ = 0.0; hull_vpitch_ = 0.0;
+  cookoff_recoil_applied_ = false;
   fragments_.clear();
+  shock_dust_.clear();
   summary_ = {};
 
   // Exact Renault FT-17 No. 73523 (alexeyw/renault-ft-by-code) armor thicknesses & hit points!
@@ -181,10 +184,39 @@ void RenaultFtBallistics5Solver::reset() {
   summary_.outcome = "INCOMING";
 }
 
+void RenaultFtBallistics5Solver::emitGroundShockDust(double strength) {
+  const double s = std::clamp(strength, 0.35, 2.2);
+  for (int k = 0; k < 56; ++k) {
+    if (shock_dust_.size() >= 96) break;
+    const int idx = static_cast<int>(shock_dust_.size());
+    const double ang = 2.0 * kPiF * (static_cast<double>(k) / 56.0) + (ftHash(idx, 13, 29) - 0.5) * 0.14;
+    const double rad = 0.85 + 0.55 * ftHash(idx, 19, 37);
+    const double spd = (1.8 + 3.6 * ftHash(idx, 41, 47)) * s;
+    FtShockDust3D d{};
+    d.x = std::cos(ang) * rad;
+    d.y = 0.10 + 0.16 * ftHash(idx, 53, 59);
+    d.z = std::sin(ang) * rad * 1.45;
+    d.vx = std::cos(ang) * spd;
+    d.vy = (0.30 + 0.85 * ftHash(idx, 61, 67)) * s;
+    d.vz = std::sin(ang) * spd * 1.15;
+    d.age_s = 0.0;
+    d.active = true;
+    shock_dust_.push_back(d);
+  }
+}
+
 void RenaultFtBallistics5Solver::resolveImpact() {
   if (summary_.impacted) return;
   summary_.impacted = true;
   impact_time_s_ = time_s_;
+  summary_.flash_intensity_01 = 1.0;
+
+  // Apply real 3-DOF suspension recoil impulse (p = m_shell * v_imp acting on 6500 kg FT-17 coil springs!)
+  const double imp_scale = std::clamp(shell_mass_kg_ * summary_.impact_velocity_ms / 1800.0, 0.06, 2.4);
+  hull_vroll_ += norm_x_ * 0.42 * imp_scale;
+  hull_vpitch_ -= norm_z_ * 0.34 * imp_scale;
+  hull_vheave_ -= 0.18 * imp_scale;
+  if (imp_scale > 0.25) emitGroundShockDust(0.55 * imp_scale);
 
   const double crit_ric_deg = analyticalRicochetCriticalAngleDeg(shell_cal_mm_, summary_.base_armor_mm, summary_.impact_velocity_ms);
   const bool is_heat = (cfg_.projectile == FtProjectileKind::Heat105mmShaped);
@@ -302,6 +334,27 @@ void RenaultFtBallistics5Solver::resolveImpact() {
       fragments_.push_back(sp);
     }
 
+    // Through-and-through far-side exit perforation when projectile massively overmatches both walls (75/105/120 mm)!
+    if (cfg_.zone == FtTargetZone::HullSide16mm && summary_.rha_penetration_mm > summary_.effective_los_mm * 2.2) {
+      summary_.exit_perforated = true;
+      for (int k = 0; k < 24; ++k) {
+        FtBallisticFragment3D ex{};
+        const double ang = 2.0 * kPiF * ftHash(k, 311, 317);
+        const double spd = 4.2 + 7.2 * ftHash(k, 331, 337);
+        ex.x = -hit_x_ - 0.05;
+        ex.y = hit_y_ + (ftHash(k, 347, 349) - 0.5) * 0.10;
+        ex.z = hit_z_ + (ftHash(k, 353, 359) - 0.5) * 0.10;
+        ex.vx = -spd * (0.75 + 0.25 * ftHash(k, 367, 373));
+        ex.vy = 0.8 + std::sin(ang) * spd * 0.45;
+        ex.vz = std::cos(ang) * spd * 0.50;
+        ex.sx = 0.020; ex.sy = 0.016; ex.sz = 0.016;
+        ex.color_hex = (k % 2 == 0) ? 0xfef08au : 0xf97316u;
+        ex.active = true;
+        ex.is_hot_spark = (k >= 6);
+        fragments_.push_back(ex);
+      }
+    }
+
     // Ammo rack cook-off & cast Berliet turret pop-off on heavy APHE / HEAT / APFSDS hull perforation!
     if (cfg_.projectile != FtProjectileKind::Rifle792SmkAp && cfg_.projectile != FtProjectileKind::Mauser132TufAt &&
         cfg_.zone != FtTargetZone::CastTurret22mm) {
@@ -376,6 +429,15 @@ RenaultFtBallisticsSummary RenaultFtBallistics5Solver::step(double dt_s) {
     }
     // Turret blow-off kinematics on ammo cook-off (arcs cleanly clear of hull onto ground beside tracks!)
     if (summary_.turret_popped && time_s_ > impact_time_s_ + 0.12) {
+      if (!cookoff_recoil_applied_) {
+        cookoff_recoil_applied_ = true;
+        // Massive internal cook-off gas pressure compresses FT-17 suspension downward & blasts shock dust under tracks!
+        hull_vheave_ -= 1.35;
+        hull_vroll_ += 0.72;
+        hull_vpitch_ -= 0.48;
+        summary_.flash_intensity_01 = 1.0;
+        emitGroundShockDust(1.45);
+      }
       turret_vy_ -= kGravityF * dt;
       summary_.turret_x_offset_m += turret_vx_ * dt;
       summary_.turret_y_offset_m += turret_vy_ * dt;
@@ -393,6 +455,38 @@ RenaultFtBallisticsSummary RenaultFtBallistics5Solver::step(double dt_s) {
         turret_vpitch_ *= 0.45; turret_vroll_ *= 0.45;
       }
     }
+
+    // 3-DOF FT-17 Coil-Spring Suspension Dynamics (m = 6500 kg, omega_n ~ 6.2 rad/s, zeta ~ 0.26)
+    {
+      constexpr double kWh = 42.0, kCh = 3.4;
+      constexpr double kWr = 34.0, kCr = 2.8;
+      constexpr double kWp = 36.0, kCp = 3.0;
+      hull_vheave_ += (-kWh * summary_.hull_heave_m - kCh * hull_vheave_) * dt;
+      hull_vroll_ += (-kWr * summary_.hull_roll_rad - kCr * hull_vroll_) * dt;
+      hull_vpitch_ += (-kWp * summary_.hull_pitch_rad - kCp * hull_vpitch_) * dt;
+      summary_.hull_heave_m = std::clamp(summary_.hull_heave_m + hull_vheave_ * dt, -0.14, 0.09);
+      summary_.hull_roll_rad = std::clamp(summary_.hull_roll_rad + hull_vroll_ * dt, -0.14, 0.14);
+      summary_.hull_pitch_rad = std::clamp(summary_.hull_pitch_rad + hull_vpitch_ * dt, -0.10, 0.10);
+    }
+
+    // Step expanding ground shock-dust ring beneath tracks!
+    int act_sd = 0;
+    for (auto& d : shock_dust_) {
+      if (!d.active) continue;
+      d.age_s += dt;
+      const double drag = std::exp(-1.85 * dt);
+      d.vx *= drag; d.vz *= drag;
+      d.vy = d.vy * drag + 0.16 * dt;
+      d.x += d.vx * dt; d.y = std::max(0.10, d.y + d.vy * dt); d.z += d.vz * dt;
+      if (d.age_s < 4.5) ++act_sd;
+      else d.active = false;
+    }
+    summary_.active_shock_dust = act_sd;
+
+    // Flash decay & progressive soot/scorch buildup around turret ring and crater
+    summary_.flash_intensity_01 = std::max(0.0, summary_.flash_intensity_01 * std::exp(-14.0 * dt));
+    const double target_scorch = summary_.ammo_cookoff ? 0.92 : (summary_.perforated ? 0.55 : 0.28);
+    summary_.scorch_intensity_01 = std::min(target_scorch, summary_.scorch_intensity_01 + 1.4 * dt);
     // Step all flying spall fragments, rivets, ceramic Voronoi shards & ERA plates!
     for (auto& f : fragments_) {
       if (!f.active) continue;
@@ -497,6 +591,63 @@ TubeShellMeshData RenaultFtBallistics5Solver::buildDeformedTargetPlateMesh() con
   return out;
 }
 
+TubeShellMeshData RenaultFtBallistics5Solver::buildExitPetalingPlateMesh() const {
+  TubeShellMeshData out{};
+  if (!summary_.exit_perforated) return out;
+  constexpr int kN = 16;
+  const double pw = 0.64, ph = 0.54;
+  const double cr_r = std::clamp(summary_.crater_diameter_mm * 0.5e-3 * 2.6, 0.045, 0.18);
+  const double cool = (impact_time_s_ >= 0.0) ? std::exp(-0.65 * std::max(0.0, time_s_ - impact_time_s_)) : 0.0;
+
+  // Outward-facing blown petals on far left hull wall (x = -0.468, outward normal = (-1, 0, 0))
+  for (int iv = 0; iv <= kN; ++iv) {
+    const double lv = (-0.5 + static_cast<double>(iv) / static_cast<double>(kN)) * ph;
+    for (int iu = 0; iu <= kN; ++iu) {
+      const double lu = (-0.5 + static_cast<double>(iu) / static_cast<double>(kN)) * pw;
+      const double r = std::hypot(lu, lv);
+      const double ang = std::atan2(lv, lu);
+      const double r_norm = r / std::max(0.02, cr_r);
+      const double petal = 1.0 + 0.52 * std::cos(ang * 5.0 - 0.3);
+      double disp_out = 0.008;
+      float bare = 0.0f, glow = 0.0f;
+      if (r_norm < 0.85) {
+        disp_out += 0.13 * (r_norm / 0.85) * petal;  // Torn steel petals flaring OUTWARD!
+        bare = 0.95f;
+        glow = static_cast<float>(cool * 0.90);
+      } else if (r_norm < 1.9) {
+        const double lip = std::exp(-std::pow((r_norm - 1.05) / 0.34, 2.0));
+        disp_out += 0.14 * lip * petal;
+        bare = static_cast<float>(0.85 * lip);
+        glow = static_cast<float>(cool * 0.80 * lip);
+      }
+      out.positions.push_back(static_cast<float>(-hit_x_ - disp_out));
+      out.positions.push_back(static_cast<float>(hit_y_ + lv));
+      out.positions.push_back(static_cast<float>(hit_z_ + lu));
+
+      float rc = 0.29f + (0.78f - 0.29f) * bare;
+      float gc = 0.27f + (0.80f - 0.27f) * bare;
+      float bc = 0.16f + (0.82f - 0.16f) * bare;
+      if (r_norm < 0.58) {
+        rc = 0.04f; gc = 0.04f; bc = 0.04f;  // Torn-open dark exit hole!
+      } else if (glow > 0.02f) {
+        rc = std::min(1.0f, rc + 0.95f * glow);
+        gc = std::min(1.0f, gc + 0.42f * glow);
+        bc = std::max(0.04f, bc * (1.0f - 0.7f * glow));
+      }
+      out.colors.push_back(rc); out.colors.push_back(gc); out.colors.push_back(bc);
+    }
+  }
+  for (int iv = 0; iv < kN; ++iv) {
+    for (int iu = 0; iu < kN; ++iu) {
+      const std::uint32_t r0 = static_cast<std::uint32_t>(iv * (kN + 1) + iu);
+      const std::uint32_t r1 = r0 + static_cast<std::uint32_t>(kN + 1);
+      out.indices.push_back(r0); out.indices.push_back(r0 + 1); out.indices.push_back(r1);
+      out.indices.push_back(r0 + 1); out.indices.push_back(r1 + 1); out.indices.push_back(r1);
+    }
+  }
+  return out;
+}
+
 std::string RenaultFtBallistics5Solver::statusJson() const {
   std::ostringstream o;
   o << std::fixed << std::setprecision(2)
@@ -511,10 +662,14 @@ std::string RenaultFtBallistics5Solver::statusJson() const {
     << ",\"crater_depth_mm\":" << summary_.crater_depth_mm
     << ",\"crater_diam_mm\":" << summary_.crater_diameter_mm
     << ",\"peak_temp_c\":" << summary_.peak_temp_c
+    << ",\"hull_heave_mm\":" << (summary_.hull_heave_m * 1e3)
+    << ",\"hull_roll_deg\":" << (summary_.hull_roll_rad * 180.0 / kPiF)
     << ",\"rivets_popped\":" << summary_.popped_rivets
     << ",\"spall_count\":" << summary_.spall_fragments
     << ",\"ceramic_shattered\":" << summary_.shattered_ceramic_tiles
+    << ",\"shock_dust\":" << summary_.active_shock_dust
     << ",\"perforated\":" << (summary_.perforated ? "true" : "false")
+    << ",\"exit_perforated\":" << (summary_.exit_perforated ? "true" : "false")
     << ",\"ricocheted\":" << (summary_.ricocheted ? "true" : "false")
     << ",\"era_detonated\":" << (summary_.era_detonated ? "true" : "false")
     << ",\"ammo_cookoff\":" << (summary_.ammo_cookoff ? "true" : "false")

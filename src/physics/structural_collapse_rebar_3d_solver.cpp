@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <initializer_list>
 #include <iomanip>
 #include <sstream>
 
@@ -66,6 +67,8 @@ void StructuralCollapseRebar3DSolver::buildStructure() {
   rebars_.clear();
   dust_.clear();
   rubble_.clear();
+  windows_.clear();
+  glass_shards_.clear();
   int next_id = 0;
 
   auto addBlk = [&](int fl, int bay, bool col, bool slab, bool timber,
@@ -162,13 +165,13 @@ void StructuralCollapseRebar3DSolver::buildStructure() {
           }
         }
       }
-      // Brick infill spandrel walls between columns on brick apartment preset
-      if (is_brick) {
-        for (int b = 0; b < 2; ++b) {
-          const double bx = (b == 0) ? -0.775 : 0.775;
-          addBlk(f, b, false, false, false, bx, y_base + 0.24, -0.85, 1.08, 0.44, 0.26, 1800.0);
-          addBlk(f, b, false, false, false, bx, y_base + 0.24,  0.85, 1.08, 0.44, 0.26, 1800.0);
-        }
+      // Architectural facade sill spandrel walls on every floor (brick masonry or RC concrete parapet)
+      for (int b = 0; b < 2; ++b) {
+        const double bx = (b == 0) ? -0.775 : 0.775;
+        const double sp_h = is_brick ? 0.42 : 0.28;
+        const double sp_w = is_brick ? 1.08 : 1.18;
+        addBlk(f, b, false, false, false, bx, y_base + 0.5 * sp_h + 0.04, -0.85, sp_w, sp_h, 0.22, is_brick ? 1800.0 : 2350.0);
+        addBlk(f, b, false, false, false, bx, y_base + 0.5 * sp_h + 0.04,  0.85, sp_w, sp_h, 0.22, is_brick ? 1800.0 : 2350.0);
       }
       // 4 segmented concrete floor slab panels per story (linked by horizontal top/bottom B500B steel rebar!)
       int si = 0;
@@ -182,6 +185,29 @@ void StructuralCollapseRebar3DSolver::buildStructure() {
           addRebar(col_ids[static_cast<std::size_t>(f)][static_cast<std::size_t>(b * 2 + sz_i)], sid);
           addRebar(col_ids[static_cast<std::size_t>(f)][static_cast<std::size_t>((b + 1) * 2 + sz_i)], sid);
           ++si;
+        }
+      }
+      // 4 Facade Glass Windows per floor (front z = +0.85 & back z = -0.85, 16 total panes that shatter on frame racking!)
+      for (int b = 0; b < 2; ++b) {
+        const double wx = (b == 0) ? -0.775 : 0.775;
+        const double wy = y_base + (is_brick ? 0.69 : 0.63);
+        const double wh = is_brick ? 0.46 : 0.58;
+        const double ww = is_brick ? 1.04 : 1.16;
+        for (int sz_i = 0; sz_i < 2; ++sz_i) {
+          BuildingWindowPane3D w{};
+          w.floor_idx = f;
+          w.bay_idx = b;
+          w.col_left_id = col_ids[static_cast<std::size_t>(f)][static_cast<std::size_t>(b * 2 + sz_i)];
+          w.col_right_id = col_ids[static_cast<std::size_t>(f)][static_cast<std::size_t>((b + 1) * 2 + sz_i)];
+          w.slab_top_id = slab_ids[static_cast<std::size_t>(f)][static_cast<std::size_t>(b * 2 + sz_i)];
+          w.x = wx;
+          w.y = wy;
+          w.z = (sz_i == 0) ? -0.85 : 0.85;
+          w.sx = ww;
+          w.sy = wh;
+          w.sz = 0.024;
+          w.outward_nz = (sz_i == 0) ? -1.0 : 1.0;
+          windows_.push_back(w);
         }
       }
       // Tie adjacent slab halves together across the middle girder with continuous steel rebar
@@ -238,15 +264,22 @@ void StructuralCollapseRebar3DSolver::solveLoadPaths() {
       // Base load per floor (~185 kN dead + live) redistributed across remaining intact columns on this floor!
       double load_kn = (static_cast<double>(stories_above) * (145.0 + cfg_.live_load_kpa * 9.5)) /
                        (static_cast<double>(n_intact) * 0.5);
-      // Eccentric load amplification when a neighboring column in the same bay is missing!
+      // Eccentric load amplification + dynamic pancake impact impulse from collapsing adjacent slabs!
       int missing_neighbors = 0;
+      double dynamic_pancake_kn = 0.0;
       for (const auto& other : blocks_) {
-        if (&other == &b || !other.is_column || other.floor_idx != b.floor_idx) continue;
-        if ((other.knocked_out || other.collapsed) && std::hypot(other.x0 - b.x0, other.z0 - b.z0) < 2.0) {
+        if (&other == &b) continue;
+        if (other.is_column && other.floor_idx == b.floor_idx &&
+            (other.knocked_out || other.collapsed) && std::hypot(other.x0 - b.x0, other.z0 - b.z0) < 2.0) {
           ++missing_neighbors;
         }
+        if (other.is_slab && other.collapsed && !other.knocked_out && other.vy < -1.5 &&
+            std::hypot(other.x - b.x0, other.z - b.z0) < 1.35) {
+          // Falling slab dynamic impact factor (DIF = 2.0) pulling & shocking adjacent intact columns!
+          dynamic_pancake_kn += (other.mass_kg * std::abs(other.vy) * 0.025);
+        }
       }
-      load_kn *= (1.0 + 0.85 * static_cast<double>(missing_neighbors));
+      load_kn = load_kn * (1.0 + 0.85 * static_cast<double>(missing_neighbors)) + dynamic_pancake_kn;
       const double area_m2 = b.sx * b.sz;
       const double rebar_boost = 1.0 + 0.35 * cfg_.rebar_ratio_pct;
       const double sf = analyticalColumnSafetyFactor(fc_eff * rebar_boost, area_m2, load_kn);
@@ -363,6 +396,32 @@ void StructuralCollapseRebar3DSolver::emitRubbleSpall(double x, double y, double
   }
 }
 
+void StructuralCollapseRebar3DSolver::shatterWindow(BuildingWindowPane3D& win) {
+  if (win.shattered) return;
+  win.shattered = true;
+  win.racking_drift_01 = 1.0;
+  // Eject 8-10 jagged translucent glass dagger shards outward from the racked facade window opening!
+  for (int k = 0; k < 9; ++k) {
+    if (glass_shards_.size() >= 112) break;
+    const int idx = static_cast<int>(glass_shards_.size());
+    WindowGlassShard3D sh{};
+    sh.x = win.x + (scHash(idx, 17, 23) - 0.5) * win.sx * 0.85;
+    sh.y = win.y + (scHash(idx, 29, 31) - 0.5) * win.sy * 0.85;
+    sh.z = win.z + win.outward_nz * 0.05;
+    sh.vx = (scHash(idx, 37, 41) - 0.5) * 2.2;
+    sh.vy = 0.25 + 1.35 * scHash(idx, 43, 47);
+    sh.vz = win.outward_nz * (1.45 + 2.65 * scHash(idx, 53, 59));
+    sh.wx = (scHash(idx, 61, 67) - 0.5) * 14.0;
+    sh.wy = (scHash(idx, 71, 73) - 0.5) * 12.0;
+    sh.wz = (scHash(idx, 79, 83) - 0.5) * 14.0;
+    sh.sx = 0.09 + 0.11 * scHash(idx, 89, 97);
+    sh.sy = 0.07 + 0.09 * scHash(idx, 101, 103);
+    sh.sz = 0.012;
+    sh.active = true;
+    glass_shards_.push_back(sh);
+  }
+}
+
 void StructuralCollapseRebar3DSolver::reset() {
   time_s_ = 0.0;
   auto_triggered_ = false;
@@ -409,6 +468,7 @@ StructuralCollapseRebarSummary StructuralCollapseRebar3DSolver::step(double dt_s
           b.knocked_out = true;
           b.collapsed = true;
           emitDustBurst(b.x, b.y, b.z, 16);
+          emitRubbleSpall(b.x, b.y, b.z, b.is_timber ? 0x8b5a2bu : (cfg_.preset == CollapseStructurePreset::BrickMasonryApartment4F ? 0xa3432fu : 0x8b929au), 5);
         }
       }
       solveLoadPaths();
@@ -463,12 +523,20 @@ StructuralCollapseRebarSummary StructuralCollapseRebar3DSolver::step(double dt_s
     b.ry += b.wy * dt;
     b.rz += b.wz * dt;
 
-    // Exact rotated-OBB vertical half-extent + conical rubble pile stacking guarantees ZERO floor penetration!
+    // Exact rotated-OBB vertical half-extent + true inter-block pancake stacking (ZERO slab/floor interpenetration!)
     const double cx = std::cos(b.rx), sx_r = std::sin(b.rx);
     const double cz = std::cos(b.rz), sz_r = std::sin(b.rz);
     const double obb_half_h = 0.5 * (std::abs(sz_r) * b.sx + std::abs(cx * cz) * b.sy + std::abs(sx_r) * b.sz);
-    const double pile_lift = 0.14 * static_cast<double>(b.floor_idx) * std::exp(-0.22 * (b.x * b.x + b.z * b.z));
-    const double floor_y = std::max(0.5 * b.sy, obb_half_h) + pile_lift;
+    double stack_base_y = 0.0;
+    for (const auto& lower : blocks_) {
+      if (&lower == &b || lower.knocked_out || !lower.collapsed) continue;
+      if (lower.floor_idx < b.floor_idx && lower.y < b.y + 0.25 &&
+          std::hypot(lower.x - b.x, lower.z - b.z) < 0.92) {
+        stack_base_y = std::max(stack_base_y, lower.y + 0.42 * lower.sy);
+      }
+    }
+    const double pile_lift = 0.08 * static_cast<double>(b.floor_idx) * std::exp(-0.22 * (b.x * b.x + b.z * b.z));
+    const double floor_y = std::max(0.5 * b.sy, obb_half_h) + std::max(pile_lift, stack_base_y);
     if (b.y < floor_y) {
       if (b.vy < -1.8) {
         emitDustBurst(b.x, floor_y + 0.15, b.z, 12);
@@ -482,9 +550,47 @@ StructuralCollapseRebarSummary StructuralCollapseRebar3DSolver::step(double dt_s
     max_defl_mm = std::max(max_defl_mm, std::abs(b.y0 - b.y) * 1e3);
   }
 
+  // Evaluate Facade Window Frame Racking Drift & Shatter Glass Panes into Flying 6-DOF Shards!
+  int shat_win = 0;
+  for (auto& w : windows_) {
+    if (w.shattered) { ++shat_win; continue; }
+    bool trig = false;
+    double drift = 0.0;
+    for (int bid : {w.col_left_id, w.col_right_id, w.slab_top_id}) {
+      if (bid < 0 || bid >= static_cast<int>(blocks_.size())) continue;
+      const auto& blk = blocks_[static_cast<std::size_t>(bid)];
+      if (blk.knocked_out || blk.collapsed || blk.damage_01 > 0.72) trig = true;
+      drift = std::max(drift, std::hypot(blk.x - blk.x0, blk.y - blk.y0) * 6.0);
+    }
+    w.racking_drift_01 = std::clamp(drift, 0.0, 1.0);
+    if (trig || drift > 0.08) {
+      shatterWindow(w);
+      ++shat_win;
+    }
+  }
+
+  // Step 6-DOF Shattered Facade Window Glass Shards (strictly >= floor y = 0!)
+  int act_shards = 0;
+  for (auto& sh : glass_shards_) {
+    if (!sh.active) continue;
+    ++act_shards;
+    sh.vy -= kGravityS * dt;
+    sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.z += sh.vz * dt;
+    sh.rx += sh.wx * dt; sh.ry += sh.wy * dt; sh.rz += sh.wz * dt;
+    const double fy = 0.015;
+    if (sh.y < fy) {
+      sh.y = fy;
+      sh.vy = -sh.vy * 0.25;
+      sh.vx *= 0.72; sh.vz *= 0.72;
+      sh.wx *= 0.45; sh.wy *= 0.45; sh.wz *= 0.45;
+    }
+  }
+
   // Step 6-DOF fractured concrete & brick rubble debris chunks!
+  int act_rubble = 0;
   for (auto& c : rubble_) {
     if (!c.active) continue;
+    ++act_rubble;
     c.vy -= kGravityS * dt;
     c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt;
     c.rx += c.wx * dt; c.ry += c.wy * dt; c.rz += c.wz * dt;
@@ -518,6 +624,10 @@ StructuralCollapseRebarSummary StructuralCollapseRebar3DSolver::step(double dt_s
   summary_.total_rebars = static_cast<int>(rebars_.size());
   summary_.yielded_rebars = yielded_r;
   summary_.snapped_rebars = snapped_r;
+  summary_.total_windows = static_cast<int>(windows_.size());
+  summary_.shattered_windows = shat_win;
+  summary_.active_glass_shards = act_shards;
+  summary_.active_rubble = act_rubble;
   summary_.active_dust = act_dust;
   summary_.max_deflection_mm = max_defl_mm;
   summary_.collapsed_fraction_01 = static_cast<double>(failed_cnt) / std::max(1.0, static_cast<double>(summary_.total_blocks));
@@ -601,6 +711,10 @@ std::string StructuralCollapseRebar3DSolver::statusJson() const {
     << ",\"total_rebars\":" << summary_.total_rebars
     << ",\"yielded_rebars\":" << summary_.yielded_rebars
     << ",\"snapped_rebars\":" << summary_.snapped_rebars
+    << ",\"total_windows\":" << summary_.total_windows
+    << ",\"shattered_windows\":" << summary_.shattered_windows
+    << ",\"glass_shards\":" << summary_.active_glass_shards
+    << ",\"rubble_chunks\":" << summary_.active_rubble
     << ",\"active_dust\":" << summary_.active_dust
     << ",\"min_sf\":" << summary_.min_safety_factor
     << ",\"max_stress_mpa\":" << summary_.max_stress_mpa

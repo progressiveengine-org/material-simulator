@@ -77,6 +77,28 @@ struct CollapseRubbleChunk3D {
   bool active = false;
 };
 
+struct BuildingWindowPane3D {
+  int floor_idx = 0;
+  int bay_idx = 0;
+  int col_left_id = -1;
+  int col_right_id = -1;
+  int slab_top_id = -1;
+  double x = 0.0, y = 0.0, z = 0.0;
+  double sx = 1.12, sy = 0.56, sz = 0.024;
+  double outward_nz = 1.0;
+  double racking_drift_01 = 0.0;
+  bool shattered = false;
+};
+
+struct WindowGlassShard3D {
+  double x = 0.0, y = 0.0, z = 0.0;
+  double vx = 0.0, vy = 0.0, vz = 0.0;
+  double rx = 0.0, ry = 0.0, rz = 0.0;
+  double wx = 0.0, wy = 0.0, wz = 0.0;
+  double sx = 0.11, sy = 0.08, sz = 0.012;
+  bool active = false;
+};
+
 struct StructuralCollapseRebarSummary {
   double sim_time_s = 0.0;
   int total_blocks = 0;
@@ -86,6 +108,10 @@ struct StructuralCollapseRebarSummary {
   int total_rebars = 0;
   int yielded_rebars = 0;
   int snapped_rebars = 0;
+  int total_windows = 0;
+  int shattered_windows = 0;
+  int active_glass_shards = 0;
+  int active_rubble = 0;
   int active_dust = 0;
   double min_safety_factor = 4.0;
   double max_stress_mpa = 0.0;
@@ -127,12 +153,15 @@ class StructuralCollapseRebar3DSolver {
   [[nodiscard]] const std::vector<RebarRod3D>& rebars() const noexcept { return rebars_; }
   [[nodiscard]] const std::vector<CollapseDustParticle3D>& dust() const noexcept { return dust_; }
   [[nodiscard]] const std::vector<CollapseRubbleChunk3D>& rubble() const noexcept { return rubble_; }
+  [[nodiscard]] const std::vector<BuildingWindowPane3D>& windows() const noexcept { return windows_; }
+  [[nodiscard]] const std::vector<WindowGlassShard3D>& glassShards() const noexcept { return glass_shards_; }
 
  private:
   void buildStructure();
   void solveLoadPaths();
   void emitDustBurst(double x, double y, double z, int count);
   void emitRubbleSpall(double x, double y, double z, std::uint32_t color_hex, int count);
+  void shatterWindow(BuildingWindowPane3D& win);
 
   StructuralCollapseRebarConfig cfg_{};
   StructuralCollapseRebarSummary summary_{};
@@ -140,6 +169,8 @@ class StructuralCollapseRebar3DSolver {
   std::vector<RebarRod3D> rebars_;
   std::vector<CollapseDustParticle3D> dust_;
   std::vector<CollapseRubbleChunk3D> rubble_;
+  std::vector<BuildingWindowPane3D> windows_;
+  std::vector<WindowGlassShard3D> glass_shards_;
 
   double time_s_ = 0.0;
   bool auto_triggered_ = false;

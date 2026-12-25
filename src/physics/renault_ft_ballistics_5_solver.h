@@ -57,6 +57,13 @@ struct FtBallisticFragment3D {
   bool is_era_plate = false;
 };
 
+struct FtShockDust3D {
+  double x = 0.0, y = 0.0, z = 0.0;
+  double vx = 0.0, vy = 0.0, vz = 0.0;
+  double age_s = 0.0;
+  bool active = false;
+};
+
 struct RenaultFtBallisticsSummary {
   double sim_time_s = 0.0;
   double impact_velocity_ms = 760.0;
@@ -76,11 +83,18 @@ struct RenaultFtBallisticsSummary {
   double turret_z_offset_m = 0.0;
   double turret_pitch_rad = 0.0;
   double turret_roll_rad = 0.0;
+  double hull_heave_m = 0.0;
+  double hull_roll_rad = 0.0;
+  double hull_pitch_rad = 0.0;
+  double scorch_intensity_01 = 0.0;
+  double flash_intensity_01 = 0.0;
   int popped_rivets = 0;
   int spall_fragments = 0;
   int shattered_ceramic_tiles = 0;
+  int active_shock_dust = 0;
   bool impacted = false;
   bool perforated = false;
+  bool exit_perforated = false;
   bool ricocheted = false;
   bool era_detonated = false;
   bool ammo_cookoff = false;
@@ -106,6 +120,8 @@ class RenaultFtBallistics5Solver {
 
   /// Live 24x24 plastically deformable struck armor patch with 3D punched crater, radial petals & glowing rim!
   [[nodiscard]] TubeShellMeshData buildDeformedTargetPlateMesh() const;
+  /// Live 16x16 far-side through-and-through jagged outward exit petaling plate (75/105/120mm overmatch)!
+  [[nodiscard]] TubeShellMeshData buildExitPetalingPlateMesh() const;
   [[nodiscard]] std::string statusJson() const;
 
   // Analytical reference equations for Experimental V&V 8.5 (VV-201 .. VV-208)
@@ -117,13 +133,19 @@ class RenaultFtBallistics5Solver {
   [[nodiscard]] const RenaultFtBallisticsConfig& config() const noexcept { return cfg_; }
   [[nodiscard]] const RenaultFtBallisticsSummary& summary() const noexcept { return summary_; }
   [[nodiscard]] const std::vector<FtBallisticFragment3D>& fragments() const noexcept { return fragments_; }
+  [[nodiscard]] const std::vector<FtShockDust3D>& shockDust() const noexcept { return shock_dust_; }
+  [[nodiscard]] double hitX() const noexcept { return hit_x_; }
+  [[nodiscard]] double hitY() const noexcept { return hit_y_; }
+  [[nodiscard]] double hitZ() const noexcept { return hit_z_; }
 
  private:
   void resolveImpact();
+  void emitGroundShockDust(double strength);
 
   RenaultFtBallisticsConfig cfg_{};
   RenaultFtBallisticsSummary summary_{};
   std::vector<FtBallisticFragment3D> fragments_;
+  std::vector<FtShockDust3D> shock_dust_;
 
   double time_s_ = 0.0;
   double impact_time_s_ = -1.0;
@@ -136,6 +158,10 @@ class RenaultFtBallistics5Solver {
   double turret_vy_ = 0.0;
   double turret_vz_ = 0.0;
   double turret_vpitch_ = 0.0, turret_vroll_ = 0.0;
+  double hull_vheave_ = 0.0;
+  double hull_vroll_ = 0.0;
+  double hull_vpitch_ = 0.0;
+  bool cookoff_recoil_applied_ = false;
 };
 
 }  // namespace ms

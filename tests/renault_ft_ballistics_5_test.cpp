@@ -53,8 +53,23 @@ int main() {
     const auto& s = sol.summary();
     assert(s.perforated && s.popped_rivets >= 8 && s.ammo_cookoff && s.turret_popped);
     assert(std::abs(s.turret_x_offset_m) > 1.0);
+    assert(s.scorch_intensity_01 > 0.5);
+    assert(!sol.shockDust().empty());
     const auto mesh = sol.buildDeformedTargetPlateMesh();
     assert(mesh.positions.size() == 625 * 3 && !mesh.indices.empty());
+  }
+
+  // 3b. 75 mm APCBC overmatches both 16 mm hull walls -> through-and-through exit petaling mesh!
+  {
+    RenaultFtBallisticsConfig c{};
+    c.projectile = FtProjectileKind::Kwk75mmApcbc;
+    c.armor = FtArmorPackage::HistoricalRivetedFt17;
+    c.zone = FtTargetZone::HullSide16mm;
+    RenaultFtBallistics5Solver sol(c);
+    for (int k = 0; k < 100; ++k) (void)sol.step(1.0 / 60.0);
+    assert(sol.summary().perforated && sol.summary().exit_perforated);
+    const auto emesh = sol.buildExitPetalingPlateMesh();
+    assert(!emesh.positions.empty() && !emesh.indices.empty());
   }
 
   // 4. Composite SiC Ceramic arrests 37 mm APHE & cuts 120 mm DM53 spall by >= 70%

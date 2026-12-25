@@ -1030,7 +1030,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=34";
+  const WASM_VER = "v=35";
   function initPe3DBridge() {
     const statusBadge = document.getElementById("pe3d-status");
     const script = document.createElement("script");
@@ -8072,10 +8072,10 @@
     ctx.fillText("Switch to 3D Progressive Engine view for museum-scale Renault FT-17 (alexeyw/renault-ft-by-code), live 24x24 crater, ERA blast & turret pop-off!", bx, H - 24);
 
     const items = [
-      ["RHA Pen / Effective LOS", `${Number(s.pen_mm || 0).toFixed(1)} mm vs ${Number(s.los_mm || 0).toFixed(1)} mm (${Number(s.obliquity_deg || 0).toFixed(0)} deg)`],
-      ["Velocity / KE", `${Number(s.impact_v_ms || 0).toFixed(0)} -> ${Number(s.residual_v_ms || 0).toFixed(0)} m/s | ${Number(s.ke_kj || 0).toFixed(1)} kJ`],
+      ["RHA Pen / Effective LOS", `${Number(s.pen_mm || 0).toFixed(1)} mm vs ${Number(s.los_mm || 0).toFixed(1)} mm (${Number(s.obliquity_deg || 0).toFixed(0)} deg)${s.exit_perforated ? " [THROUGH-EXIT!]" : ""}`],
+      ["Velocity / Hull Recoil", `${Number(s.impact_v_ms || 0).toFixed(0)} -> ${Number(s.residual_v_ms || 0).toFixed(0)} m/s | Heave ${Number(s.hull_heave_mm || 0).toFixed(0)} mm, Roll ${Number(s.hull_roll_deg || 0).toFixed(1)} deg`],
       ["Crater / Temp / Rivets", `d=${Number(s.crater_depth_mm || 0).toFixed(1)} mm, D=${Number(s.crater_diam_mm || 0).toFixed(0)} mm | ${Number(s.peak_temp_c || 20).toFixed(0)} C | ${s.rivets_popped || 0} rivets`],
-      ["Spall / Ceramic / Cook-Off", `${s.spall_count || 0} spall | ${s.ceramic_shattered || 0} SiC tiles | ${s.ammo_cookoff ? "AMMO COOK-OFF + TURRET POP!" : (s.era_detonated ? "ERA DETONATED" : "NO COOK-OFF")}`],
+      ["Spall / Shock / Cook-Off", `${s.spall_count || 0} spall | ${s.shock_dust || 0} blast dust | ${s.ammo_cookoff ? "AMMO COOK-OFF + TURRET POP!" : (s.era_detonated ? "ERA DETONATED" : "NO COOK-OFF")}`],
     ];
     updateTelemetry(items, s.perforated ? "danger" : (s.ricocheted ? "warn" : "safe"), `${s.outcome || "INCOMING"}`);
   }
@@ -8121,9 +8121,9 @@
 
     const items = [
       ["Blocks Intact / Failed", `${s.intact_blocks || 0} intact | ${s.failed_blocks || 0} failed / ${s.total_blocks || 0} (${Number(s.collapsed_pct || 0).toFixed(1)}%)`],
-      ["Min Safety Factor / Stress", `SF_min = ${Number(s.min_sf || 0).toFixed(2)} | Peak ${Number(s.max_stress_mpa || 0).toFixed(2)} MPa`],
+      ["Windows / Glass Shards", `${s.shattered_windows || 0} / ${s.total_windows || 0} shattered | ${s.glass_shards || 0} glass shards | ${s.rubble_chunks || 0} rubble`],
       ["Exposed B500B Rebar Rods", `${s.yielded_rebars || 0} yielded | ${s.snapped_rebars || 0} snapped / ${s.total_rebars || 0}`],
-      ["Weight / Deflection / Dust", `${Number(s.total_weight_kn || 0).toFixed(0)} kN | ${Number(s.max_defl_mm || 0).toFixed(0)} mm | ${s.active_dust || 0} dust plumes`],
+      ["SF / Deflection / Dust", `SF_min=${Number(s.min_sf || 0).toFixed(2)} | ${Number(s.max_defl_mm || 0).toFixed(0)} mm | ${s.active_dust || 0} dust plumes`],
     ];
     updateTelemetry(items, colFrac > 0.15 ? "danger" : (colFrac > 0.01 ? "warn" : "safe"), `${s.regime || "STABLE"}`);
   }

@@ -31,6 +31,12 @@ int main() {
       const auto rmesh = sol.buildExposedRebarMesh();
       assert(!rmesh.positions.empty() && !rmesh.indices.empty());
     }
+    if (pr == 0 || pr == 1) {
+      // Facade glass windows rack & shatter into flying 6-DOF glass shards during progressive collapse!
+      assert(s.total_windows == 16);
+      assert(s.shattered_windows > 0 && s.active_glass_shards > 0);
+      assert(s.active_rubble > 0);
+    }
   }
 
   // 2. Interactive manual click-to-knockout removes specific block & redistributes load paths

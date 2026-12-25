@@ -10283,7 +10283,8 @@ RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBall
       }
     }
 
-    // Twin Museum-Grade Track Suspension Bogies with Spoked Front Idlers, Closed 42-Shoe Tracks & Return Rollers!
+    // Twin Museum-Grade Track Suspension Bogies kept planted in tracks_group while sprung hull_group rocks on coil springs!
+    out.tracks_group = fs::make<fs::Group>();
     auto shared_track_loop_geo = buildRenaultFtClosedTrackGeometry();
     auto shared_idler_rim_geo = fs::cylinderGeometry(0.382, 0.382, 0.22, 22);
     auto shared_idler_hub_geo = fs::cylinderGeometry(0.11, 0.11, 0.27, 14);
@@ -10298,42 +10299,42 @@ RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBall
       track_loop->position.set(tx, 0.0, 0.0);
       track_loop->castShadow = true;
       track_loop->receiveShadow = true;
-      out.hull_group->add(track_loop);
+      out.tracks_group->add(track_loop);
 
       // Sloped upper armored track girder beam + suspension spring housing
       auto girder = fs::make<fs::Mesh>(fs::boxGeometry(0.24, 0.22, 2.52), frame_mat);
       girder->position.set(tx, 0.62, -0.02);
       girder->castShadow = true;
-      out.hull_group->add(girder);
+      out.tracks_group->add(girder);
 
       auto lower_beam = fs::make<fs::Mesh>(fs::boxGeometry(0.26, 0.14, 2.15), frame_mat);
       lower_beam->position.set(tx, 0.28, -0.04);
-      out.hull_group->add(lower_beam);
+      out.tracks_group->add(lower_beam);
 
       // Heavy helical coil-spring tensioner cylinder on upper track frame
       auto spring_cyl = fs::make<fs::Mesh>(fs::cylinderGeometry(0.068, 0.068, 0.42, 12), dark_steel_mat);
       spring_cyl->rotation.x = 1.5707963267948966;
       spring_cyl->position.set(tx, 0.66, 0.65);
-      out.hull_group->add(spring_cyl);
+      out.tracks_group->add(spring_cyl);
 
       // Authentic Wooden-Core + Steel-Rimmed Spoked Front Idler Wheel (z = +1.42, y = 0.44, R = 0.383)
       auto idler_core = fs::make<fs::Mesh>(shared_idler_rim_geo, wood_hub_mat);
       idler_core->rotation.z = 1.5707963267948966;
       idler_core->position.set(tx, 0.44, 1.42);
       idler_core->castShadow = true;
-      out.hull_group->add(idler_core);
+      out.tracks_group->add(idler_core);
 
       auto idler_hub = fs::make<fs::Mesh>(shared_idler_hub_geo, dark_steel_mat);
       idler_hub->rotation.z = 1.5707963267948966;
       idler_hub->position.set(tx, 0.44, 1.42);
-      out.hull_group->add(idler_hub);
+      out.tracks_group->add(idler_hub);
 
       // 4 Diametral Steel Spokes (= 8 radial spokes visible on outer face of front idler!)
       for (int sp = 0; sp < 4; ++sp) {
         auto spoke = fs::make<fs::Mesh>(shared_spoke_geo, worn_steel_mat);
         spoke->position.set(tx, 0.44, 1.42);
         spoke->rotation.x = static_cast<double>(sp) * 0.78539816;
-        out.hull_group->add(spoke);
+        out.tracks_group->add(spoke);
       }
 
       // Rear Toothed Drive Sprocket (z = -1.42, y = 0.50, R = 0.305)
@@ -10341,22 +10342,23 @@ RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBall
       sprocket->rotation.z = 1.5707963267948966;
       sprocket->position.set(tx, 0.50, -1.42);
       sprocket->castShadow = true;
-      out.hull_group->add(sprocket);
+      out.tracks_group->add(sprocket);
 
       // 9 Lower Road Wheels + 6 Upper Return Rollers
       for (int w = 0; w < 9; ++w) {
         auto rw = fs::make<fs::Mesh>(shared_roadwheel_geo, dark_steel_mat);
         rw->rotation.z = 1.5707963267948966;
         rw->position.set(tx, 0.155, -1.04 + static_cast<double>(w) * 0.255);
-        out.hull_group->add(rw);
+        out.tracks_group->add(rw);
       }
       for (int r = 0; r < 6; ++r) {
         auto rr = fs::make<fs::Mesh>(shared_roller_geo, worn_steel_mat);
         rr->rotation.z = 1.5707963267948966;
         rr->position.set(tx, 0.795, -0.95 + static_cast<double>(r) * 0.38);
-        out.hull_group->add(rr);
+        out.tracks_group->add(rr);
       }
     }
+    out.scene->add(out.tracks_group);
   }
   out.scene->add(out.hull_group);
 
@@ -10418,7 +10420,8 @@ RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBall
       out.interior_group->add(lev);
     }
   }
-  out.scene->add(out.interior_group);
+  // Attach interior directly inside sprung hull_group so engine/ammo rock faithfully with suspension!
+  out.hull_group->add(out.interior_group);
 
   // 4. Museum Cast Berliet/Girod Conical Turret + Mushroom Cupola w/ 4 Sight Slits + Puteaux SA 18 37 mm Cannon!
   out.turret_group = fs::make<fs::Group>();
@@ -10483,7 +10486,7 @@ RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBall
   }
   out.scene->add(out.turret_group);
 
-  // 5. Live 24x24 Deformable Armor Target Plate with 3D Crater, Jagged Petals & Molten Rim!
+  // 5. Live 24x24 Deformable Entry Plate + 16x16 Far-Side Exit Petaling Plate + Turret Ring Soot Scorch Decal!
   {
     auto pgeo = fs::make<fs::BufferGeometry>();
     fs::MaterialParams pmp{};
@@ -10493,10 +10496,29 @@ RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBall
     pmp.shininess = 115.0;
     out.deformed_plate_mesh = fs::make<fs::Mesh>(pgeo, fs::phong(pmp));
     out.deformed_plate_mesh->castShadow = true;
-    out.scene->add(out.deformed_plate_mesh);
+    out.hull_group->add(out.deformed_plate_mesh);
+
+    auto egeo = fs::make<fs::BufferGeometry>();
+    out.exit_plate_mesh = fs::make<fs::Mesh>(egeo, fs::phong(pmp));
+    out.exit_plate_mesh->visible = false;
+    out.hull_group->add(out.exit_plate_mesh);
+
+    // Progressive Thermal Soot / Scorch Decal Halo around Open Turret Ring (radial alpha-masked blast rays!)
+    fs::MaterialParams sc_p{};
+    sc_p.color = fs::Color(0xffffffu);
+    sc_p.map = proceduralScorchSootDecalTexture();
+    sc_p.transparent = true;
+    sc_p.opacity = 0.0;
+    sc_p.depthWrite = false;
+    sc_p.side = fs::Side::Double;
+    out.scorch_turret_ring = fs::make<fs::Mesh>(fs::planeGeometry(1.42, 1.42), fs::phong(sc_p));
+    out.scorch_turret_ring->rotation.x = -1.5707963267948966;
+    out.scorch_turret_ring->position.set(0.0, 1.464, 0.254);
+    out.scorch_turret_ring->visible = false;
+    out.hull_group->add(out.scorch_turret_ring);
   }
 
-  // 6. Incoming / Perforating / Ricocheting Anti-Armor Projectile with Glowing Tracer Base
+  // 6. Incoming / Perforating / Ricocheting Anti-Armor Projectile + Glowing Tracer Tail + Impact Flash!
   {
     fs::MaterialParams sp{};
     sp.color = fs::Color(0xfacc15u);
@@ -10509,6 +10531,28 @@ RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBall
     out.shell_mesh->rotation.z = 1.5707963267948966;
     out.shell_mesh->castShadow = true;
     out.scene->add(out.shell_mesh);
+
+    fs::MaterialParams tr_p{};
+    tr_p.color = fs::Color(0xfef08au);
+    tr_p.emissive = fs::Color(0xf97316u);
+    tr_p.emissiveIntensity = 2.2;
+    tr_p.transparent = true;
+    tr_p.opacity = 0.72;
+    tr_p.depthWrite = false;
+    out.tracer_beam_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.008, 0.026, 0.95, 8), fs::phong(tr_p));
+    out.tracer_beam_mesh->visible = false;
+    out.scene->add(out.tracer_beam_mesh);
+
+    fs::MaterialParams fl_p{};
+    fl_p.color = fs::Color(0xfffbebu);
+    fl_p.emissive = fs::Color(0xfbbf24u);
+    fl_p.emissiveIntensity = 3.2;
+    fl_p.transparent = true;
+    fl_p.opacity = 0.85;
+    fl_p.depthWrite = false;
+    out.impact_flash_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(0.28, 12, 10), fs::phong(fl_p));
+    out.impact_flash_mesh->visible = false;
+    out.scene->add(out.impact_flash_mesh);
   }
 
   // 7. Pool of 48 Flying Rivets, SiC Voronoi Ceramic Shards, ERA Flyer Plates & Armor Fragments (shared geometry!)
@@ -10544,6 +10588,11 @@ RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBall
     out.smoke_plume = fs::make<fs::Points>(sm_geo, createVolumetricPlumeMaterial(58.0, false, "ft10_cookoff_smoke"));
     out.smoke_plume->visible = false;
     out.scene->add(out.smoke_plume);
+
+    auto sd_geo = fs::make<fs::BufferGeometry>();
+    out.shock_dust_cloud = fs::make<fs::Points>(sd_geo, createVolumetricPlumeMaterial(48.0, false, "ft10_ground_shock_dust"));
+    out.shock_dust_cloud->visible = false;
+    out.scene->add(out.shock_dust_cloud);
   }
 
   syncRenaultFtBallistics5PEScene(out, sim);
@@ -10553,19 +10602,48 @@ RenaultFtBallistics5PeScene buildRenaultFtBallistics5PEScene(const RenaultFtBall
 void syncRenaultFtBallistics5PEScene(RenaultFtBallistics5PeScene& pe_scene, const RenaultFtBallistics5Solver& sim) {
   const auto& sum = sim.summary();
 
-  // 1. Live 24x24 Deformable Struck Armor Plate
+  // 0. Animate 3-DOF Sprung Hull Rocking & Suspension Heave on Impact / Cook-Off (tracks stay planted on ground!)
+  if (pe_scene.hull_group) {
+    pe_scene.hull_group->position.set(0.0, sum.hull_heave_m, 0.0);
+    pe_scene.hull_group->rotation.set(sum.hull_pitch_rad, 0.0, sum.hull_roll_rad);
+  }
+
+  // 1. Live 24x24 Deformable Struck Armor Plate + 16x16 Far-Side Exit Petaling Plate + Scorch Decal
   const auto pmesh = sim.buildDeformedTargetPlateMesh();
   if (pe_scene.deformed_plate_mesh && pe_scene.deformed_plate_mesh->geometry && !pmesh.positions.empty()) {
     uploadTubeShellGeometry(*pe_scene.deformed_plate_mesh->geometry, pmesh);
   }
+  if (pe_scene.exit_plate_mesh && pe_scene.exit_plate_mesh->geometry) {
+    if (sum.exit_perforated) {
+      const auto emesh = sim.buildExitPetalingPlateMesh();
+      if (!emesh.positions.empty()) {
+        uploadTubeShellGeometry(*pe_scene.exit_plate_mesh->geometry, emesh);
+        pe_scene.exit_plate_mesh->visible = true;
+      }
+    } else {
+      pe_scene.exit_plate_mesh->visible = false;
+    }
+  }
+  if (pe_scene.scorch_turret_ring && pe_scene.scorch_turret_ring->material) {
+    if (sum.scorch_intensity_01 > 0.04 && sum.ammo_cookoff) {
+      pe_scene.scorch_turret_ring->visible = true;
+      pe_scene.scorch_turret_ring->material->opacity = sum.scorch_intensity_01 * 0.86;
+    } else {
+      pe_scene.scorch_turret_ring->visible = false;
+    }
+  }
 
-  // 2. Animate Cast Berliet Turret (sits on turret ring normally; blasts upward & laterally clear of hull on cook-off!)
+  // 2. Animate Cast Berliet Turret (rides sprung hull until cook-off; then blasts upward & laterally clear!)
   if (pe_scene.turret_group) {
+    const double base_y = sum.turret_popped ? 1.452 : (1.452 + sum.hull_heave_m);
     pe_scene.turret_group->position.set(
         sum.turret_x_offset_m,
-        1.452 + sum.turret_y_offset_m,
+        base_y + sum.turret_y_offset_m,
         0.254 + sum.turret_z_offset_m);
-    pe_scene.turret_group->rotation.set(sum.turret_pitch_rad, 0.0, sum.turret_roll_rad);
+    pe_scene.turret_group->rotation.set(
+        sum.turret_popped ? sum.turret_pitch_rad : sum.hull_pitch_rad,
+        0.0,
+        sum.turret_popped ? sum.turret_roll_rad : sum.hull_roll_rad);
   }
 
   // 3. Ammo Rack Glow + Dual-Layer Cook-Off Fire Jet & Rising Black Cordite/Oil Smoke Column!
@@ -10624,7 +10702,7 @@ void syncRenaultFtBallistics5PEScene(RenaultFtBallistics5PeScene& pe_scene, cons
     }
   }
 
-  // 4. Projectile position & flight orientation
+  // 4. Projectile position, Glowing Volumetric Tracer Beam & Brief Plasma Impact / Cook-Off Flash!
   if (pe_scene.shell_mesh) {
     pe_scene.shell_mesh->position.set(sum.shell_x, sum.shell_y, sum.shell_z);
     const double spd = std::hypot(sum.shell_vx, std::hypot(sum.shell_vy, sum.shell_vz));
@@ -10633,6 +10711,57 @@ void syncRenaultFtBallistics5PEScene(RenaultFtBallistics5PeScene& pe_scene, cons
       pe_scene.shell_mesh->rotation.z = 1.5707963267948966 - std::atan2(sum.shell_vy, std::hypot(sum.shell_vx, sum.shell_vz));
     }
     pe_scene.shell_mesh->visible = (!sum.impacted || sum.ricocheted || sum.perforated || sum.sim_time_s < 1.8);
+    if (pe_scene.tracer_beam_mesh) {
+      if (spd > 2.5 && (!sum.impacted || sum.ricocheted)) {
+        const double inv = 1.0 / spd;
+        pe_scene.tracer_beam_mesh->visible = true;
+        pe_scene.tracer_beam_mesh->position.set(
+            sum.shell_x - sum.shell_vx * inv * 0.52,
+            sum.shell_y - sum.shell_vy * inv * 0.52,
+            sum.shell_z - sum.shell_vz * inv * 0.52);
+        pe_scene.tracer_beam_mesh->rotation.y = pe_scene.shell_mesh->rotation.y;
+        pe_scene.tracer_beam_mesh->rotation.z = pe_scene.shell_mesh->rotation.z;
+      } else {
+        pe_scene.tracer_beam_mesh->visible = false;
+      }
+    }
+  }
+  if (pe_scene.impact_flash_mesh && pe_scene.impact_flash_mesh->material) {
+    if (sum.flash_intensity_01 > 0.04) {
+      pe_scene.impact_flash_mesh->visible = true;
+      const double sc = 0.45 + 1.65 * sum.flash_intensity_01;
+      pe_scene.impact_flash_mesh->scale.set(sc, sc, sc);
+      if (sum.ammo_cookoff && sum.turret_y_offset_m > 0.05) {
+        pe_scene.impact_flash_mesh->position.set(0.0, 1.52, 0.25);
+      } else {
+        pe_scene.impact_flash_mesh->position.set(sim.hitX(), sim.hitY(), sim.hitZ());
+      }
+      pe_scene.impact_flash_mesh->material->opacity = std::clamp(sum.flash_intensity_01 * 0.90, 0.0, 0.90);
+    } else {
+      pe_scene.impact_flash_mesh->visible = false;
+    }
+  }
+  // Sync Expanding Ground Shock-Dust Wave Beneath Tracks!
+  if (pe_scene.shock_dust_cloud && pe_scene.shock_dust_cloud->geometry) {
+    std::vector<float> sdp, sdc;
+    for (const auto& d : sim.shockDust()) {
+      if (!d.active) continue;
+      sdp.push_back(static_cast<float>(d.x));
+      sdp.push_back(static_cast<float>(d.y));
+      sdp.push_back(static_cast<float>(d.z));
+      const float fade = static_cast<float>(std::clamp(1.0 - d.age_s / 4.5, 0.22, 0.85));
+      sdc.push_back(0.76f * fade);
+      sdc.push_back(0.71f * fade);
+      sdc.push_back(0.61f * fade);
+    }
+    if (!sdp.empty()) {
+      pe_scene.shock_dust_cloud->geometry->setAttribute("position", fs::attr(std::move(sdp), 3));
+      pe_scene.shock_dust_cloud->geometry->setAttribute("color", fs::attr(std::move(sdc), 3));
+      pe_scene.shock_dust_cloud->geometry->computeBoundingSphere();
+      pe_scene.shock_dust_cloud->visible = true;
+    } else {
+      pe_scene.shock_dust_cloud->visible = false;
+    }
   }
 
   // 5. Sync 6-DOF Popped Rivets, Shattered SiC Ceramic Tiles, ERA Flyer Plates & Velocity-Stretched Spall Streaks!
@@ -10753,6 +10882,68 @@ StructuralCollapseRebarPeScene buildStructuralCollapseRebarPEScene(const Structu
   }
   out.scene->add(out.structure_group);
 
+  // 2b. Architectural Facade Glass Window Panes + Mullion Frames (16 Panes that Shatter on Frame Racking Drift!)
+  {
+    fs::MaterialParams win_p{};
+    win_p.color = fs::Color(0x9bd6f0u);
+    win_p.specular = fs::Color(0xffffffu);
+    win_p.emissive = fs::Color(0x1e3a5fu);
+    win_p.emissiveIntensity = 0.18;
+    win_p.shininess = 185.0;
+    win_p.transparent = true;
+    win_p.opacity = 0.52;
+    win_p.depthWrite = false;
+    win_p.side = fs::Side::Double;
+    auto win_mat = fs::phong(win_p);
+
+    fs::MaterialParams fr_p{};
+    fr_p.color = fs::Color(0x28313cu);
+    fr_p.shininess = 48.0;
+    auto frame_mat = fs::phong(fr_p);
+
+    for (const auto& w : sim.windows()) {
+      auto pane = fs::make<fs::Mesh>(fs::boxGeometry(w.sx, w.sy, w.sz), win_mat);
+      pane->position.set(w.x, w.y, w.z);
+      out.scene->add(pane);
+      out.window_pane_meshes.push_back(std::move(pane));
+
+      // Architectural cross-mullion + perimeter sash frame group (hides cleanly when window shatters!)
+      auto sash = fs::make<fs::Group>();
+      sash->position.set(w.x, w.y, w.z);
+      auto vmull = fs::make<fs::Mesh>(fs::boxGeometry(0.036, w.sy + 0.02, 0.048), frame_mat);
+      auto hmull = fs::make<fs::Mesh>(fs::boxGeometry(w.sx + 0.02, 0.032, 0.048), frame_mat);
+      auto sill = fs::make<fs::Mesh>(fs::boxGeometry(w.sx + 0.04, 0.036, 0.068), frame_mat);
+      sill->position.set(0.0, -0.5 * w.sy, 0.0);
+      auto head = fs::make<fs::Mesh>(fs::boxGeometry(w.sx + 0.04, 0.036, 0.068), frame_mat);
+      head->position.set(0.0, 0.5 * w.sy, 0.0);
+      sash->add(vmull);
+      sash->add(hmull);
+      sash->add(sill);
+      sash->add(head);
+      out.scene->add(sash);
+      out.window_frame_groups.push_back(std::move(sash));
+    }
+
+    // Pool of 96 Sparkling 6-DOF Shattered Facade Glass Dagger Shards (shared geometry!)
+    auto shard_geo = fs::boxGeometry(1.0, 1.0, 1.0);
+    fs::MaterialParams sh_p{};
+    sh_p.color = fs::Color(0xc8f0fcu);
+    sh_p.specular = fs::Color(0xffffffu);
+    sh_p.emissive = fs::Color(0x38bdf8u);
+    sh_p.emissiveIntensity = 0.25;
+    sh_p.shininess = 195.0;
+    sh_p.transparent = true;
+    sh_p.opacity = 0.78;
+    sh_p.flatShading = true;
+    auto shard_mat = fs::phong(sh_p);
+    for (int i = 0; i < 96; ++i) {
+      auto sm = fs::make<fs::Mesh>(shard_geo, shard_mat);
+      sm->visible = false;
+      out.scene->add(sm);
+      out.glass_shard_meshes.push_back(std::move(sm));
+    }
+  }
+
   // 3. Pool of 64 6-DOF Fractured Concrete & Brick Rubble Chunks Forming Conical Collapse Debris Piles!
   auto shared_rubble_geo = fs::boxGeometry(1.0, 1.0, 1.0);
   for (int i = 0; i < 64; ++i) {
@@ -10832,6 +11023,31 @@ void syncStructuralCollapseRebarPEScene(StructuralCollapseRebarPeScene& pe_scene
       }
       m->material->color = fs::Color(col);
     }
+  }
+
+  // Sync Intact vs Shattered Facade Windows + 96 Sparkling Flying 6-DOF Glass Shards!
+  const auto& wins = sim.windows();
+  const std::size_t nw = std::min(wins.size(), pe_scene.window_pane_meshes.size());
+  for (std::size_t i = 0; i < nw; ++i) {
+    const bool intact = !wins[i].shattered;
+    if (pe_scene.window_pane_meshes[i]) pe_scene.window_pane_meshes[i]->visible = intact;
+    if (i < pe_scene.window_frame_groups.size() && pe_scene.window_frame_groups[i]) {
+      pe_scene.window_frame_groups[i]->visible = intact;
+    }
+  }
+  std::size_t gidx = 0;
+  for (const auto& sh : sim.glassShards()) {
+    if (!sh.active || gidx >= pe_scene.glass_shard_meshes.size()) continue;
+    auto& gm = pe_scene.glass_shard_meshes[gidx++];
+    if (gm) {
+      gm->visible = true;
+      gm->position.set(sh.x, sh.y, sh.z);
+      gm->rotation.set(sh.rx, sh.ry, sh.rz);
+      gm->scale.set(sh.sx, sh.sy, sh.sz);
+    }
+  }
+  for (; gidx < pe_scene.glass_shard_meshes.size(); ++gidx) {
+    if (pe_scene.glass_shard_meshes[gidx]) pe_scene.glass_shard_meshes[gidx]->visible = false;
   }
 
   // Sync 6-DOF Fractured Concrete/Brick Rubble Chunks
