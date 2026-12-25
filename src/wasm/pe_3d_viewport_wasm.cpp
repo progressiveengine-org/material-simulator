@@ -2778,7 +2778,7 @@ struct Pe3DViewportApp {
           }
           sc = rebar10_pe.scene.get(); cam = rebar10_pe.camera.get();
           if (is_p9) {
-            tx = -0.15; ty = 4.35; tz = 0.0; dist = 16.0;
+            tx = -0.25; ty = 4.15; tz = 0.0; dist = 14.2;
           } else {
             tx = 0.0; ty = 1.95; tz = 0.0; dist = 8.4;
           }
@@ -2812,6 +2812,12 @@ struct Pe3DViewportApp {
               ? ms::PeStudioTheme::DaylightStudio
               : visual.theme;
       ms::applyStudioThemeToScene(*sc, eff_theme, std::max(0.2, dist));
+      if (active_scene == 92 && rebar10_sim &&
+          rebar10_sim->config().preset == ms::CollapseStructurePreset::PanelHighrise9F &&
+          eff_theme == ms::PeStudioTheme::DaylightStudio) {
+        // Atmospheric aerial-perspective urban horizon haze (sky dome has fog=false so sunlit clouds shine cleanly!)
+        sc->fog = std::make_shared<fs::Fog>(fs::Color(0xcadbecu), 24.0, 82.0);
+      }
       positionOrbitCamera(*cam, tx, ty, tz, dist);
       if (visual.cad_quad_view) {
         post_process.renderQuadCadView(renderer, *sc, *cam, tx, ty, tz, dist, visual);

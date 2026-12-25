@@ -389,7 +389,7 @@ void StructuralCollapseRebar3DSolver::solveLoadPaths() {
         if (sf < 1.0 || unsupported) {
           if (b.floor_idx >= 2 && !b.pending_collapse) {
             b.pending_collapse = true;
-            b.collapse_delay_s = 0.088 * static_cast<double>(b.floor_idx - 1);
+            b.collapse_delay_s = 0.135 * static_cast<double>(b.floor_idx - 1);
           } else {
             b.collapsed = true;
             b.vx = (scHash(b.id, 3, 7) - 0.5) * 1.4 - 0.35;
@@ -419,8 +419,8 @@ void StructuralCollapseRebar3DSolver::solveLoadPaths() {
         if (!both_ends) {
           if (b.floor_idx >= 2) {
             b.pending_collapse = true;
-            b.collapse_delay_s = 0.092 * static_cast<double>(b.floor_idx - 1) +
-                                 ((b.role == StructuralBlockRole::Balcony || b.role == StructuralBlockRole::FacadePanel) ? 0.025 : 0.0);
+            b.collapse_delay_s = 0.140 * static_cast<double>(b.floor_idx - 1) +
+                                 ((b.role == StructuralBlockRole::Balcony || b.role == StructuralBlockRole::FacadePanel) ? 0.032 : 0.0);
           } else {
             b.collapsed = true;
             b.rebar_tethered = (cfg_.rebar_ratio_pct > 0.1);
@@ -714,7 +714,7 @@ StructuralCollapseRebarSummary StructuralCollapseRebar3DSolver::step(double dt_s
       b.vz = peels_out ? (1.15 + 1.55 * scHash(b.id, 41, 47)) : ((b.z0 < -0.5) ? -0.55 : 0.12);
       b.wx = peels_out ? (1.55 + 1.40 * scHash(b.id, 31, 37)) : ((scHash(b.id, 31, 37) - 0.5) * 0.9);
       b.wz = (b.x0 < 0.0) ? (1.35 + 0.85 * scHash(b.id, 53, 59)) : (-1.35 - 0.85 * scHash(b.id, 53, 59));
-      emitDustBurst(b.x, b.y, b.z, 10);
+      emitDustBurst(b.x, b.y, b.z, 14);
       emitRubbleSpall(b.x, b.y, b.z, 0x9aa3aeu, 3);
     }
   }

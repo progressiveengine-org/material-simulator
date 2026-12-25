@@ -869,7 +869,7 @@ fs::TexturePtr proceduralCourtyardAsphaltTexture() {
       }
     }
     auto tex = makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_courtyard_asphalt");
-    tex->repeat.set(5.0, 5.0);
+    tex->repeat.set(18.0, 18.0);
     return tex;
   }();
   return cached;
@@ -903,6 +903,169 @@ fs::TexturePtr proceduralInteriorRoomWallTexture() {
     }
     auto tex = makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_interior_room_wall");
     tex->repeat.set(1.0, 1.0);
+    return tex;
+  }();
+  return cached;
+}
+
+// Organic urban courtyard grass lawn micro-texture (zero repeating polka dots or tile seams!)
+fs::TexturePtr proceduralUrbanLawnGrassTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 256;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    for (int y = 0; y < kS; ++y) {
+      for (int x = 0; x < kS; ++x) {
+        // Multi-scale wrapped periodic value noise for natural grass variation
+        auto smoothNoise = [](double fx, double fy, int period, std::uint32_t seed) -> double {
+          const int x0 = static_cast<int>(std::floor(fx)) % period;
+          const int y0 = static_cast<int>(std::floor(fy)) % period;
+          const int x1 = (x0 + 1) % period;
+          const int y1 = (y0 + 1) % period;
+          const double tx = fx - std::floor(fx);
+          const double ty = fy - std::floor(fy);
+          const double sx = tx * tx * (3.0 - 2.0 * tx);
+          const double sy = ty * ty * (3.0 - 2.0 * ty);
+          const double a = hash01((x0 + period) % period, (y0 + period) % period, seed);
+          const double b = hash01((x1 + period) % period, (y0 + period) % period, seed);
+          const double c = hash01((x0 + period) % period, (y1 + period) % period, seed);
+          const double d = hash01((x1 + period) % period, (y1 + period) % period, seed);
+          return (a + (b - a) * sx) * (1.0 - sy) + (c + (d - c) * sx) * sy;
+        };
+        const double u = static_cast<double>(x) / static_cast<double>(kS);
+        const double v = static_cast<double>(y) / static_cast<double>(kS);
+        const double macro = smoothNoise(u * 6.0, v * 6.0, 6, 0x319au);
+        const double mid = smoothNoise(u * 18.0, v * 18.0, 18, 0x77b2u);
+        const double blade = hash01(x & 255, y & 255, 0x44d1u);
+        const double dry = std::clamp((macro - 0.56) * 2.1, 0.0, 0.55);
+        double r = 68.0 + 26.0 * macro + 14.0 * mid + 18.0 * (blade - 0.5) + 46.0 * dry;
+        double g = 96.0 + 28.0 * macro + 16.0 * mid + 22.0 * (blade - 0.5) + 22.0 * dry;
+        double b = 50.0 + 16.0 * macro + 10.0 * mid + 10.0 * (blade - 0.5) + 14.0 * dry;
+        putPx(px, kS, kS, x, y,
+              static_cast<std::uint8_t>(std::clamp(r, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(g, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(b, 0.0, 255.0)));
+      }
+    }
+    auto tex = makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_urban_lawn_grass");
+    tex->repeat.set(3.0, 4.0);
+    return tex;
+  }();
+  return cached;
+}
+
+// Equirectangular Rayleigh Atmospheric Daylight Sky Dome Texture with Sunlit Cumulus/Cirrus Clouds & Golden Sun Glow!
+fs::TexturePtr proceduralDaylightCloudSkyTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kW = 512;
+    constexpr int kH = 256;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kW * kH * 4), 255);
+    auto vnoise = [](double fx, double fy, int px_p, int py_p, std::uint32_t seed) -> double {
+      const int x0 = ((static_cast<int>(std::floor(fx)) % px_p) + px_p) % px_p;
+      const int y0 = ((static_cast<int>(std::floor(fy)) % py_p) + py_p) % py_p;
+      const int x1 = (x0 + 1) % px_p;
+      const int y1 = (y0 + 1) % py_p;
+      const double tx = fx - std::floor(fx);
+      const double ty = fy - std::floor(fy);
+      const double sx = tx * tx * (3.0 - 2.0 * tx);
+      const double sy = ty * ty * (3.0 - 2.0 * ty);
+      const double a = hash01(x0, y0, seed);
+      const double b = hash01(x1, y0, seed);
+      const double c = hash01(x0, y1, seed);
+      const double d = hash01(x1, y1, seed);
+      return (a + (b - a) * sx) * (1.0 - sy) + (c + (d - c) * sx) * sy;
+    };
+    for (int y = 0; y < kH; ++y) {
+      // Sphere UV: v = 0 at south pole, 0.5 at horizon, 1.0 at zenith
+      const double v = static_cast<double>(y) / static_cast<double>(kH - 1);
+      const double elev = std::clamp((v - 0.47) / 0.53, 0.0, 1.0);
+      for (int x = 0; x < kW; ++x) {
+        const double u = static_cast<double>(x) / static_cast<double>(kW);
+        // Natural Rayleigh sky gradient: warm-misty horizon -> vivid cerulean -> deep azure zenith
+        const double sky_t = std::pow(elev, 0.62);
+        double r = 216.0 * (1.0 - sky_t) + 74.0 * sky_t;
+        double g = 228.0 * (1.0 - sky_t) + 124.0 * sky_t;
+        double b = 240.0 * (1.0 - sky_t) + 194.0 * sky_t;
+        if (v < 0.48) {
+          // Lower hemisphere soft urban ground bounce
+          const double gnd = std::clamp((0.48 - v) / 0.14, 0.0, 1.0);
+          r = r * (1.0 - gnd) + 172.0 * gnd;
+          g = g * (1.0 - gnd) + 180.0 * gnd;
+          b = b * (1.0 - gnd) + 188.0 * gnd;
+        } else {
+          // Layered fBM sunlit cumulus & wispy cirrus clouds across mid-sky
+          const double f1 = vnoise(u * 8.0, v * 10.0, 8, 10, 0x2244u);
+          const double f2 = vnoise(u * 16.0 + 1.3, v * 20.0, 16, 20, 0x6688u);
+          const double f3 = vnoise(u * 32.0 - 0.7, v * 40.0, 32, 40, 0xaa33u);
+          const double fbm = 0.55 * f1 + 0.30 * f2 + 0.15 * f3;
+          const double band = std::sin(std::clamp((elev - 0.04) / 0.86, 0.0, 1.0) * 3.14159265);
+          const double cloud = std::clamp((fbm - 0.48) * 3.2, 0.0, 1.0) * band;
+          if (cloud > 0.01) {
+            const double shade = std::clamp(0.76 + 0.24 * f2, 0.72, 1.0);
+            const double cr = 252.0 * shade;
+            const double cg = 249.0 * shade;
+            const double cb = 244.0 * (0.96 * shade + 0.04);
+            r = r * (1.0 - cloud) + cr * cloud;
+            g = g * (1.0 - cloud) + cg * cloud;
+            b = b * (1.0 - cloud) + cb * cloud;
+          }
+          // Subtle warm golden afternoon sun glow on left-front sky horizon
+          const double du = std::min(std::abs(u - 0.18), 1.0 - std::abs(u - 0.18));
+          const double dv = v - 0.68;
+          const double sun_d = std::hypot(du * 2.0, dv * 1.5);
+          const double halo = std::exp(-sun_d * sun_d * 18.0);
+          r += 52.0 * halo;
+          g += 38.0 * halo;
+          b += 14.0 * halo;
+        }
+        putPx(px, kW, kH, x, y,
+              static_cast<std::uint8_t>(std::clamp(r, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(g, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(b, 0.0, 255.0)));
+      }
+    }
+    auto tex = makeRepeatSrgbTexture(std::move(px), kW, kH, "proc_daylight_cloud_sky");
+    tex->wrapS = fs::Wrapping::Repeat;
+    tex->wrapT = fs::Wrapping::ClampToEdge;
+    tex->repeat.set(1.0, 1.0);
+    return tex;
+  }();
+  return cached;
+}
+
+// Hazy distant Soviet microdistrict panel apartment facade texture (for urban skyline silhouette blocks!)
+fs::TexturePtr proceduralDistantBlockFacadeTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 128;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    for (int y = 0; y < kS; ++y) {
+      const int row = y / 16;
+      const int ly = y % 16;
+      for (int x = 0; x < kS; ++x) {
+        const int col = x / 16;
+        const int lx = x % 16;
+        const bool is_win = (lx >= 3 && lx <= 12 && ly >= 4 && ly <= 12);
+        const double n = hash01(col + 3, row + 7, 0x9123u);
+        double r = 178.0 + 12.0 * n;
+        double g = 182.0 + 12.0 * n;
+        double b = 186.0 + 10.0 * n;
+        if (is_win) {
+          if (n > 0.82) {
+            r = 212.0; g = 198.0; b = 166.0;  // Faint warm lit window
+          } else {
+            r = 86.0 + 16.0 * n; g = 102.0 + 16.0 * n; b = 122.0 + 18.0 * n;
+          }
+          if (lx == 7 || ly == 8) { r += 26.0; g += 26.0; b += 26.0; }
+        } else if (lx == 0 || ly == 0) {
+          r *= 0.88; g *= 0.88; b *= 0.88;
+        }
+        putPx(px, kS, kS, x, y,
+              static_cast<std::uint8_t>(std::clamp(r, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(g, 0.0, 255.0)),
+              static_cast<std::uint8_t>(std::clamp(b, 0.0, 255.0)));
+      }
+    }
+    auto tex = makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_distant_block_facade");
+    tex->repeat.set(2.0, 2.0);
     return tex;
   }();
   return cached;
