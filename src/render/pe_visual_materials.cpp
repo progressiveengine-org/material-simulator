@@ -2002,20 +2002,19 @@ fs::TexturePtr proceduralWaterRippleRingTexture() {
   return cached;
 }
 
-// 128x128 Crisp Individual Serrated Broadleaf/Twig Leaf Cluster Sprite (for airborne leaf tornado & flying branches!)
+// 128x128 Asymmetric Sunlit Broadleaf Twig-and-Leaf Sprig Sprite (bright sunlit chlorophyll so backlit leaves never turn black!)
 fs::TexturePtr proceduralTornLeafClusterTexture() {
   static fs::TexturePtr cached = []() {
     constexpr int kS = 128;
     std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 0);
     struct LeafSpec { double cx, cy, ang, rx, ry, shade; };
-    const LeafSpec leaves[7] = {
-        { 0.00,  0.48,  0.00, 0.24, 0.36, 1.06},
-        {-0.36,  0.18,  0.72, 0.22, 0.34, 0.96},
-        { 0.36,  0.20, -0.68, 0.22, 0.34, 1.02},
-        {-0.42, -0.22,  1.12, 0.20, 0.32, 0.88},
-        { 0.42, -0.20, -1.08, 0.20, 0.32, 0.92},
-        {-0.18, -0.50,  0.48, 0.16, 0.26, 0.84},
-        { 0.18, -0.48, -0.52, 0.16, 0.26, 0.86},
+    // Natural asymmetric 5-leaf oak/beech twig spray (varied leaf sizes & angles along a curved stem, NOT a radial star!)
+    const LeafSpec leaves[5] = {
+        { 0.06,  0.52, -0.14, 0.21, 0.34, 1.08},
+        {-0.34,  0.22,  0.64, 0.19, 0.31, 0.98},
+        { 0.36,  0.14, -0.78, 0.18, 0.30, 1.04},
+        {-0.28, -0.26,  0.86, 0.17, 0.27, 0.92},
+        { 0.28, -0.34, -0.92, 0.15, 0.24, 0.95},
     };
     for (int y = 0; y < kS; ++y) {
       for (int x = 0; x < kS; ++x) {
@@ -2025,33 +2024,35 @@ fs::TexturePtr proceduralTornLeafClusterTexture() {
         double best_a = 0.0;
         double r_col = 0.0, g_col = 0.0, b_col = 0.0;
 
-        // Thin woody central twig stem connecting the 7 leaves
-        if (ny > -0.82 && ny < 0.45 && std::abs(nx - 0.04 * std::sin(ny * 4.0)) < 0.035) {
+        // Slender slightly curved woody twig stem
+        const double stem_x = 0.06 * std::sin(ny * 2.6 + 0.4);
+        if (ny > -0.84 && ny < 0.42 && std::abs(nx - stem_x) < 0.024) {
           best_a = 0.95;
-          r_col = 82.0 + 18.0 * n;
-          g_col = 64.0 + 14.0 * n;
-          b_col = 42.0 + 10.0 * n;
+          r_col = 112.0 + 22.0 * n;
+          g_col = 86.0 + 18.0 * n;
+          b_col = 56.0 + 12.0 * n;
         }
         for (const auto& lf : leaves) {
           const double dx = nx - lf.cx, dy = ny - lf.cy;
           const double ca = std::cos(lf.ang), sa = std::sin(lf.ang);
           const double lx = dx * ca + dy * sa;
           const double ly = -dx * sa + dy * ca;
-          // Pointed teardrop serrated leaf silhouette!
-          const double taper = std::max(0.35, 1.0 - 0.48 * std::clamp(ly / lf.ry, -1.0, 1.0));
-          const double serr = 1.0 + 0.08 * std::sin(ly * 28.0);
+          // Pointed natural oak/linden leaf blade with subtle serrated edge & bright central midrib vein!
+          const double taper = std::max(0.32, 1.0 - 0.52 * std::clamp(ly / lf.ry, -1.0, 1.0));
+          const double serr = 1.0 + 0.07 * std::sin(ly * 26.0);
           const double u = lx / (lf.rx * taper * serr);
           const double v = ly / lf.ry;
           const double d = std::hypot(u, v);
           if (d < 1.0) {
             const double edge = std::clamp((1.0 - d) * 7.5, 0.0, 1.0);
-            const double vein = 1.0 + 0.14 * std::exp(-std::pow(u * 6.5, 2.0));
+            const double vein = 1.0 + 0.16 * std::exp(-std::pow(u * 6.0, 2.0));
+            const double tip_sun = 0.94 + 0.12 * std::clamp(v * 0.5 + 0.5, 0.0, 1.0);
             if (edge > best_a) {
               best_a = edge;
-              const double sh = lf.shade * vein * (0.86 + 0.18 * n);
-              r_col = std::clamp(112.0 * sh, 0.0, 255.0);
-              g_col = std::clamp(148.0 * sh, 0.0, 255.0);
-              b_col = std::clamp(74.0 * sh, 0.0, 255.0);
+              const double sh = lf.shade * vein * tip_sun * (0.88 + 0.16 * n);
+              r_col = std::clamp(166.0 * sh, 0.0, 255.0);
+              g_col = std::clamp(212.0 * sh, 0.0, 255.0);
+              b_col = std::clamp(98.0 * sh, 0.0, 255.0);
             }
           }
         }
@@ -2341,20 +2342,22 @@ void main() {
   float ndl = max(0.0, dot(N, sunDir));
   float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
 
-  // Authentic convective detonation temperature ramp: incandescent core crevices -> boiling molten orange -> dark soot smoke crust!
-  float coreTemp = clamp(uHeat * (0.45 + 0.95 * vCrevice + 0.45 * turb) - (1.0 - ndv) * 0.28, 0.0, 1.45);
-  vec3 sootSmoke = mix(vec3(0.07, 0.06, 0.055), vec3(0.28, 0.24, 0.20), ndl * 0.75 + turb * 0.25);
-  vec3 deepRed   = vec3(0.82, 0.16, 0.03);
-  vec3 orange    = vec3(1.18, 0.48, 0.06);
-  vec3 whiteHot  = vec3(1.55, 1.38, 0.92);
+  // Authentic convective detonation temperature ramp: dark billowing charcoal soot caps over incandescent core fissures!
+  float turbHi = fbNoiseF(q * 4.6);
+  float billowCap = smoothstep(0.24, 0.76, (1.0 - vCrevice) * 0.62 + (1.0 - turb) * 0.38);
+  float coreTemp = clamp(uHeat * (0.14 + 1.22 * vCrevice + 0.44 * turbHi) - billowCap * 0.52 - (1.0 - ndv) * 0.24, 0.0, 1.45);
+  vec3 sootSmoke = mix(vec3(0.06, 0.055, 0.052), vec3(0.24, 0.20, 0.17), ndl * 0.72 + turb * 0.28);
+  vec3 deepRed   = vec3(0.76, 0.14, 0.02);
+  vec3 orange    = vec3(1.16, 0.46, 0.06);
+  vec3 whiteHot  = vec3(1.55, 1.38, 0.90);
 
   vec3 col = sootSmoke;
-  col = mix(col, deepRed, smoothstep(0.18, 0.46, coreTemp));
-  col = mix(col, orange, smoothstep(0.42, 0.78, coreTemp));
-  col = mix(col, whiteHot, smoothstep(0.76, 1.15, coreTemp));
+  col = mix(col, deepRed, smoothstep(0.16, 0.44, coreTemp));
+  col = mix(col, orange, smoothstep(0.42, 0.76, coreTemp));
+  col = mix(col, whiteHot, smoothstep(0.74, 1.12, coreTemp));
 
-  float edgeSoft = smoothstep(0.02, 0.32, ndv + turb * 0.22);
-  float alpha = clamp(edgeSoft * clamp(uHeat * 1.45 + 0.32, 0.0, 0.96), 0.0, 0.96);
+  float edgeSoft = smoothstep(0.02, 0.30, ndv + turb * 0.24);
+  float alpha = clamp(edgeSoft * clamp(uHeat * 1.35 + 0.42, 0.0, 0.96), 0.0, 0.96);
   gl_FragColor = vec4(col, alpha);
 }
 )GLSL";

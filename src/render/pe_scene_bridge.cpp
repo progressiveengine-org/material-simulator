@@ -13902,54 +13902,68 @@ TreeBlastWavePeScene buildTreeBlastWave3DPEScene(const TreeBlastWave3DSolver& si
   out.fireball_core_mesh->visible = false;
   out.scene->add(out.fireball_core_mesh);
 
-  // 6. Pool of 64 6-DOF Forked 3D Torn Branches (bark bough + 2 twigs + torn sapwood butt + attached leaf clusters!),
-  //    320 3D Fluttering Serrated Torn Leaf Clusters & 48 Pale-Wood Splinters!
+  // 6. Pool of 64 6-DOF Slender Crooked Forked 3D Torn Branches (tapered elbow bough + 3 twigs + sapwood collar + sunlit leaves!),
+  //    360 3D Fluttering Sunlit Serrated Torn Leaf Sprigs & 48 Pale-Wood Splinters!
   auto torn_leaf_tex = proceduralTornLeafClusterTexture();
-  auto leaf_quad = fs::planeGeometry(0.95, 0.95);
+  auto leaf_quad = fs::planeGeometry(0.78, 0.78);
   fs::MaterialParams tbark_p{};
-  tbark_p.color = fs::Color(0x5a4636u);
+  tbark_p.color = fs::Color(0x614c3au);
   tbark_p.map = proceduralTimberGrainTexture();
   tbark_p.shininess = 10.0;
   auto tbark_mat = fs::phong(tbark_p);
   fs::MaterialParams tsap_p{};
-  tsap_p.color = fs::Color(0xdfc79cu);  // Fresh pale torn sapwood collar at sheared base of branch!
+  tsap_p.color = fs::Color(0xe4cea2u);  // Fresh pale torn sapwood collar at sheared base of branch!
   tsap_p.map = proceduralTimberGrainTexture();
   tsap_p.shininess = 12.0;
   auto tsap_mat = fs::phong(tsap_p);
-  auto main_bough_geo = fs::cylinderGeometry(0.035, 0.085, 1.0, 6);
-  auto sub_twig_geo = fs::cylinderGeometry(0.018, 0.045, 0.62, 5);
-  auto butt_splint_geo = fs::cylinderGeometry(0.085, 0.045, 0.16, 6);
-  auto branch_leaf_geo = fs::planeGeometry(0.88, 0.88);
+  auto main_bough_geo = fs::cylinderGeometry(0.024, 0.056, 0.78, 6);
+  auto upper_bough_geo = fs::cylinderGeometry(0.011, 0.026, 0.56, 5);
+  auto sub_twig_geo = fs::cylinderGeometry(0.008, 0.022, 0.56, 5);
+  auto butt_splint_geo = fs::cylinderGeometry(0.056, 0.024, 0.16, 6);
+  auto branch_leaf_geo = fs::planeGeometry(0.64, 0.64);
 
   for (int bi = 0; bi < 64; ++bi) {
     TornBranchRenderUnit bru{};
     bru.group = fs::make<fs::Group>();
     bru.group->visible = false;
     auto stem = fs::make<fs::Mesh>(main_bough_geo, tbark_mat);
+    stem->position.set(0.0, -0.08, 0.0);
     stem->castShadow = true;
     bru.group->add(stem);
+    // Natural elbow-crooked upper bough continuation
+    auto upper = fs::make<fs::Mesh>(upper_bough_geo, tbark_mat);
+    upper->position.set(0.08, 0.50, 0.04);
+    upper->rotation.set(0.14, 0.0, -0.30);
+    upper->castShadow = true;
+    bru.group->add(upper);
     auto butt = fs::make<fs::Mesh>(butt_splint_geo, tsap_mat);
-    butt->position.set(0.0, -0.54, 0.0);
+    butt->position.set(0.0, -0.52, 0.0);
     bru.group->add(butt);
-    // Two angled forked secondary twigs off the torn bough
-    for (int tw = 0; tw < 2; ++tw) {
-      const double sgn = (tw == 0) ? 1.0 : -1.0;
+    // Three slender spreading forked twigs fanning out organically
+    const double tw_spec[3][6] = {
+        { 0.19, 0.14,  0.08,  0.22,  0.3, -0.68},
+        {-0.18, 0.28, -0.10, -0.26,  2.1,  0.72},
+        { 0.04, 0.44, -0.17, -0.62, -1.2, -0.24},
+    };
+    for (int tw = 0; tw < 3; ++tw) {
       auto twig = fs::make<fs::Mesh>(sub_twig_geo, tbark_mat);
-      twig->position.set(sgn * 0.22, 0.12 + tw * 0.18, (tw == 0 ? 0.10 : -0.10));
-      twig->rotation.set(sgn * 0.25, tw * 1.1, -sgn * 0.68);
+      twig->position.set(tw_spec[tw][0], tw_spec[tw][1], tw_spec[tw][2]);
+      twig->rotation.set(tw_spec[tw][3], tw_spec[tw][4], tw_spec[tw][5]);
       twig->castShadow = true;
       bru.group->add(twig);
     }
-    // 4 crossed serrated foliage leaf clusters attached near branch tip (dynamically strip in flight!)
+    // 4 crossed sunlit translucent foliage leaf sprigs attached along branch tips (strip bare in flight!)
     fs::MaterialParams bl_p{};
-    bl_p.color = fs::Color(0x7ca252u);
+    bl_p.color = fs::Color(0xeaf4d2u);
+    bl_p.emissive = fs::Color(0x2e4218u);
+    bl_p.emissiveIntensity = 0.34;
     bl_p.map = torn_leaf_tex;
-    bl_p.alphaTest = 0.42;
+    bl_p.alphaTest = 0.40;
     bl_p.side = fs::Side::Double;
     bl_p.shininess = 6.0;
     bl_p.specular = fs::Color(0x10140cu);
     auto bl_mat = fs::phong(bl_p);
-    const double lpos[4][3] = {{0.26, 0.36, 0.12}, {-0.28, 0.42, -0.10}, {0.06, 0.54, -0.18}, {-0.08, 0.24, 0.22}};
+    const double lpos[4][3] = {{0.24, 0.36, 0.12}, {-0.26, 0.44, -0.12}, {0.10, 0.64, -0.14}, {-0.08, 0.26, 0.20}};
     for (int lc = 0; lc < 4; ++lc) {
       auto card = fs::make<fs::Mesh>(branch_leaf_geo, bl_mat);
       card->position.set(lpos[lc][0], lpos[lc][1], lpos[lc][2]);
@@ -13961,11 +13975,13 @@ TreeBlastWavePeScene buildTreeBlastWave3DPEScene(const TreeBlastWave3DSolver& si
     out.torn_branch_units.push_back(std::move(bru));
   }
 
-  for (int i = 0; i < 320; ++i) {
+  for (int i = 0; i < 360; ++i) {
     fs::MaterialParams lmp{};
-    lmp.color = fs::Color((i % 3 == 0) ? 0x6c9048u : ((i % 3 == 1) ? 0x86a856u : 0x5d7e42u));
+    lmp.color = fs::Color((i % 3 == 0) ? 0xe4f0c8u : ((i % 3 == 1) ? 0xf2f8d8u : 0xcce0a4u));
+    lmp.emissive = fs::Color(0x2c4018u);
+    lmp.emissiveIntensity = 0.32;
     lmp.map = torn_leaf_tex;
-    lmp.alphaTest = 0.42;
+    lmp.alphaTest = 0.40;
     lmp.side = fs::Side::Double;
     lmp.shininess = 6.0;
     lmp.specular = fs::Color(0x10140cu);
@@ -14143,18 +14159,26 @@ void syncTreeBlastWave3DPEScene(TreeBlastWavePeScene& pe_scene, const TreeBlastW
       bru.group->visible = true;
       bru.group->position.set(br.x, br.y, br.z);
       bru.group->rotation.set(br.rx, br.ry, br.rz);
-      const double ls = std::clamp(br.length_m, 1.0, 3.6);
-      const double rs = std::clamp(br.radius_m / 0.085, 0.65, 1.65);
-      bru.group->scale.set(rs * ls * 0.55, ls, rs * ls * 0.55);
+      const double ls = std::clamp(br.length_m, 1.1, 3.4);
+      const double rs = std::clamp(br.radius_m / 0.085, 0.65, 1.35);
+      // Decouple radial thickness from length so torn limbs stay realistically slender & crooked!
+      bru.group->scale.set(rs * 0.95, ls, rs * 0.95);
       const std::size_t keep_cards = static_cast<std::size_t>(std::round(br.leaf_frac * static_cast<double>(bru.foliage_cards.size())));
       for (std::size_t ci = 0; ci < bru.foliage_cards.size(); ++ci) {
         auto& card = bru.foliage_cards[ci];
         if (!card) continue;
         card->visible = (ci < keep_cards);
-        if (card->visible && card->material) {
-          fs::Color fc(br.species == TreeSpeciesKind::Conifer ? 0x527444u : 0x7fa654u);
-          if (br.scorch > 0.05) fc.lerp(fs::Color(0x6e4a2au), std::clamp(br.scorch * 0.85, 0.0, 0.85));
+        if (ci == 0 && card->material) {
+          fs::Color fc(br.species == TreeSpeciesKind::Conifer ? 0xb8d49au : 0xeef6d4u);
+          fs::Color fe(br.species == TreeSpeciesKind::Conifer ? 0x203214u : 0x2e4218u);
+          if (br.scorch > 0.05) {
+            const double st = std::clamp(br.scorch * 0.80, 0.0, 0.80);
+            fc.lerp(fs::Color(0xb27a46u), st);
+            fe.lerp(fs::Color(0x1c120au), st);
+          }
           card->material->color = fc;
+          card->material->emissive = fe;
+          card->material->emissiveIntensity = 0.34;
         }
       }
     } else {
@@ -14162,7 +14186,7 @@ void syncTreeBlastWave3DPEScene(TreeBlastWavePeScene& pe_scene, const TreeBlastW
     }
   }
 
-  // 6. Sync 320 3D Fluttering Torn Foliage Leaf Clusters, Pale-Wood Splinters & Depth-Soft Dust/Smoke/Ember Clouds!
+  // 6. Sync 360 3D Fluttering Sunlit Torn Leaf Sprigs, Pale-Wood Splinters & Warm Earthy Dust/Smoke/Ember Clouds!
   const auto& pts = sim.particles();
   std::size_t leaf_i = 0, spl_i = 0;
   std::vector<float> dp, dc, ep, ec;
@@ -14173,11 +14197,19 @@ void syncTreeBlastWave3DPEScene(TreeBlastWavePeScene& pe_scene, const TreeBlastW
         lm->visible = true;
         lm->position.set(p.x, p.y, p.z);
         lm->rotation.set(p.rx, p.ry, p.rz);
-        lm->scale.set(p.scale * 2.9, p.scale * 2.9, p.scale * 2.9);
+        const double lsc = p.scale * 1.48;
+        lm->scale.set(lsc * 1.15, lsc * 0.88, lsc);
         if (lm->material) {
-          fs::Color lc(0x7ca252u);
-          if (p.scorch > 0.05) lc.lerp(fs::Color(0x6e4a2au), std::clamp(p.scorch * 0.85, 0.0, 0.85));
+          fs::Color lc((leaf_i % 3 == 0) ? 0xe4f0c8u : ((leaf_i % 3 == 1) ? 0xf2f8d8u : 0xcce0a4u));
+          fs::Color le(0x2e4218u);
+          if (p.scorch > 0.05) {
+            const double st = std::clamp(p.scorch * 0.82, 0.0, 0.82);
+            lc.lerp(fs::Color(0xb47b46u), st);
+            le.lerp(fs::Color(0x1c120au), st);
+          }
           lm->material->color = lc;
+          lm->material->emissive = le;
+          lm->material->emissiveIntensity = 0.32;
         }
       }
     } else if (p.kind == 1) {
@@ -14193,10 +14225,10 @@ void syncTreeBlastWave3DPEScene(TreeBlastWavePeScene& pe_scene, const TreeBlastW
       dp.push_back(static_cast<float>(p.x));
       dp.push_back(static_cast<float>(p.y));
       dp.push_back(static_cast<float>(p.z));
-      // Warm sunlit earth/dust skirt + light thermal pyrolysis steam
-      dc.push_back(0.86f * fade);
-      dc.push_back(0.82f * fade);
-      dc.push_back(0.74f * fade);
+      // Warm earthy German soil/dust skirt & pyrolysis haze (blends naturally over meadow & asphalt)
+      dc.push_back(0.64f * fade);
+      dc.push_back(0.56f * fade);
+      dc.push_back(0.44f * fade);
     } else if (p.kind == 3) {
       const float fade = static_cast<float>(std::clamp(1.0 - p.age_s / std::max(0.2, p.max_age_s), 0.08, 0.98));
       ep.push_back(static_cast<float>(p.x));
