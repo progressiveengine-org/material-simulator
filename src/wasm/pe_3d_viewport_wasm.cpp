@@ -2553,8 +2553,10 @@ struct Pe3DViewportApp {
     c.use_maccormack = air35_macc;
     c.obstacle_enabled = air35_obs;
     air35_sim = std::make_unique<ms::AirFluid3DSolver>(c);
-    // Warm up 42 frames so rolling Kelvin-Helmholtz billows / Karman street / colliding rings are live immediately!
-    const int warm = (c.scenario == ms::AirFluidScenario::VortexRingCannon) ? 18 : 42;
+    // Warm up so rolling Kelvin-Helmholtz billows / full-width Karman street / hollow colliding rings are live immediately!
+    const int warm = (c.scenario == ms::AirFluidScenario::VortexRingCannon)
+                         ? 14
+                         : (c.scenario == ms::AirFluidScenario::KarmanWindTunnel ? 68 : 42);
     for (int k = 0; k < warm; ++k) (void)air35_sim->step(0.02);
     air35_pe = ms::buildAirFluid3DPEScene(*air35_sim);
     ms::setAirFluidCameraView(air35_pe, air35_view);

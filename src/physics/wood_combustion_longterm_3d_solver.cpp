@@ -243,29 +243,29 @@ void WoodCombustionLongterm3DSolver::stepParticles(double dt_real_s) {
   }
   (void)air_cfd_.step(dt_real_s, false);
 
-  // 1. Dancing volatile gas flame tongues advected by REAL 3D Navier-Stokes buoyancy & curl!
+  // 1. Cohesive dancing volatile gas flame tongues advected by REAL 3D Navier-Stokes crosswind & curl!
   for (auto& p : flames_) {
     p.life += fdt;
     const float age01 = static_cast<float>(clampD(p.life / std::max(0.15f, p.max_life), 0.0, 1.0));
     double vu = 0, vv = 0, vw = 0, tc = 22.0, dn = 0.0, lt = 1.0;
     air_cfd_.sampleVelocityAndFields(p.x, p.y, p.z, vu, vv, vw, tc, dn, lt);
-    p.x += static_cast<float>(vu * 0.85 - p.x * 0.45 * age01) * fdt;
-    p.y += static_cast<float>(std::max(0.55, vv * 1.05 + 0.45 * flame_h)) * fdt;
-    p.z += static_cast<float>(vw * 0.85 - p.z * 0.55 * age01) * fdt;
+    p.x += static_cast<float>(vu * 0.55 - p.x * 0.65 * age01) * fdt;
+    p.y += static_cast<float>(clampD(vv * 0.48 + 0.45 + 0.55 * flame_h, 0.48, 1.35)) * fdt;
+    p.z += static_cast<float>(vw * 0.55 - p.z * 0.72 * age01) * fdt;
     p.intensity = static_cast<float>(clampD((1.0 - age01) * clampD(flame_h / 0.28, 0.0, 1.15), 0.0, 1.1));
-    if (p.life >= p.max_life || p.y > 0.22f + static_cast<float>(flame_h) * 1.05f) {
+    if (p.life >= p.max_life || p.y > 0.20f + static_cast<float>(flame_h) * 0.82f) {
       const int tongue = static_cast<int>(nextRand01(rng_) * 3.0);
-      const float tx = (tongue == 0) ? -0.24f : (tongue == 1 ? 0.0f : 0.24f);
-      p.x = tx + static_cast<float>((nextRand01(rng_) - 0.5) * 0.22);
-      p.y = 0.16f + static_cast<float>(nextRand01(rng_) * 0.08);
-      p.z = static_cast<float>((nextRand01(rng_) - 0.5) * 0.16);
+      const float tx = (tongue == 0) ? -0.22f : (tongue == 1 ? 0.0f : 0.22f);
+      p.x = tx + static_cast<float>((nextRand01(rng_) - 0.5) * 0.20);
+      p.y = 0.16f + static_cast<float>(nextRand01(rng_) * 0.07);
+      p.z = static_cast<float>((nextRand01(rng_) - 0.5) * 0.14);
       p.life = 0.0f;
-      p.max_life = 0.34f + static_cast<float>(nextRand01(rng_) * 0.44);
+      p.max_life = 0.36f + static_cast<float>(nextRand01(rng_) * 0.40);
     }
   }
 
   // 2. Real 3D Navier-Stokes RK2-Advected Rolling Smoke & End-Grain Steam with Beer-Lambert Self-Shadowing!
-  const double smoke_w = clampD(volatile_flux_gs_ * 0.45 + steam_w * 0.9 + 0.16, 0.08, 1.0);
+  const double smoke_w = clampD(volatile_flux_gs_ * 0.45 + steam_w * 0.9 + 0.22, 0.12, 1.0);
   for (auto& p : smoke_) {
     p.life += fdt;
     double vu = 0, vv = 0, vw = 0, tc = 22.0, dn = 0.0, lt = 1.0;
@@ -274,20 +274,22 @@ void WoodCombustionLongterm3DSolver::stepParticles(double dt_real_s) {
     const double my = p.y + 0.5 * vv * dt_real_s;
     const double mz = p.z + 0.5 * vw * dt_real_s;
     air_cfd_.sampleVelocityAndFields(mx, my, mz, vu, vv, vw, tc, dn, lt);
-    p.x += static_cast<float>(vu * dt_real_s);
-    p.y += static_cast<float>(std::max(0.12, vv) * dt_real_s);
-    p.z += static_cast<float>(vw * dt_real_s);
+    p.x += static_cast<float>(vu * 0.82 * dt_real_s);
+    p.y += static_cast<float>(clampD(vv * 0.72, 0.14, 1.35) * dt_real_s);
+    p.z += static_cast<float>(vw * 0.82 * dt_real_s);
     p.light_shade = static_cast<float>(lt);
-    p.fire_scatter = static_cast<float>(clampD((tc - 180.0) / 420.0, 0.0, 1.0) * (p.y < 0.72f ? 1.0 : 0.2));
-    p.intensity = static_cast<float>(smoke_w * (1.0 - p.life / std::max(0.2f, p.max_life)));
-    if (p.life >= p.max_life || p.y > 1.98f || std::abs(p.x) > 1.05f || std::abs(p.z) > 0.78f) {
-      const bool end_steam = (steam_w > 0.20 && nextRand01(rng_) < 0.42);
+    p.fire_scatter = static_cast<float>(clampD((tc - 165.0) / 380.0, 0.0, 1.0) * (p.y < 0.78f ? 1.0 : 0.25));
+    const float age_frac = p.life / std::max(0.2f, p.max_life);
+    const float fade_in = std::min(1.0f, age_frac * 5.0f);
+    p.intensity = static_cast<float>(smoke_w * fade_in * (1.0f - age_frac));
+    if (p.life >= p.max_life || p.y > 1.92f || std::abs(p.x) > 1.05f || std::abs(p.z) > 0.78f) {
+      const bool end_steam = (steam_w > 0.20 && nextRand01(rng_) < 0.36);
       p.x = end_steam ? ((nextRand01(rng_) < 0.5 ? -0.58f : 0.58f))
-                      : static_cast<float>((nextRand01(rng_) - 0.5) * 0.72);
-      p.y = end_steam ? 0.27f : static_cast<float>(0.26 + flame_h * 0.35 + nextRand01(rng_) * 0.14);
-      p.z = static_cast<float>((nextRand01(rng_) - 0.5) * 0.18);
+                      : static_cast<float>((nextRand01(rng_) - 0.5) * 0.44);
+      p.y = end_steam ? 0.27f : static_cast<float>(0.32 + flame_h * 0.32 + nextRand01(rng_) * 0.16);
+      p.z = static_cast<float>((nextRand01(rng_) - 0.5) * 0.14);
       p.life = 0.0f;
-      p.max_life = 1.6f + static_cast<float>(nextRand01(rng_) * 1.8);
+      p.max_life = 1.9f + static_cast<float>(nextRand01(rng_) * 1.9);
     }
   }
 

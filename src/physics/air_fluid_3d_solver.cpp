@@ -82,7 +82,13 @@ void AirFluid3DSolver::reset(const AirFluidConfig& cfg) {
   }
 
   buildScenarioObstacles();
-  if (cfg_.scenario == AirFluidScenario::VortexRingCannon) {
+  if (cfg_.scenario == AirFluidScenario::KarmanWindTunnel) {
+    // Pre-initialize full wind-tunnel air column with steady horizontal inflow so Karman street forms across full width!
+    const float u0 = static_cast<float>(std::max(1.65, cfg_.crosswind_ms));
+    for (std::size_t id = 0; id < n; ++id) {
+      if (!solid_[id]) u_[id] = u0;
+    }
+  } else if (cfg_.scenario == AirFluidScenario::VortexRingCannon) {
     fireVortexRingPair();
   }
   updateSummary();
@@ -132,15 +138,30 @@ void AirFluid3DSolver::addCylinderObstacle(double cx, double cz, double radius_m
   }
 }
 
+void AirFluid3DSolver::addHorizontalZCylinderObstacle(double cx, double cy, double radius_m, double z_min, double z_max) {
+  const double r2 = radius_m * radius_m;
+  for (int k = 0; k < nz_; ++k) {
+    const double z = cellZ(k);
+    if (z < z_min || z > z_max) continue;
+    for (int j = 0; j < ny_; ++j) {
+      const double dy = cellY(j) - cy;
+      for (int i = 0; i < nx_; ++i) {
+        const double dx = cellX(i) - cx;
+        if (dx * dx + dy * dy <= r2) solid_[idx(i, j, k)] = 1u;
+      }
+    }
+  }
+}
+
 void AirFluid3DSolver::buildScenarioObstacles() {
   clearObstacles();
   if (!cfg_.obstacle_enabled) return;
   if (cfg_.scenario == AirFluidScenario::BuoyantPlumeVortices) {
-    // Overhead angled laboratory smoke splitter baffle / hood at y = 1.65 m -> splits & curls rising billows!
+    // Overhead angled laboratory smoke splitter baffle / hood at y = 1.72 m -> splits & curls rising billows!
     addBoxObstacle(0.0, 1.72, 0.0, 0.42, 0.08, 0.48);
   } else if (cfg_.scenario == AirFluidScenario::KarmanWindTunnel) {
-    // Vertical bluff cylinder at x = -0.52 m -> sheds alternating von Karman vortex street downstream!
-    addCylinderObstacle(-0.52, 0.0, 0.22, 0.15, cfg_.domain_h - 0.15);
+    // Horizontal heated copper cylinder spanning Z at (x = -0.58, y = 1.44) -> sheds classic X-Y von Karman vortex street!
+    addHorizontalZCylinderObstacle(-0.58, 1.44, 0.16, -0.82, 0.82);
   } else if (cfg_.scenario == AirFluidScenario::RoomDraftChimney) {
     // Left exterior wall with open lower window (y in 0.35..1.15) + ceiling with chimney flue opening at x in 0.15..0.65!
     addBoxObstacle(-1.08, 1.95, 0.0, 0.08, 0.85, 0.90);  // Upper wall above window
@@ -179,12 +200,12 @@ void AirFluid3DSolver::injectThermalSmokeSource(
 }
 
 void AirFluid3DSolver::fireVortexRingPair() {
-  // Inject two opposing coaxial toroidal smoke vortex rings along X axis (x = -0.82 -> +X, x = +0.82 -> -X)!
-  const double ring_R = 0.28;
-  const double core_r = 0.11;
-  const double cy = 1.38;
+  // Inject two opposing coaxial HOLLOW toroidal smoke vortex rings along X axis (x = -0.66 -> +X, x = +0.66 -> -X)!
+  const double ring_R = 0.38;
+  const double core_r = 0.072;
+  const double cy = 1.40;
   for (int side = -1; side <= 1; side += 2) {
-    const double cx = side * 0.78;
+    const double cx = side * 0.66;
     const double dir = -static_cast<double>(side);
     for (int k = 1; k < nz_ - 1; ++k) {
       const double z = cellZ(k);
@@ -194,37 +215,39 @@ void AirFluid3DSolver::fireVortexRingPair() {
         for (int i = 1; i < nx_ - 1; ++i) {
           const double x = cellX(i) - cx;
           const double d_torus = std::hypot(x, rad - ring_R);
-          if (d_torus > core_r * 2.2) continue;
+          if (d_torus > core_r * 2.4) continue;
           const std::size_t id = idx(i, j, k);
           if (solid_[id]) continue;
           const double w = std::exp(-(d_torus * d_torus) / (core_r * core_r));
           // True Biot-Savart toroidal swirl velocity (forward jet through core + outward roll around rim!)
-          const double v_jet = dir * 2.45 * w * (rad < ring_R ? 1.25 : -0.45);
-          const double v_rad = (rad > 1e-4) ? (dir * (x / std::max(0.05, core_r)) * 1.15 * w) : 0.0;
+          const double v_jet = dir * 2.55 * w * (rad < ring_R ? 1.28 : -0.48);
+          const double v_rad = (rad > 1e-4) ? (dir * (x / std::max(0.04, core_r)) * 1.20 * w) : 0.0;
           u_[id] += static_cast<float>(v_jet);
           if (rad > 1e-4) {
             v_[id] += static_cast<float>(v_rad * (y / rad));
             w_[id] += static_cast<float>(v_rad * (z / rad));
           }
-          dens_[id] = clampF(dens_[id] + static_cast<float>(1.65 * w), 0.0f, 3.0f);
-          temp_[id] = clampF(temp_[id] + static_cast<float>((side < 0 ? 110.0 : 45.0) * w), 22.0f, 600.0f);
+          dens_[id] = clampF(dens_[id] + static_cast<float>(1.75 * w), 0.0f, 3.0f);
+          temp_[id] = clampF(temp_[id] + static_cast<float>((side < 0 ? 195.0 : 35.0) * w), 22.0f, 600.0f);
         }
       }
     }
   }
-  // Seed dense puff tracers right on the two freshly launched rings!
+  // Seed crisp hollow-ring puff tracers strictly on the toroidal core (keeping center hole cleanly open!)
   int seeded = 0;
   for (auto& pf : puffs_) {
-    if (seeded >= 420) break;
+    if (seeded >= 560) break;
     const int side = (seeded % 2 == 0) ? -1 : 1;
     const double ang = nextRand01(rng_) * 2.0 * kPi;
-    const double r_j = ring_R + (nextRand01(rng_) - 0.5) * 0.11;
-    pf.x = static_cast<float>(side * 0.78 + (nextRand01(rng_) - 0.5) * 0.10);
+    const double tube_a = nextRand01(rng_) * 2.0 * kPi;
+    const double tube_r = std::sqrt(nextRand01(rng_)) * 0.055;
+    const double r_j = ring_R + std::cos(tube_a) * tube_r;
+    pf.x = static_cast<float>(side * 0.66 + std::sin(tube_a) * tube_r);
     pf.y = static_cast<float>(cy + std::cos(ang) * r_j);
     pf.z = static_cast<float>(std::sin(ang) * r_j);
     pf.density = 1.25f;
     pf.age_s = 0.0f;
-    pf.max_age_s = 3.6f + static_cast<float>(nextRand01(rng_) * 1.4);
+    pf.max_age_s = 3.8f + static_cast<float>(nextRand01(rng_) * 1.4);
     pf.is_steam = (side > 0);
     ++seeded;
   }
@@ -377,8 +400,8 @@ void AirFluid3DSolver::enforceBoundaries() {
       const std::size_t il = idx(0, j, k), il1 = idx(1, j, k);
       const std::size_t ir = idx(nx_ - 1, j, k), ir1 = idx(nx_ - 2, j, k);
       if (is_tunnel) {
-        u_[il] = std::max(0.8f, cw); v_[il] = 0.0f; w_[il] = 0.0f;
-        u_[ir] = u_[ir1]; v_[ir] = v_[ir1]; w_[ir] = w_[ir1];
+        u_[il] = std::max(1.65f, cw); v_[il] = 0.0f; w_[il] = 0.0f;
+        u_[ir] = std::max(0.6f, u_[ir1]); v_[ir] = v_[ir1]; w_[ir] = w_[ir1];
       } else {
         // Open atmosphere entrainment boundary: air flows freely IN along floor to feed rising thermal plumes!
         u_[il] = u_[il1] * 0.92f + cw * 0.08f; v_[il] = v_[il1] * 0.85f; w_[il] = w_[il1] * 0.85f;
@@ -551,15 +574,16 @@ void AirFluid3DSolver::applyScenarioSources(double dt) {
     injectThermalSmokeSource(jitter_x, 0.22, jitter_z, 0.24, 240.0 * pulse * dt * 8.0,
                              1.85 * dt * 8.0, cfg_.crosswind_ms * 0.2 * dt, 1.65 * pulse * dt, 0.0);
   } else if (cfg_.scenario == AirFluidScenario::KarmanWindTunnel) {
-    // Steady wind-tunnel smoke rake at x = -1.12 m feeding 3 streamlined ribbons past the bluff cylinder!
-    const double u_in = std::max(1.25, cfg_.crosswind_ms + 1.15);
-    const double pert = 0.18 * std::sin(sim_time_s_ * 6.5);  // Breaks symmetry cleanly into von Karman street!
-    for (double y_s : {1.05, 1.45, 1.85}) {
-      injectThermalSmokeSource(-1.08, y_s, 0.0, 0.15, 25.0 * dt * 5.0,
-                               1.65 * dt * 8.0, u_in * dt * 3.2, pert * dt, 0.0);
+    // Steady wind-tunnel smoke rake at x = -1.16 m feeding 5 crisp smoke ribbons past the horizontal copper cylinder!
+    const double u_in = std::max(1.85, cfg_.crosswind_ms + 0.65);
+    const double shed_osc = 1.35 * std::sin(sim_time_s_ * 8.2);  // Periodic Kutta-like wake shedding trigger!
+    for (double y_s : {1.12, 1.28, 1.44, 1.60, 1.76}) {
+      injectThermalSmokeSource(-1.14, y_s, 0.0, 0.09, 12.0 * dt * 4.0,
+                               1.55 * dt * 8.0, (u_in - 0.5) * dt * 2.5, 0.0, 0.0);
     }
-    // Warm cylinder surface gently to highlight wake boundary layer
-    injectThermalSmokeSource(-0.34, 1.45, 0.0, 0.18, 95.0 * dt * 5.0, 0.45 * dt * 5.0, 0.0, pert * dt * 2.0, 0.0);
+    // Alternating upper/lower lee-side vortex shedding impulse right behind cylinder (x = -0.34, y = 1.44)!
+    injectThermalSmokeSource(-0.34, 1.44 + (shed_osc >= 0.0 ? 0.14 : -0.14), 0.0, 0.14,
+                             75.0 * dt * 4.0, 0.55 * dt * 5.0, 0.25 * dt, shed_osc * dt * 3.8, 0.0);
   } else if (cfg_.scenario == AirFluidScenario::VortexRingCannon) {
     ring_timer_s_ += dt;
     if (ring_timer_s_ >= 4.2) {
@@ -616,10 +640,13 @@ void AirFluid3DSolver::stepVolumetricPuffs(double dt, bool spawn_scenario) {
       pf.max_age_s = 2.0f + static_cast<float>(nextRand01(rng_) * 1.8);
       pf.is_steam = false;
       if (cfg_.scenario == AirFluidScenario::KarmanWindTunnel) {
-        pf.x = -1.08f + static_cast<float>((nextRand01(rng_) - 0.5) * 0.12);
-        pf.y = 0.95f + static_cast<float>(nextRand01(rng_) * 1.00);
-        pf.z = static_cast<float>((nextRand01(rng_) - 0.5) * 0.26);
-        pf.is_steam = true;
+        static constexpr float kRakeY[5] = {1.12f, 1.28f, 1.44f, 1.60f, 1.76f};
+        const int rk = static_cast<int>(nextRand01(rng_) * 5.0) % 5;
+        pf.x = -1.16f + static_cast<float>((nextRand01(rng_) - 0.5) * 0.06);
+        pf.y = kRakeY[rk] + static_cast<float>((nextRand01(rng_) - 0.5) * 0.03);
+        pf.z = static_cast<float>((nextRand01(rng_) - 0.5) * 0.14);
+        pf.max_age_s = 2.6f + static_cast<float>(nextRand01(rng_) * 1.4);
+        pf.is_steam = (rk == 1 || rk == 3);
       } else if (cfg_.scenario == AirFluidScenario::RoomDraftChimney) {
         pf.x = 0.28f + static_cast<float>((nextRand01(rng_) - 0.5) * 0.30);
         pf.y = 0.28f + static_cast<float>(nextRand01(rng_) * 0.14);
@@ -647,16 +674,16 @@ void AirFluid3DSolver::rebuildStreamlines() {
   for (int s = 0; s < kStreamlineCount; ++s) {
     double x = 0, y = 0, z = 0;
     if (cfg_.scenario == AirFluidScenario::KarmanWindTunnel) {
-      x = -1.14;
-      y = 0.35 + (static_cast<double>(s % 11) / 10.0) * 2.15;
-      z = -0.35 + (static_cast<double>(s / 11) / 3.0) * 0.70;
+      x = -1.18;
+      y = 0.92 + (static_cast<double>(s % 11) / 10.0) * 1.04;
+      z = -0.18 + (static_cast<double>(s / 11) / 3.0) * 0.36;
     } else if (cfg_.scenario == AirFluidScenario::VortexRingCannon) {
-      // Seed coaxial rings around the colliding vortex cores (y = 1.38 m) to trace toroidal air swirl!
+      // Seed coaxial rings around the colliding hollow vortex cores (y = 1.40 m) to trace toroidal air swirl!
       const int side = (s < kStreamlineCount / 2) ? -1 : 1;
       const double ang = (static_cast<double>(s % (kStreamlineCount / 2)) / (kStreamlineCount / 2)) * 2.0 * kPi;
-      const double rad = (s % 2 == 0) ? 0.18 : 0.34;
-      x = side * 0.48;
-      y = 1.38 + std::cos(ang) * rad;
+      const double rad = (s % 2 == 0) ? 0.26 : 0.42;
+      x = side * 0.50;
+      y = 1.40 + std::cos(ang) * rad;
       z = std::sin(ang) * rad;
     } else if (cfg_.scenario == AirFluidScenario::RoomDraftChimney) {
       x = (s < 22) ? -1.00 : (-0.30 + (s - 22) * 0.05);
@@ -723,7 +750,11 @@ AirFluidSummary AirFluid3DSolver::step(double dt_s, bool auto_scenario_sources) 
         // Boussinesq thermal buoyancy + smoke particle weight!
         const float dT = std::max(0.0f, temp_[id] - 22.0f);
         v_[id] += (buoy_k * dT - smoke_wt * dens_[id]) * static_cast<float>(dt);
-        if (cfg_.scenario != AirFluidScenario::KarmanWindTunnel && std::abs(wind_f) > 0.01f) {
+        if (cfg_.scenario == AirFluidScenario::KarmanWindTunnel) {
+          // Gentle background pressure-driven wind-tunnel stream so wake carries cleanly to right exit!
+          const float u_t = std::max(1.65f, wind_f);
+          u_[id] += (u_t - u_[id]) * 0.38f * static_cast<float>(dt);
+        } else if (std::abs(wind_f) > 0.01f) {
           u_[id] += (wind_f - u_[id]) * 0.22f * static_cast<float>(dt);
         }
         // Ambient thermal cooling toward 22 C

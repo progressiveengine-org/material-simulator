@@ -99,6 +99,7 @@ class AirFluid3DSolver {
   void clearObstacles();
   void addBoxObstacle(double cx, double cy, double cz, double hx, double hy, double hz);
   void addCylinderObstacle(double cx, double cz, double radius_m, double y_min, double y_max);
+  void addHorizontalZCylinderObstacle(double cx, double cy, double radius_m, double z_min, double z_max);
 
   [[nodiscard]] AirFluidSummary step(double dt_s, bool auto_scenario_sources = true);
 

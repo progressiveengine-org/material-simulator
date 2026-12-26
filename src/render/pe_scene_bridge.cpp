@@ -26454,13 +26454,13 @@ WoodBurningPeScene buildWoodBurning3DPEScene(const WoodCombustionLongterm3DSolve
   // 3 Volumetric Campfire Particle Systems: Translucent Orange-Gold Flames + Steam/Smoke + Crackling Embers!
   {
     out.flame_points = fs::make<fs::Points>(
-        fs::make<fs::BufferGeometry>(), createVolumetricPlumeMaterial(20.0, true, "wood34_flames"));
+        fs::make<fs::BufferGeometry>(), createVolumetricPlumeMaterial(38.0, true, "wood34_flames"));
     out.flame_points->renderOrder = 14;
     out.flame_points->frustumCulled = false;
     out.scene->add(out.flame_points);
 
     out.smoke_points = fs::make<fs::Points>(
-        fs::make<fs::BufferGeometry>(), createVolumetricPlumeMaterial(56.0, false, "wood34_steam_smoke"));
+        fs::make<fs::BufferGeometry>(), createVolumetricPlumeMaterial(52.0, false, "wood34_steam_smoke"));
     out.smoke_points->renderOrder = 12;
     out.smoke_points->frustumCulled = false;
     out.scene->add(out.smoke_points);
@@ -26647,14 +26647,15 @@ AirFluidPeScene buildAirFluid3DPEScene(const AirFluid3DSolver& sim) {
     out.scene->add(out.hood_baffle_mesh);
   }
 
-  // Scenario 1 Obstacle: Heated Aerodynamic Bluff Cylinder (x = -0.52 m) for von Karman Vortex Street!
+  // Scenario 1 Obstacle: Horizontal Heated Copper Bluff Cylinder along Z (x = -0.58, y = 1.44) -> classic X-Y von Karman street!
   {
     fs::MaterialParams cp{};
     cp.color = fs::Color(0xd97745u); cp.specular = fs::Color(0xffedd5u); cp.shininess = 130.0; cp.map = metal_tex;
     auto cmat = fs::phong(cp);
     cmat->patch = createMetallicIblBumpPatch(0.90, 0.18, 0.10);
-    out.cylinder_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.22, 0.22, 2.55, 28), cmat);
-    out.cylinder_mesh->position.set(-0.52, 1.42, 0.0);
+    out.cylinder_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.16, 0.16, 1.65, 28), cmat);
+    out.cylinder_mesh->rotation.x = 1.57079632679;
+    out.cylinder_mesh->position.set(-0.58, 1.44, 0.0);
     out.cylinder_mesh->castShadow = true; out.cylinder_mesh->receiveShadow = true;
     out.scene->add(out.cylinder_mesh);
   }
@@ -26679,20 +26680,21 @@ AirFluidPeScene buildAirFluid3DPEScene(const AirFluid3DSolver& sim) {
     out.scene->add(out.chimney_room_group);
   }
 
-  // Mid-Plane Live CFD Vorticity & Density Cutaway Slice (z = 0)
+  // Mid-Plane Additive CFD Vorticity Glow Slice (z = 0; zero background in quiet air -> zero harsh glass rectangle!)
   {
     fs::MaterialParams sm{};
     sm.color = fs::Color(0xffffffu); sm.vertexColors = true;
-    sm.transparent = true; sm.opacity = 0.28; sm.depthWrite = false; sm.side = fs::Side::Double;
+    sm.transparent = true; sm.opacity = 0.22; sm.depthWrite = false; sm.side = fs::Side::Double;
+    sm.blending = fs::Blending::Additive;
     out.slice_mesh = fs::make<fs::Mesh>(fs::make<fs::BufferGeometry>(), fs::basic(sm));
     out.slice_mesh->renderOrder = 6;
     out.scene->add(out.slice_mesh);
   }
 
-  // 1,600 Beer-Lambert Self-Shadowed Volumetric Smoke Puffs (`fs::Points` soft Gaussian clouds!)
+  // 1,600 Crisp Beer-Lambert Self-Shadowed Volumetric Smoke Puffs (`fs::Points` sculpted billowing clouds!)
   {
     out.smoke_volume_points = fs::make<fs::Points>(
-        fs::make<fs::BufferGeometry>(), createVolumetricPlumeMaterial(76.0, false, "air35_volumetric_smoke"));
+        fs::make<fs::BufferGeometry>(), createVolumetricPlumeMaterial(46.0, false, "air35_volumetric_smoke"));
     out.smoke_volume_points->renderOrder = 12;
     out.smoke_volume_points->frustumCulled = false;
     out.scene->add(out.smoke_volume_points);
@@ -26783,12 +26785,12 @@ void syncAirFluid3DPEScene(AirFluidPeScene& pe_scene, const AirFluid3DSolver& si
         const float x = static_cast<float>(-0.5 * cfg.domain_w + (i + 0.5) * cfg.domain_w / nx);
         const std::size_t id = static_cast<std::size_t>((kc * ny + j) * nx + i);
         pos.push_back(x); pos.push_back(y); pos.push_back(-0.02f);
-        const float v01 = std::clamp(vm[id] / 18.0f, 0.0f, 1.0f);
-        const float t01 = std::clamp((tg[id] - 22.0f) / 260.0f, 0.0f, 1.0f);
-        const float d01 = std::clamp(dg[id] * 0.8f, 0.0f, 1.0f);
-        col.push_back(std::min(1.0f, 0.08f + 0.85f * t01 + 0.35f * v01));
-        col.push_back(std::min(1.0f, 0.14f + 0.55f * v01 + 0.25f * d01));
-        col.push_back(std::min(1.0f, 0.26f + 0.70f * v01 * (1.0f - t01) + 0.25f * d01));
+        const float v01 = std::clamp((vm[id] - 2.5f) / 18.0f, 0.0f, 1.0f);
+        const float t01 = std::clamp((tg[id] - 38.0f) / 260.0f, 0.0f, 1.0f);
+        const float d01 = std::clamp((dg[id] - 0.10f) * 0.7f, 0.0f, 1.0f);
+        col.push_back(std::min(1.0f, 0.78f * t01 + 0.28f * v01));
+        col.push_back(std::min(1.0f, 0.45f * v01 + 0.22f * d01));
+        col.push_back(std::min(1.0f, 0.65f * v01 * (1.0f - t01) + 0.20f * d01));
       }
     }
     for (int j = 0; j < ny - 1; ++j) {
