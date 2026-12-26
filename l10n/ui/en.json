@@ -602,5 +602,21 @@
   "ui.m60_btn_kevlar": "Rubber + Kevlar 35mm",
   "ui.m60_btn_hesh": "HESH Scab vs Rubber!",
   "ui.m60_fire": "Launch Spall Impact",
-  "ui.m60_reset": "Reset Crew Bay"
+  "ui.m60_reset": "Reset Crew Bay",
+  "showcase.hydrodynamic_ram_23": "3D Hydrodynamic Ram (HRAM), Rayleigh-Plesset Cavitation & Self-Sealing Rubber Fuel Tank",
+  "ui.m61_tank": "Fuel Tank Construction",
+  "ui.m61_fluid": "Tank Liquid Medium",
+  "ui.m61_view": "3D Camera Framing",
+  "ui.m61_cutaway": "Aquarium Cross-Section Cutaway (z <= 0)",
+  "ui.m61_speed": "Projectile Impact Speed (m/s)",
+  "ui.m61_cal": "Projectile Caliber (mm)",
+  "ui.m61_fill": "Tank Fill Level (%, Air Ullage = 100 - Fill)",
+  "ui.m61_thick": "Wall Thickness (mm)",
+  "ui.m61_pressure": "Live Wall Pressure P(t) vs Burst Limit & Cavity Radius",
+  "ui.m61_btn_al_burst": "Al Wing 95% (Blowout!)",
+  "ui.m61_btn_ullage": "Al Tank 60% Air Cushion",
+  "ui.m61_btn_selfseal": "Self-Sealing Rubber Tank",
+  "ui.m61_btn_foam": "Foam-Baffled Water Tank",
+  "ui.m61_fire": "Fire Into Tank",
+  "ui.m61_reset": "Refill Fresh Tank"
 }

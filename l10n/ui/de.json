@@ -602,5 +602,21 @@
   "ui.m60_btn_kevlar": "Gummi + Kevlar 35 mm",
   "ui.m60_btn_hesh": "HESH-Abplatzung vs. Gummi!",
   "ui.m60_fire": "Splittereinschlag starten",
-  "ui.m60_reset": "Kampfraum zurücksetzen"
+  "ui.m60_reset": "Kampfraum zurücksetzen",
+  "showcase.hydrodynamic_ram_23": "3D Hydrodynamischer Rammschlag (HRAM), Kavitation & Selbstdichtender Gummitank",
+  "ui.m61_tank": "Kraftstofftank-Bauart",
+  "ui.m61_fluid": "Flüssigkeitsmedium im Tank",
+  "ui.m61_view": "3D-Kameraperspektive",
+  "ui.m61_cutaway": "Aquarium-Querschnitt (z <= 0)",
+  "ui.m61_speed": "Geschossgeschwindigkeit (m/s)",
+  "ui.m61_cal": "Geschosskaliber (mm)",
+  "ui.m61_fill": "Füllstand (%, Luftpolster = 100 - Füllstand)",
+  "ui.m61_thick": "Wandstärke (mm)",
+  "ui.m61_pressure": "Wanddruck P(t) vs. Berstgrenze & Kavitationsradius",
+  "ui.m61_btn_al_burst": "Alu-Flügel 95% (Bersten!)",
+  "ui.m61_btn_ullage": "Alu-Tank 60% Luftpolster",
+  "ui.m61_btn_selfseal": "Selbstdichtender Gummitank",
+  "ui.m61_btn_foam": "Schaumgefüllter Wassertank",
+  "ui.m61_fire": "Tank beschießen",
+  "ui.m61_reset": "Neuen Tank füllen"
 }

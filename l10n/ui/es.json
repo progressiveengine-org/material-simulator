@@ -602,5 +602,21 @@
   "ui.m60_btn_kevlar": "Caucho + Kevlar 35 mm",
   "ui.m60_btn_hesh": "¡Desprendimiento HESH vs Caucho!",
   "ui.m60_fire": "Lanzar nube de esquirlas",
-  "ui.m60_reset": "Reiniciar compartimento"
+  "ui.m60_reset": "Reiniciar compartimento",
+  "showcase.hydrodynamic_ram_23": "3D Ariete Hidrodinámico (HRAM), Cavitación Rayleigh-Plesset y Tanque Autosellante de Caucho",
+  "ui.m61_tank": "Construcción del depósito",
+  "ui.m61_fluid": "Fluido del depósito",
+  "ui.m61_view": "Encuadre de cámara 3D",
+  "ui.m61_cutaway": "Corte transversal tipo acuario (z <= 0)",
+  "ui.m61_speed": "Velocidad de impacto (m/s)",
+  "ui.m61_cal": "Calibre del proyectil (mm)",
+  "ui.m61_fill": "Nivel de llenado (%, cámara de aire = 100 - llenado)",
+  "ui.m61_thick": "Espesor de pared (mm)",
+  "ui.m61_pressure": "Presión de pared P(t) vs límite de rotura y radio de cavitación",
+  "ui.m61_btn_al_burst": "Ala Al 95% (¡Estallido!)",
+  "ui.m61_btn_ullage": "Tanque Al 60% (Aire)",
+  "ui.m61_btn_selfseal": "Tanque de caucho autosellante",
+  "ui.m61_btn_foam": "Tanque con espuma (Agua)",
+  "ui.m61_fire": "Disparar al depósito",
+  "ui.m61_reset": "Rellenar depósito nuevo"
 }

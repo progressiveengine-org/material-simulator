@@ -602,5 +602,21 @@
   "ui.m60_btn_kevlar": "橡胶 + 凯夫拉 35 mm",
   "ui.m60_btn_hesh": "HESH 崩落 vs 橡胶！",
   "ui.m60_fire": "发射装甲破片流",
-  "ui.m60_reset": "重置乘员舱"
+  "ui.m60_reset": "重置乘员舱",
+  "showcase.hydrodynamic_ram_23": "3D 水锤冲击（HRAM）、瑞利-普莱塞特空化溃灭与自密封橡胶油箱",
+  "ui.m61_tank": "油箱结构类型",
+  "ui.m61_fluid": "箱内液体介质",
+  "ui.m61_view": "3D 相机视角",
+  "ui.m61_cutaway": "水箱半剖面视图 (z <= 0)",
+  "ui.m61_speed": "弹丸入射速度 (m/s)",
+  "ui.m61_cal": "弹丸口径 (mm)",
+  "ui.m61_fill": "液位填充率（%，空气缓冲 = 100 - 液位）",
+  "ui.m61_thick": "箱壁厚度 (mm)",
+  "ui.m61_pressure": "实时壁面压力 P(t)、破裂阈值与空泡半径",
+  "ui.m61_btn_al_burst": "铝翼箱 95%（水锤爆裂！）",
+  "ui.m61_btn_ullage": "铝箱 60% 空气缓冲",
+  "ui.m61_btn_selfseal": "自密封橡胶油箱",
+  "ui.m61_btn_foam": "抑爆泡沫水箱",
+  "ui.m61_fire": "射击油箱",
+  "ui.m61_reset": "重新注满油箱"
 }

@@ -55,6 +55,7 @@
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/hydraulic_press_crash_3d_solver.h"
 #include "physics/hydraulic_press_sota_9_solver.h"
+#include "physics/hydrodynamic_ram_3d_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/lab_curve_fitting_studio_solver.h"
@@ -1475,6 +1476,28 @@ struct SpallLinerRubberPeScene {
 [[nodiscard]] SpallLinerRubberPeScene buildSpallLinerRubber3DPEScene(const SpallLinerRubber3DSolver& sim);
 void syncSpallLinerRubber3DPEScene(SpallLinerRubberPeScene& pe_scene, const SpallLinerRubber3DSolver& sim);
 void setSpallLinerRubberCameraView(SpallLinerRubberPeScene& pe_scene, int view_idx);
+
+/// Scene 105 (Tab #61): 3D Hydrodynamic Ram (HRAM), Rayleigh-Plesset Cavitation Collapse
+/// & Self-Sealing Elastomer Fuel Tank!
+struct HydrodynamicRamPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> front_wall_mesh;
+  std::shared_ptr<fs::Mesh> rear_wall_mesh;
+  std::shared_ptr<fs::Mesh> fluid_volume_mesh;
+  std::shared_ptr<fs::Mesh> cavity_mesh;
+  std::shared_ptr<fs::Mesh> shock_sphere_mesh;
+  std::shared_ptr<fs::Mesh> foam_baffle_mesh;
+  std::shared_ptr<fs::Mesh> proj_mesh;
+  std::shared_ptr<fs::Mesh> front_seal_ring;
+  std::shared_ptr<fs::Mesh> rear_seal_ring;
+  std::vector<std::shared_ptr<fs::Mesh>> droplet_meshes;
+  int view_mode = 0;  // 0=3/4 Cutaway Hero, 1=Cavity & Wake Macro, 2=Rear Blowout / Seal Macro, 3=Side X-Ray Profile
+};
+
+[[nodiscard]] HydrodynamicRamPeScene buildHydrodynamicRam3DPEScene(const HydrodynamicRam3DSolver& sim);
+void syncHydrodynamicRam3DPEScene(HydrodynamicRamPeScene& pe_scene, const HydrodynamicRam3DSolver& sim);
+void setHydrodynamicRamCameraView(HydrodynamicRamPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

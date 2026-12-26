@@ -107,6 +107,7 @@
     armor_regime_tester_20: 102,
     shaped_charge_era_21: 103,
     spall_liner_rubber_22: 104,
+    hydrodynamic_ram_23: 105,
   };
 
   let pe3dDebounceTimer = 0;
@@ -322,6 +323,9 @@
     }
     if (activeTab === "spall_liner_rubber_22") {
       sc = 104;
+    }
+    if (activeTab === "hydrodynamic_ram_23") {
+      sc = 105;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1181,6 +1185,19 @@
           ["string", "string", "number", "number", "number"],
           [ln, th, tk, sv, gp]);
       }
+      if (scope === "all" || scope === "hydrodynamic_ram_23") {
+        const tk = document.getElementById("inp-m61-tank").value;
+        const fl = document.getElementById("inp-m61-fluid").value;
+        const sp = parseFloat(document.getElementById("inp-m61-speed").value) || 1150.0;
+        const ca = parseFloat(document.getElementById("inp-m61-cal").value) || 20.0;
+        const fi = parseFloat(document.getElementById("inp-m61-fill").value) || 95.0;
+        const th = parseFloat(document.getElementById("inp-m61-thick").value) || 3.5;
+        const cut = document.getElementById("inp-m61-cutaway").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_hram23_set_cutaway", null, ["number"], [cut]);
+        pe3dMod.ccall("pe3d_set_hram23_params", null,
+          ["string", "string", "number", "number", "number", "number"],
+          [tk, fl, sp, ca, fi, th]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1191,7 +1208,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1200,7 +1217,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=88";
+  const WASM_VER = "v=89";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4472,6 +4489,7 @@
       document.getElementById("panel-m58").classList.toggle("hidden", activeTab !== "armor_regime_tester_20");
       document.getElementById("panel-m59").classList.toggle("hidden", activeTab !== "shaped_charge_era_21");
       document.getElementById("panel-m60").classList.toggle("hidden", activeTab !== "spall_liner_rubber_22");
+      document.getElementById("panel-m61").classList.toggle("hidden", activeTab !== "hydrodynamic_ram_23");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -8631,6 +8649,136 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 105 (Tab #61): 3D Hydrodynamic Ram (HRAM), Cavitation Collapse & Self-Sealing Rubber Fuel Tank!
+  function drawHramPressureCanvas(pd) {
+    const cv = document.getElementById("canvas-m61-pressure");
+    if (!cv || !pd || !pd.pts) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#0b1120"; c.fillRect(0, 0, W, H);
+    const pL = 32, pR = 10, pT = 12, pB = 22;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    const burst = pd.burst_mpa || 15.5;
+    let maxP = Math.max(25, burst * 1.35);
+    for (const pt of pd.pts) maxP = Math.max(maxP, pt[1] * 1.15);
+    maxP = Math.ceil(maxP / 5) * 5;
+
+    const sx = (t) => pL + Math.min(1.0, t / 11.5) * pw;
+    const syP = (p) => pT + (1.0 - Math.min(1.0, p / maxP)) * ph;
+    const syR = (r) => pT + (1.0 - Math.min(1.0, r / 300.0)) * ph;
+
+    // Red dashed burst threshold line
+    const by = syP(burst);
+    c.strokeStyle = "#ef4444"; c.lineWidth = 1.3; c.setLineDash([4, 3]);
+    c.beginPath(); c.moveTo(pL, by); c.lineTo(pL + pw, by); c.stroke();
+    c.setLineDash([]);
+
+    if (pd.pts.length > 1) {
+      // Amber cavity radius curve R(t)
+      c.strokeStyle = "#f59e0b"; c.lineWidth = 1.6;
+      c.beginPath();
+      pd.pts.forEach((pt, i) => {
+        const x = sx(pt[0]), y = syR(pt[2]);
+        if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+      });
+      c.stroke();
+
+      // Bright cyan wall overpressure curve P(t)
+      c.strokeStyle = "#38bdf8"; c.lineWidth = 2.2;
+      c.beginPath();
+      pd.pts.forEach((pt, i) => {
+        const x = sx(pt[0]), y = syP(pt[1]);
+        if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+      });
+      c.stroke();
+    }
+
+    c.strokeStyle = "#475569"; c.lineWidth = 1; c.strokeRect(pL, pT, pw, ph);
+    c.fillStyle = "#cbd5e1"; c.font = "10px system-ui, sans-serif";
+    c.fillText(`${maxP}M`, 2, pT + 9);
+    c.fillText("0", 14, pT + ph);
+    c.fillText("0 ms", pL, H - 6);
+    c.fillText("HRAM Time (ms)", pL + pw * 0.34, H - 6);
+    c.fillText("11.5", pL + pw - 22, H - 6);
+  }
+
+  function applyHramPreset(tank, fluid, speed, cal, fill, thick, cutaway, viewIdx, msg) {
+    document.getElementById("inp-m61-tank").value = tank;
+    document.getElementById("inp-m61-fluid").value = fluid;
+    document.getElementById("inp-m61-speed").value = String(speed);
+    document.getElementById("val-m61-speed").textContent = String(speed);
+    document.getElementById("inp-m61-cal").value = String(cal);
+    document.getElementById("val-m61-cal").textContent = String(cal);
+    document.getElementById("inp-m61-fill").value = String(fill);
+    document.getElementById("val-m61-fill").textContent = String(fill);
+    document.getElementById("inp-m61-thick").value = String(thick);
+    document.getElementById("val-m61-thick").textContent = String(thick);
+    document.getElementById("inp-m61-cutaway").checked = !!cutaway;
+    if (typeof viewIdx === "number") {
+      document.getElementById("inp-m61-view").value = String(viewIdx);
+      if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_hram23_set_view", null, ["number"], [viewIdx]);
+    }
+    simClockS = 0;
+    pushSlidersToPe3D("hydrodynamic_ram_23", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_hram23_fire", null, [], []);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m61-tank").addEventListener("change", () => {
+    simClockS = 0; pushSlidersToPe3D("hydrodynamic_ram_23", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m61-fluid").addEventListener("change", () => {
+    simClockS = 0; pushSlidersToPe3D("hydrodynamic_ram_23", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m61-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m61-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_hram23_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m61-cutaway").addEventListener("change", () => {
+    const cut = document.getElementById("inp-m61-cutaway").checked ? 1 : 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_hram23_set_cutaway", null, ["number"], [cut]);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m61-speed", "inp-m61-cal", "inp-m61-fill", "inp-m61-thick"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("hydrodynamic_ram_23", false); forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m61-al-burst").addEventListener("click", () => {
+    applyHramPreset("al_wing_tank", "jet_a1", 1150, 20, 95, 3.5, true, 0,
+      "AL WING TANK 95% FULL (HRAM BLOWOUT): Water-hammer shock + huge cavitation bubble burst rear wall open!");
+  });
+  document.getElementById("btn-m61-ullage").addEventListener("click", () => {
+    applyHramPreset("al_wing_tank", "jet_a1", 1150, 20, 60, 3.5, true, 0,
+      "AL TANK 60% FILL (40% AIR ULLAGE): Compressible air space absorbs displaced cavity volume -- rear wall SURVIVES!");
+  });
+  document.getElementById("btn-m61-selfseal").addEventListener("click", () => {
+    applyHramPreset("self_sealing_rubber", "jet_a1", 1150, 20, 95, 5.0, true, 0,
+      "SELF-SEALING RUBBER TANK: Compliant bladder cuts HRAM peak by >65% & swelling yellow elastomer seals puncture (>95%)!");
+  });
+  document.getElementById("btn-m61-foam").addEventListener("click", () => {
+    applyHramPreset("foam_baffled_tank", "water", 1150, 20, 95, 3.5, true, 0,
+      "FOAM-BAFFLED WATER TANK: Reticulated open-cell foam damps water-hammer shock & shrinks cavitation wake!");
+  });
+  document.getElementById("btn-m61-fire").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      simClockS = 0;
+      pe3dMod.ccall("pe3d_hram23_fire", null, [], []);
+      showPe3DInspector("20 mm projectile fired into pressurized liquid tank -> live HRAM shock & cavitation!");
+    }
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m61-reset").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_hram23_reset", null, [], []);
+      showPe3DInspector("Fresh intact fuel tank refilled and ready for Hydrodynamic Ram test.");
+    }
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -9713,6 +9861,60 @@
     updateTelemetry(items, kind, s.outcome || "SPALL LINER TEST RIG ARMED");
   }
 
+  function renderTab61HydroRam23() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_hram23_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_hram23_pressure_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.pts) drawHramPressureCanvas(pd);
+
+    // 2D Engineering View: High-Resolution HRAM Pressure & Cavitation Oscillogram
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 105: Hydrodynamic Ram (HRAM) Wall Overpressure & Rayleigh-Plesset Cavitation Oscillogram", 22, 30);
+    if (pd && pd.pts && pd.pts.length > 1) {
+      const pL = 62, pR = 28, pT = 56, pB = 50;
+      const pw = W - pL - pR, ph = H - pT - pB;
+      const burst = pd.burst_mpa || 15.5;
+      let maxP = Math.max(25, burst * 1.4);
+      for (const pt of pd.pts) maxP = Math.max(maxP, pt[1] * 1.15);
+      maxP = Math.ceil(maxP / 5) * 5;
+      const sx = (t) => pL + Math.min(1.0, t / 11.5) * pw;
+      const sy = (p) => pT + (1.0 - Math.min(1.0, p / maxP)) * ph;
+
+      ctx.strokeStyle = "#334155"; ctx.strokeRect(pL, pT, pw, ph);
+      const by = sy(burst);
+      ctx.strokeStyle = "#ef4444"; ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(pL, by); ctx.lineTo(pL + pw, by); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#f87171"; ctx.font = "12px system-ui, sans-serif";
+      ctx.fillText(`Wall Burst Limit = ${burst.toFixed(1)} MPa`, pL + 10, by - 6);
+
+      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 3;
+      ctx.beginPath();
+      pd.pts.forEach((pt, i) => {
+        const x = sx(pt[0]), y = sy(pt[1]);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    const items = [
+      ["Tank & HRAM Phase", `${s.tank_name || "Al Wing Tank"} (${Number(s.fill_level_pct ?? 95).toFixed(0)}% ${s.fluid_name || "Jet-A1"}) | t = ${Number(s.sim_time_ms ?? 0).toFixed(2)} ms`],
+      ["Water-Hammer & Wall Load", `Entry Shock ${Number(s.peak_shock_mpa ?? 0).toFixed(0)} MPa | Peak Wall ${Number(s.peak_wall_pressure_mpa ?? 0).toFixed(1)} / Burst ${Number(s.wall_burst_limit_mpa ?? 15.5).toFixed(1)} MPa`],
+      ["Rayleigh-Plesset Cavity", `Max R ${Number(s.max_cavity_radius_mm ?? 0).toFixed(0)} mm | Vol ${Number(s.cavity_volume_liters ?? 0).toFixed(1)} L | ${s.cavity_collapsed ? "COLLAPSED (+Pulse)" : "Expanding"}`],
+      ["Tank Wall Damage", `Rear Bulge ${Number(s.rear_bulge_mm ?? 0).toFixed(0)} mm (Front ${Number(s.front_bulge_mm ?? 0).toFixed(0)} mm) | ${s.rear_wall_ruptured ? `RUPTURED (${s.torn_rear_cells ?? 0} torn)` : "STRUCTURALLY INTACT"}`],
+      ["Self-Sealing & Fuel Leak", `Seal ${Number(s.self_seal_pct ?? 0).toFixed(0)}% | Aperture ${Number(s.puncture_hole_mm ?? 0).toFixed(1)} mm | Leak ${Number(s.leak_rate_lps ?? 0).toFixed(1)} L/s (Lost ${Number(s.fluid_lost_liters ?? 0).toFixed(1)} L)`],
+    ];
+    const kind = s.rear_wall_ruptured ? "danger" : (Number(s.self_seal_pct ?? 0) >= 80 || Number(s.peak_wall_pressure_mpa ?? 0) < Number(s.wall_burst_limit_mpa ?? 15) * 0.75 ? "safe" : "warn");
+    updateTelemetry(items, kind, s.outcome || "HRAM BALLISTIC FUEL TANK RIG ARMED");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -9813,6 +10015,7 @@
     else if (activeTab === "armor_regime_tester_20") renderTab58ArmorTester20();
     else if (activeTab === "shaped_charge_era_21") renderTab59ShapedCharge21();
     else if (activeTab === "spall_liner_rubber_22") renderTab60SpallLiner22();
+    else if (activeTab === "hydrodynamic_ram_23") renderTab61HydroRam23();
     else renderMillingEmMultiscale();
   }
 

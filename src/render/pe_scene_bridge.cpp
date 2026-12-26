@@ -22819,6 +22819,319 @@ void syncSpallLinerRubber3DPEScene(SpallLinerRubberPeScene& pe_scene, const Spal
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 105 (Tab #61): 3D Hydrodynamic Ram (HRAM), Rayleigh-Plesset Cavitation
+// Collapse & Self-Sealing Elastomer Fuel Tank!
+// ============================================================================
+
+void setHydrodynamicRamCameraView(HydrodynamicRamPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+}
+
+HydrodynamicRamPeScene buildHydrodynamicRam3DPEScene(const HydrodynamicRam3DSolver& sim) {
+  HydrodynamicRamPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_hydrodynamic_ram_105";
+  out.scene->background = fs::Color(0x101926u);
+  setupStudioLightingRig(*out.scene, 0.0, 1.65, 0.0, 9.5, false);
+
+  // Clean laboratory raking lights highlighting fluid transparency, cavitation sheen & wall petalling
+  {
+    auto key_front = fs::directionalLight(fs::Color(0xeef6ffu), 0.78);
+    key_front->position.set(1.8, 4.2, 4.4);
+    out.scene->add(key_front);
+    auto rim_rear = fs::directionalLight(fs::Color(0xffe9c8u), 0.50);
+    rim_rear->position.set(-2.5, 3.0, 2.5);
+    out.scene->add(rim_rear);
+  }
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.03, 120.0);
+  out.camera->position.set(0.35, 2.05, 2.65);
+  out.camera->lookAt(0.05, HydrodynamicRam3DSolver::kTankCenterY, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  auto metal_tex = proceduralBrushedMetalTexture();
+  auto conc_tex = proceduralConcreteMasonryTexture();
+
+  // 1. Hydro-Ballistic Range Floor, Tank Cradle & Rigid Structural Tank Frame (Top/Bottom/Back Cutaway)
+  {
+    fs::MaterialParams flp{};
+    flp.color = fs::Color(0x28323eu);
+    flp.map = conc_tex;
+    flp.shininess = 16.0;
+    auto floor = fs::make<fs::Mesh>(fs::boxGeometry(12.0, 0.20, 8.0), fs::phong(flp));
+    floor->position.set(0.0, -0.10, 0.0);
+    floor->receiveShadow = true;
+    out.scene->add(floor);
+
+    fs::MaterialParams ylp{};
+    ylp.color = fs::Color(0xeab308u);
+    auto yel_mat = fs::phong(ylp);
+    for (double sz : {-0.85, +0.85}) {
+      auto stripe = fs::make<fs::Mesh>(fs::boxGeometry(3.6, 0.012, 0.055), yel_mat);
+      stripe->position.set(0.15, 0.006, sz);
+      out.scene->add(stripe);
+    }
+
+    fs::MaterialParams stp{};
+    stp.color = fs::Color(0x2a3442u);
+    stp.map = metal_tex;
+    stp.shininess = 58.0;
+    auto frame_mat = fs::phong(stp);
+
+    // Heavy test-bench cradle pedestal beneath tank (y = 0..1.04)
+    auto cradle = fs::make<fs::Mesh>(fs::boxGeometry(1.36, 1.02, 1.12), frame_mat);
+    cradle->position.set(0.0, 0.51, 0.0);
+    out.scene->add(cradle);
+
+    // Tank top plate, bottom plate & solid rear-Z back wall (leaving +Z front open for aquarium cutaway!)
+    const double tL = 2.0 * HydrodynamicRam3DSolver::kTankHalfX + 0.06;
+    const double tH = 2.0 * HydrodynamicRam3DSolver::kTankHalfY;
+    const double tW = 2.0 * HydrodynamicRam3DSolver::kTankHalfZ;
+    const double cy = HydrodynamicRam3DSolver::kTankCenterY;
+    auto bot = fs::make<fs::Mesh>(fs::boxGeometry(tL, 0.04, tW + 0.06), frame_mat);
+    bot->position.set(0.0, cy - HydrodynamicRam3DSolver::kTankHalfY - 0.02, 0.0);
+    out.scene->add(bot);
+    auto top = fs::make<fs::Mesh>(fs::boxGeometry(tL, 0.04, tW * 0.52), frame_mat);
+    top->position.set(0.0, cy + HydrodynamicRam3DSolver::kTankHalfY + 0.02, -tW * 0.25);
+    out.scene->add(top);
+    auto back_w = fs::make<fs::Mesh>(fs::boxGeometry(tL, tH + 0.04, 0.04), frame_mat);
+    back_w->position.set(0.0, cy, -HydrodynamicRam3DSolver::kTankHalfZ - 0.02);
+    out.scene->add(back_w);
+
+    // Reticulated polyurethane explosion-suppressant foam block (visible only in FoamBaffledTank mode!)
+    fs::MaterialParams fmp{};
+    fmp.color = fs::Color(0xca8a04u);
+    fmp.transparent = true;
+    fmp.opacity = 0.26;
+    fmp.depthWrite = false;
+    out.foam_baffle_mesh = fs::make<fs::Mesh>(fs::boxGeometry(tL - 0.10, tH - 0.06, tW * 0.48), fs::phong(fmp));
+    out.foam_baffle_mesh->position.set(0.0, cy, -tW * 0.25);
+    out.foam_baffle_mesh->visible = (sim.config().tank == HramTankKind::FoamBaffledTank);
+    out.scene->add(out.foam_baffle_mesh);
+  }
+
+  // 2. Live 28x28 Front & Rear Deforming Tank Walls (Elastoplastic Metal / Self-Sealing Rubber!)
+  {
+    auto mkWall = [&](bool is_rear) {
+      auto geo = fs::make<fs::BufferGeometry>();
+      const auto wm = sim.buildWallMesh(is_rear);
+      geo->setAttribute("position", fs::attr(wm.positions, 3));
+      geo->setAttribute("normal", fs::attr(wm.normals, 3));
+      geo->setAttribute("uv", fs::attr(wm.uvs, 2));
+      geo->setAttribute("color", fs::attr(wm.colors, 3));
+      geo->setIndex(wm.indices);
+      geo->computeVertexNormals();
+      fs::MaterialParams mp{};
+      mp.color = fs::Color(0xffffffu);
+      mp.specular = fs::Color(0x94a3b8u);
+      mp.vertexColors = true;
+      mp.map = metal_tex;
+      mp.shininess = 72.0;
+      mp.side = fs::Side::Double;
+      auto m = fs::make<fs::Mesh>(geo, fs::phong(mp));
+      m->castShadow = true;
+      m->receiveShadow = true;
+      out.scene->add(m);
+      return m;
+    };
+    out.front_wall_mesh = mkWall(false);
+    out.rear_wall_mesh = mkWall(true);
+  }
+
+  // 3. Live 3D Rayleigh-Plesset Cavitation Bubble, Expanding Shock Shell, Projectile & Sealant Collars
+  {
+    auto c_geo = fs::make<fs::BufferGeometry>();
+    fs::MaterialParams cp{};
+    cp.color = fs::Color(0xffffffu);
+    cp.emissive = fs::Color(0x38bdf8u);
+    cp.emissiveIntensity = 0.55;
+    cp.vertexColors = true;
+    cp.shininess = 140.0;
+    cp.transparent = true;
+    cp.opacity = 0.84;
+    cp.side = fs::Side::Double;
+    out.cavity_mesh = fs::make<fs::Mesh>(c_geo, fs::phong(cp));
+    out.cavity_mesh->visible = false;
+    out.scene->add(out.cavity_mesh);
+
+    // Expanding translucent acoustic water-hammer shock wave hemisphere
+    fs::MaterialParams sp{};
+    sp.color = fs::Color(0xe0f2feu);
+    sp.emissive = fs::Color(0x7dd3fcu);
+    sp.emissiveIntensity = 0.85;
+    sp.transparent = true;
+    sp.opacity = 0.24;
+    sp.depthWrite = false;
+    sp.side = fs::Side::Double;
+    out.shock_sphere_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(1.0, 20, 14), fs::phong(sp));
+    out.shock_sphere_mesh->position.set(-HydrodynamicRam3DSolver::kTankHalfX, HydrodynamicRam3DSolver::kTankCenterY, 0.0);
+    out.shock_sphere_mesh->visible = false;
+    out.scene->add(out.shock_sphere_mesh);
+
+    // High-velocity projectile (tungsten/steel slug)
+    fs::MaterialParams pp{};
+    pp.color = fs::Color(0xfef08au);
+    pp.emissive = fs::Color(0xf97316u);
+    pp.emissiveIntensity = 1.15;
+    pp.shininess = 110.0;
+    out.proj_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.012, 0.022, 0.095, 14), fs::phong(pp));
+    out.proj_mesh->rotation.z = -1.5707963267948966;
+    out.scene->add(out.proj_mesh);
+
+    // Self-sealing swelling amber-gold rubber collar plugs (visibly pinch puncture holes shut!)
+    fs::MaterialParams slp{};
+    slp.color = fs::Color(0xfbbf24u);
+    slp.emissive = fs::Color(0xd97706u);
+    slp.emissiveIntensity = 0.55;
+    slp.shininess = 45.0;
+    auto seal_mat = fs::phong(slp);
+    auto seal_geo = fs::cylinderGeometry(0.065, 0.065, 0.055, 18);
+    out.front_seal_ring = fs::make<fs::Mesh>(seal_geo, seal_mat);
+    out.front_seal_ring->rotation.z = -1.5707963267948966;
+    out.front_seal_ring->visible = false;
+    out.scene->add(out.front_seal_ring);
+
+    out.rear_seal_ring = fs::make<fs::Mesh>(seal_geo, seal_mat);
+    out.rear_seal_ring->rotation.z = -1.5707963267948966;
+    out.rear_seal_ring->visible = false;
+    out.scene->add(out.rear_seal_ring);
+  }
+
+  // 4. Translucent Cutaway Liquid Volume (Jet-A1 Amber / Water Cyan / Diesel Gold -- drawn cleanly with depthWrite=false!)
+  {
+    auto f_geo = fs::make<fs::BufferGeometry>();
+    const auto fm = sim.buildFluidVolumeMesh();
+    f_geo->setAttribute("position", fs::attr(fm.positions, 3));
+    f_geo->setAttribute("normal", fs::attr(fm.normals, 3));
+    f_geo->setAttribute("uv", fs::attr(fm.uvs, 2));
+    f_geo->setAttribute("color", fs::attr(fm.colors, 3));
+    f_geo->setIndex(fm.indices);
+    fs::MaterialParams flm{};
+    flm.color = fs::Color(0xffffffu);
+    flm.vertexColors = true;
+    flm.shininess = 120.0;
+    flm.transparent = true;
+    flm.opacity = 0.36;
+    flm.depthWrite = false;
+    flm.side = fs::Side::Double;
+    out.fluid_volume_mesh = fs::make<fs::Mesh>(f_geo, fs::phong(flm));
+    out.scene->add(out.fluid_volume_mesh);
+  }
+
+  // 5. Pool of 140 Live 3D Ballistic Fluid Geyser Droplets
+  {
+    auto d_geo = fs::sphereGeometry(1.0, 8, 6);
+    fs::MaterialParams dp{};
+    dp.color = fs::Color(0xf59e0bu);
+    dp.emissive = fs::Color(0xd97706u);
+    dp.emissiveIntensity = 0.45;
+    dp.shininess = 90.0;
+    auto d_mat = fs::phong(dp);
+    for (int i = 0; i < 140; ++i) {
+      auto dm = fs::make<fs::Mesh>(d_geo, d_mat);
+      dm->visible = false;
+      out.scene->add(dm);
+      out.droplet_meshes.push_back(std::move(dm));
+    }
+  }
+
+  syncHydrodynamicRam3DPEScene(out, sim);
+  return out;
+}
+
+void syncHydrodynamicRam3DPEScene(HydrodynamicRamPeScene& pe_scene, const HydrodynamicRam3DSolver& sim) {
+  const auto& s = sim.summary();
+  const auto& cfg = sim.config();
+
+  auto syncGeo = [](const std::shared_ptr<fs::Mesh>& mesh, const HramMeshData& d) {
+    if (!mesh || !mesh->geometry) return;
+    if (d.positions.empty() || d.indices.empty()) {
+      mesh->visible = false;
+      return;
+    }
+    mesh->visible = true;
+    mesh->geometry->setAttribute("position", fs::attr(d.positions, 3));
+    mesh->geometry->setAttribute("normal", fs::attr(d.normals, 3));
+    mesh->geometry->setAttribute("uv", fs::attr(d.uvs, 2));
+    mesh->geometry->setAttribute("color", fs::attr(d.colors, 3));
+    mesh->geometry->setIndex(d.indices);
+    mesh->geometry->computeVertexNormals();
+    mesh->geometry->computeBoundingSphere();
+  };
+
+  syncGeo(pe_scene.front_wall_mesh, sim.buildWallMesh(false));
+  syncGeo(pe_scene.rear_wall_mesh, sim.buildWallMesh(true));
+  syncGeo(pe_scene.cavity_mesh, sim.buildCavityMesh());
+  syncGeo(pe_scene.fluid_volume_mesh, sim.buildFluidVolumeMesh());
+
+  if (pe_scene.foam_baffle_mesh) {
+    pe_scene.foam_baffle_mesh->visible = (cfg.tank == HramTankKind::FoamBaffledTank);
+  }
+
+  // Water-hammer hemispherical shock front shell (expands across fluid at c_f then fades!)
+  if (pe_scene.shock_sphere_mesh) {
+    const double sr = s.shock_radius_m;
+    const bool show_shock = (sr > 0.03 && sr < 1.35);
+    pe_scene.shock_sphere_mesh->visible = show_shock;
+    if (show_shock) {
+      pe_scene.shock_sphere_mesh->scale.set(sr, std::min(sr, 0.54), std::min(sr, 0.48));
+      if (pe_scene.shock_sphere_mesh->material) {
+        pe_scene.shock_sphere_mesh->material->opacity = std::clamp(0.32 * (1.0 - sr / 1.40), 0.04, 0.30);
+      }
+    }
+  }
+
+  // Projectile position & scale
+  if (pe_scene.proj_mesh) {
+    const double sc = std::clamp(cfg.proj_caliber_mm / 20.0, 0.65, 1.65);
+    pe_scene.proj_mesh->scale.set(sc, sc, sc);
+    pe_scene.proj_mesh->position.set(s.proj_x, HydrodynamicRam3DSolver::kTankCenterY, 0.0);
+    pe_scene.proj_mesh->visible = (s.proj_x < 1.80);
+  }
+
+  // Self-sealing swelling elastomer rubber collars around entry & exit holes!
+  const bool show_seal = (cfg.tank == HramTankKind::SelfSealingRubber && s.self_seal_pct > 5.0);
+  const double seal_r = 0.55 + 0.65 * (s.self_seal_pct * 0.01);
+  if (pe_scene.front_seal_ring) {
+    pe_scene.front_seal_ring->visible = show_seal;
+    pe_scene.front_seal_ring->position.set(
+        -HydrodynamicRam3DSolver::kTankHalfX - s.front_bulge_mm * 1e-3,
+        HydrodynamicRam3DSolver::kTankCenterY, -0.01);
+    pe_scene.front_seal_ring->scale.set(seal_r, 1.0, seal_r);
+  }
+  if (pe_scene.rear_seal_ring) {
+    pe_scene.rear_seal_ring->visible = show_seal && s.proj_exited_rear;
+    pe_scene.rear_seal_ring->position.set(
+        +HydrodynamicRam3DSolver::kTankHalfX + s.rear_bulge_mm * 1e-3,
+        HydrodynamicRam3DSolver::kTankCenterY, -0.01);
+    pe_scene.rear_seal_ring->scale.set(seal_r, 1.0, seal_r);
+  }
+
+  // Sync 140 3D liquid spray droplets (color matched to fluid: Jet-A1 amber / Water cyan / Diesel gold!)
+  const std::uint32_t d_col = (cfg.fluid == HramFluidKind::Water)  ? 0x38bdf8u
+                            : (cfg.fluid == HramFluidKind::Diesel) ? 0xeab308u : 0xf59e0bu;
+  const std::uint32_t d_emi = (cfg.fluid == HramFluidKind::Water)  ? 0x0284c7u
+                            : (cfg.fluid == HramFluidKind::Diesel) ? 0xca8a04u : 0xd97706u;
+  if (!pe_scene.droplet_meshes.empty() && pe_scene.droplet_meshes[0]->material) {
+    pe_scene.droplet_meshes[0]->material->color = fs::Color(d_col);
+    pe_scene.droplet_meshes[0]->material->emissive = fs::Color(d_emi);
+  }
+  const auto& drops = sim.droplets();
+  std::size_t di = 0;
+  for (const auto& d : drops) {
+    if (!d.active || di >= pe_scene.droplet_meshes.size()) continue;
+    auto& dm = pe_scene.droplet_meshes[di++];
+    dm->visible = true;
+    dm->position.set(d.x, d.y, d.z);
+    dm->scale.set(d.radius_m * 1.45, d.radius_m * 1.15, d.radius_m * 1.15);
+  }
+  for (; di < pe_scene.droplet_meshes.size(); ++di) pe_scene.droplet_meshes[di]->visible = false;
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

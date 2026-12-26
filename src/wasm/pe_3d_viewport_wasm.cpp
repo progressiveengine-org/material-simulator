@@ -56,6 +56,7 @@
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/hydraulic_press_crash_3d_solver.h"
 #include "physics/hydraulic_press_sota_9_solver.h"
+#include "physics/hydrodynamic_ram_3d_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
@@ -821,6 +822,18 @@ struct Pe3DViewportApp {
   ms::SpallLinerRubberPeScene sl22_pe{};
   std::string last_sl22_json = "{}";
   std::string last_sl22_cone_json = "{}";
+
+  // Scene 105 (Tab #61): 3D Hydrodynamic Ram (HRAM), Cavitation Collapse & Self-Sealing Rubber Fuel Tank!
+  std::string hr23_tank = "al_wing_tank";
+  std::string hr23_fluid = "jet_a1";
+  double hr23_speed_ms = 1150.0, hr23_cal_mm = 20.0, hr23_fill_pct = 95.0, hr23_thick_mm = 3.5;
+  int hr23_view = 0;
+  bool hr23_cutaway = true;
+  bool hr23_user_interacted = false;
+  std::unique_ptr<ms::HydrodynamicRam3DSolver> hr23_sim;
+  ms::HydrodynamicRamPeScene hr23_pe{};
+  std::string last_hr23_json = "{}";
+  std::string last_hr23_pressure_json = "{}";
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -2025,6 +2038,30 @@ struct Pe3DViewportApp {
       orbit.target_yaw = 1.18; orbit.target_pitch = 0.10;
     } else {
       orbit.target_yaw = 0.42; orbit.target_pitch = 0.16;
+    }
+  }
+  void rebuildHydroRam23() {
+    hr23_user_interacted = false;
+    ms::HramConfig c{};
+    c.tank = ms::parseHramTankKind(hr23_tank);
+    c.fluid = ms::parseHramFluidKind(hr23_fluid);
+    c.proj_speed_ms = std::clamp(hr23_speed_ms, 450.0, 1700.0);
+    c.proj_caliber_mm = std::clamp(hr23_cal_mm, 10.0, 35.0);
+    c.fill_level_pct = std::clamp(hr23_fill_pct, 45.0, 100.0);
+    c.wall_thick_mm = std::clamp(hr23_thick_mm, 1.5, 12.0);
+    c.cutaway_mode = hr23_cutaway;
+    hr23_sim = std::make_unique<ms::HydrodynamicRam3DSolver>(c);
+    hr23_sim->fire();
+    hr23_pe = ms::buildHydrodynamicRam3DPEScene(*hr23_sim);
+    ms::setHydrodynamicRamCameraView(hr23_pe, hr23_view);
+    if (hr23_view == 1) {
+      orbit.target_yaw = 0.18; orbit.target_pitch = 0.12;
+    } else if (hr23_view == 2) {
+      orbit.target_yaw = 0.68; orbit.target_pitch = 0.15;
+    } else if (hr23_view == 3) {
+      orbit.target_yaw = 0.02; orbit.target_pitch = 0.05;
+    } else {
+      orbit.target_yaw = 0.30; orbit.target_pitch = 0.15;
     }
   }
 
@@ -3417,7 +3454,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 104:  // Scene 104 (Tab #60): 3D Ballistic Rubber & Composite Spall Liner (40x40 Membrane + 80 Shards + 3 Crew!)
-      default:
         if (!sl22_sim) rebuildSpallLiner22();
         if (sl22_sim && sl22_pe.scene) {
           if (!paused) {
@@ -3437,6 +3473,30 @@ struct Pe3DViewportApp {
             tx = 0.25; ty = 1.65; tz = 0.0; dist = 1.75;
           } else {
             tx = 0.65; ty = 1.65; tz = 0.0; dist = 2.65;
+          }
+        }
+        break;
+      case 105:  // Scene 105 (Tab #61): 3D Hydrodynamic Ram (HRAM), Cavitation Collapse & Self-Sealing Rubber Fuel Tank!
+      default:
+        if (!hr23_sim) rebuildHydroRam23();
+        if (hr23_sim && hr23_pe.scene) {
+          if (!paused) {
+            if (hr23_sim->summary().sim_time_ms >= ms::HydrodynamicRam3DSolver::kMaxSimMs - 0.1 && !hr23_user_interacted) {
+              hr23_sim->reset();
+              hr23_sim->fire();
+            }
+            (void)hr23_sim->step(dt);
+            ms::syncHydrodynamicRam3DPEScene(hr23_pe, *hr23_sim);
+          }
+          sc = hr23_pe.scene.get(); cam = hr23_pe.camera.get();
+          if (hr23_view == 1) {
+            tx = -0.05; ty = 1.60; tz = 0.0; dist = 1.65;
+          } else if (hr23_view == 2) {
+            tx = 0.62; ty = 1.60; tz = 0.0; dist = 1.52;
+          } else if (hr23_view == 3) {
+            tx = 0.10; ty = 1.60; tz = 0.0; dist = 2.60;
+          } else {
+            tx = 0.12; ty = 1.60; tz = 0.0; dist = 2.55;
           }
         }
         break;
@@ -4179,6 +4239,10 @@ struct Pe3DViewportApp {
         title = "Rubber Liner Tensile Stretch & Spall Catch Pockets"; unit = "%"; lo = 0.0; mid = 95.0; hi = 220.0;
         grad = "linear-gradient(90deg,#1f2937,#64748b,#f59e0b,#ef4444,#10b981)";
         break;
+      case 105:
+        title = "Hydrodynamic Ram Wall Overpressure & Cavitation Pulse"; unit = "MPa"; lo = 0.0; mid = 15.0; hi = 35.0;
+        grad = "linear-gradient(90deg,#0284c7,#38bdf8,#f59e0b,#ef4444,#fef08a)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -4224,7 +4288,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 104);
+  const int next = std::clamp(scene_index, 0, 105);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -4289,6 +4353,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Armored Crew Bay 3/4 framing: steel bulkhead, live 40x40 rubber spall liner pockets & 3 crew stations!
     g_app.orbit.target_yaw = 0.42;
     g_app.orbit.target_pitch = 0.16;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 105 && g_app.active_scene != 105) {
+    // Aquarium 3/4 Cutaway framing: translucent fuel tank, water-hammer shock, cavitation bubble & rear wall blowout!
+    g_app.orbit.target_yaw = 0.30;
+    g_app.orbit.target_pitch = 0.15;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -7121,6 +7190,79 @@ PE3D_EXPORT const char* pe3d_spall_liner22_cone_json() {
   if (!g_app.sl22_sim) g_app.rebuildSpallLiner22();
   g_app.last_sl22_cone_json = g_app.sl22_sim ? g_app.sl22_sim->coneJson() : "{}";
   return g_app.last_sl22_cone_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_hram23_params(
+    const char* tank, const char* fluid, double speed_ms, double cal_mm, double fill_pct, double thick_mm) {
+  const std::string nt = tank ? std::string(tank) : "al_wing_tank";
+  const std::string nf = fluid ? std::string(fluid) : "jet_a1";
+  const bool changed = (nt != g_app.hr23_tank) || (nf != g_app.hr23_fluid) ||
+                       (std::abs(speed_ms - g_app.hr23_speed_ms) > 5.0) ||
+                       (std::abs(cal_mm - g_app.hr23_cal_mm) > 0.5) ||
+                       (std::abs(fill_pct - g_app.hr23_fill_pct) > 0.5) ||
+                       (std::abs(thick_mm - g_app.hr23_thick_mm) > 0.2);
+  g_app.hr23_tank = nt;
+  g_app.hr23_fluid = nf;
+  g_app.hr23_speed_ms = std::clamp(speed_ms, 450.0, 1700.0);
+  g_app.hr23_cal_mm = std::clamp(cal_mm, 10.0, 35.0);
+  g_app.hr23_fill_pct = std::clamp(fill_pct, 45.0, 100.0);
+  g_app.hr23_thick_mm = std::clamp(thick_mm, 1.5, 12.0);
+  if (g_app.ready && (!g_app.hr23_sim || changed)) {
+    g_app.rebuildHydroRam23();
+  }
+}
+PE3D_EXPORT void pe3d_hram23_fire() {
+  if (!g_app.hr23_sim) g_app.rebuildHydroRam23();
+  if (!g_app.hr23_sim) return;
+  g_app.hr23_user_interacted = true;
+  g_app.hr23_sim->reset();
+  g_app.hr23_sim->fire();
+  (void)g_app.hr23_sim->step(0.016);
+  if (g_app.hr23_pe.scene) ms::syncHydrodynamicRam3DPEScene(g_app.hr23_pe, *g_app.hr23_sim);
+}
+PE3D_EXPORT void pe3d_hram23_reset() {
+  if (!g_app.ready) return;
+  if (!g_app.hr23_sim) g_app.rebuildHydroRam23();
+  if (g_app.hr23_sim) {
+    g_app.hr23_user_interacted = true;
+    g_app.hr23_sim->reset();
+    if (g_app.hr23_pe.scene) ms::syncHydrodynamicRam3DPEScene(g_app.hr23_pe, *g_app.hr23_sim);
+  }
+}
+PE3D_EXPORT void pe3d_hram23_set_view(int view_idx) {
+  g_app.hr23_view = std::clamp(view_idx, 0, 3);
+  if (g_app.hr23_pe.scene) {
+    ms::setHydrodynamicRamCameraView(g_app.hr23_pe, g_app.hr23_view);
+    if (g_app.hr23_sim) ms::syncHydrodynamicRam3DPEScene(g_app.hr23_pe, *g_app.hr23_sim);
+  }
+  if (g_app.hr23_view == 1) {
+    g_app.orbit.target_yaw = 0.18; g_app.orbit.target_pitch = 0.12; g_app.orbit.target_zoom = 1.0;
+  } else if (g_app.hr23_view == 2) {
+    g_app.orbit.target_yaw = 0.68; g_app.orbit.target_pitch = 0.15; g_app.orbit.target_zoom = 1.0;
+  } else if (g_app.hr23_view == 3) {
+    g_app.orbit.target_yaw = 0.02; g_app.orbit.target_pitch = 0.05; g_app.orbit.target_zoom = 1.0;
+  } else {
+    g_app.orbit.target_yaw = 0.30; g_app.orbit.target_pitch = 0.15; g_app.orbit.target_zoom = 1.0;
+  }
+}
+PE3D_EXPORT void pe3d_hram23_set_cutaway(int enabled) {
+  g_app.hr23_cutaway = (enabled != 0);
+  if (!g_app.hr23_sim) {
+    if (g_app.ready) g_app.rebuildHydroRam23();
+    return;
+  }
+  g_app.hr23_sim->setCutawayMode(g_app.hr23_cutaway);
+  if (g_app.hr23_pe.scene) ms::syncHydrodynamicRam3DPEScene(g_app.hr23_pe, *g_app.hr23_sim);
+}
+PE3D_EXPORT const char* pe3d_hram23_status_json() {
+  if (!g_app.hr23_sim) g_app.rebuildHydroRam23();
+  g_app.last_hr23_json = g_app.hr23_sim ? g_app.hr23_sim->statusJson() : "{}";
+  return g_app.last_hr23_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_hram23_pressure_json() {
+  if (!g_app.hr23_sim) g_app.rebuildHydroRam23();
+  g_app.last_hr23_pressure_json = g_app.hr23_sim ? g_app.hr23_sim->pressureJson() : "{}";
+  return g_app.last_hr23_pressure_json.c_str();
 }
 
 }  // extern "C"
