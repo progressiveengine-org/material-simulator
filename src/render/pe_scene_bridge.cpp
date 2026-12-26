@@ -20445,6 +20445,55 @@ void updateCatenaryWireMesh(fs::BufferGeometry& geo, const std::vector<CatenaryW
   geo.computeBoundingSphere();
 }
 
+/// Builds jagged branching 18,000 K electric plasma discharge ribbons snapping between catenary wire and roof!
+void updateElectricArcBoltsMesh(fs::BufferGeometry& geo,
+                                double ax, double ay, double az,
+                                double tx, double ty, double tz,
+                                double t_s, double intensity) {
+  std::vector<float> pos;
+  std::vector<float> col;
+  std::vector<std::uint32_t> idx;
+  auto addBolt = [&](double x0, double y0, double z0, double x1, double y1, double z1,
+                     double w, int segs, double seed, float cr, float cg, float cb) {
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3u);
+    for (int i = 0; i <= segs; ++i) {
+      const double u = static_cast<double>(i) / static_cast<double>(segs);
+      const double env = std::sin(3.1415926535 * u);
+      const double jx = env * 0.42 * std::sin(u * 19.0 + seed + t_s * 34.0);
+      const double jy = env * 0.36 * std::cos(u * 23.0 + seed * 1.7 - t_s * 29.0);
+      const double jz = env * 0.46 * std::sin(u * 17.0 + seed * 2.3 + t_s * 41.0);
+      const double cx = x0 + (x1 - x0) * u + jx;
+      const double cy = y0 + (y1 - y0) * u + jy;
+      const double cz = z0 + (z1 - z0) * u + jz;
+      pos.push_back(static_cast<float>(cx));
+      pos.push_back(static_cast<float>(cy + w));
+      pos.push_back(static_cast<float>(cz + w * 0.5));
+      pos.push_back(static_cast<float>(cx));
+      pos.push_back(static_cast<float>(cy - w));
+      pos.push_back(static_cast<float>(cz - w * 0.5));
+      col.push_back(cr); col.push_back(cg); col.push_back(cb);
+      col.push_back(cr); col.push_back(cg); col.push_back(cb);
+    }
+    for (int i = 0; i < segs; ++i) {
+      const std::uint32_t a = base + static_cast<std::uint32_t>(i * 2);
+      idx.push_back(a); idx.push_back(a + 2u); idx.push_back(a + 3u);
+      idx.push_back(a); idx.push_back(a + 3u); idx.push_back(a + 1u);
+    }
+  };
+  const double bw = 0.055 * std::clamp(intensity, 0.35, 1.35);
+  // 3 primary blinding white-cyan jagged plasma arcs + 4 secondary branching corona forks!
+  addBolt(ax, ay + 0.55, az, tx, ty, tz, bw * 1.35, 10, 1.1, 0.96f, 0.99f, 1.00f);
+  addBolt(ax + 0.25, ay + 0.35, az - 0.15, tx - 0.45, ty + 0.15, tz + 0.25, bw * 0.95, 9, 3.7, 0.52f, 0.88f, 1.00f);
+  addBolt(ax - 0.30, ay + 0.45, az + 0.20, tx + 0.55, ty - 0.10, tz - 0.20, bw * 0.85, 9, 6.4, 0.65f, 0.93f, 1.00f);
+  addBolt(ax, ay + 0.25, az, ax + 1.15, ay + 1.05, az - 0.65, bw * 0.60, 6, 9.2, 0.40f, 0.82f, 1.00f);
+  addBolt(ax, ay + 0.25, az, ax - 1.10, ay + 0.95, az + 0.75, bw * 0.55, 6, 12.8, 0.45f, 0.86f, 1.00f);
+  geo.setAttribute("position", fs::attr(std::move(pos), 3));
+  geo.setAttribute("color", fs::attr(std::move(col), 3));
+  geo.setIndex(std::move(idx));
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+}
+
 }  // namespace
 
 void setRailDerailmentCameraView(RailDerailmentPeScene& pe_scene, int view_idx) {
@@ -20554,7 +20603,7 @@ RailDerailmentPeScene buildRailDerailment3DPEScene(const RailDerailment3DSolver&
       out.scene->add(out.signal_red_mesh);
     }
 
-    // Distant Background Rail Depot Warehouse & Layered Dark-Green Pine Treeline (eliminates bare horizon!)
+    // Distant Background Rail Depot Warehouse & Organic Multi-Canopy Deciduous Treeline (NO toy cones!)
     {
       fs::MaterialParams dwp{};
       dwp.color = fs::Color(0x64748bu);
@@ -20568,25 +20617,44 @@ RailDerailmentPeScene buildRailDerailment3DPEScene(const RailDerailment3DSolver&
       auto droof = fs::make<fs::Mesh>(fs::boxGeometry(25.2, 0.55, 9.2), fs::phong(drp));
       droof->position.set(16.0, 6.3, -24.0);
       out.scene->add(droof);
+      // Ribbed industrial depot skylight clerestory strip
+      fs::MaterialParams sklp{};
+      sklp.color = fs::Color(0x93c5fdu);
+      sklp.emissive = fs::Color(0x1e3a5fu);
+      sklp.emissiveIntensity = 0.25;
+      auto dwin = fs::make<fs::Mesh>(fs::boxGeometry(21.0, 1.15, 0.14), fs::phong(sklp));
+      dwin->position.set(16.0, 4.65, -19.72);
+      out.scene->add(dwin);
 
+      auto leaf_tex = proceduralTreeFoliageCardTexture();
       fs::MaterialParams ftrp{};
-      ftrp.color = fs::Color(0x364a2eu);
+      ftrp.color = fs::Color(0x4b633au);
+      ftrp.map = leaf_tex;
+      ftrp.alphaTest = 0.35;
+      ftrp.side = fs::Side::Double;
       ftrp.shininess = 4.0;
-      auto pine_mat = fs::phong(ftrp);
+      auto foliage_mat = fs::phong(ftrp);
       fs::MaterialParams trkp{};
       trkp.color = fs::Color(0x4b3828u);
+      trkp.map = proceduralTimberGrainTexture();
       auto trk_mat = fs::phong(trkp);
+      auto card_geo = fs::planeGeometry(4.4, 4.4);
       for (int i = -14; i <= 18; ++i) {
-        if (i >= 2 && i <= 9) continue;  // Leave depot visible
+        if (i >= 2 && i <= 9) continue;
         const double fx = static_cast<double>(i) * 3.8 + ((i % 2) ? 0.9 : -0.7);
-        const double fz = -18.5 - static_cast<double>(std::abs(i * 7) % 9);
-        const double fh = 6.2 + static_cast<double>(std::abs(i * 11) % 5) * 0.95;
-        auto trunk = fs::make<fs::Mesh>(fs::cylinderGeometry(0.18, 0.28, 2.2, 6), trk_mat);
-        trunk->position.set(fx, 1.0, fz);
+        const double fz = -18.5 - static_cast<double>(std::abs(i * 7) % 10);
+        const double sc = 0.85 + static_cast<double>(std::abs(i * 11) % 5) * 0.16;
+        auto trunk = fs::make<fs::Mesh>(fs::cylinderGeometry(0.16, 0.28, 3.2 * sc, 7), trk_mat);
+        trunk->position.set(fx, 1.5 * sc, fz);
         out.scene->add(trunk);
-        auto crown = fs::make<fs::Mesh>(fs::coneGeometry(2.1 + 0.18 * (i % 3), fh, 7), pine_mat);
-        crown->position.set(fx, 1.8 + fh * 0.45, fz);
-        out.scene->add(crown);
+        // 3 crossed sunlit organic broadleaf foliage clusters per tree
+        for (int c = 0; c < 3; ++c) {
+          auto card = fs::make<fs::Mesh>(card_geo, foliage_mat);
+          card->position.set(fx + (c - 1) * 0.65 * sc, (3.6 + 0.55 * (c % 2)) * sc, fz + (c == 1 ? 0.4 : -0.2));
+          card->rotation.y = static_cast<double>(c) * 1.05 + static_cast<double>(i) * 0.4;
+          card->scale.set(sc, sc * 1.15, sc);
+          out.scene->add(card);
+        }
       }
     }
   }
@@ -20678,31 +20746,21 @@ RailDerailmentPeScene buildRailDerailment3DPEScene(const RailDerailment3DSolver&
     out.wire_mesh = fs::make<fs::Mesh>(w_geo, fs::phong(wmp));
     out.scene->add(out.wire_mesh);
 
-    // 18,000 K Electric Blue-White Plasma Arc Flash Core + Outer Cyan Corona Halo
-    fs::MaterialParams acp{};
-    acp.color = fs::Color(0xffffffu);
-    acp.emissive = fs::Color(0xe0f2feu);
-    acp.emissiveIntensity = 1.9;
-    acp.transparent = true;
-    acp.opacity = 0.96;
-    acp.depthWrite = false;
-    out.arc_core_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(0.62, 14, 10), fs::phong(acp));
-    out.arc_core_mesh->visible = false;
-    out.scene->add(out.arc_core_mesh);
-
-    fs::MaterialParams ahp{};
-    ahp.color = fs::Color(0x38bdf8u);
-    ahp.emissive = fs::Color(0x0ea5e9u);
-    ahp.emissiveIntensity = 1.45;
-    ahp.transparent = true;
-    ahp.opacity = 0.42;
-    ahp.depthWrite = false;
-    out.arc_halo_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(1.75, 16, 12), fs::phong(ahp));
-    out.arc_halo_mesh->visible = false;
-    out.scene->add(out.arc_halo_mesh);
+    // Real Jagged Branching 18,000 K Electric Plasma Discharge Bolts (NO cartoon round bubble!)
+    auto ab_geo = fs::make<fs::BufferGeometry>();
+    fs::MaterialParams abp{};
+    abp.color = fs::Color(0xffffffu);
+    abp.vertexColors = true;
+    abp.emissive = fs::Color(0x7dd3fcu);
+    abp.emissiveIntensity = 1.85;
+    abp.side = fs::Side::Double;
+    abp.depthWrite = false;
+    out.arc_bolt_mesh = fs::make<fs::Mesh>(ab_geo, fs::phong(abp));
+    out.arc_bolt_mesh->visible = false;
+    out.scene->add(out.arc_bolt_mesh);
   }
 
-  // 5. Modern German Commuter Station Platform & Steel/Glass Shelter Canopy (target in TramSwitchSplit & CurveOverspeed!)
+  // 5. Modern German Commuter Station Platform & Steel/Glass Shelter Canopy (positioned cleanly clear of Mast #2!)
   {
     const auto& cp = sim.canopy();
     // Concrete commuter platform slab + yellow tactile edge strip
@@ -20710,20 +20768,20 @@ RailDerailmentPeScene buildRailDerailment3DPEScene(const RailDerailment3DSolver&
     plp.color = fs::Color(0xa8a29eu);
     plp.map = conc_tex;
     plp.shininess = 12.0;
-    auto plat = fs::make<fs::Mesh>(fs::boxGeometry(16.0, 0.56, 3.6), fs::phong(plp));
-    plat->position.set(cp.x, 0.24, cp.z + 0.85);
+    auto plat = fs::make<fs::Mesh>(fs::boxGeometry(12.2, 0.56, 3.6), fs::phong(plp));
+    plat->position.set(cp.x + 1.8, 0.24, cp.z + 1.15);
     plat->receiveShadow = true;
     plat->castShadow = true;
     out.scene->add(plat);
     fs::MaterialParams tlp{};
     tlp.color = fs::Color(0xfacc15u);
     tlp.shininess = 20.0;
-    auto tactile = fs::make<fs::Mesh>(fs::boxGeometry(16.0, 0.02, 0.22), fs::phong(tlp));
-    tactile->position.set(cp.x, 0.53, cp.z - 0.72);
+    auto tactile = fs::make<fs::Mesh>(fs::boxGeometry(12.2, 0.02, 0.22), fs::phong(tlp));
+    tactile->position.set(cp.x + 1.8, 0.53, cp.z - 0.42);
     out.scene->add(tactile);
 
     out.canopy_group = fs::make<fs::Group>();
-    out.canopy_group->position.set(cp.x, 0.52, cp.z + 0.45);
+    out.canopy_group->position.set(cp.x + 1.6, 0.52, cp.z + 0.75);
     fs::MaterialParams frp{};
     frp.color = fs::Color(0x334155u);
     frp.map = metal_tex;
@@ -20800,10 +20858,20 @@ RailDerailmentPeScene buildRailDerailment3DPEScene(const RailDerailment3DSolver&
     auto skirt_mat = fs::phong(skirt_p);
 
     fs::MaterialParams interior_p{};
-    interior_p.color = fs::Color(0x1f2937u);
-    interior_p.emissive = fs::Color(0xfef3c7u);
-    interior_p.emissiveIntensity = 0.24;  // Warm lit cabin interior exposed when ESG side windows burst!
+    interior_p.color = fs::Color(0x111827u);
+    interior_p.shininess = 8.0;
     auto interior_mat = fs::phong(interior_p);
+
+    fs::MaterialParams seat_p{};
+    seat_p.color = fs::Color(0x1d4ed8u);  // Authentic DB/RegioTram cobalt passenger seat upholstery!
+    seat_p.shininess = 14.0;
+    auto seat_mat = fs::phong(seat_p);
+
+    fs::MaterialParams ceil_p{};
+    ceil_p.color = fs::Color(0xfef9c3u);
+    ceil_p.emissive = fs::Color(0xfde68au);
+    ceil_p.emissiveIntensity = 0.55;
+    auto ceil_mat = fs::phong(ceil_p);
 
     fs::MaterialParams win_p{};
     win_p.color = fs::Color(0x1e3a5fu);
@@ -20850,9 +20918,20 @@ RailDerailmentPeScene buildRailDerailment3DPEScene(const RailDerailment3DSolver&
       lower_body->receiveShadow = true;
       cg->add(lower_body);
 
-      auto cabin_core = fs::make<fs::Mesh>(fs::boxGeometry(clen - 0.18, 1.18, cw - 0.18), interior_mat);
-      cabin_core->position.set(0.0, 2.48, 0.0);
-      cg->add(cabin_core);
+      // Deep recessed hollow cabin spine + passenger seat rows + overhead light strip (visible when ESG windows shatter!)
+      auto cabin_spine = fs::make<fs::Mesh>(fs::boxGeometry(clen - 0.28, 1.12, 0.92), interior_mat);
+      cabin_spine->position.set(0.0, 2.48, 0.0);
+      cg->add(cabin_spine);
+      auto ceil_strip = fs::make<fs::Mesh>(fs::boxGeometry(clen - 0.6, 0.06, 0.55), ceil_mat);
+      ceil_strip->position.set(0.0, 3.04, 0.0);
+      cg->add(ceil_strip);
+      for (double sx : {-3.9, -2.6, -1.3, 0.0, +1.3, +2.6, +3.9}) {
+        for (double sz : {-0.88, +0.88}) {
+          auto seat = fs::make<fs::Mesh>(fs::boxGeometry(0.18, 0.62, 0.46), seat_mat);
+          seat->position.set(sx, 2.24, sz);
+          cg->add(seat);
+        }
+      }
 
       // Structural window pillars between panoramic passenger glass bays
       for (double px : {-5.05, -2.55, 0.0, +2.55, +5.05}) {
@@ -21234,23 +21313,15 @@ void syncRailDerailment3DPEScene(RailDerailmentPeScene& pe_scene, const RailDera
     updateCatenaryWireMesh(*pe_scene.wire_mesh->geometry, sim.wireNodes());
   }
   const bool show_arc = (s.arc_flash_intensity > 0.08);
-  if (pe_scene.arc_core_mesh) {
-    pe_scene.arc_core_mesh->visible = show_arc;
+  if (pe_scene.arc_bolt_mesh && pe_scene.arc_bolt_mesh->geometry) {
+    pe_scene.arc_bolt_mesh->visible = show_arc;
     if (show_arc) {
-      const double sc = std::clamp(0.45 + 0.95 * s.arc_flash_intensity, 0.4, 1.9);
-      pe_scene.arc_core_mesh->position.set(s.arc_x, s.arc_y, s.arc_z);
-      pe_scene.arc_core_mesh->scale.set(sc, sc * 1.15, sc);
-    }
-  }
-  if (pe_scene.arc_halo_mesh) {
-    pe_scene.arc_halo_mesh->visible = show_arc;
-    if (show_arc) {
-      const double sc = std::clamp(0.55 + 1.15 * s.arc_flash_intensity, 0.4, 2.3);
-      pe_scene.arc_halo_mesh->position.set(s.arc_x, s.arc_y, s.arc_z);
-      pe_scene.arc_halo_mesh->scale.set(sc, sc, sc);
-      if (pe_scene.arc_halo_mesh->material) {
-        pe_scene.arc_halo_mesh->material->opacity = std::clamp(0.45 * s.arc_flash_intensity, 0.05, 0.55);
-      }
+      const double tx = cars.empty() ? s.arc_x : cars[0].x;
+      const double ty = cars.empty() ? 3.45 : (cars[0].y + 3.45);
+      const double tz = cars.empty() ? s.arc_z : cars[0].z;
+      updateElectricArcBoltsMesh(*pe_scene.arc_bolt_mesh->geometry,
+                                 s.arc_x, s.arc_y, s.arc_z,
+                                 tx, ty, tz, s.sim_time_s, s.arc_flash_intensity);
     }
   }
   if (pe_scene.canopy_group) {

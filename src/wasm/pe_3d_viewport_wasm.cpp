@@ -1903,7 +1903,7 @@ struct Pe3DViewportApp {
     rd19_pe = ms::buildRailDerailment3DPEScene(*rd19_sim);
     ms::setRailDerailmentCameraView(rd19_pe, rd19_view);
     if (rd19_view == 1) {
-      orbit.target_yaw = -0.32; orbit.target_pitch = 0.22;
+      orbit.target_yaw = 0.62; orbit.target_pitch = 0.18;
     } else if (rd19_view == 2) {
       orbit.target_yaw = -0.45; orbit.target_pitch = 0.56;
     } else if (rd19_view == 3) {
@@ -3235,7 +3235,7 @@ struct Pe3DViewportApp {
           const double lead_x = cars101.empty() ? 4.0 : std::clamp(cars101[0].x, -6.0, 22.0);
           const double lead_z = cars101.empty() ? 0.0 : cars101[0].z;
           if (rd19_view == 1) {
-            tx = lead_x - 0.5; ty = 1.65; tz = lead_z + 0.4; dist = 10.2;
+            tx = lead_x + 3.2; ty = 2.05; tz = lead_z + 0.2; dist = 9.2;
           } else if (rd19_view == 2) {
             tx = lead_x - 6.0; ty = 2.2; tz = lead_z * 0.4; dist = 34.0;
           } else if (rd19_view == 3) {
@@ -6656,7 +6656,7 @@ PE3D_EXPORT void pe3d_rail_derail19_set_view(int view_idx) {
     if (g_app.rd19_sim) ms::syncRailDerailment3DPEScene(g_app.rd19_pe, *g_app.rd19_sim);
   }
   if (g_app.rd19_view == 1) {
-    g_app.orbit.target_yaw = -0.32; g_app.orbit.target_pitch = 0.22; g_app.orbit.target_zoom = 1.0;
+    g_app.orbit.target_yaw = 0.62; g_app.orbit.target_pitch = 0.18; g_app.orbit.target_zoom = 1.0;
   } else if (g_app.rd19_view == 2) {
     g_app.orbit.target_yaw = -0.45; g_app.orbit.target_pitch = 0.56; g_app.orbit.target_zoom = 1.0;
   } else if (g_app.rd19_view == 3) {

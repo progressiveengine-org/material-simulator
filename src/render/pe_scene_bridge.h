@@ -1376,8 +1376,7 @@ struct RailDerailmentPeScene {
   std::shared_ptr<fs::Group> canopy_glass_group;
   std::shared_ptr<fs::Mesh> signal_green_mesh;
   std::shared_ptr<fs::Mesh> signal_red_mesh;
-  std::shared_ptr<fs::Mesh> arc_core_mesh;
-  std::shared_ptr<fs::Mesh> arc_halo_mesh;
+  std::shared_ptr<fs::Mesh> arc_bolt_mesh;
   std::vector<std::shared_ptr<fs::Mesh>> ballast_meshes;
   std::vector<std::shared_ptr<fs::Mesh>> glass_meshes;
   std::shared_ptr<fs::Points> grind_spark_cloud;
