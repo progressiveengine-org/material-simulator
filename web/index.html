@@ -140,6 +140,7 @@
     <button class="tab" data-tab="salt_crystal_31" data-cat="quantum" data-i18n="showcase.salt_crystal_31">3D Salt Crystal Growth &amp; Supersaturation Lab (NaCl Hopper, CuSO4 Sapphire, Alum Octahedra &amp; NH4Cl Dendrites)</button>
     <button class="tab" data-tab="fire_collapse_32" data-cat="structures" data-i18n="showcase.fire_collapse_32">3D 2-Way Fire, Pyrolysis &amp; Eurocode 3 Structural Collapse (Bare Steel vs 25mm SFRM, RC Spalling &amp; CLT Timber)</button>
     <button class="tab" data-tab="ferrofluid_lenz_33" data-cat="quantum" data-i18n="showcase.ferrofluid_lenz_33">3D Ferrofluid Rosensweig MHD Spikes &amp; Faraday-Lenz Eddy-Current Braking (Acrylic / Al / Cu / 77K Cryo)</button>
+    <button class="tab" data-tab="wood_burning_34" data-cat="structures" data-i18n="showcase.wood_burning_34">3D Long-Term Wood Combustion (100C Steam Plateau, Arrhenius Pyrolysis, Alligator Char, Glowing Embers &amp; Log Snap)</button>
   </nav>
 
   <main class="workspace">
@@ -3398,6 +3399,55 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m72" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m72_species">Wood Species &amp; Long-Term Burning Regime</span>
+          <select id="inp-m72-species">
+            <option value="seasoned_oak">Seasoned White Oak (720 kg/m3, 12% MC — Long 2-Hr Glowing Charcoal Embers!)</option>
+            <option value="dry_pine_fast">Kiln-Dried Pine (480 kg/m3, 8% MC — Fast Flaming Pyrolysis, Resin Sparks &amp; Snap)</option>
+            <option value="green_wet_birch">Fresh Wet Birch (640 kg/m3, 48% MC — Long 100 C Boiling Steam Plateau &amp; Smoke)</option>
+            <option value="oak_forge_embers">Mature Oak Charcoal Bed + Forge Bellows (Forced O2 -> 1080 C White-Orange Coals!)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m72_view">3D Camera Framing</span>
+          <select id="inp-m72-view">
+            <option value="0">3/4 Campfire Stone-Ring Hearth Hero (Log + Flames + Ash Mound)</option>
+            <option value="1">Macro Close-Up: Glowing Alligator-Skin Char Fissures &amp; Ash Crust</option>
+            <option value="2">End-Grain Concentric Cross-Section (Wet Core -> Pyrolysis -> Glowing Char)</option>
+            <option value="3">High Overhead Hearth View (Ember Bed &amp; Log Mid-Span Snap)</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m72_mc">Initial Wood Moisture Content MC (% Dry Basis)</span>: <strong id="val-m72-mc">12</strong></span>
+          <input id="inp-m72-mc" type="range" min="4" max="65" step="1" value="12" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m72_diam">Initial Log Diameter (cm)</span>: <strong id="val-m72-diam">14</strong></span>
+          <input id="inp-m72-diam" type="range" min="8" max="24" step="1" value="14" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m72_air">Ambient Draft / Forge Bellows Airflow (m/s)</span>: <strong id="val-m72-air">0.75</strong></span>
+          <input id="inp-m72-air" type="range" min="0.10" max="4.00" step="0.05" value="0.75" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m72_o2">Oxygen Concentration O2 (% Vol)</span>: <strong id="val-m72-o2">20.9</strong></span>
+          <input id="inp-m72-o2" type="range" min="10.0" max="28.0" step="0.5" value="20.9" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m72_tl">Long-Term Time-Lapse (Burn Minutes / Real Second)</span>: <strong id="val-m72-tl">4.5</strong></span>
+          <input id="inp-m72-tl" type="range" min="0.5" max="18.0" step="0.5" value="4.5" />
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m72_plot">Long-Term Kinetics: Virgin Wood % (Tan), Char % (Orange), Surface T (Red), Core T (Cyan)</span>
+          <canvas id="canvas-m72-plot" width="320" height="134" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#0b1120;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m72-p1" type="button" data-i18n="ui.m72_btn_p1">Seasoned Oak</button>
+          <button id="btn-m72-p2" type="button" data-i18n="ui.m72_btn_p2">Dry Pine</button>
+          <button id="btn-m72-p3" type="button" data-i18n="ui.m72_btn_p3">Wet Birch 48%</button>
+          <button id="btn-m72-p4" type="button" data-i18n="ui.m72_btn_p4">Forge Embers</button>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m72-bellows" type="button" data-i18n="ui.m72_bellows">Blow Bellows</button>
+          <button id="btn-m72-poke" type="button" data-i18n="ui.m72_poke">Poke / Knock Ash</button>
+          <button id="btn-m72-reset" type="button" class="primary" data-i18n="ui.m72_reset">Fresh Wood Log</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -3503,8 +3553,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=103"></script>
+  <script src="quasiray_webgpu.js?v=104"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=103"></script>
+  <script src="app.js?v=104"></script>
 </body>
 </html>

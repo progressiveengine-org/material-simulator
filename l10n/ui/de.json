@@ -778,5 +778,21 @@
   "ui.m71_btn_p3": "Bolzen-Igel",
   "ui.m71_btn_p4": "77K Kryo-Cu",
   "ui.m71_drop": "3 Magnete fallen lassen",
-  "ui.m71_pulse": "Magnetpuls"
+  "ui.m71_pulse": "Magnetpuls",
+  "showcase.wood_burning_34": "3D Langzeit-Holzverbrennung (100°C Trocknung, Pyrolyse, Kohle-Risse, Glutbett, Stammbruch & Asche)",
+  "ui.m72_species": "Holzart & Langzeit-Verbrennungsmodus",
+  "ui.m72_view": "3D-Kameraperspektive",
+  "ui.m72_mc": "Anfangs-Holzfeuchte MC (%)",
+  "ui.m72_diam": "Anfangs-Stammdurchmesser (cm)",
+  "ui.m72_air": "Luftzug / Blasebalg-Geschwindigkeit (m/s)",
+  "ui.m72_o2": "Sauerstoffgehalt O2 (% Vol)",
+  "ui.m72_tl": "Langzeit-Zeitraffer (Brandminuten / Sek.)",
+  "ui.m72_plot": "Langzeitkinetik: Holz % (Beige), Kohle % (Orange), Oberfläche T (Rot), Kern T (Cyan)",
+  "ui.m72_btn_p1": "Trockene Eiche",
+  "ui.m72_btn_p2": "Trockene Kiefer",
+  "ui.m72_btn_p3": "Nasse Birke 48%",
+  "ui.m72_btn_p4": "Schmiedeglut",
+  "ui.m72_bellows": "Blasebalg",
+  "ui.m72_poke": "Asche abschlagen",
+  "ui.m72_reset": "Neues Holzscheit"
 }

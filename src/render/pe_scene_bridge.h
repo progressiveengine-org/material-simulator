@@ -99,6 +99,7 @@
 #include "physics/salt_crystal_growth_3d_solver.h"
 #include "physics/fire_pyrolysis_collapse_3d_solver.h"
 #include "physics/ferrofluid_lenz_3d_solver.h"
+#include "physics/wood_combustion_longterm_3d_solver.h"
 #include "physics/tree_blast_wave_3d_solver.h"
 #include "physics/urban_blast_wave_3d_solver.h"
 #include "physics/underground_blast_3d_solver.h"
@@ -1713,6 +1714,27 @@ struct FerroLenzPeScene {
 [[nodiscard]] FerroLenzPeScene buildFerroLenz3DPEScene(const FerrofluidLenz3DSolver& sim);
 void syncFerroLenz3DPEScene(FerroLenzPeScene& pe_scene, const FerrofluidLenz3DSolver& sim);
 void setFerroLenzCameraView(FerroLenzPeScene& pe_scene, int view_idx);
+
+/// Scene 116 (Tab #72): Long-Term 3D Wood Combustion Hearth Lab --
+/// Deformable Shrinking/Snapping 3D Burning Log with Alligator-Skin Glowing Cracks,
+/// Concentric Radial Moisture/Pyrolysis/Char/Ash End-Caps, Stone Ring Hearth, Iron Grate,
+/// Expanding Ash & Glowing Ember Bed, Flames, End-Grain Steam Jets & Crackling Sparks!
+struct WoodBurningPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Light> campfire_light;
+  std::shared_ptr<fs::Mesh> burning_log_mesh;
+  std::shared_ptr<fs::Mesh> ash_mound_mesh;
+  std::shared_ptr<fs::Mesh> ember_bed_mesh;
+  std::shared_ptr<fs::Points> flame_points;
+  std::shared_ptr<fs::Points> smoke_points;
+  std::shared_ptr<fs::Points> spark_points;
+  int view_mode = 0;  // 0=3/4 Campfire Hearth Hero, 1=Alligator Char Macro, 2=Radial Cross-Section End-Grain, 3=Overhead Pit
+};
+
+[[nodiscard]] WoodBurningPeScene buildWoodBurning3DPEScene(const WoodCombustionLongterm3DSolver& sim);
+void syncWoodBurning3DPEScene(WoodBurningPeScene& pe_scene, const WoodCombustionLongterm3DSolver& sim);
+void setWoodBurningCameraView(WoodBurningPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

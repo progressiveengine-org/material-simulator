@@ -118,6 +118,7 @@
     salt_crystal_31: 113,
     fire_collapse_32: 114,
     ferrofluid_lenz_33: 115,
+    wood_burning_34: 116,
   };
 
   let pe3dDebounceTimer = 0;
@@ -369,6 +370,9 @@
     }
     if (activeTab === "ferrofluid_lenz_33") {
       sc = 115;
+    }
+    if (activeTab === "wood_burning_34") {
+      sc = 116;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1361,6 +1365,17 @@
           ["string", "number", "number", "number", "number", "number", "number", "number"],
           [sc71, b71, sg71, ch71, tk71, br71, ob71, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "wood_burning_34") {
+        const sp72 = document.getElementById("inp-m72-species").value;
+        const mc72 = parseFloat(document.getElementById("inp-m72-mc").value) || 12.0;
+        const dm72 = parseFloat(document.getElementById("inp-m72-diam").value) || 14.0;
+        const ar72 = parseFloat(document.getElementById("inp-m72-air").value) || 0.75;
+        const o272 = parseFloat(document.getElementById("inp-m72-o2").value) || 20.9;
+        const tl72 = parseFloat(document.getElementById("inp-m72-tl").value) || 4.5;
+        pe3dMod.ccall("pe3d_set_wood34_params", null,
+          ["string", "number", "number", "number", "number", "number", "number", "number"],
+          [sp72, mc72, dm72, ar72, o272, tl72, 0, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1371,7 +1386,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1380,7 +1395,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=103";
+  const WASM_VER = "v=104";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4666,6 +4681,7 @@
       document.getElementById("panel-m69").classList.toggle("hidden", activeTab !== "salt_crystal_31");
       document.getElementById("panel-m70").classList.toggle("hidden", activeTab !== "fire_collapse_32");
       document.getElementById("panel-m71").classList.toggle("hidden", activeTab !== "ferrofluid_lenz_33");
+      document.getElementById("panel-m72").classList.toggle("hidden", activeTab !== "wood_burning_34");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -10200,6 +10216,109 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 116 (Tab #72): Long-Term 3D Wood Combustion Multiphysics Hearth UI
+  function drawWood34PlotCanvas(h) {
+    const cv = document.getElementById("canvas-m72-plot");
+    if (!cv || !h || !h.t || h.t.length < 2) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#080d16"; c.fillRect(0, 0, W, H);
+    const pL = 14, pR = 10, pT = 18, pB = 16;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    c.strokeStyle = "rgba(148,163,184,0.14)"; c.lineWidth = 1;
+    for (let k = 0; k <= 3; k++) {
+      const y = pT + (k / 3) * ph;
+      c.beginPath(); c.moveTo(pL, y); c.lineTo(W - pR, y); c.stroke();
+    }
+    const n = h.t.length;
+    const plotSeries = (arr, maxV, color) => {
+      c.strokeStyle = color; c.lineWidth = 2; c.beginPath();
+      for (let i = 0; i < n; i++) {
+        const x = pL + (i / Math.max(1, n - 1)) * pw;
+        const y = pT + ph - (Math.max(0, Math.min(maxV, arr[i] || 0)) / maxV) * ph;
+        if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+      }
+      c.stroke();
+    };
+    plotSeries(h.wood, 100, "#d4a373");
+    plotSeries(h.char, 40, "#f97316");
+    plotSeries(h.surf, 1150, "#ef4444");
+    plotSeries(h.core, 1150, "#38bdf8");
+    c.font = "10px system-ui, sans-serif";
+    c.fillStyle = "#d4a373"; c.fillText(`Wood ${Number(h.wood[n - 1] || 0).toFixed(0)}%`, pL, 12);
+    c.fillStyle = "#fb923c"; c.fillText(`Char ${Number(h.char[n - 1] || 0).toFixed(0)}%`, pL + 74, 12);
+    c.fillStyle = "#f87171"; c.fillText(`Surf ${Number(h.surf[n - 1] || 20).toFixed(0)}C`, pL + 144, 12);
+    c.fillStyle = "#38bdf8"; c.fillText(`Core ${Number(h.core[n - 1] || 20).toFixed(0)}C`, pL + 216, 12);
+    c.fillStyle = "#94a3b8"; c.fillText(`${Number(h.t[n - 1] || 0).toFixed(0)} min`, W - 46, H - 4);
+  }
+
+  function applyWood34Preset(species, mc, diam, air, o2, tl, msg) {
+    document.getElementById("inp-m72-species").value = species;
+    document.getElementById("inp-m72-mc").value = String(mc);
+    document.getElementById("val-m72-mc").textContent = String(mc);
+    document.getElementById("inp-m72-diam").value = String(diam);
+    document.getElementById("val-m72-diam").textContent = String(diam);
+    document.getElementById("inp-m72-air").value = String(air);
+    document.getElementById("val-m72-air").textContent = String(air);
+    document.getElementById("inp-m72-o2").value = String(o2);
+    document.getElementById("val-m72-o2").textContent = String(o2);
+    document.getElementById("inp-m72-tl").value = String(tl);
+    document.getElementById("val-m72-tl").textContent = String(tl);
+    simClockS = 0;
+    pushSlidersToPe3D("wood_burning_34", true);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m72-species").addEventListener("change", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("wood_burning_34", true);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m72-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m72-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_wood34_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m72-mc", "inp-m72-diam", "inp-m72-air", "inp-m72-o2", "inp-m72-tl"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("wood_burning_34", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m72-p1").addEventListener("click", () => {
+    applyWood34Preset("seasoned_oak", 12, 14, 0.80, 20.9, 6.0,
+      "SEASONED WHITE OAK: Steady flaming pyrolysis -> alligator-skin charring -> long-duration glowing charcoal embers & snap!");
+  });
+  document.getElementById("btn-m72-p2").addEventListener("click", () => {
+    applyWood34Preset("dry_pine_fast", 8, 12, 1.05, 20.9, 7.5,
+      "KILN-DRIED PINE: Fast resinous flaming pyrolysis, crackling sparks, rapid diameter shrinkage & early mid-span break!");
+  });
+  document.getElementById("btn-m72-p3").addEventListener("click", () => {
+    applyWood34Preset("green_wet_birch", 48, 15, 0.70, 20.9, 5.0,
+      "FRESH WET BIRCH (48% MC): Latent vaporization pins core at 100 C boiling plateau -> white steam hisses from log ends!");
+  });
+  document.getElementById("btn-m72-p4").addEventListener("click", () => {
+    applyWood34Preset("oak_forge_embers", 10, 14, 3.40, 22.0, 4.0,
+      "OAK FORGE EMBERS + BELLOWS: Forced O2 mass transfer turns mature red charcoal into 1080 C white-orange glowing coals!");
+  });
+  document.getElementById("btn-m72-bellows").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_wood34_bellows", null, [], []);
+    showPe3DInspector("FORGE BELLOWS GUST: Fresh O2 surge ignites glowing char cracks & sends golden sparks swirling upward!");
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m72-poke").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_wood34_poke", null, [], []);
+    showPe3DInspector("POKE & KNOCK ASH: Insulating white ash blanket knocked loose -> exposed red-hot charcoal brightens immediately!");
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m72-reset").addEventListener("click", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("wood_burning_34", true);
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -11602,6 +11721,32 @@
     updateTelemetry(items, s.supercritical ? "safe" : "warn", s.outcome || "FERROFLUID & LENZ LAB ACTIVE");
   }
 
+  function renderTab72Wood34() {
+    let s = {};
+    let h = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_wood34_status_json", "string", [], []) || "{}");
+        h = JSON.parse(pe3dMod.ccall("pe3d_wood34_history_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (h && h.t) drawWood34PlotCanvas(h);
+
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 116: Long-Term 3D Wood Combustion (Moisture Boiling, Pyrolysis, Alligator Char, Embers & Ash)", 22, 30);
+
+    const items = [
+      ["Wood Species & Stage", `${s.species_name || "Seasoned White Oak"} | ${s.burn_phase || "IGNITION"} | t = ${Number(s.burn_minutes ?? 0).toFixed(1)} min`],
+      ["Radial Thermal Profile", `Surface: ${Number(s.surface_temp_c ?? 22).toFixed(0)} C | Core: ${Number(s.core_temp_c ?? 22).toFixed(0)} C | Flame H: ${Number(s.flame_height_cm ?? 0).toFixed(0)} cm`],
+      ["Combustion Power & Glow", `Total HRR: ${Number(s.heat_release_kw ?? 0).toFixed(1)} kW | Radiant Embers: ${Number(s.radiant_ember_kw ?? 0).toFixed(1)} kW | Cracks: ${Number(s.crack_index_pct ?? 0).toFixed(0)}%`],
+      ["Thermochemical Mass Budget", `Wood: ${Number(s.virgin_wood_pct ?? 100).toFixed(1)}% | Charcoal: ${Number(s.charcoal_pct ?? 0).toFixed(1)}% | Moisture Left: ${Number(s.moisture_remaining_pct ?? 100).toFixed(0)}%`],
+      ["Shrinkage, Snap & Ash", `Diam: ${Number(s.log_diameter_now_cm ?? 14).toFixed(1)} cm | Char Depth: ${Number(s.char_depth_mm ?? 0).toFixed(1)} mm | Ash: ${Number(s.ash_mass_g ?? 0).toFixed(0)} g${s.log_snapped ? " [SNAPPED!]" : ""}`],
+    ];
+    const kind = s.log_snapped ? "warn" : (s.smoldering_embers ? "warn" : "safe");
+    updateTelemetry(items, kind, s.outcome || "CAMPFIRE HEARTH ACTIVE");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -11713,6 +11858,7 @@
     else if (activeTab === "salt_crystal_31") renderTab69Salt31();
     else if (activeTab === "fire_collapse_32") renderTab70Fire32();
     else if (activeTab === "ferrofluid_lenz_33") renderTab71Ferro33();
+    else if (activeTab === "wood_burning_34") renderTab72Wood34();
     else renderMillingEmMultiscale();
   }
 

@@ -778,5 +778,21 @@
   "ui.m71_btn_p3": "Bolt Hedgehog",
   "ui.m71_btn_p4": "77K Cryo Cu",
   "ui.m71_drop": "Drop 3 N52 Magnets",
-  "ui.m71_pulse": "Magnetic Pulse"
+  "ui.m71_pulse": "Magnetic Pulse",
+  "showcase.wood_burning_34": "3D Long-Term Wood Combustion (100C Steam Plateau, Arrhenius Pyrolysis, Alligator Char, Glowing Embers & Log Snap)",
+  "ui.m72_species": "Wood Species & Long-Term Burning Regime",
+  "ui.m72_view": "3D Camera Framing",
+  "ui.m72_mc": "Initial Wood Moisture Content MC (% Dry Basis)",
+  "ui.m72_diam": "Initial Log Diameter (cm)",
+  "ui.m72_air": "Ambient Draft / Forge Bellows Airflow (m/s)",
+  "ui.m72_o2": "Oxygen Concentration O2 (% Vol)",
+  "ui.m72_tl": "Long-Term Time-Lapse (Burn Minutes / Real Second)",
+  "ui.m72_plot": "Long-Term Kinetics: Virgin Wood % (Tan), Char % (Orange), Surface T (Red), Core T (Cyan)",
+  "ui.m72_btn_p1": "Seasoned Oak",
+  "ui.m72_btn_p2": "Dry Pine",
+  "ui.m72_btn_p3": "Wet Birch 48%",
+  "ui.m72_btn_p4": "Forge Embers",
+  "ui.m72_bellows": "Blow Bellows",
+  "ui.m72_poke": "Poke / Knock Ash",
+  "ui.m72_reset": "Fresh Wood Log"
 }

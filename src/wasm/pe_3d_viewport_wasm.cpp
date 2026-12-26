@@ -67,6 +67,7 @@
 #include "physics/salt_crystal_growth_3d_solver.h"
 #include "physics/fire_pyrolysis_collapse_3d_solver.h"
 #include "physics/ferrofluid_lenz_3d_solver.h"
+#include "physics/wood_combustion_longterm_3d_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
@@ -946,6 +947,16 @@ struct Pe3DViewportApp {
   ms::FerroLenzPeScene ferro33_pe{};
   std::string last_ferro33_json = "{}";
   std::string last_ferro33_curve_json = "{}";
+
+  // Scene 116 (Tab #72): Long-Term 3D Wood Combustion Multiphysics Hearth Lab
+  std::string wood34_species = "seasoned_oak";
+  double wood34_mc = 12.0, wood34_diam = 14.0, wood34_air = 0.75, wood34_o2 = 20.9, wood34_tl = 4.5;
+  bool wood34_cut = false;
+  int wood34_view = 0;
+  std::unique_ptr<ms::WoodCombustionLongterm3DSolver> wood34_sim;
+  ms::WoodBurningPeScene wood34_pe{};
+  std::string last_wood34_json = "{}";
+  std::string last_wood34_hist_json = "{}";
 
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
@@ -2490,6 +2501,32 @@ struct Pe3DViewportApp {
       orbit.target_yaw = 0.0; orbit.target_pitch = 1.38;
     } else {
       orbit.target_yaw = 0.14; orbit.target_pitch = 0.32;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
+  void rebuildWood34() {
+    ms::WoodBurningConfig c{};
+    c.species = ms::parseWoodSpeciesKind(wood34_species);
+    c.moisture_pct = std::clamp(wood34_mc, 4.0, 65.0);
+    c.log_diameter_cm = std::clamp(wood34_diam, 8.0, 24.0);
+    c.airflow_ms = std::clamp(wood34_air, 0.10, 4.0);
+    c.ambient_o2_pct = std::clamp(wood34_o2, 10.0, 28.0);
+    c.timelapse_min_per_s = std::clamp(wood34_tl, 0.5, 18.0);
+    c.show_cutaway_zones = wood34_cut;
+    wood34_sim = std::make_unique<ms::WoodCombustionLongterm3DSolver>(c);
+    // Warm up initial ignition (~5 min) so active charring, flame/steam & glowing cracks appear right away!
+    for (int k = 0; k < 28; ++k) (void)wood34_sim->step(0.033);
+    wood34_pe = ms::buildWoodBurning3DPEScene(*wood34_sim);
+    ms::setWoodBurningCameraView(wood34_pe, wood34_view);
+    if (wood34_view == 1) {
+      orbit.target_yaw = 0.22; orbit.target_pitch = 0.24;
+    } else if (wood34_view == 2) {
+      orbit.target_yaw = 1.28; orbit.target_pitch = 0.18;
+    } else if (wood34_view == 3) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 1.25;
+    } else {
+      orbit.target_yaw = 0.44; orbit.target_pitch = 0.36;
     }
     orbit.target_zoom = 1.0;
   }
@@ -4112,7 +4149,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 115:  // Scene 115 (Tab #71): 3D Ferrofluid Rosensweig MHD Spikes & Lenz Eddy-Current Braking Lab!
-      default:
         if (!ferro33_sim) rebuildFerro33();
         if (ferro33_sim && ferro33_pe.scene) {
           if (!paused) {
@@ -4128,6 +4164,26 @@ struct Pe3DViewportApp {
             tx = -0.34; ty = 0.12; tz = 0.0; dist = 1.25;
           } else {
             tx = 0.12; ty = 0.36; tz = 0.0; dist = 1.98;
+          }
+        }
+        break;
+      case 116:  // Scene 116 (Tab #72): Long-Term 3D Wood Combustion Multiphysics Hearth Lab!
+      default:
+        if (!wood34_sim) rebuildWood34();
+        if (wood34_sim && wood34_pe.scene) {
+          if (!paused) {
+            (void)wood34_sim->step(dt);
+            ms::syncWoodBurning3DPEScene(wood34_pe, *wood34_sim);
+          }
+          sc = wood34_pe.scene.get(); cam = wood34_pe.camera.get();
+          if (wood34_view == 1) {
+            tx = 0.0; ty = 0.25; tz = 0.0; dist = 1.15;
+          } else if (wood34_view == 2) {
+            tx = 0.48; ty = 0.25; tz = 0.0; dist = 0.88;
+          } else if (wood34_view == 3) {
+            tx = 0.0; ty = 0.22; tz = 0.0; dist = 1.92;
+          } else {
+            tx = 0.0; ty = 0.28; tz = 0.0; dist = 1.72;
           }
         }
         break;
@@ -4919,6 +4975,10 @@ struct Pe3DViewportApp {
         title = "Magnetic Flux Density B (mT) & Lenz Eddy-Current Braking Force"; unit = "mT"; lo = 0.0; mid = 110.0; hi = 280.0;
         grad = "linear-gradient(90deg,#0f172a,#0284c7,#38bdf8,#f59e0b)";
         break;
+      case 116:
+        title = "Wood Log Thermal Zone (100C Steam -> 350C Pyrolysis -> 950C Charcoal Embers)"; unit = "C"; lo = 20.0; mid = 450.0; hi = 1050.0;
+        grad = "linear-gradient(90deg,#785535,#1e293b,#dc2626,#fbbf24,#e2e8f0)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -4966,7 +5026,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 115);
+  const int next = std::clamp(scene_index, 0, 116);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -5086,6 +5146,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Studio dual-rig framing for Ferrofluid Rosensweig Spikes + Lenz Triple-Tube Race!
     g_app.orbit.target_yaw = 0.14;
     g_app.orbit.target_pitch = 0.32;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 116 && g_app.active_scene != 116) {
+    // Intimate 3/4 campfire hearth framing for Long-Term Wood Combustion!
+    g_app.orbit.target_yaw = 0.44;
+    g_app.orbit.target_pitch = 0.36;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -8703,6 +8768,69 @@ PE3D_EXPORT const char* pe3d_ferro33_curve_json() {
   if (!g_app.ferro33_sim) g_app.rebuildFerro33();
   g_app.last_ferro33_curve_json = g_app.ferro33_sim ? g_app.ferro33_sim->curveJson() : "{}";
   return g_app.last_ferro33_curve_json.c_str();
+}
+
+// Scene 116 (Tab #72): Long-Term 3D Wood Combustion Hearth Exports
+PE3D_EXPORT void pe3d_set_wood34_params(
+    const char* species, double mc_pct, double diam_cm, double air_ms, double o2_pct,
+    double tl_min, int cut_zones, int force_reset) {
+  const std::string ns = species ? std::string(species) : "seasoned_oak";
+  const bool need_rebuild = (force_reset != 0) || !g_app.wood34_sim || (ns != g_app.wood34_species) ||
+                            (std::abs(mc_pct - g_app.wood34_mc) > 0.5) ||
+                            (std::abs(diam_cm - g_app.wood34_diam) > 0.5);
+  g_app.wood34_species = ns;
+  g_app.wood34_mc = std::clamp(mc_pct, 4.0, 65.0);
+  g_app.wood34_diam = std::clamp(diam_cm, 8.0, 24.0);
+  g_app.wood34_air = std::clamp(air_ms, 0.10, 4.0);
+  g_app.wood34_o2 = std::clamp(o2_pct, 10.0, 28.0);
+  g_app.wood34_tl = std::clamp(tl_min, 0.5, 18.0);
+  g_app.wood34_cut = (cut_zones != 0);
+  if (!g_app.ready) return;
+  if (need_rebuild) {
+    g_app.rebuildWood34();
+  } else {
+    ms::WoodBurningConfig c{};
+    c.species = ms::parseWoodSpeciesKind(g_app.wood34_species);
+    c.moisture_pct = g_app.wood34_mc;
+    c.log_diameter_cm = g_app.wood34_diam;
+    c.airflow_ms = g_app.wood34_air;
+    c.ambient_o2_pct = g_app.wood34_o2;
+    c.timelapse_min_per_s = g_app.wood34_tl;
+    c.show_cutaway_zones = g_app.wood34_cut;
+    g_app.wood34_sim->updateLiveControls(c);
+    if (g_app.wood34_pe.scene) ms::syncWoodBurning3DPEScene(g_app.wood34_pe, *g_app.wood34_sim);
+  }
+}
+PE3D_EXPORT void pe3d_wood34_bellows() {
+  if (!g_app.wood34_sim) g_app.rebuildWood34();
+  if (!g_app.wood34_sim) return;
+  g_app.wood34_sim->blowBellowsGust();
+  if (g_app.wood34_pe.scene) ms::syncWoodBurning3DPEScene(g_app.wood34_pe, *g_app.wood34_sim);
+}
+PE3D_EXPORT void pe3d_wood34_poke() {
+  if (!g_app.wood34_sim) g_app.rebuildWood34();
+  if (!g_app.wood34_sim) return;
+  g_app.wood34_sim->pokeAndCrackLog();
+  if (g_app.wood34_pe.scene) ms::syncWoodBurning3DPEScene(g_app.wood34_pe, *g_app.wood34_sim);
+}
+PE3D_EXPORT void pe3d_wood34_set_view(int view_idx) {
+  g_app.wood34_view = std::clamp(view_idx, 0, 3);
+  if (g_app.wood34_pe.scene) ms::setWoodBurningCameraView(g_app.wood34_pe, g_app.wood34_view);
+  if (g_app.wood34_view == 1) { g_app.orbit.target_yaw = 0.22; g_app.orbit.target_pitch = 0.24; }
+  else if (g_app.wood34_view == 2) { g_app.orbit.target_yaw = 1.28; g_app.orbit.target_pitch = 0.18; }
+  else if (g_app.wood34_view == 3) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.25; }
+  else { g_app.orbit.target_yaw = 0.44; g_app.orbit.target_pitch = 0.36; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_wood34_status_json() {
+  if (!g_app.wood34_sim) g_app.rebuildWood34();
+  g_app.last_wood34_json = g_app.wood34_sim ? g_app.wood34_sim->statusJson() : "{}";
+  return g_app.last_wood34_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_wood34_history_json() {
+  if (!g_app.wood34_sim) g_app.rebuildWood34();
+  g_app.last_wood34_hist_json = g_app.wood34_sim ? g_app.wood34_sim->historyJson() : "{}";
+  return g_app.last_wood34_hist_json.c_str();
 }
 
 }  // extern "C"

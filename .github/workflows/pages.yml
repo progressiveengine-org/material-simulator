@@ -169,6 +169,7 @@ jobs:
             src/physics/salt_crystal_growth_3d_solver.cpp \
             src/physics/fire_pyrolysis_collapse_3d_solver.cpp \
             src/physics/ferrofluid_lenz_3d_solver.cpp \
+            src/physics/wood_combustion_longterm_3d_solver.cpp \
             external/progressive-engine/src/physics/pe_destructible_world.cpp \
             external/progressive-engine/src/physics/pe_glass_fracture.cpp \
             src/physics/vv_benchmark_suite.cpp \

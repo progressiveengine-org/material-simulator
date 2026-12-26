@@ -778,5 +778,21 @@
   "ui.m71_btn_p3": "Erizo Magnético",
   "ui.m71_btn_p4": "Cobre 77K",
   "ui.m71_drop": "Soltar 3 Imanes",
-  "ui.m71_pulse": "Pulso Magnético"
+  "ui.m71_pulse": "Pulso Magnético",
+  "showcase.wood_burning_34": "3D Combustión Prolongada de Madera (Secado 100°C, Pirólisis, Grietas de Carbón, Brasas, Fractura y Ceniza)",
+  "ui.m72_species": "Especie de Madera y Régimen de Combustión",
+  "ui.m72_view": "Encuadre de Cámara 3D",
+  "ui.m72_mc": "Humedad Inicial de la Madera MC (%)",
+  "ui.m72_diam": "Diámetro Inicial del Tronco (cm)",
+  "ui.m72_air": "Tiro Ambiental / Fuelle de Forja (m/s)",
+  "ui.m72_o2": "Concentración de Oxígeno O2 (% Vol)",
+  "ui.m72_tl": "Aceleración (Minutos de Combustión / Seg)",
+  "ui.m72_plot": "Cinética Prolongada: Madera % (Beige), Carbón % (Naranja), Sup T (Rojo), Núcleo T (Cian)",
+  "ui.m72_btn_p1": "Roble Seco",
+  "ui.m72_btn_p2": "Pino Seco",
+  "ui.m72_btn_p3": "Abedul 48% Hum.",
+  "ui.m72_btn_p4": "Brasas Fuelle",
+  "ui.m72_bellows": "Soplar Fuelle",
+  "ui.m72_poke": "Sacudir Ceniza",
+  "ui.m72_reset": "Tronco Nuevo"
 }
