@@ -809,5 +809,21 @@
   "ui.m73_btn_p3": "Wirbelringe",
   "ui.m73_btn_p4": "Raum + Kamin",
   "ui.m73_fire": "Wirbelringe feuern",
-  "ui.m73_reset": "Luft-CFD zurücksetzen"
+  "ui.m73_reset": "Luft-CFD zurücksetzen",
+  "showcase.volcanic_lava_36": "3D Vulkanische Lava, Basaltkrusten-Risse & Ozean-Abschreckung (Bingham-Arrhenius, Schwarzkörper, Obsidian & 3D-Dampf)",
+  "ui.m74_scen": "3D Vulkanlava-Szenario",
+  "ui.m74_view": "3D-Kameraperspektive",
+  "ui.m74_temp": "Magma-Eruptionstemperatur (°C)",
+  "ui.m74_sio2": "SiO2-Gehalt (Gew.-%: 48% Basalt -> 62% zäher Andesit)",
+  "ui.m74_rate": "Magma-Ausstoßrate (0 = Schlot schließen & Erstarren!)",
+  "ui.m74_slope": "Hangneigung des Vulkans (°)",
+  "ui.m74_dam": "Schutzdamm-Barriere",
+  "ui.m74_ocean": "Ozean-Abschreckung",
+  "ui.m74_plot": "Hangprofil: Kerntemp. (Amber), Kruste (Rot) & Tiefe (Cyan)",
+  "ui.m74_btn_p1": "Pahoehoe 1160°C",
+  "ui.m74_btn_p2": "Zähe 'A'a-Lava",
+  "ui.m74_btn_p3": "Ozean-Kontakt",
+  "ui.m74_btn_p4": "Damm-Überlauf",
+  "ui.m74_surge": "Eruptionsstoß!",
+  "ui.m74_reset": "Lava zurücksetzen"
 }

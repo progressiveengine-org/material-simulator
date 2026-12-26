@@ -809,5 +809,21 @@
   "ui.m73_btn_p3": "Anillos Vórtice",
   "ui.m73_btn_p4": "Sala + Chimenea",
   "ui.m73_fire": "Disparar Anillos",
-  "ui.m73_reset": "Reiniciar CFD Aire"
+  "ui.m73_reset": "Reiniciar CFD Aire",
+  "showcase.volcanic_lava_36": "3D Flujo de Lava Volcánica, Grietas de Corteza Basáltica y Enfriamiento Oceánico (Bingham-Arrhenius, Obsidiana y Vapor 3D)",
+  "ui.m74_scen": "Escenario 3D de Lava Volcánica",
+  "ui.m74_view": "Encuadre de Cámara 3D",
+  "ui.m74_temp": "Temperatura de Erupción del Magma (°C)",
+  "ui.m74_sio2": "Contenido de SiO2 (% peso: 48% Basalto -> 62% Andesita Viscosa)",
+  "ui.m74_rate": "Caudal de Magma (0 = Cerrar Cráter y Observar Solidificación)",
+  "ui.m74_slope": "Pendiente del Volcán (°)",
+  "ui.m74_dam": "Dique de Contención",
+  "ui.m74_ocean": "Costa Oceánica (Vapor)",
+  "ui.m74_plot": "Perfil Térmico: T Núcleo (Ámbar), T Corteza (Rojo) y Espesor (Cian)",
+  "ui.m74_btn_p1": "Pahoehoe 1160°C",
+  "ui.m74_btn_p2": "'A'a Viscosa",
+  "ui.m74_btn_p3": "Lava al Océano",
+  "ui.m74_btn_p4": "Dique de Lava",
+  "ui.m74_surge": "¡Pulso Eruptivo!",
+  "ui.m74_reset": "Reiniciar Lava"
 }

@@ -26475,6 +26475,10 @@ float intersectSceneSolids(vec3 ro, vec3 rd, float mode, float obsOn) {
     float tf = -ro.y / rd.y;
     if (tf > 0.0) tHit = min(tHit, tf);
   }
+  if (mode > 4.5) {
+    // Scene 118 (Volcanic Lava): clip below floor; subtle slope fade handled smoothly in evalSmoke
+    return tHit;
+  }
   if (mode > 3.5) {
     // Scene 116: burning wood log cylinder + stone ring floor occlusion
     tHit = min(tHit, hitCylXDist(ro, rd, vec2(0.25, 0.0), 0.068, 0.62));
@@ -26517,7 +26521,8 @@ float evalSmoke(vec3 pos, out vec4 rawT, bool withDetail) {
   float mode = uParams.y;
   bool isRings = (mode > 1.5 && mode < 2.5);
   bool isKarman = (mode > 0.5 && mode < 1.5);
-  bool isWood = (mode > 3.5);
+  bool isWood = (mode > 3.5 && mode < 4.5);
+  bool isVolcano = (mode > 4.5);
   float ex = isKarman
                  ? smoothstep(0.0, 0.03, uvw.x) * smoothstep(0.0, 0.09, 1.0 - uvw.x)
                  : smoothstep(0.0, 0.11, min(uvw.x, 1.0 - uvw.x));
@@ -26530,6 +26535,13 @@ float evalSmoke(vec3 pos, out vec4 rawT, bool withDetail) {
     float endZone = smoothstep(0.36, 0.56, abs(pos.x));
     float lowClear = mix(smoothstep(0.28, 0.52, pos.y), smoothstep(0.14, 0.26, pos.y), endZone);
     fade *= lowClear;
+  }
+  // In Scene 118 (Volcanic Lava): keep steam/smoke cleanly above sloped basalt bed so molten veins stay razor sharp!
+  if (isVolcano) {
+    float approxBed = max(0.18, 0.34 + (0.95 - pos.x) * 0.23);
+    float shoreClear = (uStyle.w > 0.5 && pos.x > 0.55) ? smoothstep(0.20, 0.36, pos.y)
+                                                        : smoothstep(approxBed + 0.08, approxBed + 0.38, pos.y);
+    fade *= shoreClear;
   }
   // In Vortex Rings: crisp threshold carves away faint haze inside the hollow torus hole!
   if (isRings) {
@@ -26581,7 +26593,8 @@ void main() {
   float trans = 1.0;
   float mode = uParams.y;
   bool isRings = (mode > 1.5 && mode < 2.5);
-  bool isWood = (mode > 3.5);
+  bool isWood = (mode > 3.5 && mode < 4.5);
+  bool isVolcano = (mode > 4.5);
 
   for (int i = 0; i < kSteps; ++i) {
     vec3 pos = ro + rd * t;
@@ -26611,6 +26624,10 @@ void main() {
       } else if (mode > 0.5 && mode < 1.5) {
         // Wind-tunnel oil-smoke ribbons with crisp charcoal-slate shadow valleys
         baseAlbedo = vec3(0.86, 0.90, 0.96);
+      } else if (isVolcano) {
+        // Volcanic sulfur smoke above crater/channel vs massive bright white hydrothermal ocean laze steam at shore!
+        float lazeMix = (uStyle.w > 0.5) ? smoothstep(0.30, 0.85, pos.x) : 0.0;
+        baseAlbedo = mix(vec3(0.38, 0.40, 0.45), vec3(0.94, 0.96, 1.00), lazeMix);
       } else if (isWood) {
         // Charcoal woodsmoke grey vs bright white moisture steam hissing out of wet log ends!
         float endSteam = smoothstep(0.36, 0.58, abs(pos.x)) * uStyle.w;
@@ -26632,15 +26649,20 @@ void main() {
         float hot = smoothstep(0.16, 0.92, temp01);
         float fireProx = isWood
                              ? exp(-dot(pos - vec3(0.0, 0.42, 0.0), pos - vec3(0.0, 0.42, 0.0)) * 5.2)
-                             : (mode > 2.5
-                                    ? exp(-dot(pos - vec3(0.28, 0.24, 0.0), pos - vec3(0.28, 0.24, 0.0)) * 2.8)
-                                    : exp(-dot(pos - vec3(0.0, 0.20, 0.0), pos - vec3(0.0, 0.20, 0.0)) * 2.8));
+                             : (isVolcano
+                                    ? (exp(-dot(pos - vec3(-1.55, 1.05, 0.0), pos - vec3(-1.55, 1.05, 0.0)) * 1.4) +
+                                       0.55 * exp(-abs(pos.z) * 1.8) * exp(-max(0.0, pos.y - 0.55) * 1.6)) *
+                                          (1.0 - (uStyle.w > 0.5 ? smoothstep(0.35, 0.90, pos.x) * 0.78 : 0.0))
+                                    : (mode > 2.5
+                                           ? exp(-dot(pos - vec3(0.28, 0.24, 0.0), pos - vec3(0.28, 0.24, 0.0)) * 2.8)
+                                           : exp(-dot(pos - vec3(0.0, 0.20, 0.0), pos - vec3(0.0, 0.20, 0.0)) * 2.8)));
         float glow = (hot * hot * 0.85 + fireProx * 0.62 * (0.35 + 0.65 * rawT.r)) * uStyle.y;
         vec3 fireRgb = mix(vec3(1.65, 0.30, 0.02), vec3(3.10, 1.20, 0.18), clamp(hot, 0.0, 1.0));
         litCol += fireRgb * glow;
       }
 
-      float sigmaT = isWood ? 2.35 : (isRings ? 4.4 : 3.6);
+      float sigmaT = isVolcano ? mix(1.95, 3.45, (uStyle.w > 0.5 ? smoothstep(0.35, 0.85, pos.x) : 0.0))
+                               : (isWood ? 2.35 : (isRings ? 4.4 : 3.6));
       float stepAlpha = 1.0 - exp(-d * stepLen * sigmaT);
       accumRgb += trans * stepAlpha * litCol;
       trans *= (1.0 - stepAlpha);
@@ -27192,6 +27214,411 @@ void syncAirFluid3DPEScene(AirFluidPeScene& pe_scene, const AirFluid3DSolver& si
       pe_scene.streamline_lines->geometry->setAttribute("position", fs::attr(std::move(sp), 3));
       pe_scene.streamline_lines->geometry->setAttribute("color", fs::attr(std::move(sc_c), 3));
       pe_scene.streamline_lines->geometry->computeBoundingSphere();
+    }
+  }
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 118 (Tab #74): 3D Thermo-Viscoplastic Volcanic Lava Flow, Crust & Ocean Quench
+// Custom GLSL Blackbody Incandescence + Voronoi Basalt Cracks + Ropy Pahoehoe + Obsidian
+// ============================================================================
+namespace {
+
+const char* const kLavaSurfaceVS = R"GLSL(
+varying vec3 vWorldPos;
+varying vec3 vWorldNorm;
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vWorldNorm = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)GLSL";
+
+const char* const kLavaSurfaceFS = R"GLSL(
+varying vec3 vWorldPos;
+varying vec3 vWorldNorm;
+varying vec2 vUv;
+uniform sampler2D uLavaTex;   // R=surfTemp01, G=crustThick01, B=crackOpen01, A=flowSpeed01
+uniform vec4 uLavaParams;     // x=time_s, y=silica01 (0=Pahoehoe, 1='A'a), z=oceanOn, w=waterY
+uniform vec4 uLavaStyle;      // x=glowGain, y=ventX, z=shoreX, w=eruptionTempC
+
+vec2 hash22(vec2 p) {
+  p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+  return fract(sin(p) * 43758.5453);
+}
+
+float noise2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float a = fract(sin(dot(i + vec2(0.0, 0.0), vec2(127.1, 311.7))) * 43758.5453);
+  float b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453);
+  float c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+  float d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+float fbm2(vec2 p) {
+  float s = 0.0;
+  s += 0.52 * noise2(p); p = p * 2.06 + vec2(4.7, -3.1);
+  s += 0.28 * noise2(p); p = p * 2.09 + vec2(-6.3, 5.2);
+  s += 0.13 * noise2(p); p = p * 2.11 + vec2(2.8, 7.9);
+  s += 0.07 * noise2(p);
+  return s;
+}
+
+// Voronoi plate-edge distance: produces razor-sharp basalt crust plates torn open by glowing molten fissures!
+vec2 voronoiCrack(vec2 x) {
+  vec2 n = floor(x);
+  vec2 f = fract(x);
+  float md1 = 8.0, md2 = 8.0;
+  vec2 bestId = vec2(0.0);
+  for (int j = -1; j <= 1; ++j) {
+    for (int i = -1; i <= 1; ++i) {
+      vec2 g = vec2(float(i), float(j));
+      vec2 o = hash22(n + g);
+      vec2 r = g + o - f;
+      float d = dot(r, r);
+      if (d < md1) {
+        md2 = md1;
+        md1 = d;
+        bestId = o;
+      } else if (d < md2) {
+        md2 = d;
+      }
+    }
+  }
+  float edge = sqrt(md2) - sqrt(md1);
+  return vec2(edge, bestId.x);
+}
+
+// Physical Planckian blackbody emission palette for molten basalt (500 C cherry red -> 1180 C solar yellow-white!)
+vec3 blackbodyLava(float tc) {
+  if (tc < 490.0) return vec3(0.0);
+  float k = clamp((tc - 490.0) / 700.0, 0.0, 1.15);
+  vec3 c1 = vec3(0.32, 0.008, 0.001);   // 560 C deep cherry glow
+  vec3 c2 = vec3(1.55, 0.14,  0.006);   // 760 C molten crimson-red
+  vec3 c3 = vec3(3.25, 0.78,  0.045);   // 960 C incandescent orange
+  vec3 c4 = vec3(5.60, 2.95,  0.620);   // 1160 C blinding yellow-white core
+  vec3 col = mix(vec3(0.0), c1, smoothstep(0.00, 0.22, k));
+  col = mix(col, c2, smoothstep(0.20, 0.48, k));
+  col = mix(col, c3, smoothstep(0.45, 0.76, k));
+  col = mix(col, c4, smoothstep(0.74, 1.06, k));
+  return col;
+}
+
+void main() {
+  vec4 st = texture2D(uLavaTex, vUv);
+  float surfT = 200.0 + st.r * 1000.0;
+  float crust01 = st.g;
+  float crack01 = st.b;
+  float spd01 = st.a;
+
+  // Advected lava coordinates stretch downstream along the channel (+X)!
+  float flowAdv = uLavaParams.x * (0.14 + 0.45 * spd01);
+  vec2 pFlow = vWorldPos.xz - vec2(flowAdv, 0.0);
+  float warp = fbm2(pFlow * 2.6 + vec2(0.0, uLavaParams.x * 0.04));
+  vec2 pWarp = pFlow + vec2(warp - 0.5, fbm2(pFlow * 2.9 + vec2(7.3, -2.1)) - 0.5) * 0.34;
+
+  // 1. Voronoi basalt crust plates & glowing tension cracks (finer clinker on 'A'a, wider rafts on Pahoehoe!)
+  float cellFreq = mix(5.8, 9.2, uLavaParams.y);
+  vec2 v1 = voronoiCrack(pWarp * cellFreq);
+  vec2 v2 = voronoiCrack(pWarp * (cellFreq * 1.95) + vec2(11.3, -4.7));
+  float edgeDist = min(v1.x, v2.x * 1.25);
+
+  // 2. Classic arched ropy Pahoehoe folds (dominant at low SiO2 basalt, suppressed on chunky 'A'a!)
+  float ropePhase = pFlow.x * 18.0 + abs(vWorldPos.z) * 5.5 + warp * 5.2;
+  float ropyFolds = 0.5 + 0.5 * sin(ropePhase);
+  float ropyWeight = (1.0 - uLavaParams.y * 0.85) * (0.35 + 0.65 * clamp(crust01 * 1.6, 0.0, 1.0));
+
+  // Crack width opens dynamically with physical strain-rate tearing + high surface heat!
+  float heatBias = clamp((surfT - 640.0) / 520.0, 0.0, 1.0);
+  float seamWidth = clamp(0.045 + 0.24 * crack01 + 0.22 * heatBias * heatBias - 0.14 * crust01, 0.018, 0.48);
+  float inCrack = 1.0 - smoothstep(seamWidth * 0.35, seamWidth, edgeDist);
+  // Extra ropy crease glow between folds on hot Pahoehoe
+  float ropeGlow = ropyWeight * smoothstep(0.68, 0.98, 1.0 - ropyFolds) * heatBias * 0.45;
+  float meltExposure = clamp(max(inCrack, ropeGlow) + smoothstep(0.84, 0.99, heatBias) * 0.72, 0.0, 1.0);
+
+  // Near crater vent (-1.62) lava is fresh, churning 1160 C incandescence!
+  float ventCore = exp(-dot(vWorldPos.xz - vec2(uLavaStyle.y, 0.0), vWorldPos.xz - vec2(uLavaStyle.y, 0.0)) * 5.2);
+  meltExposure = clamp(meltExposure + ventCore * 0.75 * clamp(heatBias * 1.4, 0.0, 1.0), 0.0, 1.0);
+
+  // Effective pixel temperature: cooled dark crust plates vs blinding molten magma inside torn cracks!
+  float coreGuess = min(uLavaStyle.w, surfT + 220.0 + 180.0 * crack01);
+  float plateCool = mix(surfT * 0.72, surfT * 0.42, clamp(crust01 * 1.4, 0.0, 1.0));
+  float pixelT = mix(plateCool, coreGuess, meltExposure);
+
+  // Ocean hydrothermal quench: glassy black pillow obsidian right at water contact!
+  float inOcean = (uLavaParams.z > 0.5) ? smoothstep(uLavaParams.w + 0.09, uLavaParams.w - 0.02, vWorldPos.y) : 0.0;
+  pixelT = mix(pixelT, min(pixelT, 540.0 + 380.0 * inCrack * crack01), inOcean * 0.82);
+
+  // Screen-space micro-bump normal from basalt plates + ropy folds + fine clinker grain!
+  float fineGrain = fbm2(pWarp * 24.0);
+  float plateHeight = (1.0 - meltExposure) * (0.045 + 0.030 * v1.y + 0.024 * ropyFolds * ropyWeight + 0.025 * fineGrain);
+  vec3 dpdx = dFdx(vWorldPos);
+  vec3 dpdy = dFdy(vWorldPos);
+  float dhdx = dFdx(plateHeight);
+  float dhdy = dFdy(plateHeight);
+  vec3 N = normalize(vWorldNorm - (dpdx * dhdx + dpdy * dhdy) * 16.0);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+
+  // PBR shading of dark basalt crust (silvery-charcoal basalt vs mirror-glossy black obsidian!)
+  vec3 L1 = normalize(vec3(-0.55, 0.76, 0.36));  // Cool moonlit volcanic sky key
+  vec3 L2 = normalize(vec3( 0.60, 0.45, -0.65)); // Subtle horizon rim
+  vec3 H1 = normalize(L1 + V);
+  vec3 H2 = normalize(L2 + V);
+  float ndl1 = max(dot(N, L1), 0.0);
+  float ndl2 = max(dot(N, L2), 0.0);
+  float fresnel = pow(1.0 - max(dot(N, V), 0.0), 4.0);
+
+  // Basalt albedo is very dark charcoal-slate; obsidian is jet-black with sharp glassy specular!
+  float obsidianGlass = clamp(inOcean * 0.90 + (1.0 - uLavaParams.y) * crust01 * 0.35, 0.0, 1.0);
+  vec3 crustAlbedo = mix(vec3(0.055, 0.058, 0.066), vec3(0.018, 0.022, 0.030), obsidianGlass);
+  float shininess = mix(24.0, 150.0, obsidianGlass);
+  float specStr = mix(0.22, 1.35, obsidianGlass);
+  float spec = pow(max(dot(N, H1), 0.0), shininess) * specStr + pow(max(dot(N, H2), 0.0), shininess * 0.7) * specStr * 0.55;
+
+  // Rim sky bounce + local orange fire-bounce illuminating edges of dark crust plates beside glowing cracks!
+  float crackEdgeHalo = smoothstep(seamWidth * 2.6, seamWidth * 0.7, edgeDist) * (1.0 - meltExposure) * heatBias;
+  vec3 crustLit = crustAlbedo * (vec3(0.14, 0.17, 0.24) + vec3(0.75, 0.80, 0.92) * ndl1 + vec3(0.28, 0.34, 0.46) * ndl2)
+                + vec3(0.55, 0.68, 0.86) * (spec + fresnel * mix(0.08, 0.48, obsidianGlass))
+                + vec3(0.85, 0.22, 0.02) * crackEdgeHalo * (0.45 + 0.55 * fineGrain);
+
+  // Combine PBR basalt/obsidian crust with true Planckian blackbody molten incandescence!
+  vec3 emission = blackbodyLava(pixelT) * uLavaStyle.x;
+  vec3 col = mix(crustLit, vec3(0.02, 0.01, 0.005), meltExposure * 0.85) + emission;
+
+  #ifdef TONE_MAPPING
+    col = toneMapping(col);
+  #endif
+  gl_FragColor = linearToOutputTexel(vec4(col, 1.0));
+}
+)GLSL";
+
+void uploadLavaStateTexture(const VolcanicLava3DSolver& sim, const fs::TexturePtr& tex) {
+  if (!tex || !tex->data) return;
+  const auto& ts = sim.surfTempC();
+  const auto& cr = sim.crustThickM();
+  const auto& ck = sim.crackOpen();
+  const auto& sp = sim.flowSpeed();
+  const std::size_t n = ts.size();
+  auto& px = *tex->data;
+  if (px.size() != n * 4u) px.resize(n * 4u, 0u);
+  for (std::size_t i = 0; i < n; ++i) {
+    const float r = std::clamp((ts[i] - 200.0f) / 1000.0f, 0.0f, 1.0f);
+    const float g = std::clamp(cr[i] / 0.055f, 0.0f, 1.0f);
+    const float b = std::clamp(ck[i], 0.0f, 1.0f);
+    const float a = std::clamp(sp[i] / 1.40f, 0.0f, 1.0f);
+    px[i * 4u + 0u] = static_cast<std::uint8_t>(r * 255.0f + 0.5f);
+    px[i * 4u + 1u] = static_cast<std::uint8_t>(g * 255.0f + 0.5f);
+    px[i * 4u + 2u] = static_cast<std::uint8_t>(b * 255.0f + 0.5f);
+    px[i * 4u + 3u] = static_cast<std::uint8_t>(a * 255.0f + 0.5f);
+  }
+  tex->needsUpdate();
+}
+
+}  // namespace
+
+void setVolcanicLavaCameraView(VolcanicLavaPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+}
+
+VolcanicLavaPeScene buildVolcanicLava3DPEScene(const VolcanicLava3DSolver& sim) {
+  VolcanicLavaPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_volcanic_lava_flow_118";
+  out.scene->background = fs::Color(0x05070eu);
+
+  // Moody twilight volcanic sky lighting so incandescent 1160 C magma veins glow dramatically!
+  setupStudioLightingRig(*out.scene, 0.0, 0.65, 0.0, 8.5, true);
+  out.lava_glow_light = fs::pointLight(fs::Color(0xff4d0au), 4.8, 9.5, 1.45);
+  out.lava_glow_light->position.set(-0.65, 1.25, 0.15);
+  out.scene->add(out.lava_glow_light);
+
+  auto rock_tex = proceduralConcreteMasonryTexture();
+
+  // 1. Dark Basalt Volcanic Flank Terrain Mesh (64x48 metric slope + crater cone + diversion dam!)
+  {
+    fs::MaterialParams tp{};
+    tp.color = fs::Color(0x232730u);
+    tp.specular = fs::Color(0x334155u);
+    tp.shininess = 18.0;
+    tp.map = rock_tex;
+    tp.side = fs::Side::Double;
+    auto tmat = fs::phong(tp);
+    out.terrain_mesh = fs::make<fs::Mesh>(fs::make<fs::BufferGeometry>(), tmat);
+    out.terrain_mesh->receiveShadow = true;
+    out.terrain_mesh->castShadow = true;
+    out.scene->add(out.terrain_mesh);
+  }
+
+  // 2. Custom GLSL PBR + Planckian Blackbody + Voronoi Basalt Cracks + Ropy Pahoehoe Lava Mesh!
+  {
+    std::vector<std::uint8_t> init_px(static_cast<std::size_t>(VolcanicLava3DSolver::kNx * VolcanicLava3DSolver::kNz) * 4u, 0u);
+    out.lava_state_tex = fs::dataTexture(std::move(init_px), VolcanicLava3DSolver::kNx, VolcanicLava3DSolver::kNz, fs::PixelFormat::RGBA);
+    out.lava_state_tex->wrapS = fs::Wrapping::ClampToEdge;
+    out.lava_state_tex->wrapT = fs::Wrapping::ClampToEdge;
+    out.lava_state_tex->magFilter = fs::Filter::Linear;
+    out.lava_state_tex->minFilter = fs::Filter::Linear;
+    out.lava_state_tex->generateMipmaps = false;
+    out.lava_state_tex->flipY = false;
+
+    const auto& cfg = sim.config();
+    const double si01 = std::clamp((cfg.silica_pct - 48.0) / 13.0, 0.0, 1.0);
+    const bool has_ocean = cfg.ocean_enabled || (cfg.scenario == LavaScenarioKind::LavaOceanQuench);
+    out.lava_params_u = fs::uniform(fs::Vector4(0.0, si01, has_ocean ? 1.0 : 0.0, sim.waterLevelY()));
+    out.lava_style_u = fs::uniform(fs::Vector4(1.15, -1.62, sim.shoreX(), cfg.eruption_temp_c));
+
+    std::map<std::string, fs::UniformPtr> umap;
+    umap["uLavaTex"] = fs::uniform(out.lava_state_tex);
+    umap["uLavaParams"] = out.lava_params_u;
+    umap["uLavaStyle"] = out.lava_style_u;
+
+    fs::MaterialParams lmp{};
+    lmp.side = fs::Side::Double;
+    lmp.toneMapped = true;
+    lmp.fog = false;
+    lmp.name = "lava36_blackbody_crust_shader";
+    auto lmat = fs::shaderMaterial(kLavaSurfaceVS, kLavaSurfaceFS, std::move(umap), lmp);
+    out.lava_mesh = fs::make<fs::Mesh>(fs::make<fs::BufferGeometry>(), lmat);
+    out.lava_mesh->renderOrder = 4;
+    out.scene->add(out.lava_mesh);
+  }
+
+  // 3. Deep Turquoise-Slate Volcanic Ocean Surface (for Hydrothermal Lava-Ocean Quench!)
+  {
+    fs::MaterialParams op{};
+    op.color = fs::Color(0x0b4c68u);
+    op.specular = fs::Color(0xbae6fdu);
+    op.shininess = 140.0;
+    op.transparent = true;
+    op.opacity = 0.84;
+    op.depthWrite = false;
+    op.side = fs::Side::Double;
+    auto omat = fs::phong(op);
+    out.ocean_mesh = fs::make<fs::Mesh>(fs::boxGeometry(2.15, 0.04, VolcanicLava3DSolver::kDomainZ + 0.15), omat);
+    out.ocean_mesh->position.set(1.42, sim.waterLevelY() - 0.02, 0.0);
+    out.ocean_mesh->renderOrder = 6;
+    out.scene->add(out.ocean_mesh);
+  }
+
+  // 4. Incandescent Ballistic Crater Spatter & Ocean Steam-Pop Lava Bombs (`fs::Points`)
+  {
+    out.spatter_points = fs::make<fs::Points>(
+        fs::make<fs::BufferGeometry>(), createVolumetricPlumeMaterial(16.0, true, "lava36_spatter_bombs"));
+    out.spatter_points->renderOrder = 14;
+    out.spatter_points->frustumCulled = false;
+    out.scene->add(out.spatter_points);
+  }
+
+  // 5. Shared GPU 3D Volumetric Raymarcher (GL_TEXTURE_3D) for Volcanic Smoke & Massive White Ocean Laze Steam!
+  {
+    const auto& ac = sim.airCfd().config();
+    const bool has_ocean = sim.config().ocean_enabled || (sim.config().scenario == LavaScenarioKind::LavaOceanQuench);
+    auto vb = createVolumetricSmokeVolume(
+        ac.domain_w, ac.domain_h, ac.domain_d, ac.nx, ac.ny, ac.nz,
+        5.0, 1.0, 1.45, 0.65, 0.95, 0.96, has_ocean ? 1.0 : 0.0, "lava36_volumetric_plume_3d");
+    out.smoke_volume_mesh = vb.mesh;
+    out.smoke_volume_tex = vb.tex;
+    out.smoke_params_u = vb.params_u;
+    out.smoke_style_u = vb.style_u;
+    out.scene->add(out.smoke_volume_mesh);
+  }
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 10.0, 0.05, 65.0);
+  out.camera->position.set(1.4, 2.5, 4.4);
+  out.camera->lookAt(-0.1, 0.65, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+  syncVolcanicLava3DPEScene(out, sim);
+  return out;
+}
+
+void syncVolcanicLava3DPEScene(VolcanicLavaPeScene& pe_scene, const VolcanicLava3DSolver& sim) {
+  const auto& cfg = sim.config();
+  const auto& s = sim.summary();
+  const bool has_ocean = cfg.ocean_enabled || (cfg.scenario == LavaScenarioKind::LavaOceanQuench);
+
+  // Sync volcanic basalt terrain geometry (includes crater cone, channel banks & diversion dam!)
+  if (pe_scene.terrain_mesh && pe_scene.terrain_mesh->geometry) {
+    auto tm = sim.buildTerrainMesh();
+    pe_scene.terrain_mesh->geometry->setAttribute("position", fs::attr(std::move(tm.positions), 3));
+    pe_scene.terrain_mesh->geometry->setAttribute("normal", fs::attr(std::move(tm.normals), 3));
+    pe_scene.terrain_mesh->geometry->setAttribute("uv", fs::attr(std::move(tm.uvs), 2));
+    pe_scene.terrain_mesh->geometry->setIndex(std::move(tm.indices));
+    pe_scene.terrain_mesh->geometry->computeBoundingSphere();
+  }
+
+  // Sync live deformable 3D molten lava surface mesh & state DataTexture
+  if (pe_scene.lava_mesh && pe_scene.lava_mesh->geometry) {
+    auto lm = sim.buildLavaSurfaceMesh();
+    pe_scene.lava_mesh->visible = !lm.indices.empty();
+    if (!lm.indices.empty()) {
+      pe_scene.lava_mesh->geometry->setAttribute("position", fs::attr(std::move(lm.positions), 3));
+      pe_scene.lava_mesh->geometry->setAttribute("normal", fs::attr(std::move(lm.normals), 3));
+      pe_scene.lava_mesh->geometry->setAttribute("uv", fs::attr(std::move(lm.uvs), 2));
+      pe_scene.lava_mesh->geometry->setIndex(std::move(lm.indices));
+      pe_scene.lava_mesh->geometry->computeBoundingSphere();
+    }
+  }
+  if (pe_scene.lava_state_tex) {
+    uploadLavaStateTexture(sim, pe_scene.lava_state_tex);
+    const double si01 = std::clamp((cfg.silica_pct - 48.0) / 13.0, 0.0, 1.0);
+    if (pe_scene.lava_params_u) {
+      pe_scene.lava_params_u->value = fs::Vector4(s.sim_time_s, si01, has_ocean ? 1.0 : 0.0, sim.waterLevelY());
+    }
+    if (pe_scene.lava_style_u) {
+      pe_scene.lava_style_u->value = fs::Vector4(1.18, -1.62, sim.shoreX(), cfg.eruption_temp_c);
+    }
+  }
+
+  if (pe_scene.ocean_mesh) {
+    pe_scene.ocean_mesh->visible = has_ocean;
+    pe_scene.ocean_mesh->position.set(1.42, sim.waterLevelY() - 0.02, 0.0);
+  }
+
+  if (pe_scene.lava_glow_light) {
+    const double glow_k = std::clamp((s.peak_temp_c - 500.0) / 680.0, 0.15, 1.25);
+    const double lx = std::clamp(-1.55 + s.front_advance_m * 0.45, -1.55, 0.45);
+    pe_scene.lava_glow_light->position.set(lx, 1.15, 0.20);
+    pe_scene.lava_glow_light->intensity = 4.6 * glow_k;
+  }
+
+  // Sync incandescent ballistic lava spatter bombs
+  if (pe_scene.spatter_points && pe_scene.spatter_points->geometry) {
+    const auto& sp = sim.spatter();
+    std::vector<float> pos, col;
+    pos.reserve(sp.size() * 3u);
+    col.reserve(sp.size() * 3u);
+    for (const auto& p : sp) {
+      if (p.life >= p.max_life) continue;
+      pos.push_back(p.x); pos.push_back(p.y); pos.push_back(p.z);
+      const float k = std::clamp(1.0f - p.life / std::max(0.15f, p.max_life), 0.0f, 1.0f);
+      col.push_back(1.0f * k); col.push_back(0.55f * k * k); col.push_back(0.08f * k * k);
+    }
+    pe_scene.spatter_points->visible = !pos.empty();
+    if (!pos.empty()) {
+      pe_scene.spatter_points->geometry->setAttribute("position", fs::attr(std::move(pos), 3));
+      pe_scene.spatter_points->geometry->setAttribute("color", fs::attr(std::move(col), 3));
+      pe_scene.spatter_points->geometry->computeBoundingSphere();
+    }
+  }
+
+  // Upload embedded 3D Navier-Stokes volcanic smoke & white ocean laze steam to GPU GL_TEXTURE_3D Raymarcher!
+  if (pe_scene.smoke_volume_tex) {
+    uploadAirFluidVolume3D(sim.airCfd(), pe_scene.smoke_volume_tex);
+    const double dens_gain = has_ocean ? 1.85 : 1.05;
+    const double fire_glow = std::clamp((s.peak_temp_c - 600.0) / 560.0, 0.05, 1.0) * 0.92;
+    if (pe_scene.smoke_params_u) {
+      pe_scene.smoke_params_u->value = fs::Vector4(sim.airCfd().simTimeS(), 5.0, 1.0, dens_gain);
+    }
+    if (pe_scene.smoke_style_u) {
+      pe_scene.smoke_style_u->value = fs::Vector4(0.58, fire_glow, 0.96, has_ocean ? 1.0 : 0.0);
     }
   }
 

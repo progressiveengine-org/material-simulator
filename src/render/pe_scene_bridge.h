@@ -101,6 +101,7 @@
 #include "physics/ferrofluid_lenz_3d_solver.h"
 #include "physics/wood_combustion_longterm_3d_solver.h"
 #include "physics/air_fluid_3d_solver.h"
+#include "physics/volcanic_lava_3d_solver.h"
 #include "physics/tree_blast_wave_3d_solver.h"
 #include "physics/urban_blast_wave_3d_solver.h"
 #include "physics/underground_blast_3d_solver.h"
@@ -1764,6 +1765,32 @@ struct AirFluidPeScene {
 [[nodiscard]] AirFluidPeScene buildAirFluid3DPEScene(const AirFluid3DSolver& sim);
 void syncAirFluid3DPEScene(AirFluidPeScene& pe_scene, const AirFluid3DSolver& sim);
 void setAirFluidCameraView(AirFluidPeScene& pe_scene, int view_idx);
+
+/// Scene 118 (Tab #74): 3D Thermo-Viscoplastic Volcanic Lava Flow, Crust Solidification & Ocean Quench Lab --
+/// Custom GLSL Blackbody Incandescence + Voronoi Basalt Cracks + Ropy Pahoehoe Folds + Glossy Obsidian Quench,
+/// Deformable 3D Molten Lava Mesh, Volcanic Basalt Slope, Diversion Dam, Ocean Shoreline, Spatter Bombs,
+/// and GPU GL_TEXTURE_3D Volumetric Volcanic Smoke & Hydrothermal Laze Steam Raymarcher!
+struct VolcanicLavaPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Light> lava_glow_light;
+  std::shared_ptr<fs::Mesh> terrain_mesh;
+  std::shared_ptr<fs::Mesh> lava_mesh;
+  std::shared_ptr<fs::Mesh> ocean_mesh;
+  std::shared_ptr<fs::Mesh> smoke_volume_mesh;
+  fs::TexturePtr lava_state_tex;
+  fs::UniformPtr lava_params_u;
+  fs::UniformPtr lava_style_u;
+  fs::TexturePtr smoke_volume_tex;
+  fs::UniformPtr smoke_params_u;
+  fs::UniformPtr smoke_style_u;
+  std::shared_ptr<fs::Points> spatter_points;
+  int view_mode = 0;  // 0=3/4 Drone Volcano Hero, 1=Cracking Front Macro, 2=Shore/Dam Close-Up, 3=Top-Down Thermal Map
+};
+
+[[nodiscard]] VolcanicLavaPeScene buildVolcanicLava3DPEScene(const VolcanicLava3DSolver& sim);
+void syncVolcanicLava3DPEScene(VolcanicLavaPeScene& pe_scene, const VolcanicLava3DSolver& sim);
+void setVolcanicLavaCameraView(VolcanicLavaPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

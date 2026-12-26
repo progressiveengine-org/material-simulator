@@ -69,6 +69,7 @@
 #include "physics/ferrofluid_lenz_3d_solver.h"
 #include "physics/wood_combustion_longterm_3d_solver.h"
 #include "physics/air_fluid_3d_solver.h"
+#include "physics/volcanic_lava_3d_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
@@ -968,6 +969,16 @@ struct Pe3DViewportApp {
   ms::AirFluidPeScene air35_pe{};
   std::string last_air35_json = "{}";
   std::string last_air35_prof_json = "{}";
+
+  // Scene 118 (Tab #74): 3D Thermo-Viscoplastic Volcanic Lava Flow, Crust Solidification & Ocean Quench Lab
+  std::string lava36_scen = "pahoehoe_channel";
+  double lava36_temp = 1160.0, lava36_sio2 = 49.0, lava36_rate = 1.2, lava36_slope = 13.0;
+  bool lava36_dam = false, lava36_ocean = false;
+  int lava36_view = 0;
+  std::unique_ptr<ms::VolcanicLava3DSolver> lava36_sim;
+  ms::VolcanicLavaPeScene lava36_pe{};
+  std::string last_lava36_json = "{}";
+  std::string last_lava36_prof_json = "{}";
 
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
@@ -2571,6 +2582,35 @@ struct Pe3DViewportApp {
       orbit.target_yaw = 0.88; orbit.target_pitch = 0.14;
     } else {
       orbit.target_yaw = 0.30; orbit.target_pitch = 0.22;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
+  void rebuildLava36() {
+    ms::LavaFlowConfig c{};
+    c.scenario = ms::parseLavaScenario(lava36_scen);
+    c.eruption_temp_c = std::clamp(lava36_temp, 960.0, 1250.0);
+    c.silica_pct = std::clamp(lava36_sio2, 46.0, 64.0);
+    c.eruption_rate = std::clamp(lava36_rate, 0.0, 2.5);
+    c.slope_deg = std::clamp(lava36_slope, 4.0, 28.0);
+    c.dam_enabled = lava36_dam || (c.scenario == ms::LavaScenarioKind::FissureDamBreach);
+    c.ocean_enabled = lava36_ocean || (c.scenario == ms::LavaScenarioKind::LavaOceanQuench);
+    lava36_sim = std::make_unique<ms::VolcanicLava3DSolver>(c);
+    // Warm up so molten lava channel, radiating black basalt crust, dam pile-up & ocean steam plume are live immediately!
+    const int warm = (c.scenario == ms::LavaScenarioKind::LavaOceanQuench)
+                         ? 175
+                         : (c.scenario == ms::LavaScenarioKind::FissureDamBreach ? 140 : 105);
+    for (int k = 0; k < warm; ++k) (void)lava36_sim->step(0.03);
+    lava36_pe = ms::buildVolcanicLava3DPEScene(*lava36_sim);
+    ms::setVolcanicLavaCameraView(lava36_pe, lava36_view);
+    if (lava36_view == 1) {
+      orbit.target_yaw = 0.25; orbit.target_pitch = 0.42;
+    } else if (lava36_view == 2) {
+      orbit.target_yaw = -0.35; orbit.target_pitch = 0.34;
+    } else if (lava36_view == 3) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 1.30;
+    } else {
+      orbit.target_yaw = 0.36; orbit.target_pitch = 0.46;
     }
     orbit.target_zoom = 1.0;
   }
@@ -4231,7 +4271,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 117:  // Scene 117 (Tab #73): 3D Navier-Stokes Air-Mass & Volumetric Smoke CFD Studio!
-      default:
         if (!air35_sim) rebuildAir35();
         if (air35_sim && air35_pe.scene) {
           if (!paused) {
@@ -4247,6 +4286,26 @@ struct Pe3DViewportApp {
             tx = 0.0; ty = 1.15; tz = 0.0; dist = 4.55;
           } else {
             tx = 0.0; ty = 1.35; tz = 0.0; dist = 4.45;
+          }
+        }
+        break;
+      case 118:  // Scene 118 (Tab #74): 3D Thermo-Viscoplastic Volcanic Lava Flow & Ocean Quench Lab!
+      default:
+        if (!lava36_sim) rebuildLava36();
+        if (lava36_sim && lava36_pe.scene) {
+          if (!paused) {
+            (void)lava36_sim->step(dt);
+            ms::syncVolcanicLava3DPEScene(lava36_pe, *lava36_sim);
+          }
+          sc = lava36_pe.scene.get(); cam = lava36_pe.camera.get();
+          if (lava36_view == 1) {
+            tx = -0.35; ty = 0.72; tz = 0.0; dist = 2.75;
+          } else if (lava36_view == 2) {
+            tx = 0.68; ty = 0.52; tz = 0.0; dist = 2.95;
+          } else if (lava36_view == 3) {
+            tx = -0.05; ty = 0.55; tz = 0.0; dist = 5.45;
+          } else {
+            tx = -0.10; ty = 0.65; tz = 0.0; dist = 5.15;
           }
         }
         break;
@@ -5046,6 +5105,10 @@ struct Pe3DViewportApp {
         title = "3D Air-Mass Vorticity |curl(u)| & Thermal Buoyancy Field"; unit = "1/s"; lo = 0.0; mid = 12.0; hi = 28.0;
         grad = "linear-gradient(90deg,#0f172a,#0284c7,#38bdf8,#f97316,#fef08a)";
         break;
+      case 118:
+        title = "Volcanic Basalt Blackbody Temperature (Obsidian Crust -> 1180 C Molten Core)"; unit = "C"; lo = 350.0; mid = 820.0; hi = 1200.0;
+        grad = "linear-gradient(90deg,#111827,#7f1d1d,#dc2626,#f97316,#fef08a)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -5093,7 +5156,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 117);
+  const int next = std::clamp(scene_index, 0, 118);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -5223,6 +5286,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Aerodynamics 3/4 chamber framing for 3D Air-Mass & Volumetric Smoke CFD!
     g_app.orbit.target_yaw = 0.30;
     g_app.orbit.target_pitch = 0.22;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 118 && g_app.active_scene != 118) {
+    // Drone 3/4 volcanic flank framing for 3D Lava Flow & Ocean Quench!
+    g_app.orbit.target_yaw = 0.36;
+    g_app.orbit.target_pitch = 0.46;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -8957,6 +9025,61 @@ PE3D_EXPORT const char* pe3d_air35_profile_json() {
   if (!g_app.air35_sim) g_app.rebuildAir35();
   g_app.last_air35_prof_json = g_app.air35_sim ? g_app.air35_sim->profileJson() : "{}";
   return g_app.last_air35_prof_json.c_str();
+}
+
+// Scene 118 (Tab #74): 3D Thermo-Viscoplastic Volcanic Lava Flow & Ocean Quench Exports
+PE3D_EXPORT void pe3d_set_lava36_params(
+    const char* scen, double temp_c, double sio2_pct, double rate, double slope_deg,
+    int dam_on, int ocean_on, int force_reset) {
+  const std::string ns = scen ? std::string(scen) : "pahoehoe_channel";
+  const bool need_rebuild = (force_reset != 0) || !g_app.lava36_sim || (ns != g_app.lava36_scen);
+  g_app.lava36_scen = ns;
+  g_app.lava36_temp = std::clamp(temp_c, 960.0, 1250.0);
+  g_app.lava36_sio2 = std::clamp(sio2_pct, 46.0, 64.0);
+  g_app.lava36_rate = std::clamp(rate, 0.0, 2.5);
+  g_app.lava36_slope = std::clamp(slope_deg, 4.0, 28.0);
+  g_app.lava36_dam = (dam_on != 0);
+  g_app.lava36_ocean = (ocean_on != 0);
+  if (!g_app.ready) return;
+  if (need_rebuild) {
+    g_app.rebuildLava36();
+  } else {
+    ms::LavaFlowConfig c{};
+    c.scenario = ms::parseLavaScenario(g_app.lava36_scen);
+    c.eruption_temp_c = g_app.lava36_temp;
+    c.silica_pct = g_app.lava36_sio2;
+    c.eruption_rate = g_app.lava36_rate;
+    c.slope_deg = g_app.lava36_slope;
+    c.dam_enabled = g_app.lava36_dam;
+    c.ocean_enabled = g_app.lava36_ocean;
+    g_app.lava36_sim->updateLiveControls(c);
+    if (g_app.lava36_pe.scene) ms::syncVolcanicLava3DPEScene(g_app.lava36_pe, *g_app.lava36_sim);
+  }
+}
+PE3D_EXPORT void pe3d_lava36_surge() {
+  if (!g_app.lava36_sim) g_app.rebuildLava36();
+  if (!g_app.lava36_sim) return;
+  g_app.lava36_sim->triggerEruptionSurge();
+  if (g_app.lava36_pe.scene) ms::syncVolcanicLava3DPEScene(g_app.lava36_pe, *g_app.lava36_sim);
+}
+PE3D_EXPORT void pe3d_lava36_set_view(int view_idx) {
+  g_app.lava36_view = std::clamp(view_idx, 0, 3);
+  if (g_app.lava36_pe.scene) ms::setVolcanicLavaCameraView(g_app.lava36_pe, g_app.lava36_view);
+  if (g_app.lava36_view == 1) { g_app.orbit.target_yaw = 0.25; g_app.orbit.target_pitch = 0.42; }
+  else if (g_app.lava36_view == 2) { g_app.orbit.target_yaw = -0.35; g_app.orbit.target_pitch = 0.34; }
+  else if (g_app.lava36_view == 3) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.30; }
+  else { g_app.orbit.target_yaw = 0.36; g_app.orbit.target_pitch = 0.46; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_lava36_status_json() {
+  if (!g_app.lava36_sim) g_app.rebuildLava36();
+  g_app.last_lava36_json = g_app.lava36_sim ? g_app.lava36_sim->statusJson() : "{}";
+  return g_app.last_lava36_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_lava36_profile_json() {
+  if (!g_app.lava36_sim) g_app.rebuildLava36();
+  g_app.last_lava36_prof_json = g_app.lava36_sim ? g_app.lava36_sim->profileJson() : "{}";
+  return g_app.last_lava36_prof_json.c_str();
 }
 
 }  // extern "C"

@@ -142,6 +142,7 @@
     <button class="tab" data-tab="ferrofluid_lenz_33" data-cat="quantum" data-i18n="showcase.ferrofluid_lenz_33">3D Ferrofluid Rosensweig MHD Spikes &amp; Faraday-Lenz Eddy-Current Braking (Acrylic / Al / Cu / 77K Cryo)</button>
     <button class="tab" data-tab="wood_burning_34" data-cat="structures" data-i18n="showcase.wood_burning_34">3D Long-Term Wood Combustion (100C Steam Plateau, Arrhenius Pyrolysis, Alligator Char, Glowing Embers &amp; Log Snap)</button>
     <button class="tab" data-tab="airflow_smoke_cfd_35" data-cat="fluids" data-i18n="showcase.airflow_smoke_cfd_35">3D Navier-Stokes Air Masses &amp; Volumetric Smoke CFD (MAC Projection, Vorticity Confinement, Karman Wake &amp; Vortex Rings)</button>
+    <button class="tab" data-tab="volcanic_lava_36" data-cat="fluids" data-i18n="showcase.volcanic_lava_36">3D Volcanic Lava Flow, Basalt Crust Cracking &amp; Ocean Quench (Bingham-Arrhenius, Blackbody Glow, Obsidian &amp; 3D Steam)</button>
   </nav>
 
   <main class="workspace">
@@ -3495,6 +3496,55 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m74" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m74_scen">3D Volcanic Lava Scenario</span>
+          <select id="inp-m74-scen">
+            <option value="pahoehoe_channel">Hawaiian Basalt Pahoehoe Channel (1160 C, Ropy Crust &amp; Incandescent Cracks)</option>
+            <option value="aa_viscous_breakout">Viscous Andesite 'A'a Lobe (1040 C, 60% SiO2, Thick Clinker Crust &amp; Breakout)</option>
+            <option value="lava_ocean_quench">Lava-Ocean Hydrothermal Quench (Glassy Pillow Obsidian &amp; 3D White Steam Plume)</option>
+            <option value="fissure_dam_breach">Volcanic Fissure Eruption vs Concrete Diversion Dam (Pile-Up &amp; Overtopping)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m74_view">3D Camera Framing</span>
+          <select id="inp-m74-view">
+            <option value="0">3/4 Drone Volcano Flank Hero (Full Channel + Volcanic Smoke/Steam)</option>
+            <option value="1">Macro Close-Up: Tearing Black Basalt Crust &amp; 1160 C Glowing Fissures</option>
+            <option value="2">Shoreline / Diversion Dam Focus (Ocean Quench Steam &amp; Barrier Retention)</option>
+            <option value="3">Top-Down Thermal Channel &amp; Solidified Levee Map</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m74_temp">Magma Vent Eruption Temperature (C)</span>: <strong id="val-m74-temp">1160</strong></span>
+          <input id="inp-m74-temp" type="range" min="980" max="1240" step="10" value="1160" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m74_sio2">Silica Content SiO2 (% wt: 48% Basalt -> 62% Viscous Andesite)</span>: <strong id="val-m74-sio2">49</strong></span>
+          <input id="inp-m74-sio2" type="range" min="47" max="62" step="1" value="49" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m74_rate">Magma Discharge Rate (0 = Shut Off Vent &amp; Watch Freeze!)</span>: <strong id="val-m74-rate">1.2</strong></span>
+          <input id="inp-m74-rate" type="range" min="0.0" max="2.4" step="0.1" value="1.2" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m74_slope">Volcanic Slope Angle (deg)</span>: <strong id="val-m74-slope">13</strong></span>
+          <input id="inp-m74-slope" type="range" min="6" max="26" step="1" value="13" />
+        </label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:12px;cursor:pointer;flex-wrap:wrap;">
+          <span><input id="inp-m74-dam" type="checkbox" style="width:auto;" /> <span data-i18n="ui.m74_dam">Diversion Dam Wall</span></span>
+          <span><input id="inp-m74-ocean" type="checkbox" style="width:auto;" /> <span data-i18n="ui.m74_ocean">Ocean Shoreline Quench</span></span>
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m74_plot">Down-Slope Thermal Profile: Core T (Amber), Crust T (Red) &amp; Depth (Cyan)</span>
+          <canvas id="canvas-m74-plot" width="320" height="134" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#0b1120;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m74-p1" type="button" data-i18n="ui.m74_btn_p1">Pahoehoe 1160C</button>
+          <button id="btn-m74-p2" type="button" data-i18n="ui.m74_btn_p2">Viscous 'A'a</button>
+          <button id="btn-m74-p3" type="button" data-i18n="ui.m74_btn_p3">Ocean Quench</button>
+          <button id="btn-m74-p4" type="button" data-i18n="ui.m74_btn_p4">Dam Breach</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m74-surge" type="button" data-i18n="ui.m74_surge">Eruption Surge!</button>
+          <button id="btn-m74-reset" type="button" class="primary" data-i18n="ui.m74_reset">Reset Lava Flow</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -3600,8 +3650,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=109"></script>
+  <script src="quasiray_webgpu.js?v=110"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=109"></script>
+  <script src="app.js?v=110"></script>
 </body>
 </html>

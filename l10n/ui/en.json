@@ -809,5 +809,21 @@
   "ui.m73_btn_p3": "Vortex Rings",
   "ui.m73_btn_p4": "Room Chimney",
   "ui.m73_fire": "Fire Vortex Rings",
-  "ui.m73_reset": "Reset 3D Air CFD"
+  "ui.m73_reset": "Reset 3D Air CFD",
+  "showcase.volcanic_lava_36": "3D Volcanic Lava Flow, Basalt Crust Cracking & Ocean Quench (Bingham-Arrhenius, Blackbody Glow, Obsidian & 3D Steam)",
+  "ui.m74_scen": "3D Volcanic Lava Scenario",
+  "ui.m74_view": "3D Camera Framing",
+  "ui.m74_temp": "Magma Vent Eruption Temperature (C)",
+  "ui.m74_sio2": "Silica Content SiO2 (% wt: 48% Basalt -> 62% Viscous Andesite)",
+  "ui.m74_rate": "Magma Discharge Rate (0 = Shut Off Vent & Watch Freeze!)",
+  "ui.m74_slope": "Volcanic Slope Angle (deg)",
+  "ui.m74_dam": "Diversion Dam Wall",
+  "ui.m74_ocean": "Ocean Shoreline Quench",
+  "ui.m74_plot": "Down-Slope Thermal Profile: Core T (Amber), Crust T (Red) & Depth (Cyan)",
+  "ui.m74_btn_p1": "Pahoehoe 1160C",
+  "ui.m74_btn_p2": "Viscous 'A'a",
+  "ui.m74_btn_p3": "Ocean Quench",
+  "ui.m74_btn_p4": "Dam Breach",
+  "ui.m74_surge": "Eruption Surge!",
+  "ui.m74_reset": "Reset Lava Flow"
 }

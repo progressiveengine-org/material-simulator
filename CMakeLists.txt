@@ -111,6 +111,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/ferrofluid_lenz_3d_solver.cpp
   src/physics/wood_combustion_longterm_3d_solver.cpp
   src/physics/air_fluid_3d_solver.cpp
+  src/physics/volcanic_lava_3d_solver.cpp
   src/physics/implicit_fem_phase_field_3d.cpp
   src/physics/interactive_crt_v5_solver.cpp
   src/physics/inverse_calibration_solver.cpp
@@ -326,7 +327,8 @@ if(MS_TESTS)
       fire_pyrolysis_collapse_3d_test
       ferrofluid_lenz_3d_test
       wood_combustion_longterm_3d_test
-      air_fluid_3d_test)
+      air_fluid_3d_test
+      volcanic_lava_3d_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})
