@@ -510,7 +510,7 @@ ArmorRegimeSummary ArmorRegimeTester3DSolver::step(double dt_s) {
       summary_.proj_vx *= std::exp(-0.45 * dt);
       summary_.current_speed_ms = std::max(0.0, eval_.residual_speed_ms * std::exp(-0.45 * post_t));
 
-      const double wx[3] = {1.4, 2.0, 2.6};
+      const double wx[3] = {2.2, 2.8, 3.4};
       int pierced = 0;
       const double lead_x = std::max(summary_.proj_x, summary_.plug_x);
       for (int wi = 0; wi < 3; ++wi) {
@@ -527,7 +527,7 @@ ArmorRegimeSummary ArmorRegimeTester3DSolver::step(double dt_s) {
       summary_.proj_vx *= std::exp(-12.0 * dt);
       summary_.proj_x = std::min(summary_.proj_x + summary_.proj_vx * dt,
                                  -half_los_m + (eval_.max_penetration_mm * 1e-3) * 0.45);
-      if (eval_.regime == ArmorImpactRegime::BulgeWithSpall && summary_.plug_x >= 1.4 &&
+      if (eval_.regime == ArmorImpactRegime::BulgeWithSpall && summary_.plug_x >= 2.2 &&
           summary_.witness_plates_pierced < 1) {
         summary_.witness_plates_pierced = 1;  // Rear Hopkinson spall dents/perforates 1st witness screen!
       }

@@ -1164,7 +1164,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=78";
+  const WASM_VER = "v=79";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -9224,7 +9224,7 @@
     ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
     const W = canvas.width, H = canvas.height;
     ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
-    ctx.fillText("Scene 102: Ballistic Armor Regime Tester — 432-Point Phase Map (Ricochet / Bulge-Spall / Penetration)", 22, 30);
+    ctx.fillText("Scene 102: Ballistic Armor Regime Tester - 432-Point Phase Map (Ricochet / Bulge-Spall / Penetration)", 22, 30);
     if (sw && sw.grid) {
       const pL = 56, pR = 24, pT = 50, pB = 46;
       const pw = W - pL - pR, ph = H - pT - pB;

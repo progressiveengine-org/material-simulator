@@ -21477,7 +21477,7 @@ ArmorRegimeTesterPeScene buildArmorRegimeTester3DPEScene(const ArmorRegimeTester
       out.scene->add(hub);
     }
 
-    // 2 Optical High-Speed Chronograph Velocity Sky-Screens (Entry x = -2.2 m, Exit x = +0.95 m)
+    // 2 Optical High-Speed Chronograph Velocity Sky-Screens (open frame + crisp thin laser curtains — unobstructed rear inspection!)
     fs::MaterialParams chrp{};
     chrp.color = fs::Color(0x475569u);
     chrp.shininess = 62.0;
@@ -21485,11 +21485,17 @@ ArmorRegimeTesterPeScene buildArmorRegimeTester3DPEScene(const ArmorRegimeTester
     fs::MaterialParams lsrp{};
     lsrp.color = fs::Color(0x22d3eeu);
     lsrp.emissive = fs::Color(0x06b6d4u);
-    lsrp.emissiveIntensity = 1.1;
+    lsrp.emissiveIntensity = 1.2;
     lsrp.transparent = true;
-    lsrp.opacity = 0.42;
+    lsrp.opacity = 0.08;
+    lsrp.depthWrite = false;
     auto lsr_mat = fs::phong(lsrp);
-    for (double cx : {-2.25, +0.95}) {
+    fs::MaterialParams llinep{};
+    llinep.color = fs::Color(0x38bdf8u);
+    llinep.emissive = fs::Color(0x22d3eeu);
+    llinep.emissiveIntensity = 1.4;
+    auto lline_mat = fs::phong(llinep);
+    for (double cx : {-2.25, +1.65}) {
       for (double cz : {-0.92, +0.92}) {
         auto rod = fs::make<fs::Mesh>(fs::boxGeometry(0.05, 2.35, 0.05), chr_mat);
         rod->position.set(cx, 1.175, cz);
@@ -21498,9 +21504,14 @@ ArmorRegimeTesterPeScene buildArmorRegimeTester3DPEScene(const ArmorRegimeTester
       auto bar = fs::make<fs::Mesh>(fs::boxGeometry(0.08, 0.08, 1.92), chr_mat);
       bar->position.set(cx, 2.38, 0.0);
       out.scene->add(bar);
-      auto gate = fs::make<fs::Mesh>(fs::boxGeometry(0.012, 1.55, 1.76), lsr_mat);
+      auto gate = fs::make<fs::Mesh>(fs::boxGeometry(0.008, 1.55, 1.76), lsr_mat);
       gate->position.set(cx, 1.58, 0.0);
       out.scene->add(gate);
+      for (double ly : {1.15, 1.65, 2.15}) {
+        auto beam = fs::make<fs::Mesh>(fs::boxGeometry(0.012, 0.012, 1.78), lline_mat);
+        beam->position.set(cx, ly, 0.0);
+        out.scene->add(beam);
+      }
     }
 
     // Incoming Cyan Laser Bore-Sight Trajectory Line (-3.6 m -> 0.0 m)
@@ -21534,36 +21545,36 @@ ArmorRegimeTesterPeScene buildArmorRegimeTester3DPEScene(const ArmorRegimeTester
     out.scene->add(trap);
   }
 
-  // 2. 3 Calibrated Al-2024 Witness Plates Behind Armor (x = +1.4, +2.0, +2.6 m) with Live Perforation Holes!
+  // 2. 3 Calibrated Al-2024 Witness Plates Behind Armor (x = +2.2, +2.8, +3.4 m — wide clear bay behind plate!)
   {
     fs::MaterialParams alp{};
     alp.color = fs::Color(0xb8c4d0u);
     alp.map = metal_tex;
     alp.shininess = 88.0;
     alp.transparent = true;
-    alp.opacity = 0.72;
+    alp.opacity = 0.62;
     auto al_mat = fs::phong(alp);
     fs::MaterialParams fp{};
     fp.color = fs::Color(0x334155u);
     auto f_mat = fs::phong(fp);
     fs::MaterialParams hlp{};
-    hlp.color = fs::Color(0x0b0f17u);
-    hlp.emissive = fs::Color(0xf97316u);
-    hlp.emissiveIntensity = 0.55;
+    hlp.color = fs::Color(0x090d14u);
+    hlp.emissive = fs::Color(0x7c2d12u);
+    hlp.emissiveIntensity = 0.35;
     auto hole_mat = fs::phong(hlp);
 
-    const double wx[3] = {1.4, 2.0, 2.6};
+    const double wx[3] = {2.2, 2.8, 3.4};
     for (int wi = 0; wi < 3; ++wi) {
-      auto sheet = fs::make<fs::Mesh>(fs::boxGeometry(0.018, 1.45, 1.45), al_mat);
+      auto sheet = fs::make<fs::Mesh>(fs::boxGeometry(0.014, 1.45, 1.45), al_mat);
       sheet->position.set(wx[wi], ArmorRegimeTester3DSolver::kPlateCenterY, 0.0);
       sheet->castShadow = true;
       out.scene->add(sheet);
       for (double fz : {-0.75, +0.75}) {
-        auto post = fs::make<fs::Mesh>(fs::boxGeometry(0.06, 2.38, 0.06), f_mat);
+        auto post = fs::make<fs::Mesh>(fs::boxGeometry(0.05, 2.38, 0.05), f_mat);
         post->position.set(wx[wi], 1.19, fz);
         out.scene->add(post);
       }
-      auto hole = fs::make<fs::Mesh>(fs::cylinderGeometry(0.11, 0.13, 0.036, 16), hole_mat);
+      auto hole = fs::make<fs::Mesh>(fs::cylinderGeometry(0.09, 0.11, 0.026, 16), hole_mat);
       hole->position.set(wx[wi], ArmorRegimeTester3DSolver::kPlateCenterY, 0.0);
       hole->rotation.z = 1.570796;
       hole->visible = false;
@@ -21709,13 +21720,13 @@ ArmorRegimeTesterPeScene buildArmorRegimeTester3DPEScene(const ArmorRegimeTester
     }
     out.spark_cloud = fs::make<fs::Points>(
         fs::make<fs::BufferGeometry>(),
-        createVolumetricPlumeMaterial(32.0, true, "armor102_sparks"));
+        createVolumetricPlumeMaterial(10.5, true, "armor102_sparks"));
     out.spark_cloud->visible = false;
     out.scene->add(out.spark_cloud);
 
     out.smoke_cloud = fs::make<fs::Points>(
         fs::make<fs::BufferGeometry>(),
-        createVolumetricPlumeMaterial(74.0, false, "armor102_smoke"));
+        createVolumetricPlumeMaterial(48.0, false, "armor102_smoke"));
     out.smoke_cloud->visible = false;
     out.scene->add(out.smoke_cloud);
   }

@@ -1937,7 +1937,7 @@ struct Pe3DViewportApp {
     at20_pe = ms::buildArmorRegimeTester3DPEScene(*at20_sim);
     ms::setArmorRegimeTesterCameraView(at20_pe, at20_view);
     if (at20_view == 1) {
-      orbit.target_yaw = 0.85; orbit.target_pitch = 0.14;   // Rear-3/4 showcasing bulge dome, exit petals & witness stack!
+      orbit.target_yaw = 0.62; orbit.target_pitch = 0.14;   // Unobstructed Rear-3/4 straight onto bulge dome & exit petals!
     } else if (at20_view == 2) {
       orbit.target_yaw = 0.02; orbit.target_pitch = 0.06;   // Pure Side Profile (obliquity slope + ricochet arc!)
     } else if (at20_view == 3) {
@@ -3292,7 +3292,7 @@ struct Pe3DViewportApp {
           }
           sc = at20_pe.scene.get(); cam = at20_pe.camera.get();
           if (at20_view == 1) {
-            tx = 0.65; ty = 1.65; tz = 0.0; dist = 3.9;
+            tx = 0.25; ty = 1.65; tz = 0.0; dist = 3.1;
           } else if (at20_view == 2) {
             tx = 0.35; ty = 1.72; tz = 0.0; dist = 5.6;
           } else if (at20_view == 3) {
@@ -6781,7 +6781,7 @@ PE3D_EXPORT void pe3d_armor_tester20_set_view(int view_idx) {
     if (g_app.at20_sim) ms::syncArmorRegimeTester3DPEScene(g_app.at20_pe, *g_app.at20_sim);
   }
   if (g_app.at20_view == 1) {
-    g_app.orbit.target_yaw = 0.85; g_app.orbit.target_pitch = 0.14; g_app.orbit.target_zoom = 1.0;
+    g_app.orbit.target_yaw = 0.62; g_app.orbit.target_pitch = 0.14; g_app.orbit.target_zoom = 1.0;
   } else if (g_app.at20_view == 2) {
     g_app.orbit.target_yaw = 0.02; g_app.orbit.target_pitch = 0.06; g_app.orbit.target_zoom = 1.0;
   } else if (g_app.at20_view == 3) {
