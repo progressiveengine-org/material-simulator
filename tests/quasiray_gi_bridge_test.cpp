@@ -71,6 +71,23 @@ int main() {
   check(mean_luma >= 8.0 && mean_luma <= 215.0 && non_black >= 500,
         "QuasiRay++ progressive BVH render must produce balanced non-degenerate HDR->ACES studio output");
 
-  std::printf("[PASS] quasiray_gi_bridge_test: Progressive Engine QuasiRay++ TLAS/BLAS BVH, barycentric surfels, physical area-light shadows & thin-lens ray tracing verified!\n");
+  // 4. Verify Scene 111 Surface Fluid + Dielectric Glass + 65,536-Photon Caustic QuasiRay++ Pack!
+  {
+    SurfaceFluidConfig scfg{};
+    scfg.scenario = SurfaceFluidScenario::WorthingtonCrownJet;
+    SurfaceTensionOobleck3DSolver sf(scfg);
+    for (int i = 0; i < 24; ++i) (void)sf.step(0.016);
+    fs::gi::PackedScene sf_packed{};
+    std::vector<float> fgrid;
+    QuasiRayFluidMeta fmeta{};
+    const auto sf_st = buildSurfaceFluidQuasiRayPackedScene(sf, sf_packed, fgrid, fmeta, 512u);
+    std::printf("  [QuasiRay++ Glass+Fluid Caustics] bvh=%u surfels=%u photons=%u fluid_voxels=%zu ior=%.3f\n",
+                sf_st.bvh_nodes, sf_st.surfels, fmeta.photon_count, fgrid.size(), fmeta.fluid_ior);
+    check(sf_st.bvh_nodes >= 16u && sf_st.surfels >= 128u && fmeta.photon_count == 65536u &&
+              fmeta.has_fluid > 0.5f && fgrid.size() == 36u * 36u * 36u,
+          "QuasiRay++ surface fluid bridge must pack dielectric glass vessel, 36^3 fluid grid & 65k caustic photons");
+  }
+
+  std::printf("[PASS] quasiray_gi_bridge_test: Progressive Engine QuasiRay++ TLAS/BLAS BVH, barycentric surfels, physical area-light shadows, thin-lens ray tracing & 65k photon caustics verified!\n");
   return 0;
 }

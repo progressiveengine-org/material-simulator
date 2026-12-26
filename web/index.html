@@ -135,6 +135,7 @@
     <button class="tab" data-tab="bullet_collision_26" data-cat="ballistics" data-i18n="showcase.bullet_collision_26">3D Mid-Air Bullet-on-Bullet Collision (1M FPS Taylor Mushrooming, Lead Fusion Weld &amp; 360 deg Splash Corona)</button>
     <button class="tab" data-tab="chladni_cymatics_27" data-cat="structures" data-i18n="showcase.chladni_cymatics_27">3D Acoustic Chladni Sand Plate &amp; Cymatics (60 FPS: 40,000 Physical Bouncing Sand Grains + Live Audio)</button>
     <button class="tab" data-tab="ipc_contact_28" data-cat="structures" data-i18n="showcase.ipc_contact_28">3D IPC Interpenetration-Free Barrier Contact &amp; Coulomb Stick-Slip Friction (1000:1 CCD + Self-Fold Vise)</button>
+    <button class="tab" data-tab="surface_tension_29" data-cat="fluids" data-i18n="showcase.surface_tension_29">3D Surface Tension, Worthington Jet, Lotus Wetting, DST Oobleck &amp; 65k-Photon QuasiRay++ Caustics</button>
   </nav>
 
   <main class="workspace">
@@ -3130,6 +3131,54 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m67" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m67_scenario">Capillary &amp; Non-Newtonian Fluid Scenario</span>
+          <select id="inp-m67-scenario">
+            <option value="worthington_crown">Worthington Splash Crown, Rebound Jet &amp; 65k-Photon Glass Caustics</option>
+            <option value="lotus_wetting">Superhydrophobic Lotus Leaf (158 deg Bounce) vs Hydrophilic Glass (18 deg)</option>
+            <option value="oobleck_impact">Non-Newtonian 55% Cornstarch Oobleck (Shear-Thickening Steel Ball Bounce!)</option>
+            <option value="honey_coiling">Viscoelastic Golden Honey Liquid Rope Coiling (Arrhenius Viscosity)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m67_view">3D Camera Framing</span>
+          <select id="inp-m67-view">
+            <option value="0">3/4 Optical Glass Tank Studio Hero</option>
+            <option value="1">Close-Up Splash Crown &amp; Droplet Macro</option>
+            <option value="2">Overhead Refractive Caustic Pool View</option>
+            <option value="3">Low Side Meniscus &amp; Wetting Profile</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m67_gamma">Surface Tension gamma (mN/m, Water=72.8 / Soap=25 / Hg=485)</span>: <strong id="val-m67-gamma">72.8</strong></span>
+          <input id="inp-m67-gamma" type="range" min="15" max="485" step="5" value="72.8" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m67_theta">Lotus Contact Angle theta_c (deg)</span>: <strong id="val-m67-theta">158</strong></span>
+          <input id="inp-m67-theta" type="range" min="15" max="168" step="2" value="158" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m67_speed">Drop / Steel Ball Impact Speed (m/s)</span>: <strong id="val-m67-speed">3.6</strong></span>
+          <input id="inp-m67-speed" type="range" min="0.4" max="7.0" step="0.2" value="3.6" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m67_temp">Fluid Temperature T (C, Arrhenius Honey Viscosity)</span>: <strong id="val-m67-temp">22</strong></span>
+          <input id="inp-m67-temp" type="range" min="10" max="70" step="2" value="22" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m67_conc">Oobleck Cornstarch Concentration (% Vol, DST Jamming)</span>: <strong id="val-m67-conc">55</strong></span>
+          <input id="inp-m67-conc" type="range" min="35" max="62" step="1" value="55" />
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m67_plot">Non-Newtonian Rheology Curve: Oobleck Viscosity eta(gamma_dot)</span>
+          <canvas id="canvas-m67-rheo" width="320" height="124" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#0b1120;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m67-p1" type="button" data-i18n="ui.m67_btn_p1">Worthington Jet</button>
+          <button id="btn-m67-p2" type="button" data-i18n="ui.m67_btn_p2">Lotus vs Glass</button>
+          <button id="btn-m67-p3" type="button" data-i18n="ui.m67_btn_p3">Oobleck Bounce</button>
+          <button id="btn-m67-p4" type="button" data-i18n="ui.m67_btn_p4">Honey Coiling</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m67-drop" type="button" class="primary" data-i18n="ui.m67_drop">Drop / Replay</button>
+          <button id="btn-m67-caustics" type="button" data-i18n="ui.m67_caustics">Trace 65k Caustics (QuasiRay++)</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -3235,8 +3284,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=98"></script>
+  <script src="quasiray_webgpu.js?v=99"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=98"></script>
+  <script src="app.js?v=99"></script>
 </body>
 </html>

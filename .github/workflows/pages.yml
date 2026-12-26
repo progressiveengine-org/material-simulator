@@ -164,6 +164,7 @@ jobs:
             src/physics/bullet_collision_3d_solver.cpp \
             src/physics/chladni_cymatics_3d_solver.cpp \
             src/physics/ipc_contact_barrier_3d_solver.cpp \
+            src/physics/surface_tension_oobleck_3d_solver.cpp \
             external/progressive-engine/src/physics/pe_destructible_world.cpp \
             external/progressive-engine/src/physics/pe_glass_fracture.cpp \
             src/physics/vv_benchmark_suite.cpp \

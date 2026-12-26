@@ -695,5 +695,20 @@
   "ui.m66_btn_p3": "200kN Vise Fold",
   "ui.m66_btn_p4": "64-Block Rubble",
   "ui.m66_pulse": "Drop / Impact Pulse",
-  "ui.m66_reset": "Reset IPC Rig"
+  "ui.m66_reset": "Reset IPC Rig",
+  "showcase.surface_tension_29": "3D Surface Tension, Worthington Jet, Lotus Wetting, DST Oobleck & 65k-Photon QuasiRay++ Caustics",
+  "ui.m67_scenario": "Capillary & Non-Newtonian Fluid Scenario",
+  "ui.m67_view": "3D Camera Framing",
+  "ui.m67_gamma": "Surface Tension gamma (mN/m, Water=72.8 / Soap=25 / Hg=485)",
+  "ui.m67_theta": "Lotus Contact Angle theta_c (deg)",
+  "ui.m67_speed": "Drop / Steel Ball Impact Speed (m/s)",
+  "ui.m67_temp": "Fluid Temperature T (C, Arrhenius Honey Viscosity)",
+  "ui.m67_conc": "Oobleck Cornstarch Concentration (% Vol, DST Jamming)",
+  "ui.m67_plot": "Non-Newtonian Rheology Curve: Oobleck Viscosity eta(gamma_dot)",
+  "ui.m67_btn_p1": "Worthington Jet",
+  "ui.m67_btn_p2": "Lotus vs Glass",
+  "ui.m67_btn_p3": "Oobleck Bounce",
+  "ui.m67_btn_p4": "Honey Coiling",
+  "ui.m67_drop": "Drop / Replay",
+  "ui.m67_caustics": "Trace 65k Caustics (QuasiRay++)"
 }

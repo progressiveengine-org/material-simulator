@@ -113,6 +113,7 @@
     bullet_collision_26: 108,
     chladni_cymatics_27: 109,
     ipc_contact_28: 110,
+    surface_tension_29: 111,
   };
 
   let pe3dDebounceTimer = 0;
@@ -349,6 +350,9 @@
     }
     if (activeTab === "ipc_contact_28") {
       sc = 110;
+    }
+    if (activeTab === "surface_tension_29") {
+      sc = 111;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1277,6 +1281,17 @@
           ["string", "string", "number", "number", "number", "number", "number", "number", "number"],
           [sc66, md66, dh66, ms66, mk66, mr66, vk66, sf66, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "surface_tension_29") {
+        const sc67 = document.getElementById("inp-m67-scenario").value;
+        const gm67 = parseFloat(document.getElementById("inp-m67-gamma").value) || 72.8;
+        const th67 = parseFloat(document.getElementById("inp-m67-theta").value) || 158.0;
+        const sp67 = parseFloat(document.getElementById("inp-m67-speed").value) || 3.6;
+        const tp67 = parseFloat(document.getElementById("inp-m67-temp").value) || 22.0;
+        const cn67 = parseFloat(document.getElementById("inp-m67-conc").value) || 55.0;
+        pe3dMod.ccall("pe3d_set_sf29_params", null,
+          ["string", "number", "number", "number", "number", "number", "number"],
+          [sc67, gm67, th67, sp67, tp67, cn67, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1287,7 +1302,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1296,7 +1311,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=98";
+  const WASM_VER = "v=99";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4577,6 +4592,7 @@
       document.getElementById("panel-m64").classList.toggle("hidden", activeTab !== "bullet_collision_26");
       document.getElementById("panel-m65").classList.toggle("hidden", activeTab !== "chladni_cymatics_27");
       document.getElementById("panel-m66").classList.toggle("hidden", activeTab !== "ipc_contact_28");
+      document.getElementById("panel-m67").classList.toggle("hidden", activeTab !== "surface_tension_29");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -4602,6 +4618,7 @@
     return {
       aperture: apEl ? (parseFloat(apEl.value) || 0.014) : 0.014,
       lightRad: lrEl ? (parseFloat(lrEl.value) || 0.14) : 0.14,
+      sceneMode: (activeTab === "surface_tension_29") ? "surface_fluid" : "chladni",
     };
   }
 
@@ -4731,7 +4748,7 @@
       const badge = document.getElementById("pe3d-status");
       if (badge) badge.textContent = `${webGpuLiveEngine.adapterName} (${webGpuLiveEngine.numParticles.toLocaleString()} pts)`;
     } else if (m === "quasiray") {
-      if (activeTab !== "chladni_cymatics_27") {
+      if (activeTab !== "chladni_cymatics_27" && activeTab !== "surface_tension_29") {
         const chTab = document.querySelector('.tab[data-tab="chladni_cymatics_27"]');
         if (chTab) chTab.click();
       }
@@ -9545,6 +9562,104 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 111 (Tab #67): Surface Tension, Worthington Jet, Lotus/Glass, Oobleck DST & 65k QuasiRay++ Caustics UI
+  function drawSf29RheologyCanvas(r) {
+    const cv = document.getElementById("canvas-m67-rheo");
+    if (!cv || !r || !r.gamma_dot || r.gamma_dot.length < 2) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#080d16"; c.fillRect(0, 0, W, H);
+    const pL = 12, pR = 10, pT = 16, pB = 18;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    c.strokeStyle = "rgba(148,163,184,0.16)"; c.lineWidth = 1;
+    for (let k = 0; k <= 3; k++) {
+      const y = pT + (k / 3) * ph;
+      c.beginPath(); c.moveTo(pL, y); c.lineTo(W - pR, y); c.stroke();
+    }
+    const n = r.gamma_dot.length;
+    const maxEta = Math.max(20.0, ...r.eta_oobleck);
+    c.strokeStyle = "#f59e0b"; c.lineWidth = 2.2; c.beginPath();
+    for (let i = 0; i < n; i++) {
+      const x = pL + (i / Math.max(1, n - 1)) * pw;
+      const y = pT + ph - (Math.log1p(r.eta_oobleck[i]) / Math.log1p(maxEta)) * ph;
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    }
+    c.stroke();
+    c.fillStyle = "#fbbf24"; c.font = "10px system-ui, sans-serif";
+    c.fillText(`Oobleck DST eta(dot_g): 0.2 -> ${maxEta.toFixed(0)} Pa*s`, pL, 12);
+    c.fillStyle = "#38bdf8";
+    c.fillText(`Honey: ${Number(r.honey_eta || 11.5).toFixed(1)} Pa*s`, pL + 206, 12);
+  }
+
+  function applySf29Preset(scenario, gamma, theta, speed, temp, conc, viewIdx, msg) {
+    document.getElementById("inp-m67-scenario").value = scenario;
+    document.getElementById("inp-m67-gamma").value = String(gamma);
+    document.getElementById("val-m67-gamma").textContent = String(gamma);
+    document.getElementById("inp-m67-theta").value = String(theta);
+    document.getElementById("val-m67-theta").textContent = String(theta);
+    document.getElementById("inp-m67-speed").value = String(speed);
+    document.getElementById("val-m67-speed").textContent = String(speed);
+    document.getElementById("inp-m67-temp").value = String(temp);
+    document.getElementById("val-m67-temp").textContent = String(temp);
+    document.getElementById("inp-m67-conc").value = String(conc);
+    document.getElementById("val-m67-conc").textContent = String(conc);
+    if (typeof viewIdx === "number") {
+      document.getElementById("inp-m67-view").value = String(viewIdx);
+      if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_sf29_set_view", null, ["number"], [viewIdx]);
+    }
+    simClockS = 0;
+    pushSlidersToPe3D("surface_tension_29", true);
+    showPe3DInspector(msg);
+    if (useQuasiRay) setTimeout(() => startQuasiRayViewport(), 60);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m67-scenario").addEventListener("change", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("surface_tension_29", true);
+    if (useQuasiRay) setTimeout(() => startQuasiRayViewport(), 60);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m67-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m67-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_sf29_set_view", null, ["number"], [v]);
+    if (useQuasiRay) startQuasiRayViewport();
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m67-gamma", "inp-m67-theta", "inp-m67-speed", "inp-m67-temp", "inp-m67-conc"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("surface_tension_29", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m67-p1").addEventListener("click", () => {
+    applySf29Preset("worthington_crown", 72.8, 158, 3.8, 22, 55, 0,
+      "WORTHINGTON CROWN + 65K CAUSTICS: Crystal water drop impacts glass tank -> splash crown, Plateau-Rayleigh beads & rebound jet!");
+  });
+  document.getElementById("btn-m67-p2").addEventListener("click", () => {
+    applySf29Preset("lotus_wetting", 72.8, 158, 3.2, 22, 55, 0,
+      "LOTUS (158 deg) VS GLASS (18 deg): Left drop rebounds elastically via surface energy gamma*dA while right drop wets flat!");
+  });
+  document.getElementById("btn-m67-p3").addEventListener("click", () => {
+    applySf29Preset("oobleck_impact", 62.0, 140, 4.4, 22, 55, 0,
+      "NON-NEWTONIAN DST OOBLECK (55%): Hydrocluster jamming spikes viscosity 1000x -> chrome steel ball bounces off liquid!");
+  });
+  document.getElementById("btn-m67-p4").addEventListener("click", () => {
+    applySf29Preset("honey_coiling", 68.0, 90, 2.0, 22, 55, 0,
+      "VISCOELASTIC HONEY ROPE COILING: Arrhenius honey (11.5 Pa*s at 22 C) buckles into a rising 3D helical liquid stack!");
+  });
+  document.getElementById("btn-m67-drop").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      simClockS = 0;
+      pe3dMod.ccall("pe3d_sf29_drop", null, [], []);
+    }
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m67-caustics").addEventListener("click", () => {
+    setViewportMode("quasiray");
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -10815,6 +10930,31 @@
     updateTelemetry(items, kind, s.outcome || "IPC BARRIER ACTIVE");
   }
 
+  function renderTab67SurfaceFluid29() {
+    let s = {};
+    let r = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_sf29_status_json", "string", [], []) || "{}");
+        r = JSON.parse(pe3dMod.ccall("pe3d_sf29_rheology_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (r && r.gamma_dot) drawSf29RheologyCanvas(r);
+
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 111: Surface Tension, Worthington Jet, Lotus Wetting, DST Oobleck & 65k QuasiRay++ Caustics", 22, 30);
+
+    const items = [
+      ["Fluid Scenario & Regime", `${s.scenario_name || "Worthington Crown"} | ${s.regime_label || "CAPILLARY"} | t = ${Number(s.sim_time_s ?? 0).toFixed(2)} s`],
+      ["Capillary Dimensionless", `We = ${Number(s.weber_number ?? 0).toFixed(1)} | Oh = ${Number(s.ohnesorge_number ?? 0).toFixed(4)} | l_c = ${Number(s.capillary_length_mm ?? 2.71).toFixed(2)} mm`],
+      ["Splash & Wetting Optics", `Jet: ${Number(s.peak_jet_height_cm ?? 0).toFixed(1)} cm | Crown R: ${Number(s.crown_radius_cm ?? 0).toFixed(1)} cm | Lotus Bounce: ${Number(s.lotus_rebound_cm ?? 0).toFixed(1)} cm | Glass Wet D: ${Number(s.glass_wetting_diam_cm ?? 0).toFixed(1)} cm`],
+      ["Non-Newtonian Rheology", `eta_eff: ${Number(s.effective_viscosity_pas ?? 0.001).toFixed(2)} Pa*s | Shear: ${Number(s.peak_shear_rate_s ?? 0).toFixed(1)} s^-1 | Jammed: ${s.oobleck_jammed ? "YES (DST SOLID!)" : "NO"}`],
+      ["4-Pass QuasiRay++ Caustics", `Coil: ${Number(s.coil_freq_hz ?? 0).toFixed(2)} Hz | Satellites: ${s.satellite_droplets ?? 0} | Live 36^3 Fluid Grid + 65,536 Photon Caustic Splat Ready`],
+    ];
+    updateTelemetry(items, "safe", s.outcome || "SURFACE TENSION & CAUSTICS ACTIVE");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -10921,6 +11061,7 @@
     else if (activeTab === "bullet_collision_26") renderTab64BulletCol26();
     else if (activeTab === "chladni_cymatics_27") renderTab65Chladni27();
     else if (activeTab === "ipc_contact_28") renderTab66Ipc28();
+    else if (activeTab === "surface_tension_29") renderTab67SurfaceFluid29();
     else renderMillingEmMultiscale();
   }
 

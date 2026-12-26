@@ -94,6 +94,7 @@
 #include "physics/sparse_fem_modal_3d_solver.h"
 #include "physics/structural_codecheck_cad_3d_solver.h"
 #include "physics/structural_collapse_rebar_3d_solver.h"
+#include "physics/surface_tension_oobleck_3d_solver.h"
 #include "physics/tree_blast_wave_3d_solver.h"
 #include "physics/urban_blast_wave_3d_solver.h"
 #include "physics/underground_blast_3d_solver.h"
@@ -1596,6 +1597,27 @@ struct IpcContactPeScene {
 [[nodiscard]] IpcContactPeScene buildIpcContact3DPEScene(const IpcContactBarrier3DSolver& sim);
 void syncIpcContact3DPEScene(IpcContactPeScene& pe_scene, const IpcContactBarrier3DSolver& sim);
 void setIpcContactCameraView(IpcContactPeScene& pe_scene, int view_idx);
+
+/// Scene 111 (Tab #67): Surface Tension, Worthington Splash Crown, Lotus vs Glass Wetting,
+/// Non-Newtonian DST Oobleck & Arrhenius Honey Coiling + 4-Pass QuasiRay++ Photon Caustics!
+struct SurfaceFluidPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Group> glass_tank_group;
+  std::shared_ptr<fs::Group> lotus_glass_group;
+  std::shared_ptr<fs::Group> honey_rig_group;
+  std::shared_ptr<fs::Mesh> fluid_surface_mesh;
+  std::shared_ptr<fs::Mesh> caustic_floor_mesh;
+  std::shared_ptr<fs::Mesh> honey_ribbon_mesh;
+  std::vector<std::shared_ptr<fs::Mesh>> droplet_meshes;
+  std::shared_ptr<fs::Mesh> steel_ball_mesh;
+  int built_scenario = -1;
+  int view_mode = 0;  // 0=3/4 Studio Hero, 1=Crown/Jet Macro, 2=Top-Down Caustics, 3=Side Profile
+};
+
+[[nodiscard]] SurfaceFluidPeScene buildSurfaceFluid3DPEScene(const SurfaceTensionOobleck3DSolver& sim);
+void syncSurfaceFluid3DPEScene(SurfaceFluidPeScene& pe_scene, const SurfaceTensionOobleck3DSolver& sim);
+void setSurfaceFluidCameraView(SurfaceFluidPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

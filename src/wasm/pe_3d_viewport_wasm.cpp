@@ -62,6 +62,7 @@
 #include "physics/bullet_collision_3d_solver.h"
 #include "physics/chladni_cymatics_3d_solver.h"
 #include "physics/ipc_contact_barrier_3d_solver.h"
+#include "physics/surface_tension_oobleck_3d_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
@@ -893,37 +894,64 @@ struct Pe3DViewportApp {
   std::string last_ipc28_json = "{}";
   std::string last_ipc28_hist_json = "{}";
 
-  // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI live ray-tracing state
+  // Scene 111 (Tab #67): Surface Tension, Worthington Crown, Lotus vs Glass, DST Oobleck & Honey Coiling
+  std::string sf29_scenario = "worthington_crown";
+  double sf29_gamma = 72.8, sf29_theta = 158.0, sf29_speed = 3.6, sf29_temp = 22.0, sf29_conc = 55.0;
+  int sf29_view = 0;
+  std::unique_ptr<ms::SurfaceTensionOobleck3DSolver> sf29_sim;
+  ms::SurfaceFluidPeScene sf29_pe{};
+  std::string last_sf29_json = "{}";
+  std::string last_sf29_rheo_json = "{}";
+
+  // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
+  ms::QuasiRayFluidMeta qr_fluid_meta{};
+  std::vector<float> qr_fluid_density;
+  int qr_scene_kind = 0;  // 0 = Chladni (Scene 109), 1 = Surface Fluid & Glass Caustics (Scene 111)
   std::vector<float> qr_accum_rgb;
   std::vector<uint8_t> qr_rgba;
   std::string last_qr_stats_json = "{}";
   std::string last_qr_cam_json = "{}";
+  std::string last_qr_fluid_meta_json = "{}";
 
-  ms::QuasiRayCameraParams computeChladniQuasiRayCamera(double aperture, double focus_dist, double light_rad) {
-    if (!ch27_sim) rebuildChladni27(true);
-    double tx = -0.06, ty = 0.96, tz = -0.06, dist = 2.18;
-    if (ch27_view == 1) { tx = 0.0; ty = 1.05; tz = 0.0; dist = 1.98; }
-    else if (ch27_view == 2) { tx = 0.0; ty = 1.07; tz = 0.0; dist = 1.20; }
-    else if (ch27_view == 3) { tx = 0.0; ty = 0.96; tz = 0.0; dist = 1.92; }
+  ms::QuasiRayCameraParams computeActiveQuasiRayCamera(double aperture, double focus_dist, double light_rad) {
+    ms::QuasiRayCameraParams p{};
     orbit.yaw = orbit.target_yaw;
     orbit.pitch = orbit.target_pitch;
     orbit.zoom = orbit.target_zoom;
-    ms::QuasiRayCameraParams p{};
-    if (ch27_pe.camera) {
-      positionOrbitCamera(*ch27_pe.camera, tx, ty, tz, dist);
-      p.eye = {
-          static_cast<float>(ch27_pe.camera->position.x),
-          static_cast<float>(ch27_pe.camera->position.y),
-          static_cast<float>(ch27_pe.camera->position.z)};
-      p.target = {
-          static_cast<float>(edit_cam.x),
-          static_cast<float>(edit_cam.y),
-          static_cast<float>(edit_cam.z)};
+    if (qr_scene_kind == 1) {
+      if (!sf29_sim) rebuildSf29();
+      double tx = 0.0, ty = 0.36, tz = 0.0, dist = 2.25;
+      if (sf29_view == 1) { tx = 0.0; ty = 0.42; tz = 0.0; dist = 1.45; }
+      else if (sf29_view == 2) { tx = 0.0; ty = 0.28; tz = 0.0; dist = 2.10; }
+      else if (sf29_view == 3) { tx = 0.0; ty = 0.38; tz = 0.0; dist = 2.15; }
+      if (sf29_pe.camera) {
+        positionOrbitCamera(*sf29_pe.camera, tx, ty, tz, dist);
+        p.eye = {static_cast<float>(sf29_pe.camera->position.x),
+                 static_cast<float>(sf29_pe.camera->position.y),
+                 static_cast<float>(sf29_pe.camera->position.z)};
+        p.target = {static_cast<float>(edit_cam.x), static_cast<float>(edit_cam.y), static_cast<float>(edit_cam.z)};
+      } else {
+        p.eye = {1.18f, 1.15f, 1.85f};
+        p.target = {0.0f, 0.36f, 0.0f};
+      }
     } else {
-      p.eye = {0.82f, 2.18f, 1.48f};
-      p.target = {static_cast<float>(tx), static_cast<float>(ty), static_cast<float>(tz)};
+      if (!ch27_sim) rebuildChladni27(true);
+      double tx = -0.06, ty = 0.96, tz = -0.06, dist = 2.18;
+      if (ch27_view == 1) { tx = 0.0; ty = 1.05; tz = 0.0; dist = 1.98; }
+      else if (ch27_view == 2) { tx = 0.0; ty = 1.07; tz = 0.0; dist = 1.20; }
+      else if (ch27_view == 3) { tx = 0.0; ty = 0.96; tz = 0.0; dist = 1.92; }
+      if (ch27_pe.camera) {
+        positionOrbitCamera(*ch27_pe.camera, tx, ty, tz, dist);
+        p.eye = {static_cast<float>(ch27_pe.camera->position.x),
+                 static_cast<float>(ch27_pe.camera->position.y),
+                 static_cast<float>(ch27_pe.camera->position.z)};
+        p.target = {static_cast<float>(edit_cam.x), static_cast<float>(edit_cam.y), static_cast<float>(edit_cam.z)};
+      } else {
+        p.eye = {0.82f, 2.18f, 1.48f};
+        p.target = {static_cast<float>(tx), static_cast<float>(ty), static_cast<float>(tz)};
+      }
     }
     p.up = {0.0f, 1.0f, 0.0f};
     p.fov_y_deg = 40.0f;
@@ -2283,6 +2311,30 @@ struct Pe3DViewportApp {
       orbit.target_yaw = 0.0; orbit.target_pitch = 1.42;
     } else {
       orbit.target_yaw = 0.34; orbit.target_pitch = 0.28;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
+  void rebuildSf29() {
+    ms::SurfaceFluidConfig c{};
+    c.scenario = ms::parseSurfaceFluidScenario(sf29_scenario);
+    c.surface_tension_mn_m = std::clamp(sf29_gamma, 15.0, 485.0);
+    c.contact_angle_deg = std::clamp(sf29_theta, 12.0, 168.0);
+    c.impact_speed_ms = std::clamp(sf29_speed, 0.4, 7.0);
+    c.temperature_c = std::clamp(sf29_temp, 10.0, 70.0);
+    c.oobleck_conc_pct = std::clamp(sf29_conc, 35.0, 62.0);
+    sf29_sim = std::make_unique<ms::SurfaceTensionOobleck3DSolver>(c);
+    (void)sf29_sim->step(0.016);
+    sf29_pe = ms::buildSurfaceFluid3DPEScene(*sf29_sim);
+    ms::setSurfaceFluidCameraView(sf29_pe, sf29_view);
+    if (sf29_view == 1) {
+      orbit.target_yaw = 0.36; orbit.target_pitch = 0.26;
+    } else if (sf29_view == 2) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 1.38;
+    } else if (sf29_view == 3) {
+      orbit.target_yaw = 0.02; orbit.target_pitch = 0.10;
+    } else {
+      orbit.target_yaw = 0.48; orbit.target_pitch = 0.42;
     }
     orbit.target_zoom = 1.0;
   }
@@ -3810,7 +3862,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 110:  // Scene 110 (Tab #66): IPC Interpenetration-Free Barrier Contact & Coulomb Stick-Slip Friction Engine!
-      default:
         if (!ipc28_sim) rebuildIpc28();
         if (ipc28_sim && ipc28_pe.scene) {
           if (!paused) {
@@ -3826,6 +3877,26 @@ struct Pe3DViewportApp {
             tx = 0.0; ty = 0.50; tz = 0.0; dist = 3.40;
           } else {
             tx = 0.0; ty = 0.72; tz = 0.0; dist = 3.35;
+          }
+        }
+        break;
+      case 111:  // Scene 111 (Tab #67): Surface Tension, Worthington Jet, Lotus/Glass, Oobleck & 4-Pass QuasiRay++ Caustics!
+      default:
+        if (!sf29_sim) rebuildSf29();
+        if (sf29_sim && sf29_pe.scene) {
+          if (!paused) {
+            (void)sf29_sim->step(dt);
+            ms::syncSurfaceFluid3DPEScene(sf29_pe, *sf29_sim);
+          }
+          sc = sf29_pe.scene.get(); cam = sf29_pe.camera.get();
+          if (sf29_view == 1) {
+            tx = 0.0; ty = 0.42; tz = 0.0; dist = 1.45;
+          } else if (sf29_view == 2) {
+            tx = 0.0; ty = 0.28; tz = 0.0; dist = 2.10;
+          } else if (sf29_view == 3) {
+            tx = 0.0; ty = 0.38; tz = 0.0; dist = 2.15;
+          } else {
+            tx = 0.0; ty = 0.36; tz = 0.0; dist = 2.25;
           }
         }
         break;
@@ -4597,6 +4668,10 @@ struct Pe3DViewportApp {
         title = "IPC Barrier Normal Force (Cyan) & Coulomb Friction Stick/Slip (Gold/Red)"; unit = "kN"; lo = 0.0; mid = 80.0; hi = 240.0;
         grad = "linear-gradient(90deg,#0ea5e9,#22d3ee,#facc15,#ef4444)";
         break;
+      case 111:
+        title = "Capillary Wave Elevation, Oobleck Jamming Viscosity & Caustic Flux"; unit = "Pa*s"; lo = 0.0; mid = 60.0; hi = 180.0;
+        grad = "linear-gradient(90deg,#0284c7,#38bdf8,#fef3c7,#f59e0b)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -4644,7 +4719,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 110);
+  const int next = std::clamp(scene_index, 0, 111);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -4739,6 +4814,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Metrology 3/4 framing for IPC Barrier Contact & Stick-Slip Friction Lab
     g_app.orbit.target_yaw = 0.34;
     g_app.orbit.target_pitch = 0.28;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 111 && g_app.active_scene != 111) {
+    // Studio 3/4 framing for Surface Tension, Worthington Crown, Oobleck & 65k-Photon Caustics
+    g_app.orbit.target_yaw = 0.48;
+    g_app.orbit.target_pitch = 0.42;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -7890,6 +7970,9 @@ PE3D_EXPORT const char* pe3d_quasiray_build_chladni(int max_crystals) {
     if (g_app.ch27_pe.scene) ms::syncChladniCymatics3DPEScene(g_app.ch27_pe, *g_app.ch27_sim);
   }
   const uint32_t cap = static_cast<uint32_t>(std::clamp(max_crystals > 0 ? max_crystals : 3200, 128, 6000));
+  g_app.qr_scene_kind = 0;
+  g_app.qr_fluid_meta = ms::QuasiRayFluidMeta{};
+  g_app.qr_fluid_density.assign(64u, 0.0f);
   g_app.qr_stats = ms::buildChladniQuasiRayPackedScene(*g_app.ch27_sim, g_app.qr_scene, cap, 1024u);
   g_app.qr_accum_rgb.clear();
   char buf[384];
@@ -7904,6 +7987,55 @@ PE3D_EXPORT const char* pe3d_quasiray_build_chladni(int max_crystals) {
   return g_app.last_qr_stats_json.c_str();
 }
 
+PE3D_EXPORT const char* pe3d_quasiray_build_surface_fluid() {
+  if (!g_app.sf29_sim) g_app.rebuildSf29();
+  if (!g_app.sf29_sim) {
+    g_app.last_qr_stats_json = "{}";
+    return g_app.last_qr_stats_json.c_str();
+  }
+  // Ensure splash crown / Worthington jet or honey coiling has developed visibly before ray tracing!
+  if (g_app.sf29_sim->summary().sim_time_s < 0.28) {
+    for (int k = 0; k < 22; ++k) (void)g_app.sf29_sim->step(0.016);
+    if (g_app.sf29_pe.scene) ms::syncSurfaceFluid3DPEScene(g_app.sf29_pe, *g_app.sf29_sim);
+  }
+  g_app.qr_scene_kind = 1;
+  g_app.qr_stats = ms::buildSurfaceFluidQuasiRayPackedScene(
+      *g_app.sf29_sim, g_app.qr_scene, g_app.qr_fluid_density, g_app.qr_fluid_meta, 1024u);
+  g_app.qr_accum_rgb.clear();
+  char buf[384];
+  std::snprintf(
+      buf, sizeof(buf),
+      "{\"bvh_nodes\":%u,\"tlas_nodes\":%u,\"instances\":%u,\"triangles\":%u,"
+      "\"materials\":%u,\"surfels\":%u,\"sand_crystals\":%u,\"plate_name\":\"%s\"}",
+      g_app.qr_stats.bvh_nodes, g_app.qr_stats.tlas_nodes, g_app.qr_stats.instances,
+      g_app.qr_stats.triangles, g_app.qr_stats.materials, g_app.qr_stats.surfels,
+      g_app.qr_stats.sand_crystals, g_app.qr_stats.plate_name.c_str());
+  g_app.last_qr_stats_json = buf;
+  return g_app.last_qr_stats_json.c_str();
+}
+
+PE3D_EXPORT const char* pe3d_quasiray_fluid_meta_json() {
+  const auto& m = g_app.qr_fluid_meta;
+  char buf[512];
+  std::snprintf(
+      buf, sizeof(buf),
+      "{\"fluid_min\":[%.4f,%.4f,%.4f],\"fluid_max\":[%.4f,%.4f,%.4f],"
+      "\"glass_min\":[%.4f,%.4f,%.4f],\"glass_max\":[%.4f,%.4f,%.4f],"
+      "\"absorption\":[%.4f,%.4f,%.4f,%.4f],\"scatter\":[%.4f,%.4f,%.4f,%.4f],"
+      "\"fluid_ior\":%.4f,\"has_fluid\":%.1f,\"fluid_grid_res\":%u,"
+      "\"caustic_res\":%u,\"photon_count\":%u,\"caustic_intensity\":%.3f,\"counter_y\":%.4f}",
+      m.fluid_min[0], m.fluid_min[1], m.fluid_min[2],
+      m.fluid_max[0], m.fluid_max[1], m.fluid_max[2],
+      m.glass_min[0], m.glass_min[1], m.glass_min[2],
+      m.glass_max[0], m.glass_max[1], m.glass_max[2],
+      m.fluid_absorption[0], m.fluid_absorption[1], m.fluid_absorption[2], m.fluid_absorption[3],
+      m.fluid_scatter[0], m.fluid_scatter[1], m.fluid_scatter[2], m.fluid_scatter[3],
+      m.fluid_ior, m.has_fluid, m.fluid_grid_res, m.caustic_res, m.photon_count,
+      m.caustic_intensity, m.counter_y);
+  g_app.last_qr_fluid_meta_json = buf;
+  return g_app.last_qr_fluid_meta_json.c_str();
+}
+
 PE3D_EXPORT uintptr_t pe3d_quasiray_buf_ptr(int buf_id) {
   switch (buf_id) {
     case 0: return reinterpret_cast<uintptr_t>(g_app.qr_scene.bvhNodes.data());
@@ -7912,6 +8044,7 @@ PE3D_EXPORT uintptr_t pe3d_quasiray_buf_ptr(int buf_id) {
     case 3: return reinterpret_cast<uintptr_t>(g_app.qr_scene.materials.data());
     case 4: return reinterpret_cast<uintptr_t>(g_app.qr_scene.surfels.data());
     case 5: return reinterpret_cast<uintptr_t>(g_app.qr_rgba.data());
+    case 6: return reinterpret_cast<uintptr_t>(g_app.qr_fluid_density.data());
     default: return 0;
   }
 }
@@ -7924,12 +8057,13 @@ PE3D_EXPORT int pe3d_quasiray_buf_bytes(int buf_id) {
     case 3: return static_cast<int>(g_app.qr_scene.materials.size() * sizeof(fs::gi::GpuMaterial));
     case 4: return static_cast<int>(g_app.qr_scene.surfels.size() * sizeof(fs::gi::GpuSurfel));
     case 5: return static_cast<int>(g_app.qr_rgba.size());
+    case 6: return static_cast<int>(g_app.qr_fluid_density.size() * sizeof(float));
     default: return 0;
   }
 }
 
 PE3D_EXPORT const char* pe3d_quasiray_camera_json() {
-  const auto cam = g_app.computeChladniQuasiRayCamera(0.018, 0.0, 0.14);
+  const auto cam = g_app.computeActiveQuasiRayCamera(0.014, 0.0, 0.14);
   char buf[320];
   std::snprintf(
       buf, sizeof(buf),
@@ -7938,7 +8072,7 @@ PE3D_EXPORT const char* pe3d_quasiray_camera_json() {
       cam.eye[0], cam.eye[1], cam.eye[2],
       cam.target[0], cam.target[1], cam.target[2],
       cam.up[0], cam.up[1], cam.up[2],
-      cam.fov_y_deg, cam.focus_dist, g_app.ch27_view);
+      cam.fov_y_deg, cam.focus_dist, g_app.qr_scene_kind == 1 ? g_app.sf29_view : g_app.ch27_view);
   g_app.last_qr_cam_json = buf;
   return g_app.last_qr_cam_json.c_str();
 }
@@ -7950,7 +8084,7 @@ PE3D_EXPORT uintptr_t pe3d_quasiray_trace_cpu_pass(
   }
   const int cw = std::clamp(w, 64, 960);
   const int ch = std::clamp(h, 48, 600);
-  const auto cam = g_app.computeChladniQuasiRayCamera(aperture, focus_dist, light_rad);
+  const auto cam = g_app.computeActiveQuasiRayCamera(aperture, focus_dist, light_rad);
   ms::renderQuasiRayCpuProgressivePass(
       g_app.qr_scene, cam, cw, ch, static_cast<uint32_t>(std::max(0, sample_idx)),
       g_app.qr_accum_rgb, g_app.qr_rgba);
@@ -8012,6 +8146,55 @@ PE3D_EXPORT const char* pe3d_ipc28_history_json() {
   if (!g_app.ipc28_sim) g_app.rebuildIpc28();
   g_app.last_ipc28_hist_json = g_app.ipc28_sim ? g_app.ipc28_sim->historyJson() : "{}";
   return g_app.last_ipc28_hist_json.c_str();
+}
+
+// Scene 111 (Tab #67): Surface Tension, Worthington Jet, Lotus/Glass, Oobleck & Honey Coiling Exports
+PE3D_EXPORT void pe3d_set_sf29_params(
+    const char* scenario, double gamma_mn_m, double theta_deg, double speed_ms,
+    double temp_c, double conc_pct, int force_reset) {
+  const std::string ns = scenario ? std::string(scenario) : "worthington_crown";
+  const bool need_rebuild = (force_reset != 0) || !g_app.sf29_sim ||
+                            (ns != g_app.sf29_scenario) ||
+                            (std::abs(gamma_mn_m - g_app.sf29_gamma) > 1.0) ||
+                            (std::abs(theta_deg - g_app.sf29_theta) > 1.0) ||
+                            (std::abs(speed_ms - g_app.sf29_speed) > 0.1) ||
+                            (std::abs(temp_c - g_app.sf29_temp) > 0.5) ||
+                            (std::abs(conc_pct - g_app.sf29_conc) > 0.5);
+  g_app.sf29_scenario = ns;
+  g_app.sf29_gamma = std::clamp(gamma_mn_m, 15.0, 485.0);
+  g_app.sf29_theta = std::clamp(theta_deg, 12.0, 168.0);
+  g_app.sf29_speed = std::clamp(speed_ms, 0.4, 7.0);
+  g_app.sf29_temp = std::clamp(temp_c, 10.0, 70.0);
+  g_app.sf29_conc = std::clamp(conc_pct, 35.0, 62.0);
+  if (!g_app.ready) return;
+  if (need_rebuild) g_app.rebuildSf29();
+}
+PE3D_EXPORT void pe3d_sf29_drop() {
+  if (!g_app.sf29_sim) g_app.rebuildSf29();
+  else {
+    g_app.sf29_sim->triggerDrop();
+    (void)g_app.sf29_sim->step(0.016);
+    if (g_app.sf29_pe.scene) ms::syncSurfaceFluid3DPEScene(g_app.sf29_pe, *g_app.sf29_sim);
+  }
+}
+PE3D_EXPORT void pe3d_sf29_set_view(int view_idx) {
+  g_app.sf29_view = std::clamp(view_idx, 0, 3);
+  if (g_app.sf29_pe.scene) ms::setSurfaceFluidCameraView(g_app.sf29_pe, g_app.sf29_view);
+  if (g_app.sf29_view == 1) { g_app.orbit.target_yaw = 0.36; g_app.orbit.target_pitch = 0.26; }
+  else if (g_app.sf29_view == 2) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.38; }
+  else if (g_app.sf29_view == 3) { g_app.orbit.target_yaw = 0.02; g_app.orbit.target_pitch = 0.10; }
+  else { g_app.orbit.target_yaw = 0.48; g_app.orbit.target_pitch = 0.42; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_sf29_status_json() {
+  if (!g_app.sf29_sim) g_app.rebuildSf29();
+  g_app.last_sf29_json = g_app.sf29_sim ? g_app.sf29_sim->statusJson() : "{}";
+  return g_app.last_sf29_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_sf29_rheology_json() {
+  if (!g_app.sf29_sim) g_app.rebuildSf29();
+  g_app.last_sf29_rheo_json = g_app.sf29_sim ? g_app.sf29_sim->rheologyJson() : "{}";
+  return g_app.last_sf29_rheo_json.c_str();
 }
 
 }  // extern "C"

@@ -17,6 +17,7 @@
 
 #include "gi/bvh.h"
 #include "physics/chladni_cymatics_3d_solver.h"
+#include "physics/surface_tension_oobleck_3d_solver.h"
 
 namespace ms {
 
@@ -42,6 +43,22 @@ struct QuasiRaySceneStats {
   std::string plate_name;
 };
 
+struct QuasiRayFluidMeta {
+  std::array<float, 3> fluid_min{0.0f, -10.0f, 0.0f};
+  std::array<float, 3> fluid_max{1.0f, -9.0f, 1.0f};
+  std::array<float, 3> glass_min{0.0f, -10.0f, 0.0f};
+  std::array<float, 3> glass_max{1.0f, -9.0f, 1.0f};
+  std::array<float, 4> fluid_absorption{0.48f, 0.08f, 0.03f, 0.0f};
+  std::array<float, 4> fluid_scatter{0.10f, 0.55f, 0.78f, 0.0f};
+  float fluid_ior = 1.333f;
+  float has_fluid = 0.0f;
+  uint32_t fluid_grid_res = 4u;
+  uint32_t caustic_res = 16u;
+  uint32_t photon_count = 0u;
+  float caustic_intensity = 0.0f;
+  float counter_y = 0.0f;
+};
+
 /// Packs the live Chladni 3D Acoustic Studio (flexing metal/wood plate, Thorlabs optical bench,
 /// ribbed mechanical wave driver, copper coil, function generator + emissive cyan OLED, cables,
 /// and 3D polyhedral quartz sand crystals) into Progressive Engine's `fs::gi::PackedScene`.
@@ -49,6 +66,17 @@ struct QuasiRaySceneStats {
     const ChladniCymatics3DSolver& sim,
     fs::gi::PackedScene& out_scene,
     uint32_t max_sand_instances = 3200u,
+    uint32_t surfel_count = 1024u);
+
+/// Packs Scene 111 (Surface Tension, Worthington Splash Crown, Borosilicate Glass Vessel, Lotus/Glass
+/// Wetting, Oobleck & Golden Honey) into `fs::gi::PackedScene` + live 36^3 `fluidDensity` voxel grid
+/// enabling ALL 4 Progressive Engine QuasiRay++ passes (Surfel GI + 65,536-Photon Caustics +
+/// 3-Layer Nested Dielectric Air<->Glass<->Fluid + 15-Tap Dipole SSS)!
+[[nodiscard]] QuasiRaySceneStats buildSurfaceFluidQuasiRayPackedScene(
+    const SurfaceTensionOobleck3DSolver& sim,
+    fs::gi::PackedScene& out_scene,
+    std::vector<float>& out_fluid_density,
+    QuasiRayFluidMeta& out_meta,
     uint32_t surfel_count = 1024u);
 
 /// Traces 1 progressive Monte-Carlo ray-tracing pass on `scene` via Progressive Engine's

@@ -101,7 +101,7 @@ double ipcBarrierHess(double d, double d_hat) noexcept {
   if (d_hat <= 0.0 || d >= d_hat) return 0.0;
   const double dc = std::max(d, kMinBarrierDist);
   const double diff = dc - d_hat;
-  return -2.0 * std::log(dc / d_hat) - 3.0 * diff / dc + (diff * diff) / (dc * dc);
+  return -2.0 * std::log(dc / d_hat) - 4.0 * diff / dc + (diff * diff) / (dc * dc);
 }
 
 double ipcFrictionMollifierF1(double v_t, double eps_v) noexcept {
@@ -453,7 +453,7 @@ void IpcContactBarrier3DSolver::enforceStaticAndPairCcd(
   const double min_safe_gap = std::max(0.00035, 0.10 * d_hat_m);  // >= 0.35 mm positive clearance!
   const int n = static_cast<int>(bodies_.size());
 
-  for (int pass = 0; pass < 16; ++pass) {
+  for (int pass = 0; pass < 24; ++pass) {
     bool clamped_any = false;
     // Ground plane CCD clamp
     for (int i = 0; i < n; ++i) {
@@ -501,8 +501,13 @@ void IpcContactBarrier3DSolver::enforceStaticAndPairCcd(
       if (!testBoxBoxContact(a, b, min_safe_gap, check_pc)) continue;
       if (check_pc.gap < min_safe_gap) {
         const double push = (min_safe_gap - check_pc.gap) * 1.04;
-        const double fa = a.inv_mass / w_sum;
-        const double fb = b.inv_mass / w_sum;
+        // Cap effective positional split ratio to 12:1 during CCD geometric projection so a 1000:1
+        // anvil never shoves a light plate into the plate below faster than bottom-up propagation!
+        double wa = a.kinematic ? 0.0 : std::max(a.inv_mass, b.inv_mass * 0.08);
+        double wb = b.kinematic ? 0.0 : std::max(b.inv_mass, a.inv_mass * 0.08);
+        const double w_proj = wa + wb;
+        const double fa = (w_proj > 1e-12) ? (wa / w_proj) : 0.0;
+        const double fb = (w_proj > 1e-12) ? (wb / w_proj) : 0.0;
         if (!a.kinematic) {
           a.x -= check_pc.nx * push * fa;
           a.y -= check_pc.ny * push * fa;
@@ -790,6 +795,7 @@ IpcContactSummary IpcContactBarrier3DSolver::step(double dt_s) {
       b.x = clampD(b.x, -2.4, 2.4);
       if (cfg_.scenario == IpcScenarioKind::ViseSelfFoldSheet) {
         b.x = clampD(b.x, vise_left_x_ + 0.01, vise_right_x_ - 0.01);
+        b.y = clampD(b.y, 0.24, 0.82);
       }
     }
 

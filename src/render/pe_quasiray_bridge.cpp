@@ -58,6 +58,29 @@ inline void makeOrthonormalBasis(
   b = cross3(n, t);
 }
 
+inline void pushTriSmooth(
+    fs::gi::Blas& blas,
+    const std::array<float, 3>& p0,
+    const std::array<float, 3>& p1,
+    const std::array<float, 3>& p2,
+    const std::array<float, 3>& n0,
+    const std::array<float, 3>& n1,
+    const std::array<float, 3>& n2,
+    uint32_t mat_id,
+    uint32_t mesh_id) {
+  fs::gi::GpuTriangle t{};
+  t.v0[0] = p0[0]; t.v0[1] = p0[1]; t.v0[2] = p0[2]; t.v0[3] = 0.0f;
+  t.v1[0] = p1[0]; t.v1[1] = p1[1]; t.v1[2] = p1[2]; t.v1[3] = 0.0f;
+  t.v2[0] = p2[0]; t.v2[1] = p2[1]; t.v2[2] = p2[2]; t.v2[3] = 1.0f;
+  t.n0[0] = n0[0]; t.n0[1] = n0[1]; t.n0[2] = n0[2]; t.n0[3] = 0.0f;
+  t.n1[0] = n1[0]; t.n1[1] = n1[1]; t.n1[2] = n1[2]; t.n1[3] = 1.0f;
+  t.n2[0] = n2[0]; t.n2[1] = n2[1]; t.n2[2] = n2[2]; t.n2[3] = 1.0f;
+  t.materialId = mat_id;
+  t.meshId = mesh_id;
+  t.localTriId = static_cast<uint32_t>(blas.triangles.size());
+  blas.triangles.push_back(t);
+}
+
 inline void pushTri(
     fs::gi::Blas& blas,
     const std::array<float, 3>& p0,
@@ -264,7 +287,14 @@ QuasiRaySceneStats buildChladniQuasiRayPackedScene(
       const std::array<float, 3> p0{pm.positions[i0 * 3u], pm.positions[i0 * 3u + 1u], pm.positions[i0 * 3u + 2u]};
       const std::array<float, 3> p1{pm.positions[i1 * 3u], pm.positions[i1 * 3u + 1u], pm.positions[i1 * 3u + 2u]};
       const std::array<float, 3> p2{pm.positions[i2 * 3u], pm.positions[i2 * 3u + 1u], pm.positions[i2 * 3u + 2u]};
-      pushTri(plate_blas, p0, p1, p2, 0u, 0u);
+      if (pm.normals.size() == pm.positions.size()) {
+        const auto n0 = norm3({pm.normals[i0 * 3u], pm.normals[i0 * 3u + 1u], pm.normals[i0 * 3u + 2u]});
+        const auto n1 = norm3({pm.normals[i1 * 3u], pm.normals[i1 * 3u + 1u], pm.normals[i1 * 3u + 2u]});
+        const auto n2 = norm3({pm.normals[i2 * 3u], pm.normals[i2 * 3u + 1u], pm.normals[i2 * 3u + 2u]});
+        pushTriSmooth(plate_blas, p0, p1, p2, n0, n1, n2, 0u, 0u);
+      } else {
+        pushTri(plate_blas, p0, p1, p2, 0u, 0u);
+      }
     }
     plate_blas.buildSah();
     blases.push_back(std::move(plate_blas));
@@ -354,6 +384,187 @@ QuasiRaySceneStats buildChladniQuasiRayPackedScene(
   st.surfels = static_cast<uint32_t>(out_scene.surfels.size());
   st.sand_crystals = placed;
   st.plate_name = sim.summary().plate_name;
+  return st;
+}
+
+QuasiRaySceneStats buildSurfaceFluidQuasiRayPackedScene(
+    const SurfaceTensionOobleck3DSolver& sim,
+    fs::gi::PackedScene& out_scene,
+    std::vector<float>& out_fluid_density,
+    QuasiRayFluidMeta& out_meta,
+    uint32_t surfel_count) {
+  std::vector<fs::gi::GpuMaterial> mats;
+  // 0: Warm sunlit travertine optical countertop (prime refractive photon caustic receiver!)
+  mats.push_back(makeMat({0.64f, 0.60f, 0.54f}, 0.56f, 0.0f, 0.14f));
+  // 1: Borosilicate Optical Glass (MaterialType::DielectricGlass, IOR = 1.52!)
+  {
+    fs::gi::GpuMaterial g{};
+    g.albedo[0] = 0.96f; g.albedo[1] = 0.99f; g.albedo[2] = 0.98f; g.albedo[3] = 0.08f;
+    g.pbr[0] = 0.03f; g.pbr[1] = 0.0f; g.pbr[2] = 1.52f; g.pbr[3] = 0.90f;
+    g.absorption[0] = 0.22f; g.absorption[1] = 0.06f; g.absorption[2] = 0.09f;
+    g.absorption[3] = static_cast<float>(fs::gi::MaterialType::DielectricGlass);
+    mats.push_back(g);
+  }
+  // 2: Brushed stainless steel corner frame & pipette collar
+  mats.push_back(makeMat({0.80f, 0.84f, 0.88f}, 0.16f, 0.94f, 0.25f));
+  // 3: Superhydrophobic Emerald Lotus Leaf (Subsurface organic translucency!)
+  mats.push_back(makeMat({0.14f, 0.52f, 0.22f}, 0.42f, 0.0f, 0.25f, {0.0f, 0.0f, 0.0f}, 0.0f, 0.55f));
+  // 4: Chrome Steel Impactor Sphere
+  mats.push_back(makeMat({0.88f, 0.90f, 0.94f}, 0.08f, 0.98f, 0.40f));
+  // 5: Golden Amber Viscoelastic Honey Ribbon (Subsurface organic honey glow!)
+  mats.push_back(makeMat({0.95f, 0.58f, 0.06f}, 0.10f, 0.0f, 0.85f, {0.14f, 0.06f, 0.0f}, 0.25f, 0.65f));
+  // 6: Dark slate lab backdrop frame
+  mats.push_back(makeMat({0.09f, 0.12f, 0.16f}, 0.62f, 0.18f, 0.0f));
+
+  std::vector<fs::gi::Blas> blases;
+  std::vector<fs::gi::InstanceDesc> instances;
+
+  // BLAS 0: Sunlit Travertine Caustic Countertop (y = 0) + Dark Lab Pedestal Rim
+  {
+    fs::gi::Blas counter_blas;
+    counter_blas.name = "caustic_countertop";
+    appendBox(counter_blas, 0.0f, -0.06f, 0.0f, 4.4f, 0.12f, 3.8f, 0u, 0u);
+    appendBox(counter_blas, 0.0f, 0.95f, -1.85f, 4.4f, 2.0f, 0.10f, 6u, 0u);
+    counter_blas.buildSah();
+    blases.push_back(std::move(counter_blas));
+    fs::gi::InstanceDesc inst{};
+    inst.blasIndex = 0u;
+    inst.model = fs::gi::mat4Identity();
+    instances.push_back(inst);
+  }
+
+  const auto sc = sim.config().scenario;
+  const float hw = static_cast<float>(SurfaceTensionOobleck3DSolver::kTankHalfW);
+  const float th = static_cast<float>(SurfaceTensionOobleck3DSolver::kTankHeight);
+  const float wt = 0.028f;  // 28 mm thick borosilicate glass walls for vivid refraction & caustics!
+
+  // BLAS 1: Borosilicate Glass Vessel (Worthington & Oobleck) or Lotus+Glass Platforms or Honey Plinth
+  if (sc == SurfaceFluidScenario::WorthingtonCrownJet || sc == SurfaceFluidScenario::OobleckShearThicken) {
+    fs::gi::Blas glass_blas;
+    glass_blas.name = "borosilicate_glass_vessel";
+    // Bottom slab + 4 perimeter refractive glass walls
+    appendBox(glass_blas, 0.0f, 0.014f, 0.0f, 2.0f * (hw + wt), wt, 2.0f * (hw + wt), 1u, 1u);
+    appendBox(glass_blas, 0.0f, 0.5f * th + wt, +(hw + 0.5f * wt), 2.0f * (hw + wt), th, wt, 1u, 1u);
+    appendBox(glass_blas, 0.0f, 0.5f * th + wt, -(hw + 0.5f * wt), 2.0f * (hw + wt), th, wt, 1u, 1u);
+    appendBox(glass_blas, -(hw + 0.5f * wt), 0.5f * th + wt, 0.0f, wt, th, 2.0f * hw, 1u, 1u);
+    appendBox(glass_blas, +(hw + 0.5f * wt), 0.5f * th + wt, 0.0f, wt, th, 2.0f * hw, 1u, 1u);
+    glass_blas.buildSah();
+    blases.push_back(std::move(glass_blas));
+    fs::gi::InstanceDesc inst{};
+    inst.blasIndex = static_cast<uint32_t>(blases.size() - 1u);
+    inst.model = fs::gi::mat4Identity();
+    inst.flags = 3u;  // bit 0: casts photon caustics, bit 1: glass dielectric!
+    instances.push_back(inst);
+  } else if (sc == SurfaceFluidScenario::LotusVsGlassWetting) {
+    fs::gi::Blas plat_blas;
+    plat_blas.name = "lotus_and_glass_slides";
+    appendBox(plat_blas, -0.44f, 0.04f, 0.0f, 0.68f, 0.08f, 0.68f, 3u, 1u);
+    plat_blas.buildSah();
+    blases.push_back(std::move(plat_blas));
+    fs::gi::InstanceDesc i_lotus{};
+    i_lotus.blasIndex = static_cast<uint32_t>(blases.size() - 1u);
+    i_lotus.model = fs::gi::mat4Identity();
+    instances.push_back(i_lotus);
+
+    fs::gi::Blas slide_blas;
+    slide_blas.name = "hydrophilic_glass_slide";
+    appendBox(slide_blas, +0.44f, 0.04f, 0.0f, 0.68f, 0.08f, 0.68f, 1u, 2u);
+    slide_blas.buildSah();
+    blases.push_back(std::move(slide_blas));
+    fs::gi::InstanceDesc i_glass{};
+    i_glass.blasIndex = static_cast<uint32_t>(blases.size() - 1u);
+    i_glass.model = fs::gi::mat4Identity();
+    i_glass.flags = 3u;
+    instances.push_back(i_glass);
+  } else {
+    // Honey Coiling: stone plinth + glass pipette + glistening honey ribbon mesh!
+    fs::gi::Blas honey_blas;
+    honey_blas.name = "golden_honey_rope";
+    appendCylinder(honey_blas, 0.0f, 0.03f, 0.0f, 0.42f, 0.44f, 0.06f, 24, 2u, 1u);
+    appendCylinder(honey_blas, 0.0f, 1.06f, 0.0f, 0.045f, 0.022f, 0.22f, 16, 2u, 1u);
+    const auto hm = sim.buildHoneyRibbonMesh();
+    const std::size_t nt = hm.indices.size() / 3u;
+    for (std::size_t i = 0; i < nt; ++i) {
+      const uint32_t i0 = hm.indices[i * 3u], i1 = hm.indices[i * 3u + 1u], i2 = hm.indices[i * 3u + 2u];
+      const std::array<float, 3> p0{hm.positions[i0 * 3u], hm.positions[i0 * 3u + 1u], hm.positions[i0 * 3u + 2u]};
+      const std::array<float, 3> p1{hm.positions[i1 * 3u], hm.positions[i1 * 3u + 1u], hm.positions[i1 * 3u + 2u]};
+      const std::array<float, 3> p2{hm.positions[i2 * 3u], hm.positions[i2 * 3u + 1u], hm.positions[i2 * 3u + 2u]};
+      const auto n0 = norm3({hm.normals[i0 * 3u], hm.normals[i0 * 3u + 1u], hm.normals[i0 * 3u + 2u]});
+      const auto n1 = norm3({hm.normals[i1 * 3u], hm.normals[i1 * 3u + 1u], hm.normals[i1 * 3u + 2u]});
+      const auto n2 = norm3({hm.normals[i2 * 3u], hm.normals[i2 * 3u + 1u], hm.normals[i2 * 3u + 2u]});
+      pushTriSmooth(honey_blas, p0, p1, p2, n0, n1, n2, 5u, 1u);
+    }
+    honey_blas.buildSah();
+    blases.push_back(std::move(honey_blas));
+    fs::gi::InstanceDesc i_h{};
+    i_h.blasIndex = static_cast<uint32_t>(blases.size() - 1u);
+    i_h.model = fs::gi::mat4Identity();
+    instances.push_back(i_h);
+  }
+
+  // Optional Chrome Steel Ball BLAS (Oobleck scenario!)
+  for (const auto& dr : sim.droplets()) {
+    if (!dr.active || !dr.is_steel_ball) continue;
+    fs::gi::Blas ball_blas;
+    ball_blas.name = "chrome_steel_impactor";
+    const float br = static_cast<float>(dr.radius_m);
+    constexpr int kLat = 10, kLon = 16;
+    for (int la = 0; la < kLat; ++la) {
+      const float t0 = kPiF * static_cast<float>(la) / static_cast<float>(kLat);
+      const float t1 = kPiF * static_cast<float>(la + 1) / static_cast<float>(kLat);
+      for (int lo = 0; lo < kLon; ++lo) {
+        const float p0 = 2.0f * kPiF * static_cast<float>(lo) / static_cast<float>(kLon);
+        const float p1 = 2.0f * kPiF * static_cast<float>(lo + 1) / static_cast<float>(kLon);
+        auto sp = [&](float th_a, float ph_a) -> std::array<float, 3> {
+          return {std::sin(th_a) * std::cos(ph_a), std::cos(th_a), std::sin(th_a) * std::sin(ph_a)};
+        };
+        const auto n00 = sp(t0, p0), n10 = sp(t1, p0), n11 = sp(t1, p1), n01 = sp(t0, p1);
+        const auto v00 = mul3(n00, br), v10 = mul3(n10, br), v11 = mul3(n11, br), v01 = mul3(n01, br);
+        if (la > 0) pushTriSmooth(ball_blas, v00, v10, v01, n00, n10, n01, 4u, 3u);
+        if (la + 1 < kLat) pushTriSmooth(ball_blas, v01, v10, v11, n01, n10, n11, 4u, 3u);
+      }
+    }
+    ball_blas.buildSah();
+    blases.push_back(std::move(ball_blas));
+    fs::gi::InstanceDesc bi{};
+    bi.blasIndex = static_cast<uint32_t>(blases.size() - 1u);
+    bi.model = fs::gi::mat4Translate(static_cast<float>(dr.x), static_cast<float>(dr.y), static_cast<float>(dr.z));
+    instances.push_back(bi);
+  }
+
+  out_scene = fs::gi::packTwoLevelScene(blases, instances, mats);
+  fs::gi::generateBarycentricSurfels(out_scene, surfel_count, 4242u);
+
+  // Build live 36x36x36 3D fluidDensity voxel field for QuasiRay++ Pass 2 (65k Caustics) & Pass 3 (Nested Dielectric)!
+  sim.buildQuasiRayFluidDensityGrid(out_fluid_density, out_meta.fluid_min, out_meta.fluid_max);
+  out_meta.fluid_grid_res = static_cast<uint32_t>(SurfaceTensionOobleck3DSolver::kVoxelRes);
+  out_meta.counter_y = 0.0f;
+  out_meta.glass_min = {-(hw + wt), 0.01f, -(hw + wt)};
+  out_meta.glass_max = {+(hw + wt), th + wt, +(hw + wt)};
+  out_meta.has_fluid = (sc == SurfaceFluidScenario::HoneyRopeCoiling) ? 0.0f : 1.0f;
+  out_meta.caustic_res = 128u;
+  out_meta.photon_count = (sc == SurfaceFluidScenario::WorthingtonCrownJet) ? 65536u : 24576u;
+  out_meta.caustic_intensity = (sc == SurfaceFluidScenario::WorthingtonCrownJet) ? 2.2f : 0.85f;
+
+  if (sc == SurfaceFluidScenario::OobleckShearThicken) {
+    out_meta.fluid_ior = 1.36f;
+    out_meta.fluid_absorption = {0.35f, 0.42f, 0.58f, 0.85f};  // Creamy turbid Oobleck!
+    out_meta.fluid_scatter = {0.94f, 0.90f, 0.78f, 0.0f};
+  } else {
+    out_meta.fluid_ior = 1.333f;
+    out_meta.fluid_absorption = {0.46f, 0.08f, 0.03f, 0.02f};  // Crystal clear aqua water!
+    out_meta.fluid_scatter = {0.10f, 0.62f, 0.88f, 0.0f};
+  }
+
+  QuasiRaySceneStats st{};
+  st.bvh_nodes = static_cast<uint32_t>(out_scene.bvhNodes.size());
+  st.tlas_nodes = out_scene.tlasNodeCount;
+  st.instances = static_cast<uint32_t>(out_scene.instances.size());
+  st.triangles = static_cast<uint32_t>(out_scene.triangles.size());
+  st.materials = static_cast<uint32_t>(out_scene.materials.size());
+  st.surfels = static_cast<uint32_t>(out_scene.surfels.size());
+  st.sand_crystals = out_meta.photon_count;
+  st.plate_name = sim.summary().scenario_name;
   return st;
 }
 

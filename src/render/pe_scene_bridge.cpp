@@ -24664,6 +24664,314 @@ void syncIpcContact3DPEScene(IpcContactPeScene& pe_scene, const IpcContactBarrie
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 111 (Tab #67): Surface Tension, Worthington Crown, Lotus vs Glass
+// Wetting, Non-Newtonian DST Oobleck & Arrhenius Honey Coiling + Caustics!
+// ============================================================================
+
+void setSurfaceFluidCameraView(SurfaceFluidPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+}
+
+SurfaceFluidPeScene buildSurfaceFluid3DPEScene(const SurfaceTensionOobleck3DSolver& sim) {
+  SurfaceFluidPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_surface_tension_oobleck_111";
+  out.scene->background = fs::Color(0x0b1018u);
+  out.built_scenario = static_cast<int>(sim.config().scenario);
+
+  // Full v97 Studio Lighting Stack: 2048px Softbox Key + Overhead SpotLight + Aqua Caustic & Warm Amber PointLights!
+  setupStudioLightingRig(*out.scene, 0.0, 0.42, 0.0, 4.2, true);
+
+  auto spot_t = fs::make<fs::Object3D>();
+  spot_t->position.set(0.0, 0.34, 0.0);
+  out.scene->add(spot_t);
+  auto spot = fs::spotLight(fs::Color(0xfff8ecu), 1.45, 8.5, 0.58, 0.68, 1.4);
+  spot->position.set(0.85, 3.60, 0.75);
+  spot->target = spot_t;
+  out.scene->add(spot);
+
+  auto aqua_pt = fs::pointLight(fs::Color(0x38bdf8u), 1.10, 3.2, 1.8);
+  aqua_pt->position.set(0.0, 0.24, 0.55);
+  out.scene->add(aqua_pt);
+
+  auto warm_pt = fs::pointLight(fs::Color(0xfbbf24u), 0.85, 3.4, 1.8);
+  warm_pt->position.set(-1.15, 0.90, 0.85);
+  out.scene->add(warm_pt);
+
+  auto stone_tex = proceduralConcreteMasonryTexture();
+  auto metal_tex = proceduralBrushedMetalTexture();
+
+  // Warm sunlit travertine optical studio countertop (prime photon caustic receiver!)
+  fs::MaterialParams cp{};
+  cp.color = fs::Color(0xb8aea0u);
+  cp.specular = fs::Color(0x5c554cu);
+  cp.shininess = 24.0;
+  cp.map = stone_tex;
+  auto counter_mat = fs::phong(cp);
+  counter_mat->patch = createPbrClearcoatSssPatch(0.14, 0.04, 0.0, 0.58);
+  auto counter = fs::make<fs::Mesh>(fs::boxGeometry(4.6, 0.14, 3.8), counter_mat);
+  counter->position.set(0.0, -0.07, 0.0);
+  counter->receiveShadow = true;
+  out.scene->add(counter);
+
+  // Dark brushed studio rear backdrop
+  fs::MaterialParams bp{};
+  bp.color = fs::Color(0x101622u);
+  bp.shininess = 18.0;
+  auto back_wall = fs::make<fs::Mesh>(fs::boxGeometry(5.0, 2.6, 0.12), fs::phong(bp));
+  back_wall->position.set(0.0, 1.24, -1.85);
+  back_wall->receiveShadow = true;
+  out.scene->add(back_wall);
+
+  // 1. Borosilicate Glass Vessel (True Screen-Space Refraction + Fresnel via createRefractiveGlassWaterMaterial!)
+  out.glass_tank_group = fs::make<fs::Group>();
+  {
+    const double hw = SurfaceTensionOobleck3DSolver::kTankHalfW;
+    const double th = SurfaceTensionOobleck3DSolver::kTankHeight;
+    const double wt = 0.024;
+    auto glass_mat = createRefractiveGlassWaterMaterial(false, 1.52, 0.78, 0.94, 0.98, "borosilicate_tank_glass");
+    auto addWall = [&](double w, double h, double d, double px, double py, double pz) {
+      auto wall = fs::make<fs::Mesh>(fs::boxGeometry(w, h, d), glass_mat);
+      wall->position.set(px, py, pz);
+      wall->renderOrder = 10;
+      out.glass_tank_group->add(wall);
+    };
+    addWall(2.0 * (hw + wt), wt, 2.0 * (hw + wt), 0.0, 0.5 * wt, 0.0);
+    addWall(2.0 * (hw + wt), th, wt, 0.0, 0.5 * th + wt, +(hw + 0.5 * wt));
+    addWall(2.0 * (hw + wt), th, wt, 0.0, 0.5 * th + wt, -(hw + 0.5 * wt));
+    addWall(wt, th, 2.0 * hw, -(hw + 0.5 * wt), 0.5 * th + wt, 0.0);
+    addWall(wt, th, 2.0 * hw, +(hw + 0.5 * wt), 0.5 * th + wt, 0.0);
+
+    // Thin brushed stainless rim brackets framing the glass aquarium cleanly
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(0xcbd5e1u); mp.specular = fs::Color(0xffffffu); mp.shininess = 110.0; mp.map = metal_tex;
+    auto rim_mat = fs::phong(mp);
+    rim_mat->patch = createMetallicIblBumpPatch(0.92, 0.16, 0.08);
+    for (int sx : {-1, 1}) {
+      for (int sz : {-1, 1}) {
+        auto post = fs::make<fs::Mesh>(fs::boxGeometry(0.026, th + wt, 0.026), rim_mat);
+        post->position.set(sx * (hw + wt), 0.5 * (th + wt), sz * (hw + wt));
+        post->castShadow = true;
+        out.glass_tank_group->add(post);
+      }
+    }
+  }
+  out.scene->add(out.glass_tank_group);
+
+  // 2. Superhydrophobic Emerald Lotus Leaf Platform + Hydrophilic Glass Slide (Scenario 1!)
+  out.lotus_glass_group = fs::make<fs::Group>();
+  {
+    fs::MaterialParams lp{};
+    lp.color = fs::Color(0x1f7a38u);
+    lp.specular = fs::Color(0x6ee7b7u);
+    lp.shininess = 32.0;
+    auto lotus_mat = fs::phong(lp);
+    lotus_mat->patch = createPbrClearcoatSssPatch(0.24, 0.08, 0.45, 0.38);
+    auto leaf = fs::make<fs::Mesh>(fs::boxGeometry(0.68, 0.08, 0.68), lotus_mat);
+    leaf->position.set(-0.44, 0.04, 0.0);
+    leaf->castShadow = true; leaf->receiveShadow = true;
+    out.lotus_glass_group->add(leaf);
+
+    // Micro-textured hydrophobic lotus papillae grid dots on leaf top!
+    fs::MaterialParams dp{};
+    dp.color = fs::Color(0x34d399u); dp.shininess = 40.0;
+    auto dot_mat = fs::phong(dp);
+    auto dot_geo = fs::cylinderGeometry(0.012, 0.016, 0.010, 8);
+    for (int gx = -2; gx <= 2; ++gx) {
+      for (int gz = -2; gz <= 2; ++gz) {
+        auto d = fs::make<fs::Mesh>(dot_geo, dot_mat);
+        d->position.set(-0.44 + gx * 0.12, 0.082, gz * 0.12);
+        out.lotus_glass_group->add(d);
+      }
+    }
+
+    auto slide_mat = createRefractiveGlassWaterMaterial(false, 1.52, 0.72, 0.90, 1.00, "hydrophilic_glass_slide");
+    auto slide = fs::make<fs::Mesh>(fs::boxGeometry(0.68, 0.08, 0.68), slide_mat);
+    slide->position.set(+0.44, 0.04, 0.0);
+    slide->castShadow = true; slide->receiveShadow = true;
+    out.lotus_glass_group->add(slide);
+  }
+  out.scene->add(out.lotus_glass_group);
+
+  // 3. Honey Pipette Nozzle & Stainless Plinth (Scenario 3!)
+  out.honey_rig_group = fs::make<fs::Group>();
+  {
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(0xdbe4eeu); mp.specular = fs::Color(0xffffffu); mp.shininess = 128.0; mp.map = metal_tex;
+    auto steel_mat = fs::phong(mp);
+    steel_mat->patch = createMetallicIblBumpPatch(0.94, 0.14, 0.08);
+    auto plinth = fs::make<fs::Mesh>(fs::cylinderGeometry(0.42, 0.44, 0.06, 32), steel_mat);
+    plinth->position.set(0.0, 0.03, 0.0);
+    plinth->receiveShadow = true; plinth->castShadow = true;
+    out.honey_rig_group->add(plinth);
+    auto noz = fs::make<fs::Mesh>(fs::cylinderGeometry(0.045, 0.022, 0.24, 20), steel_mat);
+    noz->position.set(0.0, 1.07, 0.0);
+    noz->castShadow = true;
+    out.honey_rig_group->add(noz);
+  }
+  out.scene->add(out.honey_rig_group);
+
+  // 4. Live 48x48 Free-Surface Fluid Mesh (Crystal Water / Oobleck)
+  {
+    auto geo = fs::make<fs::BufferGeometry>();
+    const bool is_oobleck = (sim.config().scenario == SurfaceFluidScenario::OobleckShearThicken);
+    fs::MaterialPtr mat;
+    if (is_oobleck) {
+      fs::MaterialParams op{};
+      op.color = fs::Color(0xffffffu);
+      op.vertexColors = true;
+      op.specular = fs::Color(0xfffbebu);
+      op.shininess = 52.0;
+      mat = fs::phong(op);
+      mat->patch = createPbrClearcoatSssPatch(0.32, 0.04, 0.42, 0.34);
+    } else {
+      fs::MaterialParams wp{};
+      wp.color = fs::Color(0xffffffu);
+      wp.vertexColors = true;
+      wp.specular = fs::Color(0xffffffu);
+      wp.shininess = 180.0;
+      wp.transparent = true;
+      wp.opacity = 0.80;
+      wp.side = fs::Side::Double;
+      mat = fs::phong(wp);
+      mat->patch = createPbrClearcoatSssPatch(0.94, 0.10, 0.30, 0.08);
+    }
+    out.fluid_surface_mesh = fs::make<fs::Mesh>(geo, mat);
+    out.fluid_surface_mesh->castShadow = true;
+    out.fluid_surface_mesh->receiveShadow = true;
+    out.fluid_surface_mesh->renderOrder = 6;
+    out.scene->add(out.fluid_surface_mesh);
+  }
+
+  // 5. Real-time Refractive Caustic Projection Shimmer Floor Mesh (tracks live wave curvature Laplacian!)
+  {
+    auto geo = fs::make<fs::BufferGeometry>();
+    fs::MaterialParams cp2{};
+    cp2.vertexColors = true;
+    cp2.transparent = true;
+    cp2.opacity = 0.58;
+    cp2.blending = fs::Blending::Additive;
+    cp2.depthWrite = false;
+    cp2.name = "surface_fluid_caustic_shimmer";
+    out.caustic_floor_mesh = fs::make<fs::Mesh>(geo, fs::basic(cp2));
+    out.caustic_floor_mesh->renderOrder = 4;
+    out.scene->add(out.caustic_floor_mesh);
+  }
+
+  // 6. Live 3D Golden Viscoelastic Honey Ribbon Mesh (Scenario 3!)
+  {
+    auto geo = fs::make<fs::BufferGeometry>();
+    fs::MaterialParams hp{};
+    hp.color = fs::Color(0xf59e0bu);
+    hp.specular = fs::Color(0xfef08au);
+    hp.shininess = 148.0;
+    auto hmat = fs::phong(hp);
+    hmat->patch = createPbrClearcoatSssPatch(0.92, 0.08, 0.58, 0.10);
+    out.honey_ribbon_mesh = fs::make<fs::Mesh>(geo, hmat);
+    out.honey_ribbon_mesh->castShadow = true;
+    out.honey_ribbon_mesh->receiveShadow = true;
+    out.scene->add(out.honey_ribbon_mesh);
+  }
+
+  // 7. 24 Crystal Water Droplet Meshes + 1 Chrome Steel Impactor Ball Mesh
+  {
+    auto drop_geo = fs::sphereGeometry(1.0, 20, 14);
+    fs::MaterialParams dp{};
+    dp.color = fs::Color(0x67e8f9u);
+    dp.specular = fs::Color(0xffffffu);
+    dp.shininess = 220.0;
+    dp.transparent = true;
+    dp.opacity = 0.86;
+    auto drop_mat = fs::phong(dp);
+    drop_mat->patch = createPbrClearcoatSssPatch(0.96, 0.06, 0.38, 0.06);
+    out.droplet_meshes.reserve(24u);
+    for (int i = 0; i < 24; ++i) {
+      auto dm = fs::make<fs::Mesh>(drop_geo, drop_mat);
+      dm->castShadow = true;
+      dm->visible = false;
+      dm->renderOrder = 8;
+      out.scene->add(dm);
+      out.droplet_meshes.push_back(dm);
+    }
+
+    fs::MaterialParams sp{};
+    sp.color = fs::Color(0xe2e8f0u); sp.specular = fs::Color(0xffffffu); sp.shininess = 200.0; sp.map = metal_tex;
+    auto steel_ball_mat = fs::phong(sp);
+    steel_ball_mat->patch = createMetallicIblBumpPatch(0.98, 0.08, 0.05);
+    out.steel_ball_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(1.0, 24, 18), steel_ball_mat);
+    out.steel_ball_mesh->castShadow = true;
+    out.steel_ball_mesh->receiveShadow = true;
+    out.steel_ball_mesh->visible = false;
+    out.scene->add(out.steel_ball_mesh);
+  }
+
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 10.0, 0.04, 50.0);
+  out.camera->position.set(1.18, 1.15, 1.85);
+  out.camera->lookAt(0.0, 0.38, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+  syncSurfaceFluid3DPEScene(out, sim);
+  return out;
+}
+
+void syncSurfaceFluid3DPEScene(SurfaceFluidPeScene& pe_scene, const SurfaceTensionOobleck3DSolver& sim) {
+  const auto sc = sim.config().scenario;
+  if (pe_scene.glass_tank_group) {
+    pe_scene.glass_tank_group->visible =
+        (sc == SurfaceFluidScenario::WorthingtonCrownJet || sc == SurfaceFluidScenario::OobleckShearThicken);
+  }
+  if (pe_scene.lotus_glass_group) {
+    pe_scene.lotus_glass_group->visible = (sc == SurfaceFluidScenario::LotusVsGlassWetting);
+  }
+  if (pe_scene.honey_rig_group) {
+    pe_scene.honey_rig_group->visible = (sc == SurfaceFluidScenario::HoneyRopeCoiling);
+  }
+
+  auto syncMesh = [](const std::shared_ptr<fs::Mesh>& mesh, const FluidSurfaceMeshData& d) {
+    if (!mesh || !mesh->geometry) return;
+    if (d.positions.empty() || d.indices.empty()) {
+      mesh->visible = false;
+      return;
+    }
+    mesh->visible = true;
+    mesh->geometry->setAttribute("position", fs::attr(d.positions, 3));
+    mesh->geometry->setAttribute("normal", fs::attr(d.normals, 3));
+    mesh->geometry->setAttribute("uv", fs::attr(d.uvs, 2));
+    mesh->geometry->setAttribute("color", fs::attr(d.colors, 3));
+    mesh->geometry->setIndex(d.indices);
+    mesh->geometry->computeVertexNormals();
+    mesh->geometry->computeBoundingSphere();
+  };
+
+  syncMesh(pe_scene.fluid_surface_mesh, sim.buildFluidSurfaceMesh());
+  syncMesh(pe_scene.caustic_floor_mesh, sim.buildCausticPatternMesh());
+  syncMesh(pe_scene.honey_ribbon_mesh, sim.buildHoneyRibbonMesh());
+
+  if (pe_scene.steel_ball_mesh) pe_scene.steel_ball_mesh->visible = false;
+  std::size_t di = 0;
+  for (const auto& d : sim.droplets()) {
+    if (!d.active) continue;
+    if (d.is_steel_ball) {
+      if (pe_scene.steel_ball_mesh) {
+        pe_scene.steel_ball_mesh->visible = true;
+        pe_scene.steel_ball_mesh->position.set(d.x, d.y, d.z);
+        pe_scene.steel_ball_mesh->scale.set(d.radius_m, d.radius_m, d.radius_m);
+      }
+    } else if (di < pe_scene.droplet_meshes.size()) {
+      auto& dm = pe_scene.droplet_meshes[di++];
+      dm->visible = true;
+      dm->position.set(d.x, d.y, d.z);
+      dm->scale.set(d.radius_m * d.spread_xz, d.radius_m * d.squash_y, d.radius_m * d.spread_xz);
+    }
+  }
+  for (; di < pe_scene.droplet_meshes.size(); ++di) {
+    if (pe_scene.droplet_meshes[di]) pe_scene.droplet_meshes[di]->visible = false;
+  }
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

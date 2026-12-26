@@ -159,6 +159,7 @@
         this.pipelines = {
           surfel: dev.createComputePipeline({ layout: plSurfel, compute: { module: mSurfel, entryPoint: "main" } }),
           causticClear: dev.createComputePipeline({ layout: plCaustic, compute: { module: mCaustic, entryPoint: "clearCaustics" } }),
+          causticSplat: dev.createComputePipeline({ layout: plCaustic, compute: { module: mCaustic, entryPoint: "splatPhotons" } }),
           causticFilter: dev.createComputePipeline({ layout: plCaustic, compute: { module: mCaustic, entryPoint: "filterCaustics" } }),
           trace: dev.createComputePipeline({ layout: plTrace, compute: { module: mTrace, entryPoint: "main" } }),
           sssH: dev.createComputePipeline({ layout: plSss, compute: { module: mSss, entryPoint: "sssHorizontal" } }),
@@ -203,10 +204,13 @@
       }
     }
 
-    uploadScene(pe3dMod, stats, w, h) {
+    uploadScene(pe3dMod, stats, w, h, fluidMeta) {
       this.width = w;
       this.height = h;
       this.numSurfels = Math.max(1, stats.surfels || 1);
+      this.fluidMeta = fluidMeta || null;
+      this.fluidRes = (fluidMeta && fluidMeta.fluid_grid_res) ? fluidMeta.fluid_grid_res : 4;
+      this.causticRes = (fluidMeta && fluidMeta.caustic_res) ? fluidMeta.caustic_res : 16;
       const dev = this.device;
 
       const makeStorageFromWasm = (bufId) => {
@@ -237,7 +241,7 @@
         triangles: makeStorageFromWasm(2),
         materials: makeStorageFromWasm(3),
         surfels: makeStorageFromWasm(4),
-        fluidDensity: dev.createBuffer({ size: Math.max(16, this.fluidRes * this.fluidRes * this.fluidRes * 4), usage: GPUBufferUsage.STORAGE }),
+        fluidDensity: makeStorageFromWasm(6),
         causticAtomic: dev.createBuffer({ size: causticCells * 16, usage: GPUBufferUsage.STORAGE }),
         causticFiltered: dev.createBuffer({ size: causticCells * 16, usage: GPUBufferUsage.STORAGE }),
         gbuffer: dev.createBuffer({ size: npix * 64, usage: GPUBufferUsage.STORAGE }),
@@ -323,22 +327,26 @@
       const aspect = this.width / Math.max(1, this.height);
       const lKey = vecNorm([2.5, 2.75, 1.85]);
 
+      const fm = this.fluidMeta;
+      const hasFluid = fm && fm.has_fluid > 0.5;
+      const photons = (fm && fm.photon_count) ? fm.photon_count : 0;
+
       f.set([cam.eye[0], cam.eye[1], cam.eye[2], fovRad], 0);
       f.set([fwd[0], fwd[1], fwd[2], aspect], 4);
       f.set([right[0], right[1], right[2], opts.aperture], 8);
       f.set([up[0], up[1], up[2], cam.focus_dist || 2.0], 12);
-      f.set([lKey[0], lKey[1], lKey[2], opts.lightRad], 16);
-      f.set([2.85, 2.68, 2.38, 1.05], 20);
-      f.set([0, -10, 0, 0.5], 24);
-      f.set([1, -9, 1, 1.333], 28);
-      f.set([0, 0, 0, 0], 32);
-      f.set([0, 0, 0, 0], 36);
-      f.set([-2.8, -2.8, 5.6, 5.6], 40);
-      f.set([0.0, 0.0, 1.18, 1.0], 44);
+      f.set([lKey[0], lKey[1], lKey[2], hasFluid ? Math.min(opts.lightRad, 0.045) : opts.lightRad], 16);
+      f.set([hasFluid ? 3.25 : 2.85, hasFluid ? 3.05 : 2.68, hasFluid ? 2.75 : 2.38, 1.05], 20);
+      f.set(hasFluid ? [fm.fluid_min[0], fm.fluid_min[1], fm.fluid_min[2], 0.5] : [0, -10, 0, 0.5], 24);
+      f.set(hasFluid ? [fm.fluid_max[0], fm.fluid_max[1], fm.fluid_max[2], fm.fluid_ior || 1.333] : [1, -9, 1, 1.333], 28);
+      f.set(hasFluid && fm.absorption ? fm.absorption : [0, 0, 0, 0], 32);
+      f.set(hasFluid && fm.scatter ? fm.scatter : [0, 0, 0, 0], 36);
+      f.set([-1.8, -1.8, 3.6, 3.6], 40);
+      f.set([fm ? (fm.counter_y || 0.0) : 0.0, fm ? (fm.caustic_intensity || 0.0) : 0.0, 1.18, 1.0], 44);
       u.set([this.width, this.height, frameIdx >>> 0, totalFrames >>> 0], 48);
       u.set([this.numSurfels >>> 0, this.fluidRes >>> 0, this.causticRes >>> 0, 0], 52);
-      f.set([0, -10, 0, 0.0], 56);
-      f.set([0, -9, 0, 0.0], 60);
+      f.set(fm && fm.glass_min ? [fm.glass_min[0], fm.glass_min[1], fm.glass_min[2], photons] : [0, -10, 0, 0.0], 56);
+      f.set(fm && fm.glass_max ? [fm.glass_max[0], fm.glass_max[1], fm.glass_max[2], hasFluid ? 1.0 : 0.0] : [0, -9, 0, 0.0], 60);
       this.device.queue.writeBuffer(this.buffers.params, 0, ab);
     }
 
@@ -356,12 +364,18 @@
         p1.dispatchWorkgroups(Math.ceil(this.numSurfels / 64));
         p1.end();
       }
-      // Pass 2: Clear/Filter Caustics (once on frame 0 so buffer is valid zeros)
-      if (frameIdx === 0) {
+      // Pass 2: Real Refractive Glass + Live 3D Fluid Photon Caustic Map (clear -> splatPhotons -> filter!)
+      const photonCount = (this.fluidMeta && this.fluidMeta.photon_count) ? this.fluidMeta.photon_count : 0;
+      if (frameIdx === 0 || (photonCount > 0 && frameIdx < 4)) {
         const p2 = enc.beginComputePass();
         p2.setPipeline(this.pipelines.causticClear);
         p2.setBindGroup(0, this.bindGroups.caustic);
         p2.dispatchWorkgroups(Math.ceil((this.causticRes * this.causticRes) / 64));
+        if (photonCount > 0) {
+          p2.setPipeline(this.pipelines.causticSplat);
+          p2.setBindGroup(0, this.bindGroups.caustic);
+          p2.dispatchWorkgroups(Math.ceil(photonCount / 64));
+        }
         p2.setPipeline(this.pipelines.causticFilter);
         p2.setBindGroup(0, this.bindGroups.caustic);
         p2.dispatchWorkgroups(Math.ceil(this.causticRes / 8), Math.ceil(this.causticRes / 8));
@@ -437,10 +451,15 @@
         return;
       }
 
-      // 1. Build live Two-Level TLAS/BLAS SAH BVH + Barycentric Surfels inside C++26 WASM
-      const statsJson = pe3dMod.ccall("pe3d_quasiray_build_chladni", "string", ["number"], [3200]);
+      // 1. Build live Two-Level TLAS/BLAS SAH BVH + Barycentric Surfels (+ 3D Fluid Grid for Scene 111!)
+      const isFluidScene = (this.opts.sceneMode === "surface_fluid");
+      const statsJson = isFluidScene
+        ? pe3dMod.ccall("pe3d_quasiray_build_surface_fluid", "string", [], [])
+        : pe3dMod.ccall("pe3d_quasiray_build_chladni", "string", ["number"], [3200]);
       let stats = {};
       try { stats = JSON.parse(statsJson || "{}"); } catch (_) {}
+      let fluidMeta = null;
+      try { fluidMeta = JSON.parse(pe3dMod.ccall("pe3d_quasiray_fluid_meta_json", "string", [], []) || "null"); } catch (_) {}
       const camJson = pe3dMod.ccall("pe3d_quasiray_camera_json", "string", [], []);
       let cam = { eye: [0.82, 2.18, 1.48], target: [0, 1.05, 0], up: [0, 1, 0], fov_y_deg: 40, focus_dist: 2.0 };
       try { cam = JSON.parse(camJson || "{}"); } catch (_) {}
@@ -461,9 +480,9 @@
       if (gpuOk) {
         const rw = 640, rh = 400;
         const maxSpp = 24;
-        this.state.backend = "WebGPU 4-Pass GI";
+        this.state.backend = isFluidScene ? "WebGPU 4-Pass Caustics GI" : "WebGPU 4-Pass GI";
         this.state.maxSpp = maxSpp;
-        this.gpu.uploadScene(pe3dMod, stats, rw, rh);
+        this.gpu.uploadScene(pe3dMod, stats, rw, rh, fluidMeta);
         this.offscreen.width = rw;
         this.offscreen.height = rh;
         const octx = this.offscreen.getContext("2d");
@@ -477,8 +496,11 @@
             ctx.imageSmoothingEnabled = true;
             ctx.drawImage(this.offscreen, 0, 0, canvas.width, canvas.height);
             this.state.spp = s + 1;
+            const extra = (fluidMeta && fluidMeta.photon_count > 0)
+              ? ` | ${Math.round(fluidMeta.photon_count / 1024)}k Caustic Photons | Fluid ${fluidMeta.fluid_grid_res}^3`
+              : ` | BVH: ${stats.bvh_nodes} | Surfels: ${stats.surfels}`;
             this._emitStatus(
-              `QuasiRay++ WebGPU | ${this.state.spp}/${maxSpp} spp | ${rw}x${rh} | BVH: ${stats.bvh_nodes} | Surfels: ${stats.surfels}`
+              `QuasiRay++ WebGPU | ${this.state.spp}/${maxSpp} spp | ${rw}x${rh}${extra}`
             );
             await new Promise((r) => requestAnimationFrame(r));
           } catch (_gpuRunErr) {

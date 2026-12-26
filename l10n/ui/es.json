@@ -695,5 +695,20 @@
   "ui.m66_btn_p3": "Prensa 200kN",
   "ui.m66_btn_p4": "64 Bloques Escombro",
   "ui.m66_pulse": "Pulso de Impacto",
-  "ui.m66_reset": "Reiniciar Banco IPC"
+  "ui.m66_reset": "Reiniciar Banco IPC",
+  "showcase.surface_tension_29": "3D Tensión Superficial, Chorro Worthington, Loto vs Vidrio, Oobleck DST y Cáusticas QuasiRay++ 65k",
+  "ui.m67_scenario": "Escenario Capilar y Fluido No Newtoniano",
+  "ui.m67_view": "Encuadre de Cámara 3D",
+  "ui.m67_gamma": "Tensión Superficial gamma (mN/m, Agua=72.8 / Jabón=25 / Hg=485)",
+  "ui.m67_theta": "Ángulo de Contacto Loto theta_c (grados)",
+  "ui.m67_speed": "Velocidad de Impacto Gota / Bola (m/s)",
+  "ui.m67_temp": "Temperatura T (C, Viscosidad Arrhenius de Miel)",
+  "ui.m67_conc": "Concentración Oobleck (% Vol, Bloqueo DST)",
+  "ui.m67_plot": "Curva Reológica: Viscosidad Oobleck eta(gamma_dot)",
+  "ui.m67_btn_p1": "Chorro Worthington",
+  "ui.m67_btn_p2": "Loto vs Vidrio",
+  "ui.m67_btn_p3": "Rebote Oobleck",
+  "ui.m67_btn_p4": "Espiral de Miel",
+  "ui.m67_drop": "Soltar / Repetir",
+  "ui.m67_caustics": "Trazar 65k Cáusticas (QuasiRay++)"
 }

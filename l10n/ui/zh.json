@@ -695,5 +695,20 @@
   "ui.m66_btn_p3": "200kN 虎钳折叠",
   "ui.m66_btn_p4": "64块碎石堆积",
   "ui.m66_pulse": "施加冲击脉冲",
-  "ui.m66_reset": "重置 IPC 实验台"
+  "ui.m66_reset": "重置 IPC 实验台",
+  "showcase.surface_tension_29": "3D 表面张力、沃辛顿射流、荷叶超疏水、非牛顿欧不裂与 65k 光子 QuasiRay++ 焦散",
+  "ui.m67_scenario": "毛细与非牛顿流体场景",
+  "ui.m67_view": "3D 相机视角",
+  "ui.m67_gamma": "表面张力 gamma (mN/m，水 72.8 / 肥皂 25 / 汞 485)",
+  "ui.m67_theta": "荷叶接触角 theta_c (度)",
+  "ui.m67_speed": "液滴 / 钢球撞击速度 (m/s)",
+  "ui.m67_temp": "流体温度 T (C，蜂蜜阿伦尼乌斯黏度)",
+  "ui.m67_conc": "欧不裂淀粉浓度 (% 体积，剪切增稠阈值)",
+  "ui.m67_plot": "非牛顿流变曲线：欧不裂黏度 eta(gamma_dot)",
+  "ui.m67_btn_p1": "沃辛顿射流",
+  "ui.m67_btn_p2": "荷叶 vs 玻璃",
+  "ui.m67_btn_p3": "欧不裂反弹",
+  "ui.m67_btn_p4": "蜂蜜螺旋盘绕",
+  "ui.m67_drop": "投放 / 重放",
+  "ui.m67_caustics": "65k 光子焦散 (QuasiRay++)"
 }

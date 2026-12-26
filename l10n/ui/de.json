@@ -695,5 +695,20 @@
   "ui.m66_btn_p3": "200kN Falt-Presse",
   "ui.m66_btn_p4": "64-Block Schutt",
   "ui.m66_pulse": "Stoßimpuls auslösen",
-  "ui.m66_reset": "IPC-Stand zurücksetzen"
+  "ui.m66_reset": "IPC-Stand zurücksetzen",
+  "showcase.surface_tension_29": "3D Oberflächenspannung, Worthington-Strahl, Lotus-Effekt, Oobleck & 65k-Photonen QuasiRay++ Kaustiken",
+  "ui.m67_scenario": "Kapillar- & Nicht-Newtonsches Fluid-Szenario",
+  "ui.m67_view": "3D-Kameraperspektive",
+  "ui.m67_gamma": "Oberflächenspannung gamma (mN/m, Wasser=72.8 / Seife=25 / Hg=485)",
+  "ui.m67_theta": "Lotus-Kontaktwinkel theta_c (Grad)",
+  "ui.m67_speed": "Tropfen- / Stahlkugel-Aufprallgeschwindigkeit (m/s)",
+  "ui.m67_temp": "Fluidtemperatur T (C, Arrhenius-Honigviskosität)",
+  "ui.m67_conc": "Oobleck-Stärkekonzentration (% Vol., DST-Jamming)",
+  "ui.m67_plot": "Rheologiekurve: Oobleck-Viskosität eta(gamma_dot)",
+  "ui.m67_btn_p1": "Worthington-Jet",
+  "ui.m67_btn_p2": "Lotus vs Glas",
+  "ui.m67_btn_p3": "Oobleck-Abprall",
+  "ui.m67_btn_p4": "Honig-Spirale",
+  "ui.m67_drop": "Tropfen / Neustart",
+  "ui.m67_caustics": "65k Kaustiken (QuasiRay++)"
 }
