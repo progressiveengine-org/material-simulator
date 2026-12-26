@@ -647,5 +647,19 @@
   "ui.m63_btn_clay": "Wet Cohesive Clay",
   "ui.m63_btn_gravel": "Granite Gravel Berm",
   "ui.m63_launch": "Launch Impact",
-  "ui.m63_reset": "Rake Fresh Bed"
+  "ui.m63_reset": "Rake Fresh Bed",
+  "showcase.bullet_collision_26": "3D Mid-Air Bullet-on-Bullet Collision (1M FPS Taylor Mushrooming, Lead Fusion Weld & 360 deg Splash Corona)",
+  "ui.m64_preset": "Mid-Air Collision Scenario",
+  "ui.m64_view": "3D Camera Framing",
+  "ui.m64_lspd": "Left Bullet Velocity v_L (m/s)",
+  "ui.m64_rspd": "Right Bullet Velocity v_R (m/s)",
+  "ui.m64_cal": "Caliber D (mm)",
+  "ui.m64_off": "Impact Axis Offset b (mm, 0=Head-On / 5.2=Grazing)",
+  "ui.m64_energy": "COM Energy Partition (Plastic Work / Splash / Residual) & Seam Temp",
+  "ui.m64_btn_fmj": "FMJ 1680m/s Splash",
+  "ui.m64_btn_lead": "Crimean Lead Weld",
+  "ui.m64_btn_ap": "Tungsten AP Split",
+  "ui.m64_btn_graze": "Grazing 5.2mm Spin",
+  "ui.m64_fire": "Fire Both Bullets",
+  "ui.m64_reset": "Reset Macro Rig"
 }

@@ -647,5 +647,19 @@
   "ui.m63_btn_clay": "Nasser bindiger Ton",
   "ui.m63_btn_gravel": "Granit-Schotterwall",
   "ui.m63_launch": "Einschlag starten",
-  "ui.m63_reset": "Bett glätten"
+  "ui.m63_reset": "Bett glätten",
+  "showcase.bullet_collision_26": "3D Projektil-Kollision in der Luft (1M FPS Pilzverformung, Bleiverschweißung & 360°-Spritzkorona)",
+  "ui.m64_preset": "Kollisionsszenario",
+  "ui.m64_view": "3D-Kameraperspektive",
+  "ui.m64_lspd": "Linke Projektilgeschwindigkeit v_L (m/s)",
+  "ui.m64_rspd": "Rechte Projektilgeschwindigkeit v_R (m/s)",
+  "ui.m64_cal": "Kaliber D (mm)",
+  "ui.m64_off": "Achsversatz b (mm, 0=Frontal / 5.2=Streifschuss)",
+  "ui.m64_energy": "Energiebilanz (Plastik / Spritzer / Rest) & Nahttemperatur",
+  "ui.m64_btn_fmj": "FMJ 1680 m/s Korona",
+  "ui.m64_btn_lead": "Blei-Verschweißung",
+  "ui.m64_btn_ap": "Wolfram-AP-Spaltung",
+  "ui.m64_btn_graze": "Streifschuss 5.2 mm",
+  "ui.m64_fire": "Beide Projektile abfeuern",
+  "ui.m64_reset": "Makro-Stand zurücksetzen"
 }

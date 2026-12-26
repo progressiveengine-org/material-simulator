@@ -23540,6 +23540,236 @@ void syncGranularSandbags3DPEScene(GranularSandbagsPeScene& pe_scene, const Gran
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 108 (Tab #64): 3D Mid-Air Bullet-on-Bullet Collision (1M FPS Macro) --
+// Taylor Mushrooming, Lead Fusion Weld, 360 deg Splash Corona & Grazing Spin!
+// ============================================================================
+
+void setBulletCollisionCameraView(BulletCollisionPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+}
+
+BulletCollisionPeScene buildBulletCollision3DPEScene(const BulletCollision3DSolver& sim) {
+  BulletCollisionPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_bullet_collision_108";
+  out.scene->background = fs::Color(0x0b101au);
+  setupStudioLightingRig(*out.scene, 0.0, 1.60, 0.0, 7.5, false);
+
+  // High-speed studio rim & specular lighting showcasing gleaming copper jackets & molten lead!
+  {
+    auto key = fs::directionalLight(fs::Color(0xfff5e6u), 0.95);
+    key->position.set(1.5, 4.2, 3.6);
+    out.scene->add(key);
+    auto rim = fs::directionalLight(fs::Color(0x93c5fdu), 0.65);
+    rim->position.set(-2.4, 2.6, -2.5);
+    out.scene->add(rim);
+  }
+
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.02, 100.0);
+  out.camera->position.set(0.65, 1.85, 2.25);
+  out.camera->lookAt(0.0, BulletCollision3DSolver::kCenterY, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  // 1. High-Speed Ballistic Shadowgraph Backdrop Grid (10 mm Macro Calibration Scale Bars!)
+  {
+    fs::MaterialParams bgp{};
+    bgp.color = fs::Color(0x162030u);
+    bgp.shininess = 18.0;
+    auto back_board = fs::make<fs::Mesh>(fs::boxGeometry(5.6, 3.2, 0.08), fs::phong(bgp));
+    back_board->position.set(0.0, 1.60, -1.65);
+    out.scene->add(back_board);
+
+    fs::MaterialParams tickp{};
+    tickp.color = fs::Color(0x475569u);
+    auto tick_mat = fs::phong(tickp);
+    for (int i = -6; i <= 6; ++i) {
+      auto vline = fs::make<fs::Mesh>(fs::boxGeometry(0.012, 2.6, 0.01), tick_mat);
+      vline->position.set(static_cast<double>(i) * 0.32, 1.60, -1.60);
+      out.scene->add(vline);
+    }
+    for (int j = -3; j <= 3; ++j) {
+      auto hline = fs::make<fs::Mesh>(fs::boxGeometry(4.2, 0.012, 0.01), tick_mat);
+      hline->position.set(0.0, 1.60 + static_cast<double>(j) * 0.32, -1.60);
+      out.scene->add(hline);
+    }
+  }
+
+  // 2. Two Live Dynamically Mushrooming 3D Bullet Meshes (Left +X & Right -X!)
+  auto mkBullet = [&](bool is_right) {
+    auto geo = fs::make<fs::BufferGeometry>();
+    const auto bm = sim.buildBulletMesh(is_right);
+    geo->setAttribute("position", fs::attr(bm.positions, 3));
+    geo->setAttribute("normal", fs::attr(bm.normals, 3));
+    geo->setAttribute("uv", fs::attr(bm.uvs, 2));
+    geo->setAttribute("color", fs::attr(bm.colors, 3));
+    geo->setIndex(bm.indices);
+    geo->computeVertexNormals();
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(0xffffffu);
+    mp.specular = fs::Color(0xfef3c7u);
+    mp.vertexColors = true;
+    mp.shininess = 135.0;
+    mp.side = fs::Side::Double;
+    auto m = fs::make<fs::Mesh>(geo, fs::phong(mp));
+    out.scene->add(m);
+    return m;
+  };
+  out.left_bullet_mesh = mkBullet(false);
+  out.right_bullet_mesh = mkBullet(true);
+
+  // 3. Translucent Supersonic Mach Cones + 360 deg Radial Splash Corona Disk + Acoustic Shock Ring!
+  {
+    fs::MaterialParams mcp{};
+    mcp.color = fs::Color(0xbae6fdu);
+    mcp.emissive = fs::Color(0x38bdf8u);
+    mcp.emissiveIntensity = 0.35;
+    mcp.transparent = true;
+    mcp.opacity = 0.16;
+    mcp.depthWrite = false;
+    mcp.side = fs::Side::Double;
+    auto m_mat = fs::phong(mcp);
+    auto m_geo = fs::cylinderGeometry(0.01, 0.62, 1.25, 22);
+
+    out.left_mach_cone = fs::make<fs::Mesh>(m_geo, m_mat);
+    out.left_mach_cone->rotation.z = -1.5707963267948966;
+    out.scene->add(out.left_mach_cone);
+
+    out.right_mach_cone = fs::make<fs::Mesh>(m_geo, m_mat);
+    out.right_mach_cone->rotation.z = +1.5707963267948966;
+    out.scene->add(out.right_mach_cone);
+
+    auto cor_geo = fs::make<fs::BufferGeometry>();
+    fs::MaterialParams cp{};
+    cp.color = fs::Color(0xffffffu);
+    cp.emissive = fs::Color(0xf97316u);
+    cp.emissiveIntensity = 0.85;
+    cp.vertexColors = true;
+    cp.transparent = true;
+    cp.opacity = 0.88;
+    cp.side = fs::Side::Double;
+    out.corona_disk_mesh = fs::make<fs::Mesh>(cor_geo, fs::phong(cp));
+    out.corona_disk_mesh->visible = false;
+    out.scene->add(out.corona_disk_mesh);
+
+    fs::MaterialParams srp{};
+    srp.color = fs::Color(0xe0f2feu);
+    srp.emissive = fs::Color(0x7dd3fcu);
+    srp.emissiveIntensity = 0.90;
+    srp.transparent = true;
+    srp.opacity = 0.24;
+    srp.depthWrite = false;
+    srp.side = fs::Side::Double;
+    out.shock_ring_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(1.0, 20, 14), fs::phong(srp));
+    out.shock_ring_mesh->visible = false;
+    out.scene->add(out.shock_ring_mesh);
+  }
+
+  // 4. Pool of 100 Molten Lead Droplets & Peeled Copper Jacket Ribbons!
+  {
+    auto f_geo = fs::boxGeometry(1.0, 0.65, 0.80);
+    for (int i = 0; i < 100; ++i) {
+      fs::MaterialParams fp{};
+      fp.color = fs::Color(0xfdba74u);
+      fp.emissive = fs::Color(0xf97316u);
+      fp.emissiveIntensity = 1.05;
+      fp.shininess = 110.0;
+      auto fm = fs::make<fs::Mesh>(f_geo, fs::phong(fp));
+      fm->visible = false;
+      out.scene->add(fm);
+      out.splash_meshes.push_back(std::move(fm));
+    }
+  }
+
+  syncBulletCollision3DPEScene(out, sim);
+  return out;
+}
+
+void syncBulletCollision3DPEScene(BulletCollisionPeScene& pe_scene, const BulletCollision3DSolver& sim) {
+  const auto& s = sim.summary();
+  const auto& cfg = sim.config();
+
+  auto syncGeo = [](const std::shared_ptr<fs::Mesh>& mesh, const BulletColMeshData& d) {
+    if (!mesh || !mesh->geometry) return;
+    if (d.positions.empty() || d.indices.empty()) { mesh->visible = false; return; }
+    mesh->visible = true;
+    mesh->geometry->setAttribute("position", fs::attr(d.positions, 3));
+    mesh->geometry->setAttribute("normal", fs::attr(d.normals, 3));
+    mesh->geometry->setAttribute("uv", fs::attr(d.uvs, 2));
+    mesh->geometry->setAttribute("color", fs::attr(d.colors, 3));
+    mesh->geometry->setIndex(d.indices);
+    mesh->geometry->computeVertexNormals();
+    mesh->geometry->computeBoundingSphere();
+  };
+
+  syncGeo(pe_scene.left_bullet_mesh, sim.buildBulletMesh(false));
+  syncGeo(pe_scene.right_bullet_mesh, sim.buildBulletMesh(true));
+  if (pe_scene.left_bullet_mesh) {
+    pe_scene.left_bullet_mesh->position.set(sim.leftX(), sim.leftY(), 0.0);
+    pe_scene.left_bullet_mesh->rotation.z = sim.leftPitch();
+  }
+  if (pe_scene.right_bullet_mesh) {
+    pe_scene.right_bullet_mesh->position.set(sim.rightX(), sim.rightY(), 0.0);
+    pe_scene.right_bullet_mesh->rotation.z = sim.rightPitch();
+  }
+
+  // Supersonic Mach shock cones (visible while M > 1.05 before collision or after grazing deflection!)
+  const bool l_super = (cfg.left_speed_ms > 360.0) && (!s.collided || s.grazing_deflected);
+  const bool r_super = (cfg.right_speed_ms > 360.0) && (!s.collided || s.grazing_deflected);
+  if (pe_scene.left_mach_cone) {
+    pe_scene.left_mach_cone->visible = l_super;
+    pe_scene.left_mach_cone->position.set(sim.leftX() - 0.25, sim.leftY(), 0.0);
+  }
+  if (pe_scene.right_mach_cone) {
+    pe_scene.right_mach_cone->visible = r_super;
+    pe_scene.right_mach_cone->position.set(sim.rightX() + 0.25, sim.rightY(), 0.0);
+  }
+
+  syncGeo(pe_scene.corona_disk_mesh, sim.buildCoronaDiskMesh());
+
+  if (pe_scene.shock_ring_mesh) {
+    const double sr = sim.shockRingRadiusM();
+    const bool show = (s.collided && sr > 0.05 && sr < 1.55);
+    pe_scene.shock_ring_mesh->visible = show;
+    if (show) {
+      pe_scene.shock_ring_mesh->position.set(0.5 * (sim.leftX() + sim.rightX()), 0.5 * (sim.leftY() + sim.rightY()), 0.0);
+      pe_scene.shock_ring_mesh->scale.set(sr * 0.72, sr, sr);
+      if (pe_scene.shock_ring_mesh->material) {
+        pe_scene.shock_ring_mesh->material->opacity = std::clamp(0.28 * (1.0 - sr / 1.60), 0.03, 0.26);
+      }
+    }
+  }
+
+  const auto& frags = sim.splashFrags();
+  std::size_t fi = 0;
+  for (const auto& f : frags) {
+    if (!f.active || fi >= pe_scene.splash_meshes.size()) continue;
+    auto& fm = pe_scene.splash_meshes[fi++];
+    fm->visible = true;
+    fm->position.set(f.x, f.y, f.z);
+    fm->rotation.set(f.rx, f.ry, f.rz);
+    if (f.is_copper_jacket) {
+      fm->scale.set(f.radius_m * 3.2, f.radius_m * 0.65, f.radius_m * 1.4);
+      if (fm->material) {
+        fm->material->color = fs::Color(0xe67e22u);
+        fm->material->emissive = fs::Color(0xc2410cu);
+        fm->material->emissiveIntensity = 0.65;
+      }
+    } else {
+      fm->scale.set(f.radius_m * 1.6, f.radius_m * 1.6, f.radius_m * 1.6);
+      if (fm->material) {
+        fm->material->color = fs::Color(0xfef08au);
+        fm->material->emissive = fs::Color(0xf97316u);
+        fm->material->emissiveIntensity = 1.15;
+      }
+    }
+  }
+  for (; fi < pe_scene.splash_meshes.size(); ++fi) pe_scene.splash_meshes[fi]->visible = false;
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

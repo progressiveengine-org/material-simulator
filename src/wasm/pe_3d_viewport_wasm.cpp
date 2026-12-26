@@ -59,6 +59,7 @@
 #include "physics/hydrodynamic_ram_3d_solver.h"
 #include "physics/thermal_ablation_shock_3d_solver.h"
 #include "physics/granular_sandbags_3d_solver.h"
+#include "physics/bullet_collision_3d_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
@@ -857,6 +858,16 @@ struct Pe3DViewportApp {
   ms::GranularSandbagsPeScene gr25_pe{};
   std::string last_gr25_json = "{}";
   std::string last_gr25_prof_json = "{}";
+
+  // Scene 108 (Tab #64): 3D Mid-Air Bullet-on-Bullet Collision (1M FPS Macro, Fusion Weld, Splash Corona & Grazing Spin!)
+  std::string bc26_preset = "fmj_supersonic_splash";
+  double bc26_l_spd = 840.0, bc26_r_spd = 840.0, bc26_cal_mm = 7.62, bc26_off_mm = 0.0;
+  int bc26_view = 0;
+  bool bc26_user_interacted = false;
+  std::unique_ptr<ms::BulletCollision3DSolver> bc26_sim;
+  ms::BulletCollisionPeScene bc26_pe{};
+  std::string last_bc26_json = "{}";
+  std::string last_bc26_energy_json = "{}";
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -2130,6 +2141,28 @@ struct Pe3DViewportApp {
       orbit.target_yaw = 0.15; orbit.target_pitch = 0.92;
     } else {
       orbit.target_yaw = 0.52; orbit.target_pitch = 0.42;
+    }
+  }
+  void rebuildBulletCol26() {
+    bc26_user_interacted = false;
+    ms::BulletColConfig c{};
+    c.preset = ms::parseBulletColPresetKind(bc26_preset);
+    c.left_speed_ms = std::clamp(bc26_l_spd, 250.0, 1250.0);
+    c.right_speed_ms = std::clamp(bc26_r_spd, 250.0, 1250.0);
+    c.caliber_mm = std::clamp(bc26_cal_mm, 5.56, 14.5);
+    c.offset_mm = std::clamp(bc26_off_mm, 0.0, 12.0);
+    bc26_sim = std::make_unique<ms::BulletCollision3DSolver>(c);
+    bc26_sim->fire();
+    bc26_pe = ms::buildBulletCollision3DPEScene(*bc26_sim);
+    ms::setBulletCollisionCameraView(bc26_pe, bc26_view);
+    if (bc26_view == 1) {
+      orbit.target_yaw = 0.45; orbit.target_pitch = 0.14;
+    } else if (bc26_view == 2) {
+      orbit.target_yaw = 0.02; orbit.target_pitch = 0.04;
+    } else if (bc26_view == 3) {
+      orbit.target_yaw = 1.25; orbit.target_pitch = 0.10;
+    } else {
+      orbit.target_yaw = 0.34; orbit.target_pitch = 0.14;
     }
   }
 
@@ -3591,7 +3624,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 107:  // Scene 107 (Tab #63): 3D Granular Media (Drucker-Prager Dry Sand, Sandbags, Wet Clay & Gravel Berm)!
-      default:
         if (!gr25_sim) rebuildGranular25();
         if (gr25_sim && gr25_pe.scene) {
           if (!paused) {
@@ -3611,6 +3643,30 @@ struct Pe3DViewportApp {
             tx = 0.0; ty = 0.92; tz = 0.0; dist = 4.10;
           } else {
             tx = 0.0; ty = 1.05; tz = 0.0; dist = 4.35;
+          }
+        }
+        break;
+      case 108:  // Scene 108 (Tab #64): 3D Mid-Air Bullet-on-Bullet Collision (1M FPS Macro, Splash Corona & Fusion Weld!)
+      default:
+        if (!bc26_sim) rebuildBulletCol26();
+        if (bc26_sim && bc26_pe.scene) {
+          if (!paused) {
+            if (bc26_sim->summary().sim_time_us >= ms::BulletCollision3DSolver::kMaxSimUs - 1.0 && !bc26_user_interacted) {
+              bc26_sim->reset();
+              bc26_sim->fire();
+            }
+            (void)bc26_sim->step(dt);
+            ms::syncBulletCollision3DPEScene(bc26_pe, *bc26_sim);
+          }
+          sc = bc26_pe.scene.get(); cam = bc26_pe.camera.get();
+          if (bc26_view == 1) {
+            tx = 0.0; ty = 1.60; tz = 0.0; dist = 1.25;
+          } else if (bc26_view == 2) {
+            tx = 0.0; ty = 1.60; tz = 0.0; dist = 2.25;
+          } else if (bc26_view == 3) {
+            tx = 0.0; ty = 1.60; tz = 0.0; dist = 1.95;
+          } else {
+            tx = 0.0; ty = 1.60; tz = 0.0; dist = 2.15;
           }
         }
         break;
@@ -4365,6 +4421,10 @@ struct Pe3DViewportApp {
         title = "Drucker-Prager Granular Shear & Crater Elevation"; unit = "deg"; lo = 0.0; mid = 33.0; hi = 65.0;
         grad = "linear-gradient(90deg,#5c4033,#a87c4f,#d9be88,#f59e0b)";
         break;
+      case 108:
+        title = "Adiabatic Collision Seam Heating & Radial Splash Corona"; unit = "K"; lo = 300.0; mid = 1200.0; hi = 2400.0;
+        grad = "linear-gradient(90deg,#475569,#b45309,#f97316,#facc15,#fef9c3)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -4410,7 +4470,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 107);
+  const int next = std::clamp(scene_index, 0, 108);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -4490,6 +4550,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // 3/4 Granular Sandbox framing: 44x44 Drucker-Prager crater, ejecta curtain & military sandbag fortification!
     g_app.orbit.target_yaw = 0.52;
     g_app.orbit.target_pitch = 0.42;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 108 && g_app.active_scene != 108) {
+    // 1,000,000 FPS Macro 3/4 Shadowgraph framing: twin bullets, Mach cones & 360-deg molten splash corona!
+    g_app.orbit.target_yaw = 0.34;
+    g_app.orbit.target_pitch = 0.14;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -7515,6 +7580,63 @@ PE3D_EXPORT const char* pe3d_granular25_profile_json() {
   if (!g_app.gr25_sim) g_app.rebuildGranular25();
   g_app.last_gr25_prof_json = g_app.gr25_sim ? g_app.gr25_sim->profileJson() : "{}";
   return g_app.last_gr25_prof_json.c_str();
+}
+
+// Scene 108 (Tab #64): 3D Mid-Air Bullet-on-Bullet Collision Exports
+PE3D_EXPORT void pe3d_set_bullet_col26_params(
+    const char* preset, double l_spd, double r_spd, double cal_mm, double off_mm) {
+  const std::string np = preset ? std::string(preset) : "fmj_supersonic_splash";
+  const bool changed = (np != g_app.bc26_preset) ||
+                       (std::abs(l_spd - g_app.bc26_l_spd) > 5.0) ||
+                       (std::abs(r_spd - g_app.bc26_r_spd) > 5.0) ||
+                       (std::abs(cal_mm - g_app.bc26_cal_mm) > 0.1) ||
+                       (std::abs(off_mm - g_app.bc26_off_mm) > 0.1);
+  g_app.bc26_preset = np;
+  g_app.bc26_l_spd = std::clamp(l_spd, 250.0, 1250.0);
+  g_app.bc26_r_spd = std::clamp(r_spd, 250.0, 1250.0);
+  g_app.bc26_cal_mm = std::clamp(cal_mm, 5.56, 14.5);
+  g_app.bc26_off_mm = std::clamp(off_mm, 0.0, 12.0);
+  if (g_app.ready && (!g_app.bc26_sim || changed)) g_app.rebuildBulletCol26();
+}
+PE3D_EXPORT void pe3d_bullet_col26_fire() {
+  if (!g_app.bc26_sim) g_app.rebuildBulletCol26();
+  if (!g_app.bc26_sim) return;
+  g_app.bc26_user_interacted = true;
+  g_app.bc26_sim->reset();
+  g_app.bc26_sim->fire();
+  (void)g_app.bc26_sim->step(0.016);
+  if (g_app.bc26_pe.scene) ms::syncBulletCollision3DPEScene(g_app.bc26_pe, *g_app.bc26_sim);
+}
+PE3D_EXPORT void pe3d_bullet_col26_reset() {
+  if (!g_app.ready) return;
+  if (!g_app.bc26_sim) g_app.rebuildBulletCol26();
+  if (g_app.bc26_sim) {
+    g_app.bc26_user_interacted = true;
+    g_app.bc26_sim->reset();
+    if (g_app.bc26_pe.scene) ms::syncBulletCollision3DPEScene(g_app.bc26_pe, *g_app.bc26_sim);
+  }
+}
+PE3D_EXPORT void pe3d_bullet_col26_set_view(int view_idx) {
+  g_app.bc26_view = std::clamp(view_idx, 0, 3);
+  if (g_app.bc26_pe.scene) {
+    ms::setBulletCollisionCameraView(g_app.bc26_pe, g_app.bc26_view);
+    if (g_app.bc26_sim) ms::syncBulletCollision3DPEScene(g_app.bc26_pe, *g_app.bc26_sim);
+  }
+  if (g_app.bc26_view == 1) { g_app.orbit.target_yaw = 0.45; g_app.orbit.target_pitch = 0.14; }
+  else if (g_app.bc26_view == 2) { g_app.orbit.target_yaw = 0.02; g_app.orbit.target_pitch = 0.04; }
+  else if (g_app.bc26_view == 3) { g_app.orbit.target_yaw = 1.25; g_app.orbit.target_pitch = 0.10; }
+  else { g_app.orbit.target_yaw = 0.34; g_app.orbit.target_pitch = 0.14; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_bullet_col26_status_json() {
+  if (!g_app.bc26_sim) g_app.rebuildBulletCol26();
+  g_app.last_bc26_json = g_app.bc26_sim ? g_app.bc26_sim->statusJson() : "{}";
+  return g_app.last_bc26_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_bullet_col26_energy_json() {
+  if (!g_app.bc26_sim) g_app.rebuildBulletCol26();
+  g_app.last_bc26_energy_json = g_app.bc26_sim ? g_app.bc26_sim->energyJson() : "{}";
+  return g_app.last_bc26_energy_json.c_str();
 }
 
 }  // extern "C"

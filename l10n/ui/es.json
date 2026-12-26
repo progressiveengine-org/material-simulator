@@ -647,5 +647,19 @@
   "ui.m63_btn_clay": "Arcilla húmeda cohesiva",
   "ui.m63_btn_gravel": "Berma de grava granítica",
   "ui.m63_launch": "Lanzar impacto",
-  "ui.m63_reset": "Alisar lecho"
+  "ui.m63_reset": "Alisar lecho",
+  "showcase.bullet_collision_26": "3D Colisión de Balas en Pleno Vuelo (1M FPS Deformación Taylor, Fusión de Plomo y Corona 360°)",
+  "ui.m64_preset": "Escenario de colisión aérea",
+  "ui.m64_view": "Encuadre de cámara 3D",
+  "ui.m64_lspd": "Velocidad bala izquierda v_L (m/s)",
+  "ui.m64_rspd": "Velocidad bala derecha v_R (m/s)",
+  "ui.m64_cal": "Calibre D (mm)",
+  "ui.m64_off": "Desfase axial b (mm, 0=Frontal / 5.2=Rasante)",
+  "ui.m64_energy": "Balance energético (Plástica / Corona / Residual) y temperatura",
+  "ui.m64_btn_fmj": "FMJ 1680 m/s Corona",
+  "ui.m64_btn_lead": "Fusión de plomo",
+  "ui.m64_btn_ap": "Corte tungsteno AP",
+  "ui.m64_btn_graze": "Roce 5.2 mm (Giro)",
+  "ui.m64_fire": "Disparar ambas balas",
+  "ui.m64_reset": "Reiniciar banco macro"
 }

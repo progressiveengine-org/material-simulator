@@ -110,6 +110,7 @@
     hydrodynamic_ram_23: 105,
     thermal_ablation_shock_24: 106,
     granular_sandbags_25: 107,
+    bullet_collision_26: 108,
   };
 
   let pe3dDebounceTimer = 0;
@@ -334,6 +335,9 @@
     }
     if (activeTab === "granular_sandbags_25") {
       sc = 107;
+    }
+    if (activeTab === "bullet_collision_26") {
+      sc = 108;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1228,6 +1232,16 @@
           ["string", "number", "number", "number", "number"],
           [sc_g, sp, ms, ph, co]);
       }
+      if (scope === "all" || scope === "bullet_collision_26") {
+        const pr = document.getElementById("inp-m64-preset").value;
+        const ls = parseFloat(document.getElementById("inp-m64-lspd").value) || 840.0;
+        const rs = parseFloat(document.getElementById("inp-m64-rspd").value) || 840.0;
+        const ca = parseFloat(document.getElementById("inp-m64-cal").value) || 7.62;
+        const of = parseFloat(document.getElementById("inp-m64-off").value) || 0.0;
+        pe3dMod.ccall("pe3d_set_bullet_col26_params", null,
+          ["string", "number", "number", "number", "number"],
+          [pr, ls, rs, ca, of]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1238,7 +1252,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1247,7 +1261,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=90";
+  const WASM_VER = "v=91";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4522,6 +4536,7 @@
       document.getElementById("panel-m61").classList.toggle("hidden", activeTab !== "hydrodynamic_ram_23");
       document.getElementById("panel-m62").classList.toggle("hidden", activeTab !== "thermal_ablation_shock_24");
       document.getElementById("panel-m63").classList.toggle("hidden", activeTab !== "granular_sandbags_25");
+      document.getElementById("panel-m64").classList.toggle("hidden", activeTab !== "bullet_collision_26");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -9022,6 +9037,100 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 108 (Tab #64): 3D Mid-Air Bullet-on-Bullet Collision (1M FPS Macro, Fusion Weld & Splash Corona!)
+  function drawBulletEnergyCanvas(ed) {
+    const cv = document.getElementById("canvas-m64-energy");
+    if (!cv || !ed) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#0b1120"; c.fillRect(0, 0, W, H);
+    const bars = [
+      ["Plastic Work", Number(ed.plastic ?? 0), "#f59e0b"],
+      ["Splash Corona", Number(ed.splash ?? 0), "#ef4444"],
+      ["Residual KE", Number(ed.residual ?? 100), "#38bdf8"],
+    ];
+    bars.forEach(([label, pct, col], i) => {
+      const y = 16 + i * 28;
+      c.fillStyle = "#cbd5e1"; c.font = "10.5px system-ui, sans-serif";
+      c.fillText(label, 8, y + 12);
+      c.fillStyle = "#1e293b"; c.fillRect(96, y, 175, 15);
+      c.fillStyle = col; c.fillRect(96, y, 175 * Math.min(1, pct / 100), 15);
+      c.fillStyle = "#f8fafc"; c.fillText(`${pct.toFixed(0)}%`, 278, y + 12);
+    });
+    const tk = Number(ed.temp_k ?? 300), mk = Number(ed.melt_k ?? 600);
+    c.fillStyle = tk >= mk ? "#f97316" : "#94a3b8";
+    c.font = "600 11px system-ui, sans-serif";
+    c.fillText(`Seam Temp: ${tk.toFixed(0)} K  (Lead Melt = ${mk.toFixed(0)} K)${tk >= mk ? " -- MELT/WELD!" : ""}`, 8, H - 10);
+  }
+
+  function applyBulletColPreset(preset, lspd, rspd, cal, off, viewIdx, msg) {
+    document.getElementById("inp-m64-preset").value = preset;
+    document.getElementById("inp-m64-lspd").value = String(lspd);
+    document.getElementById("val-m64-lspd").textContent = String(lspd);
+    document.getElementById("inp-m64-rspd").value = String(rspd);
+    document.getElementById("val-m64-rspd").textContent = String(rspd);
+    document.getElementById("inp-m64-cal").value = String(cal);
+    document.getElementById("val-m64-cal").textContent = String(cal);
+    document.getElementById("inp-m64-off").value = String(off);
+    document.getElementById("val-m64-off").textContent = String(off);
+    if (typeof viewIdx === "number") {
+      document.getElementById("inp-m64-view").value = String(viewIdx);
+      if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_bullet_col26_set_view", null, ["number"], [viewIdx]);
+    }
+    simClockS = 0;
+    pushSlidersToPe3D("bullet_collision_26", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_bullet_col26_fire", null, [], []);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m64-preset").addEventListener("change", () => {
+    const pr = document.getElementById("inp-m64-preset").value;
+    const def = (pr === "crimean_lead_fusion") ? [410, 410, 11.4, 0.0]
+              : (pr === "ap_tungsten_split")   ? [920, 840, 12.7, 0.0]
+              : (pr === "grazing_ricochet")    ? [820, 820, 7.62, 5.2] : [840, 840, 7.62, 0.0];
+    document.getElementById("inp-m64-lspd").value = String(def[0]); document.getElementById("val-m64-lspd").textContent = String(def[0]);
+    document.getElementById("inp-m64-rspd").value = String(def[1]); document.getElementById("val-m64-rspd").textContent = String(def[1]);
+    document.getElementById("inp-m64-cal").value = String(def[2]);  document.getElementById("val-m64-cal").textContent = String(def[2]);
+    document.getElementById("inp-m64-off").value = String(def[3]);  document.getElementById("val-m64-off").textContent = String(def[3]);
+    simClockS = 0; pushSlidersToPe3D("bullet_collision_26", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m64-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m64-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_bullet_col26_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m64-lspd", "inp-m64-rspd", "inp-m64-cal", "inp-m64-off"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("bullet_collision_26", false); forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m64-fmj").addEventListener("click", () => {
+    applyBulletColPreset("fmj_supersonic_splash", 840, 840, 7.62, 0.0, 0,
+      "7.62 mm FMJ SUPERSONIC HEAD-ON (1,680 m/s): Hydrodynamic radial splash corona & 96 molten lead/copper droplets!");
+  });
+  document.getElementById("btn-m64-lead").addEventListener("click", () => {
+    applyBulletColPreset("crimean_lead_fusion", 410, 410, 11.4, 0.0, 1,
+      "CRIMEAN / GALLIPOLI LEAD MINIE FUSION: Two soft lead bullets pressure-weld into one iconic fused twin pancake!");
+  });
+  document.getElementById("btn-m64-ap").addEventListener("click", () => {
+    applyBulletColPreset("ap_tungsten_split", 920, 840, 12.7, 0.0, 0,
+      "12.7 mm TUNGSTEN AP vs SOFT FMJ: Sintered tungsten core slices straight through soft bullet & shreds copper jacket!");
+  });
+  document.getElementById("btn-m64-graze").addEventListener("click", () => {
+    applyBulletColPreset("grazing_ricochet", 820, 820, 7.62, 5.2, 2,
+      "OFF-AXIS GRAZING COLLISION (5.2 mm): Shear gouging spins both bullets at >20 krad/s & deflects off-axis!");
+  });
+  document.getElementById("btn-m64-fire").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) { simClockS = 0; pe3dMod.ccall("pe3d_bullet_col26_fire", null, [], []); }
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m64-reset").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_bullet_col26_reset", null, [], []);
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -10210,6 +10319,32 @@
     updateTelemetry(items, kind, s.outcome || "GRANULAR TEST BED ARMED");
   }
 
+  function renderTab64BulletCol26() {
+    let s = {};
+    let ed = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_bullet_col26_status_json", "string", [], []) || "{}");
+        ed = JSON.parse(pe3dMod.ccall("pe3d_bullet_col26_energy_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (ed) drawBulletEnergyCanvas(ed);
+
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 108: Mid-Air Bullet-on-Bullet Collision (1M FPS Taylor Mushrooming, Lead Fusion & Splash Corona)", 22, 30);
+
+    const items = [
+      ["Collision Regime", `${s.preset_name || "FMJ Head-On"} | ${s.regime_code || "INBOUND"} | t = ${Number(s.sim_time_us ?? 0).toFixed(1)} us`],
+      ["COM Impact Kinematics", `Closing Speed ${Number(s.closing_speed_ms ?? 1680).toFixed(0)} m/s | E_com ${Number(s.com_energy_j ?? 0).toFixed(0)} J | Hugoniot P_H ${Number(s.hugoniot_pressure_gpa ?? 0).toFixed(2)} GPa`],
+      ["Taylor Mushrooming & Weld", `L ${Number(s.left_mushroom_ratio ?? 1).toFixed(2)}x | R ${Number(s.right_mushroom_ratio ?? 1).toFixed(2)}x | Seam ${Number(s.interface_temp_k ?? 300).toFixed(0)} K${s.fused_weld ? " (FUSION WELDED!)" : ""}`],
+      ["360 deg Radial Splash", `Corona Radius ${Number(s.corona_radius_mm ?? 0).toFixed(1)} mm | Droplets & Jacket Shards: ${s.splash_count ?? 0}`],
+      ["Grazing Deflection & Spin", `Deflection ${Number(s.deflection_deg ?? 0).toFixed(1)} deg | Tumble Spin ${Number(s.spin_rate_krad_s ?? 0).toFixed(1)} krad/s`],
+    ];
+    const kind = s.fused_weld ? "safe" : (s.collided ? "warn" : "safe");
+    updateTelemetry(items, kind, s.outcome || "TWO BULLETS INBOUND");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -10313,6 +10448,7 @@
     else if (activeTab === "hydrodynamic_ram_23") renderTab61HydroRam23();
     else if (activeTab === "thermal_ablation_shock_24") renderTab62Thermal24();
     else if (activeTab === "granular_sandbags_25") renderTab63Granular25();
+    else if (activeTab === "bullet_collision_26") renderTab64BulletCol26();
     else renderMillingEmMultiscale();
   }
 

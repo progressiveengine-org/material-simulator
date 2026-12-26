@@ -132,6 +132,7 @@
     <button class="tab" data-tab="hydrodynamic_ram_23" data-cat="fluids" data-i18n="showcase.hydrodynamic_ram_23">3D Hydrodynamic Ram (HRAM), Rayleigh-Plesset Cavitation &amp; Self-Sealing Rubber Fuel Tank</button>
     <button class="tab" data-tab="thermal_ablation_shock_24" data-cat="thermal" data-i18n="showcase.thermal_ablation_shock_24">3D Thermodynamics, TPS Heat Shield Ablation, Aerogel, Laser Burn-Through &amp; Thermal Shock</button>
     <button class="tab" data-tab="granular_sandbags_25" data-cat="structures" data-i18n="showcase.granular_sandbags_25">3D Granular Media (Drucker-Prager Dry Sand, 32-Bag Sandbag Wall, Wet Clay &amp; Gravel Berm)</button>
+    <button class="tab" data-tab="bullet_collision_26" data-cat="ballistics" data-i18n="showcase.bullet_collision_26">3D Mid-Air Bullet-on-Bullet Collision (1M FPS Taylor Mushrooming, Lead Fusion Weld &amp; 360 deg Splash Corona)</button>
   </nav>
 
   <main class="workspace">
@@ -2958,6 +2959,51 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m64" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m64_preset">Mid-Air Collision Scenario</span>
+          <select id="inp-m64-preset">
+            <option value="fmj_supersonic_splash">7.62 mm FMJ Head-On (1,680 m/s -- 360 deg Molten Splash Corona!)</option>
+            <option value="crimean_lead_fusion">Crimean / Gallipoli Soft Lead Minie (820 m/s -- Fusion Welded Twin!)</option>
+            <option value="ap_tungsten_split">12.7 mm Tungsten AP Core vs FMJ (Hard Core Splits Soft Bullet!)</option>
+            <option value="grazing_ricochet">Off-Axis Grazing Hit (5.2 mm Offset -- Violent Spin &amp; Deflection!)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m64_view">3D Camera Framing</span>
+          <select id="inp-m64-view">
+            <option value="0">1,000,000 FPS Macro 3/4 Shadowgraph Hero (Mach Cones + Splash)</option>
+            <option value="1">Collision Seam Ultra-Macro (Fused Lead Pancake / Copper Petals!)</option>
+            <option value="2">Pure Side Chronograph Profile (Exact Offset &amp; Deflection Angle)</option>
+            <option value="3">Axial End-On View (360 deg Radial Molten Splash Disk!)</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m64_lspd">Left Bullet Velocity v_L (m/s)</span>: <strong id="val-m64-lspd">840</strong></span>
+          <input id="inp-m64-lspd" type="range" min="250" max="1250" step="20" value="840" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m64_rspd">Right Bullet Velocity v_R (m/s)</span>: <strong id="val-m64-rspd">840</strong></span>
+          <input id="inp-m64-rspd" type="range" min="250" max="1250" step="20" value="840" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m64_cal">Caliber D (mm)</span>: <strong id="val-m64-cal">7.62</strong></span>
+          <input id="inp-m64-cal" type="range" min="5.56" max="14.5" step="0.2" value="7.62" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m64_off">Impact Axis Offset b (mm, 0=Head-On / 5.2=Grazing)</span>: <strong id="val-m64-off">0.0</strong></span>
+          <input id="inp-m64-off" type="range" min="0.0" max="12.0" step="0.2" value="0.0" />
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m64_energy">COM Energy Partition (Plastic Work / Splash / Residual) &amp; Seam Temp</span>
+          <canvas id="canvas-m64-energy" width="320" height="135" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#0b1120;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m64-fmj" type="button" data-i18n="ui.m64_btn_fmj">FMJ 1680m/s Splash</button>
+          <button id="btn-m64-lead" type="button" data-i18n="ui.m64_btn_lead">Crimean Lead Weld</button>
+          <button id="btn-m64-ap" type="button" data-i18n="ui.m64_btn_ap">Tungsten AP Split</button>
+          <button id="btn-m64-graze" type="button" data-i18n="ui.m64_btn_graze">Grazing 5.2mm Spin</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m64-fire" type="button" class="primary" data-i18n="ui.m64_fire">Fire Both Bullets</button>
+          <button id="btn-m64-reset" type="button" data-i18n="ui.m64_reset">Reset Macro Rig</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -3064,6 +3110,6 @@ G01 X-110 Y20 Z-24</textarea>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=90"></script>
+  <script src="app.js?v=91"></script>
 </body>
 </html>

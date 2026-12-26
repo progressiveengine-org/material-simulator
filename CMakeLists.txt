@@ -101,6 +101,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/hydrodynamic_ram_3d_solver.cpp
   src/physics/thermal_ablation_shock_3d_solver.cpp
   src/physics/granular_sandbags_3d_solver.cpp
+  src/physics/bullet_collision_3d_solver.cpp
   src/physics/implicit_fem_phase_field_3d.cpp
   src/physics/interactive_crt_v5_solver.cpp
   src/physics/inverse_calibration_solver.cpp
@@ -297,7 +298,8 @@ if(MS_TESTS)
       spall_liner_rubber_3d_test
       hydrodynamic_ram_3d_test
       thermal_ablation_shock_3d_test
-      granular_sandbags_3d_test)
+      granular_sandbags_3d_test
+      bullet_collision_3d_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

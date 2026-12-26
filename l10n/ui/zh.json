@@ -647,5 +647,19 @@
   "ui.m63_btn_clay": "湿润黏性土",
   "ui.m63_btn_gravel": "花岗岩碎石堤",
   "ui.m63_launch": "发射撞击",
-  "ui.m63_reset": "平整沙床"
+  "ui.m63_reset": "平整沙床",
+  "showcase.bullet_collision_26": "3D 空中子弹对撞（百万帧微距：泰勒蘑菇变形、铅弹冷焊融合与 360° 熔融飞溅日冕）",
+  "ui.m64_preset": "空中对撞工况",
+  "ui.m64_view": "3D 相机视角",
+  "ui.m64_lspd": "左弹丸速度 v_L (m/s)",
+  "ui.m64_rspd": "右弹丸速度 v_R (m/s)",
+  "ui.m64_cal": "口径 D (mm)",
+  "ui.m64_off": "轴线偏心距 b (mm，0=正面 / 5.2=擦边)",
+  "ui.m64_energy": "质心能量分配（塑性功 / 飞溅 / 剩余）与接缝温升",
+  "ui.m64_btn_fmj": "FMJ 1680m/s 飞溅",
+  "ui.m64_btn_lead": "克里米亚铅弹融合",
+  "ui.m64_btn_ap": "钨芯 AP 劈裂",
+  "ui.m64_btn_graze": "5.2mm 擦边偏转",
+  "ui.m64_fire": "对射两枚子弹",
+  "ui.m64_reset": "重置微距实验台"
 }

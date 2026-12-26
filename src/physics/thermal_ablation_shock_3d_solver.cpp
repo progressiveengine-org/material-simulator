@@ -265,7 +265,7 @@ ThermSummary ThermalAblationShock3DSolver::step(double dt_s) {
                 const double q_abl = q_net * abl_share;
                 q_net -= q_abl;
                 const double d_rec = (q_abl / (mp.rho * mp.latent_mj_kg * 1e6)) * sub_dt *
-                                     ((cfg_.material == ThermMaterialKind::SteelBurnthrough) ? 11.5 : 1.15);
+                                     ((cfg_.material == ThermMaterialKind::SteelBurnthrough) ? 11.5 : 3.6);
                 recess_[id2] = std::min(thick_m * 1.05, recess_[id2] + d_rec);
                 char_frac_[id2] = std::min(1.0, char_frac_[id2] + d_rec / std::max(0.002, thick_m * 0.35));
               }

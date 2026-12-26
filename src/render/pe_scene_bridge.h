@@ -26,6 +26,7 @@
 #include "physics/bridge_mechanics_3d_solver.h"
 #include "physics/building_collapse_soil_solver.h"
 #include "physics/building_izba_collapse_3d_solver.h"
+#include "physics/bullet_collision_3d_solver.h"
 #include "physics/cad_drop_fracture_3d_solver.h"
 #include "physics/cad_step_tet_mesher.h"
 #include "physics/cad_tet_mesher_bench.h"
@@ -1535,6 +1536,25 @@ struct GranularSandbagsPeScene {
 [[nodiscard]] GranularSandbagsPeScene buildGranularSandbags3DPEScene(const GranularSandbags3DSolver& sim);
 void syncGranularSandbags3DPEScene(GranularSandbagsPeScene& pe_scene, const GranularSandbags3DSolver& sim);
 void setGranularSandbagsCameraView(GranularSandbagsPeScene& pe_scene, int view_idx);
+
+/// Scene 108 (Tab #64): 3D Mid-Air Bullet-on-Bullet Collision (1,000,000 FPS Macro Lab) --
+/// Live Taylor Mushrooming, Crimean Lead Fusion Welding, 360 deg Splash Corona & Grazing Spin!
+struct BulletCollisionPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> left_bullet_mesh;
+  std::shared_ptr<fs::Mesh> right_bullet_mesh;
+  std::shared_ptr<fs::Mesh> left_mach_cone;
+  std::shared_ptr<fs::Mesh> right_mach_cone;
+  std::shared_ptr<fs::Mesh> corona_disk_mesh;
+  std::shared_ptr<fs::Mesh> shock_ring_mesh;
+  std::vector<std::shared_ptr<fs::Mesh>> splash_meshes;
+  int view_mode = 0;  // 0=Macro 3/4 Hero, 1=Weld/Seam Ultra-Macro, 2=Side Ballistic Profile, 3=Axial Corona View
+};
+
+[[nodiscard]] BulletCollisionPeScene buildBulletCollision3DPEScene(const BulletCollision3DSolver& sim);
+void syncBulletCollision3DPEScene(BulletCollisionPeScene& pe_scene, const BulletCollision3DSolver& sim);
+void setBulletCollisionCameraView(BulletCollisionPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
