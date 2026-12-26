@@ -199,18 +199,32 @@ int main() {
       for (int i = 0; i < 80; ++i) (void)sim_obl.step(0.016);
       const auto m_obl = sim_obl.buildDeformedArmorPlateMesh();
       verifyMesh(m_obl, "Oblique 40 deg perforated armor mesh must be valid");
-      // Verify front ring (ir=0) centroid is centered at y_entry_local and rear ring centroid at y_exit_local!
+      // Transform displaced front & rear bore rings by plate rotation (-th) into WORLD coordinates
+      // and prove BOTH bore centroids AND top/bottom bore walls stay strictly horizontal (< 3 mm drift)!
       const std::size_t stride = static_cast<std::size_t>(ArmorRegimeTester3DSolver::kNTheta + 1);
       const std::size_t rear_off = static_cast<std::size_t>(ArmorRegimeTester3DSolver::kNRad + 1) * stride;
-      double fy_sum = 0.0, ry_sum = 0.0;
+      const double ct = std::cos(th), st = std::sin(th);
+      auto toWorldY = [&](std::size_t vi) {
+        const double lx = m_obl.positions[vi * 3u + 0u];
+        const double ly = m_obl.positions[vi * 3u + 1u];
+        return ArmorRegimeTester3DSolver::kPlateCenterY - lx * st + ly * ct;
+      };
+      double fwy_sum = 0.0, rwy_sum = 0.0;
       for (int it = 0; it < ArmorRegimeTester3DSolver::kNTheta; ++it) {
-        fy_sum += m_obl.positions[static_cast<std::size_t>(it) * 3u + 1u];
-        ry_sum += m_obl.positions[(rear_off + static_cast<std::size_t>(it)) * 3u + 1u];
+        fwy_sum += toWorldY(static_cast<std::size_t>(it));
+        rwy_sum += toWorldY(rear_off + static_cast<std::size_t>(it));
       }
-      const double fy_avg = fy_sum / static_cast<double>(ArmorRegimeTester3DSolver::kNTheta);
-      const double ry_avg = ry_sum / static_cast<double>(ArmorRegimeTester3DSolver::kNTheta);
-      check(std::abs(fy_avg - g.y_entry_local) < 0.005 && std::abs(ry_avg - g.y_exit_local) < 0.005,
-            "Front & rear bore rings must be strictly coaxial with sloped projectile trajectory");
+      const double fwy_avg = fwy_sum / static_cast<double>(ArmorRegimeTester3DSolver::kNTheta);
+      const double rwy_avg = rwy_sum / static_cast<double>(ArmorRegimeTester3DSolver::kNTheta);
+      const double top_f = toWorldY(0u);
+      const double top_r = toWorldY(rear_off);
+      const double bot_f = toWorldY(static_cast<std::size_t>(ArmorRegimeTester3DSolver::kNTheta / 2));
+      const double bot_r = toWorldY(rear_off + static_cast<std::size_t>(ArmorRegimeTester3DSolver::kNTheta / 2));
+      check(std::abs(fwy_avg - ArmorRegimeTester3DSolver::kPlateCenterY) < 0.003 &&
+                std::abs(rwy_avg - ArmorRegimeTester3DSolver::kPlateCenterY) < 0.003,
+            "World-space front & rear bore centroids must lie strictly on horizontal projectile flight axis (< 3 mm)");
+      check(std::abs(top_f - top_r) < 0.004 && std::abs(bot_f - bot_r) < 0.004,
+            "World-space top & bottom through-bore walls must be strictly parallel to horizontal projectile ray (< 4 mm)");
     }
     sim.setCutawaySection(false);
 
