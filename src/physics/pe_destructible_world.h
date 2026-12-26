@@ -37,6 +37,7 @@ enum class DestructibleKind : std::uint8_t {
   WBeamGuardrail = 6,       // DIN EN 1317 corrugated W-beam tension ribbon on Sigma-100 posts
   SteelBollard = 7,         // 90 mm red/white pedestrian barrier bollard
   GenericGlbProp = 8,       // Auto-classified from arbitrary GLB bounding box + material tags
+  RoadsideTree = 9,         // Mature deciduous boulevard tree: flexible trunk whip + falling leafy branches & bark!
 };
 
 enum class AnchorType : std::uint8_t {
@@ -60,6 +61,8 @@ enum class AudioEventKind : std::uint8_t {
   GlassShatter = 4,
   CanopyCollapse = 5,
   GuardrailScrape = 6,
+  WoodCrackBranchDrop = 7,
+  WindshieldSpiderweb = 8,
 };
 
 enum class SignPlateStyle : std::uint8_t {
@@ -69,6 +72,7 @@ enum class SignPlateStyle : std::uint8_t {
   CrossingBlue350 = 3,      // StVO 350 Royal-blue pedestrian crossing sign
   TrafficLightHead = 4,     // 3-aspect vertical Ampel signal box (red/amber/green)
   StreetLampHead = 5,       // Luminaire arm & LED lamp head
+  TreeCanopyCrown = 6,      // Deciduous boulevard tree leafy crown riding & whipping on trunk top!
 };
 
 /// Input vehicle rigid-body state passed each frame by DriveSim / Progressive Engine.
@@ -186,6 +190,20 @@ struct DestructibleAttachment3D {
   double glass_w = 2.0, glass_h = 2.2;
   bool detached = false;
   double vx = 0.0, vy = 0.0, vz = 0.0;
+  int branches_remaining = 0;   // For TreeCanopyCrown: drops 3-6 leafy branches on trunk shock!
+  double crown_radius_m = 1.65;
+};
+
+/// Rigid tumbling 3D leafy tree branch snapped from canopy crown by vehicle-trunk impact shockwave!
+struct FallingBranch3D {
+  double x = 0.0, y = 0.0, z = 0.0;
+  double vx = 0.0, vy = 0.0, vz = 0.0;
+  double rx = 0.0, ry = 0.0, rz = 0.0;
+  double wx = 0.0, wy = 0.0, wz = 0.0;
+  double length_m = 1.15;
+  double radius_m = 0.042;
+  double leaf_radius_m = 0.44;
+  bool active = false;
 };
 
 struct DestructibleDebris3D {
@@ -251,6 +269,8 @@ struct DestructibleWorldStats {
   int railings_guardrails_bent = 0;
   int canopies_damaged = 0;
   int glass_panels_shattered = 0;
+  int trees_struck = 0;
+  int branches_dropped = 0;
   int welds_broken = 0;
   int anchors_sheared = 0;
   int concrete_spalls = 0;
@@ -293,6 +313,8 @@ class DestructibleWorld3D {
                         double ground_y, double post_spacing_m = 2.0);
   int addSteelBollard(std::string_view tile_key, double x, double ground_y, double z,
                       AnchorType anchor = AnchorType::BreakawaySlipBase);
+  int addRoadsideTree(std::string_view tile_key, double x, double ground_y, double z,
+                      double trunk_diam_m = 0.36, double height_m = 5.4);
 
   /// Auto-classifies any DriveSim GLB asset descriptor into the matching destructible structural graph!
   int addFromGlbDescriptor(const GlbPropDescriptor& desc);
@@ -312,6 +334,7 @@ class DestructibleWorld3D {
   [[nodiscard]] const std::vector<DestructibleHinge3D>& hinges() const noexcept { return hinges_; }
   [[nodiscard]] const std::vector<DestructibleAttachment3D>& attachments() const noexcept { return attachments_; }
   [[nodiscard]] const std::vector<DestructibleDebris3D>& debris() const noexcept { return debris_; }
+  [[nodiscard]] const std::vector<FallingBranch3D>& fallingBranches() const noexcept { return branches_; }
   [[nodiscard]] const std::vector<DestructibleSpark3D>& sparks() const noexcept { return sparks_; }
   [[nodiscard]] double cellSizeM() const noexcept { return cell_size_m_; }
 
@@ -349,9 +372,11 @@ class DestructibleWorld3D {
   void updateAttachmentsAndGlass(double dt_s,
                                  const std::vector<VehicleRigidState>& vehicles,
                                  std::vector<DestructibleAudioEvent>& out_audio);
-  void updateDebrisAndSparks(double dt_s);
+  void updateDebrisAndSparks(double dt_s, const std::vector<VehicleRigidState>& vehicles);
   void spawnConcreteSpall(double x, double y, double z, int count, bool with_bolts);
   void spawnGlassShards(double x, double y, double z, double w, double h, double vx, double vz, int count);
+  void spawnTreeBranchesAndLeaves(double cx, double cy, double cz, double crown_r,
+                                  double veh_vx, double veh_vz, int branch_count, int leaf_bark_count);
   void spawnSparks(double x, double y, double z, double vx, double vy, double vz, int count);
   double nextRand() noexcept;
   void refreshStats();
@@ -368,6 +393,7 @@ class DestructibleWorld3D {
   std::vector<DestructibleHinge3D> hinges_;
   std::vector<DestructibleAttachment3D> attachments_;
   std::vector<DestructibleDebris3D> debris_;
+  std::vector<FallingBranch3D> branches_;
   std::vector<DestructibleSpark3D> sparks_;
   std::unordered_map<CellKey, std::vector<int>, CellKeyHash> spatial_grid_;
   std::vector<int> awake_object_ids_;
@@ -382,6 +408,7 @@ enum class ProvingStreetScenario : std::uint8_t {
   WBeamGuardrailRedirect = 1,    // Passat 3BG @ 72 km/h glancing 20 deg into EN 1317 W-beam -> redirects!
   CitaroFullBoulevard = 2,       // 12.2t Citaro Bus @ 52 km/h: Sign -> Ampel -> ZOB Railing -> DB703 Canopy!
   OpenWorldSleepBenchmark = 3,   // 100+ props across 4 streaming tiles: >80% stay SleepingIntact @ 0.00 ms!
+  TreeImpactBranchDrop = 4,      // Passat 3BG @ 48 km/h strikes mature boulevard tree -> trunk whip, falling branches & PVB windshield spiderweb!
 };
 
 struct ProvingStreetConfig {
@@ -409,6 +436,8 @@ struct ProvingStreetSummary {
   double peak_impact_kn = 0.0;
   double max_veh_dent_mm = 0.0;
   double redirect_yaw_deg = 0.0;
+  double windshield_crack_01 = 0.0;   // PVB laminated front windshield spiderweb intensity [0..1]
+  bool side_glass_shattered = false;  // Tempered ESG door glass diced into safety cubes!
   DestructibleWorldStats world_stats{};
   bool impacted = false;
   bool launched = false;

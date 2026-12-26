@@ -40,6 +40,7 @@ void DestructibleWorld3D::clear() {
   hinges_.clear();
   attachments_.clear();
   debris_.clear();
+  branches_.clear();
   sparks_.clear();
   spatial_grid_.clear();
   awake_object_ids_.clear();
@@ -162,6 +163,76 @@ int DestructibleWorld3D::addStvoRoadSign(
   return oid;
 }
 
+int DestructibleWorld3D::addRoadsideTree(
+    std::string_view tile_key, double x, double ground_y, double z,
+    double trunk_diam_m, double height_m) {
+  const int oid = static_cast<int>(objects_.size());
+  DestructibleObject3D obj{};
+  obj.id = oid;
+  obj.tile_key = std::string(tile_key);
+  obj.kind = DestructibleKind::RoadsideTree;
+  obj.anchor = AnchorType::CastInConcrete;
+  obj.ground_y = ground_y;
+  obj.steel_grade_mpa = default_steel_mpa_;
+  obj.node_begin = static_cast<int>(nodes_.size());
+  obj.beam_begin = static_cast<int>(beams_.size());
+  obj.hinge_begin = static_cast<int>(hinges_.size());
+  objects_.push_back(obj);
+
+  const double d_trunk = std::clamp(trunk_diam_m, 0.14, 0.65);
+  const double h_trunk = std::clamp(height_m * 0.66, 2.2, 4.8);
+  // Real European deciduous tree (Tilia/Acer): flexible orthotropic timber resisting vehicle impact!
+  const double mp_timber = 185000.0 * std::pow(d_trunk, 3.0);
+  int ids[5] = {};
+  for (int k = 0; k < 5; ++k) {
+    const double f = static_cast<double>(k) / 4.0;
+    DestructibleNode3D n{};
+    n.x = n.x0 = x;
+    n.y = n.y0 = ground_y + h_trunk * f;
+    n.z = n.z0 = z;
+    n.is_anchor = (k == 0);
+    n.is_heavy_column = (d_trunk >= 0.24);
+    const double m_node = (k == 0) ? 180.0 : ((k == 4) ? 110.0 : (58.0 * (d_trunk / 0.36)));
+    n.inv_mass = (k == 0) ? 0.0 : (1.0 / m_node);
+    n.object_id = oid;
+    ids[k] = static_cast<int>(nodes_.size());
+    nodes_.push_back(n);
+  }
+  for (int k = 0; k < 4; ++k) {
+    const double f = static_cast<double>(k) / 4.0;
+    DestructibleBeam3D b{};
+    b.a = ids[k]; b.b = ids[k + 1]; b.object_id = oid;
+    b.rest_len_m = b.cur_rest_len_m = h_trunk * 0.25;
+    b.radius_m = 0.5 * d_trunk * (1.08 - 0.34 * f);
+    b.color_hex = 0x523b28u;  // Furrowed European broadleaf bark brown
+    b.is_post = true;
+    b.is_heavy_column = (d_trunk >= 0.24);
+    beams_.push_back(b);
+  }
+  for (int k = 1; k <= 3; ++k) {
+    DestructibleHinge3D h{};
+    h.prev = ids[k - 1]; h.mid = ids[k]; h.next = ids[k + 1]; h.object_id = oid;
+    h.yield_angle_rad = 0.022;
+    h.tear_angle_rad = 1.65;
+    h.moment_capacity_nm = mp_timber;
+    hinges_.push_back(h);
+  }
+
+  DestructibleAttachment3D att{};
+  att.object_id = oid;
+  att.style = SignPlateStyle::TreeCanopyCrown;
+  att.node_prev = ids[3];
+  att.node_top = ids[4];
+  att.x = x; att.y = ground_y + h_trunk; att.z = z;
+  att.branches_remaining = 5;  // Drops 4-5 leafy branches on trunk shock!
+  att.crown_radius_m = std::clamp(height_m * 0.34, 1.35, 2.35);
+  objects_[static_cast<std::size_t>(oid)].attachment_idx = static_cast<int>(attachments_.size());
+  attachments_.push_back(att);
+
+  finishObjectBounds(oid);
+  return oid;
+}
+
 int DestructibleWorld3D::addTrafficLightAmpel(
     std::string_view tile_key, double x, double ground_y, double z,
     double yaw_rad, AnchorType anchor) {
@@ -226,6 +297,76 @@ int DestructibleWorld3D::addTrafficLightAmpel(
   return oid;
 }
 
+int DestructibleWorld3D::addRoadsideTree(
+    std::string_view tile_key, double x, double ground_y, double z,
+    double trunk_diam_m, double height_m) {
+  const int oid = static_cast<int>(objects_.size());
+  DestructibleObject3D obj{};
+  obj.id = oid;
+  obj.tile_key = std::string(tile_key);
+  obj.kind = DestructibleKind::RoadsideTree;
+  obj.anchor = AnchorType::CastInConcrete;
+  obj.ground_y = ground_y;
+  obj.steel_grade_mpa = default_steel_mpa_;
+  obj.node_begin = static_cast<int>(nodes_.size());
+  obj.beam_begin = static_cast<int>(beams_.size());
+  obj.hinge_begin = static_cast<int>(hinges_.size());
+  objects_.push_back(obj);
+
+  const double d_trunk = std::clamp(trunk_diam_m, 0.14, 0.65);
+  const double h_trunk = std::clamp(height_m * 0.66, 2.2, 4.8);
+  // Real European deciduous tree (Tilia/Acer): flexible orthotropic timber resisting vehicle impact!
+  const double mp_timber = 185000.0 * std::pow(d_trunk, 3.0);
+  int ids[5] = {};
+  for (int k = 0; k < 5; ++k) {
+    const double f = static_cast<double>(k) / 4.0;
+    DestructibleNode3D n{};
+    n.x = n.x0 = x;
+    n.y = n.y0 = ground_y + h_trunk * f;
+    n.z = n.z0 = z;
+    n.is_anchor = (k == 0);
+    n.is_heavy_column = (d_trunk >= 0.24);
+    const double m_node = (k == 0) ? 180.0 : ((k == 4) ? 110.0 : (58.0 * (d_trunk / 0.36)));
+    n.inv_mass = (k == 0) ? 0.0 : (1.0 / m_node);
+    n.object_id = oid;
+    ids[k] = static_cast<int>(nodes_.size());
+    nodes_.push_back(n);
+  }
+  for (int k = 0; k < 4; ++k) {
+    const double f = static_cast<double>(k) / 4.0;
+    DestructibleBeam3D b{};
+    b.a = ids[k]; b.b = ids[k + 1]; b.object_id = oid;
+    b.rest_len_m = b.cur_rest_len_m = h_trunk * 0.25;
+    b.radius_m = 0.5 * d_trunk * (1.08 - 0.34 * f);
+    b.color_hex = 0x523b28u;  // Furrowed European broadleaf bark brown
+    b.is_post = true;
+    b.is_heavy_column = (d_trunk >= 0.24);
+    beams_.push_back(b);
+  }
+  for (int k = 1; k <= 3; ++k) {
+    DestructibleHinge3D h{};
+    h.prev = ids[k - 1]; h.mid = ids[k]; h.next = ids[k + 1]; h.object_id = oid;
+    h.yield_angle_rad = 0.022;
+    h.tear_angle_rad = 1.65;
+    h.moment_capacity_nm = mp_timber;
+    hinges_.push_back(h);
+  }
+
+  DestructibleAttachment3D att{};
+  att.object_id = oid;
+  att.style = SignPlateStyle::TreeCanopyCrown;
+  att.node_prev = ids[3];
+  att.node_top = ids[4];
+  att.x = x; att.y = ground_y + h_trunk; att.z = z;
+  att.branches_remaining = 5;  // Drops 4-5 leafy branches on trunk shock!
+  att.crown_radius_m = std::clamp(height_m * 0.34, 1.35, 2.35);
+  objects_[static_cast<std::size_t>(oid)].attachment_idx = static_cast<int>(attachments_.size());
+  attachments_.push_back(att);
+
+  finishObjectBounds(oid);
+  return oid;
+}
+
 int DestructibleWorld3D::addStreetLampLaterne(
     std::string_view tile_key, double x, double ground_y, double z,
     double yaw_rad, AnchorType anchor) {
@@ -283,6 +424,76 @@ int DestructibleWorld3D::addStreetLampLaterne(
   att.node_top = ids[4];
   att.x = x; att.y = ground_y + 4.60; att.z = z;
   att.yaw_rad = yaw_rad;
+  objects_[static_cast<std::size_t>(oid)].attachment_idx = static_cast<int>(attachments_.size());
+  attachments_.push_back(att);
+
+  finishObjectBounds(oid);
+  return oid;
+}
+
+int DestructibleWorld3D::addRoadsideTree(
+    std::string_view tile_key, double x, double ground_y, double z,
+    double trunk_diam_m, double height_m) {
+  const int oid = static_cast<int>(objects_.size());
+  DestructibleObject3D obj{};
+  obj.id = oid;
+  obj.tile_key = std::string(tile_key);
+  obj.kind = DestructibleKind::RoadsideTree;
+  obj.anchor = AnchorType::CastInConcrete;
+  obj.ground_y = ground_y;
+  obj.steel_grade_mpa = default_steel_mpa_;
+  obj.node_begin = static_cast<int>(nodes_.size());
+  obj.beam_begin = static_cast<int>(beams_.size());
+  obj.hinge_begin = static_cast<int>(hinges_.size());
+  objects_.push_back(obj);
+
+  const double d_trunk = std::clamp(trunk_diam_m, 0.14, 0.65);
+  const double h_trunk = std::clamp(height_m * 0.66, 2.2, 4.8);
+  // Real European deciduous tree (Tilia/Acer): flexible orthotropic timber resisting vehicle impact!
+  const double mp_timber = 185000.0 * std::pow(d_trunk, 3.0);
+  int ids[5] = {};
+  for (int k = 0; k < 5; ++k) {
+    const double f = static_cast<double>(k) / 4.0;
+    DestructibleNode3D n{};
+    n.x = n.x0 = x;
+    n.y = n.y0 = ground_y + h_trunk * f;
+    n.z = n.z0 = z;
+    n.is_anchor = (k == 0);
+    n.is_heavy_column = (d_trunk >= 0.24);
+    const double m_node = (k == 0) ? 180.0 : ((k == 4) ? 110.0 : (58.0 * (d_trunk / 0.36)));
+    n.inv_mass = (k == 0) ? 0.0 : (1.0 / m_node);
+    n.object_id = oid;
+    ids[k] = static_cast<int>(nodes_.size());
+    nodes_.push_back(n);
+  }
+  for (int k = 0; k < 4; ++k) {
+    const double f = static_cast<double>(k) / 4.0;
+    DestructibleBeam3D b{};
+    b.a = ids[k]; b.b = ids[k + 1]; b.object_id = oid;
+    b.rest_len_m = b.cur_rest_len_m = h_trunk * 0.25;
+    b.radius_m = 0.5 * d_trunk * (1.08 - 0.34 * f);
+    b.color_hex = 0x523b28u;  // Furrowed European broadleaf bark brown
+    b.is_post = true;
+    b.is_heavy_column = (d_trunk >= 0.24);
+    beams_.push_back(b);
+  }
+  for (int k = 1; k <= 3; ++k) {
+    DestructibleHinge3D h{};
+    h.prev = ids[k - 1]; h.mid = ids[k]; h.next = ids[k + 1]; h.object_id = oid;
+    h.yield_angle_rad = 0.022;
+    h.tear_angle_rad = 1.65;
+    h.moment_capacity_nm = mp_timber;
+    hinges_.push_back(h);
+  }
+
+  DestructibleAttachment3D att{};
+  att.object_id = oid;
+  att.style = SignPlateStyle::TreeCanopyCrown;
+  att.node_prev = ids[3];
+  att.node_top = ids[4];
+  att.x = x; att.y = ground_y + h_trunk; att.z = z;
+  att.branches_remaining = 5;  // Drops 4-5 leafy branches on trunk shock!
+  att.crown_radius_m = std::clamp(height_m * 0.34, 1.35, 2.35);
   objects_[static_cast<std::size_t>(oid)].attachment_idx = static_cast<int>(attachments_.size());
   attachments_.push_back(att);
 
@@ -411,6 +622,76 @@ int DestructibleWorld3D::addZobUmlaufsperreRun(
   return oid;
 }
 
+int DestructibleWorld3D::addRoadsideTree(
+    std::string_view tile_key, double x, double ground_y, double z,
+    double trunk_diam_m, double height_m) {
+  const int oid = static_cast<int>(objects_.size());
+  DestructibleObject3D obj{};
+  obj.id = oid;
+  obj.tile_key = std::string(tile_key);
+  obj.kind = DestructibleKind::RoadsideTree;
+  obj.anchor = AnchorType::CastInConcrete;
+  obj.ground_y = ground_y;
+  obj.steel_grade_mpa = default_steel_mpa_;
+  obj.node_begin = static_cast<int>(nodes_.size());
+  obj.beam_begin = static_cast<int>(beams_.size());
+  obj.hinge_begin = static_cast<int>(hinges_.size());
+  objects_.push_back(obj);
+
+  const double d_trunk = std::clamp(trunk_diam_m, 0.14, 0.65);
+  const double h_trunk = std::clamp(height_m * 0.66, 2.2, 4.8);
+  // Real European deciduous tree (Tilia/Acer): flexible orthotropic timber resisting vehicle impact!
+  const double mp_timber = 185000.0 * std::pow(d_trunk, 3.0);
+  int ids[5] = {};
+  for (int k = 0; k < 5; ++k) {
+    const double f = static_cast<double>(k) / 4.0;
+    DestructibleNode3D n{};
+    n.x = n.x0 = x;
+    n.y = n.y0 = ground_y + h_trunk * f;
+    n.z = n.z0 = z;
+    n.is_anchor = (k == 0);
+    n.is_heavy_column = (d_trunk >= 0.24);
+    const double m_node = (k == 0) ? 180.0 : ((k == 4) ? 110.0 : (58.0 * (d_trunk / 0.36)));
+    n.inv_mass = (k == 0) ? 0.0 : (1.0 / m_node);
+    n.object_id = oid;
+    ids[k] = static_cast<int>(nodes_.size());
+    nodes_.push_back(n);
+  }
+  for (int k = 0; k < 4; ++k) {
+    const double f = static_cast<double>(k) / 4.0;
+    DestructibleBeam3D b{};
+    b.a = ids[k]; b.b = ids[k + 1]; b.object_id = oid;
+    b.rest_len_m = b.cur_rest_len_m = h_trunk * 0.25;
+    b.radius_m = 0.5 * d_trunk * (1.08 - 0.34 * f);
+    b.color_hex = 0x523b28u;  // Furrowed European broadleaf bark brown
+    b.is_post = true;
+    b.is_heavy_column = (d_trunk >= 0.24);
+    beams_.push_back(b);
+  }
+  for (int k = 1; k <= 3; ++k) {
+    DestructibleHinge3D h{};
+    h.prev = ids[k - 1]; h.mid = ids[k]; h.next = ids[k + 1]; h.object_id = oid;
+    h.yield_angle_rad = 0.022;
+    h.tear_angle_rad = 1.65;
+    h.moment_capacity_nm = mp_timber;
+    hinges_.push_back(h);
+  }
+
+  DestructibleAttachment3D att{};
+  att.object_id = oid;
+  att.style = SignPlateStyle::TreeCanopyCrown;
+  att.node_prev = ids[3];
+  att.node_top = ids[4];
+  att.x = x; att.y = ground_y + h_trunk; att.z = z;
+  att.branches_remaining = 5;  // Drops 4-5 leafy branches on trunk shock!
+  att.crown_radius_m = std::clamp(height_m * 0.34, 1.35, 2.35);
+  objects_[static_cast<std::size_t>(oid)].attachment_idx = static_cast<int>(attachments_.size());
+  attachments_.push_back(att);
+
+  finishObjectBounds(oid);
+  return oid;
+}
+
 int DestructibleWorld3D::addBikeRackHoop(
     std::string_view tile_key, double cx, double ground_y, double cz, double yaw_rad) {
   const int oid = static_cast<int>(objects_.size());
@@ -458,6 +739,76 @@ int DestructibleWorld3D::addBikeRackHoop(
     h.yield_angle_rad = 0.04; h.tear_angle_rad = 1.55; h.moment_capacity_nm = mp;
     hinges_.push_back(h);
   }
+
+  finishObjectBounds(oid);
+  return oid;
+}
+
+int DestructibleWorld3D::addRoadsideTree(
+    std::string_view tile_key, double x, double ground_y, double z,
+    double trunk_diam_m, double height_m) {
+  const int oid = static_cast<int>(objects_.size());
+  DestructibleObject3D obj{};
+  obj.id = oid;
+  obj.tile_key = std::string(tile_key);
+  obj.kind = DestructibleKind::RoadsideTree;
+  obj.anchor = AnchorType::CastInConcrete;
+  obj.ground_y = ground_y;
+  obj.steel_grade_mpa = default_steel_mpa_;
+  obj.node_begin = static_cast<int>(nodes_.size());
+  obj.beam_begin = static_cast<int>(beams_.size());
+  obj.hinge_begin = static_cast<int>(hinges_.size());
+  objects_.push_back(obj);
+
+  const double d_trunk = std::clamp(trunk_diam_m, 0.14, 0.65);
+  const double h_trunk = std::clamp(height_m * 0.66, 2.2, 4.8);
+  // Real European deciduous tree (Tilia/Acer): flexible orthotropic timber resisting vehicle impact!
+  const double mp_timber = 185000.0 * std::pow(d_trunk, 3.0);
+  int ids[5] = {};
+  for (int k = 0; k < 5; ++k) {
+    const double f = static_cast<double>(k) / 4.0;
+    DestructibleNode3D n{};
+    n.x = n.x0 = x;
+    n.y = n.y0 = ground_y + h_trunk * f;
+    n.z = n.z0 = z;
+    n.is_anchor = (k == 0);
+    n.is_heavy_column = (d_trunk >= 0.24);
+    const double m_node = (k == 0) ? 180.0 : ((k == 4) ? 110.0 : (58.0 * (d_trunk / 0.36)));
+    n.inv_mass = (k == 0) ? 0.0 : (1.0 / m_node);
+    n.object_id = oid;
+    ids[k] = static_cast<int>(nodes_.size());
+    nodes_.push_back(n);
+  }
+  for (int k = 0; k < 4; ++k) {
+    const double f = static_cast<double>(k) / 4.0;
+    DestructibleBeam3D b{};
+    b.a = ids[k]; b.b = ids[k + 1]; b.object_id = oid;
+    b.rest_len_m = b.cur_rest_len_m = h_trunk * 0.25;
+    b.radius_m = 0.5 * d_trunk * (1.08 - 0.34 * f);
+    b.color_hex = 0x523b28u;  // Furrowed European broadleaf bark brown
+    b.is_post = true;
+    b.is_heavy_column = (d_trunk >= 0.24);
+    beams_.push_back(b);
+  }
+  for (int k = 1; k <= 3; ++k) {
+    DestructibleHinge3D h{};
+    h.prev = ids[k - 1]; h.mid = ids[k]; h.next = ids[k + 1]; h.object_id = oid;
+    h.yield_angle_rad = 0.022;
+    h.tear_angle_rad = 1.65;
+    h.moment_capacity_nm = mp_timber;
+    hinges_.push_back(h);
+  }
+
+  DestructibleAttachment3D att{};
+  att.object_id = oid;
+  att.style = SignPlateStyle::TreeCanopyCrown;
+  att.node_prev = ids[3];
+  att.node_top = ids[4];
+  att.x = x; att.y = ground_y + h_trunk; att.z = z;
+  att.branches_remaining = 5;  // Drops 4-5 leafy branches on trunk shock!
+  att.crown_radius_m = std::clamp(height_m * 0.34, 1.35, 2.35);
+  objects_[static_cast<std::size_t>(oid)].attachment_idx = static_cast<int>(attachments_.size());
+  attachments_.push_back(att);
 
   finishObjectBounds(oid);
   return oid;
@@ -536,6 +887,76 @@ int DestructibleWorld3D::addZobCanopyShelter(
   att.glass_cz = p0z + (p1z - p0z) * 0.30;
   att.glass_w = 2.05;
   att.glass_h = 2.20;
+  objects_[static_cast<std::size_t>(oid)].attachment_idx = static_cast<int>(attachments_.size());
+  attachments_.push_back(att);
+
+  finishObjectBounds(oid);
+  return oid;
+}
+
+int DestructibleWorld3D::addRoadsideTree(
+    std::string_view tile_key, double x, double ground_y, double z,
+    double trunk_diam_m, double height_m) {
+  const int oid = static_cast<int>(objects_.size());
+  DestructibleObject3D obj{};
+  obj.id = oid;
+  obj.tile_key = std::string(tile_key);
+  obj.kind = DestructibleKind::RoadsideTree;
+  obj.anchor = AnchorType::CastInConcrete;
+  obj.ground_y = ground_y;
+  obj.steel_grade_mpa = default_steel_mpa_;
+  obj.node_begin = static_cast<int>(nodes_.size());
+  obj.beam_begin = static_cast<int>(beams_.size());
+  obj.hinge_begin = static_cast<int>(hinges_.size());
+  objects_.push_back(obj);
+
+  const double d_trunk = std::clamp(trunk_diam_m, 0.14, 0.65);
+  const double h_trunk = std::clamp(height_m * 0.66, 2.2, 4.8);
+  // Real European deciduous tree (Tilia/Acer): flexible orthotropic timber resisting vehicle impact!
+  const double mp_timber = 185000.0 * std::pow(d_trunk, 3.0);
+  int ids[5] = {};
+  for (int k = 0; k < 5; ++k) {
+    const double f = static_cast<double>(k) / 4.0;
+    DestructibleNode3D n{};
+    n.x = n.x0 = x;
+    n.y = n.y0 = ground_y + h_trunk * f;
+    n.z = n.z0 = z;
+    n.is_anchor = (k == 0);
+    n.is_heavy_column = (d_trunk >= 0.24);
+    const double m_node = (k == 0) ? 180.0 : ((k == 4) ? 110.0 : (58.0 * (d_trunk / 0.36)));
+    n.inv_mass = (k == 0) ? 0.0 : (1.0 / m_node);
+    n.object_id = oid;
+    ids[k] = static_cast<int>(nodes_.size());
+    nodes_.push_back(n);
+  }
+  for (int k = 0; k < 4; ++k) {
+    const double f = static_cast<double>(k) / 4.0;
+    DestructibleBeam3D b{};
+    b.a = ids[k]; b.b = ids[k + 1]; b.object_id = oid;
+    b.rest_len_m = b.cur_rest_len_m = h_trunk * 0.25;
+    b.radius_m = 0.5 * d_trunk * (1.08 - 0.34 * f);
+    b.color_hex = 0x523b28u;  // Furrowed European broadleaf bark brown
+    b.is_post = true;
+    b.is_heavy_column = (d_trunk >= 0.24);
+    beams_.push_back(b);
+  }
+  for (int k = 1; k <= 3; ++k) {
+    DestructibleHinge3D h{};
+    h.prev = ids[k - 1]; h.mid = ids[k]; h.next = ids[k + 1]; h.object_id = oid;
+    h.yield_angle_rad = 0.022;
+    h.tear_angle_rad = 1.65;
+    h.moment_capacity_nm = mp_timber;
+    hinges_.push_back(h);
+  }
+
+  DestructibleAttachment3D att{};
+  att.object_id = oid;
+  att.style = SignPlateStyle::TreeCanopyCrown;
+  att.node_prev = ids[3];
+  att.node_top = ids[4];
+  att.x = x; att.y = ground_y + h_trunk; att.z = z;
+  att.branches_remaining = 5;  // Drops 4-5 leafy branches on trunk shock!
+  att.crown_radius_m = std::clamp(height_m * 0.34, 1.35, 2.35);
   objects_[static_cast<std::size_t>(oid)].attachment_idx = static_cast<int>(attachments_.size());
   attachments_.push_back(att);
 
@@ -640,6 +1061,76 @@ int DestructibleWorld3D::addWBeamGuardrail(
   return oid;
 }
 
+int DestructibleWorld3D::addRoadsideTree(
+    std::string_view tile_key, double x, double ground_y, double z,
+    double trunk_diam_m, double height_m) {
+  const int oid = static_cast<int>(objects_.size());
+  DestructibleObject3D obj{};
+  obj.id = oid;
+  obj.tile_key = std::string(tile_key);
+  obj.kind = DestructibleKind::RoadsideTree;
+  obj.anchor = AnchorType::CastInConcrete;
+  obj.ground_y = ground_y;
+  obj.steel_grade_mpa = default_steel_mpa_;
+  obj.node_begin = static_cast<int>(nodes_.size());
+  obj.beam_begin = static_cast<int>(beams_.size());
+  obj.hinge_begin = static_cast<int>(hinges_.size());
+  objects_.push_back(obj);
+
+  const double d_trunk = std::clamp(trunk_diam_m, 0.14, 0.65);
+  const double h_trunk = std::clamp(height_m * 0.66, 2.2, 4.8);
+  // Real European deciduous tree (Tilia/Acer): flexible orthotropic timber resisting vehicle impact!
+  const double mp_timber = 185000.0 * std::pow(d_trunk, 3.0);
+  int ids[5] = {};
+  for (int k = 0; k < 5; ++k) {
+    const double f = static_cast<double>(k) / 4.0;
+    DestructibleNode3D n{};
+    n.x = n.x0 = x;
+    n.y = n.y0 = ground_y + h_trunk * f;
+    n.z = n.z0 = z;
+    n.is_anchor = (k == 0);
+    n.is_heavy_column = (d_trunk >= 0.24);
+    const double m_node = (k == 0) ? 180.0 : ((k == 4) ? 110.0 : (58.0 * (d_trunk / 0.36)));
+    n.inv_mass = (k == 0) ? 0.0 : (1.0 / m_node);
+    n.object_id = oid;
+    ids[k] = static_cast<int>(nodes_.size());
+    nodes_.push_back(n);
+  }
+  for (int k = 0; k < 4; ++k) {
+    const double f = static_cast<double>(k) / 4.0;
+    DestructibleBeam3D b{};
+    b.a = ids[k]; b.b = ids[k + 1]; b.object_id = oid;
+    b.rest_len_m = b.cur_rest_len_m = h_trunk * 0.25;
+    b.radius_m = 0.5 * d_trunk * (1.08 - 0.34 * f);
+    b.color_hex = 0x523b28u;  // Furrowed European broadleaf bark brown
+    b.is_post = true;
+    b.is_heavy_column = (d_trunk >= 0.24);
+    beams_.push_back(b);
+  }
+  for (int k = 1; k <= 3; ++k) {
+    DestructibleHinge3D h{};
+    h.prev = ids[k - 1]; h.mid = ids[k]; h.next = ids[k + 1]; h.object_id = oid;
+    h.yield_angle_rad = 0.022;
+    h.tear_angle_rad = 1.65;
+    h.moment_capacity_nm = mp_timber;
+    hinges_.push_back(h);
+  }
+
+  DestructibleAttachment3D att{};
+  att.object_id = oid;
+  att.style = SignPlateStyle::TreeCanopyCrown;
+  att.node_prev = ids[3];
+  att.node_top = ids[4];
+  att.x = x; att.y = ground_y + h_trunk; att.z = z;
+  att.branches_remaining = 5;  // Drops 4-5 leafy branches on trunk shock!
+  att.crown_radius_m = std::clamp(height_m * 0.34, 1.35, 2.35);
+  objects_[static_cast<std::size_t>(oid)].attachment_idx = static_cast<int>(attachments_.size());
+  attachments_.push_back(att);
+
+  finishObjectBounds(oid);
+  return oid;
+}
+
 int DestructibleWorld3D::addSteelBollard(
     std::string_view tile_key, double x, double ground_y, double z, AnchorType anchor) {
   const int oid = static_cast<int>(objects_.size());
@@ -681,6 +1172,76 @@ int DestructibleWorld3D::addSteelBollard(
     h.yield_angle_rad = 0.035; h.tear_angle_rad = 1.65; h.moment_capacity_nm = mp;
     hinges_.push_back(h);
   }
+
+  finishObjectBounds(oid);
+  return oid;
+}
+
+int DestructibleWorld3D::addRoadsideTree(
+    std::string_view tile_key, double x, double ground_y, double z,
+    double trunk_diam_m, double height_m) {
+  const int oid = static_cast<int>(objects_.size());
+  DestructibleObject3D obj{};
+  obj.id = oid;
+  obj.tile_key = std::string(tile_key);
+  obj.kind = DestructibleKind::RoadsideTree;
+  obj.anchor = AnchorType::CastInConcrete;
+  obj.ground_y = ground_y;
+  obj.steel_grade_mpa = default_steel_mpa_;
+  obj.node_begin = static_cast<int>(nodes_.size());
+  obj.beam_begin = static_cast<int>(beams_.size());
+  obj.hinge_begin = static_cast<int>(hinges_.size());
+  objects_.push_back(obj);
+
+  const double d_trunk = std::clamp(trunk_diam_m, 0.14, 0.65);
+  const double h_trunk = std::clamp(height_m * 0.66, 2.2, 4.8);
+  // Real European deciduous tree (Tilia/Acer): flexible orthotropic timber resisting vehicle impact!
+  const double mp_timber = 185000.0 * std::pow(d_trunk, 3.0);
+  int ids[5] = {};
+  for (int k = 0; k < 5; ++k) {
+    const double f = static_cast<double>(k) / 4.0;
+    DestructibleNode3D n{};
+    n.x = n.x0 = x;
+    n.y = n.y0 = ground_y + h_trunk * f;
+    n.z = n.z0 = z;
+    n.is_anchor = (k == 0);
+    n.is_heavy_column = (d_trunk >= 0.24);
+    const double m_node = (k == 0) ? 180.0 : ((k == 4) ? 110.0 : (58.0 * (d_trunk / 0.36)));
+    n.inv_mass = (k == 0) ? 0.0 : (1.0 / m_node);
+    n.object_id = oid;
+    ids[k] = static_cast<int>(nodes_.size());
+    nodes_.push_back(n);
+  }
+  for (int k = 0; k < 4; ++k) {
+    const double f = static_cast<double>(k) / 4.0;
+    DestructibleBeam3D b{};
+    b.a = ids[k]; b.b = ids[k + 1]; b.object_id = oid;
+    b.rest_len_m = b.cur_rest_len_m = h_trunk * 0.25;
+    b.radius_m = 0.5 * d_trunk * (1.08 - 0.34 * f);
+    b.color_hex = 0x523b28u;  // Furrowed European broadleaf bark brown
+    b.is_post = true;
+    b.is_heavy_column = (d_trunk >= 0.24);
+    beams_.push_back(b);
+  }
+  for (int k = 1; k <= 3; ++k) {
+    DestructibleHinge3D h{};
+    h.prev = ids[k - 1]; h.mid = ids[k]; h.next = ids[k + 1]; h.object_id = oid;
+    h.yield_angle_rad = 0.022;
+    h.tear_angle_rad = 1.65;
+    h.moment_capacity_nm = mp_timber;
+    hinges_.push_back(h);
+  }
+
+  DestructibleAttachment3D att{};
+  att.object_id = oid;
+  att.style = SignPlateStyle::TreeCanopyCrown;
+  att.node_prev = ids[3];
+  att.node_top = ids[4];
+  att.x = x; att.y = ground_y + h_trunk; att.z = z;
+  att.branches_remaining = 5;  // Drops 4-5 leafy branches on trunk shock!
+  att.crown_radius_m = std::clamp(height_m * 0.34, 1.35, 2.35);
+  objects_[static_cast<std::size_t>(oid)].attachment_idx = static_cast<int>(attachments_.size());
+  attachments_.push_back(att);
 
   finishObjectBounds(oid);
   return oid;
@@ -768,6 +1329,59 @@ void DestructibleWorld3D::spawnGlassShards(
     d.sy = 0.045 + 0.09 * nextRand();
     d.sz = 0.014;
     d.color_hex = (i % 2 == 0) ? 0x93c5fdu : 0xbae6fdu;
+    d.active = true;
+    debris_.push_back(d);
+  }
+}
+
+void DestructibleWorld3D::spawnTreeBranchesAndLeaves(
+    double cx, double cy, double cz, double crown_r,
+    double veh_vx, double veh_vz, int branch_count, int leaf_bark_count) {
+  // Spawn 3-6 full 3D leafy wooden branches snapping from the crown and tumbling onto hood & road!
+  for (int i = 0; i < branch_count && branches_.size() < 36u; ++i) {
+    const double ang = (2.0 * kPiP * static_cast<double>(i) / std::max(1, branch_count)) + (nextRand() - 0.5) * 0.6;
+    const double rad = crown_r * (0.45 + 0.45 * nextRand());
+    FallingBranch3D br{};
+    br.x = cx + std::cos(ang) * rad;
+    br.y = cy + 0.35 + 1.15 * nextRand();
+    br.z = cz + std::sin(ang) * rad;
+    // Slight knockback toward vehicle hood + outward spread so branches rain visibly over the car!
+    br.vx = -veh_vx * 0.08 + std::cos(ang) * (0.8 + 1.6 * nextRand());
+    br.vy = 0.5 + 1.6 * nextRand();
+    br.vz = -veh_vz * 0.08 + std::sin(ang) * (0.8 + 1.6 * nextRand());
+    br.rx = nextRand() * kPiP;
+    br.ry = nextRand() * kPiP;
+    br.rz = nextRand() * kPiP;
+    br.wx = (nextRand() - 0.5) * 7.5;
+    br.wy = (nextRand() - 0.5) * 7.5;
+    br.wz = (nextRand() - 0.5) * 7.5;
+    br.length_m = 0.92 + 0.55 * nextRand();
+    br.radius_m = 0.036 + 0.016 * nextRand();
+    br.leaf_radius_m = 0.38 + 0.16 * nextRand();
+    br.active = true;
+    branches_.push_back(br);
+    stats_.branches_dropped += 1;
+  }
+  // Spawn fluttering green leaves & brown bark splinters drifting down!
+  for (int i = 0; i < leaf_bark_count && debris_.size() < 220u; ++i) {
+    const double ang = 2.0 * kPiP * nextRand();
+    const double rad = crown_r * (0.3 + 0.75 * nextRand());
+    const bool is_bark = (i % 4 == 0);
+    DestructibleDebris3D d{};
+    d.x = cx + std::cos(ang) * (is_bark ? 0.25 : rad);
+    d.y = is_bark ? (default_ground_y_ + 0.65 + 0.9 * nextRand()) : (cy + 0.2 + 1.4 * nextRand());
+    d.z = cz + std::sin(ang) * (is_bark ? 0.25 : rad);
+    d.vx = std::cos(ang) * (is_bark ? (2.0 + 3.0 * nextRand()) : (0.6 + 1.8 * nextRand()));
+    d.vy = is_bark ? (1.2 + 2.4 * nextRand()) : (0.2 + 1.2 * nextRand());
+    d.vz = std::sin(ang) * (is_bark ? (2.0 + 3.0 * nextRand()) : (0.6 + 1.8 * nextRand()));
+    d.wx = (nextRand() - 0.5) * 18.0;
+    d.wy = (nextRand() - 0.5) * 18.0;
+    d.wz = (nextRand() - 0.5) * 18.0;
+    d.kind = is_bark ? 3 : 4;  // 3=bark splinter, 4=fluttering green leaf cluster
+    d.sx = is_bark ? (0.04 + 0.05 * nextRand()) : (0.11 + 0.08 * nextRand());
+    d.sy = is_bark ? 0.025 : 0.018;
+    d.sz = is_bark ? (0.09 + 0.08 * nextRand()) : (0.09 + 0.07 * nextRand());
+    d.color_hex = is_bark ? 0x5c4028u : ((i % 2 == 0) ? 0x3f7a2du : 0x5ea33cu);
     d.active = true;
     debris_.push_back(d);
   }
@@ -922,6 +1536,8 @@ void DestructibleWorld3D::resolveVehicleContactsForObject(
           recoil_k = 0.55;
         } else if (obj.kind == DestructibleKind::WBeamGuardrail) {
           recoil_k = 4.20;  // Strong EN 1317 lateral redirection ribbon impulse!
+        } else if (obj.kind == DestructibleKind::RoadsideTree) {
+          recoil_k = 1.65;  // Rigid mature tree trunk delivers authentic Euro NCAP pole/tree arrest!
         } else if (nd.is_heavy_column) {
           recoil_k = 1.05;
         }
@@ -942,9 +1558,11 @@ void DestructibleWorld3D::resolveVehicleContactsForObject(
 
         if (!obj.ever_struck) {
           obj.ever_struck = true;
-          const AudioEventKind ak = (obj.kind == DestructibleKind::WBeamGuardrail)
-                                        ? AudioEventKind::GuardrailScrape
-                                        : AudioEventKind::MetalClang;
+          const AudioEventKind ak = (obj.kind == DestructibleKind::RoadsideTree)
+                                        ? AudioEventKind::WoodCrackBranchDrop
+                                        : ((obj.kind == DestructibleKind::WBeamGuardrail)
+                                               ? AudioEventKind::GuardrailScrape
+                                               : AudioEventKind::MetalClang);
           out_audio.push_back(DestructibleAudioEvent{ak, obj.id, nd.x, nd.y, nd.z,
                                                      std::clamp(v_mag / 18.0, 0.25, 1.0)});
           stats_.total_audio_events += 1;
@@ -1257,16 +1875,77 @@ void DestructibleWorld3D::updateAttachmentsAndGlass(
       if (ln > 1e-4) {
         att.dir_x = dx / ln; att.dir_y = dy / ln; att.dir_z = dz / ln;
       }
+      // Impact shockwave travels up tree trunk -> shakes loose 4-5 leafy branches + bark & leaves!
+      if (att.style == SignPlateStyle::TreeCanopyCrown && att.branches_remaining > 0) {
+        const double top_disp = std::hypot(st.x - st.x0, st.z - st.z0);
+        if (obj.ever_struck || top_disp > 0.08) {
+          const int drop_n = att.branches_remaining;
+          att.branches_remaining = 0;
+          const double vx = vehicles.empty() ? 0.0 : vehicles[0].vx;
+          const double vz = vehicles.empty() ? 0.0 : vehicles[0].vz;
+          spawnTreeBranchesAndLeaves(att.x, att.y, att.z, att.crown_radius_m, vx, vz, drop_n, 26);
+          out_audio.push_back(DestructibleAudioEvent{
+              AudioEventKind::WoodCrackBranchDrop, obj.id, att.x, att.y, att.z, 0.92});
+          stats_.total_audio_events += 1;
+        }
+      }
     }
   }
 }
 
-void DestructibleWorld3D::updateDebrisAndSparks(double dt_s) {
+void DestructibleWorld3D::updateDebrisAndSparks(double dt_s, const std::vector<VehicleRigidState>& vehicles) {
+  // 1. Update tumbling 3D leafy branches with strict zero-clip bouncing on vehicle hood/roof & asphalt!
+  for (auto& br : branches_) {
+    if (!br.active) continue;
+    const double spd = std::hypot(br.vx, std::hypot(br.vy, br.vz));
+    const double damp = 1.0 / (1.0 + 0.55 * spd * dt_s);  // Leafy aerodynamic drag
+    br.vx *= damp;
+    br.vy = br.vy * damp - kGravityP * dt_s;
+    br.vz *= damp;
+    br.x += br.vx * dt_s;
+    br.y += br.vy * dt_s;
+    br.z += br.vz * dt_s;
+    br.rx += br.wx * dt_s;
+    br.ry += br.wy * dt_s;
+    br.rz += br.wz * dt_s;
+
+    // Bounce/rest cleanly on top of vehicle hood/roof (zero clipping through car cabin!)
+    for (const auto& veh : vehicles) {
+      const double ch = std::cos(veh.heading_rad), sh = std::sin(veh.heading_rad);
+      const double rx_v = -sh, rz_v = ch;
+      const double dx = br.x - veh.x, dz = br.z - veh.z;
+      const double lx = dx * rx_v + dz * rz_v;
+      const double lz = -(dx * ch + dz * sh);
+      if (std::abs(lx) < veh.half_w + 0.12 && std::abs(lz) < veh.half_l + 0.12) {
+        const double t_ws = std::clamp((-lz - 0.35) / 0.80, 0.0, 1.0);
+        const double car_top = veh.height * (1.0 - t_ws) + 0.96 * t_ws;
+        const double surf_y = veh.y + (veh.is_bus ? veh.height : car_top) + br.radius_m * 1.4;
+        if (br.y < surf_y && br.y > veh.y + 0.45) {
+          br.y = surf_y;
+          if (br.vy < 0.0) br.vy = -br.vy * 0.28;
+          br.vx = br.vx * 0.58 + veh.vx * 0.22;
+          br.vz = br.vz * 0.58 + veh.vz * 0.22;
+          br.wx *= 0.62; br.wy *= 0.62; br.wz *= 0.62;
+        }
+      }
+    }
+
+    const double gy = default_ground_y_ + br.radius_m * 1.4;
+    if (br.y < gy) {
+      br.y = gy;
+      if (br.vy < 0.0) br.vy = -br.vy * 0.24;
+      br.vx *= 0.60; br.vz *= 0.60;
+      br.wx *= 0.55; br.wy *= 0.55; br.wz *= 0.55;
+    }
+  }
+
   for (auto& d : debris_) {
     if (!d.active) continue;
     const double spd = std::hypot(d.vx, std::hypot(d.vy, d.vz));
-    const double damp = 1.0 / (1.0 + 0.16 * spd * dt_s);
-    d.vx *= damp; d.vy = d.vy * damp - kGravityP * dt_s; d.vz *= damp;
+    const double drag_k = (d.kind == 4) ? 2.8 : 0.16;  // Fluttering leaves drift gently!
+    const double g_eff = (d.kind == 4) ? (kGravityP * 0.35) : kGravityP;
+    const double damp = 1.0 / (1.0 + drag_k * spd * dt_s);
+    d.vx *= damp; d.vy = d.vy * damp - g_eff * dt_s; d.vz *= damp;
     d.x += d.vx * dt_s; d.y += d.vy * dt_s; d.z += d.vz * dt_s;
     d.rx += d.wx * dt_s; d.ry += d.wy * dt_s; d.rz += d.wz * dt_s;
     const double gy = default_ground_y_ + 0.5 * d.sy;
@@ -1329,7 +2008,7 @@ void DestructibleWorld3D::substepAwakeObjects(
     }
   }
   updateAttachmentsAndGlass(dt_s, vehicles, out_audio);
-  updateDebrisAndSparks(dt_s);
+  updateDebrisAndSparks(dt_s, vehicles);
 }
 
 void DestructibleWorld3D::step(
@@ -1347,7 +2026,7 @@ void DestructibleWorld3D::step(
   wakeNearbyObjects(vehicles);
 
   const double clamped = std::clamp(dt_s, 0.0, 0.035);
-  if (clamped > 0.0 && (!awake_object_ids_.empty() || !debris_.empty() || !sparks_.empty())) {
+  if (clamped > 0.0 && (!awake_object_ids_.empty() || !debris_.empty() || !branches_.empty() || !sparks_.empty())) {
     const int n_sub = std::max(1, static_cast<int>(std::ceil(clamped / 0.0014)));
     const double sub_dt = clamped / static_cast<double>(n_sub);
     for (int i = 0; i < n_sub; ++i) {
@@ -1413,6 +2092,7 @@ void DestructibleWorld3D::refreshStats() {
   stats_.signs_ampels_broken = 0;
   stats_.railings_guardrails_bent = 0;
   stats_.canopies_damaged = 0;
+  stats_.trees_struck = 0;
   stats_.max_pillar_bend_deg = 0.0;
   stats_.max_canopy_sag_m = 0.0;
   stats_.max_tube_kink_deg = 0.0;
@@ -1438,6 +2118,8 @@ void DestructibleWorld3D::refreshStats() {
                obj.kind == DestructibleKind::WBeamGuardrail ||
                obj.kind == DestructibleKind::BikeRackHoop) {
       if (obj.broken_or_bent) stats_.railings_guardrails_bent += 1;
+    } else if (obj.kind == DestructibleKind::RoadsideTree) {
+      if (obj.ever_struck) stats_.trees_struck += 1;
     }
   }
 }
@@ -1454,6 +2136,9 @@ ProvingStreetScenario parseProvingStreetScenario(std::string_view name) noexcept
   }
   if (name == "streaming_sleep_benchmark" || name == "sleep" || name == "benchmark") {
     return ProvingStreetScenario::OpenWorldSleepBenchmark;
+  }
+  if (name == "tree_branch_drop" || name == "tree" || name == "tree_impact") {
+    return ProvingStreetScenario::TreeImpactBranchDrop;
   }
   return ProvingStreetScenario::ComfortSignGauntlet;
 }
@@ -1483,8 +2168,10 @@ void BaunatalProvingStreet3DSolver::buildBaunatalStreet() {
   world_.addWBeamGuardrail("tile_0", -22.0, -3.35, -2.0, -3.35, 0.0, 2.0);
   // Right sidewalk curb (z = +2.85): StVO Signs + Bollards + Streetlamp!
   world_.addStvoRoadSign("tile_0", -14.5, 0.0, +2.35, -kPiP * 0.5, SignPlateStyle::SpeedCircle274, sign_anc);
-  world_.addSteelBollard("tile_0", -11.5, 0.0, +2.35, sign_anc);
-  world_.addStvoRoadSign("tile_0", -8.5, 0.0, +2.35, -kPiP * 0.5, SignPlateStyle::YieldTriangle205, sign_anc);
+  if (cfg_.scenario != ProvingStreetScenario::TreeImpactBranchDrop) {
+    world_.addSteelBollard("tile_0", -11.5, 0.0, +2.35, sign_anc);
+    world_.addStvoRoadSign("tile_0", -8.5, 0.0, +2.35, -kPiP * 0.5, SignPlateStyle::YieldTriangle205, sign_anc);
+  }
   world_.addSteelBollard("tile_0", -6.0, 0.0, +2.35, sign_anc);
   world_.addStreetLampLaterne("tile_0", -16.0, 0.0, -4.30, 0.0, AnchorType::BoltedFlange4xM12);
 
@@ -1505,6 +2192,17 @@ void BaunatalProvingStreet3DSolver::buildBaunatalStreet() {
   world_.addWBeamGuardrail("tile_1", +2.0, -3.35, +18.0, -3.35, 0.0, 2.0);
   world_.addStreetLampLaterne("tile_1", +4.0, 0.0, -4.30, 0.0);
   world_.addStreetLampLaterne("tile_1", +16.0, 0.0, -4.30, 0.0);
+
+  // Mature European Deciduous Roadside Trees lining Baunatal Boulevard (sleep at 0 ms until struck -> drop branches!)
+  world_.addRoadsideTree("tile_0", -18.5, 0.0, -5.6, 0.40, 5.6);
+  world_.addRoadsideTree("tile_0", -6.5, 0.0, -5.6, 0.38, 5.4);
+  world_.addRoadsideTree("tile_1", +8.0, 0.0, -5.6, 0.42, 5.8);
+  world_.addRoadsideTree("tile_1", +21.0, 0.0, +5.4, 0.38, 5.4);
+  world_.addRoadsideTree("tile_0", -12.0, 0.0, +5.5, 0.40, 5.5);
+  if (cfg_.scenario == ProvingStreetScenario::TreeImpactBranchDrop) {
+    // Dedicated roadside maple/linden right on the verge for Euro NCAP Tree Impact + Falling Branches!
+    world_.addRoadsideTree("tile_0", -7.2, 0.0, +2.35, 0.36, 5.4);
+  }
 
   // --- TILE 2 & TILE 3: East Distant Boulevard + Open-World Sleep/Wake Streaming Props ---
   // Demonstrates automatic GLB descriptor classification + 0.00 ms CPU spatial sleep!
@@ -1579,6 +2277,11 @@ void BaunatalProvingStreet3DSolver::armIntact() {
     summary_.veh_heading_rad = 0.0;
     summary_.veh_x = -19.5;
     summary_.veh_z = +2.25;
+  } else if (cfg_.scenario == ProvingStreetScenario::TreeImpactBranchDrop) {
+    // Euro NCAP roadside tree crash: Passat 3BG drives straight into mature verge maple -> trunk whip + 5 falling branches + PVB windshield spiderweb!
+    summary_.veh_heading_rad = 0.0;
+    summary_.veh_x = -13.2;
+    summary_.veh_z = +2.35;
   } else {
     // Comfort Sign Gauntlet: Passat 3BG drives cleanly through Speed sign, Bollard, Yield sign & Ampel!
     summary_.veh_heading_rad = 0.0;
@@ -1622,8 +2325,8 @@ ProvingStreetSummary BaunatalProvingStreet3DSolver::step(double dt_s) {
     // Advance vehicle motion (gentle throttle preservation in comfort/boulevard run; coasting after heavy canopy hit)
     const double v_mag = std::hypot(summary_.veh_vx, summary_.veh_vz);
     if (v_mag > 0.05) {
-      const bool heavy_hit = (world_.stats().canopies_damaged > 0);
-      const double decel = heavy_hit ? 4.8 : 0.22;
+      const bool heavy_hit = (world_.stats().canopies_damaged > 0 || world_.stats().trees_struck > 0);
+      const double decel = heavy_hit ? 5.6 : 0.22;
       const double nv = std::max(0.0, v_mag - decel * clamped);
       summary_.veh_vx *= (nv / v_mag);
       summary_.veh_vz *= (nv / v_mag);
@@ -1677,6 +2380,16 @@ ProvingStreetSummary BaunatalProvingStreet3DSolver::step(double dt_s) {
     for (const auto& h : hits) {
       addDent(h.local_x, h.local_y, h.local_z, h.dent_depth_m);
     }
+    // Realistic DriveSim 3.2.0 Vehicle Glass Cascade:
+    // High-energy frontal crush or tree/pillar shock cracks PVB laminated windshield (retained spiderweb),
+    // while severe chassis twist shatters tempered ESG side-door glass into safety dice!
+    if (summary_.peak_impact_kn > 52.0 || world_.stats().trees_struck > 0) {
+      const double target_crack = std::clamp((summary_.peak_impact_kn - 45.0) / 110.0, 0.45, 1.0);
+      summary_.windshield_crack_01 = std::max(summary_.windshield_crack_01, target_crack);
+    }
+    if (!summary_.side_glass_shattered && summary_.peak_impact_kn > 145.0) {
+      summary_.side_glass_shattered = true;
+    }
     if (!audio.empty()) last_audio_ = std::move(audio);
 
     // 3-DOF damped suspension response
@@ -1694,7 +2407,9 @@ ProvingStreetSummary BaunatalProvingStreet3DSolver::step(double dt_s) {
   summary_.world_stats = world_.stats();
 
   if (summary_.impacted) {
-    if (summary_.world_stats.canopies_damaged > 0) {
+    if (summary_.world_stats.trees_struck > 0 && summary_.world_stats.branches_dropped > 0) {
+      summary_.outcome = "PE 0.3.0: TREE IMPACT -> BRANCHES DROPPED + PVB WINDSHIELD CRACK";
+    } else if (summary_.world_stats.canopies_damaged > 0) {
       summary_.outcome = "PE 0.3.0: BOULEVARD + ZOB CANOPY COLLAPSED";
     } else if (cfg_.scenario == ProvingStreetScenario::WBeamGuardrailRedirect &&
                std::abs(summary_.redirect_yaw_deg) > 6.0) {
@@ -1719,6 +2434,8 @@ std::string BaunatalProvingStreet3DSolver::statusJson() const {
      << "\"peak_impact_kn\":" << summary_.peak_impact_kn << ","
      << "\"max_veh_dent_mm\":" << summary_.max_veh_dent_mm << ","
      << "\"redirect_yaw_deg\":" << summary_.redirect_yaw_deg << ","
+     << "\"windshield_crack_01\":" << summary_.windshield_crack_01 << ","
+     << "\"side_glass_shattered\":" << (summary_.side_glass_shattered ? "true" : "false") << ","
      << "\"objects_total\":" << ws.objects_total << ","
      << "\"objects_sleeping_intact\":" << ws.objects_sleeping_intact << ","
      << "\"objects_awake\":" << ws.objects_awake << ","
@@ -1727,6 +2444,8 @@ std::string BaunatalProvingStreet3DSolver::statusJson() const {
      << "\"railings_guardrails_bent\":" << ws.railings_guardrails_bent << ","
      << "\"canopies_damaged\":" << ws.canopies_damaged << ","
      << "\"glass_panels_shattered\":" << ws.glass_panels_shattered << ","
+     << "\"trees_struck\":" << ws.trees_struck << ","
+     << "\"branches_dropped\":" << ws.branches_dropped << ","
      << "\"max_pillar_bend_deg\":" << ws.max_pillar_bend_deg << ","
      << "\"max_canopy_sag_m\":" << ws.max_canopy_sag_m << ","
      << "\"last_step_cpu_ms\":" << ws.last_step_cpu_ms << ","

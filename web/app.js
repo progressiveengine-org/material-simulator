@@ -1124,7 +1124,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=70";
+  const WASM_VER = "v=71";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -7968,6 +7968,7 @@
     const def = (sc === "bus_full_boulevard") ? ["1", "52"]
               : (sc === "guardrail_redirect") ? ["0", "72"]
               : (sc === "streaming_sleep_benchmark") ? ["2", "64"]
+              : (sc === "tree_branch_drop") ? ["0", "48"]
               : ["0", "54"];
     document.getElementById("inp-m55-veh").value = def[0];
     document.getElementById("inp-m55-speed").value = def[1];
@@ -8862,8 +8863,8 @@
     const items = [
       ["PE 0.3.0 Spatial Sleep Profiler", `Awake ${s.objects_awake ?? 0} | Intact Sleep ${s.objects_sleeping_intact ?? 0} | Settled ${s.objects_sleeping_damaged ?? 0} (Total ${s.objects_total ?? 0}) | CPU ${Number(s.last_step_cpu_ms ?? 0).toFixed(2)} ms`],
       ["Vehicle Speed & Comfort Recoil", `${Number(s.veh_speed_kmh ?? 0).toFixed(1)} / ${Number(s.initial_speed_kmh ?? 54).toFixed(0)} km/h | Peak ${Number(s.peak_impact_kn ?? 0).toFixed(1)} kN | Yaw ${Number(s.redirect_yaw_deg ?? 0).toFixed(1)} deg`],
-      ["Unified Street Destruction", `Signs/Ampel ${s.signs_ampels_broken ?? 0} | Guardrail/Railings ${s.railings_guardrails_bent ?? 0} | Canopies ${s.canopies_damaged ?? 0} | ESG Glass ${s.glass_panels_shattered ?? 0}`],
-      ["ZOB Canopy Pillar & Roof Sag", `Pillar Bend ${Number(s.max_pillar_bend_deg ?? 0).toFixed(1)} deg | Roof Sag ${Number(s.max_canopy_sag_m ?? 0).toFixed(2)} m`],
+      ["Unified Street Destruction", `Signs/Ampel ${s.signs_ampels_broken ?? 0} | Guardrail/Railings ${s.railings_guardrails_bent ?? 0} | Trees ${s.trees_struck ?? 0} (${s.branches_dropped ?? 0} Branches) | Canopies ${s.canopies_damaged ?? 0} | ESG ${s.glass_panels_shattered ?? 0}`],
+      ["ZOB Canopy & Vehicle Glass", `Pillar Bend ${Number(s.max_pillar_bend_deg ?? 0).toFixed(1)} deg | Roof Sag ${Number(s.max_canopy_sag_m ?? 0).toFixed(2)} m | PVB Windshield ${Math.round(Number(s.windshield_crack_01 ?? 0) * 100)}% | Side ESG ${s.side_glass_shattered ? "SHATTERED" : "Intact"}`],
       ["DriveSim 3.2.0 JBeam & Audio", `JBeam Hits ${s.total_jbeam_hits ?? 0} | Audio Cues ${s.total_audio_events ?? 0} | Bumper Dent ${Number(s.max_veh_dent_mm ?? 0).toFixed(0)} mm | LOD1 GLBs ${glbCnt}/3`],
     ];
     const kind = ((s.canopies_damaged ?? 0) > 0 || (s.glass_panels_shattered ?? 0) > 0) ? "danger" : (s.impacted ? "warn" : "safe");

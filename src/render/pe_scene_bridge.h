@@ -1297,6 +1297,8 @@ struct DestructibleWorldPeScene {
   std::vector<std::shared_ptr<fs::Mesh>> collar_meshes;
   std::vector<std::shared_ptr<fs::Group>> attachment_groups;
   std::vector<std::shared_ptr<fs::Mesh>> glass_meshes;
+  std::vector<std::shared_ptr<fs::Group>> branch_groups;
+  std::shared_ptr<fs::Group> windshield_crack_group;
   std::vector<std::shared_ptr<fs::Mesh>> debris_meshes;
   std::shared_ptr<fs::Points> spark_cloud;
   int built_veh_glb_mask = 0;

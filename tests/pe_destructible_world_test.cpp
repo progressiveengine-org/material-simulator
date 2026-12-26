@@ -141,6 +141,27 @@ int main() {
 #endif
   }
 
-  std::printf("[PASS] pe_destructible_world_test: PE 0.3.0 Unified DestructibleWorld3D (Spatial Sleep, StVO Comfort, W-Beam Redirect, Citaro Boulevard Canopy Collapse, GLB Classifier & 3/3 LOD1 GLBs) verified!\n");
+  // 6. Euro NCAP Roadside Tree Impact -> Trunk Shock, Falling Leafy Branches, Bark/Leaves & PVB Windshield Crack!
+  {
+    ProvingStreetConfig cfg{};
+    cfg.scenario = ProvingStreetScenario::TreeImpactBranchDrop;
+    cfg.vehicle_kind = 0;  // Passat 3BG LOD1
+    cfg.speed_kmh = 48.0;
+    BaunatalProvingStreet3DSolver sim(cfg);
+    sim.launch();
+    ProvingStreetSummary s{};
+    for (int i = 0; i < 110; ++i) s = sim.step(0.016);
+    check(s.impacted && s.world_stats.trees_struck >= 1,
+          "Passat 3BG @ 48 km/h must impact roadside deciduous tree trunk");
+    check(s.world_stats.branches_dropped >= 3,
+          "Tree trunk impact shockwave must snap & drop >= 3 leafy branches from canopy crown");
+    check(s.windshield_crack_01 > 0.35,
+          "High-energy tree crash must trigger laminated PVB windshield spiderweb fracture");
+    check(s.veh_speed_kmh < 22.0,
+          "Mature 36 cm roadside tree trunk must strongly decelerate 48 km/h passenger car");
+    check(finite3(s.veh_x, s.veh_y, s.veh_z), "Car state after tree crash must remain finite");
+  }
+
+  std::printf("[PASS] pe_destructible_world_test: PE 0.3.0 Unified DestructibleWorld3D (Spatial Sleep, StVO Comfort, W-Beam Redirect, Citaro Boulevard Canopy Collapse, Tree Branch Drop + PVB Windshield, GLB Classifier & 3/3 LOD1 GLBs) verified!\n");
   return 0;
 }
