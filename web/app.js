@@ -1124,7 +1124,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=69";
+  const WASM_VER = "v=70";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -8860,7 +8860,7 @@
 
     const glbCnt = ((vMask & 1) ? 1 : 0) + ((vMask & 2) ? 1 : 0) + ((vMask & 4) ? 1 : 0);
     const items = [
-      ["PE 0.3.0 Spatial Sleep Profiler", `Awake ${s.objects_awake ?? 0} | Sleeping ${s.objects_sleeping_intact ?? 0} | Damaged ${s.objects_sleeping_damaged ?? 0} (Total ${s.objects_total ?? 0}) | CPU ${Number(s.last_step_cpu_ms ?? 0).toFixed(2)} ms`],
+      ["PE 0.3.0 Spatial Sleep Profiler", `Awake ${s.objects_awake ?? 0} | Intact Sleep ${s.objects_sleeping_intact ?? 0} | Settled ${s.objects_sleeping_damaged ?? 0} (Total ${s.objects_total ?? 0}) | CPU ${Number(s.last_step_cpu_ms ?? 0).toFixed(2)} ms`],
       ["Vehicle Speed & Comfort Recoil", `${Number(s.veh_speed_kmh ?? 0).toFixed(1)} / ${Number(s.initial_speed_kmh ?? 54).toFixed(0)} km/h | Peak ${Number(s.peak_impact_kn ?? 0).toFixed(1)} kN | Yaw ${Number(s.redirect_yaw_deg ?? 0).toFixed(1)} deg`],
       ["Unified Street Destruction", `Signs/Ampel ${s.signs_ampels_broken ?? 0} | Guardrail/Railings ${s.railings_guardrails_bent ?? 0} | Canopies ${s.canopies_damaged ?? 0} | ESG Glass ${s.glass_panels_shattered ?? 0}`],
       ["ZOB Canopy Pillar & Roof Sag", `Pillar Bend ${Number(s.max_pillar_bend_deg ?? 0).toFixed(1)} deg | Roof Sag ${Number(s.max_canopy_sag_m ?? 0).toFixed(2)} m`],

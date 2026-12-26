@@ -1201,14 +1201,31 @@ void DestructibleWorld3D::updateAttachmentsAndGlass(
       if (p0.y > att.rest_top_y) { p0.y = att.rest_top_y; if (p0.vy > 0.0) p0.vy = 0.0; }
       if (p1.y > att.rest_top_y) { p1.y = att.rest_top_y; if (p1.vy > 0.0) p1.vy = 0.0; }
 
-      double min_y = obj.ground_y + 0.65;
+      // Heading-invariant zero-clip roof-on-vehicle-roof support contact (works at ANY road heading angle!):
+      // Check full canopy roof footprint against vehicle oriented bounding footprint so the collapsing canopy
+      // catches & slides cleanly ON TOP of a bus/car roof instead of ever slicing inside the cabin!
+      const double roof_min_x = std::min(p0.x, p1.x) - 2.3;
+      const double roof_max_x = std::max(p0.x, p1.x) + 1.8;
+      const double roof_min_z = std::min(p0.z, p1.z) - 1.65;
+      const double roof_max_z = std::max(p0.z, p1.z) + 1.65;
+      double min_p0_y = obj.ground_y + 0.65;
+      double min_p1_y = obj.ground_y + 1.20;
       for (const auto& veh : vehicles) {
-        if (std::abs(veh.x - p0.x) < veh.half_w + 1.8 && std::abs(veh.z - p0.z) < veh.half_l + 1.2) {
-          min_y = std::max(min_y, std::min(att.rest_top_y - 0.04, veh.y + veh.height + 0.04));
+        const double ch = std::abs(std::cos(veh.heading_rad));
+        const double sh = std::abs(std::sin(veh.heading_rad));
+        const double ext_x = veh.half_l * ch + veh.half_w * sh + 0.25;
+        const double ext_z = veh.half_l * sh + veh.half_w * ch + 0.25;
+        const bool overlaps_roof =
+            (veh.x + ext_x >= roof_min_x && veh.x - ext_x <= roof_max_x) &&
+            (veh.z + ext_z >= roof_min_z && veh.z - ext_z <= roof_max_z);
+        if (overlaps_roof) {
+          const double roof_clear_y = std::min(att.rest_top_y - 0.05, veh.y + veh.height + 0.20);
+          min_p0_y = std::max(min_p0_y, roof_clear_y);
+          min_p1_y = std::max(min_p1_y, roof_clear_y);
         }
       }
-      if (p0.y < min_y) { p0.y = min_y; if (p0.vy < 0.0) p0.vy = -p0.vy * 0.10; }
-      if (p1.y < obj.ground_y + 1.2) { p1.y = obj.ground_y + 1.2; if (p1.vy < 0.0) p1.vy = 0.0; }
+      if (p0.y < min_p0_y) { p0.y = min_p0_y; if (p0.vy < 0.0) p0.vy = -p0.vy * 0.10; }
+      if (p1.y < min_p1_y) { p1.y = min_p1_y; if (p1.vy < 0.0) p1.vy = 0.0; }
 
       att.x = 0.5 * (p0.x + p1.x);
       att.y = 0.5 * (p0.y + p1.y) + 0.08;
