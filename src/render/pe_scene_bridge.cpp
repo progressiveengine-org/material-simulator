@@ -23770,6 +23770,194 @@ void syncBulletCollision3DPEScene(BulletCollisionPeScene& pe_scene, const Bullet
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 109 (Tab #65): 3D Acoustic Chladni Sand Plate & Cymatics (60 FPS) --
+// 48x48 Kirchhoff-Love Flexural Plate + 12,000 Physical 3D Bouncing Sand Grains!
+// ============================================================================
+
+void setChladniCymaticsCameraView(ChladniCymaticsPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+}
+
+ChladniCymaticsPeScene buildChladniCymatics3DPEScene(const ChladniCymatics3DSolver& sim) {
+  ChladniCymaticsPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_chladni_cymatics_109";
+  out.scene->background = fs::Color(0x0a0f18u);
+  setupStudioLightingRig(*out.scene, 0.0, 1.35, 0.0, 8.5, false);
+
+  // Raking acoustic-studio spotlight so white quartz sand dunes pop cleanly off matte dark plate!
+  {
+    auto key = fs::directionalLight(fs::Color(0xfff9eeu), 0.92);
+    key->position.set(1.8, 4.6, 2.2);
+    out.scene->add(key);
+    auto rim = fs::directionalLight(fs::Color(0x93c5fdu), 0.48);
+    rim->position.set(-2.4, 2.8, -2.0);
+    out.scene->add(rim);
+  }
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.02, 100.0);
+  out.camera->position.set(0.75, 2.25, 1.55);
+  out.camera->lookAt(0.0, ChladniCymatics3DSolver::kPlateY, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  auto metal_tex = proceduralBrushedMetalTexture();
+  auto conc_tex = proceduralConcreteMasonryTexture();
+
+  // 1. Optical Acoustic Lab Table & Electromagnetic Mechanical Wave Driver (Voice-Coil Transducer!)
+  {
+    fs::MaterialParams tblp{};
+    tblp.color = fs::Color(0x1b2330u);
+    tblp.map = conc_tex;
+    tblp.shininess = 22.0;
+    auto table = fs::make<fs::Mesh>(fs::boxGeometry(6.4, 0.16, 4.8), fs::phong(tblp));
+    table->position.set(0.0, -0.08, 0.0);
+    out.scene->add(table);
+
+    fs::MaterialParams stp{};
+    stp.color = fs::Color(0x334155u);
+    stp.map = metal_tex;
+    stp.shininess = 78.0;
+    auto st_mat = fs::phong(stp);
+
+    // Heavy cast transducer base + vertical drive shaft supporting plate center
+    auto base = fs::make<fs::Mesh>(fs::cylinderGeometry(0.28, 0.34, 0.36, 24), st_mat);
+    base->position.set(0.0, 0.18, 0.0);
+    out.scene->add(base);
+
+    // Glowing copper voice-coil housing ring
+    fs::MaterialParams copp{};
+    copp.color = fs::Color(0xd97706u);
+    copp.emissive = fs::Color(0x92400eu);
+    copp.emissiveIntensity = 0.28;
+    copp.shininess = 115.0;
+    auto coil = fs::make<fs::Mesh>(fs::cylinderGeometry(0.19, 0.19, 0.24, 24), fs::phong(copp));
+    coil->position.set(0.0, 0.48, 0.0);
+    out.scene->add(coil);
+
+    // Stainless drive spindle up to Chladni plate underside
+    auto shaft = fs::make<fs::Mesh>(fs::cylinderGeometry(0.036, 0.042, 0.48, 16), st_mat);
+    shaft->position.set(0.0, 0.82, 0.0);
+    out.scene->add(shaft);
+
+    // Precision brass center clamping nut atop the plate
+    out.center_nut_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.034, 0.038, 0.030, 6), fs::phong(copp));
+    out.center_nut_mesh->position.set(0.0, ChladniCymatics3DSolver::kPlateY + 0.012, 0.0);
+    out.scene->add(out.center_nut_mesh);
+  }
+
+  // 2. Live 48x48 Flexing Kirchhoff-Love Chladni Plate Mesh!
+  {
+    auto geo = fs::make<fs::BufferGeometry>();
+    const auto pm = sim.buildPlateMesh();
+    geo->setAttribute("position", fs::attr(pm.positions, 3));
+    geo->setAttribute("normal", fs::attr(pm.normals, 3));
+    geo->setAttribute("uv", fs::attr(pm.uvs, 2));
+    geo->setAttribute("color", fs::attr(pm.colors, 3));
+    geo->setIndex(pm.indices);
+    geo->computeVertexNormals();
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(0xffffffu);
+    mp.specular = fs::Color(0x475569u);
+    mp.vertexColors = true;
+    mp.shininess = 32.0;  // Satin matte finish so bright white quartz sand grains pop dramatically!
+    mp.side = fs::Side::Double;
+    out.plate_mesh = fs::make<fs::Mesh>(geo, fs::phong(mp));
+    out.scene->add(out.plate_mesh);
+  }
+
+  // 3. 12,000 Individual 3D Lit Spherical Physical Quartz Sand Grains (1 Single GPU Draw Call!)
+  {
+    auto p_geo = fs::make<fs::BufferGeometry>();
+    auto p_mat = createLitSphereParticlesMaterial(4.5, 1.18, "chladni_quartz_sand_12k");
+    out.sand_points = fs::make<fs::Points>(p_geo, p_mat);
+    out.sand_points->name = "chladni_12k_quartz_grains";
+    out.scene->add(out.sand_points);
+  }
+
+  // 4. Translucent 3D Standing Acoustic Air-Pressure Wave Surface Radiating Above Plate
+  {
+    auto w_geo = fs::make<fs::BufferGeometry>();
+    fs::MaterialParams wp{};
+    wp.color = fs::Color(0xffffffu);
+    wp.emissive = fs::Color(0x0ea5e9u);
+    wp.emissiveIntensity = 0.45;
+    wp.vertexColors = true;
+    wp.transparent = true;
+    wp.opacity = 0.14;
+    wp.depthWrite = false;
+    wp.side = fs::Side::Double;
+    out.air_wave_mesh = fs::make<fs::Mesh>(w_geo, fs::phong(wp));
+    out.air_wave_mesh->visible = sim.config().show_air_waves;
+    out.scene->add(out.air_wave_mesh);
+  }
+
+  syncChladniCymatics3DPEScene(out, sim);
+  return out;
+}
+
+void syncChladniCymatics3DPEScene(ChladniCymaticsPeScene& pe_scene, const ChladniCymatics3DSolver& sim) {
+  // 1. Sync live 48x48 flexing plate mesh
+  if (pe_scene.plate_mesh && pe_scene.plate_mesh->geometry) {
+    const auto pm = sim.buildPlateMesh();
+    pe_scene.plate_mesh->geometry->setAttribute("position", fs::attr(pm.positions, 3));
+    pe_scene.plate_mesh->geometry->setAttribute("normal", fs::attr(pm.normals, 3));
+    pe_scene.plate_mesh->geometry->setAttribute("uv", fs::attr(pm.uvs, 2));
+    pe_scene.plate_mesh->geometry->setAttribute("color", fs::attr(pm.colors, 3));
+    pe_scene.plate_mesh->geometry->setIndex(pm.indices);
+    pe_scene.plate_mesh->geometry->computeVertexNormals();
+    pe_scene.plate_mesh->geometry->computeBoundingSphere();
+  }
+
+  // 2. Sync all 12,000 individual 3D physical sand grains into single GPU VBO!
+  if (pe_scene.sand_points && pe_scene.sand_points->geometry) {
+    const auto& grains = sim.grains();
+    std::vector<float> pos;
+    std::vector<float> col;
+    pos.reserve(grains.size() * 3u);
+    col.reserve(grains.size() * 3u);
+    for (const auto& g : grains) {
+      if (!g.active) continue;
+      pos.push_back(g.x);
+      pos.push_back(g.y);
+      pos.push_back(g.z);
+      // Settled quartz grains on nodal lines: luminous warm ivory-white!
+      // Airborne bouncing grains over antinodes: golden-cyan kinetic shimmer!
+      const float hop = std::clamp(g.hop_energy, 0.0f, 1.0f);
+      const float s = g.shade;
+      const float cr = (0.98f * (1.0f - 0.10f * hop) + 0.04f * hop) * s;
+      const float cg = (0.94f * (1.0f - 0.14f * hop) + 0.02f * hop) * s;
+      const float cb = (0.84f * (1.0f - 0.35f * hop) + 0.18f * hop) * s;
+      col.push_back(cr);
+      col.push_back(cg);
+      col.push_back(cb);
+    }
+    pe_scene.sand_points->geometry->setAttribute("position", fs::attr(std::move(pos), 3));
+    pe_scene.sand_points->geometry->setAttribute("color", fs::attr(std::move(col), 3));
+    pe_scene.sand_points->geometry->computeBoundingSphere();
+  }
+
+  // 3. Sync optional translucent 3D standing acoustic air-pressure wave above plate
+  if (pe_scene.air_wave_mesh && pe_scene.air_wave_mesh->geometry) {
+    const auto wm = sim.buildAcousticAirWaveMesh();
+    if (wm.positions.empty() || wm.indices.empty()) {
+      pe_scene.air_wave_mesh->visible = false;
+    } else {
+      pe_scene.air_wave_mesh->visible = true;
+      pe_scene.air_wave_mesh->geometry->setAttribute("position", fs::attr(wm.positions, 3));
+      pe_scene.air_wave_mesh->geometry->setAttribute("normal", fs::attr(wm.normals, 3));
+      pe_scene.air_wave_mesh->geometry->setAttribute("uv", fs::attr(wm.uvs, 2));
+      pe_scene.air_wave_mesh->geometry->setAttribute("color", fs::attr(wm.colors, 3));
+      pe_scene.air_wave_mesh->geometry->setIndex(wm.indices);
+      pe_scene.air_wave_mesh->geometry->computeVertexNormals();
+      pe_scene.air_wave_mesh->geometry->computeBoundingSphere();
+    }
+  }
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

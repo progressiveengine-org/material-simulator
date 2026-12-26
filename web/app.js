@@ -111,6 +111,7 @@
     thermal_ablation_shock_24: 106,
     granular_sandbags_25: 107,
     bullet_collision_26: 108,
+    chladni_cymatics_27: 109,
   };
 
   let pe3dDebounceTimer = 0;
@@ -338,6 +339,9 @@
     }
     if (activeTab === "bullet_collision_26") {
       sc = 108;
+    }
+    if (activeTab === "chladni_cymatics_27") {
+      sc = 109;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1242,6 +1246,17 @@
           ["string", "number", "number", "number", "number"],
           [pr, ls, rs, ca, of]);
       }
+      if (scope === "all" || scope === "chladni_cymatics_27") {
+        const pl = document.getElementById("inp-m65-plate").value;
+        const fr = parseFloat(document.getElementById("inp-m65-freq").value) || 540.0;
+        const ac = parseFloat(document.getElementById("inp-m65-accel").value) || 4.0;
+        const tk = parseFloat(document.getElementById("inp-m65-thick").value) || 1.6;
+        const hm = document.getElementById("inp-m65-heatmap").checked ? 1 : 0;
+        const aw = document.getElementById("inp-m65-waves").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_chladni27_params", null,
+          ["string", "number", "number", "number", "number", "number"],
+          [pl, fr, ac, tk, hm, aw]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1252,7 +1267,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1261,7 +1276,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=91";
+  const WASM_VER = "v=92";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4537,6 +4552,8 @@
       document.getElementById("panel-m62").classList.toggle("hidden", activeTab !== "thermal_ablation_shock_24");
       document.getElementById("panel-m63").classList.toggle("hidden", activeTab !== "granular_sandbags_25");
       document.getElementById("panel-m64").classList.toggle("hidden", activeTab !== "bullet_collision_26");
+      document.getElementById("panel-m65").classList.toggle("hidden", activeTab !== "chladni_cymatics_27");
+      if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -9131,6 +9148,178 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 109 (Tab #65): 3D Acoustic Chladni Sand Plate & Cymatics (12,000 Physical Sand Grains + Live Web Audio!)
+  let chladniAudioCtx = null, chladniOsc = null, chladniGain = null, chladniToneOn = false;
+  function stopChladniTone() {
+    chladniToneOn = false;
+    if (chladniGain && chladniAudioCtx) {
+      try { chladniGain.gain.setTargetAtTime(0.0001, chladniAudioCtx.currentTime, 0.03); } catch (_e) {}
+    }
+    const b = document.getElementById("btn-m65-audio");
+    if (b) b.textContent = "Audio Tone: OFF";
+  }
+  function syncChladniToneFreq(hz) {
+    if (!chladniToneOn || !chladniOsc || !chladniAudioCtx) return;
+    try { chladniOsc.frequency.setTargetAtTime(Math.max(80, Math.min(2400, hz)), chladniAudioCtx.currentTime, 0.025); } catch (_e) {}
+  }
+  function toggleChladniTone() {
+    if (chladniToneOn) { stopChladniTone(); return; }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!chladniAudioCtx) {
+        chladniAudioCtx = new AC();
+        chladniOsc = chladniAudioCtx.createOscillator();
+        chladniGain = chladniAudioCtx.createGain();
+        chladniOsc.type = "sine";
+        chladniGain.gain.value = 0.0001;
+        chladniOsc.connect(chladniGain);
+        chladniGain.connect(chladniAudioCtx.destination);
+        chladniOsc.start();
+      }
+      if (chladniAudioCtx.state === "suspended") chladniAudioCtx.resume();
+      const hz = parseFloat(document.getElementById("inp-m65-freq").value) || 540.0;
+      chladniOsc.frequency.setValueAtTime(hz, chladniAudioCtx.currentTime);
+      chladniGain.gain.setTargetAtTime(0.06, chladniAudioCtx.currentTime, 0.04);
+      chladniToneOn = true;
+      const b = document.getElementById("btn-m65-audio");
+      if (b) b.textContent = `Audio Tone: ON (${hz.toFixed(0)} Hz)`;
+    } catch (_e) {}
+  }
+
+  let lastChladniSpectrum = null;
+  function drawChladniSpectrumCanvas(sd) {
+    const cv = document.getElementById("canvas-m65-spectrum");
+    if (!cv || !sd || !sd.curve) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#0b1120"; c.fillRect(0, 0, W, H);
+    const pL = 14, pR = 10, pT = 14, pB = 22;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    const sx = (hz) => pL + Math.max(0, Math.min(1, (hz - 120) / 2080)) * pw;
+    const sy = (v) => pT + (1.0 - Math.min(1.0, v)) * ph;
+
+    // Filled Lorentzian resonance curve
+    c.fillStyle = "rgba(56, 189, 248, 0.22)";
+    c.beginPath();
+    c.moveTo(sx(120), pT + ph);
+    sd.curve.forEach((pt) => c.lineTo(sx(pt[0]), sy(pt[1])));
+    c.lineTo(sx(2200), pT + ph);
+    c.closePath();
+    c.fill();
+
+    c.strokeStyle = "#38bdf8"; c.lineWidth = 1.8;
+    c.beginPath();
+    sd.curve.forEach((pt, i) => { const x = sx(pt[0]), y = sy(pt[1]); if (i === 0) c.moveTo(x, y); else c.lineTo(x, y); });
+    c.stroke();
+
+    // Active audio driving frequency vertical cursor
+    const cx = sx(sd.cur_hz || 540);
+    c.strokeStyle = "#f59e0b"; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(cx, pT); c.lineTo(cx, pT + ph); c.stroke();
+
+    c.strokeStyle = "#475569"; c.lineWidth = 1; c.strokeRect(pL, pT, pw, ph);
+    c.fillStyle = "#cbd5e1"; c.font = "10px system-ui, sans-serif";
+    c.fillText("120Hz", pL, H - 6);
+    c.fillText(`f = ${Number(sd.cur_hz || 540).toFixed(0)} Hz`, pL + pw * 0.36, H - 6);
+    c.fillText("2.2kHz", pL + pw - 34, H - 6);
+  }
+
+  function applyChladniPreset(plate, freq, accel, thick, viewIdx, msg) {
+    document.getElementById("inp-m65-plate").value = plate;
+    document.getElementById("inp-m65-freq").value = String(freq);
+    document.getElementById("val-m65-freq").textContent = String(freq);
+    document.getElementById("inp-m65-accel").value = String(accel);
+    document.getElementById("val-m65-accel").textContent = String(accel);
+    document.getElementById("inp-m65-thick").value = String(thick);
+    document.getElementById("val-m65-thick").textContent = String(thick);
+    if (typeof viewIdx === "number") {
+      document.getElementById("inp-m65-view").value = String(viewIdx);
+      if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_chladni27_set_view", null, ["number"], [viewIdx]);
+    }
+    syncChladniToneFreq(freq);
+    if (chladniToneOn) document.getElementById("btn-m65-audio").textContent = `Audio Tone: ON (${freq} Hz)`;
+    pushSlidersToPe3D("chladni_cymatics_27", true);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m65-plate").addEventListener("change", () => {
+    const pl = document.getElementById("inp-m65-plate").value;
+    const th = (pl === "brass_circle") ? 1.5 : (pl === "spring_steel") ? 1.8 : (pl === "violin_spruce") ? 2.8 : 1.6;
+    document.getElementById("inp-m65-thick").value = String(th);
+    document.getElementById("val-m65-thick").textContent = String(th);
+    pushSlidersToPe3D("chladni_cymatics_27", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m65-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m65-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_chladni27_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m65-heatmap", "inp-m65-waves"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      pushSlidersToPe3D("chladni_cymatics_27", true); forceTelemetryRefresh = true;
+    });
+  });
+  ["inp-m65-freq", "inp-m65-accel", "inp-m65-thick"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const val = document.getElementById(id).value;
+      document.getElementById(id.replace("inp-", "val-")).textContent = val;
+      if (id === "inp-m65-freq") {
+        syncChladniToneFreq(parseFloat(val) || 540);
+        if (chladniToneOn) document.getElementById("btn-m65-audio").textContent = `Audio Tone: ON (${val} Hz)`;
+      }
+      pushSlidersToPe3D("chladni_cymatics_27", false); forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("canvas-m65-spectrum").addEventListener("click", (ev) => {
+    const cv = ev.currentTarget;
+    const rect = cv.getBoundingClientRect();
+    const rx = (ev.clientX - rect.left) * (cv.width / Math.max(1, rect.width));
+    const u = Math.max(0, Math.min(1, (rx - 14) / (cv.width - 24)));
+    let hz = Math.round((120 + u * 2080) / 5) * 5;
+    if (lastChladniSpectrum && lastChladniSpectrum.peaks && lastChladniSpectrum.peaks.length) {
+      // Snap gently to nearest true plate eigenfrequency within +/-55 Hz!
+      let best = hz, bestD = 55;
+      for (const p of lastChladniSpectrum.peaks) {
+        const d = Math.abs(p - hz);
+        if (d < bestD) { bestD = d; best = Math.round(p / 5) * 5; }
+      }
+      hz = Math.max(120, Math.min(2200, best));
+    }
+    document.getElementById("inp-m65-freq").value = String(hz);
+    document.getElementById("val-m65-freq").textContent = String(hz);
+    syncChladniToneFreq(hz);
+    if (chladniToneOn) document.getElementById("btn-m65-audio").textContent = `Audio Tone: ON (${hz} Hz)`;
+    pushSlidersToPe3D("chladni_cymatics_27", true);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m65-m1").addEventListener("click", () => {
+    applyChladniPreset("anodized_al", 260, 4.0, 1.6, 1,
+      "MODE (2,0)+ CROSS (260 Hz): 12,000 physical quartz grains leap off vibrating antinodes onto iconic Chladni cross!");
+  });
+  document.getElementById("btn-m65-m2").addEventListener("click", () => {
+    applyChladniPreset("anodized_al", 540, 4.2, 1.6, 1,
+      "MODE (3,1)+ FLOWER ROSETTE (540 Hz): 12,000 individual 3D sand grains sculpt symmetrical Chladni flower dunes!");
+  });
+  document.getElementById("btn-m65-m3").addEventListener("click", () => {
+    applyChladniPreset("anodized_al", 1040, 4.5, 1.6, 0,
+      "MODE (4,2)- CRYSTAL LABYRINTH (1,040 Hz): High-order standing bending waves lock sand into complex crystal geometry!");
+  });
+  document.getElementById("btn-m65-m4").addEventListener("click", () => {
+    applyChladniPreset("brass_circle", 780, 4.4, 1.5, 1,
+      "CIRCULAR BRASS BESSEL J_4 STAR (780 Hz): Real cylindrical Bessel eigenmode creates 8-ray floral nodal symmetry!");
+  });
+  document.getElementById("btn-m65-scatter").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      simClockS = 0;
+      pe3dMod.ccall("pe3d_chladni27_scatter", null, [], []);
+      showPe3DInspector("12,000 fresh quartz sand grains scattered uniformly -- watch them self-organize in real time!");
+    }
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m65-audio").addEventListener("click", toggleChladniTone);
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -10345,6 +10534,35 @@
     updateTelemetry(items, kind, s.outcome || "TWO BULLETS INBOUND");
   }
 
+  function renderTab65Chladni27() {
+    let s = {};
+    let sd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_chladni27_status_json", "string", [], []) || "{}");
+        sd = JSON.parse(pe3dMod.ccall("pe3d_chladni27_spectrum_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (sd && sd.curve) {
+      lastChladniSpectrum = sd;
+      drawChladniSpectrumCanvas(sd);
+    }
+
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 109: 3D Acoustic Chladni Sand Plate (12,000 Physical Bouncing Quartz Grains at 60 FPS)", 22, 30);
+
+    const items = [
+      ["Acoustic Plate & Mode", `${s.plate_name || "Al Square"} | ${s.dominant_mode_label || "Mode (3,1)+"} | t = ${Number(s.sim_time_s ?? 0).toFixed(2)} s`],
+      ["Kirchhoff Flexural Physics", `f = ${Number(s.frequency_hz ?? 540).toFixed(0)} Hz (Eigen ${Number(s.nearest_eigen_hz ?? 540).toFixed(0)} Hz, Q-Gain ${Number(s.resonance_q_gain ?? 1).toFixed(2)}x) | D = ${Number(s.flexural_rigidity_nm ?? 25).toFixed(1)} N*m`],
+      ["12,000 Physical Sand Grains", `Settled on Nodes: ${s.grains_settled ?? 0} | Hopping in 3D Air: ${s.grains_airborne ?? 0} / ${s.total_grains ?? 12000}`],
+      ["Cymatics Pattern Order", `Nodal Concentration ${Number(s.nodal_concentration_pct ?? 0).toFixed(1)}% | Mean Grain Vib ${Number(s.mean_grain_amp_norm ?? 0.5).toFixed(3)} | Dune Height ${Number(s.max_ridge_height_mm ?? 0).toFixed(1)} mm`],
+      ["Real-Time Performance", `Plate Flex ${Number(s.peak_plate_disp_mm ?? 0).toFixed(1)} mm | 60 FPS Live WASM + 1-Draw-Call Lit 3D Spheres (vs Hours Offline!)`],
+    ];
+    const kind = Number(s.nodal_concentration_pct ?? 0) >= 65 ? "safe" : "warn";
+    updateTelemetry(items, kind, s.outcome || "CHLADNI ACOUSTIC PLATE ACTIVE");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -10449,6 +10667,7 @@
     else if (activeTab === "thermal_ablation_shock_24") renderTab62Thermal24();
     else if (activeTab === "granular_sandbags_25") renderTab63Granular25();
     else if (activeTab === "bullet_collision_26") renderTab64BulletCol26();
+    else if (activeTab === "chladni_cymatics_27") renderTab65Chladni27();
     else renderMillingEmMultiscale();
   }
 

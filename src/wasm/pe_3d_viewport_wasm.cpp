@@ -60,6 +60,7 @@
 #include "physics/thermal_ablation_shock_3d_solver.h"
 #include "physics/granular_sandbags_3d_solver.h"
 #include "physics/bullet_collision_3d_solver.h"
+#include "physics/chladni_cymatics_3d_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
@@ -868,6 +869,16 @@ struct Pe3DViewportApp {
   ms::BulletCollisionPeScene bc26_pe{};
   std::string last_bc26_json = "{}";
   std::string last_bc26_energy_json = "{}";
+
+  // Scene 109 (Tab #65): 3D Acoustic Chladni Sand Plate & Cymatics (48x48 Kirchhoff Plate + 12,000 Physical Sand Grains!)
+  std::string ch27_plate = "anodized_al";
+  double ch27_freq_hz = 540.0, ch27_accel_g = 4.0, ch27_thick_mm = 1.6, ch27_damp = 0.024;
+  bool ch27_heatmap = false, ch27_air_waves = true;
+  int ch27_view = 0;
+  std::unique_ptr<ms::ChladniCymatics3DSolver> ch27_sim;
+  ms::ChladniCymaticsPeScene ch27_pe{};
+  std::string last_ch27_json = "{}";
+  std::string last_ch27_spec_json = "{}";
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -2163,6 +2174,32 @@ struct Pe3DViewportApp {
       orbit.target_yaw = 1.25; orbit.target_pitch = 0.10;
     } else {
       orbit.target_yaw = 0.34; orbit.target_pitch = 0.14;
+    }
+  }
+  void rebuildChladni27(bool scatter = true) {
+    ms::ChladniConfig c{};
+    c.plate = ms::parseChladniPlateKind(ch27_plate);
+    c.frequency_hz = std::clamp(ch27_freq_hz, 120.0, 2200.0);
+    c.drive_accel_g = std::clamp(ch27_accel_g, 0.5, 8.0);
+    c.thickness_mm = std::clamp(ch27_thick_mm, 0.8, 3.5);
+    c.damping_zeta = std::clamp(ch27_damp, 0.01, 0.08);
+    c.show_heatmap = ch27_heatmap;
+    c.show_air_waves = ch27_air_waves;
+    if (!ch27_sim) {
+      ch27_sim = std::make_unique<ms::ChladniCymatics3DSolver>(c);
+    } else {
+      ch27_sim->configure(c, scatter);
+    }
+    ch27_pe = ms::buildChladniCymatics3DPEScene(*ch27_sim);
+    ms::setChladniCymaticsCameraView(ch27_pe, ch27_view);
+    if (ch27_view == 1) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 1.48;
+    } else if (ch27_view == 2) {
+      orbit.target_yaw = 0.42; orbit.target_pitch = 0.12;
+    } else if (ch27_view == 3) {
+      orbit.target_yaw = 0.02; orbit.target_pitch = 0.06;
+    } else {
+      orbit.target_yaw = 0.38; orbit.target_pitch = 0.72;
     }
   }
 
@@ -3647,7 +3684,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 108:  // Scene 108 (Tab #64): 3D Mid-Air Bullet-on-Bullet Collision (1M FPS Macro, Splash Corona & Fusion Weld!)
-      default:
         if (!bc26_sim) rebuildBulletCol26();
         if (bc26_sim && bc26_pe.scene) {
           if (!paused) {
@@ -3667,6 +3703,26 @@ struct Pe3DViewportApp {
             tx = 0.0; ty = 1.60; tz = 0.0; dist = 1.95;
           } else {
             tx = 0.0; ty = 1.60; tz = 0.0; dist = 2.15;
+          }
+        }
+        break;
+      case 109:  // Scene 109 (Tab #65): 3D Acoustic Chladni Sand Plate & Cymatics (12,000 Physical Bouncing Sand Grains!)
+      default:
+        if (!ch27_sim) rebuildChladni27(true);
+        if (ch27_sim && ch27_pe.scene) {
+          if (!paused) {
+            (void)ch27_sim->step(dt);
+            ms::syncChladniCymatics3DPEScene(ch27_pe, *ch27_sim);
+          }
+          sc = ch27_pe.scene.get(); cam = ch27_pe.camera.get();
+          if (ch27_view == 1) {
+            tx = 0.0; ty = 1.05; tz = 0.0; dist = 2.15;
+          } else if (ch27_view == 2) {
+            tx = 0.0; ty = 1.08; tz = 0.0; dist = 1.38;
+          } else if (ch27_view == 3) {
+            tx = 0.0; ty = 1.05; tz = 0.0; dist = 1.95;
+          } else {
+            tx = 0.0; ty = 1.05; tz = 0.0; dist = 2.25;
           }
         }
         break;
@@ -4425,6 +4481,10 @@ struct Pe3DViewportApp {
         title = "Adiabatic Collision Seam Heating & Radial Splash Corona"; unit = "K"; lo = 300.0; mid = 1200.0; hi = 2400.0;
         grad = "linear-gradient(90deg,#475569,#b45309,#f97316,#facc15,#fef9c3)";
         break;
+      case 109:
+        title = "Chladni Flexural Standing Wave Amplitude & Nodal Sand Ridges"; unit = "g"; lo = 0.0; mid = 2.5; hi = 6.0;
+        grad = "linear-gradient(90deg,#0f172a,#0284c7,#a855f7,#f8f3e6)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -4470,7 +4530,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 108);
+  const int next = std::clamp(scene_index, 0, 109);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -4555,6 +4615,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // 1,000,000 FPS Macro 3/4 Shadowgraph framing: twin bullets, Mach cones & 360-deg molten splash corona!
     g_app.orbit.target_yaw = 0.34;
     g_app.orbit.target_pitch = 0.14;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 109 && g_app.active_scene != 109) {
+    // High-angle 3/4 Acoustic Cymatics bench framing: dark Chladni plate, 12,000 glowing white quartz sand grains & driver coil!
+    g_app.orbit.target_yaw = 0.38;
+    g_app.orbit.target_pitch = 0.72;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -7637,6 +7702,60 @@ PE3D_EXPORT const char* pe3d_bullet_col26_energy_json() {
   if (!g_app.bc26_sim) g_app.rebuildBulletCol26();
   g_app.last_bc26_energy_json = g_app.bc26_sim ? g_app.bc26_sim->energyJson() : "{}";
   return g_app.last_bc26_energy_json.c_str();
+}
+
+// Scene 109 (Tab #65): 3D Acoustic Chladni Sand Plate & Cymatics Exports
+PE3D_EXPORT void pe3d_set_chladni27_params(
+    const char* plate, double freq_hz, double accel_g, double thick_mm, int show_heatmap, int show_air_waves) {
+  const std::string np = plate ? std::string(plate) : "anodized_al";
+  const bool shape_changed = (np != g_app.ch27_plate);
+  const bool plate_changed = shape_changed || (std::abs(thick_mm - g_app.ch27_thick_mm) > 0.05);
+  const bool freq_changed = (std::abs(freq_hz - g_app.ch27_freq_hz) > 0.5);
+  g_app.ch27_plate = np;
+  g_app.ch27_freq_hz = std::clamp(freq_hz, 120.0, 2200.0);
+  g_app.ch27_accel_g = std::clamp(accel_g, 0.5, 8.0);
+  g_app.ch27_thick_mm = std::clamp(thick_mm, 0.8, 3.5);
+  g_app.ch27_heatmap = (show_heatmap != 0);
+  g_app.ch27_air_waves = (show_air_waves != 0);
+  if (!g_app.ready) return;
+  if (!g_app.ch27_sim || plate_changed) {
+    // Only scatter sand when switching plate geometry; frequency sweeps morph the EXISTING sand live!
+    g_app.rebuildChladni27(shape_changed || !g_app.ch27_sim);
+  } else {
+    if (freq_changed) g_app.ch27_sim->setFrequencyHz(g_app.ch27_freq_hz);
+    g_app.ch27_sim->setDriveAccelG(g_app.ch27_accel_g);
+    g_app.ch27_sim->setVisualFlags(g_app.ch27_heatmap, g_app.ch27_air_waves);
+    if (g_app.ch27_pe.scene) ms::syncChladniCymatics3DPEScene(g_app.ch27_pe, *g_app.ch27_sim);
+  }
+}
+PE3D_EXPORT void pe3d_chladni27_scatter() {
+  if (!g_app.ch27_sim) g_app.rebuildChladni27(true);
+  if (!g_app.ch27_sim) return;
+  g_app.ch27_sim->scatterSand();
+  (void)g_app.ch27_sim->step(0.016);
+  if (g_app.ch27_pe.scene) ms::syncChladniCymatics3DPEScene(g_app.ch27_pe, *g_app.ch27_sim);
+}
+PE3D_EXPORT void pe3d_chladni27_set_view(int view_idx) {
+  g_app.ch27_view = std::clamp(view_idx, 0, 3);
+  if (g_app.ch27_pe.scene) {
+    ms::setChladniCymaticsCameraView(g_app.ch27_pe, g_app.ch27_view);
+    if (g_app.ch27_sim) ms::syncChladniCymatics3DPEScene(g_app.ch27_pe, *g_app.ch27_sim);
+  }
+  if (g_app.ch27_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.48; }
+  else if (g_app.ch27_view == 2) { g_app.orbit.target_yaw = 0.42; g_app.orbit.target_pitch = 0.12; }
+  else if (g_app.ch27_view == 3) { g_app.orbit.target_yaw = 0.02; g_app.orbit.target_pitch = 0.06; }
+  else { g_app.orbit.target_yaw = 0.38; g_app.orbit.target_pitch = 0.72; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_chladni27_status_json() {
+  if (!g_app.ch27_sim) g_app.rebuildChladni27(true);
+  g_app.last_ch27_json = g_app.ch27_sim ? g_app.ch27_sim->statusJson() : "{}";
+  return g_app.last_ch27_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_chladni27_spectrum_json() {
+  if (!g_app.ch27_sim) g_app.rebuildChladni27(true);
+  g_app.last_ch27_spec_json = g_app.ch27_sim ? g_app.ch27_sim->spectrumJson() : "{}";
+  return g_app.last_ch27_spec_json.c_str();
 }
 
 }  // extern "C"

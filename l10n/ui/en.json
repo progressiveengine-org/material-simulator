@@ -661,5 +661,20 @@
   "ui.m64_btn_ap": "Tungsten AP Split",
   "ui.m64_btn_graze": "Grazing 5.2mm Spin",
   "ui.m64_fire": "Fire Both Bullets",
-  "ui.m64_reset": "Reset Macro Rig"
+  "ui.m64_reset": "Reset Macro Rig",
+  "showcase.chladni_cymatics_27": "3D Acoustic Chladni Sand Plate & Cymatics (60 FPS: 12,000 Physical Bouncing Sand Grains + Live Audio)",
+  "ui.m65_plate": "Vibrating Acoustic Plate",
+  "ui.m65_view": "3D Camera Framing",
+  "ui.m65_freq": "Audio Driving Frequency (Hz)",
+  "ui.m65_accel": "Transducer Drive Acceleration Gamma (g)",
+  "ui.m65_thick": "Plate Thickness h (mm, Shifts Eigenfrequencies!)",
+  "ui.m65_heatmap": "Plate Wave Heatmap",
+  "ui.m65_waves": "3D Air Sound Wave",
+  "ui.m65_spectrum": "Plate Eigenmode Resonance Spectrum (Click Any Peak to Tune!)",
+  "ui.m65_btn_m1": "Cross 260 Hz",
+  "ui.m65_btn_m2": "Flower 540 Hz",
+  "ui.m65_btn_m3": "Labyrinth 1040 Hz",
+  "ui.m65_btn_m4": "Brass Star 780 Hz",
+  "ui.m65_scatter": "Scatter 12k Fresh Sand",
+  "ui.m65_audio": "Audio Tone: OFF"
 }

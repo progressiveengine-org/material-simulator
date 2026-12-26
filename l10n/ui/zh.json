@@ -661,5 +661,20 @@
   "ui.m64_btn_ap": "钨芯 AP 劈裂",
   "ui.m64_btn_graze": "5.2mm 擦边偏转",
   "ui.m64_fire": "对射两枚子弹",
-  "ui.m64_reset": "重置微距实验台"
+  "ui.m64_reset": "重置微距实验台",
+  "showcase.chladni_cymatics_27": "3D 克拉尼声波沙盘与声景（60 FPS 实时：12,000 颗独立物理沙粒 + 真实音频合成）",
+  "ui.m65_plate": "振动声学金属板",
+  "ui.m65_view": "3D 相机视角",
+  "ui.m65_freq": "驱动声波频率 (Hz)",
+  "ui.m65_accel": "激振加速度幅值 Gamma (g)",
+  "ui.m65_thick": "板厚 h（mm，改变固有共振频率！）",
+  "ui.m65_heatmap": "驻波热图",
+  "ui.m65_waves": "3D 空气声波场",
+  "ui.m65_spectrum": "平板固有共振频谱（点击任意峰即可调谐！）",
+  "ui.m65_btn_m1": "十字 260 Hz",
+  "ui.m65_btn_m2": "花朵 540 Hz",
+  "ui.m65_btn_m3": "迷宫 1040 Hz",
+  "ui.m65_btn_m4": "黄铜星 780 Hz",
+  "ui.m65_scatter": "重撒 12,000 粒沙",
+  "ui.m65_audio": "实时音频：关"
 }

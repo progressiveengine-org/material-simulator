@@ -133,6 +133,7 @@
     <button class="tab" data-tab="thermal_ablation_shock_24" data-cat="thermal" data-i18n="showcase.thermal_ablation_shock_24">3D Thermodynamics, TPS Heat Shield Ablation, Aerogel, Laser Burn-Through &amp; Thermal Shock</button>
     <button class="tab" data-tab="granular_sandbags_25" data-cat="structures" data-i18n="showcase.granular_sandbags_25">3D Granular Media (Drucker-Prager Dry Sand, 32-Bag Sandbag Wall, Wet Clay &amp; Gravel Berm)</button>
     <button class="tab" data-tab="bullet_collision_26" data-cat="ballistics" data-i18n="showcase.bullet_collision_26">3D Mid-Air Bullet-on-Bullet Collision (1M FPS Taylor Mushrooming, Lead Fusion Weld &amp; 360 deg Splash Corona)</button>
+    <button class="tab" data-tab="chladni_cymatics_27" data-cat="structures" data-i18n="showcase.chladni_cymatics_27">3D Acoustic Chladni Sand Plate &amp; Cymatics (60 FPS: 12,000 Physical Bouncing Sand Grains + Live Audio)</button>
   </nav>
 
   <main class="workspace">
@@ -3004,6 +3005,52 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m65" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m65_plate">Vibrating Acoustic Plate</span>
+          <select id="inp-m65-plate">
+            <option value="anodized_al">Black-Anodized Al 6061 Square Plate (High-Contrast Chladni!)</option>
+            <option value="brass_circle">Polished Brass C260 Circular Disc (Bessel J_m Rings &amp; Stars!)</option>
+            <option value="spring_steel">Blue Spring Steel Square Plate (Crisp Crystal Labyrinths)</option>
+            <option value="violin_spruce">Sitka Spruce Violin Soundboard (Luthier Tap-Tuning Modes!)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m65_view">3D Camera Framing</span>
+          <select id="inp-m65-view">
+            <option value="0">3/4 Acoustic Lab Bench Hero (Driver Coil + 12,000 Sand Grains)</option>
+            <option value="1">Overhead Zenithal Cymatics View (Pure Top-Down Symmetry!)</option>
+            <option value="2">Low Grazing Macro (Watch Sand Grains Hopping in 3D Mid-Air!)</option>
+            <option value="3">Side Flexural Wave Profile (Plate Bending &amp; Sound Waves)</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m65_freq">Audio Driving Frequency (Hz)</span>: <strong id="val-m65-freq">540</strong></span>
+          <input id="inp-m65-freq" type="range" min="120" max="2200" step="5" value="540" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m65_accel">Transducer Drive Acceleration Gamma (g)</span>: <strong id="val-m65-accel">4.0</strong></span>
+          <input id="inp-m65-accel" type="range" min="0.5" max="8.0" step="0.1" value="4.0" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m65_thick">Plate Thickness h (mm, Shifts Eigenfrequencies!)</span>: <strong id="val-m65-thick">1.6</strong></span>
+          <input id="inp-m65-thick" type="range" min="0.8" max="3.5" step="0.1" value="1.6" />
+        </label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:12px;cursor:pointer;flex-wrap:wrap;">
+          <span><input id="inp-m65-heatmap" type="checkbox" style="width:auto;" /> <span data-i18n="ui.m65_heatmap">Plate Wave Heatmap</span></span>
+          <span><input id="inp-m65-waves" type="checkbox" checked style="width:auto;" /> <span data-i18n="ui.m65_waves">3D Air Sound Wave</span></span>
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m65_spectrum">Plate Eigenmode Resonance Spectrum (Click Any Peak to Tune!)</span>
+          <canvas id="canvas-m65-spectrum" width="320" height="135" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;cursor:crosshair;margin-top:4px;background:#0b1120;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m65-m1" type="button" data-i18n="ui.m65_btn_m1">Cross 260 Hz</button>
+          <button id="btn-m65-m2" type="button" data-i18n="ui.m65_btn_m2">Flower 540 Hz</button>
+          <button id="btn-m65-m3" type="button" data-i18n="ui.m65_btn_m3">Labyrinth 1040 Hz</button>
+          <button id="btn-m65-m4" type="button" data-i18n="ui.m65_btn_m4">Brass Star 780 Hz</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m65-scatter" type="button" class="primary" data-i18n="ui.m65_scatter">Scatter 12k Fresh Sand</button>
+          <button id="btn-m65-audio" type="button" data-i18n="ui.m65_audio">Audio Tone: OFF</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -3110,6 +3157,6 @@ G01 X-110 Y20 Z-24</textarea>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=91"></script>
+  <script src="app.js?v=92"></script>
 </body>
 </html>

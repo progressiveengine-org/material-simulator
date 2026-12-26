@@ -30,6 +30,7 @@
 #include "physics/cad_drop_fracture_3d_solver.h"
 #include "physics/cad_step_tet_mesher.h"
 #include "physics/cad_tet_mesher_bench.h"
+#include "physics/chladni_cymatics_3d_solver.h"
 #include "physics/civil_asphalt_blast_solver.h"
 #include "physics/civil_building_asphalt_v3_solver.h"
 #include "physics/cnc_5axis_gcode_solver.h"
@@ -1555,6 +1556,23 @@ struct BulletCollisionPeScene {
 [[nodiscard]] BulletCollisionPeScene buildBulletCollision3DPEScene(const BulletCollision3DSolver& sim);
 void syncBulletCollision3DPEScene(BulletCollisionPeScene& pe_scene, const BulletCollision3DSolver& sim);
 void setBulletCollisionCameraView(BulletCollisionPeScene& pe_scene, int view_idx);
+
+/// Scene 109 (Tab #65): 3D Acoustic Chladni Sand Plate & Cymatics (60 FPS Real-Time) --
+/// 48x48 Live Kirchhoff-Love Vibrating Plate + 12,000 Individual 3D Lit Spherical Quartz Sand Grains
+/// + Electromagnetic Transducer Driver + 3D Standing Acoustic Air-Wave Field!
+struct ChladniCymaticsPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> plate_mesh;
+  std::shared_ptr<fs::Mesh> air_wave_mesh;
+  std::shared_ptr<fs::Mesh> center_nut_mesh;
+  std::shared_ptr<fs::Points> sand_points;  // 12,000 individual 3D lit quartz sand spheres in 1 GPU draw call!
+  int view_mode = 0;  // 0=3/4 Acoustic Bench Hero, 1=Top-Down Overhead Cymatics, 2=Low Grazing Grain-Hop Macro, 3=Side Flex Profile
+};
+
+[[nodiscard]] ChladniCymaticsPeScene buildChladniCymatics3DPEScene(const ChladniCymatics3DSolver& sim);
+void syncChladniCymatics3DPEScene(ChladniCymaticsPeScene& pe_scene, const ChladniCymatics3DSolver& sim);
+void setChladniCymaticsCameraView(ChladniCymaticsPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

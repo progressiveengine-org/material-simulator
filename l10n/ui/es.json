@@ -661,5 +661,20 @@
   "ui.m64_btn_ap": "Corte tungsteno AP",
   "ui.m64_btn_graze": "Roce 5.2 mm (Giro)",
   "ui.m64_fire": "Disparar ambas balas",
-  "ui.m64_reset": "Reiniciar banco macro"
+  "ui.m64_reset": "Reiniciar banco macro",
+  "showcase.chladni_cymatics_27": "3D Placa Acústica de Chladni y Cimática (60 FPS: 12 000 Granos Físicos de Arena + Audio en Vivo)",
+  "ui.m65_plate": "Placa acústica vibrante",
+  "ui.m65_view": "Encuadre de cámara 3D",
+  "ui.m65_freq": "Frecuencia acústica (Hz)",
+  "ui.m65_accel": "Aceleración del excitador Gamma (g)",
+  "ui.m65_thick": "Espesor de placa h (mm, ¡desplaza resonancias!)",
+  "ui.m65_heatmap": "Mapa de ondas",
+  "ui.m65_waves": "Onda acústica 3D",
+  "ui.m65_spectrum": "Espectro de resonancia (¡clic en un pico para sintonizar!)",
+  "ui.m65_btn_m1": "Cruz 260 Hz",
+  "ui.m65_btn_m2": "Flor 540 Hz",
+  "ui.m65_btn_m3": "Laberinto 1040 Hz",
+  "ui.m65_btn_m4": "Estrella Latón 780 Hz",
+  "ui.m65_scatter": "Esparcir 12k granos",
+  "ui.m65_audio": "Tono audio: OFF"
 }
