@@ -462,25 +462,34 @@ float ChladniCymatics3DSolver::sampleWavePhi(double nx, double nz) const noexcep
 }
 
 float ChladniCymatics3DSolver::sampleSandContactAo(double nx, double nz) const noexcept {
-  // Smooth 3x3 spatial-hash sand density lookup -> casts soft ambient-occlusion micro-shadows under every 3D dune!
+  // Smooth 3x3 spatial-hash sand contact-AO + directional lee-side soft dune micro-shadowing!
+  // Casts silky, zero-acne soft studio shadows away from the warm raking key softbox (+0.80, +0.60)!
   if (pile_count_.size() != static_cast<std::size_t>(kHashN * kHashN)) return 1.0f;
-  const int hx = std::clamp(static_cast<int>((nx + 1.0) * 0.5 * static_cast<double>(kHashN - 1)), 0, kHashN - 1);
-  const int hz = std::clamp(static_cast<int>((nz + 1.0) * 0.5 * static_cast<double>(kHashN - 1)), 0, kHashN - 1);
-  float sum = 0.0f;
-  float wsum = 0.0f;
-  for (int dx = -1; dx <= 1; ++dx) {
-    const int x = hx + dx;
-    if (x < 0 || x >= kHashN) continue;
-    for (int dz = -1; dz <= 1; ++dz) {
-      const int z = hz + dz;
-      if (z < 0 || z >= kHashN) continue;
-      const float w = (dx == 0 && dz == 0) ? 2.5f : ((dx == 0 || dz == 0) ? 1.2f : 0.6f);
-      sum += w * static_cast<float>(pile_count_[static_cast<std::size_t>(x * kHashN + z)]);
-      wsum += w;
+  auto sampleSmoothPile = [&](double sx, double sz) -> float {
+    const int hx = std::clamp(static_cast<int>((sx + 1.0) * 0.5 * static_cast<double>(kHashN - 1)), 0, kHashN - 1);
+    const int hz = std::clamp(static_cast<int>((sz + 1.0) * 0.5 * static_cast<double>(kHashN - 1)), 0, kHashN - 1);
+    float sum = 0.0f;
+    float wsum = 0.0f;
+    for (int dx = -1; dx <= 1; ++dx) {
+      const int x = hx + dx;
+      if (x < 0 || x >= kHashN) continue;
+      for (int dz = -1; dz <= 1; ++dz) {
+        const int z = hz + dz;
+        if (z < 0 || z >= kHashN) continue;
+        const float w = (dx == 0 && dz == 0) ? 2.5f : ((dx == 0 || dz == 0) ? 1.2f : 0.6f);
+        sum += w * static_cast<float>(pile_count_[static_cast<std::size_t>(x * kHashN + z)]);
+        wsum += w;
+      }
     }
-  }
-  const float avg_pile = (wsum > 0.0f) ? (sum / wsum) : 0.0f;
-  return 1.0f - 0.58f * std::clamp(avg_pile / 21.0f, 0.0f, 1.0f);
+    return (wsum > 0.0f) ? (sum / wsum) : 0.0f;
+  };
+  const float p_here = sampleSmoothPile(nx, nz);
+  // Sample upwind toward key softbox (+X, +Z) so tall nodal ridges cast soft lee-side shadows onto the metal plate!
+  const float p_up1 = sampleSmoothPile(nx + 0.028, nz + 0.021);
+  const float p_up2 = sampleSmoothPile(nx + 0.058, nz + 0.044);
+  const float ao_local = 0.42f * std::clamp(p_here / 20.0f, 0.0f, 1.0f);
+  const float dir_sh = 0.34f * std::clamp((0.65f * p_up1 + 0.35f * p_up2) / 22.0f, 0.0f, 1.0f);
+  return std::clamp(1.0f - std::min(0.62f, ao_local + dir_sh * (1.0f - 0.5f * ao_local)), 0.36f, 1.0f);
 }
 
 ChladniMeshData ChladniCymatics3DSolver::buildPlateMesh() const {

@@ -2734,7 +2734,7 @@ fs::ShaderPatchPtr createStudioAnisoMetalPatch(
     double radial_aniso,
     double bump_scale) {
   auto patch = std::make_shared<fs::ShaderPatch>();
-  patch->key = "ms_studio_aniso_blackcurtain_v1";
+  patch->key = "ms_studio_aniso_blackcurtain_v2";
   patch->uniform("uMsClipPlane", sharedClipPlaneUniform());
   patch->uniform(
       "uMsStudioParams",
@@ -2778,6 +2778,61 @@ fs::ShaderPatchPtr createStudioAnisoMetalPatch(
       "                     + vec3(0.48, 0.76, 1.18) * sb2 * (1.0 - 0.45 * rough) * (0.25 + 0.75 * antiZenith);\n"
       "  return env;\n"
       "}\n");
+
+  // Replace standard 5-tap hard PCF with a 24-tap Gaussian-weighted rotated Vogel-disk Studio Softbox shadow filter!
+  // Elevation-aware penumbra: tall 1.05 m gap above the Thorlabs optical bench gets a wide ~18 cm butter-smooth
+  // photography softbox gradient (46 texels, 96 HW-PCF taps), while close contacts on the plate/driver stay crisp!
+  patch->replace(
+      fs::ShaderPatch::Fragment,
+      "shadowmap_pars_fragment",
+      "#ifdef USE_SHADOWMAP\n"
+      "  #if NUM_DIR_LIGHT_SHADOWS > 0\n"
+      "    uniform sampler2DShadow directionalShadowMap[ NUM_DIR_LIGHT_SHADOWS ];\n"
+      "    varying vec4 vDirectionalShadowCoord[ NUM_DIR_LIGHT_SHADOWS ];\n"
+      "    struct DirectionalLightShadow {\n"
+      "      float shadowIntensity;\n"
+      "      float shadowBias;\n"
+      "      float shadowNormalBias;\n"
+      "      float shadowRadius;\n"
+      "      vec2 shadowMapSize;\n"
+      "    };\n"
+      "    uniform DirectionalLightShadow directionalLightShadows[ NUM_DIR_LIGHT_SHADOWS ];\n"
+      "  #endif\n"
+      "  float msShadowIgn( vec2 p ) {\n"
+      "    return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) );\n"
+      "  }\n"
+      "  float getShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {\n"
+      "    float shadow = 1.0;\n"
+      "    shadowCoord.xyz /= shadowCoord.w;\n"
+      "    #ifdef USE_REVERSED_DEPTH_BUFFER\n"
+      "      shadowCoord.z -= shadowBias;\n"
+      "    #else\n"
+      "      shadowCoord.z += shadowBias;\n"
+      "    #endif\n"
+      "    bool inFrustum = shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0;\n"
+      "    if ( inFrustum && shadowCoord.z <= 1.0 ) {\n"
+      "      vec2 texelSize = vec2( 1.0 ) / shadowMapSize;\n"
+      "      // Physical softbox penumbra widens smoothly with vertical distance below the floating 1.05 m plate\n"
+      "      float benchFactor = 1.0 - smoothstep( 0.06, 0.62, vMsWorldPos.y );\n"
+      "      float softRad = mix( max( shadowRadius, 7.0 ), 48.0, benchFactor );\n"
+      "      vec2 radius = softRad * texelSize;\n"
+      "      float phi = msShadowIgn( gl_FragCoord.xy ) * 6.2831853;\n"
+      "      float acc = 0.0;\n"
+      "      float wSum = 0.0;\n"
+      "      for ( int k = 0; k < 24; k ++ ) {\n"
+      "        float rNorm = sqrt( ( float( k ) + 0.5 ) / 24.0 );\n"
+      "        float ang = float( k ) * 2.3999632 + phi;\n"
+      "        vec2 off = vec2( cos( ang ), sin( ang ) ) * rNorm;\n"
+      "        float w = exp( -1.85 * rNorm * rNorm );\n"
+      "        vec2 uv = clamp( shadowCoord.xy + off * radius, vec2( 0.001 ), vec2( 0.999 ) );\n"
+      "        acc += texture( shadowMap, vec3( uv, shadowCoord.z ) ) * w;\n"
+      "        wSum += w;\n"
+      "      }\n"
+      "      shadow = acc / max( wSum, 0.0001 );\n"
+      "    }\n"
+      "    return mix( 1.0, shadow, shadowIntensity );\n"
+      "  }\n"
+      "#endif\n");
 
   patch->after(
       fs::ShaderPatch::Fragment,

@@ -23959,37 +23959,44 @@ ChladniCymaticsPeScene buildChladniCymatics3DPEScene(const ChladniCymatics3DSolv
   out.scene->name = "ms_chladni_cymatics_109";
   out.scene->background = fs::Color(0x04060au);
 
-  // Dedicated Leica/Sony Black-Curtain Macro Studio 3-Point Softbox Rig + 2048x2048 Soft PCF Shadows!
-  // (No setupStudioLightingRig 5-light stack -> ZERO blown-out corner hotspots in Overhead View!)
+  // Dedicated Leica/Sony Macro Studio Softbox Lighting Rig + 2048x2048 24-Tap Gaussian Softbox Shadows!
+  // Balanced luminous studio bounce ensures shadows are rich & translucent (NEVER crushed pitch-black voids!)
   {
-    auto hemi = fs::hemisphereLight(fs::Color(0x485c78u), fs::Color(0x090c12u), 0.36);
+    auto hemi = fs::hemisphereLight(fs::Color(0x6880a2u), fs::Color(0x202836u), 0.60);
     hemi->name = "chladni_studio_hemi";
     out.scene->add(hemi);
 
     auto target = fs::make<fs::Object3D>();
-    target->position.set(0.0, ChladniCymatics3DSolver::kPlateY * 0.72, 0.0);
+    target->position.set(0.0, ChladniCymatics3DSolver::kPlateY * 0.68, 0.0);
     out.scene->add(target);
 
-    // Low raking warm studio softbox key light casting crisp 2048x2048 soft PCF shadows (1.8 mm/texel!)
-    auto key = fs::directionalLight(fs::Color(0xfff2dcu), 1.48);
+    // Warm raking studio softbox key light casting silky 24-tap Gaussian softbox shadows (2048x2048!)
+    auto key = fs::directionalLight(fs::Color(0xfff4e0u), 1.32);
     key->name = "chladni_raking_key_softbox";
-    key->position.set(2.6, 2.45, 1.95);
+    key->position.set(2.5, 2.75, 1.85);
     key->target = target;
     key->castShadow = true;
     key->shadow.mapSize.set(2048, 2048);
-    key->shadow.bias = -0.00035;
-    key->shadow.normalBias = 0.006;
-    key->shadow.radius = 2.6;
-    key->shadow.intensity = 0.90;
-    key->shadow.camera = fs::orthographicCamera(-1.85, 1.85, 1.85, -1.85, 0.4, 9.5);
+    key->shadow.bias = -0.00025;
+    key->shadow.normalBias = 0.0025;
+    key->shadow.radius = 7.5;
+    key->shadow.intensity = 0.66;
+    key->shadow.camera = fs::orthographicCamera(-2.15, 2.15, 2.15, -2.15, 0.4, 10.5);
     out.scene->add(key);
 
     // Cool opposing grazing rim softbox sculpting machined bevels, heatsink fins & chrome spindle
-    auto rim = fs::directionalLight(fs::Color(0x9ad0ffu), 0.56);
+    auto rim = fs::directionalLight(fs::Color(0x9bd2ffu), 0.58);
     rim->name = "chladni_cool_rim_softbox";
-    rim->position.set(-2.5, 1.65, -2.05);
+    rim->position.set(-2.5, 1.85, -2.05);
     rim->target = target;
     out.scene->add(rim);
+
+    // Soft front-left white studio fill bounce card so shaded hardware & M6 holes stay crisply readable!
+    auto bounce = fs::directionalLight(fs::Color(0xc4d8f2u), 0.30);
+    bounce->name = "chladni_studio_fill_card";
+    bounce->position.set(-1.8, 2.2, 2.4);
+    bounce->target = target;
+    out.scene->add(bounce);
   }
 
   out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.02, 100.0);
@@ -24002,32 +24009,35 @@ ChladniCymaticsPeScene buildChladniCymatics3DPEScene(const ChladniCymatics3DSolv
   auto board_tex = proceduralOpticalBreadboardTexture();
   auto coil_tex = proceduralHelicalCopperCoilTexture();
 
-  // Shared photorealistic black-curtain studio hardware PBR materials
-  auto makeStudioMetal = [&](std::uint32_t hex, double shininess, double metalness, double rough,
-                             double radial_aniso, double bump, const fs::TexturePtr& tex) {
+  // Shared photorealistic studio hardware PBR materials (all using 24-tap Gaussian softbox shadows!)
+  auto makeStudioMetal = [&](std::uint32_t hex, std::uint32_t spec_hex, double shininess, double metalness,
+                             double rough, double radial_aniso, double bump, const fs::TexturePtr& tex) {
     fs::MaterialParams p{};
     p.color = fs::Color(hex);
     p.map = tex;
-    p.specular = fs::Color(0xcbd5e1u);
+    p.specular = fs::Color(spec_hex);
     p.shininess = shininess;
     auto m = fs::phong(p);
     m->patch = createStudioAnisoMetalPatch(metalness, rough, radial_aniso, bump);
     return m;
   };
-  auto dark_anod_mat = makeStudioMetal(0x1b222cu, 46.0, 0.62, 0.34, 0.0, 0.18, metal_tex);
-  auto brushed_al_mat = makeStudioMetal(0x9aa6b4u, 88.0, 0.84, 0.24, 0.0, 0.16, metal_tex);
-  auto chrome_mat = makeStudioMetal(0xdbe4eeu, 136.0, 0.94, 0.14, 0.0, 0.08, metal_tex);
-  auto copper_coil_mat = makeStudioMetal(0xd47a2au, 108.0, 0.86, 0.22, 0.0, 0.32, coil_tex);
-  auto brass_nut_mat = makeStudioMetal(0xd8a638u, 118.0, 0.88, 0.18, 0.4, 0.12, metal_tex);
+  auto dark_anod_mat = makeStudioMetal(0x1e2530u, 0x64748bu, 46.0, 0.58, 0.36, 0.0, 0.18, metal_tex);
+  auto brushed_al_mat = makeStudioMetal(0x9aa6b4u, 0xdbe4eeu, 88.0, 0.84, 0.24, 0.0, 0.16, metal_tex);
+  auto chrome_mat = makeStudioMetal(0xdbe4eeu, 0xf8fafcu, 136.0, 0.94, 0.14, 0.0, 0.08, metal_tex);
+  auto copper_coil_mat = makeStudioMetal(0xd47a2au, 0xf59e0bu, 108.0, 0.86, 0.22, 0.0, 0.32, coil_tex);
+  auto brass_nut_mat = makeStudioMetal(0xd8a638u, 0xfde68au, 118.0, 0.88, 0.18, 0.4, 0.12, metal_tex);
 
   fs::MaterialParams rubp{};
-  rubp.color = fs::Color(0x0d1015u);
-  rubp.shininess = 8.0;
+  rubp.color = fs::Color(0x13171eu);
+  rubp.specular = fs::Color(0x1c222bu);
+  rubp.shininess = 14.0;
   auto rubber_mat = fs::phong(rubp);
+  rubber_mat->patch = createStudioAnisoMetalPatch(0.05, 0.78, 0.0, 0.05);
 
   // 1. Matte Anti-Glare Thorlabs MB-Series Optical Breadboard Table (512x512 1:1 Circular M6 Grid!) + Rails!
+  // Low matte specular (0x161b24) prevents specular washout so M6 holes stay razor-crisp inside & outside shadow!
   {
-    auto breadboard_mat = makeStudioMetal(0x11161eu, 14.0, 0.12, 0.72, 0.0, 0.08, board_tex);
+    auto breadboard_mat = makeStudioMetal(0x28303du, 0x161b24u, 36.0, 0.10, 0.74, 0.0, 0.06, board_tex);
     auto table = fs::make<fs::Mesh>(fs::boxGeometry(5.6, 0.14, 5.6), breadboard_mat);
     table->position.set(0.0, -0.07, 0.0);
     table->receiveShadow = true;
@@ -24249,7 +24259,9 @@ ChladniCymaticsPeScene buildChladniCymatics3DPEScene(const ChladniCymatics3DSolv
     out.hero_quartz_crystals->setColorAt(0, fs::Color(1.0, 1.0, 1.0));
     if (out.hero_quartz_crystals->instanceMatrix) out.hero_quartz_crystals->instanceMatrix->setDynamic();
     if (out.hero_quartz_crystals->instanceColor) out.hero_quartz_crystals->instanceColor->setDynamic();
-    out.hero_quartz_crystals->castShadow = true;
+    // Avoid 1.8 mm shadow-texel self-shadow pepper acne on 4.6 mm crystals; directional soft dune shadows
+    // are analytically computed at full resolution onto the metal plate while crystals receive smooth center-nut shadow!
+    out.hero_quartz_crystals->castShadow = false;
     out.hero_quartz_crystals->receiveShadow = true;
     out.hero_quartz_crystals->frustumCulled = false;
     out.scene->add(out.hero_quartz_crystals);
