@@ -18039,7 +18039,9 @@ bool registerDriveSimVehicleGlb(int vehicle_kind, const std::uint8_t* bytes, std
 
   auto maker = [](const fs::MaterialParams& plain, const fs::gltf::Material& of) -> fs::MaterialPtr {
     fs::MaterialParams mp = plain;
-    mp.shininess = (of.alphaMode == "BLEND" || mp.transparent) ? 140.0 : 82.0;
+    // DriveSim vehicle GLBs mark body panels & paint doubleSided: true -- preserve DoubleSide so roof/flanks never backface-cull!
+    mp.side = fs::Side::Double;
+    mp.shininess = (of.alphaMode == "BLEND" || mp.transparent) ? 140.0 : 86.0;
     mp.specular = fs::Color(0xdbe2e9u);
     if (of.alphaMode == "BLEND" || mp.transparent) {
       mp.transparent = true;
@@ -18100,9 +18102,21 @@ ZobBaunatalRailingPeScene buildZobBaunatalRailing3DPEScene(const ZobBaunatalRail
   out.scene->name = "ms_zob_baunatal_railing_98";
   out.scene->background = fs::Color(0x9bc4ebu);  // Sunlit Baunatal daytime sky!
   setupStudioLightingRig(*out.scene, 0.2, 0.8, 0.0, 12.0, true);
-  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.05, 160.0);
-  out.camera->position.set(5.4, 3.2, 6.2);
-  out.camera->lookAt(0.2, 0.75, 0.1);
+  // Crisp sunlit Rayleigh daylight cloud sky dome (fog-exempt, R = 165 m)
+  {
+    fs::MaterialParams sky_p{};
+    sky_p.color = fs::Color(0xffffffu);
+    sky_p.map = proceduralDaylightCloudSkyTexture();
+    sky_p.side = fs::Side::Double;
+    sky_p.depthWrite = false;
+    sky_p.fog = false;
+    auto sky_dome = fs::make<fs::Mesh>(fs::sphereGeometry(165.0, 32, 18), fs::basic(sky_p));
+    sky_dome->position.set(0.0, 8.0, 0.0);
+    out.scene->add(sky_dome);
+  }
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.05, 360.0);
+  out.camera->position.set(-5.2, 2.7, -5.8);
+  out.camera->lookAt(0.45, 0.78, 0.25);
   out.camera->updateProjectionMatrix();
   out.camera->updateMatrixWorld(true);
 
@@ -18238,21 +18252,34 @@ ZobBaunatalRailingPeScene buildZobBaunatalRailing3DPEScene(const ZobBaunatalRail
     roof->castShadow = true;
     out.scene->add(roof);
 
-    // Iconic ZOB Baunatal Circular Yellow/Green (H) Stop Drum Sign at canopy end (x = 4.95, y = 2.65)!
+    // Iconic ZOB Baunatal Circular Yellow/Green (H) Stop Drum Sign bolted cleanly to East canopy column!
+    auto h_arm = fs::make<fs::Mesh>(fs::boxGeometry(0.90, 0.08, 0.08), anth_mat);
+    h_arm->position.set(5.38, py + 2.65, -0.45);
+    out.scene->add(h_arm);
+    fs::MaterialParams hgp{};
+    hgp.color = fs::Color(0x15803du);  // German Haltestelle dark green rim & crisp H letter
+    auto hg_mat = fs::phong(hgp);
+    auto h_rim = fs::make<fs::Mesh>(fs::cylinderGeometry(0.35, 0.35, 0.12, 24), hg_mat);
+    h_rim->rotation.x = 1.5707963267948966;
+    h_rim->position.set(4.95, py + 2.65, -0.45);
+    out.scene->add(h_rim);
     fs::MaterialParams hp{};
-    hp.color = fs::Color(0xfacc15u);  // German Haltestelle bright yellow
+    hp.color = fs::Color(0xfacc15u);  // German Haltestelle bright yellow face
     hp.specular = fs::Color(0xfef9c3u);
     hp.shininess = 90.0;
-    auto h_drum = fs::make<fs::Mesh>(fs::cylinderGeometry(0.32, 0.32, 0.14, 20), fs::phong(hp));
+    auto h_drum = fs::make<fs::Mesh>(fs::cylinderGeometry(0.29, 0.29, 0.132, 24), fs::phong(hp));
     h_drum->rotation.x = 1.5707963267948966;
     h_drum->position.set(4.95, py + 2.65, -0.45);
     out.scene->add(h_drum);
-    fs::MaterialParams hgp{};
-    hgp.color = fs::Color(0x15803du);  // Green ring & H bar
-    auto hg_mat = fs::phong(hgp);
-    auto h_bar = fs::make<fs::Mesh>(fs::boxGeometry(0.22, 0.28, 0.16), hg_mat);
-    h_bar->position.set(4.95, py + 2.65, -0.45);
-    out.scene->add(h_bar);
+    // Crisp 3-bar green 'H' glyph protruding cleanly on both front (-Z) & back (+Z) faces!
+    for (double hx : {-0.10, +0.10}) {
+      auto h_leg = fs::make<fs::Mesh>(fs::boxGeometry(0.062, 0.30, 0.148), hg_mat);
+      h_leg->position.set(4.95 + hx, py + 2.65, -0.45);
+      out.scene->add(h_leg);
+    }
+    auto h_cross = fs::make<fs::Mesh>(fs::boxGeometry(0.22, 0.062, 0.148), hg_mat);
+    h_cross->position.set(4.95, py + 2.65, -0.45);
+    out.scene->add(h_cross);
 
     // Authentic Compact Royal-Blue ZOB Pedestrian Crossing Sign right beside chicane (x = +3.95, z = +0.58)!
     auto sign_post = fs::make<fs::Mesh>(fs::cylinderGeometry(0.026, 0.026, 1.95, 10), galv_mat);
@@ -18266,6 +18293,12 @@ ZobBaunatalRailingPeScene buildZobBaunatalRailing3DPEScene(const ZobBaunatalRail
     auto blue_sign = fs::make<fs::Mesh>(fs::boxGeometry(0.28, 0.36, 0.024), fs::phong(blup));
     blue_sign->position.set(3.95, py + 1.78, 0.58);
     out.scene->add(blue_sign);
+    auto sign_border = fs::make<fs::Mesh>(fs::boxGeometry(0.22, 0.045, 0.030), w_mat);
+    sign_border->position.set(3.95, py + 1.84, 0.58);
+    out.scene->add(sign_border);
+    auto sign_fig = fs::make<fs::Mesh>(fs::boxGeometry(0.075, 0.15, 0.030), w_mat);
+    sign_fig->position.set(3.95, py + 1.72, 0.58);
+    out.scene->add(sign_fig);
   }
 
   // 2. Real DriveSim Vehicle GLB Container (Passat 3BG / Bus Citaro / Golf IV with live bumper crumple!)
@@ -18349,9 +18382,18 @@ void syncZobBaunatalRailing3DPEScene(ZobBaunatalRailingPeScene& pe_scene, const 
   // 1. Sync Real DriveSim GLB Vehicle Transform & Live Bumper/Hood Plastic Crumple!
   if (pe_scene.vehicle_group) {
     pe_scene.vehicle_group->position.set(sum.veh_x, sum.veh_y + sum.veh_heave_m, sum.veh_z);
-    // DriveSim GLB forward is -Z -> yaw = -pi/2 - heading aligns -Z cleanly onto (cos(heading), sin(heading))!
+    // DriveSim GLB forward is -Z -> compose intrinsic YXZ quaternion (q_yaw * q_pitch * q_roll)
+    // so terrain pitch & suspension roll always rotate about the vehicle's exact local right & forward axes!
     const double yaw = -1.5707963267948966 - sum.veh_heading_rad;
-    pe_scene.vehicle_group->rotation.set(sum.veh_pitch_rad, yaw, sum.veh_roll_rad);
+    const double cy = std::cos(0.5 * yaw), sy = std::sin(0.5 * yaw);
+    const double cp = std::cos(0.5 * sum.veh_pitch_rad), sp = std::sin(0.5 * sum.veh_pitch_rad);
+    const double cr = std::cos(0.5 * sum.veh_roll_rad), sr = std::sin(0.5 * sum.veh_roll_rad);
+    // q_y = (0, sy, 0, cy), q_x = (sp, 0, 0, cp), q_z = (0, 0, sr, cr) -> q = q_y * q_x * q_z
+    const double qx = cy * sp * cr + sy * cp * sr;
+    const double qy = sy * cp * cr - cy * sp * sr;
+    const double qz = cy * cp * sr - sy * sp * cr;
+    const double qw = cy * cp * cr + sy * sp * sr;
+    pe_scene.vehicle_group->quaternion.set(qx, qy, qz, qw);
   }
 
   // Apply live bumper/fender/hood plastic vertex crumple directly onto genuine DriveSim GLB vertices!

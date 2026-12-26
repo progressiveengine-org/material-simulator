@@ -3045,13 +3045,13 @@ struct Pe3DViewportApp {
           }
           sc = zob16_pe.scene.get(); cam = zob16_pe.camera.get();
           if (zob16_view == 1) {
-            tx = 0.45; ty = 0.72; tz = 0.45; dist = 3.85;
+            tx = 0.35; ty = 0.68; tz = 0.20; dist = 3.75;
           } else if (zob16_view == 2) {
-            tx = 0.25; ty = 0.40; tz = 0.20; dist = 10.8;
+            tx = 0.30; ty = 0.40; tz = 0.15; dist = 10.6;
           } else if (zob16_view == 3) {
-            tx = 0.30; ty = 0.85; tz = 0.30; dist = 6.2;
+            tx = 0.35; ty = 0.85; tz = 0.30; dist = 7.4;
           } else {
-            tx = 0.35; ty = 0.75; tz = 0.35; dist = 8.4;
+            tx = 0.45; ty = 0.78; tz = 0.25; dist = 7.8;
           }
         }
         break;
@@ -3094,6 +3094,9 @@ struct Pe3DViewportApp {
         const double f_near = (active_scene == 96) ? 680.0 : (active_scene == 95 ? 185.0 : (active_scene == 94 ? 115.0 : 92.0));
         const double f_far = (active_scene == 96) ? 2200.0 : (active_scene == 95 ? 540.0 : 360.0);
         sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc6daeeu), f_near, f_far);
+      } else if (active_scene == 98 && eff_theme == ms::PeStudioTheme::DaylightStudio) {
+        // Gentle German daylight atmospheric horizon haze (R=165 m cloud sky dome is fog-exempt!)
+        sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc8dcf0u), 38.0, 148.0);
       } else if (active_scene == 92 && rebar10_sim &&
           (rebar10_sim->config().preset == ms::CollapseStructurePreset::PanelHighrise9F ||
            rebar10_sim->config().preset == ms::CollapseStructurePreset::PlattenbauWbs70) &&
@@ -3844,9 +3847,9 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     g_app.orbit.target_pitch = 0.22;
     g_app.orbit.target_zoom = 1.0;
   } else if (next == 98 && g_app.active_scene != 98) {
-    // Sunlit 3/4 ZOB Baunatal platform framing: incoming DriveSim GLB vehicle + red/white Umlaufsperre + KVG tramway!
-    g_app.orbit.target_yaw = 0.62;
-    g_app.orbit.target_pitch = 0.26;
+    // Sunlit Front-3/4 Trackside ZOB Baunatal hero framing: oncoming DriveSim GLB front bumper + red/white Umlaufsperre + ZOB canopy!
+    g_app.orbit.target_yaw = -2.42;
+    g_app.orbit.target_pitch = 0.24;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -6257,13 +6260,13 @@ PE3D_EXPORT void pe3d_zob_railing16_set_view(int view_idx) {
     if (g_app.zob16_sim) ms::syncZobBaunatalRailing3DPEScene(g_app.zob16_pe, *g_app.zob16_sim);
   }
   if (g_app.zob16_view == 1) {
-    g_app.orbit.target_yaw = 0.72; g_app.orbit.target_pitch = 0.16; g_app.orbit.target_zoom = 1.0;
+    g_app.orbit.target_yaw = -2.54; g_app.orbit.target_pitch = 0.16; g_app.orbit.target_zoom = 1.0;
   } else if (g_app.zob16_view == 2) {
-    g_app.orbit.target_yaw = 0.05; g_app.orbit.target_pitch = 1.32; g_app.orbit.target_zoom = 1.0;
+    g_app.orbit.target_yaw = 0.05; g_app.orbit.target_pitch = 1.34; g_app.orbit.target_zoom = 1.0;
   } else if (g_app.zob16_view == 3) {
-    g_app.orbit.target_yaw = -0.92; g_app.orbit.target_pitch = 0.10; g_app.orbit.target_zoom = 1.0;
+    g_app.orbit.target_yaw = 0.62; g_app.orbit.target_pitch = 0.24; g_app.orbit.target_zoom = 1.0;
   } else {
-    g_app.orbit.target_yaw = 0.62; g_app.orbit.target_pitch = 0.26; g_app.orbit.target_zoom = 1.0;
+    g_app.orbit.target_yaw = -2.42; g_app.orbit.target_pitch = 0.24; g_app.orbit.target_zoom = 1.0;
   }
 }
 PE3D_EXPORT const char* pe3d_zob_railing16_status_json() {

@@ -199,7 +199,7 @@ void ZobBaunatalRailing3DSolver::addRailingRun(double x0, double z0, double x1, 
       h.target_uz = 0.0;
       h.rest_cos = 1.0;
       h.yield_angle_rad = 0.032;
-      h.tear_angle_rad = 1.48;  // Ductile S235JR cold-formed steel folds far before tearing!
+      h.tear_angle_rad = 1.68;  // Ductile S235JR cold-formed steel folds far before tearing!
       h.moment_capacity_nm = mp_post;
       hinges_.push_back(h);
     }
@@ -268,7 +268,7 @@ void ZobBaunatalRailing3DSolver::addRailingRun(double x0, double z0, double x1, 
         h.target_uz = uz;
         h.rest_cos = 1.0;
         h.yield_angle_rad = 0.036;
-        h.tear_angle_rad = 1.38;
+        h.tear_angle_rad = 1.62;
         h.moment_capacity_nm = mp_rail;
         hinges_.push_back(h);
       }
@@ -285,8 +285,8 @@ void ZobBaunatalRailing3DSolver::addRailingRun(double x0, double z0, double x1, 
         tw0.target_uz = uz;
         tw0.rest_cos = 0.0;
         tw0.yield_angle_rad = 0.040;
-        tw0.tear_angle_rad = 0.72;  // Fillet weld ruptures earlier than continuous parent pipe!
-        tw0.moment_capacity_nm = mp_rail * 0.85;
+        tw0.tear_angle_rad = 1.12;  // Fillet weld ruptures under severe plastic fold while keeping rails continuous!
+        tw0.moment_capacity_nm = mp_rail * 0.90;
         tw0.is_weld_tjoint = true;
         hinges_.push_back(tw0);
 
@@ -299,8 +299,8 @@ void ZobBaunatalRailing3DSolver::addRailingRun(double x0, double z0, double x1, 
         tw1.target_uz = -uz;
         tw1.rest_cos = 0.0;
         tw1.yield_angle_rad = 0.040;
-        tw1.tear_angle_rad = 0.72;
-        tw1.moment_capacity_nm = mp_rail * 0.85;
+        tw1.tear_angle_rad = 1.12;
+        tw1.moment_capacity_nm = mp_rail * 0.90;
         tw1.is_weld_tjoint = true;
         hinges_.push_back(tw1);
       }
@@ -432,7 +432,9 @@ void ZobBaunatalRailing3DSolver::armIntact() {
 
   const double v_ms = cfg_.speed_kmh / 3.6;
   // Position vehicle cleanly on the ZOB bus apron facing the red-and-white Umlaufsperre chicane!
-  const double approach_gap = (cfg_.scenario == ZobImpactScenario::LowSpeedElasticBump) ? 1.15 : 2.15;
+  const double approach_gap = (cfg_.scenario == ZobImpactScenario::LowSpeedElasticBump)
+                                  ? 1.10
+                                  : (cfg_.vehicle == ZobVehicleKind::BusCitaro ? 1.85 : 2.45);
   if (cfg_.scenario == ZobImpactScenario::ObliqueSideswipeScrape) {
     // 32 deg glancing sideswipe sweeping across both chicane runs from East-South!
     summary_.veh_heading_rad = -kPiZ * 0.5 - 0.56;  // Points toward -Z and -X
@@ -454,7 +456,16 @@ void ZobBaunatalRailing3DSolver::armIntact() {
     summary_.veh_vx = fx * v_ms;
     summary_.veh_vz = fz * v_ms;
   }
-  summary_.veh_y = zobGroundY(summary_.veh_x, summary_.veh_z);
+  {
+    const double fx = std::cos(summary_.veh_heading_rad);
+    const double fz = std::sin(summary_.veh_heading_rad);
+    const double wb_half = (cfg_.vehicle == ZobVehicleKind::BusCitaro) ? 2.95 : 1.35;
+    const double yf = zobGroundY(summary_.veh_x + fx * wb_half, summary_.veh_z + fz * wb_half);
+    const double yr = zobGroundY(summary_.veh_x - fx * wb_half, summary_.veh_z - fz * wb_half);
+    const double ym = zobGroundY(summary_.veh_x, summary_.veh_z);
+    summary_.veh_y = std::max(0.5 * (yf + yr), ym);
+    summary_.veh_pitch_rad = std::atan2(yf - yr, 2.0 * wb_half);
+  }
   summary_.veh_speed_kmh = cfg_.speed_kmh;
   veh_initial_ke_j_ = 0.5 * veh_mass_kg_ * v_ms * v_ms;
   summary_.outcome = "ARMED";
@@ -615,22 +626,31 @@ void ZobBaunatalRailing3DSolver::resolveVehicleContacts(double dt_s) {
     nd.y += wdy;
     nd.z += wdz;
 
-    // Match contact velocity + mild steel restitution + Coulomb friction
+    // Match contact velocity + mild steel restitution + Coulomb friction (clamped to realistic energy!)
     const double nx = wdx / pen_mag, ny = wdy / pen_mag, nz = wdz / pen_mag;
     const double rel_vx = nd.vx - summary_.veh_vx;
     const double rel_vy = nd.vy;
     const double rel_vz = nd.vz - summary_.veh_vz;
     const double vn = rel_vx * nx + rel_vy * ny + rel_vz * nz;
     if (vn < 0.0) {
-      const double j_imp = -1.18 * vn / nd.inv_mass;
+      const double j_imp = -1.12 * vn / nd.inv_mass;
       nd.vx += (j_imp * nd.inv_mass) * nx;
       nd.vy += (j_imp * nd.inv_mass) * ny;
       nd.vz += (j_imp * nd.inv_mass) * nz;
+      const double max_nd_v = std::max(4.0, v_mag * 1.25 + 2.2);
+      const double nd_spd = std::hypot(nd.vx, std::hypot(nd.vy, nd.vz));
+      if (nd_spd > max_nd_v) {
+        const double sc = max_nd_v / nd_spd;
+        nd.vx *= sc;
+        nd.vy *= sc;
+        nd.vz *= sc;
+      }
+      nd.vy = std::min(nd.vy, 3.6);
       // Newton's 3rd law recoil on vehicle momentum, yaw torque & suspension!
       const double rx_arm = nd.x - summary_.veh_x;
       const double rz_arm = nd.z - summary_.veh_z;
-      summary_.veh_vx -= (j_imp / veh_mass_kg_) * nx * 1.85;
-      summary_.veh_vz -= (j_imp / veh_mass_kg_) * nz * 1.85;
+      summary_.veh_vx -= (j_imp / veh_mass_kg_) * nx * 2.15;
+      summary_.veh_vz -= (j_imp / veh_mass_kg_) * nz * 2.15;
       const double torque_y = rz_arm * (-(j_imp * nx)) - rx_arm * (-(j_imp * nz));
       veh_omega_y_ += (torque_y / veh_iyaw_) * 1.45;
       veh_vpitch_ += (j_imp / veh_mass_kg_) * 0.12;
@@ -688,14 +708,25 @@ void ZobBaunatalRailing3DSolver::solveTubularConstraints(double dt_s) {
     // Overturning base moment estimated from base shear stiffness
     const double m_base = lean_rad * 22000.0;
     if (!na.anchor_broken) {
-      const double pull_limit = (cfg_.anchor == ZobAnchorMode::BoltedFlangeBaseplate)
-                                    ? (anchor_moment_cap * 1.15)
-                                    : (anchor_moment_cap * 3.85);
-      if (m_base > pull_limit || (cfg_.anchor == ZobAnchorMode::BoltedFlangeBaseplate && lean_rad > 0.14)) {
+      bool tear_out = false;
+      if (cfg_.anchor == ZobAnchorMode::BoltedFlangeBaseplate) {
+        // 4x M12 anchor bolts shear cleanly under moderate impact lean!
+        tear_out = (m_base > anchor_moment_cap * 1.15) || (lean_rad > 0.14);
+      } else {
+        // Authentic 0.65 m Cast-In Concrete Sleeve (ACI 318 cone breakout > 100 kN):
+        // Never uproots from low-speed bumps or normal passenger-car bending -- folds plastically at ground hinge!
+        // Only extreme high-momentum shear (heavy 12.2t bus or >68 km/h breach) rips the concrete sleeve free!
+        const double v_veh = std::hypot(summary_.veh_vx, summary_.veh_vz);
+        const double v_post = std::hypot(nb.vx, nb.vz);
+        const bool bus_crush = (cfg_.vehicle == ZobVehicleKind::BusCitaro) && (lean_rad > 1.05) && (v_veh > 5.0);
+        const bool high_energy_rip = (lean_rad > 1.28) && (v_post > 9.5) && (v_veh > 14.5);
+        tear_out = bus_crush || high_energy_rip;
+      }
+      if (tear_out) {
         // Snap anchor bolts / pull cast sleeve clean out of ZOB platform slab!
         na.anchor_broken = true;
         na.inv_mass = 1.0 / 4.2;
-        na.vy += 1.4;
+        na.vy += 1.2;
         summary_.posts_uprooted += 1;
         spawnConcreteSpall(na.x, na.y, na.z, 10, true);
         spawnSparks(na.x, na.y + 0.04, na.z, nb.vx, 2.0, nb.vz, 8);
@@ -743,9 +774,10 @@ void ZobBaunatalRailing3DSolver::solveTubularConstraints(double dt_s) {
     seg.stress_ratio = std::max(seg.stress_ratio * 0.96, std::abs(strain) / 0.012);
     seg.paint_scrape_01 = std::max({seg.paint_scrape_01, na.paint_scrape_01, nb.paint_scrape_01});
 
-    // Weld end rupture OR excessive tensile necking snaps the tube segment cleanly!
-    const double tear_strain = seg.is_weld_end ? 0.145 : 0.24;
-    if (strain > tear_strain || (seg.is_weld_end && std::abs(strain) > 0.17)) {
+    // Ductile S235JR mild steel stays physically continuous & bends in catenary tension!
+    // Only extreme local weld shear/tension (>42% weld-end strain, >68% parent pipe) severs a tube cleanly!
+    const double tear_strain = seg.is_weld_end ? 0.42 : 0.68;
+    if (strain > tear_strain || (seg.is_weld_end && std::abs(strain) > 0.48)) {
       seg.broken = true;
       summary_.tubes_snapped += 1;
       if (seg.is_weld_end) summary_.welds_broken += 1;
@@ -756,14 +788,14 @@ void ZobBaunatalRailing3DSolver::solveTubularConstraints(double dt_s) {
 
     // Plastic elongation / compression buckling yields cur_rest_len_m permanently!
     if (std::abs(strain) > 0.018) {
-      const double yield_shift = (strain > 0.0 ? (strain - 0.018) : (strain + 0.018)) * 0.12;
+      const double yield_shift = (strain > 0.0 ? (strain - 0.018) : (strain + 0.018)) * 0.14;
       seg.cur_rest_len_m = std::clamp(seg.cur_rest_len_m + yield_shift * seg.rest_len_m,
-                                      seg.rest_len_m * 0.78, seg.rest_len_m * 1.18);
+                                      seg.rest_len_m * 0.80, seg.rest_len_m * 1.18);
       seg.plastic_strain += std::abs(yield_shift);
       seg.ovalization_01 = std::min(1.0, seg.ovalization_01 + std::abs(yield_shift) * 3.5);
     }
 
-    const double corr = (err * 0.78) / wsum;
+    const double corr = (err * 0.86) / wsum;
     const double nx = dx / dist, ny = dy / dist, nz = dz / dist;
     na.x += corr * na.inv_mass * nx;
     na.y += corr * na.inv_mass * ny;
@@ -922,11 +954,11 @@ void ZobBaunatalRailing3DSolver::substepPhysics(double dt_s) {
   time_s_ += dt_s;
   if (!summary_.launched) return;
 
-  // 1. Advance real DriveSim vehicle rigid-body motion + Kasseler Sonderbord curb jump + braking!
+  // 1. Advance real DriveSim vehicle rigid-body motion + 2-axle Kasseler Sonderbord curb conformance + braking!
   const double v_mag = std::hypot(summary_.veh_vx, summary_.veh_vz);
   if (v_mag > 0.05) {
-    // Realistic post-impact automatic emergency braking (0.45g after impact) + tire drag
-    const double decel = summary_.impacted ? 4.4 : 0.35;
+    // Realistic post-impact automatic emergency braking (~0.58g after impact) + tire drag
+    const double decel = summary_.impacted ? 5.8 : 0.35;
     const double new_v = std::max(0.0, v_mag - decel * dt_s);
     summary_.veh_vx *= (new_v / v_mag);
     summary_.veh_vz *= (new_v / v_mag);
@@ -936,26 +968,37 @@ void ZobBaunatalRailing3DSolver::substepPhysics(double dt_s) {
   summary_.veh_heading_rad += veh_omega_y_ * dt_s;
   veh_omega_y_ *= std::exp(-3.5 * dt_s);
 
-  // Smooth ground height + Kasseler Sonderbord curb jump impulse!
-  const double target_gy = zobGroundY(summary_.veh_x, summary_.veh_z);
-  if (!curb_hop_done_ && target_gy > 0.08 && summary_.veh_y < 0.08) {
-    curb_hop_done_ = true;
-    veh_vheave_ += 0.55;
-    veh_vpitch_ -= 0.32;
-  }
-  summary_.veh_y += (target_gy - summary_.veh_y) * std::min(1.0, dt_s * 18.0);
+  // Exact 2-axle + wheelbase belly terrain elevation (prevents 12.2m Citaro bus wheels/belly clipping platform!)
+  const double fx = std::cos(summary_.veh_heading_rad);
+  const double fz = std::sin(summary_.veh_heading_rad);
+  const double wb_half = (cfg_.vehicle == ZobVehicleKind::BusCitaro) ? 2.95 : 1.35;
+  const double y_front = zobGroundY(summary_.veh_x + fx * wb_half, summary_.veh_z + fz * wb_half);
+  const double y_rear = zobGroundY(summary_.veh_x - fx * wb_half, summary_.veh_z - fz * wb_half);
+  const double y_mid = zobGroundY(summary_.veh_x, summary_.veh_z);
+  const double y_tail = zobGroundY(summary_.veh_x - fx * (summary_.veh_half_l * 0.85),
+                                   summary_.veh_z - fz * (summary_.veh_half_l * 0.85));
+  const double target_gy = std::max({0.5 * (y_front + y_rear), y_mid - 0.015, y_rear - 0.02, y_tail - 0.04});
+  const double target_pitch = std::atan2(y_front - y_rear, 2.0 * wb_half);
 
-  // 3-DOF damped coil suspension (heave, pitch, roll)
+  if (!curb_hop_done_ && y_front > 0.08 && summary_.veh_y < 0.08) {
+    curb_hop_done_ = true;
+    veh_vheave_ += 0.45;
+    veh_vpitch_ += 0.22;  // Nose kicks slightly up jumping Kasseler Sonderbord!
+  }
+  summary_.veh_y += (target_gy - summary_.veh_y) * std::min(1.0, dt_s * 24.0);
+
+  // 3-DOF damped coil/air suspension around exact 2-axle terrain equilibrium!
   const double k_susp = 58.0, c_susp = 10.5;
   veh_vheave_ += (-k_susp * summary_.veh_heave_m - c_susp * veh_vheave_) * dt_s;
-  summary_.veh_heave_m = std::clamp(summary_.veh_heave_m + veh_vheave_ * dt_s, -0.14, 0.24);
-  veh_vpitch_ += (-44.0 * summary_.veh_pitch_rad - 9.2 * veh_vpitch_) * dt_s;
-  summary_.veh_pitch_rad = std::clamp(summary_.veh_pitch_rad + veh_vpitch_ * dt_s, -0.18, 0.18);
+  summary_.veh_heave_m = std::clamp(summary_.veh_heave_m + veh_vheave_ * dt_s, -0.06, 0.22);
+  const double pitch_err = summary_.veh_pitch_rad - target_pitch;
+  veh_vpitch_ += (-48.0 * pitch_err - 10.5 * veh_vpitch_) * dt_s;
+  summary_.veh_pitch_rad = std::clamp(summary_.veh_pitch_rad + veh_vpitch_ * dt_s, -0.20, 0.20);
   veh_vroll_ += (-48.0 * summary_.veh_roll_rad - 9.5 * veh_vroll_) * dt_s;
   summary_.veh_roll_rad = std::clamp(summary_.veh_roll_rad + veh_vroll_ * dt_s, -0.18, 0.18);
 
   // 2. Integrate railing node velocities with gravity & structural damping
-  const double node_damp = std::exp(-1.4 * dt_s);
+  const double node_damp = std::exp(-1.8 * dt_s);
   for (auto& nd : nodes_) {
     if (nd.inv_mass <= 0.0) continue;
     nd.vx *= node_damp;
@@ -966,9 +1009,9 @@ void ZobBaunatalRailing3DSolver::substepPhysics(double dt_s) {
     nd.z += nd.vz * dt_s;
   }
 
-  // 3. Coupled XPBD Tubular Frame + Strict Zero-Clip Vehicle Hull Contact (3 iterations per 1 ms substep)
-  for (int it = 0; it < 3; ++it) {
-    solveTubularConstraints(dt_s / 3.0);
+  // 3. Coupled XPBD Tubular Frame + Strict Zero-Clip Vehicle Hull Contact (5 iterations per 1.2 ms substep!)
+  for (int it = 0; it < 5; ++it) {
+    solveTubularConstraints(dt_s / 5.0);
     resolveVehicleContacts(dt_s);
 
     // Concrete platform & KVG tramway floor contact (prevent pipes sinking into slab or ballast!)
