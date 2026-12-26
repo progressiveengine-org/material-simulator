@@ -551,5 +551,19 @@
   "ui.m57_radius": "曲线半径 R (m)",
   "ui.m57_mu": "轮缘摩擦系数 mu",
   "ui.m57_launch": "启动脱轨仿真",
-  "ui.m57_reset": "复位至完好轨道"
+  "ui.m57_reset": "复位至完好轨道",
+  "showcase.armor_regime_tester_20": "3D 装甲侵彻模态测试仪（跳弹 / 塑性鼓包与背崩 / 直接穿透及 432 点相图）",
+  "ui.m58_proj": "穿甲弹丸类型",
+  "ui.m58_armor": "装甲钢板合金",
+  "ui.m58_view": "3D 相机视角",
+  "ui.m58_speed": "着靶速度 v0 (m/s)",
+  "ui.m58_obliq": "法向着角 (°)",
+  "ui.m58_thick": "法向装甲厚度 T (mm)",
+  "ui.m58_cal": "弹丸口径 D (mm)",
+  "ui.m58_phasemap": "交互式 432 点相图（点击即按 v0 × 着角试射！）",
+  "ui.m58_auto_ric": "自动：跳弹",
+  "ui.m58_auto_bulge": "自动：鼓包/背崩",
+  "ui.m58_auto_pen": "自动：击穿",
+  "ui.m58_fire": "发射测试弹",
+  "ui.m58_reset": "更换新装甲板"
 }

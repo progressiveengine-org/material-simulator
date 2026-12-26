@@ -551,5 +551,19 @@
   "ui.m57_radius": "Bogenradius R (m)",
   "ui.m57_mu": "Spurkranzreibung mu",
   "ui.m57_launch": "Zugfahrt starten",
-  "ui.m57_reset": "Zug wieder aufgleisen"
+  "ui.m57_reset": "Zug wieder aufgleisen",
+  "showcase.armor_regime_tester_20": "3D Panzerungs-Regime-Tester (Abpraller / Beulen-Spall / Durchschlag & 432-Pkt-Phasenkarte)",
+  "ui.m58_proj": "Geschosstyp",
+  "ui.m58_armor": "Panzerungslegierung",
+  "ui.m58_view": "3D-Kameraperspektive",
+  "ui.m58_speed": "Auftreffgeschwindigkeit v0 (m/s)",
+  "ui.m58_obliq": "Auftreffwinkel zur Normalen (°)",
+  "ui.m58_thick": "Plattendicke T (mm)",
+  "ui.m58_cal": "Geschosskaliber D (mm)",
+  "ui.m58_phasemap": "Interaktive 432-Pkt-Regimekarte (Klick testet v0 × Winkel!)",
+  "ui.m58_auto_ric": "Auto: Abpraller",
+  "ui.m58_auto_bulge": "Auto: Beule / Spall",
+  "ui.m58_auto_pen": "Auto: Durchschlag",
+  "ui.m58_fire": "Testschuss auslösen",
+  "ui.m58_reset": "Neue Platte laden"
 }

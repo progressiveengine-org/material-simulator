@@ -783,6 +783,17 @@ struct Pe3DViewportApp {
   ms::RailDerailmentPeScene rd19_pe;
   std::string last_rd19_json = "{}";
 
+  // Scene 102 (Tab #58): 3D Ballistic Armor Regime Tester (Ricochet / Bulge-Dent + Spall / Direct Penetration)!
+  std::string at20_proj = "apcbc_steel";
+  std::string at20_armor = "rha_300hb";
+  double at20_speed_ms = 920.0, at20_obliq_deg = 42.0, at20_thick_mm = 100.0, at20_caliber_mm = 75.0;
+  int at20_view = 0;
+  bool at20_user_interacted = false;
+  std::unique_ptr<ms::ArmorRegimeTester3DSolver> at20_sim;
+  ms::ArmorRegimeTesterPeScene at20_pe{};
+  std::string last_at20_json = "{}";
+  std::string last_at20_sweep_json = "{}";
+
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
       return {{"RHA 400mm", 0.40, 7850.0, 950.0e6, false, false, false, 0.0}};
@@ -1910,6 +1921,29 @@ struct Pe3DViewportApp {
       orbit.target_yaw = 0.55; orbit.target_pitch = 0.14;
     } else {
       orbit.target_yaw = -0.48; orbit.target_pitch = 0.20;
+    }
+  }
+  void rebuildArmorTester20() {
+    at20_user_interacted = false;
+    ms::ArmorRegimeConfig c{};
+    c.projectile = ms::parseBallisticProjectileKind(at20_proj);
+    c.armor = ms::parseArmorAlloyKind(at20_armor);
+    c.impact_speed_ms = std::clamp(at20_speed_ms, 200.0, 2000.0);
+    c.obliquity_deg = std::clamp(at20_obliq_deg, 0.0, 82.0);
+    c.thickness_mm = std::clamp(at20_thick_mm, 15.0, 220.0);
+    c.proj_diameter_mm = std::clamp(at20_caliber_mm, 20.0, 125.0);
+    at20_sim = std::make_unique<ms::ArmorRegimeTester3DSolver>(c);
+    at20_sim->fire();
+    at20_pe = ms::buildArmorRegimeTester3DPEScene(*at20_sim);
+    ms::setArmorRegimeTesterCameraView(at20_pe, at20_view);
+    if (at20_view == 1) {
+      orbit.target_yaw = 0.85; orbit.target_pitch = 0.14;   // Rear-3/4 showcasing bulge dome, exit petals & witness stack!
+    } else if (at20_view == 2) {
+      orbit.target_yaw = 0.02; orbit.target_pitch = 0.06;   // Pure Side Profile (obliquity slope + ricochet arc!)
+    } else if (at20_view == 3) {
+      orbit.target_yaw = -0.95; orbit.target_pitch = 0.16;  // Front-3/4 crater / ricochet gouge close-up!
+    } else {
+      orbit.target_yaw = -0.42; orbit.target_pitch = 0.16;  // Proving-ground 3/4 hero!
     }
   }
 
@@ -3219,7 +3253,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 101:  // Scene 101 (Tab #57): 3D High-Speed Rail / Tram Consist Derailment, S54 Buckling & Arc Flash!
-      default:
         if (!rd19_sim) rebuildRailDerail19();
         if (rd19_sim && rd19_pe.scene) {
           if (!paused) {
@@ -3242,6 +3275,30 @@ struct Pe3DViewportApp {
             tx = rd19_sim->canopy().x; ty = 2.4; tz = rd19_sim->canopy().z - 1.2; dist = 15.5;
           } else {
             tx = lead_x - 3.2; ty = 2.3; tz = lead_z * 0.5; dist = 24.5;
+          }
+        }
+        break;
+      case 102:  // Scene 102 (Tab #58): 3D Ballistic Armor Regime Tester (Ricochet / Bulge-Spall / Direct Penetration)!
+      default:
+        if (!at20_sim) rebuildArmorTester20();
+        if (at20_sim && at20_pe.scene) {
+          if (!paused) {
+            if (at20_sim->summary().sim_time_s > 3.2 && !at20_user_interacted) {
+              at20_sim->reset();
+              at20_sim->fire();
+            }
+            (void)at20_sim->step(dt);
+            ms::syncArmorRegimeTester3DPEScene(at20_pe, *at20_sim);
+          }
+          sc = at20_pe.scene.get(); cam = at20_pe.camera.get();
+          if (at20_view == 1) {
+            tx = 0.65; ty = 1.65; tz = 0.0; dist = 3.9;
+          } else if (at20_view == 2) {
+            tx = 0.35; ty = 1.72; tz = 0.0; dist = 5.6;
+          } else if (at20_view == 3) {
+            tx = -0.15; ty = 1.68; tz = 0.0; dist = 3.2;
+          } else {
+            tx = 0.30; ty = 1.65; tz = 0.0; dist = 5.2;
           }
         }
         break;
@@ -3972,6 +4029,10 @@ struct Pe3DViewportApp {
         title = "S54 Rail Buckle Strain & Nadal Y/Q Shear"; unit = "Y/Q"; lo = 0.0; mid = 0.85; hi = 1.65;
         grad = "linear-gradient(90deg,#64748b,#38bdf8,#f59e0b,#ef4444,#e0f2fe)";
         break;
+      case 102:
+        title = "Armor Plastic Work & Penetration Ratio P/T_eff"; unit = "P/T"; lo = 0.0; mid = 0.75; hi = 1.50;
+        grad = "linear-gradient(90deg,#0284c7,#f59e0b,#a855f7,#ef4444,#fef08a)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -4017,7 +4078,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 101);
+  const int next = std::clamp(scene_index, 0, 102);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -4067,6 +4128,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Sunlit 3/4 European rail corridor framing: 3-car consist, S54 buckling, catenary arc flash & station canopy!
     g_app.orbit.target_yaw = -0.48;
     g_app.orbit.target_pitch = 0.20;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 102 && g_app.active_scene != 102) {
+    // Proving-ground ballistic range 3/4 framing: sloped armor fixture, live crater/bulge/bore & witness stack!
+    g_app.orbit.target_yaw = -0.42;
+    g_app.orbit.target_pitch = 0.16;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -6669,6 +6735,70 @@ PE3D_EXPORT const char* pe3d_rail_derail19_status_json() {
   if (!g_app.rd19_sim) g_app.rebuildRailDerail19();
   g_app.last_rd19_json = g_app.rd19_sim ? g_app.rd19_sim->statusJson() : "{}";
   return g_app.last_rd19_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_armor_tester20_params(
+    const char* proj, const char* armor, double speed_ms, double obliq_deg, double thick_mm, double cal_mm) {
+  const std::string np = proj ? std::string(proj) : "apcbc_steel";
+  const std::string na = armor ? std::string(armor) : "rha_300hb";
+  const bool changed = (np != g_app.at20_proj) || (na != g_app.at20_armor) ||
+                       (std::abs(speed_ms - g_app.at20_speed_ms) > 1.0) ||
+                       (std::abs(obliq_deg - g_app.at20_obliq_deg) > 0.2) ||
+                       (std::abs(thick_mm - g_app.at20_thick_mm) > 0.5) ||
+                       (std::abs(cal_mm - g_app.at20_caliber_mm) > 0.5);
+  g_app.at20_proj = np;
+  g_app.at20_armor = na;
+  g_app.at20_speed_ms = std::clamp(speed_ms, 200.0, 2000.0);
+  g_app.at20_obliq_deg = std::clamp(obliq_deg, 0.0, 82.0);
+  g_app.at20_thick_mm = std::clamp(thick_mm, 15.0, 220.0);
+  g_app.at20_caliber_mm = std::clamp(cal_mm, 20.0, 125.0);
+  if (g_app.ready && (!g_app.at20_sim || changed)) {
+    g_app.rebuildArmorTester20();
+  }
+}
+PE3D_EXPORT void pe3d_armor_tester20_fire() {
+  if (!g_app.at20_sim) g_app.rebuildArmorTester20();
+  if (!g_app.at20_sim) return;
+  g_app.at20_user_interacted = true;
+  g_app.at20_sim->reset();
+  g_app.at20_sim->fire();
+  (void)g_app.at20_sim->step(0.016);
+  if (g_app.at20_pe.scene) ms::syncArmorRegimeTester3DPEScene(g_app.at20_pe, *g_app.at20_sim);
+}
+PE3D_EXPORT void pe3d_armor_tester20_reset() {
+  if (!g_app.ready) return;
+  if (!g_app.at20_sim) g_app.rebuildArmorTester20();
+  if (g_app.at20_sim) {
+    g_app.at20_user_interacted = true;
+    g_app.at20_sim->reset();
+    if (g_app.at20_pe.scene) ms::syncArmorRegimeTester3DPEScene(g_app.at20_pe, *g_app.at20_sim);
+  }
+}
+PE3D_EXPORT void pe3d_armor_tester20_set_view(int view_idx) {
+  g_app.at20_view = std::clamp(view_idx, 0, 3);
+  if (g_app.at20_pe.scene) {
+    ms::setArmorRegimeTesterCameraView(g_app.at20_pe, g_app.at20_view);
+    if (g_app.at20_sim) ms::syncArmorRegimeTester3DPEScene(g_app.at20_pe, *g_app.at20_sim);
+  }
+  if (g_app.at20_view == 1) {
+    g_app.orbit.target_yaw = 0.85; g_app.orbit.target_pitch = 0.14; g_app.orbit.target_zoom = 1.0;
+  } else if (g_app.at20_view == 2) {
+    g_app.orbit.target_yaw = 0.02; g_app.orbit.target_pitch = 0.06; g_app.orbit.target_zoom = 1.0;
+  } else if (g_app.at20_view == 3) {
+    g_app.orbit.target_yaw = -0.95; g_app.orbit.target_pitch = 0.16; g_app.orbit.target_zoom = 1.0;
+  } else {
+    g_app.orbit.target_yaw = -0.42; g_app.orbit.target_pitch = 0.16; g_app.orbit.target_zoom = 1.0;
+  }
+}
+PE3D_EXPORT const char* pe3d_armor_tester20_status_json() {
+  if (!g_app.at20_sim) g_app.rebuildArmorTester20();
+  g_app.last_at20_json = g_app.at20_sim ? g_app.at20_sim->statusJson() : "{}";
+  return g_app.last_at20_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_armor_tester20_sweep_json() {
+  if (!g_app.at20_sim) g_app.rebuildArmorTester20();
+  g_app.last_at20_sweep_json = g_app.at20_sim ? g_app.at20_sim->sweepJson() : "{}";
+  return g_app.last_at20_sweep_json.c_str();
 }
 
 }  // extern "C"

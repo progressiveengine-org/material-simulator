@@ -551,5 +551,19 @@
   "ui.m57_radius": "Curve Radius R (m)",
   "ui.m57_mu": "Wheel Flange Friction mu",
   "ui.m57_launch": "Launch Consist Run",
-  "ui.m57_reset": "Re-Rail Intact Consist"
+  "ui.m57_reset": "Re-Rail Intact Consist",
+  "showcase.armor_regime_tester_20": "3D Ballistic Armor Regime Tester (Ricochet / Plastic Bulge-Spall / Direct Penetration & 432-Pt Phase Map)",
+  "ui.m58_proj": "Ballistic Projectile Type",
+  "ui.m58_armor": "Armor Plate Alloy",
+  "ui.m58_view": "3D Camera Framing",
+  "ui.m58_speed": "Impact Velocity v0 (m/s)",
+  "ui.m58_obliq": "Obliquity Angle from Normal (deg)",
+  "ui.m58_thick": "Normal Armor Thickness T (mm)",
+  "ui.m58_cal": "Projectile Caliber D (mm)",
+  "ui.m58_phasemap": "Interactive 432-Pt Regime Map (Click to Test v0 x Angle!)",
+  "ui.m58_auto_ric": "Auto: Ricochet",
+  "ui.m58_auto_bulge": "Auto: Bulge / Spall",
+  "ui.m58_auto_pen": "Auto: Penetrate",
+  "ui.m58_fire": "Fire Ballistic Test",
+  "ui.m58_reset": "Reload Fresh Plate"
 }

@@ -104,6 +104,7 @@
     destructible_world_17: 99,
     tank_bleve_18: 100,
     rail_derail_19: 101,
+    armor_regime_tester_20: 102,
   };
 
   let pe3dDebounceTimer = 0;
@@ -310,6 +311,9 @@
     }
     if (activeTab === "rail_derail_19") {
       sc = 101;
+    }
+    if (activeTab === "armor_regime_tester_20") {
+      sc = 102;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1131,6 +1135,16 @@
         pe3dMod.ccall("pe3d_set_rail_derail19_params", null, ["string", "number", "number", "number", "number"],
           [sc, sp, tp, rad, mu]);
       }
+      if (scope === "all" || scope === "armor_regime_tester_20") {
+        const pr = document.getElementById("inp-m58-proj").value;
+        const ar = document.getElementById("inp-m58-armor").value;
+        const sp = parseFloat(document.getElementById("inp-m58-speed").value) || 920.0;
+        const ob = parseFloat(document.getElementById("inp-m58-obliq").value) || 42.0;
+        const th = parseFloat(document.getElementById("inp-m58-thick").value) || 100.0;
+        const ca = parseFloat(document.getElementById("inp-m58-cal").value) || 75.0;
+        pe3dMod.ccall("pe3d_set_armor_tester20_params", null, ["string", "string", "number", "number", "number", "number"],
+          [pr, ar, sp, ob, th, ca]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1141,7 +1155,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1150,7 +1164,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=77";
+  const WASM_VER = "v=78";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4419,6 +4433,7 @@
       document.getElementById("panel-m55").classList.toggle("hidden", activeTab !== "destructible_world_17");
       document.getElementById("panel-m56").classList.toggle("hidden", activeTab !== "tank_bleve_18");
       document.getElementById("panel-m57").classList.toggle("hidden", activeTab !== "rail_derail_19");
+      document.getElementById("panel-m58").classList.toggle("hidden", activeTab !== "armor_regime_tester_20");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -8120,6 +8135,156 @@
     forceTelemetryRefresh = true;
   });
 
+  // Tab #58: 3D Ballistic Armor Regime Tester (Ricochet / Bulge-Spall / Direct Penetration & 432-Pt Phase Map!)
+  let lastArmorSweepData = null;
+  function drawArmorPhaseMapCanvas(sw) {
+    const cv = document.getElementById("canvas-m58-phasemap");
+    if (!cv || !sw || !sw.grid) return;
+    const g = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    const padL = 32, padR = 8, padT = 8, padB = 22;
+    const pw = W - padL - padR, ph = H - padT - padB;
+    g.fillStyle = "#0b1120";
+    g.fillRect(0, 0, W, H);
+
+    const nv = sw.nv || 24, na = sw.na || 18;
+    const cw = pw / nv, ch = ph / na;
+    const cmap = { R: "#0284c7", B: "#d97706", S: "#9333ea", P: "#dc2626" };
+    for (let ia = 0; ia < na; ia++) {
+      for (let iv = 0; iv < nv; iv++) {
+        const code = sw.grid[ia * nv + iv] || "B";
+        g.fillStyle = cmap[code] || "#d97706";
+        const x0 = padL + iv * cw;
+        const y0 = padT + (na - 1 - ia) * ch;
+        g.fillRect(x0, y0, Math.ceil(cw + 0.5), Math.ceil(ch + 0.5));
+      }
+    }
+    // Crisp axis labels & current (v0, obliquity) test crosshair
+    g.strokeStyle = "rgba(255,255,255,0.22)";
+    g.strokeRect(padL, padT, pw, ph);
+    g.fillStyle = "#cbd5e1";
+    g.font = "10px system-ui, sans-serif";
+    g.fillText("82 deg", 2, padT + 9);
+    g.fillText("40 deg", 2, padT + ph * 0.52);
+    g.fillText("0 deg", 5, padT + ph);
+    g.fillText("200", padL, H - 6);
+    g.fillText("1100 m/s", padL + pw * 0.42, H - 6);
+    g.fillText("2000", W - 30, H - 6);
+
+    const vx = padL + ((sw.cur_v - sw.v_min) / Math.max(1, sw.v_max - sw.v_min)) * pw;
+    const ay = padT + (1.0 - (sw.cur_a - sw.a_min) / Math.max(1, sw.a_max - sw.a_min)) * ph;
+    g.strokeStyle = "#ffffff";
+    g.lineWidth = 1.6;
+    g.beginPath();
+    g.moveTo(vx - 7, ay); g.lineTo(vx + 7, ay);
+    g.moveTo(vx, ay - 7); g.lineTo(vx, ay + 7);
+    g.stroke();
+    g.beginPath();
+    g.arc(vx, ay, 4.5, 0, Math.PI * 2);
+    g.stroke();
+  }
+
+  function applyArmorTesterValuesAndFire(speedMs, obliqDeg, viewIdx) {
+    const sp = Math.round(Math.max(200, Math.min(2000, speedMs)) / 10) * 10;
+    const ob = Math.round(Math.max(0, Math.min(82, obliqDeg)));
+    document.getElementById("inp-m58-speed").value = String(sp);
+    document.getElementById("val-m58-speed").textContent = String(sp);
+    document.getElementById("inp-m58-obliq").value = String(ob);
+    document.getElementById("val-m58-obliq").textContent = String(ob);
+    if (typeof viewIdx === "number") {
+      document.getElementById("inp-m58-view").value = String(viewIdx);
+      if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_armor_tester20_set_view", null, ["number"], [viewIdx]);
+    }
+    simClockS = 0;
+    pushSlidersToPe3D("armor_regime_tester_20", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_armor_tester20_fire", null, [], []);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m58-proj").addEventListener("change", () => {
+    const pr = document.getElementById("inp-m58-proj").value;
+    const def = (pr === "apfsds_tungsten") ? ["1620", "45", "160", "26"]
+              : (pr === "apcr_subcaliber") ? ["1180", "38", "100", "40"]
+              : (pr === "autocannon_30mm") ? ["1120", "35", "55", "30"]
+                                           : ["920", "42", "100", "75"];
+    document.getElementById("inp-m58-speed").value = def[0];
+    document.getElementById("val-m58-speed").textContent = def[0];
+    document.getElementById("inp-m58-obliq").value = def[1];
+    document.getElementById("val-m58-obliq").textContent = def[1];
+    document.getElementById("inp-m58-thick").value = def[2];
+    document.getElementById("val-m58-thick").textContent = def[2];
+    document.getElementById("inp-m58-cal").value = def[3];
+    document.getElementById("val-m58-cal").textContent = def[3];
+    simClockS = 0; syncPe3DScene(); pushSlidersToPe3D("armor_regime_tester_20", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m58-armor").addEventListener("change", () => {
+    simClockS = 0; pushSlidersToPe3D("armor_regime_tester_20", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m58-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m58-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_armor_tester20_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m58-speed", "inp-m58-obliq", "inp-m58-thick", "inp-m58-cal"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("armor_regime_tester_20", false); forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("canvas-m58-phasemap").addEventListener("click", (ev) => {
+    const cv = ev.currentTarget;
+    const rect = cv.getBoundingClientRect();
+    const rx = (ev.clientX - rect.left) * (cv.width / Math.max(1, rect.width));
+    const ry = (ev.clientY - rect.top) * (cv.height / Math.max(1, rect.height));
+    const padL = 32, padR = 8, padT = 8, padB = 22;
+    const pw = cv.width - padL - padR, ph = cv.height - padT - padB;
+    const u = Math.max(0, Math.min(1, (rx - padL) / pw));
+    const v = Math.max(0, Math.min(1, 1.0 - (ry - padT) / ph));
+    applyArmorTesterValuesAndFire(200 + u * 1800, v * 82);
+  });
+  document.getElementById("btn-m58-auto-ric").addEventListener("click", () => {
+    const ricCrit = (lastArmorSweepData && lastArmorSweepData.ric_deg) ? lastArmorSweepData.ric_deg : 66;
+    const curSp = parseFloat(document.getElementById("inp-m58-speed").value) || 920;
+    applyArmorTesterValuesAndFire(Math.min(curSp, 960), Math.min(80, ricCrit + 7), 2);
+    showPe3DInspector("Auto-Test RICOCHET: supercritical obliquity set above theta_ric -> oblique molten gouge & upward deflection!");
+  });
+  document.getElementById("btn-m58-auto-bulge").addEventListener("click", () => {
+    let v50 = 960;
+    try {
+      if (pe3dReady && pe3dMod) {
+        const s = JSON.parse(pe3dMod.ccall("pe3d_armor_tester20_status_json", "string", [], []) || "{}");
+        if (s.v50_ms > 250) v50 = s.v50_ms;
+      }
+    } catch (_e) {}
+    applyArmorTesterValuesAndFire(Math.max(360, v50 * 0.78), 24, 1);
+    showPe3DInspector("Auto-Test BULGE / SPALL: sub-v50 velocity -> deep front crater & rear plastic bulge dome (check Rear-3/4 view)!");
+  });
+  document.getElementById("btn-m58-auto-pen").addEventListener("click", () => {
+    let v50 = 960;
+    try {
+      if (pe3dReady && pe3dMod) {
+        const s = JSON.parse(pe3dMod.ccall("pe3d_armor_tester20_status_json", "string", [], []) || "{}");
+        if (s.v50_ms > 250) v50 = s.v50_ms;
+      }
+    } catch (_e) {}
+    applyArmorTesterValuesAndFire(Math.min(1950, Math.max(1150, v50 * 1.32)), 28, 0);
+    showPe3DInspector("Auto-Test DIRECT PENETRATION: over-v50 overmatch -> through-bore hole, curled rear petals, plug & witness perforation!");
+  });
+  document.getElementById("btn-m58-fire").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_armor_tester20_fire", null, [], []);
+      showPe3DInspector("Ballistic regime shot fired into sloped armor fixture!");
+    }
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m58-reset").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_armor_tester20_reset", null, [], []);
+      showPe3DInspector("Fresh undeformed armor plate bolted into proving-ground fixture.");
+    }
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -9041,6 +9206,57 @@
     updateTelemetry(items, kind, s.outcome || "CONSIST READY ON S54 TRACK");
   }
 
+  function renderTab58ArmorTester20() {
+    let s = {};
+    let sw = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_armor_tester20_status_json", "string", [], []) || "{}");
+        sw = JSON.parse(pe3dMod.ccall("pe3d_armor_tester20_sweep_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (sw && sw.grid) {
+      lastArmorSweepData = sw;
+      drawArmorPhaseMapCanvas(sw);
+    }
+
+    // 2D Engineering View renders full high-res 432-point Velocity x Obliquity Regime Map!
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 102: Ballistic Armor Regime Tester — 432-Point Phase Map (Ricochet / Bulge-Spall / Penetration)", 22, 30);
+    if (sw && sw.grid) {
+      const pL = 56, pR = 24, pT = 50, pB = 46;
+      const pw = W - pL - pR, ph = H - pT - pB;
+      const nv = sw.nv || 24, na = sw.na || 18;
+      const cw = pw / nv, ch = ph / na;
+      const cmap = { R: "#0284c7", B: "#d97706", S: "#9333ea", P: "#dc2626" };
+      for (let ia = 0; ia < na; ia++) {
+        for (let iv = 0; iv < nv; iv++) {
+          ctx.fillStyle = cmap[sw.grid[ia * nv + iv]] || "#d97706";
+          ctx.fillRect(pL + iv * cw, pT + (na - 1 - ia) * ch, Math.ceil(cw + 0.5), Math.ceil(ch + 0.5));
+        }
+      }
+      ctx.strokeStyle = "#94a3b8"; ctx.strokeRect(pL, pT, pw, ph);
+      const vx = pL + ((sw.cur_v - sw.v_min) / Math.max(1, sw.v_max - sw.v_min)) * pw;
+      const ay = pT + (1.0 - (sw.cur_a - sw.a_min) / Math.max(1, sw.a_max - sw.a_min)) * ph;
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(vx, ay, 8, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    const totalPts = sw ? Math.max(1, (sw.c_ric + sw.c_bul + sw.c_spl + sw.c_pen)) : 432;
+    const items = [
+      ["Predicted Terminal Regime", `${s.regime_code || "BULGE_DENT"} | v0 ${Number(s.impact_speed_ms ?? 920).toFixed(0)} m/s @ ${Number(s.obliquity_deg ?? 42).toFixed(0)} deg (LOS ${Number(s.effective_los_mm ?? 135).toFixed(0)} mm)`],
+      ["Exact Critical Thresholds", `Ricochet >= ${Number(s.ricochet_crit_deg ?? 66).toFixed(1)} deg | Ballistic Limit v50 ${Number(s.v50_ms ?? 960).toFixed(0)} m/s | Spall >= ${Number(s.v_spall_ms ?? 760).toFixed(0)} m/s`],
+      ["Armor Deformation & Residual", `Pen Depth ${Number(s.max_penetration_mm ?? 0).toFixed(0)} mm | Rear Bulge ${Number(s.rear_bulge_mm ?? 0).toFixed(1)} mm | Residual v_r ${Number(s.residual_speed_ms ?? 0).toFixed(0)} m/s`],
+      ["Kinetic Energy & Witness Stack", `KE ${Number(s.kinetic_energy_mj ?? 0).toFixed(2)} MJ | Al-2024 Witness Pierced ${s.witness_plates_pierced ?? 0}/3 | Debris ${s.active_particles ?? 0}`],
+      ["432-Point Phase Map Distribution", sw ? `Ricochet ${(100 * sw.c_ric / totalPts).toFixed(0)}% | Bulge ${(100 * sw.c_bul / totalPts).toFixed(0)}% | Spall ${(100 * sw.c_spl / totalPts).toFixed(0)}% | Penetrate ${(100 * sw.c_pen / totalPts).toFixed(0)}%` : "Computing..."],
+    ];
+    const rc = s.regime_code || "BULGE_DENT";
+    const kind = (rc === "DIRECT_PENETRATION") ? "danger" : ((rc === "BULGE_SPALL" || rc === "BULGE_DENT") ? "warn" : "safe");
+    updateTelemetry(items, kind, s.outcome || "ARMOR REGIME TESTER ARMED");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -9138,6 +9354,7 @@
     else if (activeTab === "destructible_world_17") renderTab55DestructibleWorld17();
     else if (activeTab === "tank_bleve_18") renderTab56TankBleve18();
     else if (activeTab === "rail_derail_19") renderTab57RailDerail19();
+    else if (activeTab === "armor_regime_tester_20") renderTab58ArmorTester20();
     else renderMillingEmMultiscale();
   }
 

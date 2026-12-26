@@ -551,5 +551,19 @@
   "ui.m57_radius": "Radio de curva R (m)",
   "ui.m57_mu": "Fricción pestaña rueda mu",
   "ui.m57_launch": "Iniciar recorrido",
-  "ui.m57_reset": "Reencarrilar tren intacto"
+  "ui.m57_reset": "Reencarrilar tren intacto",
+  "showcase.armor_regime_tester_20": "Probador 3D de Regímenes de Blindaje (Rebote / Abombamiento-Spall / Penetración y Mapa 432 pts)",
+  "ui.m58_proj": "Tipo de proyectil balístico",
+  "ui.m58_armor": "Aleación de blindaje",
+  "ui.m58_view": "Encuadre de cámara 3D",
+  "ui.m58_speed": "Velocidad de impacto v0 (m/s)",
+  "ui.m58_obliq": "Ángulo de oblicuidad (°)",
+  "ui.m58_thick": "Espesor normal T (mm)",
+  "ui.m58_cal": "Calibre del proyectil D (mm)",
+  "ui.m58_phasemap": "Mapa interactivo 432 pts (¡clic prueba v0 × ángulo!)",
+  "ui.m58_auto_ric": "Auto: Rebote",
+  "ui.m58_auto_bulge": "Auto: Abombamiento",
+  "ui.m58_auto_pen": "Auto: Penetración",
+  "ui.m58_fire": "Disparar prueba",
+  "ui.m58_reset": "Cargar placa nueva"
 }

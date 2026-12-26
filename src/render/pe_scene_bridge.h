@@ -97,6 +97,7 @@
 #include "physics/pe_glass_fracture.h"
 #include "physics/pressurized_tank_bleve_3d_solver.h"
 #include "physics/rail_derailment_3d_solver.h"
+#include "physics/armor_regime_tester_3d_solver.h"
 #include "physics/deep_armor_penetration_3d_solver.h"
 #include "physics/zob_baunatal_railing_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
@@ -1388,6 +1389,28 @@ struct RailDerailmentPeScene {
 [[nodiscard]] RailDerailmentPeScene buildRailDerailment3DPEScene(const RailDerailment3DSolver& sim);
 void syncRailDerailment3DPEScene(RailDerailmentPeScene& pe_scene, const RailDerailment3DSolver& sim);
 void setRailDerailmentCameraView(RailDerailmentPeScene& pe_scene, int view_idx);
+
+/// Scene 102 (Tab #58): 3D Ballistic Armor Regime Tester --
+/// Ricochet Gouging / Plastic Bulge-Dent + Rear Spall / Direct Penetration Through-Bore & Witness Stack!
+struct ArmorRegimeTesterPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Group> plate_pivot_group;
+  std::shared_ptr<fs::Mesh> armor_plate_mesh;
+  std::shared_ptr<fs::Group> proj_group;
+  std::shared_ptr<fs::Mesh> plug_mesh;
+  std::shared_ptr<fs::Mesh> exit_beam_mesh;
+  std::shared_ptr<fs::Mesh> impact_flash_mesh;
+  std::vector<std::shared_ptr<fs::Mesh>> witness_hole_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> chunk_meshes;
+  std::shared_ptr<fs::Points> spark_cloud;
+  std::shared_ptr<fs::Points> smoke_cloud;
+  int view_mode = 0;  // 0=3/4 Proving-Ground Hero, 1=Rear Bulge/Exit Petals & Witness Stack, 2=Pure Side Profile (Obliquity & Ricochet), 3=Front Crater/Gouge Close-Up
+};
+
+[[nodiscard]] ArmorRegimeTesterPeScene buildArmorRegimeTester3DPEScene(const ArmorRegimeTester3DSolver& sim);
+void syncArmorRegimeTester3DPEScene(ArmorRegimeTesterPeScene& pe_scene, const ArmorRegimeTester3DSolver& sim);
+void setArmorRegimeTesterCameraView(ArmorRegimeTesterPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
