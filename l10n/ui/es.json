@@ -101,6 +101,7 @@
   "ui.view_2d": "Vista Ingeniería 2D",
   "ui.view_3d_pe": "3D Progressive Engine (WebGL2)",
   "ui.view_webgpu": "WebGPU 65k-4M 3D",
+  "ui.view_quasiray": "QuasiRay++ Trazado de Rayos (GI)",
   "ui.wg_reset": "Reiniciar GPU",
   "ui.render_gi": "PE 0.2 GI+FXAA",
   "ui.render_bloom": "HDR Bloom",

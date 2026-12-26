@@ -199,7 +199,9 @@ jobs:
           emcmake cmake -B build-pe-wasm -G Ninja -DMS_WASM_PE_3D=ON -DMS_TESTS=OFF
           cmake --build build-pe-wasm -j4
           cp build-pe-wasm/pe_3d_viewport.js build-pe-wasm/pe_3d_viewport.wasm site/wasm/
-          ls -lh site/ site/wasm/ site/l10n/ui/
+          mkdir -p site/shaders/quasiray
+          cp external/progressive-engine/src/gi/shaders/*.wgsl site/shaders/quasiray/
+          ls -lh site/ site/wasm/ site/l10n/ui/ site/shaders/quasiray/
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

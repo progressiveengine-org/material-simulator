@@ -23992,11 +23992,32 @@ ChladniCymaticsPeScene buildChladniCymatics3DPEScene(const ChladniCymatics3DSolv
     out.scene->add(rim);
 
     // Soft front-left white studio fill bounce card so shaded hardware & M6 holes stay crisply readable!
-    auto bounce = fs::directionalLight(fs::Color(0xc4d8f2u), 0.30);
+    auto bounce = fs::directionalLight(fs::Color(0xc4d8f2u), 0.28);
     bounce->name = "chladni_studio_fill_card";
     bounce->position.set(-1.8, 2.2, 2.4);
     bounce->target = target;
     out.scene->add(bounce);
+
+    // Overhead Studio Photography SpotLight: creates authentic Leica/Profoto focal light pool on plate & tapers softly at table edges!
+    auto spot = fs::spotLight(fs::Color(0xfff6e6u), 0.72, 7.8, 0.56, 0.76, 1.5);
+    spot->name = "chladni_overhead_studio_spot";
+    spot->position.set(1.05, 3.65, 0.85);
+    spot->target = target;
+    spot->castShadow = false;
+    out.scene->add(spot);
+
+    // Local Glowing Cyan OLED PointLight right in front of the 3D function generator screen:
+    // Casts genuine localized cyan-emerald electronic glow onto nearby M6 holes, braided cables & plate chamfer!
+    auto oled_pt = fs::pointLight(fs::Color(0x38bdf8u), 0.92, 1.85, 2.0);
+    oled_pt->name = "chladni_funcgen_oled_pointlight";
+    oled_pt->position.set(-1.34, 0.22, -0.66);
+    out.scene->add(oled_pt);
+
+    // Local Warm Helical-Copper Coil Bounce PointLight inside the ribbed mechanical wave driver heatsink!
+    auto coil_pt = fs::pointLight(fs::Color(0xf59e0bu), 0.42, 1.05, 2.0);
+    coil_pt->name = "chladni_copper_coil_pointlight";
+    coil_pt->position.set(0.14, 0.42, 0.24);
+    out.scene->add(coil_pt);
   }
 
   out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.02, 100.0);

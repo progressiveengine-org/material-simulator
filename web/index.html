@@ -143,6 +143,7 @@
           <button id="btn-view-2d" class="pill active" data-i18n="ui.view_2d">2D Engineering View</button>
           <button id="btn-view-3d" class="pill" data-i18n="ui.view_3d_pe">3D Progressive Engine (WebGL2)</button>
           <button id="btn-view-webgpu" class="pill" data-i18n="ui.view_webgpu">WebGPU 65k-4M 3D</button>
+          <button id="btn-view-quasiray" class="pill" data-i18n="ui.view_quasiray">QuasiRay++ Ray Tracing (GI)</button>
         </div>
         <span id="pe3d-status" class="engine-badge" data-i18n="ui.pe3d_loading">Loading PE WebGL2...</span>
       </div>
@@ -289,9 +290,23 @@
         <button id="btn-wg-reset" type="button" data-i18n="ui.wg_reset">Reset GPU</button>
         <span id="webgpu-stats" class="engine-badge">WebGPU Direct GPU Pipeline</span>
       </div>
+      <div id="quasiray-bar" class="render-bar cad-bar hidden">
+        <label class="field-inline">
+          <span>Aperture DoF</span>
+          <input id="inp-qr-aperture" type="range" min="0" max="0.04" step="0.002" value="0.014" />
+        </label>
+        <label class="field-inline">
+          <span>Softbox Size</span>
+          <input id="inp-qr-lightrad" type="range" min="0.02" max="0.28" step="0.02" value="0.14" />
+        </label>
+        <button id="btn-qr-retrace" type="button">Retrace BVH</button>
+        <button id="btn-qr-png" type="button">Save RT PNG</button>
+        <span id="qr-status-badge" class="engine-badge">QuasiRay++ TLAS/BLAS GI</span>
+      </div>
       <canvas id="sim-canvas" width="900" height="560" aria-label="Interactive materials physics canvas"></canvas>
       <canvas id="pe-gl-canvas" width="900" height="560" class="hidden" aria-label="Progressive Engine 3D WebGL2 viewport"></canvas>
       <canvas id="webgpu-canvas" width="900" height="560" class="hidden" aria-label="WebGPU 65,536-particle 3D MLS-MPM viewport"></canvas>
+      <canvas id="quasiray-canvas" width="900" height="560" class="hidden" aria-label="Progressive Engine QuasiRay++ Ray-Traced GI viewport"></canvas>
       <div id="pe3d-colorbar" class="pe3d-colorbar hidden">
         <span id="cb-title" class="cb-title">Safety Factor (SF)</span>
         <div id="cb-grad" class="colorbar-gradient"></div>
@@ -3162,7 +3177,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
+  <script src="quasiray_webgpu.js?v=97"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=96"></script>
+  <script src="app.js?v=97"></script>
 </body>
 </html>

@@ -157,6 +157,8 @@ if(MS_WASM_PE_3D)
   add_executable(pe_3d_viewport
     src/wasm/pe_3d_viewport_wasm.cpp
     ${MS_PHYSICS_SOURCES}
+    src/render/pe_quasiray_bridge.cpp
+    external/progressive-engine/src/gi/bvh.cpp
     ${PE_WASM_SOURCES}
   )
   target_include_directories(pe_3d_viewport PRIVATE
@@ -219,6 +221,9 @@ find_package(Threads REQUIRED)
 target_link_libraries(ms_core PUBLIC Threads::Threads)
 
 if(MS_ENGINE_AVAILABLE AND TARGET pe_engine)
+  target_sources(ms_core PRIVATE
+    src/render/pe_quasiray_bridge.cpp
+    "${CMAKE_CURRENT_SOURCE_DIR}/external/progressive-engine/src/gi/bvh.cpp")
   target_include_directories(ms_core SYSTEM PUBLIC "${PE_INCLUDE_DIR}" "${PE_CONFIG_INCLUDE_DIR}")
   if(APPLE)
     target_link_libraries(ms_core PUBLIC ${PE_LAYERS})
@@ -229,6 +234,9 @@ if(MS_ENGINE_AVAILABLE AND TARGET pe_engine)
   target_compile_definitions(ms_core PUBLIC MS_HAS_PROGRESSIVE_ENGINE=1)
 else()
   target_sources(ms_core PRIVATE
+    src/render/pe_quasiray_bridge.cpp
+    "${CMAKE_CURRENT_SOURCE_DIR}/external/progressive-engine/src/gi/bvh.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/external/progressive-engine/src/core/threadpool.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/external/progressive-engine/src/physics/pe_destructible_world.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/external/progressive-engine/src/physics/pe_glass_fracture.cpp")
   target_include_directories(ms_core SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/external/progressive-engine/src")
@@ -301,7 +309,8 @@ if(MS_TESTS)
       thermal_ablation_shock_3d_test
       granular_sandbags_3d_test
       bullet_collision_3d_test
-      chladni_cymatics_3d_test)
+      chladni_cymatics_3d_test
+      quasiray_gi_bridge_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

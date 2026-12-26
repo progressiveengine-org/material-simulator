@@ -106,6 +106,7 @@
 #include "physics/virtual_material_lab_solver.h"
 #include "physics/vv_benchmark_suite.h"
 #include "platform/glhost.h"
+#include "render/pe_quasiray_bridge.h"
 #include "render/pe_scene_bridge.h"
 #include "render/pe_visual_materials.h"
 #include "worldedit/camera.h"
@@ -879,6 +880,51 @@ struct Pe3DViewportApp {
   ms::ChladniCymaticsPeScene ch27_pe{};
   std::string last_ch27_json = "{}";
   std::string last_ch27_spec_json = "{}";
+
+  // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI live ray-tracing state
+  fs::gi::PackedScene qr_scene{};
+  ms::QuasiRaySceneStats qr_stats{};
+  std::vector<float> qr_accum_rgb;
+  std::vector<uint8_t> qr_rgba;
+  std::string last_qr_stats_json = "{}";
+  std::string last_qr_cam_json = "{}";
+
+  ms::QuasiRayCameraParams computeChladniQuasiRayCamera(double aperture, double focus_dist, double light_rad) {
+    if (!ch27_sim) rebuildChladni27(true);
+    double tx = -0.06, ty = 0.96, tz = -0.06, dist = 2.18;
+    if (ch27_view == 1) { tx = 0.0; ty = 1.05; tz = 0.0; dist = 1.98; }
+    else if (ch27_view == 2) { tx = 0.0; ty = 1.07; tz = 0.0; dist = 1.20; }
+    else if (ch27_view == 3) { tx = 0.0; ty = 0.96; tz = 0.0; dist = 1.92; }
+    orbit.yaw = orbit.target_yaw;
+    orbit.pitch = orbit.target_pitch;
+    orbit.zoom = orbit.target_zoom;
+    ms::QuasiRayCameraParams p{};
+    if (ch27_pe.camera) {
+      positionOrbitCamera(*ch27_pe.camera, tx, ty, tz, dist);
+      p.eye = {
+          static_cast<float>(ch27_pe.camera->position.x),
+          static_cast<float>(ch27_pe.camera->position.y),
+          static_cast<float>(ch27_pe.camera->position.z)};
+      p.target = {
+          static_cast<float>(edit_cam.x),
+          static_cast<float>(edit_cam.y),
+          static_cast<float>(edit_cam.z)};
+    } else {
+      p.eye = {0.82f, 2.18f, 1.48f};
+      p.target = {static_cast<float>(tx), static_cast<float>(ty), static_cast<float>(tz)};
+    }
+    p.up = {0.0f, 1.0f, 0.0f};
+    p.fov_y_deg = 40.0f;
+    const float dx = p.target[0] - p.eye[0];
+    const float dy = p.target[1] - p.eye[1];
+    const float dz = p.target[2] - p.eye[2];
+    const float auto_focus = std::sqrt(dx * dx + dy * dy + dz * dz);
+    p.aperture = static_cast<float>(std::clamp(aperture, 0.0, 0.08));
+    p.focus_dist = (focus_dist > 0.1) ? static_cast<float>(focus_dist) : std::max(0.35f, auto_focus);
+    p.light_angular_radius = static_cast<float>(std::clamp(light_rad, 0.01, 0.35));
+    p.exposure = 1.18f;
+    return p;
+  }
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -7763,6 +7809,81 @@ PE3D_EXPORT const char* pe3d_chladni27_spectrum_json() {
   if (!g_app.ch27_sim) g_app.rebuildChladni27(true);
   g_app.last_ch27_spec_json = g_app.ch27_sim ? g_app.ch27_sim->spectrumJson() : "{}";
   return g_app.last_ch27_spec_json.c_str();
+}
+
+// Progressive Engine QuasiRay++ (`pe_gi`) TLAS/BLAS BVH + Surfel Ray-Tracing Exports
+PE3D_EXPORT const char* pe3d_quasiray_build_chladni(int max_crystals) {
+  if (!g_app.ch27_sim) g_app.rebuildChladni27(true);
+  if (!g_app.ch27_sim) {
+    g_app.last_qr_stats_json = "{}";
+    return g_app.last_qr_stats_json.c_str();
+  }
+  const uint32_t cap = static_cast<uint32_t>(std::clamp(max_crystals > 0 ? max_crystals : 3200, 128, 6000));
+  g_app.qr_stats = ms::buildChladniQuasiRayPackedScene(*g_app.ch27_sim, g_app.qr_scene, cap, 1024u);
+  g_app.qr_accum_rgb.clear();
+  char buf[384];
+  std::snprintf(
+      buf, sizeof(buf),
+      "{\"bvh_nodes\":%u,\"tlas_nodes\":%u,\"instances\":%u,\"triangles\":%u,"
+      "\"materials\":%u,\"surfels\":%u,\"sand_crystals\":%u,\"plate_name\":\"%s\"}",
+      g_app.qr_stats.bvh_nodes, g_app.qr_stats.tlas_nodes, g_app.qr_stats.instances,
+      g_app.qr_stats.triangles, g_app.qr_stats.materials, g_app.qr_stats.surfels,
+      g_app.qr_stats.sand_crystals, g_app.qr_stats.plate_name.c_str());
+  g_app.last_qr_stats_json = buf;
+  return g_app.last_qr_stats_json.c_str();
+}
+
+PE3D_EXPORT uintptr_t pe3d_quasiray_buf_ptr(int buf_id) {
+  switch (buf_id) {
+    case 0: return reinterpret_cast<uintptr_t>(g_app.qr_scene.bvhNodes.data());
+    case 1: return reinterpret_cast<uintptr_t>(g_app.qr_scene.instances.data());
+    case 2: return reinterpret_cast<uintptr_t>(g_app.qr_scene.triangles.data());
+    case 3: return reinterpret_cast<uintptr_t>(g_app.qr_scene.materials.data());
+    case 4: return reinterpret_cast<uintptr_t>(g_app.qr_scene.surfels.data());
+    case 5: return reinterpret_cast<uintptr_t>(g_app.qr_rgba.data());
+    default: return 0;
+  }
+}
+
+PE3D_EXPORT int pe3d_quasiray_buf_bytes(int buf_id) {
+  switch (buf_id) {
+    case 0: return static_cast<int>(g_app.qr_scene.bvhNodes.size() * sizeof(fs::gi::GpuBvhNode));
+    case 1: return static_cast<int>(g_app.qr_scene.instances.size() * sizeof(fs::gi::GpuTlasInstance));
+    case 2: return static_cast<int>(g_app.qr_scene.triangles.size() * sizeof(fs::gi::GpuTriangle));
+    case 3: return static_cast<int>(g_app.qr_scene.materials.size() * sizeof(fs::gi::GpuMaterial));
+    case 4: return static_cast<int>(g_app.qr_scene.surfels.size() * sizeof(fs::gi::GpuSurfel));
+    case 5: return static_cast<int>(g_app.qr_rgba.size());
+    default: return 0;
+  }
+}
+
+PE3D_EXPORT const char* pe3d_quasiray_camera_json() {
+  const auto cam = g_app.computeChladniQuasiRayCamera(0.018, 0.0, 0.14);
+  char buf[320];
+  std::snprintf(
+      buf, sizeof(buf),
+      "{\"eye\":[%.5f,%.5f,%.5f],\"target\":[%.5f,%.5f,%.5f],\"up\":[%.4f,%.4f,%.4f],"
+      "\"fov_y_deg\":%.3f,\"focus_dist\":%.4f,\"view\":%d}",
+      cam.eye[0], cam.eye[1], cam.eye[2],
+      cam.target[0], cam.target[1], cam.target[2],
+      cam.up[0], cam.up[1], cam.up[2],
+      cam.fov_y_deg, cam.focus_dist, g_app.ch27_view);
+  g_app.last_qr_cam_json = buf;
+  return g_app.last_qr_cam_json.c_str();
+}
+
+PE3D_EXPORT uintptr_t pe3d_quasiray_trace_cpu_pass(
+    int w, int h, double aperture, double focus_dist, double light_rad, int sample_idx) {
+  if (g_app.qr_scene.bvhNodes.empty()) {
+    (void)pe3d_quasiray_build_chladni(3200);
+  }
+  const int cw = std::clamp(w, 64, 960);
+  const int ch = std::clamp(h, 48, 600);
+  const auto cam = g_app.computeChladniQuasiRayCamera(aperture, focus_dist, light_rad);
+  ms::renderQuasiRayCpuProgressivePass(
+      g_app.qr_scene, cam, cw, ch, static_cast<uint32_t>(std::max(0, sample_idx)),
+      g_app.qr_accum_rgb, g_app.qr_rgba);
+  return reinterpret_cast<uintptr_t>(g_app.qr_rgba.data());
 }
 
 }  // extern "C"

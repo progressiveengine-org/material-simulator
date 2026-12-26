@@ -2644,7 +2644,7 @@ fs::ShaderPatchPtr createMetallicIblBumpPatch(
     double roughness,
     double bump_scale) {
   auto patch = std::make_shared<fs::ShaderPatch>();
-  patch->key = "ms_metallic_ibl_bump_clip_v2";
+  patch->key = "ms_metallic_ibl_bump_clip_v3";
   patch->uniform("uMsClipPlane", sharedClipPlaneUniform());
   patch->uniform(
       "uMsIblParams",
@@ -2683,6 +2683,46 @@ fs::ShaderPatchPtr createMetallicIblBumpPatch(
       "  env += vec3(0.42, 0.78, 1.25) * rimStrip * (1.0 - 0.45 * rough);\n"
       "  return env;\n"
       "}\n");
+
+  // Upgrade stock 5-tap PCF to 16-tap Gaussian rotated Vogel-disk soft shadows (64 HW-PCF taps) globally!
+  patch->replace(
+      fs::ShaderPatch::Fragment,
+      "shadowmap_pars_fragment",
+      "#ifdef USE_SHADOWMAP\n"
+      "  #if NUM_DIR_LIGHT_SHADOWS > 0\n"
+      "    uniform sampler2DShadow directionalShadowMap[ NUM_DIR_LIGHT_SHADOWS ];\n"
+      "    varying vec4 vDirectionalShadowCoord[ NUM_DIR_LIGHT_SHADOWS ];\n"
+      "    struct DirectionalLightShadow {\n"
+      "      float shadowIntensity; float shadowBias; float shadowNormalBias; float shadowRadius; vec2 shadowMapSize;\n"
+      "    };\n"
+      "    uniform DirectionalLightShadow directionalLightShadows[ NUM_DIR_LIGHT_SHADOWS ];\n"
+      "  #endif\n"
+      "  float msShadowIgn16( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }\n"
+      "  float getShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {\n"
+      "    float shadow = 1.0;\n"
+      "    shadowCoord.xyz /= shadowCoord.w;\n"
+      "    #ifdef USE_REVERSED_DEPTH_BUFFER\n"
+      "      shadowCoord.z -= shadowBias;\n"
+      "    #else\n"
+      "      shadowCoord.z += shadowBias;\n"
+      "    #endif\n"
+      "    if ( shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0 && shadowCoord.z <= 1.0 ) {\n"
+      "      vec2 radius = max( shadowRadius, 3.2 ) * ( vec2( 1.0 ) / shadowMapSize );\n"
+      "      float phi = msShadowIgn16( gl_FragCoord.xy ) * 6.2831853;\n"
+      "      float acc = 0.0; float wSum = 0.0;\n"
+      "      for ( int k = 0; k < 16; k ++ ) {\n"
+      "        float rN = sqrt( ( float( k ) + 0.5 ) / 16.0 );\n"
+      "        float a = float( k ) * 2.3999632 + phi;\n"
+      "        float w = exp( -1.8 * rN * rN );\n"
+      "        vec2 uv = clamp( shadowCoord.xy + vec2( cos( a ), sin( a ) ) * rN * radius, vec2( 0.001 ), vec2( 0.999 ) );\n"
+      "        acc += texture( shadowMap, vec3( uv, shadowCoord.z ) ) * w;\n"
+      "        wSum += w;\n"
+      "      }\n"
+      "      shadow = acc / max( wSum, 0.0001 );\n"
+      "    }\n"
+      "    return mix( 1.0, shadow, shadowIntensity );\n"
+      "  }\n"
+      "#endif\n");
 
   patch->after(
       fs::ShaderPatch::Fragment,
@@ -2902,7 +2942,7 @@ fs::ShaderPatchPtr createPbrClearcoatSssPatch(
     double sss_strength,
     double roughness) {
   auto patch = std::make_shared<fs::ShaderPatch>();
-  patch->key = "ms_pbr_ggx_clearcoat_aniso_sss_v1";
+  patch->key = "ms_pbr_ggx_clearcoat_aniso_sss_v2";
   patch->uniform("uMsClipPlane", sharedClipPlaneUniform());
   patch->uniform(
       "uMsPbrAdv",
@@ -2934,6 +2974,45 @@ fs::ShaderPatchPtr createPbrClearcoatSssPatch(
       "  float d = (ndoth * ndoth) * (a2 - 1.0) + 1.0;\n"
       "  return a2 / max(0.0005, 3.14159265 * d * d);\n"
       "}\n");
+
+  patch->replace(
+      fs::ShaderPatch::Fragment,
+      "shadowmap_pars_fragment",
+      "#ifdef USE_SHADOWMAP\n"
+      "  #if NUM_DIR_LIGHT_SHADOWS > 0\n"
+      "    uniform sampler2DShadow directionalShadowMap[ NUM_DIR_LIGHT_SHADOWS ];\n"
+      "    varying vec4 vDirectionalShadowCoord[ NUM_DIR_LIGHT_SHADOWS ];\n"
+      "    struct DirectionalLightShadow {\n"
+      "      float shadowIntensity; float shadowBias; float shadowNormalBias; float shadowRadius; vec2 shadowMapSize;\n"
+      "    };\n"
+      "    uniform DirectionalLightShadow directionalLightShadows[ NUM_DIR_LIGHT_SHADOWS ];\n"
+      "  #endif\n"
+      "  float msShadowIgnC( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }\n"
+      "  float getShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {\n"
+      "    float shadow = 1.0;\n"
+      "    shadowCoord.xyz /= shadowCoord.w;\n"
+      "    #ifdef USE_REVERSED_DEPTH_BUFFER\n"
+      "      shadowCoord.z -= shadowBias;\n"
+      "    #else\n"
+      "      shadowCoord.z += shadowBias;\n"
+      "    #endif\n"
+      "    if ( shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0 && shadowCoord.z <= 1.0 ) {\n"
+      "      vec2 radius = max( shadowRadius, 3.2 ) * ( vec2( 1.0 ) / shadowMapSize );\n"
+      "      float phi = msShadowIgnC( gl_FragCoord.xy ) * 6.2831853;\n"
+      "      float acc = 0.0; float wSum = 0.0;\n"
+      "      for ( int k = 0; k < 16; k ++ ) {\n"
+      "        float rN = sqrt( ( float( k ) + 0.5 ) / 16.0 );\n"
+      "        float a = float( k ) * 2.3999632 + phi;\n"
+      "        float w = exp( -1.8 * rN * rN );\n"
+      "        vec2 uv = clamp( shadowCoord.xy + vec2( cos( a ), sin( a ) ) * rN * radius, vec2( 0.001 ), vec2( 0.999 ) );\n"
+      "        acc += texture( shadowMap, vec3( uv, shadowCoord.z ) ) * w;\n"
+      "        wSum += w;\n"
+      "      }\n"
+      "      shadow = acc / max( wSum, 0.0001 );\n"
+      "    }\n"
+      "    return mix( 1.0, shadow, shadowIntensity );\n"
+      "  }\n"
+      "#endif\n");
 
   patch->after(
       fs::ShaderPatch::Fragment,
@@ -2988,7 +3067,7 @@ fs::ShaderPatchPtr createPbrClearcoatSssPatch(
 fs::ShaderPatchPtr createClipSlicerPatch() {
   static fs::ShaderPatchPtr cached = []() {
     auto patch = std::make_shared<fs::ShaderPatch>();
-    patch->key = "ms_cad_clip_slicer_v1";
+    patch->key = "ms_cad_clip_slicer_v2";
     patch->uniform("uMsClipPlane", sharedClipPlaneUniform());
 
     patch->after(fs::ShaderPatch::Vertex, "common", "varying vec3 vMsWorldPos;\n");
@@ -3007,6 +3086,46 @@ fs::ShaderPatchPtr createClipSlicerPatch() {
         "common",
         "uniform vec4 uMsClipPlane;\n"
         "varying vec3 vMsWorldPos;\n");
+
+    // Global 16-tap Gaussian rotated Vogel-disk soft shadows across all 65 scenes!
+    patch->replace(
+        fs::ShaderPatch::Fragment,
+        "shadowmap_pars_fragment",
+        "#ifdef USE_SHADOWMAP\n"
+        "  #if NUM_DIR_LIGHT_SHADOWS > 0\n"
+        "    uniform sampler2DShadow directionalShadowMap[ NUM_DIR_LIGHT_SHADOWS ];\n"
+        "    varying vec4 vDirectionalShadowCoord[ NUM_DIR_LIGHT_SHADOWS ];\n"
+        "    struct DirectionalLightShadow {\n"
+        "      float shadowIntensity; float shadowBias; float shadowNormalBias; float shadowRadius; vec2 shadowMapSize;\n"
+        "    };\n"
+        "    uniform DirectionalLightShadow directionalLightShadows[ NUM_DIR_LIGHT_SHADOWS ];\n"
+        "  #endif\n"
+        "  float msShadowIgnS( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }\n"
+        "  float getShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {\n"
+        "    float shadow = 1.0;\n"
+        "    shadowCoord.xyz /= shadowCoord.w;\n"
+        "    #ifdef USE_REVERSED_DEPTH_BUFFER\n"
+        "      shadowCoord.z -= shadowBias;\n"
+        "    #else\n"
+        "      shadowCoord.z += shadowBias;\n"
+        "    #endif\n"
+        "    if ( shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0 && shadowCoord.z <= 1.0 ) {\n"
+        "      vec2 radius = max( shadowRadius, 3.2 ) * ( vec2( 1.0 ) / shadowMapSize );\n"
+        "      float phi = msShadowIgnS( gl_FragCoord.xy ) * 6.2831853;\n"
+        "      float acc = 0.0; float wSum = 0.0;\n"
+        "      for ( int k = 0; k < 16; k ++ ) {\n"
+        "        float rN = sqrt( ( float( k ) + 0.5 ) / 16.0 );\n"
+        "        float a = float( k ) * 2.3999632 + phi;\n"
+        "        float w = exp( -1.8 * rN * rN );\n"
+        "        vec2 uv = clamp( shadowCoord.xy + vec2( cos( a ), sin( a ) ) * rN * radius, vec2( 0.001 ), vec2( 0.999 ) );\n"
+        "        acc += texture( shadowMap, vec3( uv, shadowCoord.z ) ) * w;\n"
+        "        wSum += w;\n"
+        "      }\n"
+        "      shadow = acc / max( wSum, 0.0001 );\n"
+        "    }\n"
+        "    return mix( 1.0, shadow, shadowIntensity );\n"
+        "  }\n"
+        "#endif\n");
 
     patch->after(
         fs::ShaderPatch::Fragment,

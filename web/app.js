@@ -1279,7 +1279,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=96";
+  const WASM_VER = "v=97";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -1359,6 +1359,9 @@
             statusBadge.textContent = pe3dGpuLabel;
           }
           syncPe3DScene();
+          if (typeof useQuasiRay !== "undefined" && useQuasiRay && typeof startQuasiRayViewport === "function") {
+            startQuasiRayViewport();
+          }
           pushSlidersToPe3D(activeTab, true);
           setTimeout(runAndRenderVvTable, 300);
         }
@@ -4565,13 +4568,38 @@
     });
   });
 
-  // 2D Engineering Canvas vs Real Progressive Engine 3D WebGL2 vs Live WebGPU 65k 3D Viewport toggle
+  // 2D Engineering Canvas vs Real Progressive Engine 3D WebGL2 vs Live WebGPU 65k 3D vs QuasiRay++ GI
   const webGpuCanvas = document.getElementById("webgpu-canvas");
+  const quasiRayCanvas = document.getElementById("quasiray-canvas");
   let useWebGpu3D = false;
+  let useQuasiRay = false;
   let webGpuLiveEngine = null;
   let webGpuReady = false;
   let webGpuOrbit = { yaw: 0.45, pitch: 0.34, zoom: 1.0 };
   let webGpuDrag = null;
+
+  function getQuasiRayOpts() {
+    const apEl = document.getElementById("inp-qr-aperture");
+    const lrEl = document.getElementById("inp-qr-lightrad");
+    return {
+      aperture: apEl ? (parseFloat(apEl.value) || 0.014) : 0.014,
+      lightRad: lrEl ? (parseFloat(lrEl.value) || 0.14) : 0.14,
+    };
+  }
+
+  function startQuasiRayViewport() {
+    if (!quasiRayCanvas || typeof window.QuasiRayEngine !== "object") return;
+    const badge = document.getElementById("qr-status-badge");
+    const topBadge = document.getElementById("pe3d-status");
+    if (!pe3dReady || !pe3dMod) {
+      if (badge) badge.textContent = "Loading PE WASM for QuasiRay++...";
+      return;
+    }
+    window.QuasiRayEngine.start(pe3dMod, quasiRayCanvas, getQuasiRayOpts(), (msg) => {
+      if (badge) badge.textContent = msg;
+      if (topBadge && useQuasiRay) topBadge.textContent = msg;
+    });
+  }
 
   function pushRenderQualityToPe3D() {
     if (!pe3dReady || !pe3dMod) return;
@@ -4654,16 +4682,23 @@
     }
     usePe3D = (m === "3d");
     useWebGpu3D = (m === "webgpu");
+    useQuasiRay = (m === "quasiray");
+    if (!useQuasiRay && window.QuasiRayEngine) window.QuasiRayEngine.stop();
     document.getElementById("btn-view-2d").classList.toggle("active", m === "2d");
     document.getElementById("btn-view-3d").classList.toggle("active", m === "3d");
     document.getElementById("btn-view-webgpu").classList.toggle("active", m === "webgpu");
+    const qrBtn = document.getElementById("btn-view-quasiray");
+    if (qrBtn) qrBtn.classList.toggle("active", m === "quasiray");
     canvas.classList.toggle("hidden", m !== "2d");
     peCanvas.classList.toggle("hidden", m !== "3d");
     webGpuCanvas.classList.toggle("hidden", m !== "webgpu");
+    if (quasiRayCanvas) quasiRayCanvas.classList.toggle("hidden", m !== "quasiray");
     document.getElementById("pe3d-render-bar").classList.toggle("hidden", m !== "3d");
     document.getElementById("pe3d-cad-bar").classList.toggle("hidden", m !== "3d");
     document.getElementById("pe3d-colorbar").classList.toggle("hidden", m !== "3d");
     document.getElementById("webgpu-bar").classList.toggle("hidden", m !== "webgpu");
+    const qrBar = document.getElementById("quasiray-bar");
+    if (qrBar) qrBar.classList.toggle("hidden", m !== "quasiray");
     document.getElementById("pe3d-hint").classList.toggle("hidden", m === "2d");
     document.getElementById("canvas-hint").classList.toggle("hidden", m !== "2d" || activeTab !== "masonry");
     if (m !== "3d") showPe3DInspector("");
@@ -4677,12 +4712,28 @@
     } else if (m === "webgpu" && webGpuReady && webGpuLiveEngine) {
       const badge = document.getElementById("pe3d-status");
       if (badge) badge.textContent = `${webGpuLiveEngine.adapterName} (${webGpuLiveEngine.numParticles.toLocaleString()} pts)`;
+    } else if (m === "quasiray") {
+      if (activeTab !== "chladni_cymatics_27") {
+        const chTab = document.querySelector('.tab[data-tab="chladni_cymatics_27"]');
+        if (chTab) chTab.click();
+      }
+      startQuasiRayViewport();
     }
     forceTelemetryRefresh = true;
   }
   document.getElementById("btn-view-2d").addEventListener("click", () => setViewportMode("2d"));
   document.getElementById("btn-view-3d").addEventListener("click", () => setViewportMode("3d"));
   document.getElementById("btn-view-webgpu").addEventListener("click", () => setViewportMode("webgpu"));
+  const btnViewQuasiRay = document.getElementById("btn-view-quasiray");
+  if (btnViewQuasiRay) btnViewQuasiRay.addEventListener("click", () => setViewportMode("quasiray"));
+  const btnQrRetrace = document.getElementById("btn-qr-retrace");
+  if (btnQrRetrace) btnQrRetrace.addEventListener("click", () => startQuasiRayViewport());
+  const btnQrPng = document.getElementById("btn-qr-png");
+  if (btnQrPng) btnQrPng.addEventListener("click", () => { if (window.QuasiRayEngine) window.QuasiRayEngine.savePng(); });
+  ["inp-qr-aperture", "inp-qr-lightrad"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("change", () => { if (useQuasiRay) startQuasiRayViewport(); });
+  });
   document.getElementById("inp-wg-mode").addEventListener("change", () => {
     if (webGpuReady && webGpuLiveEngine) {
       webGpuLiveEngine.setMode(document.getElementById("inp-wg-mode").value);
@@ -9279,6 +9330,7 @@
     if (chladniToneOn) document.getElementById("btn-m65-audio").textContent = `Audio Tone: ON (${freq} Hz)`;
     pushSlidersToPe3D("chladni_cymatics_27", true);
     showPe3DInspector(msg);
+    if (useQuasiRay) setTimeout(() => startQuasiRayViewport(), 60);
     forceTelemetryRefresh = true;
   }
 
@@ -9287,11 +9339,14 @@
     const th = (pl === "brass_circle") ? 1.5 : (pl === "spring_steel") ? 1.8 : (pl === "violin_spruce") ? 2.8 : 1.6;
     document.getElementById("inp-m65-thick").value = String(th);
     document.getElementById("val-m65-thick").textContent = String(th);
-    pushSlidersToPe3D("chladni_cymatics_27", true); forceTelemetryRefresh = true;
+    pushSlidersToPe3D("chladni_cymatics_27", true);
+    if (useQuasiRay) setTimeout(() => startQuasiRayViewport(), 60);
+    forceTelemetryRefresh = true;
   });
   document.getElementById("inp-m65-view").addEventListener("change", () => {
     const v = parseInt(document.getElementById("inp-m65-view").value, 10) || 0;
     if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_chladni27_set_view", null, ["number"], [v]);
+    if (useQuasiRay) startQuasiRayViewport();
     forceTelemetryRefresh = true;
   });
   ["inp-m65-heatmap", "inp-m65-waves"].forEach((id) => {
