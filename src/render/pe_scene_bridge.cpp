@@ -18873,31 +18873,31 @@ DestructibleWorldPeScene buildDestructibleWorld3DPEScene(
   {
     out.windshield_crack_group = fs::make<fs::Group>();
     fs::MaterialParams crp{};
-    crp.color = fs::Color(0xe8f4ffu);
-    crp.emissive = fs::Color(0x93c5fdu);
-    crp.emissiveIntensity = 0.25;
+    crp.color = fs::Color(0xf8fafcu);
+    crp.emissive = fs::Color(0xbae6fdu);
+    crp.emissiveIntensity = 0.48;
     crp.transparent = true;
-    crp.opacity = 0.82;
+    crp.opacity = 0.90;
     crp.depthWrite = false;
     crp.side = fs::Side::Double;
     auto cr_mat = fs::phong(crp);
-    // Milky PVB delamination bullseye core + 10 radiating spiderweb crack rays + 2 concentric rings
-    auto core = fs::make<fs::Mesh>(fs::cylinderGeometry(0.14, 0.14, 0.008, 16), cr_mat);
+    // Milky PVB delamination bullseye star + 14 radiating spiderweb fracture rays + 3 concentric crack rings
+    auto core = fs::make<fs::Mesh>(fs::cylinderGeometry(0.11, 0.11, 0.008, 16), cr_mat);
     core->rotation.x = 1.5707963267948966;
     out.windshield_crack_group->add(core);
-    for (int ri = 0; ri < 10; ++ri) {
-      const double a = static_cast<double>(ri) * (6.283185307179586 / 10.0) + 0.18;
-      const double rlen = (ri % 2 == 0) ? 0.56 : 0.38;
-      auto ray = fs::make<fs::Mesh>(fs::boxGeometry(rlen, 0.014, 0.008), cr_mat);
-      ray->position.set(std::cos(a) * rlen * 0.45, std::sin(a) * rlen * 0.32, 0.0);
+    for (int ri = 0; ri < 14; ++ri) {
+      const double a = static_cast<double>(ri) * (6.283185307179586 / 14.0) + 0.15;
+      const double rlen = (ri % 3 == 0) ? 0.62 : ((ri % 2 == 0) ? 0.46 : 0.34);
+      auto ray = fs::make<fs::Mesh>(fs::boxGeometry(rlen, 0.015, 0.008), cr_mat);
+      ray->position.set(std::cos(a) * rlen * 0.45, std::sin(a) * rlen * 0.31, 0.0);
       ray->rotation.z = a;
       out.windshield_crack_group->add(ray);
     }
-    for (double ring_r : {0.22, 0.36}) {
-      for (int s = 0; s < 8; ++s) {
-        const double a = static_cast<double>(s) * (6.283185307179586 / 8.0);
-        auto seg = fs::make<fs::Mesh>(fs::boxGeometry(ring_r * 0.72, 0.011, 0.008), cr_mat);
-        seg->position.set(std::cos(a) * ring_r, std::sin(a) * ring_r * 0.74, 0.0);
+    for (double ring_r : {0.16, 0.28, 0.41}) {
+      for (int s = 0; s < 10; ++s) {
+        const double a = static_cast<double>(s) * (6.283185307179586 / 10.0) + ring_r * 0.9;
+        auto seg = fs::make<fs::Mesh>(fs::boxGeometry(ring_r * 0.58, 0.011, 0.008), cr_mat);
+        seg->position.set(std::cos(a) * ring_r, std::sin(a) * ring_r * 0.72, 0.0);
         seg->rotation.z = a + 1.5707963267948966;
         out.windshield_crack_group->add(seg);
       }
@@ -18907,7 +18907,7 @@ DestructibleWorldPeScene buildDestructibleWorld3DPEScene(
       out.windshield_crack_group->position.set(0.15, 1.98, -5.94);
       out.windshield_crack_group->rotation.x = +0.10;
     } else {
-      out.windshield_crack_group->position.set(-0.15, 1.19, -0.73);
+      out.windshield_crack_group->position.set(-0.14, 1.20, -0.70);
       out.windshield_crack_group->rotation.x = +0.92;  // Positive +X tilts top back (+Z) to match raked windshield!
     }
     out.windshield_crack_group->visible = false;
@@ -19055,37 +19055,41 @@ DestructibleWorldPeScene buildDestructibleWorld3DPEScene(
         lamp->position.set(0.0, -0.04, 1.25);
         grp->add(lamp);
       } else if (att.style == pe::physics::SignPlateStyle::TreeCanopyCrown) {
-        // Lush multi-lobe European deciduous boulevard tree crown (Tilia/Acer foliage clusters + primary boughs!)
-        fs::MaterialParams bkp{}; bkp.color = fs::Color(0x523b28u); bkp.shininess = 10.0;
+        // Authentic European deciduous boulevard tree (Tilia/Acer): forked dark-bark scaffold limbs + 26 ruffled matte faceted leaf clusters!
+        fs::MaterialParams bkp{}; bkp.color = fs::Color(0x4a3423u); bkp.shininess = 4.0;
         auto bk_mat = fs::phong(bkp);
-        const std::uint32_t leaf_hex[3] = {0x386b2bu, 0x4b8434u, 0x2c5722u};
-        fs::MaterialPtr l_mats[3];
-        for (int li = 0; li < 3; ++li) {
-          fs::MaterialParams lp{}; lp.color = fs::Color(leaf_hex[li]); lp.shininess = 14.0;
+        const std::uint32_t leaf_hex[5] = {0x264b1fu, 0x325e26u, 0x3f712du, 0x4c8234u, 0x62943du};
+        fs::MaterialPtr l_mats[5];
+        for (int li = 0; li < 5; ++li) {
+          fs::MaterialParams lp{}; lp.color = fs::Color(leaf_hex[li]); lp.shininess = 3.0;
           l_mats[li] = fs::phong(lp);
         }
         const double r = att.crown_radius_m;
-        const double lobes[6][4] = {
-            {0.0, 0.95, 0.0, 0.82},
-            {-0.72, 0.55, 0.42, 0.66},
-            {+0.74, 0.62, -0.35, 0.68},
-            {+0.25, 0.52, +0.76, 0.62},
-            {-0.38, 0.68, -0.72, 0.64},
-            {0.08, 1.55, 0.05, 0.60},
-        };
-        for (int k = 0; k < 6; ++k) {
-          auto lf = fs::make<fs::Mesh>(fs::sphereGeometry(r * lobes[k][3], 12, 9), l_mats[k % 3]);
-          lf->position.set(r * lobes[k][0] * 0.72, r * lobes[k][1] * 0.65, r * lobes[k][2] * 0.72);
-          lf->scale.set(1.08, 0.82, 1.05);
+        auto leaf_geo = fs::sphereGeometry(1.0, 5, 4);  // Faceted organic ruffled foliage cluster (NO smooth Playmobil balls!)
+        // 7 visible forked dark-bark wooden limbs radiating from trunk top into the airy crown!
+        for (int bi = 0; bi < 7; ++bi) {
+          const double ba = static_cast<double>(bi) * (6.283185307179586 / 7.0) + 0.25;
+          const double elev = (bi % 2 == 0) ? 0.68 : 0.45;
+          const double blen = r * (0.85 + 0.22 * (bi % 3));
+          auto bough = fs::make<fs::Mesh>(fs::cylinderGeometry(0.028, 0.068, blen, 6), bk_mat);
+          bough->position.set(std::cos(ba) * blen * 0.34, blen * 0.36 + (bi % 2) * 0.28, std::sin(ba) * blen * 0.34);
+          bough->rotation.set(std::sin(ba) * elev, ba * 0.3, -std::cos(ba) * elev);
+          bough->castShadow = true;
+          grp->add(bough);
+        }
+        // 26 staggered ruffled multi-tone matte leaf clusters forming an airy asymmetric deciduous crown!
+        for (int ci = 0; ci < 26; ++ci) {
+          const double phi = static_cast<double>(ci) * 2.399963229728653;  // Golden angle
+          const double tier = static_cast<double>(ci) / 25.0;              // 0=lower outer skirt, 1=sunlit crown apex
+          const double rad = r * (0.98 * std::sin(0.32 + tier * 2.45) + 0.14 * std::cos(phi * 3.0));
+          const double hy = r * (0.28 + tier * 1.48 + 0.14 * std::sin(phi * 2.0));
+          const double sr = r * (0.29 + 0.12 * std::sin(phi * 1.7 + tier * 4.0));
+          auto lf = fs::make<fs::Mesh>(leaf_geo, l_mats[(ci + (tier > 0.65 ? 2 : 0)) % 5]);
+          lf->position.set(std::cos(phi) * rad, hy, std::sin(phi) * rad);
+          lf->rotation.set(phi * 0.7, phi, tier * 1.9);
+          lf->scale.set(sr * 1.32, sr * 0.62, sr * 1.12);
           lf->castShadow = true;
           grp->add(lf);
-        }
-        for (int bi = 0; bi < 4; ++bi) {
-          const double ba = bi * 1.5707963267948966 + 0.4;
-          auto bough = fs::make<fs::Mesh>(fs::cylinderGeometry(0.045, 0.075, r * 0.85, 7), bk_mat);
-          bough->position.set(std::cos(ba) * r * 0.28, r * 0.25, std::sin(ba) * r * 0.28);
-          bough->rotation.set(std::sin(ba) * 0.65, 0.0, -std::cos(ba) * 0.65);
-          grp->add(bough);
         }
       }
       out.scene->add(grp);
@@ -19112,38 +19116,45 @@ DestructibleWorldPeScene buildDestructibleWorld3DPEScene(
 
   // 5. Pooled Tumbling 3D Leafy Tree Branches (36 groups) + Concrete/Glass/Leaf/Bark Debris (220 meshes)
   {
-    fs::MaterialParams bkp{}; bkp.color = fs::Color(0x523b28u); bkp.shininess = 12.0;
+    fs::MaterialParams bkp{}; bkp.color = fs::Color(0x4a3423u); bkp.shininess = 4.0;
     auto bk_mat = fs::phong(bkp);
-    fs::MaterialParams lfp{}; lfp.color = fs::Color(0x467e31u); lfp.shininess = 16.0;
+    fs::MaterialParams lfp{}; lfp.color = fs::Color(0x3a6c2au); lfp.shininess = 3.0;
     auto lf_mat = fs::phong(lfp);
-    fs::MaterialParams lfp2{}; lfp2.color = fs::Color(0x5a943du); lfp2.shininess = 14.0;
+    fs::MaterialParams lfp2{}; lfp2.color = fs::Color(0x528837u); lfp2.shininess = 3.0;
     auto lf_mat2 = fs::phong(lfp2);
-    auto b_cyl = fs::cylinderGeometry(0.75, 1.0, 1.0, 7);
-    auto lf_sph = fs::sphereGeometry(1.0, 8, 6);
+    auto b_cyl = fs::cylinderGeometry(0.65, 1.0, 1.0, 6);
+    auto lf_sph = fs::sphereGeometry(1.0, 5, 4);  // Faceted matte leaf tufts
     for (int i = 0; i < 36; ++i) {
       auto bg = fs::make<fs::Group>();
       auto stick = fs::make<fs::Mesh>(b_cyl, bk_mat);
       stick->rotation.z = 1.5707963267948966;
       stick->castShadow = true;
       bg->add(stick);
-      auto twig = fs::make<fs::Mesh>(b_cyl, bk_mat);
-      twig->position.set(0.16, 0.14, 0.04);
-      twig->rotation.z = 0.85;
-      twig->scale.set(0.026, 0.46, 0.026);  // Slender 3 cm woody side-twig (b_cyl has unit radius!)
-      bg->add(twig);
-      auto fol1 = fs::make<fs::Mesh>(lf_sph, lf_mat);
-      fol1->position.set(0.32, 0.08, 0.0);
-      fol1->scale.set(0.34, 0.20, 0.30);
-      fol1->castShadow = true;
-      bg->add(fol1);
-      auto fol2 = fs::make<fs::Mesh>(lf_sph, lf_mat2);
-      fol2->position.set(-0.18, 0.09, 0.06);
-      fol2->scale.set(0.26, 0.17, 0.24);
-      bg->add(fol2);
-      auto fol3 = fs::make<fs::Mesh>(lf_sph, lf_mat2);
-      fol3->position.set(0.16, 0.24, 0.05);
-      fol3->scale.set(0.22, 0.15, 0.20);
-      bg->add(fol3);
+      auto twig1 = fs::make<fs::Mesh>(b_cyl, bk_mat);
+      twig1->position.set(0.14, 0.12, 0.05);
+      twig1->rotation.set(0.25, 0.15, 0.88);
+      twig1->scale.set(0.018, 0.44, 0.018);
+      bg->add(twig1);
+      auto twig2 = fs::make<fs::Mesh>(b_cyl, bk_mat);
+      twig2->position.set(-0.14, 0.07, -0.06);
+      twig2->rotation.set(-0.35, -0.20, -0.95);
+      twig2->scale.set(0.016, 0.36, 0.016);
+      bg->add(twig2);
+      const double tufts[5][4] = {
+          {0.34, 0.06, 0.02, 0.22},
+          {0.22, 0.22, 0.08, 0.18},
+          {0.02, 0.08, -0.07, 0.19},
+          {-0.24, 0.11, -0.10, 0.17},
+          {0.44, 0.14, -0.04, 0.15},
+      };
+      for (int ti = 0; ti < 5; ++ti) {
+        auto fol = fs::make<fs::Mesh>(lf_sph, (ti % 2 == 0) ? lf_mat : lf_mat2);
+        fol->position.set(tufts[ti][0], tufts[ti][1], tufts[ti][2]);
+        fol->rotation.set(ti * 0.8, ti * 1.3, ti * 0.5);
+        fol->scale.set(tufts[ti][3] * 1.25, tufts[ti][3] * 0.52, tufts[ti][3] * 1.05);
+        fol->castShadow = true;
+        bg->add(fol);
+      }
       bg->visible = false;
       out.scene->add(bg);
       out.branch_groups.push_back(std::move(bg));
@@ -19204,7 +19215,7 @@ void syncDestructibleWorld3DPEScene(DestructibleWorldPeScene& pe_scene,
       pe_scene.windshield_crack_group->position.set(0.15, 1.98, -5.94);
       pe_scene.windshield_crack_group->rotation.x = +0.10;
     } else {
-      pe_scene.windshield_crack_group->position.set(-0.15, 1.19, -0.73);
+      pe_scene.windshield_crack_group->position.set(-0.14, 1.20, -0.70);
       pe_scene.windshield_crack_group->rotation.x = +0.92;
     }
     pe_scene.windshield_crack_group->visible = (sum.windshield_crack_01 > 0.12);

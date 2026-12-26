@@ -704,9 +704,9 @@ int DestructibleWorld3D::addRoadsideTree(
   objects_.push_back(obj);
 
   const double d_trunk = std::clamp(trunk_diam_m, 0.14, 0.65);
-  const double h_trunk = std::clamp(height_m * 0.66, 2.2, 4.8);
-  // Real European deciduous tree (Tilia/Acer): flexible orthotropic timber resisting vehicle impact!
-  const double mp_timber = 185000.0 * std::pow(d_trunk, 3.0);
+  const double h_trunk = std::clamp(height_m * 0.66, 3.10, 4.40);
+  // Real European deciduous tree (Tilia/Acer, sigma_b ~ 75 MPa): flexible upright timber that arrests a car without folding flat!
+  const double mp_timber = 12500000.0 * std::pow(d_trunk, 3.0);
   int ids[5] = {};
   for (int k = 0; k < 5; ++k) {
     const double f = static_cast<double>(k) / 4.0;
@@ -847,27 +847,44 @@ void DestructibleWorld3D::spawnGlassShards(
 void DestructibleWorld3D::spawnTreeBranchesAndLeaves(
     double cx, double cy, double cz, double crown_r,
     double veh_vx, double veh_vz, int branch_count, int leaf_bark_count) {
-  // Spawn 3-6 full 3D leafy wooden branches snapping from the crown and tumbling onto hood & road!
+  const double v_spd = std::hypot(veh_vx, veh_vz);
+  const double bx_dir = (v_spd > 0.2) ? (-veh_vx / v_spd) : -1.0;  // Back toward approaching vehicle hood!
+  const double bz_dir = (v_spd > 0.2) ? (-veh_vz / v_spd) : 0.0;
+  const double px_dir = -bz_dir;
+  const double pz_dir = bx_dir;
+  // Spawn 5 full 3D leafy wooden branches snapping from the crown: 3 rain directly onto car hood/roof, 2 onto verge/road!
   for (int i = 0; i < branch_count && branches_.size() < 36u; ++i) {
-    const double ang = (2.0 * kPiP * static_cast<double>(i) / std::max(1, branch_count)) + (nextRand() - 0.5) * 0.6;
-    const double rad = crown_r * (0.45 + 0.45 * nextRand());
     FallingBranch3D br{};
-    br.x = cx + std::cos(ang) * rad;
-    br.y = cy + 0.35 + 1.15 * nextRand();
-    br.z = cz + std::sin(ang) * rad;
-    // Slight knockback toward vehicle hood + outward spread so branches rain visibly over the car!
-    br.vx = -veh_vx * 0.08 + std::cos(ang) * (0.8 + 1.6 * nextRand());
-    br.vy = 0.5 + 1.6 * nextRand();
-    br.vz = -veh_vz * 0.08 + std::sin(ang) * (0.8 + 1.6 * nextRand());
-    br.rx = nextRand() * kPiP;
+    if (i < 3) {
+      // Aim directly over the car hood, windshield & roof right behind the struck trunk!
+      const double back_off = 0.85 + static_cast<double>(i) * 0.72 + (nextRand() - 0.5) * 0.28;
+      const double side_off = (static_cast<double>(i) - 1.0) * 0.58 + (nextRand() - 0.5) * 0.25;
+      br.x = cx + bx_dir * back_off + px_dir * side_off;
+      br.y = cy + 0.15 + 0.75 * nextRand();
+      br.z = cz + bz_dir * back_off + pz_dir * side_off;
+      br.vx = bx_dir * (0.45 + 0.55 * nextRand()) + px_dir * ((nextRand() - 0.5) * 0.6);
+      br.vy = -0.35 + 0.65 * nextRand();
+      br.vz = bz_dir * (0.45 + 0.55 * nextRand()) + pz_dir * ((nextRand() - 0.5) * 0.6);
+    } else {
+      const double side_s = (i % 2 == 0) ? 1.0 : -1.0;
+      const double back_off = 0.45 + 1.15 * nextRand();
+      const double side_off = side_s * (1.25 + 0.65 * nextRand());
+      br.x = cx + bx_dir * back_off + px_dir * side_off;
+      br.y = cy + 0.25 + 0.90 * nextRand();
+      br.z = cz + bz_dir * back_off + pz_dir * side_off;
+      br.vx = bx_dir * 0.35 + px_dir * side_s * (0.9 + 0.7 * nextRand());
+      br.vy = 0.2 + 0.8 * nextRand();
+      br.vz = bz_dir * 0.35 + pz_dir * side_s * (0.9 + 0.7 * nextRand());
+    }
+    br.rx = (nextRand() - 0.5) * 1.4;
     br.ry = nextRand() * kPiP;
-    br.rz = nextRand() * kPiP;
-    br.wx = (nextRand() - 0.5) * 7.5;
-    br.wy = (nextRand() - 0.5) * 7.5;
-    br.wz = (nextRand() - 0.5) * 7.5;
-    br.length_m = 0.92 + 0.55 * nextRand();
-    br.radius_m = 0.036 + 0.016 * nextRand();
-    br.leaf_radius_m = 0.38 + 0.16 * nextRand();
+    br.rz = (nextRand() - 0.5) * 1.4;
+    br.wx = (nextRand() - 0.5) * 5.2;
+    br.wy = (nextRand() - 0.5) * 5.2;
+    br.wz = (nextRand() - 0.5) * 5.2;
+    br.length_m = 0.95 + 0.42 * nextRand();
+    br.radius_m = 0.032 + 0.012 * nextRand();
+    br.leaf_radius_m = 0.34 + 0.12 * nextRand();
     br.active = true;
     branches_.push_back(br);
     stats_.branches_dropped += 1;
@@ -1015,6 +1032,66 @@ void DestructibleWorld3D::resolveVehicleContactsForObject(
       const double pen_mag = std::hypot(wdx, std::hypot(wdy, wdz));
       if (pen_mag < 1e-6) continue;
 
+      if (obj.kind == DestructibleKind::RoadsideTree) {
+        // Mature 36 cm roadside tree trunk: stays upright with elastic timber whip, arrests vehicle with authentic Euro NCAP recoil!
+        const double max_flex = 0.11;
+        nd.x = std::clamp(nd.x + wdx * 0.15, nd.x0 - max_flex, nd.x0 + max_flex);
+        nd.z = std::clamp(nd.z + wdz * 0.15, nd.z0 - max_flex, nd.z0 + max_flex);
+
+        const double nx = wdx / pen_mag, ny = wdy / pen_mag, nz = wdz / pen_mag;
+        const double eff_vx = veh.vx + fb.dvx;
+        const double eff_vz = veh.vz + fb.dvz;
+        const double rel_vx = nd.vx - eff_vx;
+        const double rel_vz = nd.vz - eff_vz;
+        const double vn = rel_vx * nx + rel_vz * nz;
+        if (vn < 0.0) {
+          // Arrest vehicle smoothly against solid tree trunk (e = 0.08 slight elastic bumper rebound, zero multi-substep double-impulse!)
+          const double j_tree = -1.08 * vn * veh.mass_kg;
+          fb.dvx -= (j_tree / veh.mass_kg) * nx;
+          fb.dvz -= (j_tree / veh.mass_kg) * nz;
+          fb.pitch_kick += std::min(0.45, (-vn) * 0.045);
+          fb.hit_count += 1;
+          const double f_inst = std::min(220000.0, j_tree / std::max(0.065, dt_s * 18.0));
+          step_force_n += f_inst;
+          nd.paint_scrape_01 = std::min(1.0, nd.paint_scrape_01 + 0.45);
+
+          // Send elastic shock whip up the upper trunk nodes so the canopy visibly shudders and drops branches!
+          for (int k = obj.node_begin + 1; k < obj.node_end; ++k) {
+            auto& tn = nodes_[static_cast<std::size_t>(k)];
+            const double h_frac = static_cast<double>(k - obj.node_begin) / 4.0;
+            tn.vx += nx * std::min(2.8, (-vn) * 0.24 * h_frac);
+            tn.vz += nz * std::min(2.8, (-vn) * 0.24 * h_frac);
+          }
+
+          if (!obj.ever_struck) {
+            obj.ever_struck = true;
+            out_audio.push_back(DestructibleAudioEvent{
+                AudioEventKind::WoodCrackBranchDrop, obj.id, nd.x, nd.y, nd.z,
+                std::clamp(v_mag / 14.0, 0.35, 1.0)});
+            stats_.total_audio_events += 1;
+          }
+          if (v_mag > 1.5 && out_hits.size() < 64u) {
+            DestructibleContactHit hit{};
+            hit.vehicle_id = veh.vehicle_id;
+            hit.object_id = obj.id;
+            hit.kind = obj.kind;
+            hit.wx = nd.x; hit.wy = nd.y; hit.wz = nd.z;
+            hit.nx = -nx; hit.ny = -ny; hit.nz = -nz;
+            hit.local_x = lx;
+            hit.local_y = std::clamp(ly, 0.32, 1.05);
+            hit.local_z = std::clamp(lz, -veh.half_l, -veh.half_l + 0.45);
+            hit.speed_m_s = -vn;
+            hit.impulse_ns = j_tree;
+            hit.dent_depth_m = std::clamp(v_mag * 0.016, 0.04, 0.24);
+            hit.pole = true;
+            hit.heavy_structure = true;
+            out_hits.push_back(hit);
+            stats_.total_jbeam_hits += 1;
+          }
+        }
+        continue;
+      }
+
       nd.x += wdx;
       nd.y += wdy;
       nd.z += wdz;
@@ -1124,7 +1201,7 @@ void DestructibleWorld3D::solveObjectConstraints(
     const double lean_rad = std::atan2(horiz, std::max(0.02, dy));
 
     const double spall_ang = seg.is_heavy_column ? 0.055 : 0.090;
-    if (lean_rad > spall_ang && na.concrete_spall_01 < 0.05) {
+    if (obj.kind != DestructibleKind::RoadsideTree && lean_rad > spall_ang && na.concrete_spall_01 < 0.05) {
       na.concrete_spall_01 = 1.0;
       stats_.concrete_spalls += 1;
       spawnConcreteSpall(na.x, na.y, na.z, seg.is_heavy_column ? 14 : 6,
@@ -1135,7 +1212,9 @@ void DestructibleWorld3D::solveObjectConstraints(
 
     if (!na.anchor_broken) {
       bool tear = false;
-      if (seg.is_heavy_column) {
+      if (obj.kind == DestructibleKind::RoadsideTree) {
+        tear = false;  // Mature 36 cm live tree rootball stays firmly rooted in soil!
+      } else if (seg.is_heavy_column) {
         tear = (obj.anchor == AnchorType::BoltedFlange4xM12 && lean_rad > 0.36) || (lean_rad > 0.85);
       } else if (obj.anchor == AnchorType::BreakawaySlipBase) {
         tear = (lean_rad > 0.085);  // Clean low-energy StVO breakaway!
@@ -1163,6 +1242,22 @@ void DestructibleWorld3D::solveObjectConstraints(
       } else {
         na.x = na.x0; na.y = na.y0; na.z = na.z0;
         na.vx = na.vy = na.vz = 0.0;
+        if (obj.kind == DestructibleKind::RoadsideTree) {
+          // Critically-damped elastic live-timber cantilever: trunk shudders by 3-5 deg and springs cleanly back upright!
+          for (int k = obj.node_begin + 1; k < obj.node_end; ++k) {
+            auto& tn = nodes_[static_cast<std::size_t>(k)];
+            const double max_sway = 0.09 + 0.065 * static_cast<double>(k - obj.node_begin);
+            const double ex = tn.x - tn.x0;
+            const double ez = tn.z - tn.z0;
+            tn.vx += (-95.0 * ex - 10.5 * tn.vx) * dt_s;
+            tn.vz += (-95.0 * ez - 10.5 * tn.vz) * dt_s;
+            tn.x = std::clamp(tn.x, tn.x0 - max_sway, tn.x0 + max_sway);
+            tn.z = std::clamp(tn.z, tn.z0 - max_sway, tn.z0 + max_sway);
+            tn.y = tn.y0;
+            tn.vy = 0.0;
+          }
+          continue;
+        }
         if (horiz > 1e-4) {
           const double kink = std::clamp((lean_rad - 0.04) / 0.72, 0.0, 1.0);
           na.plastic_kink_01 = std::max(na.plastic_kink_01, kink);
@@ -1892,12 +1987,13 @@ ProvingStreetSummary BaunatalProvingStreet3DSolver::step(double dt_s) {
     }
     // Realistic DriveSim 3.2.0 Vehicle Glass Cascade:
     // High-energy frontal crush or tree/pillar shock cracks PVB laminated windshield (retained spiderweb),
-    // while severe chassis twist shatters tempered ESG side-door glass into safety dice!
+    // while severe chassis twist (>260 kN at >=58 km/h or canopy roof crush) shatters tempered ESG side glass!
     if (summary_.peak_impact_kn > 52.0 || world_.stats().trees_struck > 0) {
-      const double target_crack = std::clamp((summary_.peak_impact_kn - 45.0) / 110.0, 0.45, 1.0);
+      const double target_crack = std::clamp((summary_.peak_impact_kn - 35.0) / 115.0, 0.72, 1.0);
       summary_.windshield_crack_01 = std::max(summary_.windshield_crack_01, target_crack);
     }
-    if (!summary_.side_glass_shattered && summary_.peak_impact_kn > 145.0) {
+    if (!summary_.side_glass_shattered &&
+        ((summary_.peak_impact_kn > 260.0 && cfg_.speed_kmh >= 58.0) || world_.stats().canopies_damaged > 0)) {
       summary_.side_glass_shattered = true;
     }
     if (!audio.empty()) last_audio_ = std::move(audio);

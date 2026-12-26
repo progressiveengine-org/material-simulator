@@ -1842,11 +1842,12 @@ struct Pe3DViewportApp {
     dw17_pe = ms::buildDestructibleWorld3DPEScene(*dw17_sim);
     ms::setDestructibleWorldCameraView(dw17_pe, dw17_view);
     if (dw17_view == 0) {
-      orbit.target_yaw = (c.scenario == pe::physics::ProvingStreetScenario::WBeamGuardrailRedirect) ? 0.62 : 0.92;
-      orbit.target_pitch = 0.24;
+      orbit.target_yaw = (c.scenario == pe::physics::ProvingStreetScenario::WBeamGuardrailRedirect) ? 0.62
+                       : (c.scenario == pe::physics::ProvingStreetScenario::TreeImpactBranchDrop ? 0.72 : 0.92);
+      orbit.target_pitch = (c.scenario == pe::physics::ProvingStreetScenario::TreeImpactBranchDrop) ? 0.20 : 0.24;
     } else if (dw17_view == 1) {
-      orbit.target_yaw = 1.05;
-      orbit.target_pitch = 0.16;
+      orbit.target_yaw = (c.scenario == pe::physics::ProvingStreetScenario::TreeImpactBranchDrop) ? 0.56 : 1.05;
+      orbit.target_pitch = (c.scenario == pe::physics::ProvingStreetScenario::TreeImpactBranchDrop) ? 0.24 : 0.16;
     }
   }
 
@@ -3111,12 +3112,19 @@ struct Pe3DViewportApp {
           }
           sc = dw17_pe.scene.get(); cam = dw17_pe.camera.get();
           const auto& s99 = dw17_sim->summary();
+          const bool is_tree_s99 = (dw17_sim->config().scenario == pe::physics::ProvingStreetScenario::TreeImpactBranchDrop);
           if (dw17_view == 1) {
-            tx = s99.veh_x + 1.8; ty = 1.15; tz = s99.veh_z * 0.65; dist = 6.2;
+            if (is_tree_s99) {
+              tx = s99.veh_x + 1.05; ty = 1.18; tz = s99.veh_z - 0.10; dist = 4.8;
+            } else {
+              tx = s99.veh_x + 1.8; ty = 1.15; tz = s99.veh_z * 0.65; dist = 6.2;
+            }
           } else if (dw17_view == 2) {
             tx = 1.0; ty = 0.5; tz = 0.5; dist = 28.0;
           } else if (dw17_view == 3) {
             tx = s99.veh_x + 1.5; ty = 1.4; tz = s99.veh_z; dist = 8.4;
+          } else if (is_tree_s99) {
+            tx = s99.veh_x + 1.8; ty = 1.90; tz = s99.veh_z - 0.15; dist = 9.4;
           } else {
             tx = std::clamp(s99.veh_x + 3.2, -14.0, 14.0);
             ty = 1.25;
