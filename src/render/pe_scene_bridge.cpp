@@ -25587,12 +25587,13 @@ SaltCrystalPeScene buildSaltCrystal3DPEScene(const SaltCrystalGrowth3DSolver& si
     base->position.set(0.0, 0.038, 0.0);
     base->renderOrder = 13;
     out.scene->add(base);
-    // White ceramic mL graduation stripes along glass front
+    // White ceramic mL graduation stripes placed flush on the curved borosilicate cylinder wall!
     auto tick_mat = fs::basic({.color = fs::Color(0xcbd5e1u)});
+    const double tick_a = -0.52;
     for (int m = 1; m <= 4; ++m) {
-      auto tk = fs::make<fs::Mesh>(fs::boxGeometry(0.065, 0.005, 0.004), tick_mat);
-      tk->position.set(-0.22, 0.14 + m * 0.17, R - 0.05);
-      tk->rotation.y = -0.45;
+      auto tk = fs::make<fs::Mesh>(fs::boxGeometry(0.062, 0.0045, 0.003), tick_mat);
+      tk->position.set((R + 0.003) * std::sin(tick_a), 0.14 + m * 0.17, (R + 0.003) * std::cos(tick_a));
+      tk->rotation.y = tick_a;
       out.scene->add(tk);
     }
   }
@@ -25602,11 +25603,11 @@ SaltCrystalPeScene buildSaltCrystal3DPEScene(const SaltCrystalGrowth3DSolver& si
     auto c_geo = buildSaltHabitGeometry(sp);
     fs::MaterialParams cp{};
     if (sp == SaltSpeciesKind::CuSO4Sapphire) {
-      cp.color = fs::Color(0x0284c7u);
-      cp.emissive = fs::Color(0x0369a1u);
-      cp.emissiveIntensity = 0.42;
-      cp.specular = fs::Color(0xbae6fdu);
-      cp.shininess = 220.0;
+      cp.color = fs::Color(0x1d4ed8u);
+      cp.emissive = fs::Color(0x0284c7u);
+      cp.emissiveIntensity = 0.56;
+      cp.specular = fs::Color(0xe0f2feu);
+      cp.shininess = 240.0;
     } else if (sp == SaltSpeciesKind::AlumOctahedron) {
       cp.color = fs::Color(0xe0f2feu);
       cp.emissive = fs::Color(0x38bdf8u);

@@ -102,8 +102,8 @@ void SaltCrystalGrowth3DSolver::reset(const SaltCrystalConfig& cfg) {
     seed.id = next_id_++;
     seed.x = 0.0f; seed.y = 0.44f; seed.z = 0.0f;
     seed.rx = 0.14f; seed.ry = 0.38f; seed.rz = -0.10f;
-    seed.radius_m = 0.036f;
-    seed.mass_g = 0.45f;
+    seed.radius_m = 0.048f;
+    seed.mass_g = 0.65f;
     seed.gem_clarity = 0.98f;
     seed.is_primary_seed = true;
     crystals_.push_back(seed);

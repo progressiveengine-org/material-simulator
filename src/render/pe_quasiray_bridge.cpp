@@ -394,8 +394,8 @@ QuasiRaySceneStats buildSurfaceFluidQuasiRayPackedScene(
     QuasiRayFluidMeta& out_meta,
     uint32_t surfel_count) {
   std::vector<fs::gi::GpuMaterial> mats;
-  // 0: Warm sunlit travertine optical countertop (prime refractive photon caustic receiver!)
-  mats.push_back(makeMat({0.64f, 0.60f, 0.54f}, 0.56f, 0.0f, 0.14f));
+  // 0: Deep museum dark-slate stone optical countertop (makes 65k refractive turquoise-gold caustics glow!)
+  mats.push_back(makeMat({0.13f, 0.16f, 0.20f}, 0.42f, 0.05f, 0.18f));
   // 1: Borosilicate Optical Glass (MaterialType::DielectricGlass, IOR = 1.52!)
   {
     fs::gi::GpuMaterial g{};
@@ -544,7 +544,7 @@ QuasiRaySceneStats buildSurfaceFluidQuasiRayPackedScene(
   out_meta.has_fluid = (sc == SurfaceFluidScenario::HoneyRopeCoiling) ? 0.0f : 1.0f;
   out_meta.caustic_res = 128u;
   out_meta.photon_count = (sc == SurfaceFluidScenario::WorthingtonCrownJet) ? 65536u : 24576u;
-  out_meta.caustic_intensity = (sc == SurfaceFluidScenario::WorthingtonCrownJet) ? 2.2f : 0.85f;
+  out_meta.caustic_intensity = (sc == SurfaceFluidScenario::WorthingtonCrownJet) ? 5.2f : 1.65f;
 
   if (sc == SurfaceFluidScenario::OobleckShearThicken) {
     out_meta.fluid_ior = 1.36f;

@@ -2374,7 +2374,8 @@ struct Pe3DViewportApp {
     c.top_front_intake = pc30_top_in;
     c.show_thermal_slice = pc30_slice;
     pc30_sim = std::make_unique<ms::PcAirflowCooling3DSolver>(c);
-    (void)pc30_sim->step(0.016);
+    // Warm up 3D Navier-Stokes velocity + CHT temperature field so Mesh vs Glass Oven contrast is immediate!
+    for (int k = 0; k < 55; ++k) (void)pc30_sim->step(0.033);
     pc30_pe = ms::buildPcAirflow3DPEScene(*pc30_sim);
     ms::setPcAirflowCameraView(pc30_pe, pc30_view);
     if (pc30_view == 1) {
@@ -2401,7 +2402,8 @@ struct Pe3DViewportApp {
     c.seed_on_string = salt31_seed;
     c.show_ion_plume = salt31_plume;
     salt31_sim = std::make_unique<ms::SaltCrystalGrowth3DSolver>(c);
-    (void)salt31_sim->step(0.016);
+    // Pre-grow initial 3 hours of crystallization so hero sapphire/hopper gem & ion plume gleam right away!
+    for (int k = 0; k < 32; ++k) (void)salt31_sim->step(0.033);
     salt31_pe = ms::buildSaltCrystal3DPEScene(*salt31_sim);
     ms::setSaltCrystalCameraView(salt31_pe, salt31_view);
     if (salt31_view == 1) {
@@ -8126,8 +8128,14 @@ PE3D_EXPORT const char* pe3d_quasiray_build_surface_fluid() {
     g_app.last_qr_stats_json = "{}";
     return g_app.last_qr_stats_json.c_str();
   }
-  // Ensure splash crown / Worthington jet or honey coiling has developed visibly before ray tracing!
-  if (g_app.sf29_sim->summary().sim_time_s < 0.28) {
+  // Ensure peak Worthington splash crown + rebound jet is sculpted before packing 36^3 fluid grid for 65k caustics!
+  if (g_app.sf29_sim->config().scenario == ms::SurfaceFluidScenario::WorthingtonCrownJet) {
+    if (g_app.sf29_sim->summary().sim_time_s > 0.45 || g_app.sf29_sim->summary().sim_time_s < 0.14) {
+      g_app.sf29_sim->triggerDrop();
+      for (int k = 0; k < 14; ++k) (void)g_app.sf29_sim->step(0.016);
+      if (g_app.sf29_pe.scene) ms::syncSurfaceFluid3DPEScene(g_app.sf29_pe, *g_app.sf29_sim);
+    }
+  } else if (g_app.sf29_sim->summary().sim_time_s < 0.28) {
     for (int k = 0; k < 22; ++k) (void)g_app.sf29_sim->step(0.016);
     if (g_app.sf29_pe.scene) ms::syncSurfaceFluid3DPEScene(g_app.sf29_pe, *g_app.sf29_sim);
   }
