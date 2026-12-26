@@ -109,26 +109,28 @@ fs::TexturePtr proceduralBrushedMetalTexture() {
 
 fs::TexturePtr proceduralOpticalBreadboardTexture() {
   static fs::TexturePtr cached = []() {
-    constexpr int kS = 256;
-    constexpr int kCell = 16;  // 16x16 precision drilled M6 mounting hole grid!
+    constexpr int kS = 512;
+    constexpr int kGrid = 24;  // 24x24 precision circular countersunk M6 mounting holes on 1:1 optical breadboard!
+    const double cell = static_cast<double>(kS) / static_cast<double>(kGrid);
     std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    auto smooth = [](double e0, double e1, double x) noexcept -> double {
+      const double t = std::clamp((x - e0) / std::max(1e-6, e1 - e0), 0.0, 1.0);
+      return t * t * (3.0 - 2.0 * t);
+    };
     for (int y = 0; y < kS; ++y) {
-      const double brush = 0.90 + 0.08 * hash01(0, y, 0x41B2u) + 0.02 * std::sin(static_cast<double>(y) * 0.72);
-      const int cy = (y % kCell) - (kCell / 2);
+      const double brush = 0.91 + 0.06 * hash01(0, y, 0x41B2u) + 0.02 * std::sin(static_cast<double>(y) * 0.42);
+      const double fy = std::fmod(static_cast<double>(y) + 0.5, cell) - 0.5 * cell;
       for (int x = 0; x < kS; ++x) {
-        const int cx = (x % kCell) - (kCell / 2);
-        const double r = std::hypot(static_cast<double>(cx), static_cast<double>(cy));
-        const double grain = 0.95 + 0.05 * hash01(x / 2, y, 0x7E19u);
-        double v = brush * grain * 0.86;
-        // Precision drilled M6 threaded hole + bright machined 45-deg aluminum chamfer ring!
-        if (r < 2.2) {
-          v = 0.14 + 0.06 * (r / 2.2);  // Deep dark threaded bore
-        } else if (r < 3.4) {
-          // Chamfered metallic bevel catching subtle studio highlight on top-left side
-          const double bevel = 1.0 - std::abs(r - 2.75) / 0.65;
-          const double dir_glint = (cx + cy < 0) ? 1.32 : 0.74;
-          v = std::clamp(v * (1.0 + 0.48 * bevel * dir_glint), 0.18, 1.0);
-        }
+        const double fx = std::fmod(static_cast<double>(x) + 0.5, cell) - 0.5 * cell;
+        const double r = std::hypot(fx, fy);
+        const double grain = 0.96 + 0.04 * hash01(x / 2, y, 0x7E19u);
+        double v = brush * grain * 0.80;
+        // Perfectly circular anti-aliased M6 threaded bore + subtle 45-deg machined metallic chamfer ring!
+        const double bore_t = smooth(2.5, 3.3, r);
+        const double bevel_ring = smooth(2.9, 3.6, r) * (1.0 - smooth(3.9, 4.7, r));
+        const double dir_glint = (fx + fy < 0.0) ? 1.24 : 0.78;
+        v = v * (0.14 + 0.86 * bore_t) + 0.24 * bevel_ring * dir_glint;
+        v = std::clamp(v, 0.08, 0.96);
         const std::size_t o = static_cast<std::size_t>((y * kS + x) * 4);
         px[o + 0] = toU8(v * 0.94);
         px[o + 1] = toU8(v * 0.97);
@@ -136,7 +138,7 @@ fs::TexturePtr proceduralOpticalBreadboardTexture() {
         px[o + 3] = 255;
       }
     }
-    return makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_optical_breadboard_m6");
+    return makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_optical_breadboard_m6_512");
   }();
   return cached;
 }
@@ -3274,8 +3276,8 @@ void main() {
   // Temporally stable deterministic per-grain crystal orientation seed (zero shimmer while hopping!)
   vSeed = fract(sin(dot(vColor, vec3(127.1, 311.7, 74.7))) * 43758.5453);
   float dist = max(0.32, -mvPos.z);
-  float sizeVar = 0.82 + 0.36 * fract(vSeed * 19.37);
-  gl_PointSize = clamp((uPointSize * sizeVar) / dist, 2.2, 11.2);
+  float sizeVar = 0.80 + 0.40 * fract(vSeed * 19.37);
+  gl_PointSize = clamp((uPointSize * sizeVar) / dist, 1.8, 7.6);
 }
 )GLSL";
 

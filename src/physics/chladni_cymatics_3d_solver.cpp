@@ -306,7 +306,7 @@ ChladniSummary ChladniCymatics3DSolver::step(double dt_s) {
   const double half_s = 0.5 * kPlateSpanM;
   const float inv_half = static_cast<float>(1.0 / half_s);
   const float sin_ph = static_cast<float>(std::sin(phase_rad_));
-  const float vis_plate_amp_m = static_cast<float>(0.014 * std::clamp(cfg_.drive_accel_g / 3.8, 0.2, 2.0) *
+  const float vis_plate_amp_m = static_cast<float>(0.0085 * std::clamp(cfg_.drive_accel_g / 3.8, 0.2, 2.0) *
                                                    std::clamp(summary_.resonance_q_gain, 0.45, 1.55));
   summary_.peak_plate_disp_mm = vis_plate_amp_m * 1000.0;
 
@@ -319,12 +319,12 @@ ChladniSummary ChladniCymatics3DSolver::step(double dt_s) {
     pile_count_[static_cast<std::size_t>(hx * kHashN + hz)]++;
   }
 
-  // Advance all 12,000 individual 3D physical quartz sand grains (2 ballistic substeps per frame!)
+  // Advance all 26,000 individual 3D physical quartz micro-grains (2 ballistic substeps per frame!)
   constexpr int kSub = 2;
   const float sub_dt = static_cast<float>(dt / static_cast<double>(kSub));
   const float drive_gain = static_cast<float>(std::clamp(cfg_.drive_accel_g / 3.2, 0.25, 2.4) *
                                               std::clamp(summary_.resonance_q_gain, 0.55, 1.65));
-  const float node_thresh = 0.085f / std::max(0.45f, std::sqrt(drive_gain));
+  const float node_thresh = 0.076f / std::max(0.45f, std::sqrt(drive_gain));
 
   int n_settled = 0, n_air = 0, n_in_node = 0;
   double amp_sum = 0.0;
@@ -351,9 +351,9 @@ ChladniSummary ChladniCymatics3DSolver::step(double dt_s) {
       const int hz = std::clamp(static_cast<int>((nz + 1.0f) * 0.5f * static_cast<float>(kHashN - 1)), 0, kHashN - 1);
       const int pcnt = static_cast<int>(pile_count_[static_cast<std::size_t>(hx * kHashN + hz)]);
       // Distribute grains through the physical 3D depth of each nodal sand ridge so sunlit crests & shaded flanks appear!
-      const float ridge_top = std::min(0.032f, static_cast<float>(pcnt) * 0.00125f);
+      const float ridge_top = std::min(0.026f, static_cast<float>(pcnt) * 0.00088f);
       const float layer_frac = std::clamp(g.dune_height_norm, 0.0f, 1.0f);
-      const float pile_h = ridge_top * (0.18f + 0.82f * layer_frac);
+      const float pile_h = ridge_top * (0.15f + 0.85f * layer_frac);
       const float surf_y = static_cast<float>(kPlateY) + 0.008f + vis_plate_amp_m * phi * sin_ph + pile_h;
 
       // Gravity in 3D ballistic flight
@@ -381,25 +381,25 @@ ChladniSummary ChladniCymatics3DSolver::step(double dt_s) {
           const float r1 = fastRand();
           const float r2 = fastRand() - 0.5f;
           const float r3 = fastRand() - 0.5f;
-          const float hop_v = std::min(0.76f, (0.20f + 0.44f * gamma_local) * (0.55f + 0.85f * r1));
+          const float hop_v = std::min(0.72f, (0.18f + 0.40f * gamma_local) * (0.55f + 0.85f * r1));
           g.vy = hop_v;
-          // Flexural slope-gradient Chladni drift (-grad A) + micro-roughness scatter (calibrated to land inside nodal trenches!)
-          const float drift_k = 0.14f * drive_gain;
-          const float jitter = (0.10f + 0.24f * gamma_local);
-          g.vx = std::clamp(g.vx * 0.28f - grad_x_[pid] * drift_k + r2 * jitter, -0.95f, 0.95f);
-          g.vz = std::clamp(g.vz * 0.28f - grad_z_[pid] * drift_k + r3 * jitter, -0.95f, 0.95f);
+          // Flexural slope-gradient Chladni drift (-grad A) + fine micro-roughness scatter into razor-sharp nodal lines!
+          const float drift_k = 0.165f * drive_gain;
+          const float jitter = (0.075f + 0.19f * gamma_local);
+          g.vx = std::clamp(g.vx * 0.26f - grad_x_[pid] * drift_k + r2 * jitter, -0.95f, 0.95f);
+          g.vz = std::clamp(g.vz * 0.26f - grad_z_[pid] * drift_k + r3 * jitter, -0.95f, 0.95f);
           g.hop_energy = std::min(1.0f, gamma_local * 0.95f);
           g.settled = 0u;
         } else {
           // Nodal quiet trench: friction arrests grain & spatial-hash pileup nudges over-tall ridges into crisp 3D dunes!
           g.vy = 0.0f;
-          g.vx *= 0.52f;
-          g.vz *= 0.52f;
-          if (pcnt > 12) {
-            g.vx += (fastRand() - 0.5f) * 0.14f;
-            g.vz += (fastRand() - 0.5f) * 0.14f;
+          g.vx *= 0.48f;
+          g.vz *= 0.48f;
+          if (pcnt > 17) {
+            g.vx += (fastRand() - 0.5f) * 0.12f;
+            g.vz += (fastRand() - 0.5f) * 0.12f;
           }
-          g.dune_height_norm = std::clamp(0.15f + 0.85f * std::min(1.0f, static_cast<float>(pcnt) / 14.0f) *
+          g.dune_height_norm = std::clamp(0.15f + 0.85f * std::min(1.0f, static_cast<float>(pcnt) / 18.0f) *
                                               (0.30f + 0.70f * g.shade), 0.10f, 1.0f);
           g.hop_energy *= 0.72f;
           g.settled = 1u;
@@ -432,11 +432,11 @@ ChladniSummary ChladniCymatics3DSolver::step(double dt_s) {
   summary_.max_ridge_height_mm = std::min(12.0, static_cast<double>(max_pile) * 0.42);
 
   if (summary_.nodal_concentration_pct >= 74.0) {
-    summary_.outcome = "CRISP CHLADNI EIGENMODE LOCKED! 18,000 SAND GRAINS PILED ALONG NODAL LINES";
+    summary_.outcome = "CRISP CHLADNI EIGENMODE LOCKED! 26,000 SAND GRAINS PILED ALONG NODAL LINES";
   } else if (summary_.nodal_concentration_pct >= 52.0) {
     summary_.outcome = "SAND GRAINS BOUNCING OFF ANTINODES & ORGANIZING INTO CHLADNI GEOMETRY...";
   } else {
-    summary_.outcome = "ACOUSTIC STANDING WAVE EXCITING 18,000 PHYSICAL SAND GRAINS IN 3D!";
+    summary_.outcome = "ACOUSTIC STANDING WAVE EXCITING 26,000 PHYSICAL SAND GRAINS IN 3D!";
   }
   return summary_;
 }
@@ -486,22 +486,22 @@ ChladniMeshData ChladniCymatics3DSolver::buildPlateMesh() const {
   ChladniMeshData out{};
   const double half_s = 0.5 * kPlateSpanM;
   const float sin_ph = static_cast<float>(std::sin(phase_rad_));
-  const float vis_amp = static_cast<float>(0.014 * std::clamp(cfg_.drive_accel_g / 3.8, 0.2, 2.0) *
+  const float vis_amp = static_cast<float>(0.0085 * std::clamp(cfg_.drive_accel_g / 3.8, 0.2, 2.0) *
                                            std::clamp(summary_.resonance_q_gain, 0.45, 1.55));
   const float plate_thick = (cfg_.plate == ChladniPlateKind::ViolinSpruceBody) ? 0.022f : 0.016f;
 
-  // Base plate material albedo & machined metallic bevel edge tint
-  float br = 0.058f, bg = 0.065f, bb = 0.078f;          // Deep obsidian black-anodized Al 6061
-  float edge_r = 0.58f, edge_g = 0.63f, edge_b = 0.69f; // Bright CNC-chamfered bare 6061 aluminum rim glint!
+  // Base plate material albedo & machined metallic bevel edge tint (calibrated for maximum snow-quartz sand contrast!)
+  float br = 0.032f, bg = 0.036f, bb = 0.044f;          // Velvet obsidian black-anodized Al 6061
+  float edge_r = 0.62f, edge_g = 0.67f, edge_b = 0.73f; // Bright CNC-chamfered bare 6061 aluminum rim glint!
   if (cfg_.plate == ChladniPlateKind::BrassCircular) {
-    br = 0.46f; bg = 0.34f; bb = 0.10f;                 // Lathe-spun satin C260 acoustic gold brass
-    edge_r = 0.78f; edge_g = 0.61f; edge_b = 0.22f;     // Gleaming machined brass chamfer rim!
+    br = 0.34f; bg = 0.22f; bb = 0.052f;                // Rich burnished spun C260 acoustic gold-bronze brass
+    edge_r = 0.76f; edge_g = 0.56f; edge_b = 0.16f;     // Gleaming machined brass chamfer rim!
   } else if (cfg_.plate == ChladniPlateKind::SpringSteelSquare) {
-    br = 0.11f; bg = 0.15f; bb = 0.22f;                 // Blued tempered spring steel
+    br = 0.085f; bg = 0.115f; bb = 0.175f;              // Deep blued tempered spring steel
     edge_r = 0.56f; edge_g = 0.64f; edge_b = 0.74f;
   } else if (cfg_.plate == ChladniPlateKind::ViolinSpruceBody) {
-    br = 0.42f; bg = 0.24f; bb = 0.10f;                 // Warm amber varnished Sitka spruce
-    edge_r = 0.24f; edge_g = 0.12f; edge_b = 0.05f;     // Dark flamed maple violin ribs
+    br = 0.38f; bg = 0.21f; bb = 0.085f;                // Warm amber varnished Sitka spruce
+    edge_r = 0.22f; edge_g = 0.11f; edge_b = 0.045f;    // Dark flamed maple violin ribs
   }
 
   auto shadeTopColor = [&](double nx, double nz, float phi, bool is_purfling, float& cr, float& cg, float& cb) {

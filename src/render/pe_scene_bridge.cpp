@@ -23785,34 +23785,34 @@ fs::MaterialPtr buildChladniPlatePbrMaterial(ChladniPlateKind kind) {
   mp.side = fs::Side::Double;
   if (kind == ChladniPlateKind::BrassCircular) {
     mp.map = proceduralSpunMetalPlateTexture();
-    mp.specular = fs::Color(0xfde68au);
-    mp.shininess = 96.0;
+    mp.specular = fs::Color(0xd9a036u);
+    mp.shininess = 56.0;
     auto mat = fs::phong(mp);
-    mat->patch = createMetallicIblBumpPatch(0.84, 0.22, 0.16);
+    mat->patch = createMetallicIblBumpPatch(0.46, 0.34, 0.16);
     return mat;
   }
   if (kind == ChladniPlateKind::SpringSteelSquare) {
     mp.map = proceduralBrushedMetalTexture();
-    mp.specular = fs::Color(0x94a3b8u);
-    mp.shininess = 84.0;
+    mp.specular = fs::Color(0x64748bu);
+    mp.shininess = 52.0;
     auto mat = fs::phong(mp);
-    mat->patch = createMetallicIblBumpPatch(0.80, 0.24, 0.18);
+    mat->patch = createMetallicIblBumpPatch(0.45, 0.36, 0.18);
     return mat;
   }
   if (kind == ChladniPlateKind::ViolinSpruceBody) {
     mp.map = proceduralTimberGrainTexture();
     mp.specular = fs::Color(0xfed7aau);
-    mp.shininess = 72.0;
+    mp.shininess = 68.0;
     auto mat = fs::phong(mp);
-    mat->patch = createPbrClearcoatSssPatch(0.62, 0.22, 0.10, 0.26);
+    mat->patch = createPbrClearcoatSssPatch(0.55, 0.22, 0.10, 0.28);
     return mat;
   }
-  // Black-Anodized Al 6061 Square: satin micro-spun dark anodized metal with crisp chamfered edge sheen!
+  // Velvet Satin Black-Anodized Al 6061 Square: anti-glare obsidian surface for maximum snow-white sand contrast!
   mp.map = proceduralSpunMetalPlateTexture();
-  mp.specular = fs::Color(0x64748bu);
-  mp.shininess = 54.0;
+  mp.specular = fs::Color(0x3b4859u);
+  mp.shininess = 30.0;
   auto mat = fs::phong(mp);
-  mat->patch = createMetallicIblBumpPatch(0.64, 0.30, 0.14);
+  mat->patch = createMetallicIblBumpPatch(0.24, 0.46, 0.14);
   return mat;
 }
 
@@ -23876,24 +23876,24 @@ ChladniCymaticsPeScene buildChladniCymatics3DPEScene(const ChladniCymatics3DSolv
   rubp.shininess = 10.0;
   auto rubber_mat = fs::phong(rubp);
 
-  // 1. Thorlabs Optical Breadboard Table + Aluminum Extrusion Rails!
+  // 1. Matte Anti-Glare Thorlabs MB-Series Optical Breadboard Table (1:1 Circular M6 Grid!) + Aluminum Rails!
   {
-    auto breadboard_mat = makeMetalMat(0x222933u, 44.0, 0.52, 0.34, 0.16, board_tex);
-    auto table = fs::make<fs::Mesh>(fs::boxGeometry(5.6, 0.14, 4.2), breadboard_mat);
+    auto breadboard_mat = makeMetalMat(0x11161eu, 16.0, 0.16, 0.66, 0.10, board_tex);
+    auto table = fs::make<fs::Mesh>(fs::boxGeometry(5.6, 0.14, 5.6), breadboard_mat);
     table->position.set(0.0, -0.07, 0.0);
     out.scene->add(table);
 
     // Brushed aluminum optical-table edge extrusion rails
     auto rail_f = fs::make<fs::Mesh>(fs::boxGeometry(5.64, 0.15, 0.055), brushed_al_mat);
-    rail_f->position.set(0.0, -0.07, 2.11);
+    rail_f->position.set(0.0, -0.07, 2.81);
     out.scene->add(rail_f);
     auto rail_b = fs::make<fs::Mesh>(fs::boxGeometry(5.64, 0.15, 0.055), brushed_al_mat);
-    rail_b->position.set(0.0, -0.07, -2.11);
+    rail_b->position.set(0.0, -0.07, -2.81);
     out.scene->add(rail_b);
-    auto rail_l = fs::make<fs::Mesh>(fs::boxGeometry(0.055, 0.15, 4.24), brushed_al_mat);
+    auto rail_l = fs::make<fs::Mesh>(fs::boxGeometry(0.055, 0.15, 5.64), brushed_al_mat);
     rail_l->position.set(-2.81, -0.07, 0.0);
     out.scene->add(rail_l);
-    auto rail_r = fs::make<fs::Mesh>(fs::boxGeometry(0.055, 0.15, 4.24), brushed_al_mat);
+    auto rail_r = fs::make<fs::Mesh>(fs::boxGeometry(0.055, 0.15, 5.64), brushed_al_mat);
     rail_r->position.set(+2.81, -0.07, 0.0);
     out.scene->add(rail_r);
 
@@ -24068,12 +24068,12 @@ ChladniCymaticsPeScene buildChladniCymatics3DPEScene(const ChladniCymatics3DSolv
     out.scene->add(out.plate_mesh);
   }
 
-  // 5. 18,000 Individual Photorealistic Crystalline Multi-Mineral Quartz Sand Grains (1 GPU Draw Call!)
+  // 5. 26,000 Individual Photorealistic Fine Crystalline Multi-Mineral Quartz Micro-Grains (1 GPU Draw Call!)
   {
     auto p_geo = fs::make<fs::BufferGeometry>();
-    auto p_mat = createQuartzSandGrainMaterial(11.4, "chladni_photoreal_quartz_18k");
+    auto p_mat = createQuartzSandGrainMaterial(7.4, "chladni_photoreal_quartz_26k");
     out.sand_points = fs::make<fs::Points>(p_geo, p_mat);
-    out.sand_points->name = "chladni_18k_quartz_grains";
+    out.sand_points->name = "chladni_26k_quartz_grains";
     out.scene->add(out.sand_points);
   }
 
