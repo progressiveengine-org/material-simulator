@@ -542,5 +542,14 @@
   "ui.m56_temp": "Temperatura de pared / fluido (C)",
   "ui.m56_fill": "Nivel de llenado liquido (%)",
   "ui.m56_trigger": "Iniciar ruptura del tanque",
-  "ui.m56_reset": "Represurizar cisterna intacta"
+  "ui.m56_reset": "Represurizar cisterna intacta",
+  "showcase.rail_derail_19": "Descarrilamiento 3D Tren y Tranvía (Pandeo S54 / Arco 18.000 K / Acordeón y Vidrio PE 0.3.0)",
+  "ui.m57_scen": "Escenario de descarrilamiento",
+  "ui.m57_view": "Encuadre de cámara 3D",
+  "ui.m57_speed": "Velocidad de entrada (km/h)",
+  "ui.m57_temp": "Temperatura del riel S54 (°C)",
+  "ui.m57_radius": "Radio de curva R (m)",
+  "ui.m57_mu": "Fricción pestaña rueda mu",
+  "ui.m57_launch": "Iniciar recorrido",
+  "ui.m57_reset": "Reencarrilar tren intacto"
 }

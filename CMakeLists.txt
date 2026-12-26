@@ -94,6 +94,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/deep_armor_penetration_3d_solver.cpp
   src/physics/zob_baunatal_railing_3d_solver.cpp
   src/physics/pressurized_tank_bleve_3d_solver.cpp
+  src/physics/rail_derailment_3d_solver.cpp
   src/physics/implicit_fem_phase_field_3d.cpp
   src/physics/interactive_crt_v5_solver.cpp
   src/physics/inverse_calibration_solver.cpp
@@ -283,7 +284,8 @@ if(MS_TESTS)
       deep_armor_penetration_3d_test
       zob_baunatal_railing_3d_test
       pe_destructible_world_test
-      pressurized_tank_bleve_3d_test)
+      pressurized_tank_bleve_3d_test
+      rail_derailment_3d_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

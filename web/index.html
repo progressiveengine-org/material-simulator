@@ -125,6 +125,7 @@
     <button class="tab" data-tab="zob_railing_16" data-cat="structures" data-i18n="showcase.zob_railing_16">ZOB Baunatal Umlaufsperre Railings Destruction (DriveSim 3.2.0 Tubular Steel / Brazier Kink / Real Vehicle GLBs)</button>
     <button class="tab" data-tab="destructible_world_17" data-cat="structures" data-i18n="showcase.destructible_world_17">PE 0.3.0 Unified Destructible World (Baunatal Street: Signs / Ampel / W-Beam / ZOB Canopy / 0 ms Spatial Sleep)</button>
     <button class="tab" data-tab="tank_bleve_18" data-cat="structures" data-i18n="showcase.tank_bleve_18">3D Pressurized Rail Tanker Rupture (Fish-Mouth Petalling / FSI Jet / Rocketing Dome / BLEVE Fireball)</button>
+    <button class="tab" data-tab="rail_derail_19" data-cat="structures" data-i18n="showcase.rail_derail_19">3D High-Speed Rail &amp; Tram Derailment (S54 Buckling / 18,000 K Catenary Arc / Jackknife &amp; PE 0.3.0 Glass)</button>
   </nav>
 
   <main class="workspace">
@@ -2557,6 +2558,41 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m57" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m57_scen">Rail / Tram Derailment Scenario</span>
+          <select id="inp-m57-scen">
+            <option value="curve_overspeed_jackknife">96 km/h Curve Overspeed Jackknife (Nadal Y/Q Flange Climb -&gt; S54 Buckle, Mast Strike &amp; 18,000 K Arc!)</option>
+            <option value="thermal_sunkink_buckle">Summer +64 C CWR Sun-Kink Thermal Buckle (101 MPa S-Kink -&gt; Bogie Flip &amp; Sleeper Shear!)</option>
+            <option value="tram_switch_split">64 km/h Urban Low-Floor Tram Switch Split (DriveSim tramdrive -&gt; Broadside Glass Canopy Strike!)</option>
+            <option value="broken_rail_fatigue">110 km/h Transverse Fatigue Rail Break (Ballast Drop, 18 Sheared Sleepers &amp; Coupler Tear!)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m57_view">3D Camera Framing</span>
+          <select id="inp-m57-view">
+            <option value="0">Front-3/4 Corridor Hero (3-Car Consist + S54 Buckle + Catenary Arc &amp; Canopy)</option>
+            <option value="1">Close-Up Lead Bogie, Deformable S54 Rail &amp; PE 0.3.0 PVB Windshield</option>
+            <option value="2">Elevated Aerial Accordion Jackknife &amp; Track Damage Corridor</option>
+            <option value="3">Station Platform Canopy &amp; Broadside Glass Shatter Angle</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m57_speed">Consist Entry Speed (km/h)</span>: <strong id="val-m57-speed">96</strong></span>
+          <input id="inp-m57-speed" type="range" min="45" max="130" step="2" value="96" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m57_temp">S54 Rail Temperature (C)</span>: <strong id="val-m57-temp">34</strong></span>
+          <input id="inp-m57-temp" type="range" min="10" max="72" step="2" value="34" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m57_radius">Curve Radius R (m)</span>: <strong id="val-m57-radius">115</strong></span>
+          <input id="inp-m57-radius" type="range" min="80" max="450" step="5" value="115" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m57_mu">Wheel Flange Friction mu</span>: <strong id="val-m57-mu">0.34</strong></span>
+          <input id="inp-m57-mu" type="range" min="0.18" max="0.45" step="0.01" value="0.34" />
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m57-launch" type="button" class="primary" data-i18n="ui.m57_launch">Launch Consist Run</button>
+          <button id="btn-m57-reset" type="button" data-i18n="ui.m57_reset">Re-Rail Intact Consist</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -2663,6 +2699,6 @@ G01 X-110 Y20 Z-24</textarea>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=75"></script>
+  <script src="app.js?v=76"></script>
 </body>
 </html>

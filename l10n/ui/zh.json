@@ -542,5 +542,14 @@
   "ui.m56_temp": "热点 / 介质温度 (C)",
   "ui.m56_fill": "液位充装率 (%)",
   "ui.m56_trigger": "触发容器破裂",
-  "ui.m56_reset": "重置完好罐车"
+  "ui.m56_reset": "重置完好罐车",
+  "showcase.rail_derail_19": "3D 高速列车/有轨电车脱轨（S54钢轨屈曲 / 18000 K接触网电弧 / 折叠与 PE 0.3.0 玻璃）",
+  "ui.m57_scen": "列车/电车脱轨工况",
+  "ui.m57_view": "3D 相机视角",
+  "ui.m57_speed": "入弯初速度 (km/h)",
+  "ui.m57_temp": "S54 钢轨温度 (°C)",
+  "ui.m57_radius": "曲线半径 R (m)",
+  "ui.m57_mu": "轮缘摩擦系数 mu",
+  "ui.m57_launch": "启动脱轨仿真",
+  "ui.m57_reset": "复位至完好轨道"
 }

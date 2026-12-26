@@ -20364,6 +20364,974 @@ void syncTankBleve3DPEScene(TankBlevePeScene& pe_scene, const PressurizedTankBle
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 101 (Tab #57): 3D High-Speed Rail / Tram Consist Derailment --
+// Deformable S54 Vignoles Steel Rails, B70 Concrete Sleeper Shatter,
+// Live Catenary Wire Snap + 18,000 K Electric Arc Flash & PE 0.3.0 Glass!
+// ============================================================================
+
+namespace {
+
+std::shared_ptr<fs::BufferGeometry> createCurvedBallastEmbankmentGeometry(
+    const RailDerailment3DSolver& sim) {
+  const auto& sts = sim.stations();
+  const int n = static_cast<int>(sts.size());
+  // 4-point trapezoidal cross-section: far toe (-3.6), far crown (-2.1), near crown (+2.1), near toe (+3.6)
+  constexpr int kProf = 4;
+  const double pz[kProf] = {-3.6, -2.05, +2.05, +3.6};
+  const double py[kProf] = {-0.08, +0.04, +0.04, -0.08};
+  std::vector<float> pos;
+  std::vector<float> uvs;
+  std::vector<std::uint32_t> idx;
+  pos.reserve(static_cast<std::size_t>(n * kProf) * 3u);
+  uvs.reserve(static_cast<std::size_t>(n * kProf) * 2u);
+  idx.reserve(static_cast<std::size_t>((n - 1) * (kProf - 1)) * 6u);
+  for (int i = 0; i < n; ++i) {
+    const double x = sts[i].x;
+    const double zc = sts[i].z_center;
+    for (int p = 0; p < kProf; ++p) {
+      pos.push_back(static_cast<float>(x));
+      pos.push_back(static_cast<float>(py[p]));
+      pos.push_back(static_cast<float>(zc + pz[p]));
+      uvs.push_back(static_cast<float>((x + 32.0) * 0.25));
+      uvs.push_back(static_cast<float>(p) / 3.0f);
+    }
+  }
+  for (int i = 0; i + 1 < n; ++i) {
+    for (int p = 0; p + 1 < kProf; ++p) {
+      const std::uint32_t a = static_cast<std::uint32_t>(i * kProf + p);
+      const std::uint32_t b = a + 1u;
+      const std::uint32_t c = a + static_cast<std::uint32_t>(kProf);
+      const std::uint32_t d = c + 1u;
+      idx.push_back(a); idx.push_back(c); idx.push_back(d);
+      idx.push_back(a); idx.push_back(d); idx.push_back(b);
+    }
+  }
+  auto geo = fs::make<fs::BufferGeometry>();
+  geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  geo->setAttribute("uv", fs::attr(std::move(uvs), 2));
+  geo->setIndex(std::move(idx));
+  geo->computeVertexNormals();
+  return geo;
+}
+
+void updateCatenaryWireMesh(fs::BufferGeometry& geo, const std::vector<CatenaryWireNode>& nodes) {
+  const int n = static_cast<int>(nodes.size());
+  if (n < 2) return;
+  constexpr double kHw = 0.032;
+  std::vector<float> pos;
+  std::vector<std::uint32_t> idx;
+  pos.reserve(static_cast<std::size_t>(n * 2) * 3u);
+  idx.reserve(static_cast<std::size_t>((n - 1) * 6));
+  for (int i = 0; i < n; ++i) {
+    pos.push_back(static_cast<float>(nodes[i].x));
+    pos.push_back(static_cast<float>(nodes[i].y + kHw));
+    pos.push_back(static_cast<float>(nodes[i].z));
+    pos.push_back(static_cast<float>(nodes[i].x));
+    pos.push_back(static_cast<float>(nodes[i].y - kHw));
+    pos.push_back(static_cast<float>(nodes[i].z + kHw));
+  }
+  for (int i = 0; i + 1 < n; ++i) {
+    const std::uint32_t a = static_cast<std::uint32_t>(i * 2);
+    const std::uint32_t b = a + 1u;
+    const std::uint32_t c = a + 2u;
+    const std::uint32_t d = a + 3u;
+    idx.push_back(a); idx.push_back(c); idx.push_back(d);
+    idx.push_back(a); idx.push_back(d); idx.push_back(b);
+  }
+  geo.setAttribute("position", fs::attr(std::move(pos), 3));
+  geo.setIndex(std::move(idx));
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+}
+
+}  // namespace
+
+void setRailDerailmentCameraView(RailDerailmentPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+}
+
+RailDerailmentPeScene buildRailDerailment3DPEScene(const RailDerailment3DSolver& sim) {
+  RailDerailmentPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_rail_derailment_101";
+  out.scene->background = fs::Color(0x9bc4ebu);
+  setupStudioLightingRig(*out.scene, 4.0, 4.0, 0.0, 42.0, true);
+  {
+    fs::MaterialParams sky_p{};
+    sky_p.color = fs::Color(0xffffffu);
+    sky_p.map = proceduralDaylightCloudSkyTexture();
+    sky_p.side = fs::Side::Double;
+    sky_p.depthWrite = false;
+    sky_p.fog = false;
+    auto sky_dome = fs::make<fs::Mesh>(fs::sphereGeometry(250.0, 32, 18), fs::basic(sky_p));
+    sky_dome->position.set(4.0, 14.0, 0.0);
+    out.scene->add(sky_dome);
+  }
+  out.camera = fs::perspectiveCamera(44.0, 16.0 / 9.0, 0.08, 460.0);
+  out.camera->position.set(-8.0, 7.5, 22.0);
+  out.camera->lookAt(4.0, 2.2, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  auto metal_tex = proceduralBrushedMetalTexture();
+  auto conc_tex = proceduralConcreteMasonryTexture();
+  auto ballast_tex = proceduralAsphaltAggregateTexture();
+
+  // 1. European Rail Corridor: Grass Terrain, Curved Crushed-Granite Ballast Prism, Concrete Cable Trough,
+  //    DB Hp1/Hp0 Colour-Light Signal & Layered Distant Treeline + Depot Horizon!
+  {
+    fs::MaterialParams gp{};
+    gp.color = fs::Color(0x64784eu);
+    gp.map = proceduralUrbanLawnGrassTexture();
+    gp.shininess = 7.0;
+    auto ground = fs::make<fs::Mesh>(fs::boxGeometry(220.0, 0.24, 180.0), fs::phong(gp));
+    ground->position.set(4.0, -0.18, 0.0);
+    ground->receiveShadow = true;
+    out.scene->add(ground);
+
+    fs::MaterialParams bp{};
+    bp.color = fs::Color(0x6d675fu);
+    bp.map = ballast_tex;
+    bp.shininess = 5.0;
+    auto ballast = fs::make<fs::Mesh>(createCurvedBallastEmbankmentGeometry(sim), fs::phong(bp));
+    ballast->receiveShadow = true;
+    out.scene->add(ballast);
+
+    // Concrete cable troughing duct along near shoulder (+3.8 m)
+    fs::MaterialParams trp{};
+    trp.color = fs::Color(0x9ca3afu);
+    trp.map = conc_tex;
+    trp.shininess = 10.0;
+    auto trough_mat = fs::phong(trp);
+    for (int i = -10; i <= 14; ++i) {
+      const double tx = static_cast<double>(i) * 2.6;
+      auto seg = fs::make<fs::Mesh>(fs::boxGeometry(2.52, 0.14, 0.34), trough_mat);
+      seg->position.set(tx, 0.01, sim.trackNominalZ(tx) + 3.85);
+      seg->rotation.y = sim.trackNominalYaw(tx);
+      seg->receiveShadow = true;
+      out.scene->add(seg);
+    }
+
+    // Authentic German DB Hp1/Hp0 Trackside Colour-Light Signal Mast at x = +12.5, z = -3.4
+    {
+      const double sx = 12.5;
+      const double sz = sim.trackNominalZ(sx) - 3.35;
+      fs::MaterialParams smp{};
+      smp.color = fs::Color(0x374151u);
+      smp.map = metal_tex;
+      smp.shininess = 42.0;
+      auto smat = fs::phong(smp);
+      auto pole = fs::make<fs::Mesh>(fs::boxGeometry(0.18, 4.9, 0.18), smat);
+      pole->position.set(sx, 2.45, sz);
+      pole->castShadow = true;
+      out.scene->add(pole);
+      auto head = fs::make<fs::Mesh>(fs::boxGeometry(0.28, 1.15, 0.48), smat);
+      head->position.set(sx, 4.75, sz);
+      out.scene->add(head);
+      // Red/white checkered mast plate (Zs3v / Mastschild)
+      fs::MaterialParams msp{};
+      msp.color = fs::Color(0xdc2626u);
+      auto plate = fs::make<fs::Mesh>(fs::boxGeometry(0.22, 0.95, 0.10), fs::phong(msp));
+      plate->position.set(sx - 0.10, 3.2, sz);
+      out.scene->add(plate);
+
+      fs::MaterialParams grnp{};
+      grnp.color = fs::Color(0x22c55eu);
+      grnp.emissive = fs::Color(0x22c55eu);
+      grnp.emissiveIntensity = 1.25;
+      out.signal_green_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(0.11, 10, 8), fs::phong(grnp));
+      out.signal_green_mesh->position.set(sx - 0.17, 5.02, sz);
+      out.scene->add(out.signal_green_mesh);
+
+      fs::MaterialParams redp{};
+      redp.color = fs::Color(0xef4444u);
+      redp.emissive = fs::Color(0xef4444u);
+      redp.emissiveIntensity = 1.45;
+      out.signal_red_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(0.12, 10, 8), fs::phong(redp));
+      out.signal_red_mesh->position.set(sx - 0.17, 4.58, sz);
+      out.signal_red_mesh->visible = false;
+      out.scene->add(out.signal_red_mesh);
+    }
+
+    // Distant Background Rail Depot Warehouse & Layered Dark-Green Pine Treeline (eliminates bare horizon!)
+    {
+      fs::MaterialParams dwp{};
+      dwp.color = fs::Color(0x64748bu);
+      dwp.map = conc_tex;
+      dwp.shininess = 8.0;
+      auto depot = fs::make<fs::Mesh>(fs::boxGeometry(24.0, 6.2, 8.5), fs::phong(dwp));
+      depot->position.set(16.0, 3.0, -24.0);
+      out.scene->add(depot);
+      fs::MaterialParams drp{};
+      drp.color = fs::Color(0x334155u);
+      auto droof = fs::make<fs::Mesh>(fs::boxGeometry(25.2, 0.55, 9.2), fs::phong(drp));
+      droof->position.set(16.0, 6.3, -24.0);
+      out.scene->add(droof);
+
+      fs::MaterialParams ftrp{};
+      ftrp.color = fs::Color(0x364a2eu);
+      ftrp.shininess = 4.0;
+      auto pine_mat = fs::phong(ftrp);
+      fs::MaterialParams trkp{};
+      trkp.color = fs::Color(0x4b3828u);
+      auto trk_mat = fs::phong(trkp);
+      for (int i = -14; i <= 18; ++i) {
+        if (i >= 2 && i <= 9) continue;  // Leave depot visible
+        const double fx = static_cast<double>(i) * 3.8 + ((i % 2) ? 0.9 : -0.7);
+        const double fz = -18.5 - static_cast<double>(std::abs(i * 7) % 9);
+        const double fh = 6.2 + static_cast<double>(std::abs(i * 11) % 5) * 0.95;
+        auto trunk = fs::make<fs::Mesh>(fs::cylinderGeometry(0.18, 0.28, 2.2, 6), trk_mat);
+        trunk->position.set(fx, 1.0, fz);
+        out.scene->add(trunk);
+        auto crown = fs::make<fs::Mesh>(fs::coneGeometry(2.1 + 0.18 * (i % 3), fh, 7), pine_mat);
+        crown->position.set(fx, 1.8 + fh * 0.45, fz);
+        out.scene->add(crown);
+      }
+    }
+  }
+
+  // 2. Live Deformable S54 Vignoles Steel Rail Pair (68 stations, foot + web + gleaming running head!)
+  {
+    auto r_geo = fs::make<fs::BufferGeometry>();
+    const auto rm = sim.buildRailPairMesh();
+    r_geo->setAttribute("position", fs::attr(rm.positions, 3));
+    r_geo->setAttribute("normal", fs::attr(rm.normals, 3));
+    r_geo->setAttribute("color", fs::attr(rm.colors, 3));
+    r_geo->setIndex(rm.indices);
+    r_geo->computeVertexNormals();
+    fs::MaterialParams rmp{};
+    rmp.color = fs::Color(0xffffffu);
+    rmp.vertexColors = true;
+    rmp.shininess = 108.0;
+    rmp.side = fs::Side::Double;
+    out.rail_mesh = fs::make<fs::Mesh>(r_geo, fs::phong(rmp));
+    out.rail_mesh->castShadow = true;
+    out.scene->add(out.rail_mesh);
+  }
+
+  // 3. 64 Dynamic B70 Prestressed Concrete Sleepers (flip & spin out of ballast when sheared!)
+  {
+    fs::MaterialParams slp{};
+    slp.color = fs::Color(0x9ca3afu);
+    slp.map = conc_tex;
+    slp.shininess = 10.0;
+    auto sl_mat = fs::phong(slp);
+    auto sl_geo = fs::boxGeometry(0.26, 0.16, 2.55);
+    for (std::size_t i = 0; i < sim.sleepers().size(); ++i) {
+      auto sm = fs::make<fs::Mesh>(sl_geo, sl_mat);
+      sm->castShadow = true;
+      sm->receiveShadow = true;
+      out.scene->add(sm);
+      out.sleeper_meshes.push_back(std::move(sm));
+    }
+  }
+
+  // 4. 5 Galvanized Steel Catenary Portal Masts + Live Dynamic 48-Node Overhead Contact Wire + 18,000 K Arc Flash!
+  {
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(0x525d6au);
+    mp.map = metal_tex;
+    mp.shininess = 56.0;
+    auto mast_mat = fs::phong(mp);
+    fs::MaterialParams ip{};
+    ip.color = fs::Color(0x9a3412u);
+    ip.shininess = 68.0;
+    auto ins_mat = fs::phong(ip);
+    for (const auto& mast : sim.masts()) {
+      auto mg = fs::make<fs::Group>();
+      mg->position.set(mast.x, 0.0, mast.z);
+      auto col = fs::make<fs::Mesh>(fs::boxGeometry(0.24, mast.height_m, 0.24), mast_mat);
+      col->position.set(0.0, mast.height_m * 0.5, 0.0);
+      col->castShadow = true;
+      mg->add(col);
+      // Concrete foundation plinth
+      fs::MaterialParams plin_p{};
+      plin_p.color = fs::Color(0x9ca3afu);
+      plin_p.map = conc_tex;
+      plin_p.shininess = 8.0;
+      auto plinth = fs::make<fs::Mesh>(fs::boxGeometry(0.55, 0.36, 0.55), fs::phong(plin_p));
+      plinth->position.set(0.0, 0.18, 0.0);
+      mg->add(plinth);
+      const double adir = (mast.z > sim.trackNominalZ(mast.x)) ? -1.0 : +1.0;
+      auto arm = fs::make<fs::Mesh>(fs::boxGeometry(0.09, 0.11, 3.2), mast_mat);
+      arm->position.set(0.0, mast.height_m - 0.65, adir * 1.6);
+      arm->castShadow = true;
+      mg->add(arm);
+      auto stay = fs::make<fs::Mesh>(fs::boxGeometry(0.07, 0.07, 2.7), mast_mat);
+      stay->position.set(0.0, mast.height_m - 1.25, adir * 1.25);
+      stay->rotation.x = adir * 0.44;
+      mg->add(stay);
+      auto ins = fs::make<fs::Mesh>(fs::cylinderGeometry(0.08, 0.08, 0.36, 8), ins_mat);
+      ins->position.set(0.0, mast.height_m - 0.85, adir * 3.05);
+      mg->add(ins);
+      out.scene->add(mg);
+      out.mast_groups.push_back(std::move(mg));
+    }
+
+    auto w_geo = fs::make<fs::BufferGeometry>();
+    updateCatenaryWireMesh(*w_geo, sim.wireNodes());
+    fs::MaterialParams wmp{};
+    wmp.color = fs::Color(0x27272au);
+    wmp.shininess = 48.0;
+    wmp.side = fs::Side::Double;
+    out.wire_mesh = fs::make<fs::Mesh>(w_geo, fs::phong(wmp));
+    out.scene->add(out.wire_mesh);
+
+    // 18,000 K Electric Blue-White Plasma Arc Flash Core + Outer Cyan Corona Halo
+    fs::MaterialParams acp{};
+    acp.color = fs::Color(0xffffffu);
+    acp.emissive = fs::Color(0xe0f2feu);
+    acp.emissiveIntensity = 1.9;
+    acp.transparent = true;
+    acp.opacity = 0.96;
+    acp.depthWrite = false;
+    out.arc_core_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(0.62, 14, 10), fs::phong(acp));
+    out.arc_core_mesh->visible = false;
+    out.scene->add(out.arc_core_mesh);
+
+    fs::MaterialParams ahp{};
+    ahp.color = fs::Color(0x38bdf8u);
+    ahp.emissive = fs::Color(0x0ea5e9u);
+    ahp.emissiveIntensity = 1.45;
+    ahp.transparent = true;
+    ahp.opacity = 0.42;
+    ahp.depthWrite = false;
+    out.arc_halo_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(1.75, 16, 12), fs::phong(ahp));
+    out.arc_halo_mesh->visible = false;
+    out.scene->add(out.arc_halo_mesh);
+  }
+
+  // 5. Modern German Commuter Station Platform & Steel/Glass Shelter Canopy (target in TramSwitchSplit & CurveOverspeed!)
+  {
+    const auto& cp = sim.canopy();
+    // Concrete commuter platform slab + yellow tactile edge strip
+    fs::MaterialParams plp{};
+    plp.color = fs::Color(0xa8a29eu);
+    plp.map = conc_tex;
+    plp.shininess = 12.0;
+    auto plat = fs::make<fs::Mesh>(fs::boxGeometry(16.0, 0.56, 3.6), fs::phong(plp));
+    plat->position.set(cp.x, 0.24, cp.z + 0.85);
+    plat->receiveShadow = true;
+    plat->castShadow = true;
+    out.scene->add(plat);
+    fs::MaterialParams tlp{};
+    tlp.color = fs::Color(0xfacc15u);
+    tlp.shininess = 20.0;
+    auto tactile = fs::make<fs::Mesh>(fs::boxGeometry(16.0, 0.02, 0.22), fs::phong(tlp));
+    tactile->position.set(cp.x, 0.53, cp.z - 0.72);
+    out.scene->add(tactile);
+
+    out.canopy_group = fs::make<fs::Group>();
+    out.canopy_group->position.set(cp.x, 0.52, cp.z + 0.45);
+    fs::MaterialParams frp{};
+    frp.color = fs::Color(0x334155u);
+    frp.map = metal_tex;
+    frp.shininess = 72.0;
+    auto frame_mat = fs::phong(frp);
+    for (double cx : {-3.6, 0.0, +3.6}) {
+      auto post = fs::make<fs::Mesh>(fs::boxGeometry(0.16, 2.75, 0.16), frame_mat);
+      post->position.set(cx, 1.38, +0.55);
+      post->castShadow = true;
+      out.canopy_group->add(post);
+      auto beam = fs::make<fs::Mesh>(fs::boxGeometry(0.12, 0.14, 2.25), frame_mat);
+      beam->position.set(cx, 2.75, -0.25);
+      beam->castShadow = true;
+      out.canopy_group->add(beam);
+    }
+    auto fascia = fs::make<fs::Mesh>(fs::boxGeometry(7.8, 0.18, 0.14), frame_mat);
+    fascia->position.set(0.0, 2.78, -1.25);
+    out.canopy_group->add(fascia);
+    // Blue DB station nameplate ("BAUNATAL-MITTE")
+    fs::MaterialParams signp{};
+    signp.color = fs::Color(0x1e3a8au);
+    signp.shininess = 40.0;
+    auto sign = fs::make<fs::Mesh>(fs::boxGeometry(2.8, 0.36, 0.08), fs::phong(signp));
+    sign->position.set(0.0, 2.48, -1.20);
+    out.canopy_group->add(sign);
+
+    // Shatterable Blue-Tinted AnnealedFloat Canopy Roof & Back Glass Panels!
+    out.canopy_glass_group = fs::make<fs::Group>();
+    fs::MaterialParams cglp{};
+    cglp.color = fs::Color(0xbae6fdu);
+    cglp.emissive = fs::Color(0x0284c7u);
+    cglp.emissiveIntensity = 0.14;
+    cglp.transparent = true;
+    cglp.opacity = 0.56;
+    cglp.shininess = 132.0;
+    cglp.side = fs::Side::Double;
+    auto cglass_mat = fs::phong(cglp);
+    auto roof_gl = fs::make<fs::Mesh>(fs::boxGeometry(7.4, 0.04, 2.05), cglass_mat);
+    roof_gl->position.set(0.0, 2.83, -0.25);
+    out.canopy_glass_group->add(roof_gl);
+    for (double gx : {-1.8, +1.8}) {
+      auto back_gl = fs::make<fs::Mesh>(fs::boxGeometry(3.35, 2.15, 0.04), cglass_mat);
+      back_gl->position.set(gx, 1.38, +0.52);
+      out.canopy_glass_group->add(back_gl);
+    }
+    out.canopy_group->add(out.canopy_glass_group);
+    out.scene->add(out.canopy_group);
+  }
+
+  // 6. Ultra-Detailed 3-Car Articulated European RegioTram / Regional Express Consist + Live PE 0.3.0 PVB Glass!
+  {
+    const bool is_tram = (sim.config().scenario == RailDerailScenario::TramSwitchSplit);
+    fs::MaterialParams upper_p{};
+    upper_p.color = fs::Color(is_tram ? 0xf8fafcu : 0xeef2f6u);
+    upper_p.map = metal_tex;
+    upper_p.shininess = 88.0;
+    auto upper_mat = fs::phong(upper_p);
+
+    fs::MaterialParams stripe_p{};
+    stripe_p.color = fs::Color(is_tram ? 0x0284c7u : 0xc81e1eu);  // Kassel RegioTram blue vs DB Regional crimson!
+    stripe_p.map = metal_tex;
+    stripe_p.shininess = 78.0;
+    auto stripe_mat = fs::phong(stripe_p);
+
+    fs::MaterialParams roof_p{};
+    roof_p.color = fs::Color(0x3f4752u);
+    roof_p.map = metal_tex;
+    roof_p.shininess = 46.0;
+    auto roof_mat = fs::phong(roof_p);
+
+    fs::MaterialParams skirt_p{};
+    skirt_p.color = fs::Color(0x1e242bu);
+    skirt_p.shininess = 32.0;
+    auto skirt_mat = fs::phong(skirt_p);
+
+    fs::MaterialParams interior_p{};
+    interior_p.color = fs::Color(0x1f2937u);
+    interior_p.emissive = fs::Color(0xfef3c7u);
+    interior_p.emissiveIntensity = 0.24;  // Warm lit cabin interior exposed when ESG side windows burst!
+    auto interior_mat = fs::phong(interior_p);
+
+    fs::MaterialParams win_p{};
+    win_p.color = fs::Color(0x1e3a5fu);
+    win_p.emissive = fs::Color(0x38bdf8u);
+    win_p.emissiveIntensity = 0.12;
+    win_p.transparent = true;
+    win_p.opacity = 0.78;
+    win_p.shininess = 140.0;
+    auto win_mat = fs::phong(win_p);
+
+    fs::MaterialParams wh_p{};
+    wh_p.color = fs::Color(0x94a3b8u);
+    wh_p.shininess = 96.0;
+    auto wh_mat = fs::phong(wh_p);
+    auto wh_geo = fs::cylinderGeometry(0.42, 0.42, 0.14, 18);
+
+    fs::MaterialParams hl_p{};
+    hl_p.color = fs::Color(0xfef9c3u);
+    hl_p.emissive = fs::Color(0xfef08au);
+    hl_p.emissiveIntensity = 1.6;
+    auto hl_mat = fs::phong(hl_p);
+
+    fs::MaterialParams tl_p{};
+    tl_p.color = fs::Color(0xef4444u);
+    tl_p.emissive = fs::Color(0xdc2626u);
+    tl_p.emissiveIntensity = 1.4;
+    auto tl_mat = fs::phong(tl_p);
+
+    for (int ci = 0; ci < 3; ++ci) {
+      auto cg = fs::make<fs::Group>();
+      const double clen = 10.4;
+      const double cw = 2.65;
+
+      // Underbody skirt & chassis frame
+      auto chassis = fs::make<fs::Mesh>(fs::boxGeometry(clen - 0.2, 0.42, cw - 0.12), skirt_mat);
+      chassis->position.set(0.0, 0.88, 0.0);
+      chassis->castShadow = true;
+      cg->add(chassis);
+
+      // Lower crimson/blue beltline body + recessed interior cabin core + upper brushed silver crown
+      auto lower_body = fs::make<fs::Mesh>(fs::boxGeometry(clen, 0.86, cw), stripe_mat);
+      lower_body->position.set(0.0, 1.48, 0.0);
+      lower_body->castShadow = true;
+      lower_body->receiveShadow = true;
+      cg->add(lower_body);
+
+      auto cabin_core = fs::make<fs::Mesh>(fs::boxGeometry(clen - 0.18, 1.18, cw - 0.18), interior_mat);
+      cabin_core->position.set(0.0, 2.48, 0.0);
+      cg->add(cabin_core);
+
+      // Structural window pillars between panoramic passenger glass bays
+      for (double px : {-5.05, -2.55, 0.0, +2.55, +5.05}) {
+        auto pillar = fs::make<fs::Mesh>(fs::boxGeometry(0.28, 1.22, cw + 0.02), upper_mat);
+        pillar->position.set(px, 2.50, 0.0);
+        cg->add(pillar);
+      }
+
+      // Upper roof cantrail + aerodynamic roof fairing + twin HVAC pods
+      auto upper_band = fs::make<fs::Mesh>(fs::boxGeometry(clen, 0.36, cw), upper_mat);
+      upper_band->position.set(0.0, 3.24, 0.0);
+      upper_band->castShadow = true;
+      cg->add(upper_band);
+      auto roof_cap = fs::make<fs::Mesh>(fs::boxGeometry(clen - 0.4, 0.22, cw - 0.36), roof_mat);
+      roof_cap->position.set(0.0, 3.48, 0.0);
+      roof_cap->castShadow = true;
+      cg->add(roof_cap);
+      for (double hx : {-2.6, +2.6}) {
+        auto hvac = fs::make<fs::Mesh>(fs::boxGeometry(2.1, 0.28, 1.45), roof_mat);
+        hvac->position.set(hx, 3.68, 0.0);
+        hvac->castShadow = true;
+        cg->add(hvac);
+      }
+
+      // Detailed Red Diamond Scissor Pantograph on Center Car (Car 1) reaching 15 kV overhead wire!
+      if (ci == 1) {
+        fs::MaterialParams pnp{};
+        pnp.color = fs::Color(0xdc2626u);
+        pnp.shininess = 72.0;
+        auto pan_mat = fs::phong(pnp);
+        auto pbase = fs::make<fs::Mesh>(fs::boxGeometry(1.1, 0.14, 0.95), skirt_mat);
+        pbase->position.set(0.0, 3.66, 0.0);
+        cg->add(pbase);
+        auto arm1 = fs::make<fs::Mesh>(fs::boxGeometry(1.55, 0.06, 0.06), pan_mat);
+        arm1->position.set(-0.35, 4.18, 0.0);
+        arm1->rotation.z = 0.64;
+        cg->add(arm1);
+        auto arm2 = fs::make<fs::Mesh>(fs::boxGeometry(1.55, 0.06, 0.06), pan_mat);
+        arm2->position.set(+0.22, 4.92, 0.0);
+        arm2->rotation.z = -0.58;
+        cg->add(arm2);
+        auto collector = fs::make<fs::Mesh>(fs::boxGeometry(0.18, 0.06, 1.65), wh_mat);
+        collector->position.set(-0.32, 5.40, 0.0);
+        cg->add(collector);
+      }
+
+      // Aerodynamic Sloped Cab Nose + Glowing LED Headlights/Taillights + Scharfenberg Coupler on Car 0 & Car 2!
+      if (ci == 0 || ci == 2) {
+        const double dir = (ci == 0) ? +1.0 : -1.0;
+        auto nose_low = fs::make<fs::Mesh>(fs::boxGeometry(0.85, 0.92, cw - 0.12), stripe_mat);
+        nose_low->position.set(dir * 5.38, 1.44, 0.0);
+        nose_low->castShadow = true;
+        cg->add(nose_low);
+        auto cpl = fs::make<fs::Mesh>(fs::cylinderGeometry(0.14, 0.14, 0.65, 8), skirt_mat);
+        cpl->position.set(dir * 5.95, 1.05, 0.0);
+        cpl->rotation.z = 1.570796;
+        cg->add(cpl);
+        auto lamp_mat = (ci == 0) ? hl_mat : tl_mat;
+        for (double lz : {-0.88, +0.88}) {
+          auto lamp = fs::make<fs::Mesh>(fs::boxGeometry(0.08, 0.18, 0.34), lamp_mat);
+          lamp->position.set(dir * 5.80, 1.48, lz);
+          cg->add(lamp);
+        }
+        // Dark destination display header above cab windshield
+        auto dest = fs::make<fs::Mesh>(fs::boxGeometry(0.14, 0.24, 1.65), skirt_mat);
+        dest->position.set(dir * 5.20, 3.16, 0.0);
+        cg->add(dest);
+
+        // Live PE 0.3.0 LaminatedPVB Panoramic Cab Windshield on Lead Car 0 (512x256 RGBA8 spiderweb + 3D bow!)
+        if (ci == 0) {
+          pe::physics::GlassPaneSpec spec{};
+          spec.kind = pe::physics::GlassKind::LaminatedPVB;
+          spec.width_m = 2.34;
+          spec.height_m = 1.24;
+          spec.thickness_mm = 6.2;
+          spec.tex_w = 512;
+          spec.tex_h = 256;
+          out.lead_ws_fracture.configure(spec);
+          std::vector<std::uint8_t> init_rgba(512u * 256u * 4u, 0u);
+          for (std::size_t k = 0; k < init_rgba.size(); k += 4u) {
+            init_rgba[k + 0u] = 28u; init_rgba[k + 1u] = 56u;
+            init_rgba[k + 2u] = 92u; init_rgba[k + 3u] = 198u;
+          }
+          out.lead_ws_tex = fs::dataTexture(std::move(init_rgba), 512, 256, fs::PixelFormat::RGBA);
+          out.lead_ws_tex->name = "pe030_rail_lead_pvb_windshield";
+          out.lead_ws_tex->srgb = true;
+          out.lead_ws_tex->wrapS = fs::Wrapping::ClampToEdge;
+          out.lead_ws_tex->wrapT = fs::Wrapping::ClampToEdge;
+          out.lead_ws_tex->minFilter = fs::Filter::Linear;
+          out.lead_ws_tex->magFilter = fs::Filter::Linear;
+          out.lead_ws_tex->generateMipmaps = false;
+          out.lead_ws_tex->flipY = false;
+          out.lead_ws_tex->needsUpdate();
+
+          constexpr int kNu = 14, kNv = 8;
+          std::vector<float> pos, nrm, uvs;
+          std::vector<std::uint32_t> idx;
+          for (int j = 0; j <= kNv; ++j) {
+            const double v = static_cast<double>(j) / static_cast<double>(kNv);
+            for (int i = 0; i <= kNu; ++i) {
+              const double u = static_cast<double>(i) / static_cast<double>(kNu);
+              const double lz = (u - 0.5) * 2.32;
+              const double ly = (v - 0.5) * 1.22;
+              const double lx = 0.08 * (1.0 - 4.0 * (u - 0.5) * (u - 0.5));
+              pos.push_back(static_cast<float>(lx));
+              pos.push_back(static_cast<float>(ly));
+              pos.push_back(static_cast<float>(lz));
+              nrm.push_back(1.0f); nrm.push_back(0.0f); nrm.push_back(0.0f);
+              uvs.push_back(static_cast<float>(u));
+              uvs.push_back(static_cast<float>(v));
+            }
+          }
+          for (int j = 0; j < kNv; ++j) {
+            for (int i = 0; i < kNu; ++i) {
+              const std::uint32_t a = static_cast<std::uint32_t>(j * (kNu + 1) + i);
+              const std::uint32_t b = a + 1u;
+              const std::uint32_t c = a + static_cast<std::uint32_t>(kNu + 1);
+              const std::uint32_t d = c + 1u;
+              idx.push_back(a); idx.push_back(c); idx.push_back(d);
+              idx.push_back(a); idx.push_back(d); idx.push_back(b);
+            }
+          }
+          auto wgeo = fs::make<fs::BufferGeometry>();
+          wgeo->setAttribute("position", fs::attr(std::move(pos), 3));
+          wgeo->setAttribute("normal", fs::attr(std::move(nrm), 3));
+          wgeo->setAttribute("uv", fs::attr(std::move(uvs), 2));
+          wgeo->setIndex(std::move(idx));
+          wgeo->computeVertexNormals();
+          fs::MaterialParams wsp{};
+          wsp.color = fs::Color(0xffffffu);
+          wsp.map = out.lead_ws_tex;
+          wsp.transparent = true;
+          wsp.opacity = 0.92;
+          wsp.shininess = 148.0;
+          wsp.side = fs::Side::Double;
+          out.lead_ws_mesh = fs::make<fs::Mesh>(wgeo, fs::phong(wsp));
+          out.lead_ws_mesh->position.set(5.32, 2.48, 0.0);
+          out.lead_ws_mesh->rotation.z = 0.22;  // Sleek sloped panoramic cab rake!
+          cg->add(out.lead_ws_mesh);
+        } else {
+          auto rear_ws = fs::make<fs::Mesh>(fs::boxGeometry(0.08, 1.18, 2.28), win_mat);
+          rear_ws->position.set(-5.30, 2.48, 0.0);
+          rear_ws->rotation.z = -0.22;
+          cg->add(rear_ws);
+        }
+      }
+
+      // Shatterable Side TemperedESG Passenger Window Group (hides cleanly upon impact!)
+      auto swg = fs::make<fs::Group>();
+      for (double sz : {-cw * 0.5 - 0.01, +cw * 0.5 + 0.01}) {
+        for (double wx : {-3.8, -1.28, +1.28, +3.8}) {
+          auto pane = fs::make<fs::Mesh>(fs::boxGeometry(2.18, 1.14, 0.04), win_mat);
+          pane->position.set(wx, 2.50, sz);
+          swg->add(pane);
+        }
+      }
+      cg->add(swg);
+      out.car_side_windows.push_back(std::move(swg));
+
+      // Twin 2-Axle Rail Bogies with Gleaming Steel Flanged Wheelsets & Axles!
+      for (double bx : {-3.55, +3.55}) {
+        auto bog = fs::make<fs::Mesh>(fs::boxGeometry(2.35, 0.34, 1.92), skirt_mat);
+        bog->position.set(bx, 0.58, 0.0);
+        bog->castShadow = true;
+        cg->add(bog);
+        for (double ax : {-0.78, +0.78}) {
+          auto axle = fs::make<fs::Mesh>(fs::cylinderGeometry(0.08, 0.08, 1.78, 8), wh_mat);
+          axle->position.set(bx + ax, 0.55, 0.0);
+          axle->rotation.x = 1.570796;
+          cg->add(axle);
+          for (double wz : {-0.72, +0.72}) {
+            auto wheel = fs::make<fs::Mesh>(wh_geo, wh_mat);
+            wheel->position.set(bx + ax, 0.55, wz);
+            wheel->rotation.x = 1.570796;
+            wheel->castShadow = true;
+            cg->add(wheel);
+          }
+        }
+      }
+
+      out.scene->add(cg);
+      out.car_groups.push_back(std::move(cg));
+    }
+
+    // 2 Live Articulated Rubber Concertina Bellows Connecting Car 0-1 and Car 1-2!
+    fs::MaterialParams belp{};
+    belp.color = fs::Color(0x1f242bu);
+    belp.shininess = 18.0;
+    auto bel_mat = fs::phong(belp);
+    for (int bi = 0; bi < 2; ++bi) {
+      auto bel = fs::make<fs::Mesh>(fs::boxGeometry(1.15, 2.38, 2.36), bel_mat);
+      bel->castShadow = true;
+      out.scene->add(bel);
+      out.bellows_meshes.push_back(std::move(bel));
+    }
+  }
+
+  // 7. 140 Angular 3D Granite Ballast Stones + 80 Tumbling Glass Shards + 3 GPU Volumetric Clouds (fs::Points)!
+  {
+    fs::MaterialParams stp{};
+    stp.color = fs::Color(0x6b645cu);
+    stp.map = ballast_tex;
+    stp.shininess = 10.0;
+    auto st_mat = fs::phong(stp);
+    auto st_geo = fs::boxGeometry(1.0, 0.72, 0.85);
+    for (int i = 0; i < 140; ++i) {
+      auto sm = fs::make<fs::Mesh>(st_geo, st_mat);
+      sm->visible = false;
+      sm->castShadow = true;
+      out.scene->add(sm);
+      out.ballast_meshes.push_back(std::move(sm));
+    }
+
+    fs::MaterialParams gsp{};
+    gsp.color = fs::Color(0xdbeafeu);
+    gsp.emissive = fs::Color(0x38bdf8u);
+    gsp.emissiveIntensity = 0.25;
+    gsp.transparent = true;
+    gsp.opacity = 0.86;
+    gsp.shininess = 148.0;
+    auto gl_mat = fs::phong(gsp);
+    auto gl_geo = fs::boxGeometry(1.0, 0.85, 0.14);
+    for (int i = 0; i < 80; ++i) {
+      auto gm = fs::make<fs::Mesh>(gl_geo, gl_mat);
+      gm->visible = false;
+      out.scene->add(gm);
+      out.glass_meshes.push_back(std::move(gm));
+    }
+
+    out.grind_spark_cloud = fs::make<fs::Points>(
+        fs::make<fs::BufferGeometry>(),
+        createVolumetricPlumeMaterial(26.0, true, "rail101_grind_sparks"));
+    out.grind_spark_cloud->visible = false;
+    out.scene->add(out.grind_spark_cloud);
+
+    out.arc_spark_cloud = fs::make<fs::Points>(
+        fs::make<fs::BufferGeometry>(),
+        createVolumetricPlumeMaterial(40.0, true, "rail101_electric_arc_sparks"));
+    out.arc_spark_cloud->visible = false;
+    out.scene->add(out.arc_spark_cloud);
+
+    out.ballast_dust_cloud = fs::make<fs::Points>(
+        fs::make<fs::BufferGeometry>(),
+        createVolumetricPlumeMaterial(98.0, false, "rail101_ballast_dust"));
+    out.ballast_dust_cloud->visible = false;
+    out.scene->add(out.ballast_dust_cloud);
+  }
+
+  syncRailDerailment3DPEScene(out, sim);
+  return out;
+}
+
+void syncRailDerailment3DPEScene(RailDerailmentPeScene& pe_scene, const RailDerailment3DSolver& sim) {
+  const auto& s = sim.summary();
+  const auto& cars = sim.cars();
+
+  // 1. Sync Live Deformable S54 Vignoles Rail Pair & 64 Dynamic B70 Concrete Sleepers!
+  if (pe_scene.rail_mesh && pe_scene.rail_mesh->geometry) {
+    const auto rm = sim.buildRailPairMesh();
+    pe_scene.rail_mesh->geometry->setAttribute("position", fs::attr(rm.positions, 3));
+    pe_scene.rail_mesh->geometry->setAttribute("color", fs::attr(rm.colors, 3));
+    pe_scene.rail_mesh->geometry->setIndex(rm.indices);
+    pe_scene.rail_mesh->geometry->computeVertexNormals();
+  }
+  const auto& sls = sim.sleepers();
+  for (std::size_t i = 0; i < sls.size() && i < pe_scene.sleeper_meshes.size(); ++i) {
+    auto& sm = pe_scene.sleeper_meshes[i];
+    if (!sm) continue;
+    sm->position.set(sls[i].x, sls[i].y, sls[i].z);
+    sm->rotation.set(sls[i].pitch, sls[i].yaw, sls[i].roll);
+  }
+
+  // 2. Sync 3-Car Articulated Consist + Live Twisting Bellows + Live PE 0.3.0 LaminatedPVB Windshield!
+  for (std::size_t ci = 0; ci < cars.size() && ci < pe_scene.car_groups.size(); ++ci) {
+    auto& cg = pe_scene.car_groups[ci];
+    if (!cg) continue;
+    // Slight rail-edge overturning lift so tilted bogies clear the ballast cleanly
+    const double lift_y = 0.65 * std::sin(std::abs(cars[ci].roll_rad));
+    cg->position.set(cars[ci].x, cars[ci].y + lift_y, cars[ci].z);
+    cg->rotation.set(cars[ci].roll_rad, cars[ci].yaw_rad, cars[ci].pitch_rad);
+    if (ci < pe_scene.car_side_windows.size() && pe_scene.car_side_windows[ci]) {
+      pe_scene.car_side_windows[ci]->visible = !cars[ci].side_glass_shattered;
+    }
+  }
+  for (std::size_t bi = 0; bi < pe_scene.bellows_meshes.size() && bi + 1 < cars.size(); ++bi) {
+    auto& bm = pe_scene.bellows_meshes[bi];
+    if (!bm) continue;
+    if (cars[bi].coupler_broken_aft) {
+      bm->visible = false;
+      continue;
+    }
+    bm->visible = true;
+    const auto& f = cars[bi];
+    const auto& r = cars[bi + 1];
+    const double fx = f.x - std::cos(f.yaw_rad) * 5.2;
+    const double fz = f.z + std::sin(f.yaw_rad) * 5.2;
+    const double rx = r.x + std::cos(r.yaw_rad) * 5.2;
+    const double rz = r.z - std::sin(r.yaw_rad) * 5.2;
+    const double gap = std::clamp(std::hypot(fx - rx, fz - rz), 0.75, 2.8);
+    const double mid_y = 0.5 * (f.y + r.y) + 0.5 * (0.65 * std::sin(std::abs(f.roll_rad)) + 0.65 * std::sin(std::abs(r.roll_rad))) + 2.08;
+    bm->position.set(0.5 * (fx + rx), mid_y, 0.5 * (fz + rz));
+    bm->rotation.set(0.5 * (f.roll_rad + r.roll_rad), std::atan2(-(fz - rz), fx - rx), 0.0);
+    bm->scale.set(gap / 1.05, 1.0, 1.0);
+  }
+
+  // Trigger & upload live PE 0.3.0 LaminatedPVB RGBA8 spiderweb + 3D inward membrane bow on Lead Car 0!
+  if (!cars.empty() && pe_scene.lead_ws_mesh && pe_scene.lead_ws_tex) {
+    if (s.sim_time_s < 0.04 && pe_scene.lead_ws_struck) {
+      pe_scene.lead_ws_struck = false;
+      pe::physics::GlassPaneSpec spec{};
+      spec.kind = pe::physics::GlassKind::LaminatedPVB;
+      spec.width_m = 2.34; spec.height_m = 1.24; spec.thickness_mm = 6.2;
+      spec.tex_w = 512; spec.tex_h = 256;
+      pe_scene.lead_ws_fracture.configure(spec);
+      if (pe_scene.lead_ws_tex->data) {
+        auto& dst = *pe_scene.lead_ws_tex->data;
+        for (std::size_t k = 0; k < dst.size(); k += 4u) {
+          dst[k + 0u] = 28u; dst[k + 1u] = 56u; dst[k + 2u] = 92u; dst[k + 3u] = 198u;
+        }
+        pe_scene.lead_ws_tex->needsUpdate();
+      }
+    }
+    if (cars[0].windshield_cracked && !pe_scene.lead_ws_struck) {
+      pe_scene.lead_ws_struck = true;
+      std::vector<pe::physics::GlassAudioEvent> aud;
+      pe_scene.lead_ws_fracture.strikeUv(0.62, 0.52, 420.0, 0.09, cars[0].vx, 0.0, cars[0].vz, &aud, 0);
+      pe_scene.lead_ws_fracture.strikeUv(0.36, 0.44, 240.0, 0.07, cars[0].vx, 0.0, cars[0].vz, &aud, 0);
+      if (pe_scene.lead_ws_tex->data) {
+        const auto& src = pe_scene.lead_ws_fracture.rgba8Texture();
+        auto& dst = *pe_scene.lead_ws_tex->data;
+        if (dst.size() == src.size()) {
+          for (std::size_t i = 0; i < src.size(); i += 4u) {
+            const std::uint8_t cr = src[i + 0u];
+            const std::uint8_t hole_a = src[i + 3u];
+            if (hole_a < 110u) {
+              dst[i + 0u] = 20u; dst[i + 1u] = 28u; dst[i + 2u] = 38u; dst[i + 3u] = 230u;
+            } else if (cr > 22u) {
+              dst[i + 0u] = 238u; dst[i + 1u] = 248u; dst[i + 2u] = 255u;
+              dst[i + 3u] = static_cast<std::uint8_t>(std::min(255, 185 + static_cast<int>(cr)));
+            } else {
+              dst[i + 0u] = 28u; dst[i + 1u] = 56u; dst[i + 2u] = 92u; dst[i + 3u] = 200u;
+            }
+          }
+          pe_scene.lead_ws_tex->needsUpdate();
+        }
+      }
+      // Apply 3D inward PVB membrane bow via PE 0.3.0 `displacePoint(u, v)`!
+      if (pe_scene.lead_ws_mesh->geometry) {
+        constexpr int kNu = 14, kNv = 8;
+        std::vector<float> pos;
+        pos.reserve(static_cast<std::size_t>((kNu + 1) * (kNv + 1)) * 3u);
+        for (int j = 0; j <= kNv; ++j) {
+          const double v = static_cast<double>(j) / static_cast<double>(kNv);
+          for (int i = 0; i <= kNu; ++i) {
+            const double u = static_cast<double>(i) / static_cast<double>(kNu);
+            const double lz = (u - 0.5) * 2.32;
+            const double ly = (v - 0.5) * 1.22;
+            const double bow = pe_scene.lead_ws_fracture.displacePoint(u, v);
+            const double lx = 0.08 * (1.0 - 4.0 * (u - 0.5) * (u - 0.5)) - bow;
+            pos.push_back(static_cast<float>(lx));
+            pos.push_back(static_cast<float>(ly));
+            pos.push_back(static_cast<float>(lz));
+          }
+        }
+        pe_scene.lead_ws_mesh->geometry->setAttribute("position", fs::attr(std::move(pos), 3));
+        pe_scene.lead_ws_mesh->geometry->computeVertexNormals();
+      }
+    }
+  }
+
+  // 3. Sync Catenary Portal Masts, Live Whipping Overhead Contact Wire, 18,000 K Arc Flash, Canopy & DB Signal!
+  const auto& masts = sim.masts();
+  for (std::size_t i = 0; i < masts.size() && i < pe_scene.mast_groups.size(); ++i) {
+    if (pe_scene.mast_groups[i]) {
+      pe_scene.mast_groups[i]->rotation.set(masts[i].bend_z_rad, 0.0, -masts[i].bend_x_rad);
+    }
+  }
+  if (pe_scene.wire_mesh && pe_scene.wire_mesh->geometry) {
+    updateCatenaryWireMesh(*pe_scene.wire_mesh->geometry, sim.wireNodes());
+  }
+  const bool show_arc = (s.arc_flash_intensity > 0.08);
+  if (pe_scene.arc_core_mesh) {
+    pe_scene.arc_core_mesh->visible = show_arc;
+    if (show_arc) {
+      const double sc = std::clamp(0.45 + 0.95 * s.arc_flash_intensity, 0.4, 1.9);
+      pe_scene.arc_core_mesh->position.set(s.arc_x, s.arc_y, s.arc_z);
+      pe_scene.arc_core_mesh->scale.set(sc, sc * 1.15, sc);
+    }
+  }
+  if (pe_scene.arc_halo_mesh) {
+    pe_scene.arc_halo_mesh->visible = show_arc;
+    if (show_arc) {
+      const double sc = std::clamp(0.55 + 1.15 * s.arc_flash_intensity, 0.4, 2.3);
+      pe_scene.arc_halo_mesh->position.set(s.arc_x, s.arc_y, s.arc_z);
+      pe_scene.arc_halo_mesh->scale.set(sc, sc, sc);
+      if (pe_scene.arc_halo_mesh->material) {
+        pe_scene.arc_halo_mesh->material->opacity = std::clamp(0.45 * s.arc_flash_intensity, 0.05, 0.55);
+      }
+    }
+  }
+  if (pe_scene.canopy_group) {
+    pe_scene.canopy_group->rotation.x = sim.canopy().bend_rad;
+  }
+  if (pe_scene.canopy_glass_group) {
+    pe_scene.canopy_glass_group->visible = !sim.canopy().glass_shattered;
+  }
+  if (pe_scene.signal_green_mesh && pe_scene.signal_red_mesh) {
+    pe_scene.signal_green_mesh->visible = !s.derailed;
+    pe_scene.signal_red_mesh->visible = s.derailed;
+  }
+
+  // 4. Sync 140 Angular Ballast Stones, 80 Glass Shards & 3 Volumetric GPU Spark/Dust Clouds!
+  const auto& pts = sim.particles();
+  std::size_t bi = 0, gi = 0;
+  std::vector<float> gp, gc, ap, ac, dp, dc;
+  for (const auto& p : pts) {
+    if (!p.active) continue;
+    const float life = static_cast<float>(std::clamp(1.0 - p.age_s / std::max(0.1, p.max_age_s), 0.1, 1.0));
+    if (p.kind == 0) {
+      if (bi < pe_scene.ballast_meshes.size()) {
+        auto& bm = pe_scene.ballast_meshes[bi++];
+        bm->visible = true;
+        bm->position.set(p.x, p.y, p.z);
+        bm->rotation.set(p.rx, p.ry, p.rz);
+        bm->scale.set(p.scale, p.scale * 0.82, p.scale * 0.94);
+      }
+    } else if (p.kind == 4) {
+      if (gi < pe_scene.glass_meshes.size()) {
+        auto& gm = pe_scene.glass_meshes[gi++];
+        gm->visible = true;
+        gm->position.set(p.x, p.y, p.z);
+        gm->rotation.set(p.rx, p.ry, p.rz);
+        gm->scale.set(p.scale, p.scale, p.scale);
+      }
+    } else if (p.kind == 1) {
+      gp.push_back(static_cast<float>(p.x));
+      gp.push_back(static_cast<float>(p.y));
+      gp.push_back(static_cast<float>(p.z));
+      gc.push_back(1.00f * life);
+      gc.push_back(0.68f * life);
+      gc.push_back(0.18f * life);
+    } else if (p.kind == 2) {
+      ap.push_back(static_cast<float>(p.x));
+      ap.push_back(static_cast<float>(p.y));
+      ap.push_back(static_cast<float>(p.z));
+      ac.push_back(0.68f * life);
+      ac.push_back(0.92f * life);
+      ac.push_back(1.00f * life);
+    } else if (p.kind == 3) {
+      dp.push_back(static_cast<float>(p.x));
+      dp.push_back(static_cast<float>(p.y));
+      dp.push_back(static_cast<float>(p.z));
+      dc.push_back(0.62f * life);
+      dc.push_back(0.58f * life);
+      dc.push_back(0.52f * life);
+    }
+  }
+  for (; bi < pe_scene.ballast_meshes.size(); ++bi) pe_scene.ballast_meshes[bi]->visible = false;
+  for (; gi < pe_scene.glass_meshes.size(); ++gi) pe_scene.glass_meshes[gi]->visible = false;
+
+  auto syncPt = [](const std::shared_ptr<fs::Points>& cloud,
+                   std::vector<float>& pos, std::vector<float>& col) {
+    if (!cloud || !cloud->geometry) return;
+    if (!pos.empty()) {
+      cloud->geometry->setAttribute("position", fs::attr(std::move(pos), 3));
+      cloud->geometry->setAttribute("color", fs::attr(std::move(col), 3));
+      cloud->geometry->computeBoundingSphere();
+      cloud->visible = true;
+    } else {
+      cloud->visible = false;
+    }
+  };
+  syncPt(pe_scene.grind_spark_cloud, gp, gc);
+  syncPt(pe_scene.arc_spark_cloud, ap, ac);
+  syncPt(pe_scene.ballast_dust_cloud, dp, dc);
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

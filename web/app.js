@@ -103,6 +103,7 @@
     zob_railing_16: 98,
     destructible_world_17: 99,
     tank_bleve_18: 100,
+    rail_derail_19: 101,
   };
 
   let pe3dDebounceTimer = 0;
@@ -306,6 +307,9 @@
     }
     if (activeTab === "tank_bleve_18") {
       sc = 100;
+    }
+    if (activeTab === "rail_derail_19") {
+      sc = 101;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1118,6 +1122,15 @@
         pe3dMod.ccall("pe3d_set_tank_bleve18_params", null, ["string", "number", "number", "number", "number"],
           [sc, pr, th, tp, fl]);
       }
+      if (scope === "all" || scope === "rail_derail_19") {
+        const sc = document.getElementById("inp-m57-scen").value;
+        const sp = parseFloat(document.getElementById("inp-m57-speed").value) || 96.0;
+        const tp = parseFloat(document.getElementById("inp-m57-temp").value) || 34.0;
+        const rad = parseFloat(document.getElementById("inp-m57-radius").value) || 115.0;
+        const mu = parseFloat(document.getElementById("inp-m57-mu").value) || 0.34;
+        pe3dMod.ccall("pe3d_set_rail_derail19_params", null, ["string", "number", "number", "number", "number"],
+          [sc, sp, tp, rad, mu]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1128,7 +1141,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1137,7 +1150,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=75";
+  const WASM_VER = "v=76";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4405,6 +4418,7 @@
       document.getElementById("panel-m54").classList.toggle("hidden", activeTab !== "zob_railing_16");
       document.getElementById("panel-m55").classList.toggle("hidden", activeTab !== "destructible_world_17");
       document.getElementById("panel-m56").classList.toggle("hidden", activeTab !== "tank_bleve_18");
+      document.getElementById("panel-m57").classList.toggle("hidden", activeTab !== "rail_derail_19");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -8063,6 +8077,49 @@
     forceTelemetryRefresh = true;
   });
 
+  // Tab #57: 3D High-Speed Rail / Tram Consist Derailment, S54 Rail Buckling, Arc Flash & PE 0.3.0 Glass (Scene 101)
+  document.getElementById("inp-m57-scen").addEventListener("change", () => {
+    const sc = document.getElementById("inp-m57-scen").value;
+    const def = (sc === "thermal_sunkink_buckle") ? ["88", "64", "240", "0.34"]
+              : (sc === "tram_switch_split")      ? ["64", "28", "180", "0.32"]
+              : (sc === "broken_rail_fatigue")    ? ["110", "18", "320", "0.35"]
+                                                  : ["96", "34", "115", "0.34"];
+    document.getElementById("inp-m57-speed").value = def[0];
+    document.getElementById("val-m57-speed").textContent = def[0];
+    document.getElementById("inp-m57-temp").value = def[1];
+    document.getElementById("val-m57-temp").textContent = def[1];
+    document.getElementById("inp-m57-radius").value = def[2];
+    document.getElementById("val-m57-radius").textContent = def[2];
+    document.getElementById("inp-m57-mu").value = def[3];
+    document.getElementById("val-m57-mu").textContent = def[3];
+    simClockS = 0; syncPe3DScene(); pushSlidersToPe3D("rail_derail_19", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m57-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m57-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_rail_derail19_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m57-speed", "inp-m57-temp", "inp-m57-radius", "inp-m57-mu"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("rail_derail_19", false); forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m57-launch").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_rail_derail19_launch", null, [], []);
+      showPe3DInspector("3-car rail/tram consist launched: live Nadal Y/Q flange climb, S54 rail buckling, catenary arc & PE 0.3.0 glass active!");
+    }
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m57-reset").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_rail_derail19_reset", null, [], []);
+      showPe3DInspector("3-car rail consist re-railed cleanly onto intact S54 track!");
+    }
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -8956,6 +9013,34 @@
     updateTelemetry(items, kind, s.outcome || "PRESSURIZED ARMED");
   }
 
+  function renderTab57RailDerail19() {
+    let s = {};
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_rail_derail19_status_json", "string", [], []) || "{}");
+      }
+    } catch (_e) {}
+
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const H = canvas.height;
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 101: 3D High-Speed Rail / Tram Derailment (S54 Buckling, Catenary Arc & PE 0.3.0 Glass)", 22, 32);
+    ctx.fillStyle = "#38bdf8"; ctx.font = "13px system-ui, sans-serif";
+    ctx.fillText(`Speed ${Number(s.lead_speed_kmh ?? 96).toFixed(1)} km/h | Nadal Y/Q ${Number(s.nadal_yq_ratio ?? 0).toFixed(2)} / ${Number(s.nadal_limit ?? 1.2).toFixed(2)} | Rail Buckle ${Number(s.max_rail_buckle_m ?? 0).toFixed(2)} m | Jackknife ${Number(s.max_jackknife_deg ?? 0).toFixed(1)} deg`, 22, 56);
+    ctx.fillStyle = "#94a3b8"; ctx.font = "12px system-ui, sans-serif";
+    ctx.fillText("Switch to '3D Progressive Engine (WebGL2)' for live deformable S54 rails, 64 B70 concrete sleepers, 18,000 K electric catenary arc & live PE 0.3.0 PVB/ESG glass shatter!", 22, H - 24);
+
+    const items = [
+      ["Consist Speed & Nadal Y/Q", `${Number(s.lead_speed_kmh ?? 0).toFixed(1)} km/h | Y/Q ${Number(s.nadal_yq_ratio ?? 0).toFixed(2)} vs lim ${Number(s.nadal_limit ?? 1.2).toFixed(2)} | Cars Off ${s.cars_derailed ?? 0}/3`],
+      ["S54 Rail Buckle & Thermal Stress", `Max Buckle ${Number(s.max_rail_buckle_m ?? 0).toFixed(2)} m | sigma_th ${Number(s.thermal_stress_mpa ?? 0).toFixed(0)} MPa | Sleepers Sheared ${s.sleepers_sheared ?? 0}`],
+      ["Articulated Jackknife & Roll", `Jackknife ${Number(s.max_jackknife_deg ?? 0).toFixed(1)} deg | Max Car Roll ${Number(s.max_car_roll_deg ?? 0).toFixed(1)} deg`],
+      ["15 kV Catenary Mast & Arc Flash", `Mast Bend ${Number(s.max_mast_bend_deg ?? 0).toFixed(1)} deg | Wire ${s.catenary_snapped ? "SNAPPED + 18kK ARC" : "Intact"}`],
+      ["PE 0.3.0 PVB / ESG Glass & Canopy", `Broken Windows ${s.broken_windows ?? 0} | Station Canopy ${s.canopy_struck ? "STRUCK & SHATTERED" : "Intact"} | Debris ${s.active_particles ?? 0}`],
+    ];
+    const kind = (s.catenary_snapped || s.canopy_struck || (s.cars_derailed ?? 0) >= 2) ? "danger" : (s.derailed ? "warn" : "safe");
+    updateTelemetry(items, kind, s.outcome || "CONSIST READY ON S54 TRACK");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -9052,6 +9137,7 @@
     else if (activeTab === "zob_railing_16") renderTab54ZobRailing16();
     else if (activeTab === "destructible_world_17") renderTab55DestructibleWorld17();
     else if (activeTab === "tank_bleve_18") renderTab56TankBleve18();
+    else if (activeTab === "rail_derail_19") renderTab57RailDerail19();
     else renderMillingEmMultiscale();
   }
 

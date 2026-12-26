@@ -774,6 +774,15 @@ struct Pe3DViewportApp {
   ms::TankBlevePeScene tb18_pe{};
   std::string last_tb18_json = "{}";
 
+  // Scene 101 (Tab #57): 3D High-Speed Rail / Tram Consist Derailment, S54 Rail Buckling, Arc Flash & PE 0.3.0 Glass!
+  std::string rd19_scen = "curve_overspeed_jackknife";
+  double rd19_speed_kmh = 96.0, rd19_temp_c = 34.0, rd19_radius_m = 115.0, rd19_mu = 0.34;
+  int rd19_view = 0;
+  bool rd19_user_interacted = false;
+  std::unique_ptr<ms::RailDerailment3DSolver> rd19_sim;
+  ms::RailDerailmentPeScene rd19_pe{};
+  std::string last_rd19_json = "{}";
+
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
       return {{"RHA 400mm", 0.40, 7850.0, 950.0e6, false, false, false, 0.0}};
@@ -1879,6 +1888,28 @@ struct Pe3DViewportApp {
       orbit.target_yaw = -0.45; orbit.target_pitch = 0.44;
     } else {
       orbit.target_yaw = 0.42; orbit.target_pitch = 0.12;
+    }
+  }
+  void rebuildRailDerail19() {
+    rd19_user_interacted = false;
+    ms::RailDerailConfig c{};
+    c.scenario = ms::parseRailDerailScenario(rd19_scen);
+    c.speed_kmh = std::clamp(rd19_speed_kmh, 45.0, 130.0);
+    c.rail_temp_c = std::clamp(rd19_temp_c, 10.0, 72.0);
+    c.curve_radius_m = std::clamp(rd19_radius_m, 80.0, 450.0);
+    c.wheel_friction = std::clamp(rd19_mu, 0.18, 0.45);
+    rd19_sim = std::make_unique<ms::RailDerailment3DSolver>(c);
+    rd19_sim->launch();
+    rd19_pe = ms::buildRailDerailment3DPEScene(*rd19_sim);
+    ms::setRailDerailmentCameraView(rd19_pe, rd19_view);
+    if (rd19_view == 1) {
+      orbit.target_yaw = -0.32; orbit.target_pitch = 0.22;
+    } else if (rd19_view == 2) {
+      orbit.target_yaw = -0.45; orbit.target_pitch = 0.56;
+    } else if (rd19_view == 3) {
+      orbit.target_yaw = 0.55; orbit.target_pitch = 0.14;
+    } else {
+      orbit.target_yaw = -0.48; orbit.target_pitch = 0.20;
     }
   }
 
@@ -3164,7 +3195,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 100:  // Scene 100 (Tab #56): 3D Pressurized Rail Tanker Rupture, Fish-Mouth Petals, FSI Jet & BLEVE!
-      default:
         if (!tb18_sim) rebuildTankBleve18();
         if (tb18_sim && tb18_pe.scene) {
           if (!paused) {
@@ -3185,6 +3215,33 @@ struct Pe3DViewportApp {
             tx = s100.tank_x + 1.4; ty = 2.2; tz = s100.tank_z + 0.6; dist = 12.2;
           } else {
             tx = 2.6; ty = 3.8; tz = -0.2; dist = 21.0;
+          }
+        }
+        break;
+      case 101:  // Scene 101 (Tab #57): 3D High-Speed Rail / Tram Consist Derailment, S54 Buckling & Arc Flash!
+      default:
+        if (!rd19_sim) rebuildRailDerail19();
+        if (rd19_sim && rd19_pe.scene) {
+          if (!paused) {
+            if (rd19_sim->summary().sim_time_s > 4.8 && !rd19_user_interacted) {
+              rd19_sim->reset();
+              rd19_sim->launch();
+            }
+            (void)rd19_sim->step(dt);
+            ms::syncRailDerailment3DPEScene(rd19_pe, *rd19_sim);
+          }
+          sc = rd19_pe.scene.get(); cam = rd19_pe.camera.get();
+          const auto& cars101 = rd19_sim->cars();
+          const double lead_x = cars101.empty() ? 4.0 : std::clamp(cars101[0].x, -6.0, 22.0);
+          const double lead_z = cars101.empty() ? 0.0 : cars101[0].z;
+          if (rd19_view == 1) {
+            tx = lead_x - 0.5; ty = 1.65; tz = lead_z + 0.4; dist = 10.2;
+          } else if (rd19_view == 2) {
+            tx = lead_x - 6.0; ty = 2.2; tz = lead_z * 0.4; dist = 34.0;
+          } else if (rd19_view == 3) {
+            tx = rd19_sim->canopy().x; ty = 2.4; tz = rd19_sim->canopy().z - 1.2; dist = 15.5;
+          } else {
+            tx = lead_x - 3.2; ty = 2.3; tz = lead_z * 0.5; dist = 24.5;
           }
         }
         break;
@@ -3214,7 +3271,7 @@ struct Pe3DViewportApp {
           ((active_scene == 63 || active_scene == 88 || active_scene == 90 ||
             active_scene == 91 || active_scene == 92 || active_scene == 93 ||
             active_scene == 94 || active_scene == 95 || active_scene == 96 ||
-            active_scene == 98 || active_scene == 99 || active_scene == 100) &&
+            active_scene == 98 || active_scene == 99 || active_scene == 100 || active_scene == 101) &&
            visual.theme == ms::PeStudioTheme::DarkroomLab)
               ? ms::PeStudioTheme::DaylightStudio
               : visual.theme;
@@ -3227,7 +3284,7 @@ struct Pe3DViewportApp {
         const double f_near = (active_scene == 96) ? 680.0 : (active_scene == 95 ? 185.0 : (active_scene == 94 ? 115.0 : 92.0));
         const double f_far = (active_scene == 96) ? 2200.0 : (active_scene == 95 ? 540.0 : 360.0);
         sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc6daeeu), f_near, f_far);
-      } else if ((active_scene == 98 || active_scene == 99 || active_scene == 100) && eff_theme == ms::PeStudioTheme::DaylightStudio) {
+      } else if ((active_scene == 98 || active_scene == 99 || active_scene == 100 || active_scene == 101) && eff_theme == ms::PeStudioTheme::DaylightStudio) {
         // Gentle European daylight atmospheric horizon haze (cloud sky dome is fog-exempt!)
         sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc8dcf0u), active_scene == 98 ? 38.0 : 54.0, active_scene == 98 ? 148.0 : 205.0);
       } else if (active_scene == 92 && rebar10_sim &&
@@ -3911,6 +3968,10 @@ struct Pe3DViewportApp {
         title = "Shell Petalling Tear & BLEVE Thermal Field"; unit = "K"; lo = 290.0; mid = 950.0; hi = 1720.0;
         grad = "linear-gradient(90deg,#38bdf8,#e2e8f0,#f97316,#ef4444,#fef08a)";
         break;
+      case 101:
+        title = "S54 Rail Buckle Strain & Nadal Y/Q Shear"; unit = "Y/Q"; lo = 0.0; mid = 0.85; hi = 1.65;
+        grad = "linear-gradient(90deg,#64748b,#38bdf8,#f59e0b,#ef4444,#e0f2fe)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -3956,7 +4017,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 100);
+  const int next = std::clamp(scene_index, 0, 101);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -3999,8 +4060,13 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     g_app.orbit.target_zoom = 1.0;
   } else if (next == 100 && g_app.active_scene != 100) {
     // Sunlit 3/4 European rail-yard framing: full 42t pressurized rail tanker, fish-mouth breach, BLEVE fireball & catenary!
-    g_app.orbit.target_yaw = -0.58;
-    g_app.orbit.target_pitch = 0.22;
+    g_app.orbit.target_yaw = -0.42;
+    g_app.orbit.target_pitch = 0.19;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 101 && g_app.active_scene != 101) {
+    // Sunlit 3/4 European rail corridor framing: 3-car consist, S54 buckling, catenary arc flash & station canopy!
+    g_app.orbit.target_yaw = -0.48;
+    g_app.orbit.target_pitch = 0.20;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -6546,6 +6612,63 @@ PE3D_EXPORT const char* pe3d_tank_bleve18_status_json() {
   if (!g_app.tb18_sim) g_app.rebuildTankBleve18();
   g_app.last_tb18_json = g_app.tb18_sim ? g_app.tb18_sim->statusJson() : "{}";
   return g_app.last_tb18_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_rail_derail19_params(
+    const char* scen, double speed_kmh, double rail_temp_c, double curve_radius_m, double mu) {
+  const std::string ns = scen ? std::string(scen) : "curve_overspeed_jackknife";
+  const bool changed = (ns != g_app.rd19_scen) ||
+                       (std::abs(speed_kmh - g_app.rd19_speed_kmh) > 0.5) ||
+                       (std::abs(rail_temp_c - g_app.rd19_temp_c) > 0.5) ||
+                       (std::abs(curve_radius_m - g_app.rd19_radius_m) > 2.0) ||
+                       (std::abs(mu - g_app.rd19_mu) > 0.01);
+  g_app.rd19_scen = ns;
+  g_app.rd19_speed_kmh = std::clamp(speed_kmh, 45.0, 130.0);
+  g_app.rd19_temp_c = std::clamp(rail_temp_c, 10.0, 72.0);
+  g_app.rd19_radius_m = std::clamp(curve_radius_m, 80.0, 450.0);
+  g_app.rd19_mu = std::clamp(mu, 0.18, 0.45);
+  if (g_app.ready && (!g_app.rd19_sim || changed)) {
+    g_app.rebuildRailDerail19();
+  }
+}
+PE3D_EXPORT void pe3d_rail_derail19_launch() {
+  if (!g_app.rd19_sim) g_app.rebuildRailDerail19();
+  if (!g_app.rd19_sim) return;
+  g_app.rd19_user_interacted = true;
+  g_app.rd19_sim->reset();
+  g_app.rd19_sim->launch();
+  (void)g_app.rd19_sim->step(0.016);
+  if (g_app.rd19_pe.scene) ms::syncRailDerailment3DPEScene(g_app.rd19_pe, *g_app.rd19_sim);
+}
+PE3D_EXPORT void pe3d_rail_derail19_reset() {
+  if (!g_app.ready) return;
+  if (!g_app.rd19_sim) g_app.rebuildRailDerail19();
+  if (g_app.rd19_sim) {
+    g_app.rd19_user_interacted = true;
+    g_app.rd19_sim->reset();
+    if (g_app.rd19_pe.scene) ms::syncRailDerailment3DPEScene(g_app.rd19_pe, *g_app.rd19_sim);
+  }
+}
+PE3D_EXPORT void pe3d_rail_derail19_set_view(int view_idx) {
+  g_app.rd19_view = std::clamp(view_idx, 0, 3);
+  if (g_app.rd19_pe.scene) {
+    ms::setRailDerailmentCameraView(g_app.rd19_pe, g_app.rd19_view);
+    if (g_app.rd19_sim) ms::syncRailDerailment3DPEScene(g_app.rd19_pe, *g_app.rd19_sim);
+  }
+  if (g_app.rd19_view == 1) {
+    g_app.orbit.target_yaw = -0.32; g_app.orbit.target_pitch = 0.22; g_app.orbit.target_zoom = 1.0;
+  } else if (g_app.rd19_view == 2) {
+    g_app.orbit.target_yaw = -0.45; g_app.orbit.target_pitch = 0.56; g_app.orbit.target_zoom = 1.0;
+  } else if (g_app.rd19_view == 3) {
+    g_app.orbit.target_yaw = 0.55; g_app.orbit.target_pitch = 0.14; g_app.orbit.target_zoom = 1.0;
+  } else {
+    g_app.orbit.target_yaw = -0.48; g_app.orbit.target_pitch = 0.20; g_app.orbit.target_zoom = 1.0;
+  }
+}
+PE3D_EXPORT const char* pe3d_rail_derail19_status_json() {
+  if (!g_app.rd19_sim) g_app.rebuildRailDerail19();
+  g_app.last_rd19_json = g_app.rd19_sim ? g_app.rd19_sim->statusJson() : "{}";
+  return g_app.last_rd19_json.c_str();
 }
 
 }  // extern "C"

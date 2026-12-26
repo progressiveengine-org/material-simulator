@@ -542,5 +542,14 @@
   "ui.m56_temp": "Hotspot / Fluid Temperature (C)",
   "ui.m56_fill": "Liquid Fill Level (%)",
   "ui.m56_trigger": "Initiate Vessel Rupture",
-  "ui.m56_reset": "Re-Pressurize Intact Tanker"
+  "ui.m56_reset": "Re-Pressurize Intact Tanker",
+  "showcase.rail_derail_19": "3D High-Speed Rail & Tram Derailment (S54 Buckling / 18,000 K Catenary Arc / Jackknife & PE 0.3.0 Glass)",
+  "ui.m57_scen": "Rail / Tram Derailment Scenario",
+  "ui.m57_view": "3D Camera Framing",
+  "ui.m57_speed": "Consist Entry Speed (km/h)",
+  "ui.m57_temp": "S54 Rail Temperature (C)",
+  "ui.m57_radius": "Curve Radius R (m)",
+  "ui.m57_mu": "Wheel Flange Friction mu",
+  "ui.m57_launch": "Launch Consist Run",
+  "ui.m57_reset": "Re-Rail Intact Consist"
 }

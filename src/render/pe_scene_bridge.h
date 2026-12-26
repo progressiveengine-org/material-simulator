@@ -96,6 +96,7 @@
 #include "physics/pe_destructible_world.h"
 #include "physics/pe_glass_fracture.h"
 #include "physics/pressurized_tank_bleve_3d_solver.h"
+#include "physics/rail_derailment_3d_solver.h"
 #include "physics/deep_armor_penetration_3d_solver.h"
 #include "physics/zob_baunatal_railing_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
@@ -1353,6 +1354,41 @@ struct TankBlevePeScene {
 [[nodiscard]] TankBlevePeScene buildTankBleve3DPEScene(const PressurizedTankBleve3DSolver& sim);
 void syncTankBleve3DPEScene(TankBlevePeScene& pe_scene, const PressurizedTankBleve3DSolver& sim);
 void setTankBleveCameraView(TankBlevePeScene& pe_scene, int view_idx);
+
+/// Scene 101 (Tab #57): 3D High-Speed Rail / Tram Consist Derailment --
+/// Deformable S54 Vignoles Steel Rails, B70 Concrete Sleeper Shatter, Live Catenary Snap +
+/// 18,000 K Electric Arc Flash, Articulated 3-Car Jackknifing & PE 0.3.0 PVB/ESG Glass Fracture!
+struct RailDerailmentPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> rail_mesh;
+  std::shared_ptr<fs::Mesh> wire_mesh;
+  std::vector<std::shared_ptr<fs::Group>> car_groups;
+  std::vector<std::shared_ptr<fs::Group>> car_side_windows;
+  std::vector<std::shared_ptr<fs::Mesh>> bellows_meshes;
+  std::shared_ptr<fs::Mesh> lead_ws_mesh;
+  std::shared_ptr<fs::DataTexture> lead_ws_tex;
+  pe::physics::GlassFractureMesh lead_ws_fracture;
+  bool lead_ws_struck = false;
+  std::vector<std::shared_ptr<fs::Mesh>> sleeper_meshes;
+  std::vector<std::shared_ptr<fs::Group>> mast_groups;
+  std::shared_ptr<fs::Group> canopy_group;
+  std::shared_ptr<fs::Group> canopy_glass_group;
+  std::shared_ptr<fs::Mesh> signal_green_mesh;
+  std::shared_ptr<fs::Mesh> signal_red_mesh;
+  std::shared_ptr<fs::Mesh> arc_core_mesh;
+  std::shared_ptr<fs::Mesh> arc_halo_mesh;
+  std::vector<std::shared_ptr<fs::Mesh>> ballast_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> glass_meshes;
+  std::shared_ptr<fs::Points> grind_spark_cloud;
+  std::shared_ptr<fs::Points> arc_spark_cloud;
+  std::shared_ptr<fs::Points> ballast_dust_cloud;
+  int view_mode = 0;  // 0=3/4 Derailment Hero, 1=Close-Up Bogie/S54 Rail Buckle, 2=Aerial Jackknife Corridor, 3=Trackside Canopy/Arc
+};
+
+[[nodiscard]] RailDerailmentPeScene buildRailDerailment3DPEScene(const RailDerailment3DSolver& sim);
+void syncRailDerailment3DPEScene(RailDerailmentPeScene& pe_scene, const RailDerailment3DSolver& sim);
+void setRailDerailmentCameraView(RailDerailmentPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

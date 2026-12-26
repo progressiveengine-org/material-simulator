@@ -542,5 +542,14 @@
   "ui.m56_temp": "Wand- / Fluidtemperatur (C)",
   "ui.m56_fill": "Fuellstand Fluessigkeit (%)",
   "ui.m56_trigger": "Berstbruch ausloesen",
-  "ui.m56_reset": "Kesselwagen wiederherstellen"
+  "ui.m56_reset": "Kesselwagen wiederherstellen",
+  "showcase.rail_derail_19": "3D Zug- & Tram-Entgleisung (S54-Verwerfung / 18.000 K Lichtbogen / Knickung & PE 0.3.0 Glas)",
+  "ui.m57_scen": "Entgleisungs-Szenario (Zug / Tram)",
+  "ui.m57_view": "3D-Kameraperspektive",
+  "ui.m57_speed": "Einfahrgeschwindigkeit (km/h)",
+  "ui.m57_temp": "S54-Schienentemperatur (°C)",
+  "ui.m57_radius": "Bogenradius R (m)",
+  "ui.m57_mu": "Spurkranzreibung mu",
+  "ui.m57_launch": "Zugfahrt starten",
+  "ui.m57_reset": "Zug wieder aufgleisen"
 }
