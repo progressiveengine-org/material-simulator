@@ -587,5 +587,20 @@
   "ui.m59_btn_tandem_era": "Tandem ATGM vs ERA",
   "ui.m59_btn_efp_spaced": "EFP 134° vs Spaced",
   "ui.m59_detonate": "Detonate Charge",
-  "ui.m59_reset": "Reload Fresh Rig"
+  "ui.m59_reset": "Reload Fresh Rig",
+  "showcase.spall_liner_rubber_22": "3D Ballistic Rubber & Composite Spall Liner (40x40 Mooney-Rivlin Catch Pockets & Crew Protection)",
+  "ui.m60_liner": "Interior Spall Liner Material",
+  "ui.m60_threat": "Behind-Armor Spall Threat",
+  "ui.m60_view": "3D Camera Framing",
+  "ui.m60_cutaway": "Half-Liner Cross-Section Cutaway (z <= 0)",
+  "ui.m60_thick": "Liner Thickness (mm)",
+  "ui.m60_sev": "Impact Energy Severity (x)",
+  "ui.m60_gap": "Standoff Air Gap Behind RHA (mm)",
+  "ui.m60_cone": "Angular Spall Cone Distribution (0..40 deg: Caught vs Penetrated)",
+  "ui.m60_btn_bare": "No Liner: Bare Steel",
+  "ui.m60_btn_rubber": "Ballistic Rubber 35mm",
+  "ui.m60_btn_kevlar": "Rubber + Kevlar 35mm",
+  "ui.m60_btn_hesh": "HESH Scab vs Rubber!",
+  "ui.m60_fire": "Launch Spall Impact",
+  "ui.m60_reset": "Reset Crew Bay"
 }

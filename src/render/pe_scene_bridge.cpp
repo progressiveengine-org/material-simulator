@@ -22524,6 +22524,301 @@ void syncShapedChargeEra3DPEScene(ShapedChargeEraPeScene& pe_scene, const Shaped
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 104 (Tab #60): 3D Ballistic Rubber & Composite Spall Liner --
+// Two-Way Coupled 40x40 Mooney-Rivlin Membrane Catching 80 Spall Fragments!
+// ============================================================================
+
+void setSpallLinerRubberCameraView(SpallLinerRubberPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+}
+
+SpallLinerRubberPeScene buildSpallLinerRubber3DPEScene(const SpallLinerRubber3DSolver& sim) {
+  SpallLinerRubberPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_spall_liner_rubber_104";
+  out.scene->background = fs::Color(0x131c29u);
+  setupStudioLightingRig(*out.scene, 0.6, 1.7, 0.0, 9.0, false);
+
+  // Raking lights highlighting every elastic rubber tenting pocket, ripple wave & embedded steel shard!
+  {
+    auto rake_rear = fs::directionalLight(fs::Color(0xe6f2ffu), 0.72);
+    rake_rear->position.set(+3.8, 3.8, 2.8);
+    out.scene->add(rake_rear);
+    auto rake_side = fs::directionalLight(fs::Color(0xffeed6u), 0.54);
+    rake_side->position.set(-1.5, 3.5, 4.2);
+    out.scene->add(rake_side);
+  }
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.03, 120.0);
+  out.camera->position.set(1.6, 2.1, 2.6);
+  out.camera->lookAt(0.6, SpallLinerRubber3DSolver::kPlateCenterY, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  auto metal_tex = proceduralBrushedMetalTexture();
+  auto conc_tex = proceduralConcreteMasonryTexture();
+
+  // 1. Armored Crew Compartment Floor, Back Wall & Mounting Rig
+  {
+    fs::MaterialParams flp{};
+    flp.color = fs::Color(0x2e3742u);
+    flp.map = conc_tex;
+    flp.shininess = 16.0;
+    auto floor = fs::make<fs::Mesh>(fs::boxGeometry(12.0, 0.20, 8.0), fs::phong(flp));
+    floor->position.set(0.6, -0.10, 0.0);
+    floor->receiveShadow = true;
+    out.scene->add(floor);
+
+    fs::MaterialParams bwp{};
+    bwp.color = fs::Color(0x1f2937u);
+    bwp.map = conc_tex;
+    bwp.shininess = 10.0;
+    auto back_wall = fs::make<fs::Mesh>(fs::boxGeometry(12.0, 4.8, 0.20), fs::phong(bwp));
+    back_wall->position.set(0.6, 2.3, -2.85);
+    out.scene->add(back_wall);
+
+    // Armored hull pedestal under bulkhead + safety floor markings
+    fs::MaterialParams ylp{};
+    ylp.color = fs::Color(0xeab308u);
+    auto yel_mat = fs::phong(ylp);
+    for (double sz : {-0.92, +0.92}) {
+      auto stripe = fs::make<fs::Mesh>(fs::boxGeometry(3.2, 0.014, 0.06), yel_mat);
+      stripe->position.set(0.75, 0.007, sz);
+      out.scene->add(stripe);
+    }
+    fs::MaterialParams stp{};
+    stp.color = fs::Color(0x28313du);
+    stp.map = metal_tex;
+    stp.shininess = 56.0;
+    auto st_mat = fs::phong(stp);
+    auto base_ped = fs::make<fs::Mesh>(fs::boxGeometry(0.45, 0.96, 1.56), st_mat);
+    base_ped->position.set(-0.04, 0.48, 0.0);
+    out.scene->add(base_ped);
+
+    // 4 steel standoff mounting bolts clamping the rubber spall liner behind the steel bulkhead
+    fs::MaterialParams bltp{};
+    bltp.color = fs::Color(0x94a3b8u);
+    bltp.shininess = 96.0;
+    auto bolt_mat = fs::phong(bltp);
+    for (double by : {-0.58, +0.58}) {
+      for (double bz : {-0.58, +0.58}) {
+        auto bolt = fs::make<fs::Mesh>(fs::cylinderGeometry(0.022, 0.022, 0.16, 12), bolt_mat);
+        bolt->rotation.z = -1.5707963267948966;
+        bolt->position.set(0.04, SpallLinerRubber3DSolver::kPlateCenterY + by, bz);
+        out.scene->add(bolt);
+        out.mounting_bolts.push_back(std::move(bolt));
+      }
+    }
+  }
+
+  // 2. Rear RHA Steel Bulkhead Mesh & Live 40x40 Mooney-Rivlin Hyperelastic Rubber Spall Liner Mesh!
+  {
+    auto a_geo = fs::make<fs::BufferGeometry>();
+    const auto am = sim.buildArmorBulkheadMesh();
+    a_geo->setAttribute("position", fs::attr(am.positions, 3));
+    a_geo->setAttribute("normal", fs::attr(am.normals, 3));
+    a_geo->setAttribute("uv", fs::attr(am.uvs, 2));
+    a_geo->setAttribute("color", fs::attr(am.colors, 3));
+    a_geo->setIndex(am.indices);
+    a_geo->computeVertexNormals();
+    fs::MaterialParams amp{};
+    amp.color = fs::Color(0xffffffu);
+    amp.specular = fs::Color(0x7c93abu);
+    amp.vertexColors = true;
+    amp.map = metal_tex;
+    amp.shininess = 88.0;
+    amp.side = fs::Side::Double;
+    out.armor_bulkhead_mesh = fs::make<fs::Mesh>(a_geo, fs::phong(amp));
+    out.scene->add(out.armor_bulkhead_mesh);
+
+    auto r_geo = fs::make<fs::BufferGeometry>();
+    const auto rm = sim.buildRubberLinerMesh();
+    if (!rm.positions.empty()) {
+      r_geo->setAttribute("position", fs::attr(rm.positions, 3));
+      r_geo->setAttribute("normal", fs::attr(rm.normals, 3));
+      r_geo->setAttribute("uv", fs::attr(rm.uvs, 2));
+      r_geo->setAttribute("color", fs::attr(rm.colors, 3));
+      r_geo->setIndex(rm.indices);
+      r_geo->computeVertexNormals();
+    }
+    fs::MaterialParams rmp{};
+    rmp.color = fs::Color(0xffffffu);
+    rmp.specular = fs::Color(0x475569u);  // Satin matte rubber / aramid reflection
+    rmp.vertexColors = true;
+    rmp.shininess = 34.0;
+    rmp.side = fs::Side::Double;
+    out.rubber_liner_mesh = fs::make<fs::Mesh>(r_geo, fs::phong(rmp));
+    out.rubber_liner_mesh->castShadow = true;
+    out.rubber_liner_mesh->receiveShadow = true;
+    out.scene->add(out.rubber_liner_mesh);
+  }
+
+  // 3. 3 Armored Crew Station Mannequins (Driver, Gunner, Commander) + Witness Backing Wall at x = +1.48 m!
+  {
+    fs::MaterialParams wp{};
+    wp.color = fs::Color(0x475569u);
+    wp.map = metal_tex;
+    wp.transparent = true;
+    wp.opacity = 0.42;
+    out.crew_witness_wall = fs::make<fs::Mesh>(fs::boxGeometry(0.025, 1.55, 1.65), fs::phong(wp));
+    out.crew_witness_wall->position.set(SpallLinerRubber3DSolver::kCrewWallX + 0.12,
+                                        SpallLinerRubber3DSolver::kPlateCenterY, 0.0);
+    out.scene->add(out.crew_witness_wall);
+
+    fs::MaterialParams seatp{};
+    seatp.color = fs::Color(0x1f2937u);
+    auto seat_mat = fs::phong(seatp);
+
+    const double cz[3] = {-0.44, 0.0, +0.44};
+    for (int ci = 0; ci < 3; ++ci) {
+      fs::MaterialParams mp{};
+      mp.color = fs::Color(0x10b981u);  // Green SAFE initially -> turns Amber/Red if struck by spall!
+      mp.emissive = fs::Color(0x059669u);
+      mp.emissiveIntensity = 0.25;
+      mp.shininess = 48.0;
+      auto body_mat = fs::phong(mp);
+
+      // Crew seat plinth
+      auto seat = fs::make<fs::Mesh>(fs::boxGeometry(0.32, 0.96, 0.30), seat_mat);
+      seat->position.set(SpallLinerRubber3DSolver::kCrewWallX + 0.02, 0.48, cz[ci]);
+      out.scene->add(seat);
+
+      // Crew torso + shoulders
+      auto torso = fs::make<fs::Mesh>(fs::boxGeometry(0.18, 0.56, 0.34), body_mat);
+      torso->position.set(SpallLinerRubber3DSolver::kCrewWallX, 1.46, cz[ci]);
+      torso->castShadow = true;
+      out.scene->add(torso);
+      out.crew_torso_meshes.push_back(std::move(torso));
+
+      // Crew helmeted head
+      auto head = fs::make<fs::Mesh>(fs::sphereGeometry(0.115, 14, 10), body_mat);
+      head->position.set(SpallLinerRubber3DSolver::kCrewWallX, 1.88, cz[ci]);
+      head->castShadow = true;
+      out.scene->add(head);
+      out.crew_head_meshes.push_back(std::move(head));
+    }
+  }
+
+  // 4. Pool of 84 Individual 3D Tumbling Spall Fragments (Hot Orange In-Flight -> Crimson-Steel Caught in Rubber!)
+  {
+    auto frag_geo = fs::boxGeometry(1.0, 0.62, 0.85);
+    for (int i = 0; i < 84; ++i) {
+      fs::MaterialParams fp{};
+      fp.color = fs::Color(0xfdba74u);
+      fp.emissive = fs::Color(0xf97316u);
+      fp.emissiveIntensity = 0.95;
+      fp.shininess = 92.0;
+      auto fm = fs::make<fs::Mesh>(frag_geo, fs::phong(fp));
+      fm->visible = false;
+      fm->castShadow = true;
+      out.scene->add(fm);
+      out.frag_meshes.push_back(std::move(fm));
+    }
+  }
+
+  syncSpallLinerRubber3DPEScene(out, sim);
+  return out;
+}
+
+void syncSpallLinerRubber3DPEScene(SpallLinerRubberPeScene& pe_scene, const SpallLinerRubber3DSolver& sim) {
+  const auto& s = sim.summary();
+  const auto& cfg = sim.config();
+  const bool has_liner = (cfg.liner != SpallLinerMaterial::NoneBareSteel);
+
+  // 1. Sync Armor Bulkhead Mesh (ALL 5 attributes!)
+  if (pe_scene.armor_bulkhead_mesh && pe_scene.armor_bulkhead_mesh->geometry) {
+    const auto am = sim.buildArmorBulkheadMesh();
+    pe_scene.armor_bulkhead_mesh->geometry->setAttribute("position", fs::attr(am.positions, 3));
+    pe_scene.armor_bulkhead_mesh->geometry->setAttribute("normal", fs::attr(am.normals, 3));
+    pe_scene.armor_bulkhead_mesh->geometry->setAttribute("uv", fs::attr(am.uvs, 2));
+    pe_scene.armor_bulkhead_mesh->geometry->setAttribute("color", fs::attr(am.colors, 3));
+    pe_scene.armor_bulkhead_mesh->geometry->setIndex(am.indices);
+    pe_scene.armor_bulkhead_mesh->geometry->computeVertexNormals();
+    pe_scene.armor_bulkhead_mesh->geometry->computeBoundingSphere();
+  }
+
+  // 2. Sync Live 40x40 Mooney-Rivlin Rubber Membrane Mesh (with real torn holes & live tenting pockets!)
+  if (pe_scene.rubber_liner_mesh && pe_scene.rubber_liner_mesh->geometry) {
+    pe_scene.rubber_liner_mesh->visible = has_liner;
+    if (has_liner) {
+      const auto rm = sim.buildRubberLinerMesh();
+      if (!rm.positions.empty()) {
+        pe_scene.rubber_liner_mesh->geometry->setAttribute("position", fs::attr(rm.positions, 3));
+        pe_scene.rubber_liner_mesh->geometry->setAttribute("normal", fs::attr(rm.normals, 3));
+        pe_scene.rubber_liner_mesh->geometry->setAttribute("uv", fs::attr(rm.uvs, 2));
+        pe_scene.rubber_liner_mesh->geometry->setAttribute("color", fs::attr(rm.colors, 3));
+        pe_scene.rubber_liner_mesh->geometry->setIndex(rm.indices);
+        pe_scene.rubber_liner_mesh->geometry->computeVertexNormals();
+        pe_scene.rubber_liner_mesh->geometry->computeBoundingSphere();
+      }
+    }
+  }
+  for (std::size_t bi = 0; bi < pe_scene.mounting_bolts.size(); ++bi) {
+    if (!pe_scene.mounting_bolts[bi]) continue;
+    const bool front_bolt = (bi % 2u == 1u);
+    pe_scene.mounting_bolts[bi]->visible = has_liner && !(cfg.cutaway_mode && front_bolt);
+  }
+
+  // 3. Sync 80 Individual 3D Spall Fragments (color-coded: glowing orange flying, gleaming steel caught in rubber, red lethal!)
+  const auto& frags = sim.fragments();
+  std::size_t fi = 0;
+  for (const auto& f : frags) {
+    if (!f.active || fi >= pe_scene.frag_meshes.size()) continue;
+    // In cutaway mode, hide fragments strictly in the removed +Z front half so the rubber pocket profile is unobstructed!
+    if (cfg.cutaway_mode && f.z > 0.04) continue;
+    auto& fm = pe_scene.frag_meshes[fi++];
+    fm->visible = true;
+    fm->position.set(f.x, f.y, f.z);
+    fm->rotation.set(f.rx, f.ry, f.rz);
+    if (f.is_main_core) {
+      fm->scale.set(f.radius_m * 7.5, f.radius_m * 1.4, f.radius_m * 1.4);
+    } else {
+      fm->scale.set(f.radius_m * 1.9, f.radius_m * 1.9, f.radius_m * 1.9);
+    }
+    if (fm->material) {
+      if (f.is_main_core) {
+        fm->material->color = fs::Color(0xfef08au);
+        fm->material->emissive = fs::Color(0xf59e0bu);
+        fm->material->emissiveIntensity = 1.45;
+      } else if (f.caught_in_liner) {
+        // Caught hot steel shard embedded inside rubber pocket (bright warm silver-orange so it pops against dark rubber!)
+        fm->material->color = fs::Color(0xfbbf24u);
+        fm->material->emissive = fs::Color(0xd97706u);
+        fm->material->emissiveIntensity = 0.72;
+      } else if (f.hit_crew) {
+        fm->material->color = fs::Color(0xef4444u);
+        fm->material->emissive = fs::Color(0xdc2626u);
+        fm->material->emissiveIntensity = 0.85;
+      } else {
+        fm->material->color = fs::Color(0xfdba74u);
+        fm->material->emissive = fs::Color(0xf97316u);
+        fm->material->emissiveIntensity = 1.05;
+      }
+    }
+  }
+  for (; fi < pe_scene.frag_meshes.size(); ++fi) pe_scene.frag_meshes[fi]->visible = false;
+
+  // 4. Sync Crew Safety Color Indicators (Green = SAFE, Amber = GRAZED, Crimson = LETHAL HIT!)
+  for (int ci = 0; ci < 3; ++ci) {
+    const int hits = s.crew_hits[ci];
+    const std::uint32_t col = (hits == 0) ? 0x10b981u : ((hits <= 2) ? 0xf59e0bu : 0xef4444u);
+    const std::uint32_t emi = (hits == 0) ? 0x059669u : ((hits <= 2) ? 0xd97706u : 0xb91c1cu);
+    if (ci < static_cast<int>(pe_scene.crew_torso_meshes.size()) && pe_scene.crew_torso_meshes[ci] &&
+        pe_scene.crew_torso_meshes[ci]->material) {
+      pe_scene.crew_torso_meshes[ci]->material->color = fs::Color(col);
+      pe_scene.crew_torso_meshes[ci]->material->emissive = fs::Color(emi);
+    }
+    if (ci < static_cast<int>(pe_scene.crew_head_meshes.size()) && pe_scene.crew_head_meshes[ci] &&
+        pe_scene.crew_head_meshes[ci]->material) {
+      pe_scene.crew_head_meshes[ci]->material->color = fs::Color(col);
+      pe_scene.crew_head_meshes[ci]->material->emissive = fs::Color(emi);
+    }
+  }
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

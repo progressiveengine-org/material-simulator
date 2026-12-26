@@ -106,6 +106,7 @@
     rail_derail_19: 101,
     armor_regime_tester_20: 102,
     shaped_charge_era_21: 103,
+    spall_liner_rubber_22: 104,
   };
 
   let pe3dDebounceTimer = 0;
@@ -318,6 +319,9 @@
     }
     if (activeTab === "shaped_charge_era_21") {
       sc = 103;
+    }
+    if (activeTab === "spall_liner_rubber_22") {
+      sc = 104;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1165,6 +1169,18 @@
           ["string", "string", "number", "number", "number", "number", "number"],
           [pr, ar, ca, co, so, th, ob]);
       }
+      if (scope === "all" || scope === "spall_liner_rubber_22") {
+        const ln = document.getElementById("inp-m60-liner").value;
+        const th = document.getElementById("inp-m60-threat").value;
+        const tk = parseFloat(document.getElementById("inp-m60-thick").value) || 35.0;
+        const sv = parseFloat(document.getElementById("inp-m60-sev").value) || 1.0;
+        const gp = parseFloat(document.getElementById("inp-m60-gap").value) || 30.0;
+        const cut = document.getElementById("inp-m60-cutaway").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_spall_liner22_set_cutaway", null, ["number"], [cut]);
+        pe3dMod.ccall("pe3d_set_spall_liner22_params", null,
+          ["string", "string", "number", "number", "number"],
+          [ln, th, tk, sv, gp]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1175,7 +1191,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1184,7 +1200,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=80";
+  const WASM_VER = "v=87";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4455,6 +4471,7 @@
       document.getElementById("panel-m57").classList.toggle("hidden", activeTab !== "rail_derail_19");
       document.getElementById("panel-m58").classList.toggle("hidden", activeTab !== "armor_regime_tester_20");
       document.getElementById("panel-m59").classList.toggle("hidden", activeTab !== "shaped_charge_era_21");
+      document.getElementById("panel-m60").classList.toggle("hidden", activeTab !== "spall_liner_rubber_22");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -8502,6 +8519,118 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 104 (Tab #60): 3D Ballistic Rubber & Composite Spall Liner (40x40 Mooney-Rivlin Membrane + 80 Shards + 3 Crew!)
+  function drawSpallConeCanvas(cd) {
+    const cv = document.getElementById("canvas-m60-cone");
+    if (!cv || !cd || !cd.caught || !cd.pen) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#0b1120"; c.fillRect(0, 0, W, H);
+    const pL = 28, pR = 10, pT = 14, pB = 22;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    let maxVal = 10;
+    for (let i = 0; i < 8; ++i) {
+      maxVal = Math.max(maxVal, (cd.caught[i] || 0) + (cd.pen[i] || 0));
+    }
+    const bw = pw / 8.0;
+    for (let i = 0; i < 8; ++i) {
+      const ca = cd.caught[i] || 0;
+      const pe = cd.pen[i] || 0;
+      const x0 = pL + i * bw + 3;
+      const w = Math.max(4, bw - 6);
+      const hPe = (pe / maxVal) * ph;
+      const hCa = (ca / maxVal) * ph;
+      // Red penetrated bottom bar + Green caught-in-rubber stacked top bar!
+      c.fillStyle = "#ef4444";
+      c.fillRect(x0, pT + ph - hPe, w, hPe);
+      c.fillStyle = "#10b981";
+      c.fillRect(x0, pT + ph - hPe - hCa, w, hCa);
+      c.fillStyle = "#94a3b8"; c.font = "9px system-ui, sans-serif";
+      c.fillText(`${i * 5}d`, x0 + 2, H - 7);
+    }
+    c.strokeStyle = "#475569"; c.lineWidth = 1; c.strokeRect(pL, pT, pw, ph);
+    c.fillStyle = "#cbd5e1"; c.font = "10px system-ui, sans-serif";
+    c.fillText(`${maxVal}`, 4, pT + 9);
+    c.fillText("0", 12, pT + ph);
+    c.fillStyle = "#38bdf8";
+    c.fillText(`Crew Surv: ${Number(cd.surv ?? 100).toFixed(0)}%`, pL + pw - 96, pT + 11);
+  }
+
+  function applySpallLinerPreset(liner, threat, thick, sev, gap, cutaway, viewIdx, msg) {
+    document.getElementById("inp-m60-liner").value = liner;
+    document.getElementById("inp-m60-threat").value = threat;
+    document.getElementById("inp-m60-thick").value = String(thick);
+    document.getElementById("val-m60-thick").textContent = String(thick);
+    document.getElementById("inp-m60-sev").value = String(sev);
+    document.getElementById("val-m60-sev").textContent = String(sev);
+    document.getElementById("inp-m60-gap").value = String(gap);
+    document.getElementById("val-m60-gap").textContent = String(gap);
+    document.getElementById("inp-m60-cutaway").checked = !!cutaway;
+    if (typeof viewIdx === "number") {
+      document.getElementById("inp-m60-view").value = String(viewIdx);
+      if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_spall_liner22_set_view", null, ["number"], [viewIdx]);
+    }
+    simClockS = 0;
+    pushSlidersToPe3D("spall_liner_rubber_22", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_spall_liner22_fire", null, [], []);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m60-liner").addEventListener("change", () => {
+    simClockS = 0; pushSlidersToPe3D("spall_liner_rubber_22", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m60-threat").addEventListener("change", () => {
+    simClockS = 0; pushSlidersToPe3D("spall_liner_rubber_22", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m60-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m60-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_spall_liner22_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m60-cutaway").addEventListener("change", () => {
+    const cut = document.getElementById("inp-m60-cutaway").checked ? 1 : 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_spall_liner22_set_cutaway", null, ["number"], [cut]);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m60-thick", "inp-m60-sev", "inp-m60-gap"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("spall_liner_rubber_22", false); forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m60-bare").addEventListener("click", () => {
+    applySpallLinerPreset("none_bare_steel", "apfsds", 35, 1.0, 30, false, 0,
+      "NO SPALL LINER (BARE STEEL): Wide 64 deg behind-armor shrapnel cone rips across ALL 3 crew stations!");
+  });
+  document.getElementById("btn-m60-rubber").addEventListener("click", () => {
+    applySpallLinerPreset("ballistic_rubber", "apfsds", 35, 1.0, 30, false, 0,
+      "35 mm BALLISTIC RUBBER (EPDM): 40x40 hyperelastic membrane traps outer spall in stretched rubber pockets & saves flanking crew!");
+  });
+  document.getElementById("btn-m60-kevlar").addEventListener("click", () => {
+    applySpallLinerPreset("rubber_kevlar", "apfsds", 35, 1.0, 30, false, 0,
+      "35 mm RUBBER + KEVLAR 29 COMPOSITE: High-modulus aramid weave catches >82% of armor spall & collapses exit cone!");
+  });
+  document.getElementById("btn-m60-hesh").addEventListener("click", () => {
+    applySpallLinerPreset("ballistic_rubber", "hesh_hopkinson", 35, 1.0, 30, true, 2,
+      "HESH HOPKINSON SCABBING vs 35 mm RUBBER: Armor unperforated, rubber catches ~85-92% of rear steel scab cloud -- CREW SAFE!");
+  });
+  document.getElementById("btn-m60-fire").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      simClockS = 0;
+      pe3dMod.ccall("pe3d_spall_liner22_fire", null, [], []);
+      showPe3DInspector("Behind-armor spall cone launched into 40x40 hyperelastic rubber liner!");
+    }
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m60-reset").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_spall_liner22_reset", null, [], []);
+      showPe3DInspector("Crew bay & fresh intact ballistic rubber spall liner reset.");
+    }
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -9536,6 +9665,54 @@
     updateTelemetry(items, kind, s.outcome || "SHAPED CHARGE ARMED");
   }
 
+  function renderTab60SpallLiner22() {
+    let s = {};
+    let cd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_spall_liner22_status_json", "string", [], []) || "{}");
+        cd = JSON.parse(pe3dMod.ccall("pe3d_spall_liner22_cone_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (cd && cd.caught) drawSpallConeCanvas(cd);
+
+    // 2D Engineering View: Behind-Armor Cone Suppression & Crew Bay Safety Diagram
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 104: Ballistic Rubber Spall Liner (40x40 Mooney-Rivlin Membrane + Crew Protection)", 22, 30);
+    if (cd && cd.caught && cd.pen) {
+      const pL = 62, pR = 28, pT = 60, pB = 52;
+      const pw = W - pL - pR, ph = H - pT - pB;
+      let maxVal = 12;
+      for (let i = 0; i < 8; ++i) maxVal = Math.max(maxVal, (cd.caught[i] || 0) + (cd.pen[i] || 0));
+      const bw = pw / 8.0;
+      for (let i = 0; i < 8; ++i) {
+        const x0 = pL + i * bw + 8, w = Math.max(12, bw - 16);
+        const hPe = ((cd.pen[i] || 0) / maxVal) * ph;
+        const hCa = ((cd.caught[i] || 0) / maxVal) * ph;
+        ctx.fillStyle = "#ef4444"; ctx.fillRect(x0, pT + ph - hPe, w, hPe);
+        ctx.fillStyle = "#10b981"; ctx.fillRect(x0, pT + ph - hPe - hCa, w, hCa);
+        ctx.fillStyle = "#cbd5e1"; ctx.font = "12px system-ui, sans-serif";
+        ctx.fillText(`${i * 5}-${(i + 1) * 5} deg`, x0 + 2, pT + ph + 20);
+      }
+      ctx.strokeStyle = "#334155"; ctx.strokeRect(pL, pT, pw, ph);
+    }
+
+    const h0 = s.crew_hits_0 ?? 0, h1 = s.crew_hits_1 ?? 0, h2 = s.crew_hits_2 ?? 0;
+    const fmtCrew = (hits) => (hits === 0 ? "SAFE (0)" : (hits <= 2 ? `GRAZED (${hits})` : `HIT (${hits})`));
+    const items = [
+      ["Liner & Spall Catch Rate", `${s.liner_name || "Ballistic Rubber"} (${Number(s.liner_thickness_mm ?? 35).toFixed(0)} mm) | Caught ${s.fragments_caught ?? 0}/${s.total_fragments ?? 80} (${Number(s.catch_rate_pct ?? 0).toFixed(0)}%)`],
+      ["Mooney-Rivlin Rubber Membrane", `Peak Pocket Bulge ${Number(s.max_membrane_bulge_mm ?? 0).toFixed(0)} mm | Tensile Stretch ${Number(s.peak_stretch_pct ?? 0).toFixed(0)}% | Torn Cells ${s.torn_cells ?? 0}`],
+      ["Viscoelastic Energy & Cone", `Absorbed ${Number(s.ke_absorbed_kj ?? 0).toFixed(1)} / ${Number(s.total_spall_ke_kj ?? 0).toFixed(1)} kJ | Cone ${Number(s.bare_cone_half_deg ?? 32).toFixed(0)} -> ${Number(s.liner_cone_half_deg ?? 14).toFixed(0)} deg`],
+      ["3-Station Crew Compartment", `Driver: ${fmtCrew(h0)} | Gunner: ${fmtCrew(h1)} | Commander: ${fmtCrew(h2)}`],
+      ["Crew Survivability Index", `${Number(s.crew_survival_pct ?? 100).toFixed(0)}% Safe | Threat: ${s.threat_name || "APFSDS"} | t = ${Number(s.sim_time_s ?? 0).toFixed(2)} s`],
+    ];
+    const surv = Number(s.crew_survival_pct ?? 100);
+    const kind = surv >= 75 ? "safe" : (surv >= 45 ? "warn" : "danger");
+    updateTelemetry(items, kind, s.outcome || "SPALL LINER TEST RIG ARMED");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -9635,6 +9812,7 @@
     else if (activeTab === "rail_derail_19") renderTab57RailDerail19();
     else if (activeTab === "armor_regime_tester_20") renderTab58ArmorTester20();
     else if (activeTab === "shaped_charge_era_21") renderTab59ShapedCharge21();
+    else if (activeTab === "spall_liner_rubber_22") renderTab60SpallLiner22();
     else renderMillingEmMultiscale();
   }
 

@@ -587,5 +587,20 @@
   "ui.m59_btn_tandem_era": "串联导弹破 ERA",
   "ui.m59_btn_efp_spaced": "EFP 134° 破间隙甲",
   "ui.m59_detonate": "起爆聚能装药",
-  "ui.m59_reset": "重置试验台"
+  "ui.m59_reset": "重置试验台",
+  "showcase.spall_liner_rubber_22": "3D 弹道橡胶与复合防崩落内衬（40x40 Mooney-Rivlin 弹性捕片膜与乘员舱防护）",
+  "ui.m60_liner": "车内防崩落内衬材料",
+  "ui.m60_threat": "装甲后效破片威胁",
+  "ui.m60_view": "3D 相机视角",
+  "ui.m60_cutaway": "半剖面视图 (z <= 0)",
+  "ui.m60_thick": "内衬厚度 (mm)",
+  "ui.m60_sev": "破片冲击强度倍数 (x)",
+  "ui.m60_gap": "RHA 装甲后空气间隙 (mm)",
+  "ui.m60_cone": "破片锥角分布（0..40°：橡胶捕获 vs 击穿）",
+  "ui.m60_btn_bare": "无内衬：裸钢装甲",
+  "ui.m60_btn_rubber": "弹道橡胶 35 mm",
+  "ui.m60_btn_kevlar": "橡胶 + 凯夫拉 35 mm",
+  "ui.m60_btn_hesh": "HESH 崩落 vs 橡胶！",
+  "ui.m60_fire": "发射装甲破片流",
+  "ui.m60_reset": "重置乘员舱"
 }

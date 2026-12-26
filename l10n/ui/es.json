@@ -587,5 +587,20 @@
   "ui.m59_btn_tandem_era": "Tándem vs ERA",
   "ui.m59_btn_efp_spaced": "EFP 134° vs Espaciado",
   "ui.m59_detonate": "Detonar carga",
-  "ui.m59_reset": "Recargar banco"
+  "ui.m59_reset": "Recargar banco",
+  "showcase.spall_liner_rubber_22": "3D Revestimiento Antiesquirlas de Caucho Balístico y Compuesto (Membrana 40x40 Mooney-Rivlin y Tripulación)",
+  "ui.m60_liner": "Material del revestimiento antiesquirlas",
+  "ui.m60_threat": "Amenaza de fragmentación tras blindaje",
+  "ui.m60_view": "Encuadre de cámara 3D",
+  "ui.m60_cutaway": "Corte transversal del revestimiento (z <= 0)",
+  "ui.m60_thick": "Espesor del revestimiento (mm)",
+  "ui.m60_sev": "Intensidad del impacto (x)",
+  "ui.m60_gap": "Separación tras el acero RHA (mm)",
+  "ui.m60_cone": "Distribución angular del cono (0..40°: Atrapados vs. Penetrados)",
+  "ui.m60_btn_bare": "Sin liner: Acero desnudo",
+  "ui.m60_btn_rubber": "Caucho balístico 35 mm",
+  "ui.m60_btn_kevlar": "Caucho + Kevlar 35 mm",
+  "ui.m60_btn_hesh": "¡Desprendimiento HESH vs Caucho!",
+  "ui.m60_fire": "Lanzar nube de esquirlas",
+  "ui.m60_reset": "Reiniciar compartimento"
 }

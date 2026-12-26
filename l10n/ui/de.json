@@ -587,5 +587,20 @@
   "ui.m59_btn_tandem_era": "Tandem vs ERA",
   "ui.m59_btn_efp_spaced": "EFP 134° vs Abstand",
   "ui.m59_detonate": "Ladung zünden",
-  "ui.m59_reset": "Prüfstand zurücksetzen"
+  "ui.m59_reset": "Prüfstand zurücksetzen",
+  "showcase.spall_liner_rubber_22": "3D Ballistischer Gummi- & Verbund-Spall-Liner (40x40 Mooney-Rivlin-Membran & Besatzungsschutz)",
+  "ui.m60_liner": "Spall-Liner-Material (Innenauskleidung)",
+  "ui.m60_threat": "Splitterbedrohung hinter der Panzerung",
+  "ui.m60_view": "3D-Kameraperspektive",
+  "ui.m60_cutaway": "Halbschnitt-Querschnitt (z <= 0)",
+  "ui.m60_thick": "Liner-Dicke (mm)",
+  "ui.m60_sev": "Trefferenergie-Faktor (x)",
+  "ui.m60_gap": "Luftspalt hinter RHA-Stahl (mm)",
+  "ui.m60_cone": "Winkelverteilung des Splitterkegels (0..40°: Gefangen vs. Durchschlagen)",
+  "ui.m60_btn_bare": "Ohne Liner: Blanker Stahl",
+  "ui.m60_btn_rubber": "Ballistik-Gummi 35 mm",
+  "ui.m60_btn_kevlar": "Gummi + Kevlar 35 mm",
+  "ui.m60_btn_hesh": "HESH-Abplatzung vs. Gummi!",
+  "ui.m60_fire": "Splittereinschlag starten",
+  "ui.m60_reset": "Kampfraum zurücksetzen"
 }

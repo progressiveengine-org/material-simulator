@@ -80,6 +80,7 @@
 #include "physics/renault_ft_ballistics_5_solver.h"
 #include "physics/scene_builder_physics.h"
 #include "physics/shaped_charge_era_3d_solver.h"
+#include "physics/spall_liner_rubber_3d_solver.h"
 #include "physics/shells_ropes_composites_solver.h"
 #include "physics/soft_fiber_rope_paper_3d_solver.h"
 #include "physics/soft_paper_textile_dem_solver.h"
@@ -808,6 +809,18 @@ struct Pe3DViewportApp {
   ms::ShapedChargeEraPeScene sc21_pe{};
   std::string last_sc21_json = "{}";
   std::string last_sc21_curve_json = "{}";
+
+  // Scene 104 (Tab #60): 3D Ballistic Rubber & Composite Spall Liner (40x40 Mooney-Rivlin Membrane + 80 Shards + 3 Crew!)
+  std::string sl22_liner = "ballistic_rubber";
+  std::string sl22_threat = "apfsds";
+  double sl22_thick_mm = 35.0, sl22_severity = 1.0, sl22_gap_mm = 30.0;
+  int sl22_view = 0;
+  bool sl22_cutaway = false;
+  bool sl22_user_interacted = false;
+  std::unique_ptr<ms::SpallLinerRubber3DSolver> sl22_sim;
+  ms::SpallLinerRubberPeScene sl22_pe{};
+  std::string last_sl22_json = "{}";
+  std::string last_sl22_cone_json = "{}";
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -1989,6 +2002,29 @@ struct Pe3DViewportApp {
       orbit.target_yaw = 0.02; orbit.target_pitch = 0.04;
     } else {
       orbit.target_yaw = 0.24; orbit.target_pitch = 0.14;
+    }
+  }
+  void rebuildSpallLiner22() {
+    sl22_user_interacted = false;
+    ms::SpallLinerConfig c{};
+    c.liner = ms::parseSpallLinerMaterial(sl22_liner);
+    c.threat = ms::parseSpallThreatScenario(sl22_threat);
+    c.liner_thickness_mm = std::clamp(sl22_thick_mm, 10.0, 60.0);
+    c.impact_severity = std::clamp(sl22_severity, 0.6, 1.5);
+    c.liner_gap_mm = std::clamp(sl22_gap_mm, 10.0, 80.0);
+    c.cutaway_mode = sl22_cutaway;
+    sl22_sim = std::make_unique<ms::SpallLinerRubber3DSolver>(c);
+    sl22_sim->fire();
+    sl22_pe = ms::buildSpallLinerRubber3DPEScene(*sl22_sim);
+    ms::setSpallLinerRubberCameraView(sl22_pe, sl22_view);
+    if (sl22_view == 1) {
+      orbit.target_yaw = 0.72; orbit.target_pitch = 0.14;
+    } else if (sl22_view == 2) {
+      orbit.target_yaw = 0.06; orbit.target_pitch = 0.06;
+    } else if (sl22_view == 3) {
+      orbit.target_yaw = 1.18; orbit.target_pitch = 0.10;
+    } else {
+      orbit.target_yaw = 0.42; orbit.target_pitch = 0.16;
     }
   }
 
@@ -3355,7 +3391,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 103:  // Scene 103 (Tab #59): 3D Shaped-Charge (HEAT) / EFP Liner Collapse, ERA Slicing & Composite Armor!
-      default:
         if (!sc21_sim) rebuildShapedCharge21();
         if (sc21_sim && sc21_pe.scene) {
           if (!paused) {
@@ -3378,6 +3413,30 @@ struct Pe3DViewportApp {
             tx = 0.22; ty = 1.65; tz = 0.0; dist = 2.85;
           } else {
             tx = 0.20; ty = 1.65; tz = 0.0; dist = 2.55;
+          }
+        }
+        break;
+      case 104:  // Scene 104 (Tab #60): 3D Ballistic Rubber & Composite Spall Liner (40x40 Membrane + 80 Shards + 3 Crew!)
+      default:
+        if (!sl22_sim) rebuildSpallLiner22();
+        if (sl22_sim && sl22_pe.scene) {
+          if (!paused) {
+            if (sl22_sim->summary().sim_time_s >= 3.2 && !sl22_user_interacted) {
+              sl22_sim->reset();
+              sl22_sim->fire();
+            }
+            (void)sl22_sim->step(dt);
+            ms::syncSpallLinerRubber3DPEScene(sl22_pe, *sl22_sim);
+          }
+          sc = sl22_pe.scene.get(); cam = sl22_pe.camera.get();
+          if (sl22_view == 1) {
+            tx = 0.18; ty = 1.65; tz = 0.0; dist = 1.48;
+          } else if (sl22_view == 2) {
+            tx = 0.62; ty = 1.65; tz = 0.0; dist = 2.55;
+          } else if (sl22_view == 3) {
+            tx = 0.25; ty = 1.65; tz = 0.0; dist = 1.75;
+          } else {
+            tx = 0.65; ty = 1.65; tz = 0.0; dist = 2.65;
           }
         }
         break;
@@ -4116,6 +4175,10 @@ struct Pe3DViewportApp {
         title = "Birkhoff-PER Copper Jet Velocity & Hydrodynamic Cavity"; unit = "km/s"; lo = 0.0; mid = 4.5; hi = 9.6;
         grad = "linear-gradient(90deg,#1e293b,#7c2d12,#ea580c,#f59e0b,#fef08a,#7dd3fc)";
         break;
+      case 104:
+        title = "Rubber Liner Tensile Stretch & Spall Catch Pockets"; unit = "%"; lo = 0.0; mid = 95.0; hi = 220.0;
+        grad = "linear-gradient(90deg,#1f2937,#64748b,#f59e0b,#ef4444,#10b981)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -4161,7 +4224,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 103);
+  const int next = std::clamp(scene_index, 0, 104);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -4221,6 +4284,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // 3/4 Metallurgical Cutaway framing: collapsing copper liner, 32 jet segments, ERA flyer & cavity!
     g_app.orbit.target_yaw = 0.24;
     g_app.orbit.target_pitch = 0.14;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 104 && g_app.active_scene != 104) {
+    // Armored Crew Bay 3/4 framing: steel bulkhead, live 40x40 rubber spall liner pockets & 3 crew stations!
+    g_app.orbit.target_yaw = 0.42;
+    g_app.orbit.target_pitch = 0.16;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -6980,6 +7048,79 @@ PE3D_EXPORT const char* pe3d_shaped_charge21_curve_json() {
   if (!g_app.sc21_sim) g_app.rebuildShapedCharge21();
   g_app.last_sc21_curve_json = g_app.sc21_sim ? g_app.sc21_sim->curveJson() : "{}";
   return g_app.last_sc21_curve_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_spall_liner22_params(
+    const char* liner, const char* threat, double thick_mm, double severity, double gap_mm) {
+  const std::string nl = liner ? std::string(liner) : "ballistic_rubber";
+  const std::string nt = threat ? std::string(threat) : "apfsds";
+  const bool changed = (nl != g_app.sl22_liner) || (nt != g_app.sl22_threat) ||
+                       (std::abs(thick_mm - g_app.sl22_thick_mm) > 0.5) ||
+                       (std::abs(severity - g_app.sl22_severity) > 0.03) ||
+                       (std::abs(gap_mm - g_app.sl22_gap_mm) > 1.0);
+  g_app.sl22_liner = nl;
+  g_app.sl22_threat = nt;
+  g_app.sl22_thick_mm = std::clamp(thick_mm, 10.0, 60.0);
+  g_app.sl22_severity = std::clamp(severity, 0.6, 1.5);
+  g_app.sl22_gap_mm = std::clamp(gap_mm, 10.0, 80.0);
+  if (g_app.ready && (!g_app.sl22_sim || changed)) {
+    g_app.rebuildSpallLiner22();
+  }
+}
+PE3D_EXPORT void pe3d_spall_liner22_fire() {
+  if (!g_app.sl22_sim) g_app.rebuildSpallLiner22();
+  if (!g_app.sl22_sim) return;
+  g_app.sl22_user_interacted = true;
+  g_app.sl22_sim->reset();
+  g_app.sl22_sim->fire();
+  (void)g_app.sl22_sim->step(0.016);
+  if (g_app.sl22_pe.scene) ms::syncSpallLinerRubber3DPEScene(g_app.sl22_pe, *g_app.sl22_sim);
+}
+PE3D_EXPORT void pe3d_spall_liner22_reset() {
+  if (!g_app.ready) return;
+  if (!g_app.sl22_sim) g_app.rebuildSpallLiner22();
+  if (g_app.sl22_sim) {
+    g_app.sl22_user_interacted = true;
+    g_app.sl22_sim->reset();
+    if (g_app.sl22_pe.scene) ms::syncSpallLinerRubber3DPEScene(g_app.sl22_pe, *g_app.sl22_sim);
+  }
+}
+PE3D_EXPORT void pe3d_spall_liner22_set_view(int view_idx) {
+  g_app.sl22_view = std::clamp(view_idx, 0, 3);
+  if (g_app.sl22_pe.scene) {
+    ms::setSpallLinerRubberCameraView(g_app.sl22_pe, g_app.sl22_view);
+    if (g_app.sl22_sim) ms::syncSpallLinerRubber3DPEScene(g_app.sl22_pe, *g_app.sl22_sim);
+  }
+  if (g_app.sl22_view == 1) {
+    g_app.orbit.target_yaw = 0.72; g_app.orbit.target_pitch = 0.14; g_app.orbit.target_zoom = 1.0;
+  } else if (g_app.sl22_view == 2) {
+    g_app.orbit.target_yaw = 0.06; g_app.orbit.target_pitch = 0.06; g_app.orbit.target_zoom = 1.0;
+  } else if (g_app.sl22_view == 3) {
+    g_app.orbit.target_yaw = 1.18; g_app.orbit.target_pitch = 0.10; g_app.orbit.target_zoom = 1.0;
+  } else {
+    g_app.orbit.target_yaw = 0.42; g_app.orbit.target_pitch = 0.16; g_app.orbit.target_zoom = 1.0;
+  }
+}
+PE3D_EXPORT void pe3d_spall_liner22_set_cutaway(int enabled) {
+  g_app.sl22_cutaway = (enabled != 0);
+  if (!g_app.sl22_sim) {
+    if (g_app.ready) g_app.rebuildSpallLiner22();
+    return;
+  }
+  g_app.sl22_sim->setCutawayMode(g_app.sl22_cutaway);
+  if (g_app.sl22_pe.scene) {
+    ms::syncSpallLinerRubber3DPEScene(g_app.sl22_pe, *g_app.sl22_sim);
+  }
+}
+PE3D_EXPORT const char* pe3d_spall_liner22_status_json() {
+  if (!g_app.sl22_sim) g_app.rebuildSpallLiner22();
+  g_app.last_sl22_json = g_app.sl22_sim ? g_app.sl22_sim->statusJson() : "{}";
+  return g_app.last_sl22_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_spall_liner22_cone_json() {
+  if (!g_app.sl22_sim) g_app.rebuildSpallLiner22();
+  g_app.last_sl22_cone_json = g_app.sl22_sim ? g_app.sl22_sim->coneJson() : "{}";
+  return g_app.last_sl22_cone_json.c_str();
 }
 
 }  // extern "C"

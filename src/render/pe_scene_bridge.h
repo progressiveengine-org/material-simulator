@@ -99,6 +99,7 @@
 #include "physics/rail_derailment_3d_solver.h"
 #include "physics/armor_regime_tester_3d_solver.h"
 #include "physics/shaped_charge_era_3d_solver.h"
+#include "physics/spall_liner_rubber_3d_solver.h"
 #include "physics/deep_armor_penetration_3d_solver.h"
 #include "physics/zob_baunatal_railing_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
@@ -1455,6 +1456,25 @@ struct ShapedChargeEraPeScene {
 [[nodiscard]] ShapedChargeEraPeScene buildShapedChargeEra3DPEScene(const ShapedChargeEra3DSolver& sim);
 void syncShapedChargeEra3DPEScene(ShapedChargeEraPeScene& pe_scene, const ShapedChargeEra3DSolver& sim);
 void setShapedChargeEraCameraView(ShapedChargeEraPeScene& pe_scene, int view_idx);
+
+/// Scene 104 (Tab #60): 3D Ballistic Rubber & Composite Spall Liner --
+/// Live 40x40 Mooney-Rivlin Membrane Catching 80 Armor Spall Fragments & Protecting 3 Crew Stations!
+struct SpallLinerRubberPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> armor_bulkhead_mesh;
+  std::shared_ptr<fs::Mesh> rubber_liner_mesh;
+  std::vector<std::shared_ptr<fs::Mesh>> mounting_bolts;
+  std::vector<std::shared_ptr<fs::Mesh>> frag_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> crew_torso_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> crew_head_meshes;
+  std::shared_ptr<fs::Mesh> crew_witness_wall;
+  int view_mode = 0;  // 0=3/4 Crew Bay Hero, 1=Rubber Liner Pocket Macro, 2=Side Cone-Narrowing Profile, 3=Crew POV
+};
+
+[[nodiscard]] SpallLinerRubberPeScene buildSpallLinerRubber3DPEScene(const SpallLinerRubber3DSolver& sim);
+void syncSpallLinerRubber3DPEScene(SpallLinerRubberPeScene& pe_scene, const SpallLinerRubber3DSolver& sim);
+void setSpallLinerRubberCameraView(SpallLinerRubberPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

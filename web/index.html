@@ -128,6 +128,7 @@
     <button class="tab" data-tab="rail_derail_19" data-cat="structures" data-i18n="showcase.rail_derail_19">3D High-Speed Rail &amp; Tram Derailment (S54 Buckling / 18,000 K Catenary Arc / Jackknife &amp; PE 0.3.0 Glass)</button>
     <button class="tab" data-tab="armor_regime_tester_20" data-cat="impacts" data-i18n="showcase.armor_regime_tester_20">3D Ballistic Armor Regime Tester (Ricochet / Plastic Bulge-Spall / Direct Penetration &amp; 432-Pt Phase Map)</button>
     <button class="tab" data-tab="shaped_charge_era_21" data-cat="ballistics" data-i18n="showcase.shaped_charge_era_21">3D Shaped-Charge HEAT / EFP Liner Collapse, ERA Slicing &amp; Chobham/NERA Armor</button>
+    <button class="tab" data-tab="spall_liner_rubber_22" data-cat="ballistics" data-i18n="showcase.spall_liner_rubber_22">3D Ballistic Rubber &amp; Composite Spall Liner (40x40 Mooney-Rivlin Catch Pockets &amp; Crew Protection)</button>
   </nav>
 
   <main class="workspace">
@@ -2734,6 +2735,63 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m60" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m60_liner">Interior Spall Liner Material</span>
+          <select id="inp-m60-liner">
+            <option value="ballistic_rubber">Ballistic Rubber (EPDM / Neoprene, 280% Stretch Pockets!)</option>
+            <option value="none_bare_steel">None -- Bare RHA Steel Hull (Wide 64 deg Lethal Cone!)</option>
+            <option value="rubber_kevlar">Rubber + Kevlar 29 Aramid Composite (MBT Interior Liner)</option>
+            <option value="uhmwpe_dyneema">UHMWPE Dyneema High-Modulus Liner (Ultra-Light 92% Catch)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m60_threat">Behind-Armor Spall Threat</span>
+          <select id="inp-m60-threat">
+            <option value="apfsds">120 mm APFSDS Perforation (Core + 80 High-Speed Steel Shards)</option>
+            <option value="hesh_hopkinson">120 mm HESH / Hopkinson Scabbing (Armor Unperforated, 68 Scabs!)</option>
+            <option value="heat_jet_spall">105 mm HEAT Jet Exit (Narrow Cu Jet + Wide 70 deg Spall Spray)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m60_view">3D Camera Framing</span>
+          <select id="inp-m60-view">
+            <option value="0">3/4 Armored Crew Bay Hero (Bulkhead + Rubber Liner + 3 Crew)</option>
+            <option value="1">Rubber Catch-Pocket Macro (40x40 Elastic Bulges &amp; Embedded Shards!)</option>
+            <option value="2">Side Cone-Narrowing Profile (Spall Cone Suppression Cross-Section)</option>
+            <option value="3">Crew Compartment POV (Looking Back at Rubber Spall Liner)</option>
+          </select>
+        </label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:8px;cursor:pointer;">
+          <input id="inp-m60-cutaway" type="checkbox" style="width:auto;" />
+          <span data-i18n="ui.m60_cutaway">Half-Liner Cross-Section Cutaway (z &lt;= 0)</span>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m60_thick">Liner Thickness (mm)</span>: <strong id="val-m60-thick">35</strong></span>
+          <input id="inp-m60-thick" type="range" min="10" max="60" step="1" value="35" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m60_sev">Impact Energy Severity (x)</span>: <strong id="val-m60-sev">1.0</strong></span>
+          <input id="inp-m60-sev" type="range" min="0.6" max="1.5" step="0.05" value="1.0" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m60_gap">Standoff Air Gap Behind RHA (mm)</span>: <strong id="val-m60-gap">30</strong></span>
+          <input id="inp-m60-gap" type="range" min="10" max="80" step="5" value="30" />
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m60_cone">Angular Spall Cone Distribution (0..40 deg: Caught vs Penetrated)</span>
+          <canvas id="canvas-m60-cone" width="320" height="145" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#0b1120;"></canvas>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:10.5px;margin-top:4px;color:#cbd5e1;">
+            <span><i style="display:inline-block;width:8px;height:8px;background:#10b981;border-radius:2px;margin-right:3px;"></i>Caught in Rubber</span>
+            <span><i style="display:inline-block;width:8px;height:8px;background:#ef4444;border-radius:2px;margin-right:3px;"></i>Penetrated to Crew</span>
+          </div>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m60-bare" type="button" data-i18n="ui.m60_btn_bare">No Liner: Bare Steel</button>
+          <button id="btn-m60-rubber" type="button" data-i18n="ui.m60_btn_rubber">Ballistic Rubber 35mm</button>
+          <button id="btn-m60-kevlar" type="button" data-i18n="ui.m60_btn_kevlar">Rubber + Kevlar 35mm</button>
+          <button id="btn-m60-hesh" type="button" data-i18n="ui.m60_btn_hesh">HESH Scab vs Rubber!</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m60-fire" type="button" class="primary" data-i18n="ui.m60_fire">Launch Spall Impact</button>
+          <button id="btn-m60-reset" type="button" data-i18n="ui.m60_reset">Reset Crew Bay</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -2840,6 +2898,6 @@ G01 X-110 Y20 Z-24</textarea>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=86"></script>
+  <script src="app.js?v=87"></script>
 </body>
 </html>
