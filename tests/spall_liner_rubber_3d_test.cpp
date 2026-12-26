@@ -65,10 +65,16 @@ int main() {
     c.liner_gap_mm = 30.0;
     SpallLinerRubber3DSolver sim(c);
     s_rubber = runToCompletion(sim);
+    std::printf(
+        "  [Rubber 35mm APFSDS] caught=%d/%d (%.1f%%) bulge=%.1fmm stretch=%.0f%% ke=%.1fkJ torn=%d cone=%.1f->%.1fdeg surv=%.1f%% (bare=%.1f%%)\n",
+        s_rubber.fragments_caught, s_rubber.total_fragments, s_rubber.catch_rate_pct,
+        s_rubber.max_membrane_bulge_mm, s_rubber.peak_stretch_pct, s_rubber.ke_absorbed_kj,
+        s_rubber.torn_cells, s_bare.bare_cone_half_deg, s_rubber.liner_cone_half_deg,
+        s_rubber.crew_survival_pct, s_bare.crew_survival_pct);
     check(s_rubber.fragments_caught >= 30 && s_rubber.catch_rate_pct >= 40.0,
           "35 mm Ballistic Rubber must physically catch >=40% of APFSDS spall fragments");
-    check(s_rubber.max_membrane_bulge_mm > 20.0 && s_rubber.ke_absorbed_kj > 5.0 && s_rubber.torn_cells >= 4,
-          "Ballistic rubber membrane must deform into >20 mm Mooney-Rivlin pockets, absorb KE & tear central hole");
+    check(s_rubber.max_membrane_bulge_mm > 25.0 && s_rubber.ke_absorbed_kj > 5.0 && s_rubber.torn_cells >= 4,
+          "Ballistic rubber membrane must deform into >25 mm Mooney-Rivlin pockets, absorb KE & tear central hole");
     check(s_rubber.crew_survival_pct > s_bare.crew_survival_pct + 20.0,
           "Ballistic rubber liner must dramatically improve crew survival over bare steel");
     check(s_rubber.liner_cone_half_deg < s_bare.bare_cone_half_deg * 0.80,

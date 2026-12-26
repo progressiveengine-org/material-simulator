@@ -39,32 +39,32 @@ SpallLinerRubber3DSolver::LinerProps SpallLinerRubber3DSolver::linerProps() cons
   LinerProps p{};
   const double th_scale = std::clamp(cfg_.liner_thickness_mm / 35.0, 0.28, 1.85);
   if (cfg_.liner == SpallLinerMaterial::BallisticRubber) {
-    // Thick EPDM / Neoprene ballistic rubber: high stretch, huge deep pockets, strong viscoelastic hysteresis!
+    // Thick EPDM / Neoprene ballistic rubber: high stretch, huge deep 80-150 mm pockets, strong viscoelastic hysteresis!
     p.areal_density_kgm2 = 46.0 * th_scale;
-    p.wave_speed_vis = 2.65;
-    p.nl_stiffness = 18.0;
-    p.visc_damping = 4.6;
-    p.lap_damping = 0.018;
+    p.wave_speed_vis = 1.15;
+    p.nl_stiffness = 3.2;
+    p.visc_damping = 4.2;
+    p.lap_damping = 0.008;
     p.v50_ref_ms = 690.0 * std::pow(th_scale, 0.62);
     p.tear_strain = 2.40;
     p.cone_narrow_factor = 0.44;
   } else if (cfg_.liner == SpallLinerMaterial::RubberKevlar) {
-    // Rubber-encapsulated Kevlar 29 aramid laminate: high tensile catch rate (~86%) & tight cone!
+    // Rubber-encapsulated Kevlar 29 aramid laminate: high tensile catch rate (~86%) & stiffer ~45-85 mm pockets!
     p.areal_density_kgm2 = 40.0 * th_scale;
-    p.wave_speed_vis = 3.85;
-    p.nl_stiffness = 34.0;
-    p.visc_damping = 5.4;
-    p.lap_damping = 0.022;
+    p.wave_speed_vis = 1.75;
+    p.nl_stiffness = 6.5;
+    p.visc_damping = 4.8;
+    p.lap_damping = 0.010;
     p.v50_ref_ms = 940.0 * std::pow(th_scale, 0.65);
     p.tear_strain = 1.75;
     p.cone_narrow_factor = 0.30;
   } else if (cfg_.liner == SpallLinerMaterial::UhmwpeDyneema) {
-    // Ultra-High-Molecular-Weight Polyethylene (Dyneema): lightest, ultra-high V50 (~93% catch rate!)
+    // Ultra-High-Molecular-Weight Polyethylene (Dyneema): lightest, ultra-high V50 (~93% catch rate, crisp ~35-65 mm pockets!)
     p.areal_density_kgm2 = 28.0 * th_scale;
-    p.wave_speed_vis = 4.70;
-    p.nl_stiffness = 46.0;
-    p.visc_damping = 5.8;
-    p.lap_damping = 0.024;
+    p.wave_speed_vis = 2.25;
+    p.nl_stiffness = 9.0;
+    p.visc_damping = 5.2;
+    p.lap_damping = 0.012;
     p.v50_ref_ms = 1120.0 * std::pow(th_scale, 0.65);
     p.tear_strain = 1.50;
     p.cone_narrow_factor = 0.24;
@@ -192,27 +192,35 @@ void SpallLinerRubber3DSolver::stepMembraneSubstep(double sub_dt) {
   std::vector<double> u_next = u_;
   std::vector<double> v_next = v_;
 
+  const double perm_ratio = (cfg_.liner == SpallLinerMaterial::BallisticRubber) ? 0.62
+                          : (cfg_.liner == SpallLinerMaterial::RubberKevlar)    ? 0.56 : 0.50;
   for (int iy = 1; iy < kGridN - 1; ++iy) {
     for (int iz = 1; iz < kGridN - 1; ++iz) {
       const int idx = iy * kGridN + iz;
       const double uc = u_[idx];
       const double vc = v_[idx];
-      const double lap_u = (u_[idx - 1] + u_[idx + 1] + u_[idx - kGridN] + u_[idx + kGridN] - 4.0 * uc) * inv_dx2;
+      const double rest_u = peak_u_[idx] * perm_ratio;
+      // Elastic membrane tension acts on elastic deviation (u - rest_u) so viscoelastic catching pouches stay visibly bulged!
+      const double el_c = uc - rest_u;
+      const double el_l = u_[idx - 1] - peak_u_[idx - 1] * perm_ratio;
+      const double el_r = u_[idx + 1] - peak_u_[idx + 1] * perm_ratio;
+      const double el_d = u_[idx - kGridN] - peak_u_[idx - kGridN] * perm_ratio;
+      const double el_u = u_[idx + kGridN] - peak_u_[idx + kGridN] * perm_ratio;
+      const double lap_el = (el_l + el_r + el_d + el_u - 4.0 * el_c) * inv_dx2;
       const double lap_v = (v_[idx - 1] + v_[idx + 1] + v_[idx - kGridN] + v_[idx + kGridN] - 4.0 * vc) * inv_dx2;
       const double gx = (u_[idx + 1] - u_[idx - 1]) / (2.0 * dx);
       const double gy = (u_[idx + kGridN] - u_[idx - kGridN]) / (2.0 * dx);
       const double grad2 = gx * gx + gy * gy;
 
-      // Nonlinear Mooney-Rivlin stiffening + viscoelastic Kelvin-Voigt damping + permanent rubber pocket set!
-      const double rest_u = peak_u_[idx] * (cfg_.liner == SpallLinerMaterial::BallisticRubber ? 0.42 : 0.56);
-      const double nl_mult = std::min(5.0, 1.0 + lp.nl_stiffness * grad2);
-      const double restore_k = (cfg_.liner == SpallLinerMaterial::BallisticRubber) ? 16.0 : 28.0;
-      const double acc = c2 * nl_mult * lap_u - restore_k * (uc - rest_u) - lp.visc_damping * vc + lp.lap_damping * lap_v;
+      // Nonlinear Mooney-Rivlin stiffening + Kelvin-Voigt viscoelastic hysteresis + stretched rubber catching pouches!
+      const double nl_mult = std::min(4.5, 1.0 + lp.nl_stiffness * grad2);
+      const double restore_k = (cfg_.liner == SpallLinerMaterial::BallisticRubber) ? 14.0 : 24.0;
+      const double acc = c2 * nl_mult * lap_el - restore_k * el_c - lp.visc_damping * vc + lp.lap_damping * lap_v;
 
       double vn = vc + acc * sub_dt;
-      vn = std::clamp(vn, -4.5, 4.5);
+      vn = std::clamp(vn, -6.0, 6.0);
       double un = uc + vn * sub_dt;
-      un = std::clamp(un, -0.04, 0.26);
+      un = std::clamp(un, -0.03, 0.24);
       v_next[idx] = vn;
       u_next[idx] = un;
       if (un > peak_u_[idx]) peak_u_[idx] = un;
@@ -287,16 +295,17 @@ SpallLinerSummary SpallLinerRubber3DSolver::step(double dt_s) {
       const double mass_factor = std::pow(10.0 / std::max(2.0, f.mass_g), 0.24);
       const double v50_frag = lp.v50_ref_ms * mass_factor / cos_ob;
 
-      // Transfer realistic kinetic impulse into 3x3 membrane neighborhood -> launches live tenting wave!
-      const double imp_scale = (cfg_.liner == SpallLinerMaterial::BallisticRubber) ? 1.85
-                             : (cfg_.liner == SpallLinerMaterial::RubberKevlar)    ? 1.15 : 0.82;
-      const double base_imp = std::clamp((f.mass_g / 14.0) * (f.initial_speed_ms / 750.0) * imp_scale, 0.55, 3.6);
-      for (int dy = -1; dy <= 1; ++dy) {
-        for (int dz = -1; dz <= 1; ++dz) {
+      // Transfer realistic kinetic impulse into 5x5 Gaussian membrane neighborhood -> launches deep 80-150 mm tenting pockets!
+      const double imp_scale = (cfg_.liner == SpallLinerMaterial::BallisticRubber) ? 3.40
+                             : (cfg_.liner == SpallLinerMaterial::RubberKevlar)    ? 2.15 : 1.55;
+      const double base_imp = std::clamp((f.mass_g / 12.0) * (f.initial_speed_ms / 700.0) * imp_scale, 1.05, 5.2);
+      for (int dy = -2; dy <= 2; ++dy) {
+        for (int dz = -2; dz <= 2; ++dz) {
           const int ny = std::clamp(iy + dy, 1, kGridN - 2);
           const int nz = std::clamp(iz + dz, 1, kGridN - 2);
-          const double w = (dy == 0 && dz == 0) ? 1.0 : ((dy == 0 || dz == 0) ? 0.58 : 0.32);
-          v_[ny * kGridN + nz] = std::min(4.2, v_[ny * kGridN + nz] + base_imp * w);
+          const double r2 = static_cast<double>(dy * dy + dz * dz);
+          const double w = std::exp(-0.42 * r2);
+          v_[ny * kGridN + nz] = std::min(5.5, v_[ny * kGridN + nz] + base_imp * w);
         }
       }
 
