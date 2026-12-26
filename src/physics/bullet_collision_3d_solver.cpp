@@ -315,7 +315,7 @@ BulletColMeshData BulletCollision3DSolver::buildBulletMesh(bool is_right) const 
   // Base metallic color: gleaming copper jacket / dark grey lead / charcoal tungsten AP!
   float br = 0.84f, bg = 0.52f, bb = 0.28f;  // Copper FMJ jacket
   if (bm.soft_lead) {
-    br = 0.54f; bg = 0.57f; bb = 0.62f;      // Cast Crimean Minié lead
+    br = 0.54f; bg = 0.57f; bb = 0.62f;      // Cast Crimean Minie lead
   } else if (bm.hard_tungsten) {
     br = 0.28f; bg = 0.32f; bb = 0.38f;      // Black-tip sintered tungsten AP
   }
