@@ -490,7 +490,7 @@ ArmorRegimeSummary ArmorRegimeTester3DSolver::step(double dt_s) {
 
   time_s_ += dt;
   summary_.sim_time_s = time_s_;
-  summary_.flash_intensity *= std::exp(-6.5 * dt);
+  summary_.flash_intensity *= std::exp(-24.0 * dt);
 
   const double th = cfg_.obliquity_deg * (kPiA / 180.0);
   const double t_m = cfg_.thickness_mm * 1e-3;
@@ -684,27 +684,27 @@ ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() cons
   const double half_t = 0.5 * t_vis;
   const double prog = summary_.impacted ? summary_.progress_01 : 0.0;
   const double post_t = summary_.impacted ? std::max(0.0, time_s_ - impact_time_s_) : 0.0;
-  // Incandescent adiabatic shear glow cools realistically from bright orange -> cherry-red -> bare/tempered steel!
-  const double cool_glow = std::clamp(std::exp(-post_t * 0.52), 0.18, 1.0);
+  // Incandescent adiabatic shear glow cools realistically from cherry-orange -> deep red -> tempered/bare steel!
+  const double cool_glow = std::clamp(std::exp(-post_t * 0.65), 0.12, 0.88);
 
-  const double d_hole = std::clamp(cfg_.proj_diameter_mm * 1e-3 * 1.12, 0.044, 0.205);
+  const double d_hole = std::clamp(cfg_.proj_diameter_mm * 1e-3 * 1.34, 0.066, 0.235);
   const double r_hole = 0.5 * d_hole;
   const double th_rad = cfg_.obliquity_deg * (kPiA / 180.0);
   const bool perforated = ((eval_.regime == ArmorImpactRegime::DirectPenetration) ||
                            (eval_.regime == ArmorImpactRegime::OvermatchTear)) && (prog > 0.25);
   const bool is_slot_rip = (eval_.regime == ArmorImpactRegime::OvermatchTear);
-  const double slot_stretch = is_slot_rip ? std::clamp(1.65 + 1.45 * std::sin(th_rad), 1.8, 3.1)
+  const double slot_stretch = is_slot_rip ? std::clamp(1.75 + 1.45 * std::sin(th_rad), 1.9, 3.2)
                                           : std::clamp(1.0 / std::max(0.42, std::cos(th_rad * 0.72)), 1.0, 1.75);
-  const double r_in = perforated ? (r_hole * std::clamp(prog * 1.15, 0.15, 1.0)) : 0.002;
+  const double r_in = perforated ? (r_hole * std::clamp(prog * 1.15, 0.18, 1.0)) : 0.002;
 
-  // Base armor alloy RGB (authentic dark weathered ballistic metallurgy)
-  float base_r = 0.31f, base_g = 0.35f, base_b = 0.32f;  // Olive-grey mill-scale RHA 300 HB
+  // Base armor alloy RGB (dark weathered matte mill-scale steel so sheared edges, cracks & HAZ pop naturally!)
+  float base_r = 0.19f, base_g = 0.22f, base_b = 0.20f;  // Dark olive-graphite mill-scale RHA 300 HB
   if (cfg_.armor == ArmorAlloyKind::Ar500HighHard) {
-    base_r = 0.25f; base_g = 0.28f; base_b = 0.33f;      // Dark quenched steel AR500 500 HB
+    base_r = 0.15f; base_g = 0.18f; base_b = 0.22f;      // Dark quenched steel AR500 500 HB
   } else if (cfg_.armor == ArmorAlloyKind::Ti6Al4V) {
-    base_r = 0.52f; base_g = 0.53f; base_b = 0.57f;      // Satin titanium
+    base_r = 0.36f; base_g = 0.37f; base_b = 0.41f;      // Satin dark titanium
   } else if (cfg_.armor == ArmorAlloyKind::Al7075T6) {
-    base_r = 0.68f; base_g = 0.72f; base_b = 0.76f;      // Machined aluminum 7075-T6
+    base_r = 0.48f; base_g = 0.51f; base_b = 0.55f;      // Anodized armor aluminum 7075-T6
   }
 
   // Global thin-plate membrane dishing + structural wrinkle ripples when D/T >= 3
@@ -753,27 +753,27 @@ ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() cons
   auto evalMetallurgyColor = [&](float soot_w, float temper_w, float bare_w, float glow_w,
                                  float& cr, float& cg, float& cb) {
     cr = base_r; cg = base_g; cb = base_b;
-    // 1. Matte black impact soot halo
-    const float sw = std::clamp(soot_w, 0.0f, 0.85f);
-    cr = cr * (1.0f - sw) + 0.06f * sw;
-    cg = cg * (1.0f - sw) + 0.06f * sw;
-    cb = cb * (1.0f - sw) + 0.07f * sw;
-    // 2. Iridescent steel temper-color ring (straw-bronze -> steel blue-violet ~290-330 C!)
-    const float tw = std::clamp(temper_w, 0.0f, 0.78f);
-    cr = cr * (1.0f - tw) + 0.32f * tw;
-    cg = cg * (1.0f - tw) + 0.34f * tw;
-    cb = cb * (1.0f - tw) + 0.58f * tw;
-    // 3. Freshly sheared gleaming bare silver steel fracture lip / gouge trough
+    // 1. Matte velvety-black impact soot / radial fracture-crack darkening
+    const float sw = std::clamp(soot_w, 0.0f, 0.92f);
+    cr = cr * (1.0f - sw) + 0.025f * sw;
+    cg = cg * (1.0f - sw) + 0.025f * sw;
+    cb = cb * (1.0f - sw) + 0.032f * sw;
+    // 2. Iridescent steel temper-color HAZ ring (bronze-straw -> deep cobalt/violet ~270-330 C!)
+    const float tw = std::clamp(temper_w, 0.0f, 0.85f);
+    cr = cr * (1.0f - tw) + 0.24f * tw;
+    cg = cg * (1.0f - tw) + 0.22f * tw;
+    cb = cb * (1.0f - tw) + 0.54f * tw;
+    // 3. Freshly sheared bare steel fracture edge (controlled mid-bright silver -- never clips to pure white!)
     const float bw = std::clamp(bare_w, 0.0f, 0.92f);
-    cr = cr * (1.0f - bw) + 0.82f * bw;
-    cg = cg * (1.0f - bw) + 0.85f * bw;
-    cb = cb * (1.0f - bw) + 0.89f * bw;
-    // 4. Adiabatic shear cherry-red -> incandescent orange glow (cools naturally after impact!)
-    const float gw = std::clamp(glow_w * static_cast<float>(cool_glow), 0.0f, 1.0f);
+    cr = cr * (1.0f - bw) + 0.64f * bw;
+    cg = cg * (1.0f - bw) + 0.68f * bw;
+    cb = cb * (1.0f - bw) + 0.73f * bw;
+    // 4. Adiabatic shear deep cherry-red -> glowing orange heat tint (never blows out to white!)
+    const float gw = std::clamp(glow_w * static_cast<float>(cool_glow), 0.0f, 0.92f);
     if (gw > 0.02f) {
-      cr = cr * (1.0f - gw) + 1.00f * gw;
-      cg = cg * (1.0f - gw) + (0.24f + 0.42f * gw) * gw;
-      cb = cb * (1.0f - gw) + (0.04f + 0.10f * gw) * gw;
+      cr = cr * (1.0f - gw) + 0.94f * gw;
+      cg = cg * (1.0f - gw) + (0.18f + 0.30f * gw) * gw;
+      cb = cb * (1.0f - gw) + 0.04f * gw;
     }
   };
 
@@ -806,12 +806,12 @@ ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() cons
           const double ridge = in_len * std::exp(-std::pow((std::abs(lz) - w_g * 1.25) / (w_g * 0.42), 2.0));
           const double prow = std::exp(-std::pow((ly - gouge_l * 0.88) / (w_g * 0.75), 2.0)) *
                               std::exp(-(lz * lz) / (w_g * w_g * 1.8));
-          const double depth = std::clamp(eval_.max_penetration_mm * 1e-3 * 1.4, 0.018, t_vis * 0.55);
-          dx += prog * (depth * trench - 0.026 * ridge - 0.032 * prow);
-          bare_w = static_cast<float>(prog * (0.92 * trench + 0.68 * ridge + 0.55 * prow));
-          glow_w = static_cast<float>(prog * (0.88 * trench + 0.45 * prow));
-          temper_w = static_cast<float>(prog * 0.80 * ridge);
-          soot_w = static_cast<float>(prog * 0.70 * in_len *
+          const double depth = std::clamp(eval_.max_penetration_mm * 1e-3 * 1.6, 0.024, t_vis * 0.60);
+          dx += prog * (depth * trench - 0.036 * ridge - 0.048 * prow);
+          bare_w = static_cast<float>(prog * (0.94 * trench + 0.72 * ridge + 0.65 * prow));
+          glow_w = static_cast<float>(prog * (0.85 * trench + 0.45 * prow));
+          temper_w = static_cast<float>(prog * 0.88 * ridge);
+          soot_w = static_cast<float>(prog * 0.85 * in_len *
                                       std::exp(-std::pow((std::abs(lz) - w_g * 1.95) / (w_g * 0.85), 2.0)));
         } else {
           // Subtle back-face plastic ripple under deep grazing gouge
@@ -860,55 +860,60 @@ ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() cons
         if (!is_rear) {
           // Rolled-back upturned forged entry lip (-X) + subtle inward shear bevel right at bore mouth
           const double bevel = std::exp(-std::pow((r_norm - 0.96) / 0.16, 2.0));
-          dx += prog * (-0.056 * rim * crown_ruffle + 0.024 * bevel);
-          bare_w = static_cast<float>(prog * (0.88 * rim + 0.95 * bevel));
-          glow_w = static_cast<float>(prog * (0.82 * bevel + 0.52 * rim));
-          temper_w = static_cast<float>(prog * 0.80 * haz);
-          soot_w = static_cast<float>(prog * 0.82 * soot);
+          dx += prog * (-0.072 * rim * crown_ruffle + 0.028 * bevel);
+          bare_w = static_cast<float>(prog * (0.90 * rim + 0.94 * bevel));
+          glow_w = static_cast<float>(prog * (0.82 * bevel + 0.48 * rim));
+          temper_w = static_cast<float>(prog * 0.88 * haz);
+          soot_w = static_cast<float>(prog * 0.88 * soot);
         } else {
-          // Rear plastic dome shoulder around the punched exit bore (distinct separate 3D petals attach right here!)
-          const double shoulder = std::exp(-std::pow((r_norm - 1.24) / 0.52, 2.0));
-          dx += prog * (+0.072 * shoulder * crown_ruffle);
-          bare_w = static_cast<float>(prog * 0.82 * rim);
-          glow_w = static_cast<float>(prog * 0.78 * rim);
-          temper_w = static_cast<float>(prog * 0.76 * haz);
-          soot_w = static_cast<float>(prog * 0.55 * soot);
+          // Rear plastic dome shoulder + radial stress cracks around the punched exit bore!
+          const double shoulder = std::exp(-std::pow((r_norm - 1.30) / 0.65, 2.0));
+          const double rad_crack = std::pow(std::max(0.0, std::cos(6.0 * phi)), 12.0) *
+                                   std::exp(-std::pow((r_norm - 1.45) / 0.55, 2.0));
+          dx += prog * (+0.088 * shoulder * crown_ruffle - 0.010 * rad_crack);
+          bare_w = static_cast<float>(prog * 0.85 * rim);
+          glow_w = static_cast<float>(prog * 0.72 * rim);
+          temper_w = static_cast<float>(prog * 0.85 * haz);
+          soot_w = static_cast<float>(prog * std::max(0.68 * soot, 0.90 * rad_crack));
         }
       } else {
         // BULGE_DENT or BULGE_SPALL:
         // Front: deep smooth forged cavity + dramatic rolled-back coronet lip!
-        // Rear: silky smooth hemispherical plastic dome bulge (plus sharp stepped Hopkinson spall scabbing pocket!)
-        const double r_c = r / std::max(0.028, r_hole);
-        const double bulge_m = std::clamp(eval_.rear_bulge_mm * 1e-3 * 1.85, 0.032, 0.175);
-        const double depth_m = std::clamp(eval_.max_penetration_mm * 1e-3 * 0.82, 0.032, t_vis * 0.86);
-        const double haz = std::exp(-std::pow((r_c - 1.75) / 0.42, 2.0));
-        const double soot = std::exp(-std::pow((r_c - 2.35) / 0.75, 2.0));
+        // Rear: wide hemispherical plastic dome bulge + star-pattern radial tensile cracks + stepped Hopkinson spall!
+        const double r_c = r / std::max(0.036, r_hole * 1.18);
+        const double bulge_m = std::clamp(eval_.rear_bulge_mm * 1e-3 * 2.15, 0.048, 0.215);
+        const double depth_m = std::clamp(eval_.max_penetration_mm * 1e-3 * 0.88, 0.040, t_vis * 0.88);
+        const double haz = std::exp(-std::pow((r_c - 1.85) / 0.48, 2.0));
+        const double soot = std::exp(-std::pow((r_c - 2.55) / 0.82, 2.0));
         if (!is_rear) {
-          const double cavity = std::exp(-(r_c * r_c) / 0.92);
-          const double coronet = (0.84 + 0.24 * std::cos(5.0 * phi)) *
-                                 std::exp(-std::pow((r_c - 1.32) / 0.34, 2.0));
-          dx += prog * (+depth_m * cavity - 0.052 * coronet);
-          bare_w = static_cast<float>(prog * (0.94 * cavity + 0.82 * coronet));
-          glow_w = static_cast<float>(prog * (0.86 * cavity + 0.42 * coronet));
-          temper_w = static_cast<float>(prog * 0.82 * haz);
-          soot_w = static_cast<float>(prog * 0.84 * soot);
+          const double cavity = std::exp(-(r_c * r_c) / 1.05);
+          const double coronet = (0.82 + 0.28 * std::cos(5.0 * phi)) *
+                                 std::exp(-std::pow((r_c - 1.38) / 0.36, 2.0));
+          dx += prog * (+depth_m * cavity - 0.068 * coronet);
+          bare_w = static_cast<float>(prog * (0.94 * cavity + 0.86 * coronet));
+          glow_w = static_cast<float>(prog * (0.84 * cavity + 0.42 * coronet));
+          temper_w = static_cast<float>(prog * 0.88 * haz);
+          soot_w = static_cast<float>(prog * 0.88 * soot);
         } else {
-          // Smooth ductile rear plastic dome bulge + subtle radial stress-stretch banding
-          const double dome = std::exp(-(r_c * r_c) / 3.6);
+          // Wide ductile rear plastic dome bulge + 5-ray star radial tensile cracks!
+          const double dome = std::exp(-(r_c * r_c) / 4.8);
+          const double star_crack = std::pow(std::max(0.0, std::cos(5.0 * phi + 0.35)), 14.0) *
+                                    std::exp(-std::pow((r_c - 1.35) / 0.85, 2.0));
           double spall_step = 0.0;
           float spall_bare = 0.0f;
           if (eval_.regime == ArmorImpactRegime::BulgeWithSpall) {
             // Sharp jagged stepped Hopkinson scab crater torn right off the dome apex + crystalline fracture roughness!
-            const double scab_r = 1.25 * (1.0 + 0.18 * std::cos(5.0 * phi + 0.7) + 0.10 * std::sin(9.0 * phi));
+            const double scab_r = 1.48 * (1.0 + 0.20 * std::cos(5.0 * phi + 0.7) + 0.11 * std::sin(9.0 * phi));
             const double in_scab = 1.0 / (1.0 + std::exp((r_c - scab_r) * 9.5));
-            const double cryst_rough = 0.005 * (std::sin(13.0 * phi + r_c * 14.0) * std::cos(7.0 * phi - r_c * 9.0));
-            spall_step = (-std::min(t_vis * 0.30, 0.032) + cryst_rough) * in_scab;
-            spall_bare = static_cast<float>(0.94 * in_scab);
+            const double cryst_rough = 0.007 * (std::sin(13.0 * phi + r_c * 14.0) * std::cos(7.0 * phi - r_c * 9.0));
+            spall_step = (-std::min(t_vis * 0.36, 0.038) + cryst_rough) * in_scab;
+            spall_bare = static_cast<float>(0.92 * in_scab);
           }
-          dx += prog * (bulge_m * dome + spall_step);
-          bare_w = std::max(spall_bare, static_cast<float>(prog * 0.32 * dome));
-          glow_w = static_cast<float>(prog * (0.45 * dome + 0.45 * spall_bare));
-          temper_w = static_cast<float>(prog * 0.85 * dome * (1.0 - 0.6 * spall_bare));
+          dx += prog * (bulge_m * dome + spall_step - 0.012 * star_crack);
+          bare_w = std::max(spall_bare, static_cast<float>(prog * 0.28 * dome));
+          glow_w = static_cast<float>(prog * (0.38 * dome + 0.42 * spall_bare));
+          temper_w = static_cast<float>(prog * 0.88 * dome * (1.0 - 0.6 * spall_bare));
+          soot_w = static_cast<float>(prog * std::max(0.58 * soot, 0.92 * star_crack));
         }
       }
     }
@@ -1038,8 +1043,8 @@ ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() cons
     // 4. Separate Watertight Thick Curled 3D Torn Steel Exit Petals with Real Open Radial V-Cracks!
     //    (6 starburst petals in DirectPenetration; 4 wide curled-back torn flaps in OvermatchTear!)
     const int n_petals = is_slot_rip ? 4 : 6;
-    const double petal_thick = std::clamp(t_vis * 0.44, 0.010, 0.034);
-    const double petal_len = std::clamp(r_hole * (is_slot_rip ? 2.25 : 1.62) * prog, 0.040, 0.23);
+    const double petal_thick = std::clamp(t_vis * 0.48, 0.012, 0.038);
+    const double petal_len = std::clamp(r_hole * (is_slot_rip ? 2.40 : 1.85) * prog, 0.055, 0.27);
     for (int pi = 0; pi < n_petals; ++pi) {
       const double phi_c = (static_cast<double>(pi) + 0.5) * (2.0 * kPiA / static_cast<double>(n_petals));
       // Symmetry guarantees cut plane z = 0 passes cleanly through the radial V-crack between petals!
@@ -1180,9 +1185,10 @@ ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() cons
           out.normals.push_back(0.0f); out.normals.push_back(0.0f); out.normals.push_back(+1.0f);
           out.uvs.push_back(static_cast<float>(s));
           out.uvs.push_back(src == fi ? 0.0f : 0.25f);
-          // Bright freshly-sectioned silver steel interior revealing wall thinning + glowing plastic shear zone!
+          // Ground brushed gunmetal-steel interior revealing wall thinning + blue HAZ + cherry adiabatic shear band!
+          const float haz_band = static_cast<float>(prog * std::exp(-std::pow((s - 0.22) / 0.12, 2.0)));
           float cr = 0.0f, cg = 0.0f, cb = 0.0f;
-          evalMetallurgyColor(0.0f, 0.30f * shear_heat, 0.78f, 0.92f * shear_heat, cr, cg, cb);
+          evalMetallurgyColor(0.0f, 0.72f * haz_band, 0.36f, 0.90f * shear_heat, cr, cg, cb);
           out.colors.push_back(cr); out.colors.push_back(cg); out.colors.push_back(cb);
         }
       }
@@ -1212,7 +1218,7 @@ ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() cons
         out.normals.push_back(0.0f); out.normals.push_back(0.0f); out.normals.push_back(+1.0f);
         out.uvs.push_back(0.0f); out.uvs.push_back((src == f0 || src == f1) ? 0.0f : 0.25f);
         float cr = 0.0f, cg = 0.0f, cb = 0.0f;
-        evalMetallurgyColor(0.0f, 0.28f * static_cast<float>(prog), 0.80f, 0.94f * static_cast<float>(prog), cr, cg, cb);
+        evalMetallurgyColor(0.0f, 0.45f * static_cast<float>(prog), 0.38f, 0.92f * static_cast<float>(prog), cr, cg, cb);
         out.colors.push_back(cr); out.colors.push_back(cg); out.colors.push_back(cb);
       }
       out.indices.push_back(mbase + 0u); out.indices.push_back(mbase + 1u); out.indices.push_back(mbase + 3u);

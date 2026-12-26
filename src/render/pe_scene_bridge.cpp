@@ -21419,17 +21419,14 @@ ArmorRegimeTesterPeScene buildArmorRegimeTester3DPEScene(const ArmorRegimeTester
   out.scene->background = fs::Color(0x162030u);
   setupStudioLightingRig(*out.scene, 0.2, 1.8, 0.0, 12.0, false);
 
-  // Raking metallurgical studio lights: highlight forged crater lips, gouge trenches, rear bulge domes, torn petals & cutaway slice!
+  // Balanced raking metallurgical studio lights (no whiteout blowout on cutaway section or forged lips!)
   {
-    auto rake_front = fs::directionalLight(fs::Color(0xfff1dcu), 1.32);
-    rake_front->position.set(-4.6, 4.1, 3.6);
+    auto rake_front = fs::directionalLight(fs::Color(0xfff0d8u), 0.62);
+    rake_front->position.set(-5.2, 4.4, 2.8);
     out.scene->add(rake_front);
-    auto rake_rear = fs::directionalLight(fs::Color(0xcde4ffu), 1.28);
-    rake_rear->position.set(+4.8, 3.5, 3.5);
+    auto rake_rear = fs::directionalLight(fs::Color(0xc8e0ffu), 0.58);
+    rake_rear->position.set(+5.0, 3.6, 2.6);
     out.scene->add(rake_rear);
-    auto cut_key = fs::directionalLight(fs::Color(0xe6f0fau), 0.72);
-    cut_key->position.set(0.2, 2.3, +6.5);
-    out.scene->add(cut_key);
   }
 
   out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.04, 160.0);
@@ -21649,10 +21646,10 @@ ArmorRegimeTesterPeScene buildArmorRegimeTester3DPEScene(const ArmorRegimeTester
     p_geo->computeVertexNormals();
     fs::MaterialParams amp{};
     amp.color = fs::Color(0xffffffu);
-    amp.specular = fs::Color(0xb8cde2u);
+    amp.specular = fs::Color(0x7c93abu);
     amp.vertexColors = true;
     amp.map = metal_tex;
-    amp.shininess = 124.0;
+    amp.shininess = 92.0;
     amp.side = fs::Side::Double;
     out.armor_plate_mesh = fs::make<fs::Mesh>(p_geo, fs::phong(amp));
     out.armor_plate_mesh->castShadow = true;
@@ -21741,15 +21738,15 @@ ArmorRegimeTesterPeScene buildArmorRegimeTester3DPEScene(const ArmorRegimeTester
     out.plug_mesh->visible = false;
     out.scene->add(out.plug_mesh);
 
-    // Transient High-Energy Impact Flash Burst
+    // Transient High-Energy Impact Flash Burst (compact front-only microsecond flash so bore & petals stay unobstructed!)
     fs::MaterialParams flsh{};
     flsh.color = fs::Color(0xfef9c3u);
     flsh.emissive = fs::Color(0xfb923cu);
-    flsh.emissiveIntensity = 1.8;
+    flsh.emissiveIntensity = 1.4;
     flsh.transparent = true;
-    flsh.opacity = 0.82;
+    flsh.opacity = 0.55;
     flsh.depthWrite = false;
-    out.impact_flash_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(0.28, 14, 10), fs::phong(flsh));
+    out.impact_flash_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(0.11, 14, 10), fs::phong(flsh));
     out.impact_flash_mesh->visible = false;
     out.scene->add(out.impact_flash_mesh);
   }
@@ -21871,14 +21868,14 @@ void syncArmorRegimeTester3DPEScene(ArmorRegimeTesterPeScene& pe_scene, const Ar
     }
   }
   if (pe_scene.impact_flash_mesh) {
-    const bool show_f = (s.flash_intensity > 0.15);
+    const bool show_f = (s.flash_intensity > 0.25);
     pe_scene.impact_flash_mesh->visible = show_f;
     if (show_f) {
-      const double sc = std::clamp(0.4 + 0.9 * s.flash_intensity, 0.3, 1.8);
-      pe_scene.impact_flash_mesh->position.set(-0.08, ArmorRegimeTester3DSolver::kPlateCenterY, 0.0);
+      const double sc = std::clamp(0.45 + 0.65 * s.flash_intensity, 0.35, 1.35);
+      pe_scene.impact_flash_mesh->position.set(-0.14, ArmorRegimeTester3DSolver::kPlateCenterY, 0.0);
       pe_scene.impact_flash_mesh->scale.set(sc, sc, sc);
       if (pe_scene.impact_flash_mesh->material) {
-        pe_scene.impact_flash_mesh->material->opacity = std::clamp(0.55 * s.flash_intensity, 0.05, 0.85);
+        pe_scene.impact_flash_mesh->material->opacity = std::clamp(0.38 * s.flash_intensity, 0.05, 0.62);
       }
     }
   }
