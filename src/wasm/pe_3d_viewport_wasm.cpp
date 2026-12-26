@@ -2515,8 +2515,10 @@ struct Pe3DViewportApp {
     c.timelapse_min_per_s = std::clamp(wood34_tl, 0.5, 18.0);
     c.show_cutaway_zones = wood34_cut;
     wood34_sim = std::make_unique<ms::WoodCombustionLongterm3DSolver>(c);
-    // Warm up initial ignition (~5 min) so active charring, flame/steam & glowing cracks appear right away!
-    for (int k = 0; k < 28; ++k) (void)wood34_sim->step(0.033);
+    // Warm up into active pyrolysis & glowing alligator-char crust (~18 min) so burning dynamics appear immediately!
+    const int warm = (c.species == ms::WoodSpeciesKind::GreenWetBirch) ? 28
+                   : (c.species == ms::WoodSpeciesKind::OakForgeEmbers) ? 18 : 65;
+    for (int k = 0; k < warm; ++k) (void)wood34_sim->step(0.033);
     wood34_pe = ms::buildWoodBurning3DPEScene(*wood34_sim);
     ms::setWoodBurningCameraView(wood34_pe, wood34_view);
     if (wood34_view == 1) {

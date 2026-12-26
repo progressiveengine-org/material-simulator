@@ -26335,8 +26335,8 @@ WoodBurningPeScene buildWoodBurning3DPEScene(const WoodCombustionLongterm3DSolve
   // Moody hearth studio lighting + warm flickering campfire PointLight right above the coal bed!
   setupStudioLightingRig(*out.scene, 0.0, 0.30, 0.0, 4.2, true);
 
-  auto camp_pt = fs::pointLight(fs::Color(0xff7722u), 3.0, 7.5, 1.5);
-  camp_pt->position.set(0.0, 0.42, 0.14);
+  auto camp_pt = fs::pointLight(fs::Color(0xff7722u), 3.4, 7.5, 1.4);
+  camp_pt->position.set(0.0, 0.28, 0.42);
   out.scene->add(camp_pt);
   out.campfire_light = camp_pt;
 
@@ -26403,28 +26403,46 @@ WoodBurningPeScene buildWoodBurning3DPEScene(const WoodCombustionLongterm3DSolve
     }
   }
 
-  // Expanding Mineral White-Grey Ash Mound + Glowing Incandescent Ember Bed Underneath the Grate!
+  // Expanding Mineral White-Grey Ash Mound + Sculpted 3D Glowing Charcoal Lumps Underneath the Grate!
   {
     fs::MaterialParams am{};
-    am.color = fs::Color(0xcbd5e1u); am.specular = fs::Color(0x475569u); am.shininess = 8.0; am.map = brick_tex;
-    out.ash_mound_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.46, 0.68, 1.0, 28), fs::phong(am));
+    am.color = fs::Color(0x94a3b8u); am.specular = fs::Color(0x334155u); am.shininess = 6.0; am.map = brick_tex;
+    out.ash_mound_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.42, 0.70, 1.0, 28), fs::phong(am));
     out.ash_mound_mesh->position.set(0.0, 0.015, 0.0);
     out.ash_mound_mesh->receiveShadow = true;
     out.scene->add(out.ash_mound_mesh);
 
     fs::MaterialParams em{};
-    em.color = fs::Color(0x991b1bu); em.emissive = fs::Color(0xff4500u); em.emissiveIntensity = 1.25;
-    out.ember_bed_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.36, 0.50, 0.035, 24), fs::phong(em));
+    em.color = fs::Color(0x1e1b18u); em.emissive = fs::Color(0xea3c00u); em.emissiveIntensity = 1.05; em.map = rock_tex;
+    auto em_mat = fs::phong(em);
+    out.ember_bed_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.32, 0.48, 0.032, 24), em_mat);
     out.ember_bed_mesh->position.set(0.0, 0.035, 0.0);
     out.scene->add(out.ember_bed_mesh);
+
+    // 24 jagged 3D glowing charcoal chunks scattered naturally across the ash & ember hearth!
+    fs::MaterialParams ck_dark{}; ck_dark.color = fs::Color(0x18181bu); ck_dark.emissive = fs::Color(0xdc2626u); ck_dark.emissiveIntensity = 0.65;
+    auto ck_mat_a = fs::phong(ck_dark);
+    fs::MaterialParams ck_hot{}; ck_hot.color = fs::Color(0x271c19u); ck_hot.emissive = fs::Color(0xf97316u); ck_hot.emissiveIntensity = 1.15;
+    auto ck_mat_b = fs::phong(ck_hot);
+    for (int i = 0; i < 24; ++i) {
+      const double a = i * 2.399963;  // Golden-angle spiral scatter
+      const double r = 0.08 + 0.38 * std::sqrt(static_cast<double>(i) / 24.0);
+      auto lump = fs::make<fs::Mesh>(
+          fs::boxGeometry(0.08 + 0.04 * std::sin(i * 1.7), 0.045 + 0.025 * std::cos(i * 2.1), 0.065 + 0.03 * std::sin(i * 3.1)),
+          (i % 2 == 0) ? ck_mat_a : ck_mat_b);
+      lump->position.set(r * std::cos(a), 0.042 + 0.015 * (1.0 - r / 0.48), r * std::sin(a) * 0.78);
+      lump->rotation.set(0.4 * std::sin(i), a, 0.35 * std::cos(i * 2));
+      lump->castShadow = true;
+      out.scene->add(lump);
+    }
   }
 
-  // Dynamic Vertex-Colored Deformable Burning Wood Log (shrinks, cracks, glows, blankets in ash & snaps in two!)
+  // Dynamic Vertex-Colored Deformable Burning Wood Log (uses crisp vertexColors WITHOUT global emissive washout!)
   {
     fs::MaterialParams lm{};
     lm.color = fs::Color(0xffffffu);
-    lm.specular = fs::Color(0x334155u);
-    lm.shininess = 24.0;
+    lm.specular = fs::Color(0x1e293bu);
+    lm.shininess = 14.0;
     lm.vertexColors = true;
     lm.side = fs::Side::Double;
     out.burning_log_mesh = fs::make<fs::Mesh>(fs::make<fs::BufferGeometry>(), fs::phong(lm));
@@ -26433,10 +26451,10 @@ WoodBurningPeScene buildWoodBurning3DPEScene(const WoodCombustionLongterm3DSolve
     out.scene->add(out.burning_log_mesh);
   }
 
-  // 3 Volumetric Campfire Particle Systems: Dancing Flames + Steam/Smoke + Crackling Embers!
+  // 3 Volumetric Campfire Particle Systems: Translucent Orange-Gold Flames + Steam/Smoke + Crackling Embers!
   {
     out.flame_points = fs::make<fs::Points>(
-        fs::make<fs::BufferGeometry>(), createVolumetricPlumeMaterial(28.0, true, "wood34_flames"));
+        fs::make<fs::BufferGeometry>(), createVolumetricPlumeMaterial(20.0, true, "wood34_flames"));
     out.flame_points->renderOrder = 14;
     out.flame_points->frustumCulled = false;
     out.scene->add(out.flame_points);
@@ -26474,12 +26492,7 @@ void syncWoodBurning3DPEScene(WoodBurningPeScene& pe_scene, const WoodCombustion
     pe_scene.burning_log_mesh->geometry->setAttribute("color", fs::attr(std::move(md.colors), 3));
     pe_scene.burning_log_mesh->geometry->setIndex(std::move(md.indices));
     pe_scene.burning_log_mesh->geometry->computeBoundingSphere();
-    // Add global thermal emissive boost when glowing charcoal stage peaks so incandescent cracks shine vividly!
-    if (pe_scene.burning_log_mesh->material) {
-      const double em = std::clamp((s.surface_temp_c - 420.0) / 580.0, 0.0, 1.0);
-      pe_scene.burning_log_mesh->material->emissive = fs::Color(0.55 * em, 0.18 * em * em, 0.02 * em);
-      pe_scene.burning_log_mesh->material->emissiveIntensity = 0.85 * em;
-    }
+    // Keep global emissive at zero so pitch-black alligator char blocks contrast sharply against glowing cracks!
   }
 
   // Update growing white ash mound & pulsing ember coal bed beneath the grate
@@ -26510,9 +26523,10 @@ void syncWoodBurning3DPEScene(WoodBurningPeScene& pe_scene, const WoodCombustion
       if (p.intensity < 0.03f) continue;
       pos.push_back(p.x); pos.push_back(p.y); pos.push_back(p.z);
       const float k = std::clamp(p.intensity, 0.0f, 1.0f);
-      col.push_back(std::min(1.0f, 0.92f * k + 0.15f));
-      col.push_back(std::min(1.0f, 0.68f * k * k));
-      col.push_back(std::min(1.0f, 0.22f * k * k * k));
+      // Rich translucent amber-orange campfire flame tongues (never blows out to solid white!)
+      col.push_back(std::min(0.62f, 0.48f * k + 0.06f));
+      col.push_back(std::min(0.36f, 0.24f * k * k));
+      col.push_back(std::min(0.08f, 0.05f * k * k * k));
     }
     pe_scene.flame_points->visible = !pos.empty();
     if (!pos.empty()) {

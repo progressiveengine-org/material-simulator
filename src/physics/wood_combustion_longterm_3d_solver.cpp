@@ -210,23 +210,27 @@ void WoodCombustionLongterm3DSolver::stepParticles(double dt_real_s) {
   const double flame_h = clampD(summary_.flame_height_cm * 0.01, 0.0, 0.95);
   const double air = cfg_.airflow_ms + bellows_boost_ms_;
 
-  // 1. Dancing volatile gas flame plume (vanishes gracefully when transitioning to pure glowing charcoal!)
+  // 1. Dancing volatile gas flame tongues (tapered organic fire shape, vanishes cleanly in pure ember stage!)
   for (auto& p : flames_) {
     p.life += fdt;
-    const float rise = 0.95f + static_cast<float>(flame_h * 1.6);
-    p.x += (p.vx + 0.18f * std::sin(p.y * 8.0f + static_cast<float>(burn_min_) * 9.0f)) * fdt;
+    const float age01 = static_cast<float>(clampD(p.life / std::max(0.15f, p.max_life), 0.0, 1.0));
+    const float rise = 0.85f + static_cast<float>(flame_h * 1.45);
+    // Taper flame tongues inward toward flickering peaks as they rise!
+    p.x += (p.vx - p.x * 0.65f * age01 + 0.14f * std::sin(p.y * 10.0f + static_cast<float>(burn_min_) * 11.0f)) * fdt;
     p.y += rise * fdt;
-    p.z += (p.vz + 0.14f * std::cos(p.y * 7.0f + p.x * 5.0f)) * fdt;
-    p.intensity = static_cast<float>(clampD((1.0 - p.life / std::max(0.15f, p.max_life)) *
-                                            clampD(flame_h / 0.22, 0.0, 1.35), 0.0, 1.3));
-    if (p.life >= p.max_life || p.y > 0.24f + static_cast<float>(flame_h) * 1.15f) {
-      p.x = static_cast<float>((nextRand01(rng_) - 0.5) * 0.74);
-      p.y = 0.20f + static_cast<float>(nextRand01(rng_) * 0.08);
+    p.z += (p.vz - p.z * 0.85f * age01 + 0.10f * std::cos(p.y * 9.0f + p.x * 6.0f)) * fdt;
+    p.intensity = static_cast<float>(clampD((1.0 - age01) * clampD(flame_h / 0.28, 0.0, 1.15), 0.0, 1.1));
+    if (p.life >= p.max_life || p.y > 0.22f + static_cast<float>(flame_h) * 1.05f) {
+      // Cluster flames into 3 natural licking flame peaks along the log center!
+      const int tongue = static_cast<int>(nextRand01(rng_) * 3.0);
+      const float tx = (tongue == 0) ? -0.24f : (tongue == 1 ? 0.0f : 0.24f);
+      p.x = tx + static_cast<float>((nextRand01(rng_) - 0.5) * 0.24);
+      p.y = 0.16f + static_cast<float>(nextRand01(rng_) * 0.08);
       p.z = static_cast<float>((nextRand01(rng_) - 0.5) * 0.16);
-      p.vx = static_cast<float>((nextRand01(rng_) - 0.5) * 0.22 + 0.08 * air);
-      p.vz = static_cast<float>((nextRand01(rng_) - 0.5) * 0.22);
+      p.vx = static_cast<float>((nextRand01(rng_) - 0.5) * 0.16 + 0.06 * air);
+      p.vz = static_cast<float>((nextRand01(rng_) - 0.5) * 0.16);
       p.life = 0.0f;
-      p.max_life = 0.35f + static_cast<float>(nextRand01(rng_) * 0.45);
+      p.max_life = 0.34f + static_cast<float>(nextRand01(rng_) * 0.44);
     }
   }
 
@@ -305,12 +309,13 @@ WoodBurningSummary WoodCombustionLongterm3DSolver::step(double dt_real_s) {
   }
 
   for (int sub = 0; sub < kSub; ++sub) {
-    // 1. External hearth radiant/convective heating + volatile flame envelope feedback onto outer shell
+    // 1. External hearth coal-bed radiant/convective heating + volatile flame envelope feedback onto outer shell
     auto& outer = shells_.back();
-    const double ash_insul = 1.0 / (1.0 + 38.0 * outer.ash_frac);  // Fluffy ash insulates embers!
-    const double pilot_c = (burn_min_ < 6.0) ? 580.0 : 340.0;     // Kindling bed ignition heat
-    const double flame_c = 220.0 + 520.0 * clampD(volatile_flux_gs_ / 2.2, 0.0, 1.35);
-    const double env_temp_c = std::max(pilot_c, flame_c);
+    const double ash_insul = 1.0 / (1.0 + 30.0 * outer.ash_frac);  // Fluffy ash insulates embers!
+    // Glowing campfire coal bed beneath the grate sustains ~650 C radiative base (520 C for soaking wet wood)
+    const double bed_c = (cfg_.species == WoodSpeciesKind::GreenWetBirch) ? 560.0 : 680.0;
+    const double flame_c = 280.0 + 540.0 * clampD(volatile_flux_gs_ / 1.8, 0.0, 1.35);
+    const double env_temp_c = std::max(bed_c, flame_c);
 
     // 2. Radial heat conduction between concentric cylindrical shells
     const double species_diff = (cfg_.species == WoodSpeciesKind::DryPine) ? 1.32 : 1.0;
@@ -407,11 +412,13 @@ WoodBurningSummary WoodCombustionLongterm3DSolver::step(double dt_real_s) {
     rem_char += shells_[static_cast<std::size_t>(i)].char_frac * w_shell[static_cast<std::size_t>(i)];
     rem_ash += shells_[static_cast<std::size_t>(i)].ash_frac * w_shell[static_cast<std::size_t>(i)];
   }
-  const double solid_vol_frac = clampD(rem_wood + rem_char * 1.55 + rem_ash * 2.2, 0.06, 1.0);
+  const double solid_vol_frac = clampD(rem_wood + rem_char * 1.15 + rem_ash * 1.6, 0.06, 1.0);
+  // Real wood bending stiffness comes from virgin cellulose/lignin fiber; brittle cracked charcoal carries ~18%!
+  const double bending_strength = rem_wood + 0.18 * rem_char;
   const double r0_vis = (cfg_.log_diameter_cm * 0.01) * 0.5 * 1.35;
 
-  // Trigger mechanical snap-in-two when remaining core+char section loses bending strength (~28% solid remaining!)
-  if (!log_snapped_ && solid_vol_frac < 0.34 && burn_min_ > 12.0) {
+  // Trigger mechanical snap-in-two when load-bearing fiber drops below 28% (log sags & cracks in two!)
+  if (!log_snapped_ && bending_strength < 0.28 && burn_min_ > 10.0) {
     log_snapped_ = true;
     snap_time_min_ = burn_min_;
     spawnSparkBurst(95, 0.0f, 0.24f, 0.0f);
@@ -452,25 +459,28 @@ WoodBurningSummary WoodCombustionLongterm3DSolver::step(double dt_real_s) {
 
 WoodMeshData WoodCombustionLongterm3DSolver::buildBurningLogMesh() const {
   WoodMeshData out{};
-  constexpr int kCirc = 20;
+  constexpr int kCirc = 36;
   const int n_rings = kAxialRings;
   const int stride = kCirc + 1;
 
-  // Cylindrical bark/char/ash surface with alligator-skin glowing cracks!
+  // High-res 44x36 cylindrical bark -> pitch-black carved alligator-skin char -> glowing orange cracks -> white ash!
   for (int a = 0; a < n_rings; ++a) {
     const auto& rg = rings_[static_cast<std::size_t>(a)];
     const bool is_gap = (log_snapped_ && snap_progress_ > 0.35 && (a == n_rings / 2 - 1 || a == n_rings / 2));
+    const double ax_pos = static_cast<double>(a) / static_cast<double>(n_rings - 1);
     for (int c = 0; c <= kCirc; ++c) {
       const double ang = (static_cast<double>(c) / kCirc) * 2.0 * kPi;
       const double ca = std::cos(ang), sa = std::sin(ang);
 
-      // Anisotropic alligator-skin rectangular char crack pattern!
-      const double crack_a = std::abs(std::sin(static_cast<double>(a) * 1.45));
-      const double crack_c = std::abs(std::sin(ang * 5.0 + static_cast<double>(a) * 0.35));
-      const double fissure = (crack_a < 0.18 || crack_c < 0.15) ? 1.0 : 0.0;
-      const double r_mod = rg.radius_m * (1.0 - 0.08 * fissure * rg.char_cover) * (is_gap ? 0.55 : 1.0);
+      // Organic rough bark ridges + deep carved rectangular alligator-skin char fissures!
+      const double bark_bump = 0.032 * std::sin(ang * 11.0 + ax_pos * 4.5) +
+                               0.018 * std::cos(ang * 23.0 - ax_pos * 9.0);
+      const double cell_a = std::abs(std::sin(ax_pos * 26.0 + 0.35 * std::sin(ang * 3.0)));
+      const double cell_c = std::abs(std::sin(ang * 7.5 + 0.40 * std::cos(ax_pos * 18.0)));
+      const double fissure = (cell_a < 0.20 || cell_c < 0.17) ? 1.0 : 0.0;
+      const double r_mod = rg.radius_m * (1.0 + bark_bump * (1.0 - 0.5 * rg.char_cover) - 0.15 * fissure * rg.char_cover) *
+                           (is_gap ? 0.52 : 1.0);
 
-      // Cutaway front window if user enables concentric radial zone cross-section!
       const float px = rg.x;
       const float py = rg.y + static_cast<float>(sa * r_mod);
       const float pz = rg.z + static_cast<float>(ca * r_mod);
@@ -478,32 +488,40 @@ WoodMeshData WoodCombustionLongterm3DSolver::buildBurningLogMesh() const {
       out.positions.push_back(px); out.positions.push_back(py); out.positions.push_back(pz);
       out.normals.push_back(0.0f); out.normals.push_back(static_cast<float>(sa)); out.normals.push_back(static_cast<float>(ca));
 
-      // Color blend: pale/tan wood -> matte black char -> bright glowing orange alligator fissures -> white mineral ash!
-      const float wood_r = (cfg_.species == WoodSpeciesKind::GreenWetBirch) ? 0.82f
-                         : (cfg_.species == WoodSpeciesKind::DryPine)       ? 0.78f : 0.56f;
-      const float wood_g = (cfg_.species == WoodSpeciesKind::GreenWetBirch) ? 0.78f
-                         : (cfg_.species == WoodSpeciesKind::DryPine)       ? 0.58f : 0.38f;
-      const float wood_b = (cfg_.species == WoodSpeciesKind::GreenWetBirch) ? 0.72f
-                         : (cfg_.species == WoodSpeciesKind::DryPine)       ? 0.32f : 0.22f;
+      // Species-authentic bark texture (birch white/dark lenticels, oak deep furrowed brown, pine warm amber)
+      const double bark_stripe = 0.5 + 0.5 * std::sin(ang * 13.0 + ax_pos * 3.0);
+      float wood_r = 0.38f + 0.12f * static_cast<float>(bark_stripe);
+      float wood_g = 0.26f + 0.08f * static_cast<float>(bark_stripe);
+      float wood_b = 0.15f + 0.05f * static_cast<float>(bark_stripe);
+      if (cfg_.species == WoodSpeciesKind::GreenWetBirch) {
+        const float lenticel = (std::abs(std::sin(ax_pos * 42.0 + std::sin(ang * 4.0))) < 0.12) ? 0.22f : 0.86f;
+        wood_r = lenticel; wood_g = lenticel * 0.96f; wood_b = lenticel * 0.90f;
+      } else if (cfg_.species == WoodSpeciesKind::DryPine) {
+        wood_r = 0.56f + 0.14f * static_cast<float>(bark_stripe);
+        wood_g = 0.36f + 0.09f * static_cast<float>(bark_stripe);
+        wood_b = 0.18f + 0.05f * static_cast<float>(bark_stripe);
+      }
 
-      const float ch = rg.char_cover;
-      float r = wood_r * (1.0f - ch) + 0.08f * ch;
-      float g = wood_g * (1.0f - ch) + 0.07f * ch;
-      float b = wood_b * (1.0f - ch) + 0.07f * ch;
+      // Transition sharply to matte pitch-black charcoal blocks as outer wood pyrolyzes!
+      const float ch = static_cast<float>(clampD(rg.char_cover * 1.15, 0.0, 1.0));
+      float r = wood_r * (1.0f - ch) + 0.045f * ch;
+      float g = wood_g * (1.0f - ch) + 0.042f * ch;
+      float b = wood_b * (1.0f - ch) + 0.048f * ch;
 
-      // White powdery ash layer settles on upper/outer charred skin
-      const float ash = rg.ash_cover * static_cast<float>(clampD(0.55 + 0.45 * sa, 0.2, 1.0));
-      r = r * (1.0f - ash) + 0.76f * ash;
-      g = g * (1.0f - ash) + 0.76f * ash;
-      b = b * (1.0f - ash) + 0.78f * ash;
+      // Powdery white-grey mineral ash clings to the tops of black char plates (NOT inside glowing cracks!)
+      const float ash = rg.ash_cover * (1.0f - static_cast<float>(fissure)) *
+                        static_cast<float>(clampD(0.50 + 0.50 * sa, 0.15, 1.0));
+      r = r * (1.0f - ash) + 0.78f * ash;
+      g = g * (1.0f - ash) + 0.78f * ash;
+      b = b * (1.0f - ash) + 0.80f * ash;
 
-      // Glowing cherry-orange-yellow alligator fissures & hot underside ember exposure!
-      const float ember_w = static_cast<float>(clampD(
-          rg.crack_glow * (0.28 + 0.72 * fissure + (sa < -0.15 ? 0.55 : 0.0)), 0.0, 1.35));
-      if (ember_w > 0.05f) {
-        r = std::min(1.0f, r + 1.00f * ember_w);
-        g = std::min(1.0f, g + 0.42f * ember_w * ember_w);
-        b = std::min(1.0f, b + 0.08f * ember_w * ember_w * ember_w);
+      // Blazing incandescent orange-yellow ONLY inside alligator fissures & fire-facing underside!
+      const float under_glow = (sa < -0.10) ? static_cast<float>(clampD((-sa - 0.10) * 1.1, 0.0, 0.85)) : 0.0f;
+      const float crack_hot = static_cast<float>(clampD(rg.crack_glow * (fissure * 1.15 + under_glow * 0.85), 0.0, 1.35));
+      if (crack_hot > 0.04f) {
+        r = std::min(1.0f, r + 1.00f * crack_hot);
+        g = std::min(1.0f, g + 0.38f * crack_hot * crack_hot);
+        b = std::min(1.0f, b + 0.06f * crack_hot * crack_hot * crack_hot);
       }
       out.colors.push_back(r); out.colors.push_back(g); out.colors.push_back(b);
     }
@@ -539,11 +557,17 @@ WoodMeshData WoodCombustionLongterm3DSolver::buildBurningLogMesh() const {
     for (int s = 0; s < n_sh; ++s) {
       const auto& sh = shells_[static_cast<std::size_t>(s)];
       const float r_sh = rg.radius_m * static_cast<float>(s + 1) / static_cast<float>(n_sh);
-      const float gl = static_cast<float>(clampD((sh.temp_c - 380.0) / 500.0, 0.0, 1.1));
+      const float gl = static_cast<float>(clampD((sh.temp_c - 380.0) / 480.0, 0.0, 1.15));
       const float wf = static_cast<float>(sh.wood_frac);
-      const float cr = std::min(1.0f, 0.76f * wf + 0.07f * (1.0f - wf) + 1.0f * gl);
-      const float cg = std::min(1.0f, 0.58f * wf + 0.06f * (1.0f - wf) + 0.42f * gl * gl);
-      const float cb = std::min(1.0f, 0.34f * wf + 0.06f * (1.0f - wf) + 0.08f * gl * gl);
+      // Concentric annual wood growth rings inside unburned core + dark brown pyrolysis zone + black/orange char rim!
+      const float ring_shade = (s % 2 == 0) ? 1.0f : 0.80f;
+      const float toast = static_cast<float>(clampD((sh.temp_c - 180.0) / 160.0, 0.0, 1.0));
+      const float wr = (0.82f * (1.0f - 0.52f * toast)) * ring_shade;
+      const float wg = (0.64f * (1.0f - 0.62f * toast)) * ring_shade;
+      const float wb = (0.38f * (1.0f - 0.70f * toast)) * ring_shade;
+      const float cr = std::min(1.0f, wr * wf + 0.05f * (1.0f - wf) + 1.0f * gl);
+      const float cg = std::min(1.0f, wg * wf + 0.04f * (1.0f - wf) + 0.36f * gl * gl);
+      const float cb = std::min(1.0f, wb * wf + 0.04f * (1.0f - wf) + 0.06f * gl * gl);
       for (int c = 0; c <= kCirc; ++c) {
         const double ang = (static_cast<double>(c) / kCirc) * 2.0 * kPi;
         out.positions.push_back(rg.x);

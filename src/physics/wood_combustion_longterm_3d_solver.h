@@ -126,7 +126,7 @@ struct WoodBurningSummary {
 class WoodCombustionLongterm3DSolver {
  public:
   static constexpr int kRadialShells = 12;
-  static constexpr int kAxialRings = 16;
+  static constexpr int kAxialRings = 44;
   static constexpr double kLogLengthM = 1.24;
   static constexpr int kFlameCount = 460;
   static constexpr int kSmokeCount = 340;
