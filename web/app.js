@@ -101,6 +101,7 @@
     kilometer_rift_14: 96,
     deep_armor_15: 97,
     zob_railing_16: 98,
+    destructible_world_17: 99,
   };
 
   let pe3dDebounceTimer = 0;
@@ -296,6 +297,10 @@
     }
     if (activeTab === "zob_railing_16") {
       sc = 98;
+      loadDriveSimVehicleGlbsIntoPe3D();
+    }
+    if (activeTab === "destructible_world_17") {
+      sc = 99;
       loadDriveSimVehicleGlbsIntoPe3D();
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
@@ -1091,6 +1096,15 @@
         pe3dMod.ccall("pe3d_set_zob_railing16_params", null, ["string", "string", "string", "string", "number", "number"],
           [ly, vh, an, sc, sp, st]);
       }
+      if (scope === "all" || scope === "destructible_world_17") {
+        const sc = document.getElementById("inp-m55-scen").value;
+        const vk = parseInt(document.getElementById("inp-m55-veh").value, 10) || 0;
+        const sp = parseFloat(document.getElementById("inp-m55-speed").value) || 54.0;
+        const st = parseFloat(document.getElementById("inp-m55-steel").value) || 235.0;
+        const br = parseInt(document.getElementById("inp-m55-anchor").value, 10) || 0;
+        pe3dMod.ccall("pe3d_set_destructible_world17_params", null, ["string", "number", "number", "number", "number"],
+          [sc, vk, sp, st, br]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1101,7 +1115,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1110,7 +1124,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=68";
+  const WASM_VER = "v=69";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -1135,7 +1149,7 @@
         console.warn("DriveSim vehicle GLB load warning:", path, err);
       }
     }
-    if (loaded > 0 && activeTab === "zob_railing_16") {
+    if (loaded > 0 && (activeTab === "zob_railing_16" || activeTab === "destructible_world_17")) {
       showPe3DInspector(`Loaded ${loaded}/3 genuine DriveSim LOD1 3D vehicle GLBs (Passat 3BG + Citaro Bus + Golf IV, smooth round wheels) with live bumper crumple!`);
       forceTelemetryRefresh = true;
     }
@@ -4376,6 +4390,7 @@
       document.getElementById("panel-m52").classList.toggle("hidden", activeTab !== "kilometer_rift_14");
       document.getElementById("panel-m53").classList.toggle("hidden", activeTab !== "deep_armor_15");
       document.getElementById("panel-m54").classList.toggle("hidden", activeTab !== "zob_railing_16");
+      document.getElementById("panel-m55").classList.toggle("hidden", activeTab !== "destructible_world_17");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -7461,6 +7476,12 @@
         document.getElementById("inp-m54-speed").value = "46";
         document.getElementById("val-m54-speed").textContent = "46";
         clickTab("zob_railing_16");
+      } else if (q === "destructible_world17") {
+        document.getElementById("inp-m55-scen").value = "comfort_sign_gauntlet";
+        document.getElementById("inp-m55-veh").value = "0";
+        document.getElementById("inp-m55-speed").value = "54";
+        document.getElementById("val-m55-speed").textContent = "54";
+        clickTab("destructible_world_17");
       }
     });
   });
@@ -7937,6 +7958,49 @@
     if (pe3dReady && pe3dMod) {
       pe3dMod.ccall("pe3d_zob_railing16_reset", null, [], []);
       showPe3DInspector("ZOB Baunatal red/white Umlaufsperre railings & DriveSim vehicle GLB restored intact!");
+    }
+    forceTelemetryRefresh = true;
+  });
+
+  // Tab #55: Progressive Engine 0.3.0 Unified DestructibleWorld3D (Baunatal Proving Street)
+  document.getElementById("inp-m55-scen").addEventListener("change", () => {
+    const sc = document.getElementById("inp-m55-scen").value;
+    const def = (sc === "bus_full_boulevard") ? ["1", "52"]
+              : (sc === "guardrail_redirect") ? ["0", "72"]
+              : (sc === "streaming_sleep_benchmark") ? ["2", "64"]
+              : ["0", "54"];
+    document.getElementById("inp-m55-veh").value = def[0];
+    document.getElementById("inp-m55-speed").value = def[1];
+    document.getElementById("val-m55-speed").textContent = def[1];
+    simClockS = 0; syncPe3DScene(); pushSlidersToPe3D("destructible_world_17", true); forceTelemetryRefresh = true;
+  });
+  ["inp-m55-veh", "inp-m55-anchor"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      simClockS = 0; syncPe3DScene(); pushSlidersToPe3D("destructible_world_17", true); forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("inp-m55-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m55-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_destructible_world17_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m55-speed", "inp-m55-steel"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("destructible_world_17", false); forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m55-launch").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_destructible_world17_launch", null, [], []);
+      showPe3DInspector("PE 0.3.0 DestructibleWorld3D active: spatial hash waking struck street props while distant tiles sleep at 0.00 ms CPU!");
+    }
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m55-reset").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_destructible_world17_reset", null, [], []);
+      showPe3DInspector("PE 0.3.0 Baunatal Proving Street reset: all roadside props restored to SleepingIntact!");
     }
     forceTelemetryRefresh = true;
   });
@@ -8775,6 +8839,37 @@
     updateTelemetry(items, kind, s.outcome || "ARMED");
   }
 
+  function renderTab55DestructibleWorld17() {
+    let s = {};
+    let vMask = 0;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_destructible_world17_status_json", "string", [], []) || "{}");
+        vMask = pe3dMod.ccall("pe3d_drivesim_vehicle_glb_mask", "number", [], []) || 0;
+      }
+    } catch (_e) {}
+
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const H = canvas.height;
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Progressive Engine 0.3.0 Unified DestructibleWorld3D (Baunatal Proving Street)", 22, 32);
+    ctx.fillStyle = "#f59e0b"; ctx.font = "13px system-ui, sans-serif";
+    ctx.fillText(`Speed ${Number(s.veh_speed_kmh ?? 54).toFixed(1)} km/h | Awake ${s.objects_awake ?? 0} / Sleeping ${s.objects_sleeping_intact ?? 0} / Total ${s.objects_total ?? 0} | CPU ${Number(s.last_step_cpu_ms ?? 0).toFixed(2)} ms`, 22, 56);
+    ctx.fillStyle = "#94a3b8"; ctx.font = "12px system-ui, sans-serif";
+    ctx.fillText("Switch to '3D Progressive Engine (WebGL2)' for the unified 4m spatial-hash destructible boulevard, W-beam guardrail, Ampel, StVO signs & ZOB canopy!", 22, H - 24);
+
+    const glbCnt = ((vMask & 1) ? 1 : 0) + ((vMask & 2) ? 1 : 0) + ((vMask & 4) ? 1 : 0);
+    const items = [
+      ["PE 0.3.0 Spatial Sleep Profiler", `Awake ${s.objects_awake ?? 0} | Sleeping ${s.objects_sleeping_intact ?? 0} | Damaged ${s.objects_sleeping_damaged ?? 0} (Total ${s.objects_total ?? 0}) | CPU ${Number(s.last_step_cpu_ms ?? 0).toFixed(2)} ms`],
+      ["Vehicle Speed & Comfort Recoil", `${Number(s.veh_speed_kmh ?? 0).toFixed(1)} / ${Number(s.initial_speed_kmh ?? 54).toFixed(0)} km/h | Peak ${Number(s.peak_impact_kn ?? 0).toFixed(1)} kN | Yaw ${Number(s.redirect_yaw_deg ?? 0).toFixed(1)} deg`],
+      ["Unified Street Destruction", `Signs/Ampel ${s.signs_ampels_broken ?? 0} | Guardrail/Railings ${s.railings_guardrails_bent ?? 0} | Canopies ${s.canopies_damaged ?? 0} | ESG Glass ${s.glass_panels_shattered ?? 0}`],
+      ["ZOB Canopy Pillar & Roof Sag", `Pillar Bend ${Number(s.max_pillar_bend_deg ?? 0).toFixed(1)} deg | Roof Sag ${Number(s.max_canopy_sag_m ?? 0).toFixed(2)} m`],
+      ["DriveSim 3.2.0 JBeam & Audio", `JBeam Hits ${s.total_jbeam_hits ?? 0} | Audio Cues ${s.total_audio_events ?? 0} | Bumper Dent ${Number(s.max_veh_dent_mm ?? 0).toFixed(0)} mm | LOD1 GLBs ${glbCnt}/3`],
+    ];
+    const kind = ((s.canopies_damaged ?? 0) > 0 || (s.glass_panels_shattered ?? 0) > 0) ? "danger" : (s.impacted ? "warn" : "safe");
+    updateTelemetry(items, kind, s.outcome || "ARMED");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -8869,6 +8964,7 @@
     else if (activeTab === "kilometer_rift_14") renderTab52KilometerRift14();
     else if (activeTab === "deep_armor_15") renderTab53DeepArmor15();
     else if (activeTab === "zob_railing_16") renderTab54ZobRailing16();
+    else if (activeTab === "destructible_world_17") renderTab55DestructibleWorld17();
     else renderMillingEmMultiscale();
   }
 

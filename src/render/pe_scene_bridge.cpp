@@ -18692,6 +18692,567 @@ void syncZobBaunatalRailing3DPEScene(ZobBaunatalRailingPeScene& pe_scene, const 
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// =================================================================================================
+// Scene 99 (Progressive Engine 0.3.0 Unified Core): Baunatal Proving Street Destructible World 3D!
+// =================================================================================================
+namespace {
+
+void populateUnifiedVehicleHolder(DestructibleWorldPeScene& pe_scene,
+                                  const pe::physics::BaunatalProvingStreet3DSolver& sim) {
+  if (!pe_scene.vehicle_glb_holder) return;
+  auto old_children = pe_scene.vehicle_glb_holder->children;
+  for (const auto& ch : old_children) pe_scene.vehicle_glb_holder->remove(ch);
+  pe_scene.vehicle_crumple_meshes.clear();
+
+  const int vk = std::clamp(sim.config().vehicle_kind, 0, 2);
+  pe_scene.built_veh_kind = vk;
+  pe_scene.built_veh_glb_mask = driveSimVehicleGlbLoadedMask();
+
+  const auto& proto = driveSimVehicleCache()[static_cast<std::size_t>(vk)];
+  if (proto.loaded && !proto.meshes.empty()) {
+    for (const auto& src_m : proto.meshes) {
+      if (!src_m || !src_m->geometry || !src_m->material) continue;
+      const auto src_pos = src_m->geometry->getAttribute("position");
+      if (!src_pos || src_pos->count() == 0) continue;
+
+      auto g_clone = fs::make<fs::BufferGeometry>();
+      std::vector<float> p_copy;
+      p_copy.reserve(src_pos->count() * 3);
+      for (std::size_t i = 0; i < src_pos->count(); ++i) {
+        p_copy.push_back(static_cast<float>(src_pos->getX(i)));
+        p_copy.push_back(static_cast<float>(src_pos->getY(i)));
+        p_copy.push_back(static_cast<float>(src_pos->getZ(i)));
+      }
+      DriveSimGlbCrumpleMesh cm{};
+      cm.rest_pos = p_copy;
+      g_clone->setAttribute("position", fs::attr(std::move(p_copy), 3));
+      if (const auto src_nrm = src_m->geometry->getAttribute("normal")) {
+        std::vector<float> n_copy;
+        n_copy.reserve(src_nrm->count() * 3);
+        for (std::size_t i = 0; i < src_nrm->count(); ++i) {
+          n_copy.push_back(static_cast<float>(src_nrm->getX(i)));
+          n_copy.push_back(static_cast<float>(src_nrm->getY(i)));
+          n_copy.push_back(static_cast<float>(src_nrm->getZ(i)));
+        }
+        g_clone->setAttribute("normal", fs::attr(std::move(n_copy), 3));
+      }
+      if (const auto src_uv = src_m->geometry->getAttribute("uv")) {
+        std::vector<float> u_copy;
+        u_copy.reserve(src_uv->count() * 2);
+        for (std::size_t i = 0; i < src_uv->count(); ++i) {
+          u_copy.push_back(static_cast<float>(src_uv->getX(i)));
+          u_copy.push_back(static_cast<float>(src_uv->getY(i)));
+        }
+        g_clone->setAttribute("uv", fs::attr(std::move(u_copy), 2));
+      }
+      if (src_m->geometry->index) {
+        std::vector<std::uint32_t> i_copy;
+        const auto& idx_attr = src_m->geometry->index;
+        i_copy.reserve(idx_attr->count());
+        for (std::size_t i = 0; i < idx_attr->count(); ++i) {
+          i_copy.push_back(static_cast<std::uint32_t>(idx_attr->getX(i)));
+        }
+        g_clone->setIndex(std::move(i_copy));
+      }
+      g_clone->computeBoundingSphere();
+
+      auto m_clone = fs::make<fs::Mesh>(g_clone, src_m->material);
+      m_clone->position.set(0.0, -proto.min_y, 0.0);
+      m_clone->castShadow = true;
+      m_clone->receiveShadow = true;
+      pe_scene.vehicle_glb_holder->add(m_clone);
+      cm.mesh = std::move(m_clone);
+      pe_scene.vehicle_crumple_meshes.push_back(std::move(cm));
+    }
+    return;
+  }
+
+  const auto& sum = sim.summary();
+  const bool is_bus = (vk == 1);
+  fs::MaterialParams bp{};
+  bp.color = fs::Color(is_bus ? 0xe8edf2u : 0x2563ebu);
+  bp.shininess = 92.0;
+  auto body = fs::make<fs::Mesh>(
+      fs::boxGeometry(sum.veh_half_w * 2.0, is_bus ? 2.75 : 0.72, sum.veh_half_l * 2.0), fs::phong(bp));
+  body->position.set(0.0, is_bus ? 1.62 : 0.62, 0.0);
+  body->castShadow = true;
+  pe_scene.vehicle_glb_holder->add(body);
+}
+
+}  // namespace
+
+void setDestructibleWorldCameraView(DestructibleWorldPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+}
+
+DestructibleWorldPeScene buildDestructibleWorld3DPEScene(
+    const pe::physics::BaunatalProvingStreet3DSolver& sim) {
+#if !defined(__EMSCRIPTEN__)
+  ensureNativeDriveSimVehicleGlbsLoaded();
+#endif
+  DestructibleWorldPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_pe030_destructible_world_99";
+  out.scene->background = fs::Color(0x9bc4ebu);
+  setupStudioLightingRig(*out.scene, 0.0, 1.5, 0.0, 26.0, true);
+  {
+    fs::MaterialParams sky_p{};
+    sky_p.color = fs::Color(0xffffffu);
+    sky_p.map = proceduralDaylightCloudSkyTexture();
+    sky_p.side = fs::Side::Double;
+    sky_p.depthWrite = false;
+    sky_p.fog = false;
+    auto sky_dome = fs::make<fs::Mesh>(fs::sphereGeometry(210.0, 32, 18), fs::basic(sky_p));
+    sky_dome->position.set(0.0, 10.0, 0.0);
+    out.scene->add(sky_dome);
+  }
+  out.camera = fs::perspectiveCamera(44.0, 16.0 / 9.0, 0.08, 420.0);
+  out.camera->position.set(-8.0, 4.2, 9.5);
+  out.camera->lookAt(0.0, 1.0, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  // 1. Sunlit Baunatal Proving Boulevard: Urban Grass Verge, 2-Lane Asphalt Road, Sidewalks & Crosswalk!
+  {
+    fs::MaterialParams gp{};
+    gp.color = fs::Color(0x6d8452u);
+    gp.map = proceduralUrbanLawnGrassTexture();
+    gp.shininess = 8.0;
+    auto ground = fs::make<fs::Mesh>(fs::boxGeometry(160.0, 0.24, 140.0), fs::phong(gp));
+    ground->position.set(4.0, -0.14, 0.0);
+    ground->receiveShadow = true;
+    out.scene->add(ground);
+
+    // 2-lane German asphalt boulevard (86 m long x 6.4 m wide, z in [-3.2 .. +3.2])
+    fs::MaterialParams ap{};
+    ap.color = fs::Color(0x474c54u);
+    ap.map = proceduralAsphaltAggregateTexture();
+    ap.shininess = 14.0;
+    auto road = fs::make<fs::Mesh>(fs::boxGeometry(90.0, 0.06, 6.4), fs::phong(ap));
+    road->position.set(4.0, -0.03, 0.0);
+    road->receiveShadow = true;
+    out.scene->add(road);
+
+    // Concrete sidewalks + crisp pale-grey Kasseler curbs on both sides (z = +2.6..+6.2 & z = -6.0..-3.6)
+    fs::MaterialParams sp{};
+    sp.color = fs::Color(0xc5c2b9u);
+    sp.map = proceduralConcreteMasonryTexture();
+    sp.shininess = 16.0;
+    auto sw_mat = fs::phong(sp);
+    auto sw_south = fs::make<fs::Mesh>(fs::boxGeometry(90.0, 0.06, 4.2), sw_mat);
+    sw_south->position.set(4.0, -0.02, +4.4);
+    sw_south->receiveShadow = true;
+    out.scene->add(sw_south);
+
+    auto sw_north = fs::make<fs::Mesh>(fs::boxGeometry(90.0, 0.06, 2.8), sw_mat);
+    sw_north->position.set(4.0, -0.02, -4.8);
+    sw_north->receiveShadow = true;
+    out.scene->add(sw_north);
+
+    // Crisp dashed lane centerline + German pedestrian crosswalk zebra stripes at Ampel (x = -2.5)
+    fs::MaterialParams wp{};
+    wp.color = fs::Color(0xf1f5f9u);
+    auto w_mat = fs::phong(wp);
+    for (int i = -11; i <= 12; ++i) {
+      auto dash = fs::make<fs::Mesh>(fs::boxGeometry(1.9, 0.008, 0.13), w_mat);
+      dash->position.set(i * 3.6, 0.004, -0.45);
+      out.scene->add(dash);
+    }
+    for (int zi = -3; zi <= 2; ++zi) {
+      auto zebra = fs::make<fs::Mesh>(fs::boxGeometry(2.6, 0.009, 0.44), w_mat);
+      zebra->position.set(-1.1, 0.005, zi * 0.90 + 0.10);
+      out.scene->add(zebra);
+    }
+  }
+
+  // 2. Real DriveSim LOD1 Vehicle Impactor (Smooth Round Wheels + Live Front Bumper Crumple)
+  out.vehicle_group = fs::make<fs::Group>();
+  out.vehicle_glb_holder = fs::make<fs::Group>();
+  out.vehicle_group->add(out.vehicle_glb_holder);
+  out.scene->add(out.vehicle_group);
+  populateUnifiedVehicleHolder(out, sim);
+
+  // 3. All Unified DestructibleWorld3D Structural Beams, Posts, W-Beam Ribbons & DB703 Canopy Columns!
+  const auto& world = sim.world();
+  {
+    auto cyl_geo = fs::cylinderGeometry(1.0, 1.0, 1.0, 10);
+    auto box_geo = fs::boxGeometry(1.0, 1.0, 1.0);
+    const auto& beams = world.beams();
+    out.beam_meshes.reserve(beams.size());
+    for (const auto& seg : beams) {
+      fs::MaterialParams mp{};
+      mp.color = fs::Color(seg.color_hex);
+      mp.specular = fs::Color(0xf1f5f9u);
+      mp.shininess = seg.is_box_profile ? 95.0 : 86.0;
+      auto m = fs::make<fs::Mesh>(seg.is_box_profile ? box_geo : cyl_geo, fs::phong(mp));
+      m->castShadow = true;
+      m->receiveShadow = true;
+      out.scene->add(m);
+      out.beam_meshes.push_back(std::move(m));
+    }
+
+    // Spatial-Sleep Visual Base Collars (dark charcoal = SleepingIntact, amber = AwakeSimulating, grey = Damaged)
+    auto col_geo = fs::cylinderGeometry(0.065, 0.075, 0.045, 10);
+    auto plinth_geo = fs::boxGeometry(0.44, 0.08, 0.44);
+    for (const auto& nd : world.nodes()) {
+      if (!nd.is_anchor) continue;
+      fs::MaterialParams cp{};
+      cp.color = fs::Color(0x1f2937u);
+      cp.shininess = 45.0;
+      auto cm = fs::make<fs::Mesh>(nd.is_heavy_column ? plinth_geo : col_geo, fs::phong(cp));
+      cm->position.set(nd.x0, nd.y0 + (nd.is_heavy_column ? 0.04 : 0.02), nd.z0);
+      out.scene->add(cm);
+      out.collar_meshes.push_back(std::move(cm));
+    }
+  }
+
+  // 4. Unified Attachments: StVO Signs (205/274/350), 3-Aspect Ampel Signal Heads, Streetlamps & ZOB Canopy Roofs + ESG Glass!
+  {
+    fs::MaterialParams anthp{}; anthp.color = fs::Color(0x2d333bu); anthp.shininess = 84.0;
+    auto anth_mat = fs::phong(anthp);
+    fs::MaterialParams galvp{}; galvp.color = fs::Color(0xc5cdd6u); galvp.shininess = 110.0;
+    auto galv_mat = fs::phong(galvp);
+    fs::MaterialParams redp{}; redp.color = fs::Color(0xdc2626u); redp.shininess = 80.0;
+    auto red_mat = fs::phong(redp);
+    fs::MaterialParams whtp{}; whtp.color = fs::Color(0xf8fafcu); whtp.shininess = 85.0;
+    auto wht_mat = fs::phong(whtp);
+    fs::MaterialParams blup{}; blup.color = fs::Color(0x1d4ed8u); blup.shininess = 78.0;
+    auto blu_mat = fs::phong(blup);
+    fs::MaterialParams ylp{}; ylp.color = fs::Color(0xfacc15u); ylp.shininess = 90.0;
+    auto yl_mat = fs::phong(ylp);
+    fs::MaterialParams grnp{}; grnp.color = fs::Color(0x15803du);
+    auto grn_mat = fs::phong(grnp);
+
+    for (const auto& att : world.attachments()) {
+      auto grp = fs::make<fs::Group>();
+      if (att.is_canopy_roof) {
+        auto spine = fs::make<fs::Mesh>(fs::boxGeometry(8.9, 0.20, 0.24), anth_mat);
+        spine->position.set(-0.35, -0.06, 0.0);
+        grp->add(spine);
+        for (double qx : {-2.75, +2.75}) {
+          auto arm = fs::make<fs::Mesh>(fs::boxGeometry(0.18, 0.16, 3.05), anth_mat);
+          arm->position.set(qx, -0.04, 0.0);
+          grp->add(arm);
+        }
+        auto roof = fs::make<fs::Mesh>(fs::boxGeometry(9.4, 0.13, 3.16), galv_mat);
+        roof->position.set(-0.25, +0.06, 0.0);
+        roof->castShadow = true;
+        grp->add(roof);
+        // Iconic yellow/green ZOB (H) Haltestelle drum
+        auto h_arm = fs::make<fs::Mesh>(fs::boxGeometry(0.95, 0.08, 0.08), anth_mat);
+        h_arm->position.set(-3.35, -0.34, 0.0);
+        grp->add(h_arm);
+        auto h_rim = fs::make<fs::Mesh>(fs::cylinderGeometry(0.35, 0.35, 0.12, 20), grn_mat);
+        h_rim->rotation.x = 1.5707963267948966;
+        h_rim->position.set(-3.75, -0.34, 0.0);
+        grp->add(h_rim);
+        auto h_face = fs::make<fs::Mesh>(fs::cylinderGeometry(0.29, 0.29, 0.132, 20), yl_mat);
+        h_face->rotation.x = 1.5707963267948966;
+        h_face->position.set(-3.75, -0.34, 0.0);
+        grp->add(h_face);
+        for (double hx : {-0.10, +0.10}) {
+          auto hl = fs::make<fs::Mesh>(fs::boxGeometry(0.062, 0.30, 0.148), grn_mat);
+          hl->position.set(-3.75 + hx, -0.34, 0.0);
+          grp->add(hl);
+        }
+        auto hc = fs::make<fs::Mesh>(fs::boxGeometry(0.22, 0.062, 0.148), grn_mat);
+        hc->position.set(-3.75, -0.34, 0.0);
+        grp->add(hc);
+      } else if (att.style == pe::physics::SignPlateStyle::YieldTriangle205) {
+        auto tri_r = fs::make<fs::Mesh>(fs::cylinderGeometry(0.42, 0.42, 0.022, 3), red_mat);
+        tri_r->rotation.set(1.5707963267948966, 0.0, 3.141592653589793);
+        tri_r->position.set(0.0, -0.18, 0.03);
+        grp->add(tri_r);
+        auto tri_w = fs::make<fs::Mesh>(fs::cylinderGeometry(0.30, 0.30, 0.028, 3), wht_mat);
+        tri_w->rotation.set(1.5707963267948966, 0.0, 3.141592653589793);
+        tri_w->position.set(0.0, -0.18, 0.03);
+        grp->add(tri_w);
+      } else if (att.style == pe::physics::SignPlateStyle::SpeedCircle274) {
+        auto rim = fs::make<fs::Mesh>(fs::cylinderGeometry(0.33, 0.33, 0.022, 20), red_mat);
+        rim->rotation.x = 1.5707963267948966;
+        rim->position.set(0.0, -0.18, 0.03);
+        grp->add(rim);
+        auto disc = fs::make<fs::Mesh>(fs::cylinderGeometry(0.24, 0.24, 0.028, 20), wht_mat);
+        disc->rotation.x = 1.5707963267948966;
+        disc->position.set(0.0, -0.18, 0.03);
+        grp->add(disc);
+      } else if (att.style == pe::physics::SignPlateStyle::CrossingBlue350) {
+        auto sq = fs::make<fs::Mesh>(fs::boxGeometry(0.36, 0.42, 0.024), blu_mat);
+        sq->position.set(0.0, -0.18, 0.03);
+        grp->add(sq);
+        auto sym = fs::make<fs::Mesh>(fs::boxGeometry(0.18, 0.20, 0.030), wht_mat);
+        sym->position.set(0.0, -0.18, 0.03);
+        grp->add(sym);
+      } else if (att.style == pe::physics::SignPlateStyle::TrafficLightHead) {
+        auto box = fs::make<fs::Mesh>(fs::boxGeometry(0.30, 0.92, 0.28), anth_mat);
+        box->position.set(0.0, -0.32, 0.16);
+        box->castShadow = true;
+        grp->add(box);
+        const std::uint32_t lamp_cols[3] = {0xef4444u, 0xf59e0bu, 0x22c55eu};
+        for (int li = 0; li < 3; ++li) {
+          fs::MaterialParams lp{};
+          lp.color = fs::Color(lamp_cols[li]);
+          lp.emissive = fs::Color(lamp_cols[li]);
+          lp.emissiveIntensity = (li == 0) ? 1.4 : 0.35;
+          auto lens = fs::make<fs::Mesh>(fs::cylinderGeometry(0.095, 0.095, 0.04, 14), fs::phong(lp));
+          lens->rotation.x = 1.5707963267948966;
+          lens->position.set(0.0, -0.05 - li * 0.27, 0.30);
+          grp->add(lens);
+        }
+      } else if (att.style == pe::physics::SignPlateStyle::StreetLampHead) {
+        auto arm = fs::make<fs::Mesh>(fs::boxGeometry(0.08, 0.08, 1.35), galv_mat);
+        arm->position.set(0.0, 0.0, 0.65);
+        grp->add(arm);
+        fs::MaterialParams lmp{};
+        lmp.color = fs::Color(0xfef9c3u);
+        lmp.emissive = fs::Color(0xfef08au);
+        lmp.emissiveIntensity = 1.1;
+        auto lamp = fs::make<fs::Mesh>(fs::boxGeometry(0.24, 0.10, 0.42), fs::phong(lmp));
+        lamp->position.set(0.0, -0.04, 1.25);
+        grp->add(lamp);
+      }
+      out.scene->add(grp);
+      out.attachment_groups.push_back(std::move(grp));
+
+      if (att.has_glass_pane) {
+        fs::MaterialParams glp{};
+        glp.color = fs::Color(0x7dd3fcu);
+        glp.specular = fs::Color(0xffffffu);
+        glp.shininess = 180.0;
+        glp.transparent = true;
+        glp.opacity = 0.34;
+        glp.depthWrite = false;
+        glp.side = fs::Side::Double;
+        auto gm = fs::make<fs::Mesh>(fs::boxGeometry(att.glass_w, att.glass_h, 0.022), fs::phong(glp));
+        gm->position.set(att.glass_cx, att.glass_cy, att.glass_cz);
+        out.scene->add(gm);
+        out.glass_meshes.push_back(std::move(gm));
+      } else {
+        out.glass_meshes.push_back(nullptr);
+      }
+    }
+  }
+
+  // 5. Pooled Concrete Spall Chunks, Anchor Bolts & ESG Tempered Glass Shards (220 rigid meshes)
+  {
+    auto box_geo = fs::boxGeometry(1.0, 1.0, 1.0);
+    for (int i = 0; i < 220; ++i) {
+      fs::MaterialParams dp{};
+      dp.color = fs::Color(0x9ca3afu);
+      dp.shininess = 44.0;
+      auto dm = fs::make<fs::Mesh>(box_geo, fs::phong(dp));
+      dm->visible = false;
+      dm->castShadow = true;
+      out.scene->add(dm);
+      out.debris_meshes.push_back(std::move(dm));
+    }
+  }
+
+  // 6. Incandescent Steel-on-Steel & Breakaway Sparks
+  {
+    auto sg = fs::make<fs::BufferGeometry>();
+    sg->setAttribute("position", fs::attr(std::vector<float>{0.0f, -10.0f, 0.0f}, 3));
+    sg->setAttribute("color", fs::attr(std::vector<float>{1.0f, 0.85f, 0.30f}, 3));
+    out.spark_cloud = fs::make<fs::Points>(sg, createLitSphereParticlesMaterial(8.2, 1.9, "pe030_world_sparks"));
+    out.spark_cloud->visible = false;
+    out.scene->add(out.spark_cloud);
+  }
+
+  syncDestructibleWorld3DPEScene(out, sim);
+  return out;
+}
+
+void syncDestructibleWorld3DPEScene(DestructibleWorldPeScene& pe_scene,
+                                    const pe::physics::BaunatalProvingStreet3DSolver& sim) {
+  const auto& sum = sim.summary();
+  const int cur_mask = driveSimVehicleGlbLoadedMask();
+  const int cur_vk = sim.config().vehicle_kind;
+  if (cur_mask != pe_scene.built_veh_glb_mask || cur_vk != pe_scene.built_veh_kind) {
+    populateUnifiedVehicleHolder(pe_scene, sim);
+  }
+
+  // 1. Sync Real DriveSim LOD1 Vehicle Pose & Wheel-Guarded Live Bumper Crumple!
+  if (pe_scene.vehicle_group) {
+    pe_scene.vehicle_group->position.set(sum.veh_x, sum.veh_y + sum.veh_heave_m, sum.veh_z);
+    const double yaw = -1.5707963267948966 - sum.veh_heading_rad;
+    const double cy = std::cos(0.5 * yaw), sy = std::sin(0.5 * yaw);
+    const double cp = std::cos(0.5 * sum.veh_pitch_rad), sp = std::sin(0.5 * sum.veh_pitch_rad);
+    const double cr = std::cos(0.5 * sum.veh_roll_rad), sr = std::sin(0.5 * sum.veh_roll_rad);
+    pe_scene.vehicle_group->quaternion.set(
+        cy * sp * cr + sy * cp * sr,
+        sy * cp * cr - cy * sp * sr,
+        cy * cp * sr - sy * sp * cr,
+        cy * cp * cr + sy * sp * sr);
+  }
+
+  const auto& dents = sim.vehicleDents();
+  const std::size_t dent_sig = dents.size() * 1000u + static_cast<std::size_t>(std::round(sum.max_veh_dent_mm));
+  const bool is_bus_v = (cur_vk == 1);
+  const float wheel_z_guard = is_bus_v ? -4.25f : -static_cast<float>(sum.veh_half_l - 0.56);
+  for (auto& cm : pe_scene.vehicle_crumple_meshes) {
+    if (!cm.mesh || !cm.mesh->geometry || cm.rest_pos.empty()) continue;
+    if (dent_sig == cm.applied_dents) continue;
+    cm.applied_dents = dent_sig;
+    std::vector<float> cur = cm.rest_pos;
+    if (!dents.empty()) {
+      const std::size_t nv = cur.size() / 3;
+      for (std::size_t i = 0; i < nv; ++i) {
+        float& vx = cur[i * 3 + 0];
+        float& vy = cur[i * 3 + 1];
+        float& vz = cur[i * 3 + 2];
+        if (vy < 0.24f || vz > wheel_z_guard) continue;
+        for (const auto& d : dents) {
+          const double dx = static_cast<double>(vx) - d.local_x;
+          const double dy = static_cast<double>(vy) - d.local_y;
+          const double dz = static_cast<double>(vz) - d.local_z;
+          const double r2 = dx * dx + dy * dy + dz * dz;
+          const double rad2 = d.radius_m * d.radius_m;
+          if (r2 < rad2 * 2.2) {
+            const double w = std::exp(-r2 / std::max(0.02, rad2));
+            vz += static_cast<float>(d.depth_m * w);
+            if (!is_bus_v && vy > 0.72f) vy += static_cast<float>(d.depth_m * 0.28 * w);
+          }
+        }
+      }
+    }
+    cm.mesh->geometry->setAttribute("position", fs::attr(std::move(cur), 3));
+    cm.mesh->geometry->computeVertexNormals();
+  }
+
+  // 2. Sync All Unified Structural Beams (Signs, Ampels, Guardrail W-Beams, ZOB Railings & DB703 Pillars!)
+  const auto& world = sim.world();
+  const auto& nodes = world.nodes();
+  const auto& beams = world.beams();
+  const auto& objects = world.objects();
+  for (std::size_t i = 0; i < beams.size() && i < pe_scene.beam_meshes.size(); ++i) {
+    auto& m = pe_scene.beam_meshes[i];
+    if (!m) continue;
+    const auto& seg = beams[i];
+    if (seg.broken) { m->visible = false; continue; }
+    const auto& na = nodes[static_cast<std::size_t>(seg.a)];
+    const auto& nb = nodes[static_cast<std::size_t>(seg.b)];
+    const double dx = nb.x - na.x, dy = nb.y - na.y, dz = nb.z - na.z;
+    const double len = std::hypot(dx, std::hypot(dy, dz));
+    if (len < 1e-4) { m->visible = false; continue; }
+    m->visible = true;
+    m->position.set(0.5 * (na.x + nb.x), 0.5 * (na.y + nb.y), 0.5 * (na.z + nb.z));
+    orientCylinderYToDir(*m, dx / len, dy / len, dz / len);
+    const double ov = std::clamp(seg.ovalization_01, 0.0, 1.0);
+    const double rx = seg.radius_m * seg.width_scale * (1.0 + 0.35 * ov);
+    const double rz = seg.radius_m * seg.depth_scale * (1.0 - 0.30 * ov);
+    m->scale.set(rx, len * 1.03, rz);
+    if (m->material) {
+      const double sc = std::clamp(seg.paint_scrape_01 * 0.70 + ov * 0.22, 0.0, 0.85);
+      m->material->color = fs::Color(seg.color_hex).lerp(fs::Color(0x94a3b8u), sc);
+    }
+  }
+
+  // 3. Sync Base Collars (live visual sleep/wake indicator: dark = sleeping intact, orange = awake!)
+  std::size_t ci = 0;
+  for (const auto& nd : nodes) {
+    if (!nd.is_anchor) continue;
+    if (ci < pe_scene.collar_meshes.size() && pe_scene.collar_meshes[ci]) {
+      auto& cm = pe_scene.collar_meshes[ci];
+      if (nd.anchor_broken) {
+        cm->position.set(nd.x, nd.y, nd.z);
+      } else {
+        cm->position.set(nd.x0, nd.y0 + (nd.is_heavy_column ? 0.04 : 0.02), nd.z0);
+      }
+      if (cm->material && nd.object_id >= 0 && static_cast<std::size_t>(nd.object_id) < objects.size()) {
+        const auto st = objects[static_cast<std::size_t>(nd.object_id)].sleep_state;
+        const std::uint32_t col_hex = (st == pe::physics::ObjectSleepState::AwakeSimulating)
+                                          ? 0xf59e0bu
+                                          : (st == pe::physics::ObjectSleepState::SleepingDamaged ? 0x64748bu : 0x1f2937u);
+        cm->material->color = fs::Color(col_hex);
+      }
+    }
+    ++ci;
+  }
+
+  // 4. Sync Attachments (StVO Plates, Ampel Signal Heads, Streetlamps, ZOB Canopy Roofs & ESG Glass!)
+  const auto& atts = world.attachments();
+  for (std::size_t i = 0; i < atts.size() && i < pe_scene.attachment_groups.size(); ++i) {
+    auto& grp = pe_scene.attachment_groups[i];
+    const auto& att = atts[i];
+    if (grp) {
+      grp->visible = !att.detached;
+      grp->position.set(att.x, att.y, att.z);
+      if (att.is_canopy_roof) {
+        const double cy = std::cos(0.5 * att.yaw_rad), sy = std::sin(0.5 * att.yaw_rad);
+        const double cp = std::cos(0.5 * att.pitch_rad), sp = std::sin(0.5 * att.pitch_rad);
+        const double cr = std::cos(0.5 * att.roll_rad), sr = std::sin(0.5 * att.roll_rad);
+        grp->quaternion.set(
+            cy * sp * cr + sy * cp * sr,
+            sy * cp * cr - cy * sp * sr,
+            cy * cp * sr - sy * sp * cr,
+            cy * cp * cr + sy * sp * sr);
+      } else {
+        // Align attachment +Y to pole direction, then apply yaw around pole axis!
+        double tqx = 0.0, tqy = 0.0, tqz = 0.0, tqw = 1.0;
+        if (att.dir_y < -0.9999) {
+          tqx = 1.0; tqw = 0.0;
+        } else {
+          tqx = att.dir_z; tqz = -att.dir_x; tqw = 1.0 + att.dir_y;
+          const double ql = std::sqrt(tqx * tqx + tqz * tqz + tqw * tqw);
+          if (ql > 1e-8) { tqx /= ql; tqz /= ql; tqw /= ql; }
+        }
+        const double hy = 0.5 * att.yaw_rad;
+        const double cy = std::cos(hy), sy = std::sin(hy);
+        // q = q_tilt * q_yaw
+        grp->quaternion.set(
+            tqx * cy + tqz * sy,
+            tqw * sy,
+            tqz * cy - tqx * sy,
+            tqw * cy);
+      }
+    }
+    if (i < pe_scene.glass_meshes.size() && pe_scene.glass_meshes[i]) {
+      pe_scene.glass_meshes[i]->visible = !att.glass_shattered;
+    }
+  }
+
+  // 5. Sync Debris & Sparks
+  const auto& deb = world.debris();
+  for (std::size_t i = 0; i < pe_scene.debris_meshes.size(); ++i) {
+    auto& dm = pe_scene.debris_meshes[i];
+    if (!dm) continue;
+    if (i < deb.size() && deb[i].active) {
+      const auto& d = deb[i];
+      dm->visible = true;
+      dm->position.set(d.x, d.y, d.z);
+      dm->rotation.set(d.rx, d.ry, d.rz);
+      dm->scale.set(d.sx, d.sy, d.sz);
+      if (dm->material) dm->material->color = fs::Color(d.color_hex);
+    } else {
+      dm->visible = false;
+    }
+  }
+
+  if (pe_scene.spark_cloud && pe_scene.spark_cloud->geometry) {
+    std::vector<float> sp_pos, sp_col;
+    for (const auto& sp : world.sparks()) {
+      if (!sp.active) continue;
+      sp_pos.push_back(static_cast<float>(sp.x));
+      sp_pos.push_back(static_cast<float>(sp.y));
+      sp_pos.push_back(static_cast<float>(sp.z));
+      const float fade = static_cast<float>(std::clamp(1.0 - sp.age_s / std::max(0.05, sp.max_age_s), 0.18, 1.0));
+      sp_col.push_back(1.0f * fade);
+      sp_col.push_back(0.76f * fade);
+      sp_col.push_back(0.22f * fade);
+    }
+    if (!sp_pos.empty()) {
+      pe_scene.spark_cloud->geometry->setAttribute("position", fs::attr(std::move(sp_pos), 3));
+      pe_scene.spark_cloud->geometry->setAttribute("color", fs::attr(std::move(sp_col), 3));
+      pe_scene.spark_cloud->geometry->computeBoundingSphere();
+      pe_scene.spark_cloud->visible = true;
+    } else {
+      pe_scene.spark_cloud->visible = false;
+    }
+  }
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

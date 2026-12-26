@@ -153,6 +153,7 @@ jobs:
             src/physics/kilometer_rift_3d_solver.cpp \
             src/physics/deep_armor_penetration_3d_solver.cpp \
             src/physics/zob_baunatal_railing_3d_solver.cpp \
+            src/physics/pe_destructible_world.cpp \
             src/physics/vv_benchmark_suite.cpp \
             src/render/marching_cubes_3d.cpp \
             src/wasm/ms_wasm_api.cpp \

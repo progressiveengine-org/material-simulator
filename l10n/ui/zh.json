@@ -523,5 +523,15 @@
   "ui.m54_speed": "撞击速度 (km/h)",
   "ui.m54_steel": "EN 10219 钢材屈服强度 f_y (MPa: 235 = S235JR, 355 = S355J2H)",
   "ui.m54_launch": "启动车辆撞击",
-  "ui.m54_reset": "修复 ZOB 护栏与车辆"
+  "ui.m54_reset": "修复 ZOB 护栏与车辆",
+  "showcase.destructible_world_17": "PE 0.3.0 统一可破坏世界（巴乌纳塔尔测试街：路牌 / 红绿灯 / 护栏 / ZOB 候车棚 / 0 ms 休眠）",
+  "ui.quick_destructible_world17": "PE 0.3.0 统一可破坏世界（巴乌纳塔尔街：路牌、红绿灯、W型护栏、ZOB 候车棚）",
+  "ui.m55_scen": "PE 0.3.0 统一世界场景",
+  "ui.m55_veh": "DriveSim LOD1 3D 撞击车辆",
+  "ui.m55_anchor": "StVO 路牌与防撞柱锚固方式",
+  "ui.m55_view": "3D 相机视角",
+  "ui.m55_speed": "车辆速度 (km/h)",
+  "ui.m55_steel": "EN 10219 钢材屈服强度 f_y (MPa)",
+  "ui.m55_launch": "驶入测试街道",
+  "ui.m55_reset": "重置统一世界"
 }

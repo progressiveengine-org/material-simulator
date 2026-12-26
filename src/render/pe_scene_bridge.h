@@ -93,6 +93,7 @@
 #include "physics/urban_blast_wave_3d_solver.h"
 #include "physics/underground_blast_3d_solver.h"
 #include "physics/kilometer_rift_3d_solver.h"
+#include "physics/pe_destructible_world.h"
 #include "physics/deep_armor_penetration_3d_solver.h"
 #include "physics/zob_baunatal_railing_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
@@ -1284,6 +1285,30 @@ struct ZobBaunatalRailingPeScene {
 [[nodiscard]] ZobBaunatalRailingPeScene buildZobBaunatalRailing3DPEScene(const ZobBaunatalRailing3DSolver& sim);
 void syncZobBaunatalRailing3DPEScene(ZobBaunatalRailingPeScene& pe_scene, const ZobBaunatalRailing3DSolver& sim);
 void setZobBaunatalRailingCameraView(ZobBaunatalRailingPeScene& pe_scene, int view_idx);
+
+/// Scene 99 (Progressive Engine 0.3.0 Unified Core): Baunatal Proving Street Destructible World 3D!
+struct DestructibleWorldPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Group> vehicle_group;
+  std::shared_ptr<fs::Group> vehicle_glb_holder;
+  std::vector<DriveSimGlbCrumpleMesh> vehicle_crumple_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> beam_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> collar_meshes;
+  std::vector<std::shared_ptr<fs::Group>> attachment_groups;
+  std::vector<std::shared_ptr<fs::Mesh>> glass_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> debris_meshes;
+  std::shared_ptr<fs::Points> spark_cloud;
+  int built_veh_glb_mask = 0;
+  int built_veh_kind = -1;
+  int view_mode = 0;  // 0=Front-3/4 Boulevard Follow, 1=Close-Up Action, 2=Top-Down Spatial Grid, 3=Driver Chase
+};
+
+[[nodiscard]] DestructibleWorldPeScene buildDestructibleWorld3DPEScene(
+    const pe::physics::BaunatalProvingStreet3DSolver& sim);
+void syncDestructibleWorld3DPEScene(DestructibleWorldPeScene& pe_scene,
+                                    const pe::physics::BaunatalProvingStreet3DSolver& sim);
+void setDestructibleWorldCameraView(DestructibleWorldPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

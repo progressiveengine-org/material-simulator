@@ -523,5 +523,15 @@
   "ui.m54_speed": "Aufprallgeschwindigkeit (km/h)",
   "ui.m54_steel": "EN 10219 Stahl-Streckgrenze f_y (MPa: 235 = S235JR, 355 = S355J2H)",
   "ui.m54_launch": "Aufprall auslösen",
-  "ui.m54_reset": "ZOB-Geländer & Fahrzeug reparieren"
+  "ui.m54_reset": "ZOB-Geländer & Fahrzeug reparieren",
+  "showcase.destructible_world_17": "PE 0.3.0 Einheitliche zerstörbare Welt (Baunatal-Straße: Schilder / Ampel / Schutzplanke / ZOB-Dach / 0 ms Schlaf)",
+  "ui.quick_destructible_world17": "PE 0.3.0 Einheitliche zerstörbare Welt (Baunatal Teststraße: Schilder, Ampel, Schutzplanke, ZOB-Dach)",
+  "ui.m55_scen": "PE 0.3.0 Weltszenario",
+  "ui.m55_veh": "DriveSim LOD1 3D-Fahrzeug",
+  "ui.m55_anchor": "Verankerung der StVO-Schilder & Poller",
+  "ui.m55_view": "3D-Kameraperspektive",
+  "ui.m55_speed": "Fahrzeuggeschwindigkeit (km/h)",
+  "ui.m55_steel": "EN 10219 Stahl-Streckgrenze f_y (MPa)",
+  "ui.m55_launch": "Teststraße befahren",
+  "ui.m55_reset": "Welt zurücksetzen"
 }

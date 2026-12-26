@@ -523,5 +523,15 @@
   "ui.m54_speed": "Velocidad de Impacto (km/h)",
   "ui.m54_steel": "Límite Elástico Acero EN 10219 f_y (MPa: 235 = S235JR, 355 = S355J2H)",
   "ui.m54_launch": "Lanzar Impacto de Vehículo",
-  "ui.m54_reset": "Reparar Barandillas ZOB y Vehículo"
+  "ui.m54_reset": "Reparar Barandillas ZOB y Vehículo",
+  "showcase.destructible_world_17": "PE 0.3.0 Mundo Destructible Unificado (Calle Baunatal: Señales / Semáforo / Guardarraíl / Marquesina ZOB)",
+  "ui.quick_destructible_world17": "PE 0.3.0 Mundo Destructible Unificado (Calle Baunatal: Señales, Semáforo, Guardarraíl W-Beam, ZOB)",
+  "ui.m55_scen": "Escenario del Mundo Unificado PE 0.3.0",
+  "ui.m55_veh": "Vehículo 3D DriveSim LOD1",
+  "ui.m55_anchor": "Anclaje de señales StVO y bolardos",
+  "ui.m55_view": "Encuadre de cámara 3D",
+  "ui.m55_speed": "Velocidad del vehículo (km/h)",
+  "ui.m55_steel": "Límite elástico acero EN 10219 f_y (MPa)",
+  "ui.m55_launch": "Recorrer calle de pruebas",
+  "ui.m55_reset": "Restaurar mundo unificado"
 }

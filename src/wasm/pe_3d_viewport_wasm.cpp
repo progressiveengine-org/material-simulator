@@ -754,6 +754,17 @@ struct Pe3DViewportApp {
   bool zob16_user_interacted = false;
   std::unique_ptr<ms::ZobBaunatalRailing3DSolver> zob16_sim; ms::ZobBaunatalRailingPeScene zob16_pe{}; std::string last_zob16_json = "{}";
 
+  // Scene 99 (Progressive Engine 0.3.0 Unified Core): Baunatal Proving Street DestructibleWorld3D!
+  std::string dw17_scen = "comfort_sign_gauntlet";
+  int dw17_veh_kind = 0;
+  double dw17_speed_kmh = 54.0, dw17_steel_mpa = 235.0;
+  bool dw17_breakaway = true;
+  int dw17_view = 0;
+  bool dw17_user_interacted = false;
+  std::unique_ptr<pe::physics::BaunatalProvingStreet3DSolver> dw17_sim;
+  ms::DestructibleWorldPeScene dw17_pe{};
+  std::string last_dw17_json = "{}";
+
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
       return {{"RHA 400mm", 0.40, 7850.0, 950.0e6, false, false, false, 0.0}};
@@ -1816,6 +1827,26 @@ struct Pe3DViewportApp {
       const bool pillar_s = (c.scenario == ms::ZobImpactScenario::BusCanopyPillarCrash);
       orbit.target_yaw = pillar_s ? 0.56 : (zob16_view == 1 ? -2.54 : -2.42);
       orbit.target_pitch = (zob16_view == 1) ? 0.16 : 0.24;
+    }
+  }
+  void rebuildDestructibleWorld17() {
+    dw17_user_interacted = false;
+    pe::physics::ProvingStreetConfig c{};
+    c.scenario = pe::physics::parseProvingStreetScenario(dw17_scen);
+    c.vehicle_kind = std::clamp(dw17_veh_kind, 0, 2);
+    c.speed_kmh = std::clamp(dw17_speed_kmh, 12.0, 115.0);
+    c.steel_grade_mpa = std::clamp(dw17_steel_mpa, 180.0, 460.0);
+    c.breakaway_signs = dw17_breakaway;
+    dw17_sim = std::make_unique<pe::physics::BaunatalProvingStreet3DSolver>(c);
+    dw17_sim->launch();
+    dw17_pe = ms::buildDestructibleWorld3DPEScene(*dw17_sim);
+    ms::setDestructibleWorldCameraView(dw17_pe, dw17_view);
+    if (dw17_view == 0) {
+      orbit.target_yaw = (c.scenario == pe::physics::ProvingStreetScenario::WBeamGuardrailRedirect) ? 0.62 : 0.92;
+      orbit.target_pitch = 0.24;
+    } else if (dw17_view == 1) {
+      orbit.target_yaw = 1.05;
+      orbit.target_pitch = 0.16;
     }
   }
 
@@ -3035,7 +3066,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 98:  // DriveSim 3.2.0 Core: ZOB Baunatal Umlaufsperre Railing Destruction + Real Vehicle GLBs!
-      default:
         if (!zob16_sim) rebuildZobRailing16();
         if (zob16_sim && zob16_pe.scene) {
           if (!paused) {
@@ -3065,6 +3095,36 @@ struct Pe3DViewportApp {
           }
         }
         break;
+      case 99:  // Progressive Engine 0.3.0 Unified DestructibleWorld3D: Baunatal Proving Street!
+      default:
+        if (!dw17_sim) rebuildDestructibleWorld17();
+        if (dw17_sim && dw17_pe.scene) {
+          if (!paused) {
+            if (dw17_sim->summary().sim_time_s > 5.8 && !dw17_user_interacted) {
+              dw17_sim->armIntact();
+              dw17_sim->launch();
+            }
+            (void)dw17_sim->step(dt);
+            ms::syncDestructibleWorld3DPEScene(dw17_pe, *dw17_sim);
+          } else if (dw17_pe.built_veh_glb_mask != ms::driveSimVehicleGlbLoadedMask()) {
+            ms::syncDestructibleWorld3DPEScene(dw17_pe, *dw17_sim);
+          }
+          sc = dw17_pe.scene.get(); cam = dw17_pe.camera.get();
+          const auto& s99 = dw17_sim->summary();
+          if (dw17_view == 1) {
+            tx = s99.veh_x + 1.8; ty = 1.15; tz = s99.veh_z * 0.65; dist = 6.2;
+          } else if (dw17_view == 2) {
+            tx = 1.0; ty = 0.5; tz = 0.5; dist = 28.0;
+          } else if (dw17_view == 3) {
+            tx = s99.veh_x + 1.5; ty = 1.4; tz = s99.veh_z; dist = 8.4;
+          } else {
+            tx = std::clamp(s99.veh_x + 3.2, -14.0, 14.0);
+            ty = 1.25;
+            tz = s99.veh_z * 0.45;
+            dist = (dw17_veh_kind == 1) ? 13.5 : 10.8;
+          }
+        }
+        break;
     }
 
     if (sc && cam) {
@@ -3091,7 +3151,7 @@ struct Pe3DViewportApp {
           ((active_scene == 63 || active_scene == 88 || active_scene == 90 ||
             active_scene == 91 || active_scene == 92 || active_scene == 93 ||
             active_scene == 94 || active_scene == 95 || active_scene == 96 ||
-            active_scene == 98) &&
+            active_scene == 98 || active_scene == 99) &&
            visual.theme == ms::PeStudioTheme::DarkroomLab)
               ? ms::PeStudioTheme::DaylightStudio
               : visual.theme;
@@ -3104,9 +3164,9 @@ struct Pe3DViewportApp {
         const double f_near = (active_scene == 96) ? 680.0 : (active_scene == 95 ? 185.0 : (active_scene == 94 ? 115.0 : 92.0));
         const double f_far = (active_scene == 96) ? 2200.0 : (active_scene == 95 ? 540.0 : 360.0);
         sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc6daeeu), f_near, f_far);
-      } else if (active_scene == 98 && eff_theme == ms::PeStudioTheme::DaylightStudio) {
-        // Gentle German daylight atmospheric horizon haze (R=165 m cloud sky dome is fog-exempt!)
-        sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc8dcf0u), 38.0, 148.0);
+      } else if ((active_scene == 98 || active_scene == 99) && eff_theme == ms::PeStudioTheme::DaylightStudio) {
+        // Gentle German daylight atmospheric horizon haze (cloud sky dome is fog-exempt!)
+        sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc8dcf0u), active_scene == 99 ? 52.0 : 38.0, active_scene == 99 ? 195.0 : 148.0);
       } else if (active_scene == 92 && rebar10_sim &&
           (rebar10_sim->config().preset == ms::CollapseStructurePreset::PanelHighrise9F ||
            rebar10_sim->config().preset == ms::CollapseStructurePreset::PlattenbauWbs70) &&
@@ -3780,6 +3840,10 @@ struct Pe3DViewportApp {
         title = "S235JR Tube Brazier Kink & Bare-Steel Scrape"; unit = "deg"; lo = 0.0; mid = 35.0; hi = 85.0;
         grad = "linear-gradient(90deg,#ebedf0,#94a3b8,#c81414,#f97316,#fef08a)";
         break;
+      case 99:
+        title = "PE 0.3.0 Spatial Sleep/Wake & Structural Bend"; unit = "deg"; lo = 0.0; mid = 45.0; hi = 90.0;
+        grad = "linear-gradient(90deg,#1f2937,#64748b,#f59e0b,#dc2626,#fef08a)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -3825,7 +3889,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 98);
+  const int next = std::clamp(scene_index, 0, 99);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -3859,6 +3923,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
   } else if (next == 98 && g_app.active_scene != 98) {
     // Sunlit Front-3/4 Trackside ZOB Baunatal hero framing: oncoming DriveSim GLB front bumper + red/white Umlaufsperre + ZOB canopy!
     g_app.orbit.target_yaw = -2.42;
+    g_app.orbit.target_pitch = 0.24;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 99 && g_app.active_scene != 99) {
+    // Sunlit Front-3/4 Baunatal Proving Street hero framing for PE 0.3.0 Unified DestructibleWorld3D!
+    g_app.orbit.target_yaw = 0.92;
     g_app.orbit.target_pitch = 0.24;
     g_app.orbit.target_zoom = 1.0;
   }
@@ -6289,6 +6358,65 @@ PE3D_EXPORT const char* pe3d_zob_railing16_status_json() {
   if (!g_app.zob16_sim) g_app.rebuildZobRailing16();
   g_app.last_zob16_json = g_app.zob16_sim ? g_app.zob16_sim->statusJson() : "{}";
   return g_app.last_zob16_json.c_str();
+}
+
+// Scene 99 (Progressive Engine 0.3.0 Unified DestructibleWorld3D): Baunatal Proving Street exports
+PE3D_EXPORT void pe3d_set_destructible_world17_params(
+    const char* scen, int veh_kind, double speed_kmh, double steel_mpa, int breakaway) {
+  const bool changed = (scen && g_app.dw17_scen != scen) ||
+                       (g_app.dw17_veh_kind != std::clamp(veh_kind, 0, 2)) ||
+                       (std::abs(g_app.dw17_speed_kmh - speed_kmh) > 0.5) ||
+                       (std::abs(g_app.dw17_steel_mpa - steel_mpa) > 2.0) ||
+                       (g_app.dw17_breakaway != (breakaway != 0));
+  if (scen && scen[0]) g_app.dw17_scen = scen;
+  g_app.dw17_veh_kind = std::clamp(veh_kind, 0, 2);
+  g_app.dw17_speed_kmh = std::clamp(speed_kmh, 12.0, 115.0);
+  g_app.dw17_steel_mpa = std::clamp(steel_mpa, 180.0, 460.0);
+  g_app.dw17_breakaway = (breakaway != 0);
+  if (g_app.ready && (!g_app.dw17_sim || changed)) {
+    g_app.rebuildDestructibleWorld17();
+  }
+}
+PE3D_EXPORT void pe3d_destructible_world17_launch() {
+  if (!g_app.dw17_sim) g_app.rebuildDestructibleWorld17();
+  if (!g_app.dw17_sim) return;
+  g_app.dw17_user_interacted = true;
+  g_app.dw17_sim->armIntact();
+  g_app.dw17_sim->launch();
+  (void)g_app.dw17_sim->step(0.016);
+  if (g_app.dw17_pe.scene) ms::syncDestructibleWorld3DPEScene(g_app.dw17_pe, *g_app.dw17_sim);
+}
+PE3D_EXPORT void pe3d_destructible_world17_reset() {
+  if (!g_app.ready) return;
+  if (!g_app.dw17_sim) g_app.rebuildDestructibleWorld17();
+  if (g_app.dw17_sim) {
+    g_app.dw17_user_interacted = true;
+    g_app.dw17_sim->armIntact();
+    if (g_app.dw17_pe.scene) ms::syncDestructibleWorld3DPEScene(g_app.dw17_pe, *g_app.dw17_sim);
+  }
+}
+PE3D_EXPORT void pe3d_destructible_world17_set_view(int view_idx) {
+  g_app.dw17_view = std::clamp(view_idx, 0, 3);
+  if (g_app.dw17_pe.scene) {
+    ms::setDestructibleWorldCameraView(g_app.dw17_pe, g_app.dw17_view);
+    if (g_app.dw17_sim) ms::syncDestructibleWorld3DPEScene(g_app.dw17_pe, *g_app.dw17_sim);
+  }
+  const bool wbeam = (g_app.dw17_sim &&
+      g_app.dw17_sim->config().scenario == pe::physics::ProvingStreetScenario::WBeamGuardrailRedirect);
+  if (g_app.dw17_view == 1) {
+    g_app.orbit.target_yaw = 1.05; g_app.orbit.target_pitch = 0.16; g_app.orbit.target_zoom = 1.0;
+  } else if (g_app.dw17_view == 2) {
+    g_app.orbit.target_yaw = 0.02; g_app.orbit.target_pitch = 1.38; g_app.orbit.target_zoom = 1.0;
+  } else if (g_app.dw17_view == 3) {
+    g_app.orbit.target_yaw = -1.48; g_app.orbit.target_pitch = 0.22; g_app.orbit.target_zoom = 1.0;
+  } else {
+    g_app.orbit.target_yaw = wbeam ? 0.62 : 0.92; g_app.orbit.target_pitch = 0.24; g_app.orbit.target_zoom = 1.0;
+  }
+}
+PE3D_EXPORT const char* pe3d_destructible_world17_status_json() {
+  if (!g_app.dw17_sim) g_app.rebuildDestructibleWorld17();
+  g_app.last_dw17_json = g_app.dw17_sim ? g_app.dw17_sim->statusJson() : "{}";
+  return g_app.last_dw17_json.c_str();
 }
 
 }  // extern "C"

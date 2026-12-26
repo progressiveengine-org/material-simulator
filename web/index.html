@@ -65,6 +65,7 @@
     <button type="button" class="quick-pill" data-quick="kilometer_rift14" data-i18n="ui.quick_kilometer_rift14">1-Kilometer Earth Rift (Row Charges / Tectonic Fault / Shaped Wedge)</button>
     <button type="button" class="quick-pill" data-quick="deep_armor15" data-i18n="ui.quick_deep_armor15">Deep 3D Armor Penetration Cutaway (APFSDS / HEAT / Renault FT / HESH / NIJ IV)</button>
     <button type="button" class="quick-pill" data-quick="zob_railing16" data-i18n="ui.quick_zob_railing16">ZOB Baunatal Umlaufsperre Railing Destruction (DriveSim 3.2.0 + Real Passat/Citaro GLBs)</button>
+    <button type="button" class="quick-pill" data-quick="destructible_world17" data-i18n="ui.quick_destructible_world17">PE 0.3.0 Unified Destructible World (Baunatal Proving Street: Signs, Ampel, W-Beam, ZOB Canopy + Sleep Grid)</button>
   </div>
 
   <nav class="tabs" role="tablist">
@@ -122,6 +123,7 @@
     <button class="tab" data-tab="kilometer_rift_14" data-cat="ballistics" data-i18n="showcase.kilometer_rift_14">1-Kilometer Earth Rift &amp; Directional Mega-Blast (Row Charges / Tectonic Fault / Shaped Wedge / Karst)</button>
     <button class="tab" data-tab="deep_armor_15" data-cat="ballistics" data-i18n="showcase.deep_armor_15">Deep 3D Armor Penetration Cutaway (10,000 fps Tate Erosion / ERA / Ceramic Dwell / FT-17 Rivets / Spall)</button>
     <button class="tab" data-tab="zob_railing_16" data-cat="structures" data-i18n="showcase.zob_railing_16">ZOB Baunatal Umlaufsperre Railings Destruction (DriveSim 3.2.0 Tubular Steel / Brazier Kink / Real Vehicle GLBs)</button>
+    <button class="tab" data-tab="destructible_world_17" data-cat="structures" data-i18n="showcase.destructible_world_17">PE 0.3.0 Unified Destructible World (Baunatal Street: Signs / Ampel / W-Beam / ZOB Canopy / 0 ms Spatial Sleep)</button>
   </nav>
 
   <main class="workspace">
@@ -2476,6 +2478,48 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m55" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m55_scen">PE 0.3.0 Unified World Scenario</span>
+          <select id="inp-m55-scen">
+            <option value="comfort_sign_gauntlet">DriveSim Comfort Test: Breakaway StVO Signs, Bollards &amp; Ampel (54 km/h Smooth Drive-Through)</option>
+            <option value="guardrail_redirect">EN 1317 Highway W-Beam Guardrail Glancing Redirect (72 km/h, 20 deg Oblique)</option>
+            <option value="bus_full_boulevard">12.2t Citaro Bus Full Baunatal Boulevard Rampage (Sign -&gt; Ampel -&gt; ZOB Chicane -&gt; DB703 Canopy!)</option>
+            <option value="streaming_sleep_benchmark">100-Object Open-World Streaming &amp; 4m Spatial Hash Sleep Benchmark (64 km/h)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m55_veh">DriveSim LOD1 3D Vehicle Impactor</span>
+          <select id="inp-m55-veh">
+            <option value="0">VW Passat B5 GP 3BG (1550 kg — passat3bg_lod1.glb)</option>
+            <option value="1">Mercedes-Benz Citaro KVG City Bus (12.2 t — bus_citaro_lod1.glb)</option>
+            <option value="2">VW Golf IV (1280 kg — golf4_lod1.glb)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m55_anchor">StVO Sign &amp; Bollard Anchorage</span>
+          <select id="inp-m55-anchor">
+            <option value="1">Breakaway Slip-Base (DriveSim Comfort: Smooth Snap, Low Speed Loss)</option>
+            <option value="0">Cast-In Concrete Sleeve (Ductile Ground-Level Kink Hinge)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m55_view">3D Camera Framing</span>
+          <select id="inp-m55-view">
+            <option value="0">Front-3/4 Boulevard Follow Hero (Vehicle + Signs / W-Beam / ZOB Canopy)</option>
+            <option value="1">Close-Up Action Contact (Breakaway / Guardrail Ribbon / Canopy Collapse)</option>
+            <option value="2">Top-Down Spatial Hash Grid Overview (Amber = Awake, Dark = 0 ms Sleeping)</option>
+            <option value="3">Driver Chase Camera (DriveSim Behind-Vehicle View)</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m55_speed">Vehicle Speed (km/h)</span>: <strong id="val-m55-speed">54</strong></span>
+          <input id="inp-m55-speed" type="range" min="16" max="110" step="2" value="54" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m55_steel">EN 10219 Steel Yield Grade f_y (MPa)</span>: <strong id="val-m55-steel">235</strong></span>
+          <input id="inp-m55-steel" type="range" min="180" max="460" step="5" value="235" />
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m55-launch" type="button" class="primary" data-i18n="ui.m55_launch">Drive Proving Street</button>
+          <button id="btn-m55-reset" type="button" data-i18n="ui.m55_reset">Reset Unified World</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -2582,6 +2626,6 @@ G01 X-110 Y20 Z-24</textarea>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=68"></script>
+  <script src="app.js?v=69"></script>
 </body>
 </html>
