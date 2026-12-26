@@ -1812,6 +1812,11 @@ struct Pe3DViewportApp {
     zob16_sim->launch();
     zob16_pe = ms::buildZobBaunatalRailing3DPEScene(*zob16_sim);
     ms::setZobBaunatalRailingCameraView(zob16_pe, zob16_view);
+    if (zob16_view == 0 || zob16_view == 1) {
+      const bool pillar_s = (c.scenario == ms::ZobImpactScenario::BusCanopyPillarCrash);
+      orbit.target_yaw = pillar_s ? 0.56 : (zob16_view == 1 ? -2.54 : -2.42);
+      orbit.target_pitch = (zob16_view == 1) ? 0.16 : 0.24;
+    }
   }
 
   void rebuildMpmTaylor() {
@@ -3047,16 +3052,16 @@ struct Pe3DViewportApp {
           const bool pillar_scen = (zob16_sim->config().scenario == ms::ZobImpactScenario::BusCanopyPillarCrash);
           if (zob16_view == 1) {
             if (pillar_scen) {
-              tx = 4.35; ty = 1.65; tz = -0.25; dist = 5.2;
+              tx = 4.65; ty = 1.75; tz = -0.35; dist = 6.2;
             } else {
               tx = 0.35; ty = 0.68; tz = 0.20; dist = 3.75;
             }
           } else if (zob16_view == 2) {
-            tx = pillar_scen ? 3.20 : 0.30; ty = 0.40; tz = 0.15; dist = pillar_scen ? 12.4 : 10.6;
+            tx = pillar_scen ? 3.80 : 0.30; ty = 0.40; tz = 0.15; dist = pillar_scen ? 12.6 : 10.6;
           } else if (zob16_view == 3) {
-            tx = pillar_scen ? 3.40 : 0.35; ty = 1.05; tz = 0.25; dist = pillar_scen ? 9.4 : 7.4;
+            tx = pillar_scen ? 3.85 : 0.35; ty = 1.25; tz = 0.20; dist = pillar_scen ? 10.2 : 7.4;
           } else {
-            tx = pillar_scen ? 3.25 : 0.45; ty = pillar_scen ? 1.35 : 0.78; tz = pillar_scen ? -0.10 : 0.25; dist = pillar_scen ? 10.8 : 7.8;
+            tx = pillar_scen ? 4.45 : 0.45; ty = pillar_scen ? 1.65 : 0.78; tz = pillar_scen ? -0.30 : 0.25; dist = pillar_scen ? 10.8 : 7.8;
           }
         }
         break;
@@ -6264,14 +6269,20 @@ PE3D_EXPORT void pe3d_zob_railing16_set_view(int view_idx) {
     ms::setZobBaunatalRailingCameraView(g_app.zob16_pe, g_app.zob16_view);
     if (g_app.zob16_sim) ms::syncZobBaunatalRailing3DPEScene(g_app.zob16_pe, *g_app.zob16_sim);
   }
+  const bool pillar_scen = (g_app.zob16_sim &&
+      g_app.zob16_sim->config().scenario == ms::ZobImpactScenario::BusCanopyPillarCrash);
   if (g_app.zob16_view == 1) {
-    g_app.orbit.target_yaw = -2.54; g_app.orbit.target_pitch = 0.16; g_app.orbit.target_zoom = 1.0;
+    g_app.orbit.target_yaw = pillar_scen ? 0.56 : -2.54;
+    g_app.orbit.target_pitch = pillar_scen ? 0.16 : 0.16;
+    g_app.orbit.target_zoom = 1.0;
   } else if (g_app.zob16_view == 2) {
     g_app.orbit.target_yaw = 0.05; g_app.orbit.target_pitch = 1.34; g_app.orbit.target_zoom = 1.0;
   } else if (g_app.zob16_view == 3) {
-    g_app.orbit.target_yaw = 0.62; g_app.orbit.target_pitch = 0.24; g_app.orbit.target_zoom = 1.0;
+    g_app.orbit.target_yaw = 0.62; g_app.orbit.target_pitch = 0.22; g_app.orbit.target_zoom = 1.0;
   } else {
-    g_app.orbit.target_yaw = -2.42; g_app.orbit.target_pitch = 0.24; g_app.orbit.target_zoom = 1.0;
+    g_app.orbit.target_yaw = pillar_scen ? 0.56 : -2.42;
+    g_app.orbit.target_pitch = 0.24;
+    g_app.orbit.target_zoom = 1.0;
   }
 }
 PE3D_EXPORT const char* pe3d_zob_railing16_status_json() {

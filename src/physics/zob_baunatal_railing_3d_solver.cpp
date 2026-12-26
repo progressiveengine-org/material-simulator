@@ -363,11 +363,11 @@ void ZobBaunatalRailing3DSolver::addBikeRackHoop(double cx, double cz, int run_i
 
 void ZobBaunatalRailing3DSolver::addCanopySupportPillar(double px, double pz, int run_id, int& top_node_out) {
   // Authentic ZOB Baunatal twin-channel DB703 anthracite structural steel canopy support pillar
-  // (260x240x8 mm S355J2H equivalent, height 3.28 m above raised concrete platform so 3.08 m Citaro clears eave!)
+  // (260x240x8 mm S355J2H equivalent, height 3.68 m above platform -> 0.62 m drop clearance above 3.06 m Citaro bus!)
   const double fy_scale = cfg_.steel_grade_mpa / 235.0;
   const double mp_pillar = 46000.0 * fy_scale;
   const double y0 = kPlatformY;
-  constexpr double kColY[5] = {0.00, 0.82, 1.64, 2.46, 3.28};
+  constexpr double kColY[5] = {0.00, 0.92, 1.84, 2.76, 3.68};
 
   int ids[5] = {};
   for (int k = 0; k < 5; ++k) {
@@ -585,9 +585,9 @@ void ZobBaunatalRailing3DSolver::armIntact() {
     summary_.veh_vz = fz * v_ms;
   }
   canopy_ = {};
-  canopy_.p0_top_x = 4.55; canopy_.p0_top_y = kPlatformY + 3.28; canopy_.p0_top_z = -0.35;
-  canopy_.p1_top_x = 10.05; canopy_.p1_top_y = kPlatformY + 3.28; canopy_.p1_top_z = -0.35;
-  canopy_.roof_cx = 7.30; canopy_.roof_cy = kPlatformY + 3.36; canopy_.roof_cz = -0.35;
+  canopy_.p0_top_x = 4.55; canopy_.p0_top_y = kPlatformY + 3.68; canopy_.p0_top_z = -0.35;
+  canopy_.p1_top_x = 10.05; canopy_.p1_top_y = kPlatformY + 3.68; canopy_.p1_top_z = -0.35;
+  canopy_.roof_cx = 7.30; canopy_.roof_cy = kPlatformY + 3.76; canopy_.roof_cz = -0.35;
   canopy_.sign_x = 3.45; canopy_.sign_y = kPlatformY + 1.92; canopy_.sign_z = 0.58;
   {
     const double fx = std::cos(summary_.veh_heading_rad);
@@ -1209,10 +1209,11 @@ void ZobBaunatalRailing3DSolver::updateCanopyRoofAndGlass(double dt_s) {
     auto& p0 = nodes_[static_cast<std::size_t>(pillar0_top_node_)];
     auto& p1 = nodes_[static_cast<std::size_t>(pillar1_top_node_)];
 
-    // Roof dead load accelerates downward buckling once West canopy pillar starts to lean!
+    // Heavy canopy dead load (~1,850 kg steel roof) pulls buckled pillar top DOWNWARD (never lifts above rest height!)
+    const double rest_top_y = kPlatformY + 3.68;
     const double p0_horiz = std::hypot(p0.x - p0.x0, p0.z - p0.z0);
-    if (p0_horiz > 0.12) {
-      p0.vy -= std::min(14.0, p0_horiz * 6.5) * dt_s;
+    if (p0_horiz > 0.08) {
+      p0.vy -= std::min(20.0, 3.5 + p0_horiz * 10.5) * dt_s;
     }
 
     // Stiff longitudinal DB703 roof spine girder links Pillar #0 top <-> Pillar #1 top (5.50 m bay)
@@ -1232,15 +1233,27 @@ void ZobBaunatalRailing3DSolver::updateCanopyRoofAndGlass(double dt_s) {
       p1.z -= corr * 0.45 * nz;
     }
 
-    // Strict zero-clip roof-on-bus/car-roof support contact: collapsing canopy rests ON TOP of vehicle roof!
-    const double veh_top_y = summary_.veh_y + summary_.veh_heave_m + summary_.veh_height;
+    // Clamp roof tops so buckling column cannot launch canopy upward above its intact elevation!
+    if (p0.y > rest_top_y) {
+      p0.y = rest_top_y;
+      if (p0.vy > 0.0) p0.vy = 0.0;
+    }
+    if (p1.y > rest_top_y) {
+      p1.y = rest_top_y;
+      if (p1.vy > 0.0) p1.vy = 0.0;
+    }
+
+    // Strict zero-clip roof-on-bus/car-roof support contact: collapsing canopy drops DOWN and rests ON TOP of bus roof!
+    const double veh_top_y = summary_.veh_y + summary_.veh_height;
     const bool veh_under_canopy =
-        (summary_.veh_x + summary_.veh_half_l > 2.2) && (summary_.veh_x - summary_.veh_half_l < 10.6) &&
-        (summary_.veh_z + summary_.veh_half_l > -2.0) && (summary_.veh_z - summary_.veh_half_l < 1.8);
-    const double min_roof_y = veh_under_canopy ? (veh_top_y + 0.08) : (kPlatformY + 0.65);
+        (std::abs(summary_.veh_x - p0.x) < summary_.veh_half_w + 1.8) &&
+        (std::abs(summary_.veh_z - p0.z) < summary_.veh_half_l + 1.2);
+    const double min_roof_y = veh_under_canopy
+                                  ? std::min(rest_top_y - 0.04, veh_top_y + 0.04)
+                                  : (kPlatformY + 0.65);
     if (p0.y < min_roof_y) {
       p0.y = min_roof_y;
-      if (p0.vy < 0.0) p0.vy = -p0.vy * 0.12;
+      if (p0.vy < 0.0) p0.vy = -p0.vy * 0.10;
       if (veh_under_canopy && nextRand() < 0.25) {
         spawnSparks(p0.x - 0.4, p0.y - 0.05, p0.z, summary_.veh_vx, 0.8, summary_.veh_vz, 2);
       }
@@ -1260,9 +1273,9 @@ void ZobBaunatalRailing3DSolver::updateCanopyRoofAndGlass(double dt_s) {
     canopy_.roof_yaw_y = std::clamp(std::atan2(-(p1.z - p0.z), span_x), -0.45, 0.45);
     canopy_.roof_pitch_x = std::clamp(0.06 + (p0.z - p0.z0) * 0.14, -0.42, 0.48);
 
-    // Trigger ESG Tempered Shelter Glass Windscreen Shatter when Pillar #0 deflects > 4.2 deg (0.24 m)!
+    // Trigger ESG Tempered Shelter Glass Windscreen Shatter when Pillar #0 deflects > 4.2 deg (0.22 m)!
     if (!summary_.shelter_glass_shattered &&
-        (p0_horiz > 0.22 || (kPlatformY + 3.28 - p0.y) > 0.08)) {
+        (p0_horiz > 0.22 || (rest_top_y - p0.y) > 0.08)) {
       summary_.shelter_glass_shattered = true;
       spawnGlassShards(6.15, kPlatformY + 1.45, -0.35, summary_.veh_vx, summary_.veh_vz, 48);
       spawnSparks(p0.x, kPlatformY + 1.5, p0.z, summary_.veh_vx, 1.5, summary_.veh_vz, 12);
@@ -1335,7 +1348,7 @@ ZobBaunatalRailingSummary ZobBaunatalRailing3DSolver::step(double dt_s) {
   }
   summary_.posts_bent = bent_posts;
   summary_.pillar_kink_deg = max_pillar_deg;
-  summary_.canopy_sag_m = std::max(0.0, (kPlatformY + 3.28) - canopy_.p0_top_y);
+  summary_.canopy_sag_m = std::max(0.0, (kPlatformY + 3.68) - canopy_.p0_top_y);
 
   if (summary_.impacted) {
     if (summary_.pillar_kink_deg > 14.0 || summary_.canopy_sag_m > 0.18) {
