@@ -124,6 +124,7 @@
     <button class="tab" data-tab="deep_armor_15" data-cat="ballistics" data-i18n="showcase.deep_armor_15">Deep 3D Armor Penetration Cutaway (10,000 fps Tate Erosion / ERA / Ceramic Dwell / FT-17 Rivets / Spall)</button>
     <button class="tab" data-tab="zob_railing_16" data-cat="structures" data-i18n="showcase.zob_railing_16">ZOB Baunatal Umlaufsperre Railings Destruction (DriveSim 3.2.0 Tubular Steel / Brazier Kink / Real Vehicle GLBs)</button>
     <button class="tab" data-tab="destructible_world_17" data-cat="structures" data-i18n="showcase.destructible_world_17">PE 0.3.0 Unified Destructible World (Baunatal Street: Signs / Ampel / W-Beam / ZOB Canopy / 0 ms Spatial Sleep)</button>
+    <button class="tab" data-tab="tank_bleve_18" data-cat="structures" data-i18n="showcase.tank_bleve_18">3D Pressurized Rail Tanker Rupture (Fish-Mouth Petalling / FSI Jet / Rocketing Dome / BLEVE Fireball)</button>
   </nav>
 
   <main class="workspace">
@@ -2521,6 +2522,41 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m56" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m56_scen">Pressurized Vessel Rupture Scenario</span>
+          <select id="inp-m56-scen">
+            <option value="lpg_bleve_fireball">42t Rail LPG Tanker BLEVE (2.8 MPa, 540 C Crown -&gt; Fish-Mouth Tear, Rocketing Dome &amp; 1720 K Fireball!)</option>
+            <option value="hydro_water_hammer">High-Pressure Water Tank Side Rupture (2.2 MPa -&gt; Steel Petalling, 3D Hydro Jet &amp; Rail Car Tip-Over!)</option>
+            <option value="cryo_ln2_boiloff">Cryogenic Liquid Nitrogen Tanker (-196 C, 1.8 MPa -&gt; Brittle Axial Cleavage &amp; Heavy Ground Fog!)</option>
+            <option value="crude_oil_puncture">Rail Coupler Side-Collision Puncture (1.4 MPa -&gt; Inward Dent, Outward Lips &amp; Crude Oil Gusher!)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m56_view">3D Camera Framing</span>
+          <select id="inp-m56-view">
+            <option value="0">Front-3/4 Rail Yard Hero (42t Tanker + Fish-Mouth Breach + BLEVE / FSI Jet)</option>
+            <option value="1">Close-Up Fish-Mouth Plastic Petalling &amp; Internal Baffles</option>
+            <option value="2">Elevated Wide Rail Corridor (Shockwave, Rocketing End-Cap &amp; Spill Pool)</option>
+            <option value="3">Low Trackside Ballast &amp; Bogie Perspective</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m56_press">Internal Gauge Pressure (MPa)</span>: <strong id="val-m56-press">2.8</strong></span>
+          <input id="inp-m56-press" type="range" min="0.8" max="4.2" step="0.1" value="2.8" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m56_thick">EN 10028 P355GH Shell Thickness (mm)</span>: <strong id="val-m56-thick">12</strong></span>
+          <input id="inp-m56-thick" type="range" min="6" max="24" step="1" value="12" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m56_temp">Hotspot / Fluid Temperature (C)</span>: <strong id="val-m56-temp">540</strong></span>
+          <input id="inp-m56-temp" type="range" min="-196" max="700" step="12" value="540" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m56_fill">Liquid Fill Level (%)</span>: <strong id="val-m56-fill">72</strong></span>
+          <input id="inp-m56-fill" type="range" min="30" max="90" step="2" value="72" />
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m56-trigger" type="button" class="primary" data-i18n="ui.m56_trigger">Initiate Vessel Rupture</button>
+          <button id="btn-m56-reset" type="button" data-i18n="ui.m56_reset">Re-Pressurize Intact Tanker</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -2627,6 +2663,6 @@ G01 X-110 Y20 Z-24</textarea>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=73"></script>
+  <script src="app.js?v=74"></script>
 </body>
 </html>

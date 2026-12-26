@@ -95,6 +95,7 @@
 #include "physics/kilometer_rift_3d_solver.h"
 #include "physics/pe_destructible_world.h"
 #include "physics/pe_glass_fracture.h"
+#include "physics/pressurized_tank_bleve_3d_solver.h"
 #include "physics/deep_armor_penetration_3d_solver.h"
 #include "physics/zob_baunatal_railing_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
@@ -1318,6 +1319,28 @@ struct DestructibleWorldPeScene {
 void syncDestructibleWorld3DPEScene(DestructibleWorldPeScene& pe_scene,
                                     const pe::physics::BaunatalProvingStreet3DSolver& sim);
 void setDestructibleWorldCameraView(DestructibleWorldPeScene& pe_scene, int view_idx);
+
+/// Scene 100 (Tab #56): 3D Pressurized Rail Tanker Rupture -- Fish-Mouth Plastic Petalling,
+/// Coupled 3D FSI Liquid/Vapor Jet, Rocketing Torispherical End-Cap & Rising BLEVE Fireball!
+struct TankBlevePeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Group> tank_group;
+  std::shared_ptr<fs::Mesh> shell_mesh;
+  std::shared_ptr<fs::Group> right_dome_group;
+  std::shared_ptr<fs::Group> ram_group;
+  std::shared_ptr<fs::Group> fireball_group;
+  std::shared_ptr<fs::Mesh> shock_mesh;
+  std::shared_ptr<fs::Mesh> spill_pool_mesh;
+  std::shared_ptr<fs::Mesh> signal_glass_mesh;
+  std::vector<std::shared_ptr<fs::Group>> pole_groups;
+  std::vector<std::shared_ptr<fs::Mesh>> particle_meshes;
+  int view_mode = 0;  // 0=3/4 Rail Yard Hero, 1=Close-Up Breach & Petals, 2=Wide Blast Corridor, 3=Low Trackside Dramatic
+};
+
+[[nodiscard]] TankBlevePeScene buildTankBleve3DPEScene(const PressurizedTankBleve3DSolver& sim);
+void syncTankBleve3DPEScene(TankBlevePeScene& pe_scene, const PressurizedTankBleve3DSolver& sim);
+void setTankBleveCameraView(TankBlevePeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

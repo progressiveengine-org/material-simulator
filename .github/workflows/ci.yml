@@ -181,7 +181,7 @@ jobs:
               assert not (keys - set(data)), f"Missing {code.upper()} keys: {keys - set(data)}"
               assert set(data.keys()) == set(locales["en"].keys()), f"Key parity mismatch in {code}"
           tabs = re.findall(r'data-tab="([^"]+)"', html)
-          assert len(tabs) == 55, f"Expected 55 tabs, got {len(tabs)}"
+          assert len(tabs) == 56, f"Expected 56 tabs, got {len(tabs)}"
           print(f"Web Lab 9.0 audit passed: {len(tabs)} tabs, {len(js_ids)} DOM refs, {len(keys)} keys x 5 locales, {mdb['total']} indexed materials")
           PY
 
@@ -303,6 +303,7 @@ jobs:
             src/physics/kilometer_rift_3d_solver.cpp \
             src/physics/deep_armor_penetration_3d_solver.cpp \
             src/physics/zob_baunatal_railing_3d_solver.cpp \
+            src/physics/pressurized_tank_bleve_3d_solver.cpp \
             external/progressive-engine/src/physics/pe_destructible_world.cpp \
             external/progressive-engine/src/physics/pe_glass_fracture.cpp \
             src/physics/vv_benchmark_suite.cpp \

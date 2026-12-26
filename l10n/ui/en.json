@@ -533,5 +533,14 @@
   "ui.m55_speed": "Vehicle Speed (km/h)",
   "ui.m55_steel": "EN 10219 Steel Yield Grade f_y (MPa)",
   "ui.m55_launch": "Drive Proving Street",
-  "ui.m55_reset": "Reset Unified World"
+  "ui.m55_reset": "Reset Unified World",
+  "showcase.tank_bleve_18": "3D Pressurized Rail Tanker Rupture (Fish-Mouth Petalling / FSI Jet / Rocketing Dome / BLEVE Fireball)",
+  "ui.m56_scen": "Pressurized Vessel Rupture Scenario",
+  "ui.m56_view": "3D Camera Framing",
+  "ui.m56_press": "Internal Gauge Pressure (MPa)",
+  "ui.m56_thick": "EN 10028 P355GH Shell Thickness (mm)",
+  "ui.m56_temp": "Hotspot / Fluid Temperature (C)",
+  "ui.m56_fill": "Liquid Fill Level (%)",
+  "ui.m56_trigger": "Initiate Vessel Rupture",
+  "ui.m56_reset": "Re-Pressurize Intact Tanker"
 }

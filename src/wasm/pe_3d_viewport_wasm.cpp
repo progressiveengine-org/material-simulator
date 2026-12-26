@@ -765,6 +765,15 @@ struct Pe3DViewportApp {
   ms::DestructibleWorldPeScene dw17_pe{};
   std::string last_dw17_json = "{}";
 
+  // Scene 100 (Tab #56): 3D Pressurized Rail Tanker Rupture, Fish-Mouth Petalling, FSI Jet & BLEVE!
+  std::string tb18_scen = "lpg_bleve_fireball";
+  double tb18_press_mpa = 2.8, tb18_thick_mm = 12.0, tb18_temp_c = 540.0, tb18_fill = 0.72;
+  int tb18_view = 0;
+  bool tb18_user_interacted = false;
+  std::unique_ptr<ms::PressurizedTankBleve3DSolver> tb18_sim;
+  ms::TankBlevePeScene tb18_pe{};
+  std::string last_tb18_json = "{}";
+
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
       return {{"RHA 400mm", 0.40, 7850.0, 950.0e6, false, false, false, 0.0}};
@@ -1848,6 +1857,28 @@ struct Pe3DViewportApp {
     } else if (dw17_view == 1) {
       orbit.target_yaw = (c.scenario == pe::physics::ProvingStreetScenario::TreeImpactBranchDrop) ? 0.56 : 1.05;
       orbit.target_pitch = (c.scenario == pe::physics::ProvingStreetScenario::TreeImpactBranchDrop) ? 0.24 : 0.16;
+    }
+  }
+  void rebuildTankBleve18() {
+    tb18_user_interacted = false;
+    ms::TankBleveConfig c{};
+    c.scenario = ms::parseTankBleveScenario(tb18_scen);
+    c.pressure_mpa = std::clamp(tb18_press_mpa, 0.6, 4.5);
+    c.wall_thickness_mm = std::clamp(tb18_thick_mm, 6.0, 24.0);
+    c.wall_temp_c = std::clamp(tb18_temp_c, -196.0, 720.0);
+    c.fill_level_01 = std::clamp(tb18_fill, 0.25, 0.92);
+    tb18_sim = std::make_unique<ms::PressurizedTankBleve3DSolver>(c);
+    tb18_sim->triggerRupture();
+    tb18_pe = ms::buildTankBleve3DPEScene(*tb18_sim);
+    ms::setTankBleveCameraView(tb18_pe, tb18_view);
+    if (tb18_view == 0) {
+      orbit.target_yaw = -0.58; orbit.target_pitch = 0.22;
+    } else if (tb18_view == 1) {
+      orbit.target_yaw = -0.22; orbit.target_pitch = 0.28;
+    } else if (tb18_view == 2) {
+      orbit.target_yaw = -0.45; orbit.target_pitch = 0.48;
+    } else {
+      orbit.target_yaw = 0.52; orbit.target_pitch = 0.10;
     }
   }
 
@@ -3097,7 +3128,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 99:  // Progressive Engine 0.3.0 Unified DestructibleWorld3D: Baunatal Proving Street!
-      default:
         if (!dw17_sim) rebuildDestructibleWorld17();
         if (dw17_sim && dw17_pe.scene) {
           if (!paused) {
@@ -3133,6 +3163,31 @@ struct Pe3DViewportApp {
           }
         }
         break;
+      case 100:  // Scene 100 (Tab #56): 3D Pressurized Rail Tanker Rupture, Fish-Mouth Petals, FSI Jet & BLEVE!
+      default:
+        if (!tb18_sim) rebuildTankBleve18();
+        if (tb18_sim && tb18_pe.scene) {
+          if (!paused) {
+            if (tb18_sim->summary().sim_time_s > 5.2 && !tb18_user_interacted) {
+              tb18_sim->armIntact();
+              tb18_sim->triggerRupture();
+            }
+            (void)tb18_sim->step(dt);
+            ms::syncTankBleve3DPEScene(tb18_pe, *tb18_sim);
+          }
+          sc = tb18_pe.scene.get(); cam = tb18_pe.camera.get();
+          const auto& s100 = tb18_sim->summary();
+          if (tb18_view == 1) {
+            tx = s100.tank_x + 0.5; ty = 2.65; tz = s100.tank_z + 0.25; dist = 7.4;
+          } else if (tb18_view == 2) {
+            tx = 4.0; ty = 3.2; tz = 0.5; dist = 26.5;
+          } else if (tb18_view == 3) {
+            tx = s100.tank_x + 1.2; ty = 2.8; tz = s100.tank_z; dist = 13.5;
+          } else {
+            tx = 1.2; ty = 3.1; tz = 0.3; dist = 16.5;
+          }
+        }
+        break;
     }
 
     if (sc && cam) {
@@ -3159,7 +3214,7 @@ struct Pe3DViewportApp {
           ((active_scene == 63 || active_scene == 88 || active_scene == 90 ||
             active_scene == 91 || active_scene == 92 || active_scene == 93 ||
             active_scene == 94 || active_scene == 95 || active_scene == 96 ||
-            active_scene == 98 || active_scene == 99) &&
+            active_scene == 98 || active_scene == 99 || active_scene == 100) &&
            visual.theme == ms::PeStudioTheme::DarkroomLab)
               ? ms::PeStudioTheme::DaylightStudio
               : visual.theme;
@@ -3172,9 +3227,9 @@ struct Pe3DViewportApp {
         const double f_near = (active_scene == 96) ? 680.0 : (active_scene == 95 ? 185.0 : (active_scene == 94 ? 115.0 : 92.0));
         const double f_far = (active_scene == 96) ? 2200.0 : (active_scene == 95 ? 540.0 : 360.0);
         sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc6daeeu), f_near, f_far);
-      } else if ((active_scene == 98 || active_scene == 99) && eff_theme == ms::PeStudioTheme::DaylightStudio) {
-        // Gentle German daylight atmospheric horizon haze (cloud sky dome is fog-exempt!)
-        sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc8dcf0u), active_scene == 99 ? 52.0 : 38.0, active_scene == 99 ? 195.0 : 148.0);
+      } else if ((active_scene == 98 || active_scene == 99 || active_scene == 100) && eff_theme == ms::PeStudioTheme::DaylightStudio) {
+        // Gentle European daylight atmospheric horizon haze (cloud sky dome is fog-exempt!)
+        sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc8dcf0u), active_scene == 98 ? 38.0 : 54.0, active_scene == 98 ? 148.0 : 205.0);
       } else if (active_scene == 92 && rebar10_sim &&
           (rebar10_sim->config().preset == ms::CollapseStructurePreset::PanelHighrise9F ||
            rebar10_sim->config().preset == ms::CollapseStructurePreset::PlattenbauWbs70) &&
@@ -3852,6 +3907,10 @@ struct Pe3DViewportApp {
         title = "PE 0.3.0 Spatial Sleep/Wake & Structural Bend"; unit = "deg"; lo = 0.0; mid = 45.0; hi = 90.0;
         grad = "linear-gradient(90deg,#1f2937,#64748b,#f59e0b,#dc2626,#fef08a)";
         break;
+      case 100:
+        title = "Shell Petalling Tear & BLEVE Thermal Field"; unit = "K"; lo = 290.0; mid = 950.0; hi = 1720.0;
+        grad = "linear-gradient(90deg,#38bdf8,#e2e8f0,#f97316,#ef4444,#fef08a)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -3897,7 +3956,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 99);
+  const int next = std::clamp(scene_index, 0, 100);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -3937,6 +3996,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Sunlit Front-3/4 Baunatal Proving Street hero framing for PE 0.3.0 Unified DestructibleWorld3D!
     g_app.orbit.target_yaw = 0.92;
     g_app.orbit.target_pitch = 0.24;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 100 && g_app.active_scene != 100) {
+    // Sunlit 3/4 European rail-yard framing: full 42t pressurized rail tanker, fish-mouth breach, BLEVE fireball & catenary!
+    g_app.orbit.target_yaw = -0.58;
+    g_app.orbit.target_pitch = 0.22;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -6425,6 +6489,63 @@ PE3D_EXPORT const char* pe3d_destructible_world17_status_json() {
   if (!g_app.dw17_sim) g_app.rebuildDestructibleWorld17();
   g_app.last_dw17_json = g_app.dw17_sim ? g_app.dw17_sim->statusJson() : "{}";
   return g_app.last_dw17_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_tank_bleve18_params(
+    const char* scen, double press_mpa, double thick_mm, double temp_c, double fill_01) {
+  const std::string ns = scen ? std::string(scen) : "lpg_bleve_fireball";
+  const bool changed = (ns != g_app.tb18_scen) ||
+                       (std::abs(press_mpa - g_app.tb18_press_mpa) > 0.04) ||
+                       (std::abs(thick_mm - g_app.tb18_thick_mm) > 0.2) ||
+                       (std::abs(temp_c - g_app.tb18_temp_c) > 2.0) ||
+                       (std::abs(fill_01 - g_app.tb18_fill) > 0.02);
+  g_app.tb18_scen = ns;
+  g_app.tb18_press_mpa = std::clamp(press_mpa, 0.6, 4.5);
+  g_app.tb18_thick_mm = std::clamp(thick_mm, 6.0, 24.0);
+  g_app.tb18_temp_c = std::clamp(temp_c, -196.0, 720.0);
+  g_app.tb18_fill = std::clamp(fill_01, 0.25, 0.92);
+  if (g_app.ready && (!g_app.tb18_sim || changed)) {
+    g_app.rebuildTankBleve18();
+  }
+}
+PE3D_EXPORT void pe3d_tank_bleve18_trigger() {
+  if (!g_app.tb18_sim) g_app.rebuildTankBleve18();
+  if (!g_app.tb18_sim) return;
+  g_app.tb18_user_interacted = true;
+  g_app.tb18_sim->armIntact();
+  g_app.tb18_sim->triggerRupture();
+  (void)g_app.tb18_sim->step(0.016);
+  if (g_app.tb18_pe.scene) ms::syncTankBleve3DPEScene(g_app.tb18_pe, *g_app.tb18_sim);
+}
+PE3D_EXPORT void pe3d_tank_bleve18_reset() {
+  if (!g_app.ready) return;
+  if (!g_app.tb18_sim) g_app.rebuildTankBleve18();
+  if (g_app.tb18_sim) {
+    g_app.tb18_user_interacted = true;
+    g_app.tb18_sim->armIntact();
+    if (g_app.tb18_pe.scene) ms::syncTankBleve3DPEScene(g_app.tb18_pe, *g_app.tb18_sim);
+  }
+}
+PE3D_EXPORT void pe3d_tank_bleve18_set_view(int view_idx) {
+  g_app.tb18_view = std::clamp(view_idx, 0, 3);
+  if (g_app.tb18_pe.scene) {
+    ms::setTankBleveCameraView(g_app.tb18_pe, g_app.tb18_view);
+    if (g_app.tb18_sim) ms::syncTankBleve3DPEScene(g_app.tb18_pe, *g_app.tb18_sim);
+  }
+  if (g_app.tb18_view == 1) {
+    g_app.orbit.target_yaw = -0.22; g_app.orbit.target_pitch = 0.28; g_app.orbit.target_zoom = 1.0;
+  } else if (g_app.tb18_view == 2) {
+    g_app.orbit.target_yaw = -0.45; g_app.orbit.target_pitch = 0.48; g_app.orbit.target_zoom = 1.0;
+  } else if (g_app.tb18_view == 3) {
+    g_app.orbit.target_yaw = 0.52; g_app.orbit.target_pitch = 0.10; g_app.orbit.target_zoom = 1.0;
+  } else {
+    g_app.orbit.target_yaw = -0.58; g_app.orbit.target_pitch = 0.22; g_app.orbit.target_zoom = 1.0;
+  }
+}
+PE3D_EXPORT const char* pe3d_tank_bleve18_status_json() {
+  if (!g_app.tb18_sim) g_app.rebuildTankBleve18();
+  g_app.last_tb18_json = g_app.tb18_sim ? g_app.tb18_sim->statusJson() : "{}";
+  return g_app.last_tb18_json.c_str();
 }
 
 }  // extern "C"

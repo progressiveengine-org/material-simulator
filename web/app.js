@@ -102,6 +102,7 @@
     deep_armor_15: 97,
     zob_railing_16: 98,
     destructible_world_17: 99,
+    tank_bleve_18: 100,
   };
 
   let pe3dDebounceTimer = 0;
@@ -302,6 +303,9 @@
     if (activeTab === "destructible_world_17") {
       sc = 99;
       loadDriveSimVehicleGlbsIntoPe3D();
+    }
+    if (activeTab === "tank_bleve_18") {
+      sc = 100;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1105,6 +1109,15 @@
         pe3dMod.ccall("pe3d_set_destructible_world17_params", null, ["string", "number", "number", "number", "number"],
           [sc, vk, sp, st, br]);
       }
+      if (scope === "all" || scope === "tank_bleve_18") {
+        const sc = document.getElementById("inp-m56-scen").value;
+        const pr = parseFloat(document.getElementById("inp-m56-press").value) || 2.8;
+        const th = parseFloat(document.getElementById("inp-m56-thick").value) || 12.0;
+        const tp = parseFloat(document.getElementById("inp-m56-temp").value) || 540.0;
+        const fl = (parseFloat(document.getElementById("inp-m56-fill").value) || 72.0) / 100.0;
+        pe3dMod.ccall("pe3d_set_tank_bleve18_params", null, ["string", "number", "number", "number", "number"],
+          [sc, pr, th, tp, fl]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1115,7 +1128,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1124,7 +1137,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=73";
+  const WASM_VER = "v=74";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4391,6 +4404,7 @@
       document.getElementById("panel-m53").classList.toggle("hidden", activeTab !== "deep_armor_15");
       document.getElementById("panel-m54").classList.toggle("hidden", activeTab !== "zob_railing_16");
       document.getElementById("panel-m55").classList.toggle("hidden", activeTab !== "destructible_world_17");
+      document.getElementById("panel-m56").classList.toggle("hidden", activeTab !== "tank_bleve_18");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -8006,6 +8020,49 @@
     forceTelemetryRefresh = true;
   });
 
+  // Tab #56: 3D Pressurized Rail Tanker Rupture, Fish-Mouth Petalling, FSI Jet & BLEVE Fireball (Scene 100)
+  document.getElementById("inp-m56-scen").addEventListener("change", () => {
+    const sc = document.getElementById("inp-m56-scen").value;
+    const def = (sc === "hydro_water_hammer") ? ["2.2", "12", "20", "82"]
+              : (sc === "cryo_ln2_boiloff")   ? ["1.8", "10", "-196", "76"]
+              : (sc === "crude_oil_puncture") ? ["1.4", "12", "20", "86"]
+                                              : ["2.8", "12", "540", "72"];
+    document.getElementById("inp-m56-press").value = def[0];
+    document.getElementById("val-m56-press").textContent = def[0];
+    document.getElementById("inp-m56-thick").value = def[1];
+    document.getElementById("val-m56-thick").textContent = def[1];
+    document.getElementById("inp-m56-temp").value = def[2];
+    document.getElementById("val-m56-temp").textContent = def[2];
+    document.getElementById("inp-m56-fill").value = def[3];
+    document.getElementById("val-m56-fill").textContent = def[3];
+    simClockS = 0; syncPe3DScene(); pushSlidersToPe3D("tank_bleve_18", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m56-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m56-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_tank_bleve18_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m56-press", "inp-m56-thick", "inp-m56-temp", "inp-m56-fill"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("tank_bleve_18", false); forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m56-trigger").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_tank_bleve18_trigger", null, [], []);
+      showPe3DInspector("Pressurized vessel rupture initiated: live fish-mouth shell petalling, FSI jet recoil & BLEVE wave active!");
+    }
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m56-reset").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_tank_bleve18_reset", null, [], []);
+      showPe3DInspector("42t pressurized rail tanker restored intact and re-pressurized!");
+    }
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -8871,6 +8928,34 @@
     updateTelemetry(items, kind, s.outcome || "ARMED");
   }
 
+  function renderTab56TankBleve18() {
+    let s = {};
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_tank_bleve18_status_json", "string", [], []) || "{}");
+      }
+    } catch (_e) {}
+
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const H = canvas.height;
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 100: 3D Pressurized Rail Tanker Rupture (Fish-Mouth Petalling, FSI Jet & BLEVE)", 22, 32);
+    ctx.fillStyle = "#f97316"; ctx.font = "13px system-ui, sans-serif";
+    ctx.fillText(`P = ${Number(s.pressure_mpa ?? 2.8).toFixed(2)} MPa | Crack ${Number(s.crack_length_m ?? 0).toFixed(2)} m | Petal ${Number(s.petal_open_deg ?? 0).toFixed(0)} deg | Jet ${Number(s.jet_velocity_ms ?? 0).toFixed(1)} m/s`, 22, 56);
+    ctx.fillStyle = "#94a3b8"; ctx.font = "12px system-ui, sans-serif";
+    ctx.fillText("Switch to '3D Progressive Engine (WebGL2)' for the 42t rail tanker fish-mouth tear, rocketing dome, 3D FSI plume & rising BLEVE fireball!", 22, H - 24);
+
+    const items = [
+      ["Vessel Pressure & Hoop Stress", `${Number(s.pressure_mpa ?? 0).toFixed(2)} / ${Number(s.initial_pressure_mpa ?? 2.8).toFixed(1)} MPa | sigma_theta ${Number(s.hoop_stress_mpa ?? 0).toFixed(0)} MPa | f_y(T) ${Number(s.effective_yield_mpa ?? 355).toFixed(0)} MPa`],
+      ["Fish-Mouth Shell Fracture", `Crack ${Number(s.crack_length_m ?? 0).toFixed(2)} m | Petal Open ${Number(s.petal_open_deg ?? 0).toFixed(0)} deg | Folias M_F ${Number(s.folias_factor ?? 1).toFixed(2)}`],
+      ["3D FSI Jet & Tank Recoil", `Jet ${Number(s.jet_velocity_ms ?? 0).toFixed(1)} m/s | Thrust ${Number(s.recoil_thrust_kn ?? 0).toFixed(0)} kN | Roll ${Number(s.tank_roll_deg ?? 0).toFixed(1)} deg | Spill ${Number(s.spilled_mass_kg ?? 0).toFixed(0)} kg`],
+      ["BLEVE Fireball & End-Cap Rocket", `Fireball R ${Number(s.fireball_radius_m ?? 0).toFixed(1)} m (${Number(s.peak_temp_k ?? 300).toFixed(0)} K, ${Number(s.thermal_flux_kw_m2 ?? 0).toFixed(0)} kW/m2) | End-Cap ${s.dome_detached ? `ROCKETING ${Number(s.dome_speed_ms ?? 0).toFixed(1)} m/s` : "Bolted"}`],
+      ["Blast Shockwave & Trackside", `Shock R ${Number(s.shock_radius_m ?? 0).toFixed(1)} m (${Number(s.peak_overpressure_kpa ?? 0).toFixed(0)} kPa) | Catenary Bend ${Number(s.max_pole_bend_deg ?? 0).toFixed(1)} deg | Signal Glass ${s.signal_glass_shattered ? "SHATTERED" : "Intact"}`],
+    ];
+    const kind = (s.bleve_ignited || s.dome_detached) ? "danger" : (s.ruptured ? "warn" : "safe");
+    updateTelemetry(items, kind, s.outcome || "PRESSURIZED ARMED");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -8966,6 +9051,7 @@
     else if (activeTab === "deep_armor_15") renderTab53DeepArmor15();
     else if (activeTab === "zob_railing_16") renderTab54ZobRailing16();
     else if (activeTab === "destructible_world_17") renderTab55DestructibleWorld17();
+    else if (activeTab === "tank_bleve_18") renderTab56TankBleve18();
     else renderMillingEmMultiscale();
   }
 

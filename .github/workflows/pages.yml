@@ -153,6 +153,7 @@ jobs:
             src/physics/kilometer_rift_3d_solver.cpp \
             src/physics/deep_armor_penetration_3d_solver.cpp \
             src/physics/zob_baunatal_railing_3d_solver.cpp \
+            src/physics/pressurized_tank_bleve_3d_solver.cpp \
             external/progressive-engine/src/physics/pe_destructible_world.cpp \
             external/progressive-engine/src/physics/pe_glass_fracture.cpp \
             src/physics/vv_benchmark_suite.cpp \

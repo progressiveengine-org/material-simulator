@@ -19571,6 +19571,488 @@ void syncDestructibleWorld3DPEScene(DestructibleWorldPeScene& pe_scene,
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 100 (Tab #56): 3D Pressurized Rail Tanker Rupture --
+// Thin-Shell "Fish-Mouth" Plastic Petalling, 3D FSI Liquid/Vapor Jet,
+// Rocketing Torispherical End-Cap Dome & Rising BLEVE Mushroom Fireball!
+// ============================================================================
+
+void setTankBleveCameraView(TankBlevePeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+}
+
+TankBlevePeScene buildTankBleve3DPEScene(const PressurizedTankBleve3DSolver& sim) {
+  TankBlevePeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_pressurized_tank_bleve_100";
+  out.scene->background = fs::Color(0x9bc4ebu);
+  setupStudioLightingRig(*out.scene, 0.0, 2.5, 0.0, 28.0, true);
+  {
+    fs::MaterialParams sky_p{};
+    sky_p.color = fs::Color(0xffffffu);
+    sky_p.map = proceduralDaylightCloudSkyTexture();
+    sky_p.side = fs::Side::Double;
+    sky_p.depthWrite = false;
+    sky_p.fog = false;
+    auto sky_dome = fs::make<fs::Mesh>(fs::sphereGeometry(210.0, 32, 18), fs::basic(sky_p));
+    sky_dome->position.set(0.0, 10.0, 0.0);
+    out.scene->add(sky_dome);
+  }
+  out.camera = fs::perspectiveCamera(44.0, 16.0 / 9.0, 0.08, 420.0);
+  out.camera->position.set(-10.5, 5.2, 13.5);
+  out.camera->lookAt(1.0, 2.6, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  // 1. European Industrial Rail Yard: Lawn, Concrete Apron, Crushed Ballast Mound, Timber Sleepers & S54 Steel Rails!
+  {
+    fs::MaterialParams gp{};
+    gp.color = fs::Color(0x6c7f54u);
+    gp.map = proceduralUrbanLawnGrassTexture();
+    gp.shininess = 8.0;
+    auto ground = fs::make<fs::Mesh>(fs::boxGeometry(160.0, 0.24, 140.0), fs::phong(gp));
+    ground->position.set(4.0, -0.14, 0.0);
+    ground->receiveShadow = true;
+    out.scene->add(ground);
+
+    fs::MaterialParams bp{};
+    bp.color = fs::Color(0x78736cu);
+    bp.map = proceduralAsphaltAggregateTexture();
+    bp.shininess = 6.0;
+    auto ballast = fs::make<fs::Mesh>(fs::boxGeometry(64.0, 0.20, 4.8), fs::phong(bp));
+    ballast->position.set(4.0, -0.02, 0.0);
+    ballast->receiveShadow = true;
+    out.scene->add(ballast);
+
+    fs::MaterialParams ap{};
+    ap.color = fs::Color(0xbab7aeu);
+    ap.map = proceduralConcreteMasonryTexture();
+    ap.shininess = 14.0;
+    auto apron = fs::make<fs::Mesh>(fs::boxGeometry(56.0, 0.08, 9.5), fs::phong(ap));
+    apron->position.set(2.0, -0.04, +7.2);
+    apron->receiveShadow = true;
+    out.scene->add(apron);
+
+    // 38 Creosote Timber Sleepers & 2 Gleaming S54 Parallel Steel Rails (1.435 m European Gauge!)
+    fs::MaterialParams tp{};
+    tp.color = fs::Color(0x3f2f24u);
+    tp.shininess = 8.0;
+    auto tie_mat = fs::phong(tp);
+    auto tie_geo = fs::boxGeometry(0.24, 0.12, 2.55);
+    for (int i = -16; i <= 21; ++i) {
+      auto tie = fs::make<fs::Mesh>(tie_geo, tie_mat);
+      tie->position.set(static_cast<double>(i) * 1.35, 0.04, 0.0);
+      tie->receiveShadow = true;
+      out.scene->add(tie);
+    }
+    fs::MaterialParams rp{};
+    rp.color = fs::Color(0x94a3b8u);
+    rp.shininess = 88.0;
+    auto rail_mat = fs::phong(rp);
+    auto rail_geo = fs::boxGeometry(60.0, 0.14, 0.08);
+    for (double rz : {-0.718, +0.718}) {
+      auto rail = fs::make<fs::Mesh>(rail_geo, rail_mat);
+      rail->position.set(4.0, 0.14, rz);
+      rail->castShadow = true;
+      out.scene->add(rail);
+    }
+
+    // Trackside Brick & Glass Railway Signal Cabin (Stellwerk) at x = -8.5, z = +5.2
+    fs::MaterialParams brp{};
+    brp.color = fs::Color(0x8c4738u);
+    brp.map = proceduralConcreteMasonryTexture();
+    brp.shininess = 10.0;
+    auto cabin = fs::make<fs::Mesh>(fs::boxGeometry(4.2, 3.2, 2.8), fs::phong(brp));
+    cabin->position.set(-8.5, 1.60, +5.8);
+    cabin->castShadow = true;
+    cabin->receiveShadow = true;
+    out.scene->add(cabin);
+
+    fs::MaterialParams rfp{};
+    rfp.color = fs::Color(0x475569u);
+    rfp.shininess = 16.0;
+    auto roof = fs::make<fs::Mesh>(fs::boxGeometry(4.6, 0.24, 3.3), fs::phong(rfp));
+    roof->position.set(-8.5, 3.32, +5.8);
+    roof->castShadow = true;
+    out.scene->add(roof);
+
+    fs::MaterialParams glp{};
+    glp.color = fs::Color(0xbae6fdu);
+    glp.emissive = fs::Color(0x38bdf8u);
+    glp.emissiveIntensity = 0.18;
+    glp.transparent = true;
+    glp.opacity = 0.72;
+    glp.shininess = 120.0;
+    out.signal_glass_mesh = fs::make<fs::Mesh>(fs::boxGeometry(3.2, 1.25, 0.08), fs::phong(glp));
+    out.signal_glass_mesh->position.set(-8.5, 2.15, +4.38);
+    out.scene->add(out.signal_glass_mesh);
+  }
+
+  // 2. 4 Steel Railway Catenary Portal Masts (bend dynamically under blast wave & rocketing dome!)
+  {
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(0x4b5563u);
+    mp.shininess = 42.0;
+    auto mast_mat = fs::phong(mp);
+    fs::MaterialParams ip{};
+    ip.color = fs::Color(0x9a3412u);
+    auto ins_mat = fs::phong(ip);
+    for (const auto& pole : sim.poles()) {
+      auto pg = fs::make<fs::Group>();
+      pg->position.set(pole.x, 0.0, pole.z);
+      auto mast = fs::make<fs::Mesh>(fs::boxGeometry(0.24, pole.height_m, 0.24), mast_mat);
+      mast->position.set(0.0, pole.height_m * 0.5, 0.0);
+      mast->castShadow = true;
+      pg->add(mast);
+      const double arm_dir = (pole.z < 0.0) ? +1.0 : -1.0;
+      auto arm = fs::make<fs::Mesh>(fs::boxGeometry(0.10, 0.12, 3.8), mast_mat);
+      arm->position.set(0.0, pole.height_m - 0.55, arm_dir * 1.9);
+      arm->castShadow = true;
+      pg->add(arm);
+      auto diag = fs::make<fs::Mesh>(fs::boxGeometry(0.08, 0.08, 3.2), mast_mat);
+      diag->position.set(0.0, pole.height_m - 1.15, arm_dir * 1.4);
+      diag->rotation.x = arm_dir * 0.42;
+      pg->add(diag);
+      auto ins = fs::make<fs::Mesh>(fs::cylinderGeometry(0.08, 0.08, 0.34, 8), ins_mat);
+      ins->position.set(0.0, pole.height_m - 0.72, arm_dir * 3.6);
+      pg->add(ins);
+      out.scene->add(pg);
+      out.pole_groups.push_back(std::move(pg));
+    }
+  }
+
+  // 3. 42-Ton European Rail Tank Car (Deformable 28x36 Cylindrical Shell + Internal Baffles + Bogies!)
+  {
+    out.tank_group = fs::make<fs::Group>();
+    out.scene->add(out.tank_group);
+
+    // 3a. Live Deformable Openable Cylindrical Pressure Shell (DoubleSide + per-vertex plastic heat colors!)
+    auto sh_geo = fs::make<fs::BufferGeometry>();
+    const auto sm = sim.buildShellMesh();
+    sh_geo->setAttribute("position", fs::attr(sm.positions, 3));
+    sh_geo->setAttribute("normal", fs::attr(sm.normals, 3));
+    sh_geo->setAttribute("color", fs::attr(sm.colors, 3));
+    sh_geo->setIndex(sm.indices);
+    sh_geo->computeVertexNormals();
+    fs::MaterialParams smp{};
+    smp.color = fs::Color(0xffffffu);
+    smp.vertexColors = true;
+    smp.shininess = 74.0;
+    smp.side = fs::Side::Double;
+    out.shell_mesh = fs::make<fs::Mesh>(sh_geo, fs::phong(smp));
+    out.shell_mesh->position.set(0.0, PressurizedTankBleve3DSolver::kAxisRestYM, 0.0);
+    out.shell_mesh->castShadow = true;
+    out.shell_mesh->receiveShadow = true;
+    out.tank_group->add(out.shell_mesh);
+
+    // 3b. 3 Internal Dark-Steel Circular Anti-Slosh Baffle Rings (visible straight inside fish-mouth opening!)
+    fs::MaterialParams bfp{};
+    bfp.color = fs::Color(0x1f2937u);
+    bfp.shininess = 36.0;
+    auto baf_mat = fs::phong(bfp);
+    for (double bx : {-3.4, 0.0, +3.4}) {
+      for (int k = 0; k < 10; ++k) {
+        const double a = static_cast<double>(k) * (6.283185307179586 / 10.0);
+        auto seg = fs::make<fs::Mesh>(fs::boxGeometry(0.08, 0.24, 0.92), baf_mat);
+        seg->position.set(bx, PressurizedTankBleve3DSolver::kAxisRestYM + std::sin(a) * 1.34, std::cos(a) * 1.34);
+        seg->rotation.x = -a;
+        out.tank_group->add(seg);
+      }
+    }
+
+    // 3c. Left Bolted Torispherical Steel End-Cap Dome (x = -5.7 m)
+    const std::uint32_t dome_hex =
+        (sim.config().scenario == TankBleveScenario::HydroWaterHammer) ? 0x387ab8u
+      : (sim.config().scenario == TankBleveScenario::CrudeOilPuncture) ? 0x3d4147u
+      : (sim.config().scenario == TankBleveScenario::CryoLn2Boiloff)   ? 0xd6e8f5u
+                                                                       : 0xe2e8f0u;
+    fs::MaterialParams dmp{};
+    dmp.color = fs::Color(dome_hex);
+    dmp.shininess = 74.0;
+    dmp.side = fs::Side::Double;
+    auto dome_mat = fs::phong(dmp);
+    auto dome_geo = fs::sphereGeometry(PressurizedTankBleve3DSolver::kRadiusM, 20, 14);
+    auto left_dome = fs::make<fs::Mesh>(dome_geo, dome_mat);
+    left_dome->position.set(-0.5 * PressurizedTankBleve3DSolver::kBarrelLenM,
+                            PressurizedTankBleve3DSolver::kAxisRestYM, 0.0);
+    left_dome->scale.set(0.58, 1.0, 1.0);
+    left_dome->castShadow = true;
+    out.tank_group->add(left_dome);
+
+    // 3d. Top Pressure-Relief Safety Dome & Steel Catwalk Grating
+    auto manway = fs::make<fs::Mesh>(fs::cylinderGeometry(0.42, 0.46, 0.34, 14), baf_mat);
+    manway->position.set(-2.6, PressurizedTankBleve3DSolver::kAxisRestYM + 1.56, 0.0);
+    manway->castShadow = true;
+    out.tank_group->add(manway);
+
+    // 3e. Heavy Welded Steel Underframe, Saddles, Buffers & Twin 2-Axle Rail Bogies (8 Steel Wheels!)
+    fs::MaterialParams chp{};
+    chp.color = fs::Color(0x18181bu);
+    chp.shininess = 28.0;
+    auto ch_mat = fs::phong(chp);
+    auto underframe = fs::make<fs::Mesh>(fs::boxGeometry(12.8, 0.28, 1.92), ch_mat);
+    underframe->position.set(0.0, 0.96, 0.0);
+    underframe->castShadow = true;
+    out.tank_group->add(underframe);
+    for (double sx : {-4.2, -1.6, +1.6, +4.2}) {
+      auto saddle = fs::make<fs::Mesh>(fs::boxGeometry(0.42, 0.56, 2.25), ch_mat);
+      saddle->position.set(sx, 1.28, 0.0);
+      out.tank_group->add(saddle);
+    }
+    for (double bx : {-6.65, +6.65}) {
+      for (double bz : {-0.88, +0.88}) {
+        auto buf = fs::make<fs::Mesh>(fs::cylinderGeometry(0.18, 0.14, 0.48, 10), ch_mat);
+        buf->position.set(bx, 0.98, bz);
+        buf->rotation.z = 1.5707963267948966;
+        out.tank_group->add(buf);
+      }
+    }
+    fs::MaterialParams whp{};
+    whp.color = fs::Color(0x64748bu);
+    whp.shininess = 78.0;
+    auto wh_mat = fs::phong(whp);
+    auto wh_geo = fs::cylinderGeometry(0.45, 0.45, 0.15, 16);
+    for (double bgx : {-3.95, +3.95}) {
+      auto bogie = fs::make<fs::Mesh>(fs::boxGeometry(2.65, 0.36, 1.88), ch_mat);
+      bogie->position.set(bgx, 0.64, 0.0);
+      bogie->castShadow = true;
+      out.tank_group->add(bogie);
+      for (double ax : {-0.85, +0.85}) {
+        auto axle = fs::make<fs::Mesh>(fs::cylinderGeometry(0.09, 0.09, 1.82, 8), wh_mat);
+        axle->position.set(bgx + ax, 0.58, 0.0);
+        axle->rotation.x = 1.5707963267948966;
+        out.tank_group->add(axle);
+        for (double wz : {-0.72, +0.72}) {
+          auto wheel = fs::make<fs::Mesh>(wh_geo, wh_mat);
+          wheel->position.set(bgx + ax, 0.58, wz);
+          wheel->rotation.x = 1.5707963267948966;
+          wheel->castShadow = true;
+          out.tank_group->add(wheel);
+        }
+      }
+    }
+
+    // 3f. Independent Right Torispherical End-Cap Dome (detaches & rockets +X in BLEVE mode!)
+    out.right_dome_group = fs::make<fs::Group>();
+    auto r_dome = fs::make<fs::Mesh>(dome_geo, dome_mat);
+    r_dome->scale.set(0.58, 1.0, 1.0);
+    r_dome->castShadow = true;
+    out.right_dome_group->add(r_dome);
+    auto weld_ring = fs::make<fs::Mesh>(fs::cylinderGeometry(1.53, 1.53, 0.16, 20), baf_mat);
+    weld_ring->rotation.z = 1.5707963267948966;
+    out.right_dome_group->add(weld_ring);
+    out.right_dome_group->position.set(0.5 * PressurizedTankBleve3DSolver::kBarrelLenM,
+                                       PressurizedTankBleve3DSolver::kAxisRestYM, 0.0);
+    out.scene->add(out.right_dome_group);
+  }
+
+  // 4. Heavy Industrial Rail Coupler Ram Carriage (for CrudeOilPuncture side-collision preset)
+  {
+    out.ram_group = fs::make<fs::Group>();
+    fs::MaterialParams rmp{};
+    rmp.color = fs::Color(0xd97706u);
+    rmp.shininess = 46.0;
+    auto body = fs::make<fs::Mesh>(fs::boxGeometry(2.1, 1.35, 3.2), fs::phong(rmp));
+    body->position.set(0.0, 1.45, +1.6);
+    body->castShadow = true;
+    out.ram_group->add(body);
+    fs::MaterialParams stp{};
+    stp.color = fs::Color(0x334155u);
+    stp.shininess = 85.0;
+    auto coupler = fs::make<fs::Mesh>(fs::boxGeometry(0.46, 0.42, 0.95), fs::phong(stp));
+    coupler->position.set(0.0, 2.38, -0.35);
+    coupler->castShadow = true;
+    out.ram_group->add(coupler);
+    out.ram_group->visible = sim.summary().ram_active;
+    out.scene->add(out.ram_group);
+  }
+
+  // 5. Rising Multi-Lobe Incandescent BLEVE Mushroom Fireball + Blast Shockwave Sphere + Ground Spill Pool!
+  {
+    out.fireball_group = fs::make<fs::Group>();
+    const std::uint32_t fb_hex[4] = {0xfef08au, 0xfb923cu, 0xef4444u, 0x1f2937u};
+    const std::uint32_t fb_em[4] = {0xfef9c3u, 0xf97316u, 0xdc2626u, 0x0f172au};
+    fs::MaterialPtr fb_mats[4];
+    for (int i = 0; i < 4; ++i) {
+      fs::MaterialParams fp{};
+      fp.color = fs::Color(fb_hex[i]);
+      fp.emissive = fs::Color(fb_em[i]);
+      fp.emissiveIntensity = (i == 3) ? 0.05 : (0.95 - 0.16 * i);
+      fp.transparent = true;
+      fp.opacity = (i == 3) ? 0.78 : 0.90;
+      fp.shininess = 6.0;
+      fb_mats[i] = fs::phong(fp);
+    }
+    auto fb_geo = fs::sphereGeometry(1.0, 12, 9);
+    const double lobes[11][5] = {
+        {0.0, 0.0, 0.0, 0.92, 0},
+        {+0.58, 0.18, 0.32, 0.68, 1},
+        {-0.56, 0.24, -0.28, 0.66, 1},
+        {0.18, 0.20, -0.62, 0.64, 1},
+        {-0.22, 0.15, +0.60, 0.65, 1},
+        {+0.45, -0.30, -0.45, 0.56, 2},
+        {-0.48, -0.28, +0.42, 0.58, 2},
+        {0.0, -0.68, 0.0, 0.52, 2},
+        {0.0, 0.85, 0.0, 0.78, 3},
+        {+0.48, 0.78, +0.30, 0.58, 3},
+        {-0.46, 0.80, -0.32, 0.56, 3},
+    };
+    for (int k = 0; k < 11; ++k) {
+      auto lb = fs::make<fs::Mesh>(fb_geo, fb_mats[static_cast<int>(lobes[k][4])]);
+      lb->position.set(lobes[k][0], lobes[k][1], lobes[k][2]);
+      lb->scale.set(lobes[k][3] * 1.15, lobes[k][3] * 0.92, lobes[k][3] * 1.12);
+      out.fireball_group->add(lb);
+    }
+    out.fireball_group->visible = false;
+    out.scene->add(out.fireball_group);
+
+    // Expanding Translucent Spherical Blast Condensation Wave
+    fs::MaterialParams shp{};
+    shp.color = fs::Color(0xe0f2feu);
+    shp.emissive = fs::Color(0x93c5fdu);
+    shp.emissiveIntensity = 0.22;
+    shp.transparent = true;
+    shp.opacity = 0.22;
+    shp.depthWrite = false;
+    shp.side = fs::Side::Double;
+    out.shock_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(1.0, 24, 16), fs::phong(shp));
+    out.shock_mesh->visible = false;
+    out.scene->add(out.shock_mesh);
+
+    // Expanding Liquid / Cryogenic Frost Spill Pool on Rail Ballast
+    fs::MaterialParams plp{};
+    plp.color = (sim.config().scenario == TankBleveScenario::CrudeOilPuncture) ? fs::Color(0x18181bu)
+              : (sim.config().scenario == TankBleveScenario::CryoLn2Boiloff)   ? fs::Color(0xe0f2feu)
+                                                                               : fs::Color(0x0284c7u);
+    plp.shininess = 110.0;
+    plp.transparent = true;
+    plp.opacity = 0.78;
+    out.spill_pool_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(1.0, 1.0, 0.03, 28), fs::phong(plp));
+    out.spill_pool_mesh->position.set(0.2, 0.09, 2.2);
+    out.spill_pool_mesh->visible = false;
+    out.scene->add(out.spill_pool_mesh);
+  }
+
+  // 6. 320 Pooled Dynamic 3D Fluid Jet Droplets, Cryogenic Fog Clouds, Fireball Parcels & Glass Shards!
+  {
+    auto p_geo = fs::sphereGeometry(1.0, 7, 5);
+    for (int i = 0; i < 320; ++i) {
+      fs::MaterialParams pp{};
+      pp.color = fs::Color(0x38bdf8u);
+      pp.transparent = true;
+      pp.opacity = 0.85;
+      pp.shininess = 24.0;
+      auto pm = fs::make<fs::Mesh>(p_geo, fs::phong(pp));
+      pm->visible = false;
+      out.scene->add(pm);
+      out.particle_meshes.push_back(std::move(pm));
+    }
+  }
+
+  syncTankBleve3DPEScene(out, sim);
+  return out;
+}
+
+void syncTankBleve3DPEScene(TankBlevePeScene& pe_scene, const PressurizedTankBleve3DSolver& sim) {
+  const auto& s = sim.summary();
+
+  // 1. Sync 6-DOF Tank Car Pose & Live Deformable "Fish-Mouth" Cylindrical Shell!
+  if (pe_scene.tank_group) {
+    pe_scene.tank_group->position.set(s.tank_x, s.tank_y, s.tank_z);
+    pe_scene.tank_group->rotation.set(s.tank_roll_rad, s.tank_yaw_rad, s.tank_pitch_rad);
+  }
+  if (pe_scene.shell_mesh && pe_scene.shell_mesh->geometry) {
+    const auto sm = sim.buildShellMesh();
+    pe_scene.shell_mesh->geometry->setAttribute("position", fs::attr(sm.positions, 3));
+    pe_scene.shell_mesh->geometry->setAttribute("color", fs::attr(sm.colors, 3));
+    pe_scene.shell_mesh->geometry->computeVertexNormals();
+  }
+
+  // 2. Sync Independent Torispherical Steel End-Cap Dome (stays bolted or rockets +X down tracks!)
+  if (pe_scene.right_dome_group) {
+    pe_scene.right_dome_group->position.set(s.dome_x, s.dome_y, s.dome_z);
+    if (s.dome_detached) {
+      pe_scene.right_dome_group->rotation.set(s.dome_rx, s.dome_ry, s.dome_rz);
+    } else {
+      pe_scene.right_dome_group->rotation.set(s.tank_roll_rad, s.tank_yaw_rad, s.tank_pitch_rad);
+    }
+  }
+
+  // 3. Sync Coupler Ram Carriage & Signal Cabin Glass Window
+  if (pe_scene.ram_group) {
+    pe_scene.ram_group->visible = s.ram_active;
+    pe_scene.ram_group->position.set(s.ram_x, 0.0, s.ram_z);
+  }
+  if (pe_scene.signal_glass_mesh) {
+    pe_scene.signal_glass_mesh->visible = !s.signal_glass_shattered;
+  }
+
+  // 4. Sync Trackside Catenary Mast Blast Bending
+  const auto& poles = sim.poles();
+  for (std::size_t i = 0; i < poles.size() && i < pe_scene.pole_groups.size(); ++i) {
+    if (pe_scene.pole_groups[i]) {
+      pe_scene.pole_groups[i]->rotation.set(poles[i].bend_z_rad, 0.0, -poles[i].bend_x_rad);
+    }
+  }
+
+  // 5. Sync Rising BLEVE Mushroom Fireball, Blast Condensation Wave & Liquid Spill Pool
+  if (pe_scene.fireball_group) {
+    pe_scene.fireball_group->visible = (s.bleve_ignited && s.fireball_radius_m > 0.4);
+    pe_scene.fireball_group->position.set(s.tank_x + 0.65, s.fireball_center_y_m, s.tank_z);
+    const double r = std::max(0.5, s.fireball_radius_m);
+    pe_scene.fireball_group->scale.set(r, r, r);
+    pe_scene.fireball_group->rotation.y = s.sim_time_s * 0.45;
+  }
+  if (pe_scene.shock_mesh) {
+    const bool show_sh = (s.shock_radius_m > 0.6 && s.shock_radius_m < 32.0);
+    pe_scene.shock_mesh->visible = show_sh;
+    if (show_sh) {
+      pe_scene.shock_mesh->position.set(s.tank_x + 0.65, 2.8, s.tank_z);
+      pe_scene.shock_mesh->scale.set(s.shock_radius_m, s.shock_radius_m, s.shock_radius_m);
+      if (pe_scene.shock_mesh->material) {
+        pe_scene.shock_mesh->material->opacity = std::clamp(0.30 * (1.0 - s.shock_radius_m / 32.0), 0.02, 0.28);
+      }
+    }
+  }
+  if (pe_scene.spill_pool_mesh) {
+    pe_scene.spill_pool_mesh->visible = (s.spill_pool_radius_m > 0.35);
+    if (s.spill_pool_radius_m > 0.35) {
+      pe_scene.spill_pool_mesh->position.set(s.tank_x + 0.2, 0.09, s.tank_z + 2.4);
+      pe_scene.spill_pool_mesh->scale.set(s.spill_pool_radius_m, 1.0, s.spill_pool_radius_m * 0.72);
+    }
+  }
+
+  // 6. Sync 320 Dynamic FSI Fluid Jet, Cryogenic Fog, Fireball Embers & Shattered Glass Particles!
+  const auto& pts = sim.particles();
+  for (std::size_t i = 0; i < pe_scene.particle_meshes.size(); ++i) {
+    auto& pm = pe_scene.particle_meshes[i];
+    if (!pm) continue;
+    if (i < pts.size() && pts[i].active) {
+      const auto& p = pts[i];
+      pm->visible = true;
+      pm->position.set(p.x, p.y, p.z);
+      const double sc = std::max(0.04, p.radius_m);
+      pm->scale.set(sc, (p.kind == 1) ? sc * 0.62 : sc, sc);
+      if (pm->material) {
+        pm->material->color = fs::Color(p.color_hex);
+        const double life = std::clamp(1.0 - p.age_s / std::max(0.1, p.max_age_s), 0.12, 1.0);
+        pm->material->opacity = (p.kind == 1 || p.kind == 3) ? (0.68 * life) : (0.90 * life);
+        if (p.kind == 2) {
+          pm->material->emissive = fs::Color(p.color_hex);
+          pm->material->emissiveIntensity = 0.85 * life;
+        } else {
+          pm->material->emissive = fs::Color(0x000000u);
+          pm->material->emissiveIntensity = 0.0;
+        }
+      }
+    } else {
+      pm->visible = false;
+    }
+  }
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms
