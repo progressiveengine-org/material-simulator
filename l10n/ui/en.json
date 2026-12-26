@@ -794,5 +794,20 @@
   "ui.m72_btn_p4": "Forge Embers",
   "ui.m72_bellows": "Blow Bellows",
   "ui.m72_poke": "Poke / Knock Ash",
-  "ui.m72_reset": "Fresh Wood Log"
+  "ui.m72_reset": "Fresh Wood Log",
+  "showcase.airflow_smoke_cfd_35": "3D Navier-Stokes Air Masses & Volumetric Smoke CFD (MAC Projection, Vorticity Confinement, Karman Wake & Vortex Rings)",
+  "ui.m73_scen": "3D Air-Mass & Smoke CFD Regime",
+  "ui.m73_view": "3D Camera Framing",
+  "ui.m73_buoy": "Thermal Buoyancy Strength (Boussinesq Lift)",
+  "ui.m73_vort": "Fedkiw-Stam Vorticity Confinement eps (0 = Laminar, 3+ = Billows!)",
+  "ui.m73_wind": "Ambient Crosswind / Wind-Tunnel Speed (m/s)",
+  "ui.m73_macc": "2nd-Order MacCormack Advection",
+  "ui.m73_obs": "3D Solid Obstacles",
+  "ui.m73_plot": "Vertical Centerline Profile: Updraft v_y(y) (Cyan) & Vorticity |curl(u)| (Amber)",
+  "ui.m73_btn_p1": "Plume + Hood",
+  "ui.m73_btn_p2": "Karman Tunnel",
+  "ui.m73_btn_p3": "Vortex Rings",
+  "ui.m73_btn_p4": "Room Chimney",
+  "ui.m73_fire": "Fire Vortex Rings",
+  "ui.m73_reset": "Reset 3D Air CFD"
 }

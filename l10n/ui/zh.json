@@ -794,5 +794,20 @@
   "ui.m72_btn_p4": "鼓风红炭床",
   "ui.m72_bellows": "鼓风助燃",
   "ui.m72_poke": "拨火抖灰",
-  "ui.m72_reset": "更换新圆木"
+  "ui.m72_reset": "更换新圆木",
+  "showcase.airflow_smoke_cfd_35": "3D 纳维-斯托克斯空气动力学与体积烟雾 CFD（MAC 投影、涡量约束、卡门涡街与烟雾涡环碰撞）",
+  "ui.m73_scen": "3D 空气团与体积烟雾 CFD 场景",
+  "ui.m73_view": "3D 相机视角",
+  "ui.m73_buoy": "热浮力强度（Boussinesq 上升气流）",
+  "ui.m73_vort": "Fedkiw-Stam 涡量约束 eps（0 = 层流，3+ = 翻滚蘑菇云！）",
+  "ui.m73_wind": "环境侧风 / 风洞入口风速 (m/s)",
+  "ui.m73_macc": "二阶 MacCormack 低耗散平流",
+  "ui.m73_obs": "3D 实体障碍物",
+  "ui.m73_plot": "中心线垂直剖面：上升速度 v_y(y)（蓝）与涡量 |curl(u)|（橙）",
+  "ui.m73_btn_p1": "热羽流 + 烟罩",
+  "ui.m73_btn_p2": "卡门涡街风洞",
+  "ui.m73_btn_p3": "双烟环对撞",
+  "ui.m73_btn_p4": "房间穿堂烟囱",
+  "ui.m73_fire": "发射双涡环",
+  "ui.m73_reset": "重置 3D 空气 CFD"
 }

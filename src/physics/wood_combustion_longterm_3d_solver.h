@@ -25,6 +25,8 @@
 #include <string_view>
 #include <vector>
 
+#include "physics/air_fluid_3d_solver.h"
+
 namespace ms {
 
 enum class WoodSpeciesKind : std::uint8_t {
@@ -73,6 +75,8 @@ struct WoodFireParticle3D {
   float life = 0.0f;
   float max_life = 1.0f;
   float intensity = 1.0f;
+  float light_shade = 0.85f;  // Exact 3D Beer-Lambert directional sunlight transmittance from embedded Navier-Stokes CFD!
+  float fire_scatter = 0.0f;  // Warm orange internal firelight scatter inside smoke belly!
 };
 
 struct WoodBurningHistoryPt {
@@ -129,7 +133,7 @@ class WoodCombustionLongterm3DSolver {
   static constexpr int kAxialRings = 44;
   static constexpr double kLogLengthM = 1.24;
   static constexpr int kFlameCount = 460;
-  static constexpr int kSmokeCount = 340;
+  static constexpr int kSmokeCount = 720;
   static constexpr int kSparkCount = 220;
 
   explicit WoodCombustionLongterm3DSolver(const WoodBurningConfig& cfg = {});
@@ -150,6 +154,7 @@ class WoodCombustionLongterm3DSolver {
   [[nodiscard]] const std::vector<WoodBurningHistoryPt>& history() const noexcept { return history_; }
   [[nodiscard]] double ashMoundHeightM() const noexcept { return ash_mound_h_; }
   [[nodiscard]] double emberBedGlow() const noexcept { return ember_bed_glow_; }
+  [[nodiscard]] const AirFluid3DSolver& airCfd() const noexcept { return air_cfd_; }
   [[nodiscard]] WoodMeshData buildBurningLogMesh() const;
   [[nodiscard]] std::string statusJson() const;
   [[nodiscard]] std::string historyJson() const;
@@ -167,6 +172,7 @@ class WoodCombustionLongterm3DSolver {
   std::vector<WoodFireParticle3D> smoke_;
   std::vector<WoodFireParticle3D> sparks_;
   std::vector<WoodBurningHistoryPt> history_;
+  AirFluid3DSolver air_cfd_;
 
   double burn_min_ = 0.0;
   double init_dry_mass_g_ = 10000.0;

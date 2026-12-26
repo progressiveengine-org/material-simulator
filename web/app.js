@@ -119,6 +119,7 @@
     fire_collapse_32: 114,
     ferrofluid_lenz_33: 115,
     wood_burning_34: 116,
+    airflow_smoke_cfd_35: 117,
   };
 
   let pe3dDebounceTimer = 0;
@@ -373,6 +374,9 @@
     }
     if (activeTab === "wood_burning_34") {
       sc = 116;
+    }
+    if (activeTab === "airflow_smoke_cfd_35") {
+      sc = 117;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1376,6 +1380,18 @@
           ["string", "number", "number", "number", "number", "number", "number", "number"],
           [sp72, mc72, dm72, ar72, o272, tl72, 0, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "airflow_smoke_cfd_35") {
+        const sc73 = document.getElementById("inp-m73-scen").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const by73 = pNum("inp-m73-buoy", 3.2);
+        const vt73 = pNum("inp-m73-vort", 2.8);
+        const wd73 = pNum("inp-m73-wind", 0.25);
+        const mc73 = document.getElementById("inp-m73-macc").checked ? 1 : 0;
+        const ob73 = document.getElementById("inp-m73-obs").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_air35_params", null,
+          ["string", "number", "number", "number", "number", "number", "number"],
+          [sc73, by73, vt73, wd73, mc73, ob73, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1386,7 +1402,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1395,7 +1411,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=105";
+  const WASM_VER = "v=106";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4682,6 +4698,7 @@
       document.getElementById("panel-m70").classList.toggle("hidden", activeTab !== "fire_collapse_32");
       document.getElementById("panel-m71").classList.toggle("hidden", activeTab !== "ferrofluid_lenz_33");
       document.getElementById("panel-m72").classList.toggle("hidden", activeTab !== "wood_burning_34");
+      document.getElementById("panel-m73").classList.toggle("hidden", activeTab !== "airflow_smoke_cfd_35");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -10319,6 +10336,106 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 117 (Tab #73): 3D Navier-Stokes Air-Mass & Volumetric Smoke CFD UI
+  function drawAir35ProfileCanvas(pd) {
+    const cv = document.getElementById("canvas-m73-plot");
+    if (!cv || !pd || !pd.y || !pd.vy || pd.y.length < 2) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#080d16"; c.fillRect(0, 0, W, H);
+    const pL = 14, pR = 10, pT = 18, pB = 16;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    c.strokeStyle = "rgba(148,163,184,0.14)"; c.lineWidth = 1;
+    for (let k = 0; k <= 3; k++) {
+      const y = pT + (k / 3) * ph;
+      c.beginPath(); c.moveTo(pL, y); c.lineTo(W - pR, y); c.stroke();
+    }
+    const n = pd.y.length;
+    const plotArr = (arr, maxV, color) => {
+      c.strokeStyle = color; c.lineWidth = 2; c.beginPath();
+      for (let i = 0; i < n; i++) {
+        const x = pL + (i / Math.max(1, n - 1)) * pw;
+        const y = pT + ph - (Math.max(0, Math.min(maxV, Math.abs(arr[i] || 0))) / maxV) * ph;
+        if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+      }
+      c.stroke();
+    };
+    plotArr(pd.vy, 3.5, "#38bdf8");
+    plotArr(pd.vort, 28.0, "#f59e0b");
+    c.font = "10px system-ui, sans-serif";
+    c.fillStyle = "#38bdf8"; c.fillText("Updraft v_y(y)", pL, 12);
+    c.fillStyle = "#fbbf24"; c.fillText("Vorticity |curl(u)|", pL + 96, 12);
+    c.fillStyle = "#94a3b8"; c.fillText("Floor -> Sky (2.9 m)", W - 102, H - 4);
+  }
+
+  function applyAir35Preset(scen, buoy, vort, wind, macc, obs, viewIdx, msg) {
+    document.getElementById("inp-m73-scen").value = scen;
+    document.getElementById("inp-m73-buoy").value = String(buoy);
+    document.getElementById("val-m73-buoy").textContent = String(buoy);
+    document.getElementById("inp-m73-vort").value = String(vort);
+    document.getElementById("val-m73-vort").textContent = String(vort);
+    document.getElementById("inp-m73-wind").value = String(wind);
+    document.getElementById("val-m73-wind").textContent = String(wind);
+    document.getElementById("inp-m73-macc").checked = !!macc;
+    document.getElementById("inp-m73-obs").checked = !!obs;
+    document.getElementById("inp-m73-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("airflow_smoke_cfd_35", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_air35_set_view", null, ["number"], [viewIdx]);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m73-scen").addEventListener("change", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("airflow_smoke_cfd_35", true);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m73-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m73-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_air35_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m73-macc", "inp-m73-obs"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      pushSlidersToPe3D("airflow_smoke_cfd_35", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  ["inp-m73-buoy", "inp-m73-vort", "inp-m73-wind"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("airflow_smoke_cfd_35", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m73-p1").addEventListener("click", () => {
+    applyAir35Preset("buoyant_plume_vortices", 3.6, 3.4, 0.20, true, true, 0,
+      "BUOYANT PLUME + OVERHEAD HOOD: Watch cyan floor entrainment rush inward while rolling Beer-Lambert billows curl around the steel hood!");
+  });
+  document.getElementById("btn-m73-p2").addEventListener("click", () => {
+    applyAir35Preset("karman_wind_tunnel", 1.8, 3.2, 1.80, true, true, 1,
+      "3D WIND TUNNEL KARMAN WAKE: Smoke ribbons split around heated copper cylinder and shed rolling alternating vortex eddies!");
+  });
+  document.getElementById("btn-m73-p3").addEventListener("click", () => {
+    applyAir35Preset("vortex_ring_cannon", 0.6, 3.0, 0.00, true, false, 0,
+      "TWIN COLLIDING SMOKE VORTEX RINGS: Two Biot-Savart toroidal air rings fire head-on, stretch radially and burst into instabilities!");
+  });
+  document.getElementById("btn-m73-p4").addEventListener("click", () => {
+    applyAir35Preset("room_draft_chimney", 3.8, 2.8, 0.85, true, true, 1,
+      "ROOM CROSS-DRAFT & CHIMNEY FLUE: Cold outside air pours through lower window, sweeps across floor, heats over stove & vents out flue!");
+  });
+  document.getElementById("btn-m73-fire").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_air35_fire_rings", null, [], []);
+    showPe3DInspector("VORTEX CANNON FIRED: Two counter-propagating 3D smoke rings launched through incompressible air!");
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m73-reset").addEventListener("click", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("airflow_smoke_cfd_35", true);
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -11747,6 +11864,31 @@
     updateTelemetry(items, kind, s.outcome || "CAMPFIRE HEARTH ACTIVE");
   }
 
+  function renderTab73AirFluid35() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_air35_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_air35_profile_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.y) drawAir35ProfileCanvas(pd);
+
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 117: 3D Navier-Stokes Air Masses, MAC Projection, Vorticity Confinement & Beer-Lambert Smoke", 22, 30);
+
+    const items = [
+      ["3D Air CFD Scenario", `${s.scenario_name || "Buoyant Plume"} | ${s.flow_regime || "TURBULENT"} | t = ${Number(s.sim_time_s ?? 0).toFixed(2)} s`],
+      ["Incompressible MAC Solver", `Div Reduction: ${Number(s.div_reduction_pct ?? 95).toFixed(1)}% (RMS ${Number(s.pre_proj_div_rms ?? 0).toFixed(2)} -> ${Number(s.post_proj_div_rms ?? 0).toFixed(3)})`],
+      ["Vorticity & Turbulence", `Peak |curl(u)|: ${Number(s.peak_vorticity_s ?? 0).toFixed(1)} 1/s | Enstrophy: ${Number(s.mean_enstrophy ?? 0).toFixed(2)} | Peak Speed: ${Number(s.peak_speed_ms ?? 0).toFixed(2)} m/s`],
+      ["Buoyancy & Entrainment", `Peak Temp: ${Number(s.peak_temp_c ?? 22).toFixed(0)} C | Floor Radial Draft: ${Number(s.floor_entrainment_ms ?? 0).toFixed(3)} m/s (<0 = Inward!)`],
+      ["Volumetric Beer-Lambert Smoke", `Active Puffs: ${s.active_puffs ?? 0} | 3D Streamline Verts: ${s.streamline_verts ?? 0} | Smoke Mass: ${Number(s.total_smoke_mass ?? 0).toFixed(3)}`],
+    ];
+    updateTelemetry(items, "safe", s.outcome || "3D AIR-MASS NAVIER-STOKES ACTIVE");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -11859,6 +12001,7 @@
     else if (activeTab === "fire_collapse_32") renderTab70Fire32();
     else if (activeTab === "ferrofluid_lenz_33") renderTab71Ferro33();
     else if (activeTab === "wood_burning_34") renderTab72Wood34();
+    else if (activeTab === "airflow_smoke_cfd_35") renderTab73AirFluid35();
     else renderMillingEmMultiscale();
   }
 

@@ -794,5 +794,20 @@
   "ui.m72_btn_p4": "Schmiedeglut",
   "ui.m72_bellows": "Blasebalg",
   "ui.m72_poke": "Asche abschlagen",
-  "ui.m72_reset": "Neues Holzscheit"
+  "ui.m72_reset": "Neues Holzscheit",
+  "showcase.airflow_smoke_cfd_35": "3D Navier-Stokes Luftmassen & Volumetrischer Rauch (MAC-Projektion, Vorticity Confinement, Kármán & Wirbelringe)",
+  "ui.m73_scen": "3D Luftmassen- & Rauch-CFD-Szenario",
+  "ui.m73_view": "3D-Kameraperspektive",
+  "ui.m73_buoy": "Thermischer Auftrieb (Boussinesq)",
+  "ui.m73_vort": "Fedkiw-Stam Vorticity Confinement eps (0 = laminar, 3+ = Wirbel!)",
+  "ui.m73_wind": "Seitenwind / Windkanalgeschwindigkeit (m/s)",
+  "ui.m73_macc": "MacCormack-Advektion 2. Ordnung",
+  "ui.m73_obs": "3D-Hindernisse aktiv",
+  "ui.m73_plot": "Vertikalprofil: Aufwind v_y(y) (Cyan) & Wirbelstärke |rot(u)| (Amber)",
+  "ui.m73_btn_p1": "Plume + Haube",
+  "ui.m73_btn_p2": "Kármán-Kanal",
+  "ui.m73_btn_p3": "Wirbelringe",
+  "ui.m73_btn_p4": "Raum + Kamin",
+  "ui.m73_fire": "Wirbelringe feuern",
+  "ui.m73_reset": "Luft-CFD zurücksetzen"
 }

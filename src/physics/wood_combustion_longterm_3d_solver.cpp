@@ -162,6 +162,20 @@ void WoodCombustionLongterm3DSolver::reset(const WoodBurningConfig& cfg) {
     p.max_life = 1.2f;
   }
 
+  // Initialize embedded 3D Navier-Stokes + Vorticity-Confinement Air-Mass CFD around the campfire log!
+  AirFluidConfig acfg{};
+  acfg.scenario = AirFluidScenario::BuoyantPlumeVortices;
+  acfg.nx = 20; acfg.ny = 24; acfg.nz = 16;
+  acfg.domain_w = 2.2; acfg.domain_h = 2.1; acfg.domain_d = 1.6;
+  acfg.buoyancy_strength = 3.4;
+  acfg.vorticity_eps = 3.1;
+  acfg.crosswind_ms = cfg_.airflow_ms * 0.45;
+  acfg.use_maccormack = true;
+  acfg.obstacle_enabled = false;
+  air_cfd_.reset(acfg);
+  // Add the physical burning log as a solid 3D CFD obstacle so rising smoke & hot air curl naturally around it!
+  air_cfd_.addBoxObstacle(0.0, 0.25, 0.0, 0.56, 0.08, 0.09);
+
   updateSummary();
 }
 
@@ -209,55 +223,75 @@ void WoodCombustionLongterm3DSolver::stepParticles(double dt_real_s) {
   const float fdt = static_cast<float>(dt_real_s);
   const double flame_h = clampD(summary_.flame_height_cm * 0.01, 0.0, 0.95);
   const double air = cfg_.airflow_ms + bellows_boost_ms_;
+  const double steam_w = clampD(steam_flux_gs_ * 0.65, 0.0, 1.0);
 
-  // 1. Dancing volatile gas flame tongues (tapered organic fire shape, vanishes cleanly in pure ember stage!)
+  // Step embedded real 3D Eulerian Navier-Stokes + Vorticity-Confinement air-mass CFD!
+  AirFluidConfig ac = air_cfd_.config();
+  ac.crosswind_ms = clampD((air - 0.55) * 0.55, 0.0, 2.2);
+  air_cfd_.updateLiveControls(ac);
+  const double heat_in = clampD(summary_.heat_release_kw * 9.5 + 85.0, 60.0, 420.0);
+  const double smoke_in = clampD(volatile_flux_gs_ * 0.45 + steam_w * 0.9 + 0.35, 0.2, 2.2);
+  // Inject central campfire thermal buoyancy plume + wet end-grain steam jets directly into 3D Navier-Stokes grid!
+  air_cfd_.injectThermalSmokeSource(0.0, 0.24, 0.0, 0.26, heat_in * dt_real_s * 5.0,
+                                    smoke_in * dt_real_s * 6.0, ac.crosswind_ms * dt_real_s,
+                                    (0.85 + 1.2 * flame_h) * dt_real_s, 0.0);
+  if (steam_w > 0.18) {
+    air_cfd_.injectThermalSmokeSource(-0.58, 0.27, 0.0, 0.14, 95.0 * dt_real_s * 4.0,
+                                      1.4 * steam_w * dt_real_s * 6.0, -0.85 * dt_real_s, 0.55 * dt_real_s, 0.0);
+    air_cfd_.injectThermalSmokeSource(+0.58, 0.27, 0.0, 0.14, 95.0 * dt_real_s * 4.0,
+                                      1.4 * steam_w * dt_real_s * 6.0, +0.85 * dt_real_s, 0.55 * dt_real_s, 0.0);
+  }
+  (void)air_cfd_.step(dt_real_s, false);
+
+  // 1. Dancing volatile gas flame tongues advected by REAL 3D Navier-Stokes buoyancy & curl!
   for (auto& p : flames_) {
     p.life += fdt;
     const float age01 = static_cast<float>(clampD(p.life / std::max(0.15f, p.max_life), 0.0, 1.0));
-    const float rise = 0.85f + static_cast<float>(flame_h * 1.45);
-    // Taper flame tongues inward toward flickering peaks as they rise!
-    p.x += (p.vx - p.x * 0.65f * age01 + 0.14f * std::sin(p.y * 10.0f + static_cast<float>(burn_min_) * 11.0f)) * fdt;
-    p.y += rise * fdt;
-    p.z += (p.vz - p.z * 0.85f * age01 + 0.10f * std::cos(p.y * 9.0f + p.x * 6.0f)) * fdt;
+    double vu = 0, vv = 0, vw = 0, tc = 22.0, dn = 0.0, lt = 1.0;
+    air_cfd_.sampleVelocityAndFields(p.x, p.y, p.z, vu, vv, vw, tc, dn, lt);
+    p.x += static_cast<float>(vu * 0.85 - p.x * 0.45 * age01) * fdt;
+    p.y += static_cast<float>(std::max(0.55, vv * 1.05 + 0.45 * flame_h)) * fdt;
+    p.z += static_cast<float>(vw * 0.85 - p.z * 0.55 * age01) * fdt;
     p.intensity = static_cast<float>(clampD((1.0 - age01) * clampD(flame_h / 0.28, 0.0, 1.15), 0.0, 1.1));
     if (p.life >= p.max_life || p.y > 0.22f + static_cast<float>(flame_h) * 1.05f) {
-      // Cluster flames into 3 natural licking flame peaks along the log center!
       const int tongue = static_cast<int>(nextRand01(rng_) * 3.0);
       const float tx = (tongue == 0) ? -0.24f : (tongue == 1 ? 0.0f : 0.24f);
-      p.x = tx + static_cast<float>((nextRand01(rng_) - 0.5) * 0.24);
+      p.x = tx + static_cast<float>((nextRand01(rng_) - 0.5) * 0.22);
       p.y = 0.16f + static_cast<float>(nextRand01(rng_) * 0.08);
       p.z = static_cast<float>((nextRand01(rng_) - 0.5) * 0.16);
-      p.vx = static_cast<float>((nextRand01(rng_) - 0.5) * 0.16 + 0.06 * air);
-      p.vz = static_cast<float>((nextRand01(rng_) - 0.5) * 0.16);
       p.life = 0.0f;
       p.max_life = 0.34f + static_cast<float>(nextRand01(rng_) * 0.44);
     }
   }
 
-  // 2. White moisture steam (venting strongly at log ends when wet!) + rising smoke wisps
-  const double steam_w = clampD(steam_flux_gs_ * 0.65, 0.0, 1.0);
-  const double smoke_w = clampD(volatile_flux_gs_ * 0.45 + steam_w * 0.9 + 0.12, 0.05, 1.0);
+  // 2. Real 3D Navier-Stokes RK2-Advected Rolling Smoke & End-Grain Steam with Beer-Lambert Self-Shadowing!
+  const double smoke_w = clampD(volatile_flux_gs_ * 0.45 + steam_w * 0.9 + 0.16, 0.08, 1.0);
   for (auto& p : smoke_) {
     p.life += fdt;
-    p.x += (p.vx + 0.14f * static_cast<float>(air)) * fdt;
-    p.y += (0.58f + 0.35f * static_cast<float>(smoke_w)) * fdt;
-    p.z += p.vz * fdt;
+    double vu = 0, vv = 0, vw = 0, tc = 22.0, dn = 0.0, lt = 1.0;
+    air_cfd_.sampleVelocityAndFields(p.x, p.y, p.z, vu, vv, vw, tc, dn, lt);
+    const double mx = p.x + 0.5 * vu * dt_real_s;
+    const double my = p.y + 0.5 * vv * dt_real_s;
+    const double mz = p.z + 0.5 * vw * dt_real_s;
+    air_cfd_.sampleVelocityAndFields(mx, my, mz, vu, vv, vw, tc, dn, lt);
+    p.x += static_cast<float>(vu * dt_real_s);
+    p.y += static_cast<float>(std::max(0.12, vv) * dt_real_s);
+    p.z += static_cast<float>(vw * dt_real_s);
+    p.light_shade = static_cast<float>(lt);
+    p.fire_scatter = static_cast<float>(clampD((tc - 180.0) / 420.0, 0.0, 1.0) * (p.y < 0.72f ? 1.0 : 0.2));
     p.intensity = static_cast<float>(smoke_w * (1.0 - p.life / std::max(0.2f, p.max_life)));
-    if (p.life >= p.max_life || p.y > 1.75f) {
-      // Wet logs vent pressurized white steam hiss out the cut end-grains (|x| ~ 0.60)!
-      const bool end_steam = (steam_w > 0.25 && nextRand01(rng_) < 0.45);
-      p.x = end_steam ? ((nextRand01(rng_) < 0.5 ? -0.60f : 0.60f))
-                      : static_cast<float>((nextRand01(rng_) - 0.5) * 0.85);
-      p.y = end_steam ? 0.26f : static_cast<float>(0.34 + flame_h * 0.55);
+    if (p.life >= p.max_life || p.y > 1.98f || std::abs(p.x) > 1.05f || std::abs(p.z) > 0.78f) {
+      const bool end_steam = (steam_w > 0.20 && nextRand01(rng_) < 0.42);
+      p.x = end_steam ? ((nextRand01(rng_) < 0.5 ? -0.58f : 0.58f))
+                      : static_cast<float>((nextRand01(rng_) - 0.5) * 0.72);
+      p.y = end_steam ? 0.27f : static_cast<float>(0.26 + flame_h * 0.35 + nextRand01(rng_) * 0.14);
       p.z = static_cast<float>((nextRand01(rng_) - 0.5) * 0.18);
-      p.vx = end_steam ? (p.x > 0 ? 0.32f : -0.32f) : static_cast<float>((nextRand01(rng_) - 0.4) * 0.28);
-      p.vz = static_cast<float>((nextRand01(rng_) - 0.5) * 0.24);
       p.life = 0.0f;
-      p.max_life = 1.2f + static_cast<float>(nextRand01(rng_) * 1.4);
+      p.max_life = 1.6f + static_cast<float>(nextRand01(rng_) * 1.8);
     }
   }
 
-  // 3. Crackling rising glowing embers & sparks (Pine resin crackle + forge bellows surge!)
+  // 3. Crackling glowing sparks swirling inside the real 3D vorticity-confined air currents!
   const double spark_prob = (cfg_.species == WoodSpeciesKind::DryPine ? 35.0 : 12.0) *
                             (0.4 + 0.5 * air) * (summary_.surface_temp_c > 420.0 ? 1.0 : 0.0);
   if (nextRand01(rng_) < spark_prob * dt_real_s) {
@@ -266,8 +300,12 @@ void WoodCombustionLongterm3DSolver::stepParticles(double dt_real_s) {
   for (auto& s : sparks_) {
     if (s.life >= s.max_life) continue;
     s.life += fdt;
-    s.vy += (0.55f - 0.85f * (s.life / s.max_life)) * fdt;
-    s.vx += (0.45f * std::sin(s.y * 9.0f + s.life * 6.0f) + 0.25f * static_cast<float>(air)) * fdt;
+    double vu = 0, vv = 0, vw = 0, tc = 22.0, dn = 0.0, lt = 1.0;
+    air_cfd_.sampleVelocityAndFields(s.x, s.y, s.z, vu, vv, vw, tc, dn, lt);
+    // Light ember sparks couple strongly to real 3D turbulent eddies (drag relaxation toward air velocity!)
+    s.vx += static_cast<float>((vu - s.vx) * 4.5 * dt_real_s);
+    s.vy += static_cast<float>(((vv + 0.25) - s.vy) * 3.8 * dt_real_s - 0.55 * dt_real_s);
+    s.vz += static_cast<float>((vw - s.vz) * 4.5 * dt_real_s);
     s.x += s.vx * fdt;
     s.y += s.vy * fdt;
     s.z += s.vz * fdt;

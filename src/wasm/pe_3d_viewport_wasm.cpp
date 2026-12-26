@@ -68,6 +68,7 @@
 #include "physics/fire_pyrolysis_collapse_3d_solver.h"
 #include "physics/ferrofluid_lenz_3d_solver.h"
 #include "physics/wood_combustion_longterm_3d_solver.h"
+#include "physics/air_fluid_3d_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
@@ -957,6 +958,16 @@ struct Pe3DViewportApp {
   ms::WoodBurningPeScene wood34_pe{};
   std::string last_wood34_json = "{}";
   std::string last_wood34_hist_json = "{}";
+
+  // Scene 117 (Tab #73): 3D Navier-Stokes Air-Mass & Volumetric Smoke CFD Studio
+  std::string air35_scen = "buoyant_plume_vortices";
+  double air35_buoy = 3.2, air35_vort = 2.8, air35_wind = 0.25;
+  bool air35_macc = true, air35_obs = true;
+  int air35_view = 0;
+  std::unique_ptr<ms::AirFluid3DSolver> air35_sim;
+  ms::AirFluidPeScene air35_pe{};
+  std::string last_air35_json = "{}";
+  std::string last_air35_prof_json = "{}";
 
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
@@ -2529,6 +2540,32 @@ struct Pe3DViewportApp {
       orbit.target_yaw = 0.0; orbit.target_pitch = 1.25;
     } else {
       orbit.target_yaw = 0.44; orbit.target_pitch = 0.36;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
+  void rebuildAir35() {
+    ms::AirFluidConfig c{};
+    c.scenario = ms::parseAirFluidScenario(air35_scen);
+    c.buoyancy_strength = std::clamp(air35_buoy, 0.2, 8.0);
+    c.vorticity_eps = std::clamp(air35_vort, 0.0, 6.0);
+    c.crosswind_ms = std::clamp(air35_wind, -2.5, 4.0);
+    c.use_maccormack = air35_macc;
+    c.obstacle_enabled = air35_obs;
+    air35_sim = std::make_unique<ms::AirFluid3DSolver>(c);
+    // Warm up 42 frames so rolling Kelvin-Helmholtz billows / Karman street / colliding rings are live immediately!
+    const int warm = (c.scenario == ms::AirFluidScenario::VortexRingCannon) ? 18 : 42;
+    for (int k = 0; k < warm; ++k) (void)air35_sim->step(0.02);
+    air35_pe = ms::buildAirFluid3DPEScene(*air35_sim);
+    ms::setAirFluidCameraView(air35_pe, air35_view);
+    if (air35_view == 1) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 0.06;
+    } else if (air35_view == 2) {
+      orbit.target_yaw = 0.22; orbit.target_pitch = 0.14;
+    } else if (air35_view == 3) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 1.28;
+    } else {
+      orbit.target_yaw = 0.30; orbit.target_pitch = 0.22;
     }
     orbit.target_zoom = 1.0;
   }
@@ -4170,7 +4207,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 116:  // Scene 116 (Tab #72): Long-Term 3D Wood Combustion Multiphysics Hearth Lab!
-      default:
         if (!wood34_sim) rebuildWood34();
         if (wood34_sim && wood34_pe.scene) {
           if (!paused) {
@@ -4186,6 +4222,26 @@ struct Pe3DViewportApp {
             tx = 0.0; ty = 0.22; tz = 0.0; dist = 1.92;
           } else {
             tx = 0.0; ty = 0.28; tz = 0.0; dist = 1.72;
+          }
+        }
+        break;
+      case 117:  // Scene 117 (Tab #73): 3D Navier-Stokes Air-Mass & Volumetric Smoke CFD Studio!
+      default:
+        if (!air35_sim) rebuildAir35();
+        if (air35_sim && air35_pe.scene) {
+          if (!paused) {
+            (void)air35_sim->step(dt);
+            ms::syncAirFluid3DPEScene(air35_pe, *air35_sim);
+          }
+          sc = air35_pe.scene.get(); cam = air35_pe.camera.get();
+          if (air35_view == 1) {
+            tx = 0.0; ty = 1.38; tz = 0.0; dist = 4.25;
+          } else if (air35_view == 2) {
+            tx = 0.0; ty = 1.42; tz = 0.0; dist = 2.85;
+          } else if (air35_view == 3) {
+            tx = 0.0; ty = 1.15; tz = 0.0; dist = 4.55;
+          } else {
+            tx = 0.0; ty = 1.35; tz = 0.0; dist = 4.45;
           }
         }
         break;
@@ -4981,6 +5037,10 @@ struct Pe3DViewportApp {
         title = "Wood Log Thermal Zone (100C Steam -> 350C Pyrolysis -> 950C Charcoal Embers)"; unit = "C"; lo = 20.0; mid = 450.0; hi = 1050.0;
         grad = "linear-gradient(90deg,#785535,#1e293b,#dc2626,#fbbf24,#e2e8f0)";
         break;
+      case 117:
+        title = "3D Air-Mass Vorticity |curl(u)| & Thermal Buoyancy Field"; unit = "1/s"; lo = 0.0; mid = 12.0; hi = 28.0;
+        grad = "linear-gradient(90deg,#0f172a,#0284c7,#38bdf8,#f97316,#fef08a)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -5028,7 +5088,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 116);
+  const int next = std::clamp(scene_index, 0, 117);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -5153,6 +5213,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Intimate 3/4 campfire hearth framing for Long-Term Wood Combustion!
     g_app.orbit.target_yaw = 0.44;
     g_app.orbit.target_pitch = 0.36;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 117 && g_app.active_scene != 117) {
+    // Aerodynamics 3/4 chamber framing for 3D Air-Mass & Volumetric Smoke CFD!
+    g_app.orbit.target_yaw = 0.30;
+    g_app.orbit.target_pitch = 0.22;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -8833,6 +8898,59 @@ PE3D_EXPORT const char* pe3d_wood34_history_json() {
   if (!g_app.wood34_sim) g_app.rebuildWood34();
   g_app.last_wood34_hist_json = g_app.wood34_sim ? g_app.wood34_sim->historyJson() : "{}";
   return g_app.last_wood34_hist_json.c_str();
+}
+
+// Scene 117 (Tab #73): 3D Navier-Stokes Air-Mass & Volumetric Smoke CFD Exports
+PE3D_EXPORT void pe3d_set_air35_params(
+    const char* scen, double buoy, double vort_eps, double wind_ms,
+    int use_macc, int obs_on, int force_reset) {
+  const std::string ns = scen ? std::string(scen) : "buoyant_plume_vortices";
+  const bool need_rebuild = (force_reset != 0) || !g_app.air35_sim || (ns != g_app.air35_scen);
+  g_app.air35_scen = ns;
+  g_app.air35_buoy = std::clamp(buoy, 0.2, 8.0);
+  g_app.air35_vort = std::clamp(vort_eps, 0.0, 6.0);
+  g_app.air35_wind = std::clamp(wind_ms, -2.5, 4.0);
+  g_app.air35_macc = (use_macc != 0);
+  g_app.air35_obs = (obs_on != 0);
+  if (!g_app.ready) return;
+  if (need_rebuild) {
+    g_app.rebuildAir35();
+  } else {
+    ms::AirFluidConfig c{};
+    c.scenario = ms::parseAirFluidScenario(g_app.air35_scen);
+    c.buoyancy_strength = g_app.air35_buoy;
+    c.vorticity_eps = g_app.air35_vort;
+    c.crosswind_ms = g_app.air35_wind;
+    c.use_maccormack = g_app.air35_macc;
+    c.obstacle_enabled = g_app.air35_obs;
+    g_app.air35_sim->updateLiveControls(c);
+    if (g_app.air35_pe.scene) ms::syncAirFluid3DPEScene(g_app.air35_pe, *g_app.air35_sim);
+  }
+}
+PE3D_EXPORT void pe3d_air35_fire_rings() {
+  if (!g_app.air35_sim) g_app.rebuildAir35();
+  if (!g_app.air35_sim) return;
+  g_app.air35_sim->fireVortexRingPair();
+  if (g_app.air35_pe.scene) ms::syncAirFluid3DPEScene(g_app.air35_pe, *g_app.air35_sim);
+}
+PE3D_EXPORT void pe3d_air35_set_view(int view_idx) {
+  g_app.air35_view = std::clamp(view_idx, 0, 3);
+  if (g_app.air35_pe.scene) ms::setAirFluidCameraView(g_app.air35_pe, g_app.air35_view);
+  if (g_app.air35_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.06; }
+  else if (g_app.air35_view == 2) { g_app.orbit.target_yaw = 0.22; g_app.orbit.target_pitch = 0.14; }
+  else if (g_app.air35_view == 3) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.28; }
+  else { g_app.orbit.target_yaw = 0.30; g_app.orbit.target_pitch = 0.22; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_air35_status_json() {
+  if (!g_app.air35_sim) g_app.rebuildAir35();
+  g_app.last_air35_json = g_app.air35_sim ? g_app.air35_sim->statusJson() : "{}";
+  return g_app.last_air35_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_air35_profile_json() {
+  if (!g_app.air35_sim) g_app.rebuildAir35();
+  g_app.last_air35_prof_json = g_app.air35_sim ? g_app.air35_sim->profileJson() : "{}";
+  return g_app.last_air35_prof_json.c_str();
 }
 
 }  // extern "C"

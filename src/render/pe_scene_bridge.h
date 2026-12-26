@@ -100,6 +100,7 @@
 #include "physics/fire_pyrolysis_collapse_3d_solver.h"
 #include "physics/ferrofluid_lenz_3d_solver.h"
 #include "physics/wood_combustion_longterm_3d_solver.h"
+#include "physics/air_fluid_3d_solver.h"
 #include "physics/tree_blast_wave_3d_solver.h"
 #include "physics/urban_blast_wave_3d_solver.h"
 #include "physics/underground_blast_3d_solver.h"
@@ -1735,6 +1736,26 @@ struct WoodBurningPeScene {
 [[nodiscard]] WoodBurningPeScene buildWoodBurning3DPEScene(const WoodCombustionLongterm3DSolver& sim);
 void syncWoodBurning3DPEScene(WoodBurningPeScene& pe_scene, const WoodCombustionLongterm3DSolver& sim);
 void setWoodBurningCameraView(WoodBurningPeScene& pe_scene, int view_idx);
+
+/// Scene 117 (Tab #73): 3D Navier-Stokes Air-Mass & Volumetric Smoke CFD Studio --
+/// True MAC Staggered Projection, MacCormack Advection, Fedkiw-Stam Vorticity Confinement,
+/// Beer-Lambert Self-Shadowed Volumetric Smoke Plumes, 3D Velocity Streamlines, Obstacle Wakes & Vortex Rings!
+struct AirFluidPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> hood_baffle_mesh;
+  std::shared_ptr<fs::Mesh> cylinder_mesh;
+  std::shared_ptr<fs::Group> chimney_room_group;
+  std::shared_ptr<fs::Mesh> burner_pad_mesh;
+  std::shared_ptr<fs::Mesh> slice_mesh;
+  std::shared_ptr<fs::Points> smoke_volume_points;
+  std::shared_ptr<fs::LineSegments> streamline_lines;
+  int view_mode = 0;  // 0=3/4 Wind-Lab Hero, 1=Side Cutaway Vortices, 2=Close-Up Eddies, 3=Top-Down Entrainment
+};
+
+[[nodiscard]] AirFluidPeScene buildAirFluid3DPEScene(const AirFluid3DSolver& sim);
+void syncAirFluid3DPEScene(AirFluidPeScene& pe_scene, const AirFluid3DSolver& sim);
+void setAirFluidCameraView(AirFluidPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

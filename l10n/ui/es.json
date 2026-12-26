@@ -794,5 +794,20 @@
   "ui.m72_btn_p4": "Brasas Fuelle",
   "ui.m72_bellows": "Soplar Fuelle",
   "ui.m72_poke": "Sacudir Ceniza",
-  "ui.m72_reset": "Tronco Nuevo"
+  "ui.m72_reset": "Tronco Nuevo",
+  "showcase.airflow_smoke_cfd_35": "3D Masas de Aire Navier-Stokes y Humo Volumétrico CFD (Proyección MAC, Confinamiento de Vorticidad, Kármán y Anillos)",
+  "ui.m73_scen": "Escenario CFD de Masas de Aire y Humo",
+  "ui.m73_view": "Encuadre de Cámara 3D",
+  "ui.m73_buoy": "Fuerza de Flotabilidad Térmica (Boussinesq)",
+  "ui.m73_vort": "Confinamiento de Vorticidad Fedkiw-Stam eps (0 = Laminar, 3+ = Rulos)",
+  "ui.m73_wind": "Viento Lateral / Túnel de Viento (m/s)",
+  "ui.m73_macc": "Advección MacCormack 2.º Orden",
+  "ui.m73_obs": "Obstáculos Sólidos 3D",
+  "ui.m73_plot": "Perfil Vertical: Ascenso v_y(y) (Cian) y Vorticidad |rot(u)| (Ámbar)",
+  "ui.m73_btn_p1": "Penacho + Campana",
+  "ui.m73_btn_p2": "Túnel Kármán",
+  "ui.m73_btn_p3": "Anillos Vórtice",
+  "ui.m73_btn_p4": "Sala + Chimenea",
+  "ui.m73_fire": "Disparar Anillos",
+  "ui.m73_reset": "Reiniciar CFD Aire"
 }

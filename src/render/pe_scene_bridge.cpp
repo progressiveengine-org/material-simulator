@@ -26460,7 +26460,7 @@ WoodBurningPeScene buildWoodBurning3DPEScene(const WoodCombustionLongterm3DSolve
     out.scene->add(out.flame_points);
 
     out.smoke_points = fs::make<fs::Points>(
-        fs::make<fs::BufferGeometry>(), createVolumetricPlumeMaterial(42.0, false, "wood34_steam_smoke"));
+        fs::make<fs::BufferGeometry>(), createVolumetricPlumeMaterial(56.0, false, "wood34_steam_smoke"));
     out.smoke_points->renderOrder = 12;
     out.smoke_points->frustumCulled = false;
     out.scene->add(out.smoke_points);
@@ -26536,7 +26536,7 @@ void syncWoodBurning3DPEScene(WoodBurningPeScene& pe_scene, const WoodCombustion
     }
   }
 
-  // Sync steam (bright white on wet wood!) & rising smoke wisps
+  // Sync real 3D Navier-Stokes advected Beer-Lambert self-shadowed smoke & steam (with warm fire-belly scatter!)
   if (pe_scene.smoke_points && pe_scene.smoke_points->geometry) {
     const auto& sm = sim.smoke();
     std::vector<float> pos, col;
@@ -26545,8 +26545,12 @@ void syncWoodBurning3DPEScene(WoodBurningPeScene& pe_scene, const WoodCombustion
     const float wet_white = static_cast<float>(std::clamp(s.moisture_remaining_pct / 75.0, 0.0, 1.0));
     for (const auto& p : sm) {
       pos.push_back(p.x); pos.push_back(p.y); pos.push_back(p.z);
-      const float g = (0.22f + 0.56f * wet_white) * std::clamp(p.intensity + 0.25f, 0.2f, 1.0f);
-      col.push_back(g); col.push_back(g + 0.03f * wet_white); col.push_back(g + 0.06f * wet_white);
+      const float base = (0.36f + 0.48f * wet_white) * (0.25f + 0.75f * p.light_shade) *
+                         std::clamp(p.intensity + 0.30f, 0.18f, 1.0f);
+      const float fs_g = p.fire_scatter * (1.0f - 0.65f * wet_white);
+      col.push_back(std::min(1.0f, base + 0.72f * fs_g));
+      col.push_back(std::min(1.0f, base + 0.26f * fs_g + 0.02f * wet_white));
+      col.push_back(std::min(1.0f, base + 0.04f * fs_g + 0.05f * wet_white));
     }
     pe_scene.smoke_points->geometry->setAttribute("position", fs::attr(std::move(pos), 3));
     pe_scene.smoke_points->geometry->setAttribute("color", fs::attr(std::move(col), 3));
@@ -26571,6 +26575,236 @@ void syncWoodBurning3DPEScene(WoodBurningPeScene& pe_scene, const WoodCombustion
       pe_scene.spark_points->geometry->setAttribute("color", fs::attr(std::move(col), 3));
       pe_scene.spark_points->geometry->computeBoundingSphere();
     }
+  }
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 117 (Tab #73): 3D Navier-Stokes Air-Mass & Volumetric Smoke CFD Studio
+// (MAC Projection + MacCormack + Fedkiw-Stam Vorticity Confinement + Beer-Lambert Smoke)
+// ============================================================================
+
+void setAirFluidCameraView(AirFluidPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+}
+
+AirFluidPeScene buildAirFluid3DPEScene(const AirFluid3DSolver& sim) {
+  AirFluidPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_air_fluid_smoke_cfd_117";
+  out.scene->background = fs::Color(0x060a12u);
+
+  // Clean aerodynamics wind-tunnel studio lighting + crisp key backlight to sculpt smoke billows!
+  setupStudioLightingRig(*out.scene, 0.0, 1.35, 0.0, 6.2, true);
+
+  auto floor_tex = proceduralOpticalBreadboardTexture();
+  auto metal_tex = proceduralBrushedMetalTexture();
+  auto conc_tex = proceduralConcreteMasonryTexture();
+
+  // Dark optical laboratory test-chamber floor (y <= 0)
+  {
+    fs::MaterialParams fp{};
+    fp.color = fs::Color(0x1b2230u); fp.specular = fs::Color(0x1e293bu); fp.shininess = 28.0; fp.map = floor_tex;
+    auto fmat = fs::phong(fp);
+    fmat->patch = createStudioAnisoMetalPatch(0.12, 0.72, 0.0, 0.06);
+    auto fl = fs::make<fs::Mesh>(fs::boxGeometry(4.4, 0.14, 3.4), fmat);
+    fl->position.set(0.0, -0.07, 0.0);
+    fl->receiveShadow = true;
+    out.scene->add(fl);
+
+    // Subtle test-volume wireframe corner pillars showing the 2.6 x 2.9 x 1.9 m Eulerian CFD box!
+    fs::MaterialParams pp{}; pp.color = fs::Color(0x334155u); pp.specular = fs::Color(0x94a3b8u); pp.shininess = 64.0;
+    auto pmat = fs::phong(pp);
+    for (double cx : {-1.30, +1.30}) {
+      for (double cz : {-0.95, +0.95}) {
+        auto post = fs::make<fs::Mesh>(fs::cylinderGeometry(0.015, 0.015, 2.90, 8), pmat);
+        post->position.set(cx, 1.45, cz);
+        out.scene->add(post);
+      }
+    }
+  }
+
+  // Glowing thermal floor burner pad (used in BuoyantPlumeVortices & RoomDraftChimney)
+  {
+    fs::MaterialParams bp{};
+    bp.color = fs::Color(0x27272au); bp.emissive = fs::Color(0xf97316u); bp.emissiveIntensity = 1.15;
+    out.burner_pad_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.28, 0.32, 0.08, 24), fs::phong(bp));
+    out.burner_pad_mesh->position.set(0.0, 0.04, 0.0);
+    out.burner_pad_mesh->castShadow = true;
+    out.scene->add(out.burner_pad_mesh);
+  }
+
+  // Scenario 0 Obstacle: Overhead Brushed Steel Smoke Splitter Baffle / Hood (y = 1.72 m)
+  {
+    fs::MaterialParams hp{};
+    hp.color = fs::Color(0x94a3b8u); hp.specular = fs::Color(0xffffffu); hp.shininess = 110.0; hp.map = metal_tex;
+    auto hmat = fs::phong(hp);
+    hmat->patch = createMetallicIblBumpPatch(0.86, 0.22, 0.10);
+    out.hood_baffle_mesh = fs::make<fs::Mesh>(fs::boxGeometry(0.84, 0.14, 0.96), hmat);
+    out.hood_baffle_mesh->position.set(0.0, 1.72, 0.0);
+    out.hood_baffle_mesh->castShadow = true; out.hood_baffle_mesh->receiveShadow = true;
+    out.scene->add(out.hood_baffle_mesh);
+  }
+
+  // Scenario 1 Obstacle: Heated Aerodynamic Bluff Cylinder (x = -0.52 m) for von Karman Vortex Street!
+  {
+    fs::MaterialParams cp{};
+    cp.color = fs::Color(0xd97745u); cp.specular = fs::Color(0xffedd5u); cp.shininess = 130.0; cp.map = metal_tex;
+    auto cmat = fs::phong(cp);
+    cmat->patch = createMetallicIblBumpPatch(0.90, 0.18, 0.10);
+    out.cylinder_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.22, 0.22, 2.55, 28), cmat);
+    out.cylinder_mesh->position.set(-0.52, 1.42, 0.0);
+    out.cylinder_mesh->castShadow = true; out.cylinder_mesh->receiveShadow = true;
+    out.scene->add(out.cylinder_mesh);
+  }
+
+  // Scenario 3 Obstacle: Cutaway Heated Room Walls, Open Window & Chimney Flue!
+  {
+    out.chimney_room_group = fs::make<fs::Group>();
+    fs::MaterialParams wp{};
+    wp.color = fs::Color(0x475569u); wp.specular = fs::Color(0x334155u); wp.shininess = 24.0; wp.map = conc_tex;
+    auto wmat = fs::phong(wp);
+    auto addWall = [&](double cx, double cy, double cz, double sx, double sy, double sz) {
+      auto m = fs::make<fs::Mesh>(fs::boxGeometry(sx, sy, sz), wmat);
+      m->position.set(cx, cy, cz);
+      m->castShadow = true; m->receiveShadow = true;
+      out.chimney_room_group->add(m);
+    };
+    addWall(-1.08, 1.95, 0.0, 0.14, 1.68, 1.75);  // Upper window wall
+    addWall(-1.08, 0.18, 0.0, 0.14, 0.36, 1.75);  // Lower window sill
+    addWall(-0.45, 2.02, 0.0, 1.12, 0.16, 1.75);  // Left ceiling
+    addWall(+0.92, 2.02, 0.0, 0.64, 0.16, 1.75);  // Right ceiling
+    addWall(+1.12, 1.05, 0.0, 0.14, 2.05, 1.75);  // Right wall
+    out.scene->add(out.chimney_room_group);
+  }
+
+  // Mid-Plane Live CFD Vorticity & Density Cutaway Slice (z = 0)
+  {
+    fs::MaterialParams sm{};
+    sm.color = fs::Color(0xffffffu); sm.vertexColors = true;
+    sm.transparent = true; sm.opacity = 0.28; sm.depthWrite = false; sm.side = fs::Side::Double;
+    out.slice_mesh = fs::make<fs::Mesh>(fs::make<fs::BufferGeometry>(), fs::basic(sm));
+    out.slice_mesh->renderOrder = 6;
+    out.scene->add(out.slice_mesh);
+  }
+
+  // 1,600 Beer-Lambert Self-Shadowed Volumetric Smoke Puffs (`fs::Points` soft Gaussian clouds!)
+  {
+    out.smoke_volume_points = fs::make<fs::Points>(
+        fs::make<fs::BufferGeometry>(), createVolumetricPlumeMaterial(76.0, false, "air35_volumetric_smoke"));
+    out.smoke_volume_points->renderOrder = 12;
+    out.smoke_volume_points->frustumCulled = false;
+    out.scene->add(out.smoke_volume_points);
+  }
+
+  // 44 Color-Coded 3D Velocity Streamlines & Floor Entrainment Ribbons (`fs::LineSegments`)
+  {
+    auto lmat = fs::lineBasic({.vertexColors = true, .name = "air35_streamlines"});
+    out.streamline_lines = fs::make<fs::LineSegments>(fs::make<fs::BufferGeometry>(), lmat);
+    out.streamline_lines->renderOrder = 14;
+    out.streamline_lines->frustumCulled = false;
+    out.scene->add(out.streamline_lines);
+  }
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 10.0, 0.05, 60.0);
+  out.camera->position.set(1.4, 2.1, 4.1);
+  out.camera->lookAt(0.0, 1.35, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+  syncAirFluid3DPEScene(out, sim);
+  return out;
+}
+
+void syncAirFluid3DPEScene(AirFluidPeScene& pe_scene, const AirFluid3DSolver& sim) {
+  const auto& cfg = sim.config();
+  const auto sc = cfg.scenario;
+
+  if (pe_scene.hood_baffle_mesh) {
+    pe_scene.hood_baffle_mesh->visible = (cfg.obstacle_enabled && sc == AirFluidScenario::BuoyantPlumeVortices);
+  }
+  if (pe_scene.cylinder_mesh) {
+    pe_scene.cylinder_mesh->visible = (cfg.obstacle_enabled && sc == AirFluidScenario::KarmanWindTunnel);
+  }
+  if (pe_scene.chimney_room_group) {
+    pe_scene.chimney_room_group->visible = (cfg.obstacle_enabled && sc == AirFluidScenario::RoomDraftChimney);
+  }
+  if (pe_scene.burner_pad_mesh) {
+    pe_scene.burner_pad_mesh->visible = (sc == AirFluidScenario::BuoyantPlumeVortices || sc == AirFluidScenario::RoomDraftChimney);
+    pe_scene.burner_pad_mesh->position.set(sc == AirFluidScenario::RoomDraftChimney ? 0.28 : 0.0, 0.04, 0.0);
+  }
+
+  // Update 1,600 Beer-Lambert self-shadowed volumetric smoke puffs!
+  if (pe_scene.smoke_volume_points && pe_scene.smoke_volume_points->geometry) {
+    const auto& pfs = sim.puffs();
+    std::vector<float> pos, col;
+    pos.reserve(pfs.size() * 3u);
+    col.reserve(pfs.size() * 3u);
+    for (const auto& p : pfs) {
+      if (p.age_s >= p.max_age_s || p.density < 0.03f) continue;
+      pos.push_back(p.x); pos.push_back(p.y); pos.push_back(p.z);
+      col.push_back(p.r); col.push_back(p.g); col.push_back(p.b);
+    }
+    pe_scene.smoke_volume_points->visible = !pos.empty();
+    if (!pos.empty()) {
+      pe_scene.smoke_volume_points->geometry->setAttribute("position", fs::attr(std::move(pos), 3));
+      pe_scene.smoke_volume_points->geometry->setAttribute("color", fs::attr(std::move(col), 3));
+      pe_scene.smoke_volume_points->geometry->computeBoundingSphere();
+    }
+  }
+
+  // Update 3D velocity & entrainment streamlines
+  if (pe_scene.streamline_lines && pe_scene.streamline_lines->geometry) {
+    auto sp = sim.streamlinePositions();
+    auto sc_c = sim.streamlineColors();
+    pe_scene.streamline_lines->visible = !sp.empty();
+    if (!sp.empty()) {
+      pe_scene.streamline_lines->geometry->setAttribute("position", fs::attr(std::move(sp), 3));
+      pe_scene.streamline_lines->geometry->setAttribute("color", fs::attr(std::move(sc_c), 3));
+      pe_scene.streamline_lines->geometry->computeBoundingSphere();
+    }
+  }
+
+  // Update mid-plane z=0 CFD vorticity/smoke slice mesh
+  if (pe_scene.slice_mesh && pe_scene.slice_mesh->geometry) {
+    const int nx = cfg.nx, ny = cfg.ny, nz = cfg.nz;
+    const int kc = nz / 2;
+    const auto& vm = sim.vortMagGrid();
+    const auto& dg = sim.densityGrid();
+    const auto& tg = sim.tempGrid();
+    std::vector<float> pos, col;
+    std::vector<std::uint32_t> ind;
+    pos.reserve(static_cast<std::size_t>(nx * ny * 3));
+    col.reserve(static_cast<std::size_t>(nx * ny * 3));
+    ind.reserve(static_cast<std::size_t>((nx - 1) * (ny - 1) * 6));
+    for (int j = 0; j < ny; ++j) {
+      const float y = static_cast<float>((j + 0.5) * cfg.domain_h / ny);
+      for (int i = 0; i < nx; ++i) {
+        const float x = static_cast<float>(-0.5 * cfg.domain_w + (i + 0.5) * cfg.domain_w / nx);
+        const std::size_t id = static_cast<std::size_t>((kc * ny + j) * nx + i);
+        pos.push_back(x); pos.push_back(y); pos.push_back(-0.02f);
+        const float v01 = std::clamp(vm[id] / 18.0f, 0.0f, 1.0f);
+        const float t01 = std::clamp((tg[id] - 22.0f) / 260.0f, 0.0f, 1.0f);
+        const float d01 = std::clamp(dg[id] * 0.8f, 0.0f, 1.0f);
+        col.push_back(std::min(1.0f, 0.08f + 0.85f * t01 + 0.35f * v01));
+        col.push_back(std::min(1.0f, 0.14f + 0.55f * v01 + 0.25f * d01));
+        col.push_back(std::min(1.0f, 0.26f + 0.70f * v01 * (1.0f - t01) + 0.25f * d01));
+      }
+    }
+    for (int j = 0; j < ny - 1; ++j) {
+      for (int i = 0; i < nx - 1; ++i) {
+        const std::uint32_t a = static_cast<std::uint32_t>(j * nx + i);
+        const std::uint32_t b = a + 1u;
+        const std::uint32_t c = a + static_cast<std::uint32_t>(nx);
+        const std::uint32_t d = c + 1u;
+        ind.push_back(a); ind.push_back(b); ind.push_back(c);
+        ind.push_back(b); ind.push_back(d); ind.push_back(c);
+      }
+    }
+    pe_scene.slice_mesh->geometry->setAttribute("position", fs::attr(std::move(pos), 3));
+    pe_scene.slice_mesh->geometry->setAttribute("color", fs::attr(std::move(col), 3));
+    pe_scene.slice_mesh->geometry->setIndex(std::move(ind));
+    pe_scene.slice_mesh->geometry->computeBoundingSphere();
   }
 
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
