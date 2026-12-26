@@ -24972,6 +24972,394 @@ void syncSurfaceFluid3DPEScene(SurfaceFluidPeScene& pe_scene, const SurfaceTensi
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 112 (Tab #68): 3D PC Case Airflow & Thermal Cooling CFD Lab
+// (True 3D Navier-Stokes + Buoyancy + ATX Mid-Tower + 1,600 Smoke Tracers!)
+// ============================================================================
+
+void setPcAirflowCameraView(PcAirflowPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+}
+
+PcAirflowPeScene buildPcAirflow3DPEScene(const PcAirflowCooling3DSolver& sim) {
+  PcAirflowPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_pc_airflow_cooling_112";
+  out.scene->background = fs::Color(0x070b12u);
+
+  // Studio Lighting Stack: 2048px softbox shadows + overhead SpotLight + Cool Front Intake & Warm GPU PointLights
+  setupStudioLightingRig(*out.scene, 0.0, 0.64, 0.0, 4.4, true);
+
+  auto spot_t = fs::make<fs::Object3D>();
+  spot_t->position.set(0.0, 0.64, 0.0);
+  out.scene->add(spot_t);
+  auto spot = fs::spotLight(fs::Color(0xf8fafcu), 1.35, 8.5, 0.62, 0.65, 1.4);
+  spot->position.set(0.55, 3.60, 1.85);
+  spot->target = spot_t;
+  out.scene->add(spot);
+
+  auto intake_pt = fs::pointLight(fs::Color(0x38bdf8u), 1.20, 2.8, 1.8);
+  intake_pt->position.set(+0.78, 0.66, 0.28);
+  out.scene->add(intake_pt);
+
+  auto gpu_pt = fs::pointLight(fs::Color(0xf97316u), 0.95, 2.2, 1.9);
+  gpu_pt->position.set(-0.12, 0.56, 0.24);
+  out.scene->add(gpu_pt);
+
+  auto metal_tex = proceduralBrushedMetalTexture();
+  auto milled_tex = proceduralMilledMetalTexture();
+  auto makeMetal = [&](std::uint32_t hex, std::uint32_t spec, double shin, double metalness, double rough, const fs::TexturePtr& tex) {
+    fs::MaterialParams p{};
+    p.color = fs::Color(hex); p.specular = fs::Color(spec); p.shininess = shin; p.map = tex;
+    auto m = fs::phong(p);
+    m->patch = createMetallicIblBumpPatch(metalness, rough, 0.14);
+    return m;
+  };
+
+  auto desk_mat = makeMetal(0x161c26u, 0x2b3648u, 22.0, 0.16, 0.72, milled_tex);
+  auto chassis_mat = makeMetal(0x1b222du, 0x475569u, 52.0, 0.74, 0.34, metal_tex);
+  auto pcb_mat = makeMetal(0x121923u, 0x334155u, 38.0, 0.28, 0.52, milled_tex);
+  auto al_fin_mat = makeMetal(0xcbd5e1u, 0xffffffu, 118.0, 0.92, 0.18, metal_tex);
+  auto copper_mat = makeMetal(0xd97736u, 0xffd2a8u, 112.0, 0.92, 0.18, metal_tex);
+  auto gpu_shroud_mat = makeMetal(0x283242u, 0x94a3b8u, 82.0, 0.82, 0.26, milled_tex);
+  auto fan_blade_mat = makeMetal(0x334155u, 0x94a3b8u, 64.0, 0.55, 0.36, metal_tex);
+
+  // Dark studio test desk (y = 0)
+  auto desk = fs::make<fs::Mesh>(fs::boxGeometry(4.4, 0.12, 3.2), desk_mat);
+  desk->position.set(0.0, -0.06, 0.0);
+  desk->receiveShadow = true;
+  out.scene->add(desk);
+
+  // 1. ATX Mid-Tower Chassis Frame (x in [-0.64,+0.64], y in [0.04,1.26], z in [-0.32,+0.32])
+  auto addFrame = [&](double w, double h, double d, double px, double py, double pz, const fs::MaterialPtr& mat) {
+    auto m = fs::make<fs::Mesh>(fs::boxGeometry(w, h, d), mat);
+    m->position.set(px, py, pz);
+    m->castShadow = true; m->receiveShadow = true;
+    out.scene->add(m);
+    return m;
+  };
+  // 4 rubber feet
+  for (double fx : {-0.52, +0.52}) {
+    for (double fz : {-0.22, +0.22}) {
+      addFrame(0.10, 0.04, 0.10, fx, 0.02, fz, pcb_mat);
+    }
+  }
+  // Bottom panel, rear motherboard tray wall (-Z), top vented perimeter rails, rear IO pillars, PSU shroud
+  addFrame(1.30, 0.032, 0.66, 0.0, 0.056, 0.0, chassis_mat);
+  addFrame(1.30, 1.20, 0.026, 0.0, 0.65, -0.315, chassis_mat);
+  addFrame(1.30, 0.036, 0.08, 0.0, 1.24, -0.28, chassis_mat);
+  addFrame(1.30, 0.036, 0.08, 0.0, 1.24, +0.28, chassis_mat);
+  addFrame(0.08, 0.036, 0.64, -0.61, 1.24, 0.0, chassis_mat);
+  addFrame(0.08, 0.036, 0.64, +0.61, 1.24, 0.0, chassis_mat);
+  // Rear wall strips around exhaust fan + front side pillars
+  addFrame(0.032, 1.18, 0.10, -0.635, 0.65, -0.27, chassis_mat);
+  addFrame(0.032, 1.18, 0.10, -0.635, 0.65, +0.27, chassis_mat);
+  addFrame(0.032, 0.42, 0.64, -0.635, 0.27, 0.0, chassis_mat);
+  addFrame(0.036, 1.18, 0.08, +0.635, 0.65, -0.28, chassis_mat);
+  addFrame(0.036, 1.18, 0.08, +0.635, 0.65, +0.28, chassis_mat);
+
+  // PSU Shroud Chamber (bottom rear-to-mid bay)
+  addFrame(0.90, 0.21, 0.56, -0.17, 0.17, -0.02, gpu_shroud_mat);
+  // Subtle PSU side label bar
+  auto psu_strip = fs::make<fs::Mesh>(fs::boxGeometry(0.28, 0.035, 0.008), fs::basic({.color = fs::Color(0x38bdf8u)}));
+  psu_strip->position.set(-0.28, 0.17, 0.264);
+  out.scene->add(psu_strip);
+
+  // Front Mesh Dust Filter Grille (semi-transparent matte mesh whose tint shifts dusty beige with dust_clog_pct!)
+  {
+    fs::MaterialParams fmp{};
+    fmp.color = fs::Color(0x334155u);
+    fmp.transparent = true;
+    fmp.opacity = 0.28;
+    fmp.side = fs::Side::Double;
+    out.front_panel_mesh = fs::make<fs::Mesh>(fs::boxGeometry(0.016, 1.12, 0.50), fs::phong(fmp));
+    out.front_panel_mesh->position.set(+0.645, 0.65, 0.0);
+    out.front_panel_mesh->renderOrder = 9;
+    out.scene->add(out.front_panel_mesh);
+
+    auto fg_mat = createRefractiveGlassWaterMaterial(false, 1.52, 0.18, 0.24, 0.32, "pc_choked_front_glass");
+    out.front_glass_mesh = fs::make<fs::Mesh>(fs::boxGeometry(0.022, 1.16, 0.56), fg_mat);
+    out.front_glass_mesh->position.set(+0.665, 0.65, 0.0);
+    out.front_glass_mesh->renderOrder = 11;
+    out.scene->add(out.front_glass_mesh);
+  }
+
+  // 2. ATX Motherboard PCB, 4x DDR5 RAM, VRM Heatsinks, M.2 NVMe SSD
+  addFrame(0.76, 0.84, 0.022, -0.16, 0.72, -0.26, pcb_mat);
+  // Rear IO Metallic Cover
+  addFrame(0.11, 0.34, 0.075, -0.49, 0.90, -0.22, gpu_shroud_mat);
+  // 4x DDR5 RAM Modules with subtle cyan top lightbar
+  for (int r = 0; r < 4; ++r) {
+    const double rx = +0.05 + r * 0.032;
+    addFrame(0.018, 0.28, 0.068, rx, 0.86, -0.21, gpu_shroud_mat);
+    auto bar = fs::make<fs::Mesh>(fs::boxGeometry(0.014, 0.26, 0.010), fs::basic({.color = fs::Color(0x22d3eeu)}));
+    bar->position.set(rx, 0.86, -0.172);
+    out.scene->add(bar);
+  }
+  // Thermal-Mapped VRM Heatsink (top above CPU) & M.2 NVMe SSD Heatsink (between CPU & GPU)
+  {
+    fs::MaterialParams vp{}; vp.color = fs::Color(0x64748bu); vp.emissive = fs::Color(0x000000u); vp.shininess = 80.0;
+    out.vrm_glow_mesh = fs::make<fs::Mesh>(fs::boxGeometry(0.30, 0.08, 0.075), fs::phong(vp));
+    out.vrm_glow_mesh->position.set(-0.20, 1.07, -0.21);
+    out.vrm_glow_mesh->castShadow = true;
+    out.scene->add(out.vrm_glow_mesh);
+
+    fs::MaterialParams np{}; np.color = fs::Color(0x475569u); np.emissive = fs::Color(0x000000u); np.shininess = 75.0;
+    out.nvme_glow_mesh = fs::make<fs::Mesh>(fs::boxGeometry(0.24, 0.048, 0.032), fs::phong(np));
+    out.nvme_glow_mesh->position.set(-0.16, 0.63, -0.23);
+    out.scene->add(out.nvme_glow_mesh);
+  }
+
+  // 3. Dual-Tower CPU Air Cooler (Twin Aluminum Fin Stacks + 6 Copper Heatpipes + Thermal Core Glow!)
+  {
+    // Twin fin stacks
+    addFrame(0.095, 0.26, 0.24, -0.25, 0.86, -0.09, al_fin_mat);
+    addFrame(0.095, 0.26, 0.24, -0.09, 0.86, -0.09, al_fin_mat);
+    // 6 gleaming copper heatpipe tips protruding from top of dual towers
+    auto pipe_geo = fs::cylinderGeometry(0.009, 0.009, 0.30, 10);
+    for (int p = 0; p < 6; ++p) {
+      auto pipe = fs::make<fs::Mesh>(pipe_geo, copper_mat);
+      pipe->position.set(-0.25 + (p % 2) * 0.16, 0.86, -0.17 + (p / 2) * 0.08);
+      pipe->castShadow = true;
+      out.scene->add(pipe);
+    }
+    // Live thermally-colored CPU IHS / coldplate core
+    fs::MaterialParams cp{}; cp.color = fs::Color(0xf59e0bu); cp.emissive = fs::Color(0xd97706u); cp.shininess = 90.0;
+    out.cpu_glow_mesh = fs::make<fs::Mesh>(fs::boxGeometry(0.14, 0.14, 0.055), fs::phong(cp));
+    out.cpu_glow_mesh->position.set(-0.17, 0.86, -0.22);
+    out.scene->add(out.cpu_glow_mesh);
+  }
+
+  // 4. Triple-Fan Flagship RTX-Class GPU (Solid Core + Right Flow-Through Cutout + 3 Spinning Fans!)
+  {
+    // Solid main PCB + shroud left & middle (x in [-0.54, +0.10])
+    addFrame(0.64, 0.088, 0.28, -0.22, 0.51, -0.04, gpu_shroud_mat);
+    // Flow-through brushed fin frame on the right (x in [+0.10, +0.29]) — visibly open so hot air passes upward!
+    addFrame(0.19, 0.024, 0.28, +0.195, 0.545, -0.04, al_fin_mat);
+    addFrame(0.19, 0.024, 0.28, +0.195, 0.475, -0.04, al_fin_mat);
+    // Copper heatpipe accent bar along GPU front edge
+    addFrame(0.74, 0.016, 0.018, -0.12, 0.50, +0.104, copper_mat);
+    // Live thermally-colored GPU core glow bar (shifts cyan -> amber -> crimson with GPU temp!)
+    fs::MaterialParams gp{}; gp.color = fs::Color(0xf97316u); gp.emissive = fs::Color(0xea580cu); gp.shininess = 100.0;
+    out.gpu_glow_mesh = fs::make<fs::Mesh>(fs::boxGeometry(0.36, 0.026, 0.014), fs::phong(gp));
+    out.gpu_glow_mesh->position.set(-0.18, 0.525, +0.106);
+    out.scene->add(out.gpu_glow_mesh);
+
+    // 3 spinning bottom GPU intake rotors!
+    for (int f = 0; f < 3; ++f) {
+      auto rotor = fs::make<fs::Group>();
+      rotor->position.set(-0.36 + f * 0.24, 0.464, -0.04);
+      auto hub = fs::make<fs::Mesh>(fs::cylinderGeometry(0.024, 0.024, 0.014, 12), al_fin_mat);
+      rotor->add(hub);
+      for (int b = 0; b < 5; ++b) {
+        auto bl = fs::make<fs::Mesh>(fs::boxGeometry(0.095, 0.008, 0.022), fan_blade_mat);
+        bl->rotation.y = static_cast<double>(b) * (2.0 * 3.14159265 / 5.0);
+        rotor->add(bl);
+      }
+      out.scene->add(rotor);
+      out.gpu_fan_rotors.push_back(rotor);
+    }
+  }
+
+  // 5. Animated 3D Case & CPU Tower Fan Assemblies (Color-coded Cyan=Intake / Amber=Exhaust LED rings + Spinning Blades!)
+  for (const auto& fan : sim.fans()) {
+    auto grp = fs::make<fs::Group>();
+    grp->position.set(fan.x, fan.y, fan.z);
+    // Orient fan local +Y axis along blowing direction (nx, ny, nz)
+    if (std::abs(fan.nx) > 0.5f) {
+      grp->rotation.set(0.0, 0.0, 1.5707963);
+    }
+    const double r = fan.radius_m;
+    // Outer color-coded LED ring
+    fs::MaterialParams rp{};
+    rp.color = fs::Color(fan.is_intake ? 0x38bdf8u : 0xf97316u);
+    rp.emissive = fs::Color(fan.is_intake ? 0x0284c7u : 0xea580cu);
+    rp.shininess = 90.0;
+    auto ring_mat = fs::phong(rp);
+    auto ring = fs::make<fs::Mesh>(fs::cylinderGeometry(r, r, 0.032, 20, 1, true), ring_mat);
+    grp->add(ring);
+
+    // Spinning 6-blade rotor
+    auto rotor = fs::make<fs::Group>();
+    auto hub = fs::make<fs::Mesh>(fs::cylinderGeometry(r * 0.26, r * 0.26, 0.036, 14), al_fin_mat);
+    rotor->add(hub);
+    for (int b = 0; b < 6; ++b) {
+      auto bl = fs::make<fs::Mesh>(fs::boxGeometry(r * 1.68, 0.012, r * 0.24), fan_blade_mat);
+      bl->rotation.y = static_cast<double>(b) * (3.14159265 / 3.0);
+      rotor->add(bl);
+    }
+    grp->add(rotor);
+    out.scene->add(grp);
+    out.fan_groups.push_back(grp);
+    out.fan_rotors.push_back(rotor);
+    out.fan_ring_meshes.push_back(ring);
+  }
+
+  // 6. Mid-Plane 2D Continuous Air Temperature Slice Heatmap inside ATX Case
+  {
+    auto geo = fs::make<fs::BufferGeometry>();
+    fs::MaterialParams sp{};
+    sp.vertexColors = true;
+    sp.transparent = true;
+    sp.opacity = 0.24;
+    sp.side = fs::Side::Double;
+    sp.depthWrite = false;
+    sp.name = "pc_cfd_thermal_slice";
+    out.thermal_slice_mesh = fs::make<fs::Mesh>(geo, fs::basic(sp));
+    out.thermal_slice_mesh->renderOrder = 5;
+    out.scene->add(out.thermal_slice_mesh);
+  }
+
+  // 7. 36 Live 3D Wind-Tunnel Thermal Streamlines (`fs::LineSegments`)
+  {
+    auto geo = fs::make<fs::BufferGeometry>();
+    geo->setAttribute("position", fs::attr(std::vector<float>{0, 0.5f, 0, 0.1f, 0.5f, 0}, 3));
+    geo->setAttribute("color", fs::attr(std::vector<float>{0.1f, 0.8f, 1.0f, 0.1f, 0.8f, 1.0f}, 3));
+    auto mat = fs::lineBasic({.vertexColors = true, .transparent = true, .opacity = 0.78, .name = "pc_cfd_streamlines"});
+    out.streamline_lines = fs::make<fs::LineSegments>(geo, mat);
+    out.streamline_lines->renderOrder = 7;
+    out.scene->add(out.streamline_lines);
+  }
+
+  // 8. 1,600 Live 3D Advected Smoke/Airflow Thermal Tracer Particles (`fs::Points`)
+  {
+    auto geo = fs::make<fs::BufferGeometry>();
+    auto pmat = createVolumetricPlumeMaterial(7.5, false, "pc_cfd_air_tracers");
+    out.tracer_points = fs::make<fs::Points>(geo, pmat);
+    out.tracer_points->renderOrder = 8;
+    out.tracer_points->frustumCulled = false;
+    out.scene->add(out.tracer_points);
+  }
+
+  // 9. Tempered Glass Side Panel (+Z face — toggleable open/closed!)
+  {
+    auto glass_mat = createRefractiveGlassWaterMaterial(false, 1.52, 0.70, 0.86, 0.96, "pc_tempered_side_glass");
+    out.side_glass_mesh = fs::make<fs::Mesh>(fs::boxGeometry(1.24, 1.14, 0.014), glass_mat);
+    out.side_glass_mesh->position.set(0.0, 0.65, +0.322);
+    out.side_glass_mesh->renderOrder = 14;
+    out.scene->add(out.side_glass_mesh);
+  }
+
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 10.0, 0.05, 50.0);
+  out.camera->position.set(0.42, 0.88, 2.25);
+  out.camera->lookAt(0.0, 0.64, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+  syncPcAirflow3DPEScene(out, sim);
+  return out;
+}
+
+void syncPcAirflow3DPEScene(PcAirflowPeScene& pe_scene, const PcAirflowCooling3DSolver& sim) {
+  const auto& cfg = sim.config();
+  const auto& s = sim.summary();
+  const float amb = static_cast<float>(cfg.ambient_c);
+
+  if (pe_scene.side_glass_mesh) pe_scene.side_glass_mesh->visible = cfg.side_glass_closed;
+  const bool is_choked = (cfg.preset == PcCoolingPreset::ChokedGlassFront);
+  if (pe_scene.front_glass_mesh) pe_scene.front_glass_mesh->visible = is_choked;
+  if (pe_scene.front_panel_mesh) {
+    pe_scene.front_panel_mesh->visible = !is_choked;
+    if (pe_scene.front_panel_mesh->material) {
+      // Visually accumulate dust opacity & beige-grey color on the front mesh as dust_clog_pct climbs!
+      const double d = std::clamp(cfg.dust_clog_pct * 0.01, 0.0, 1.0);
+      pe_scene.front_panel_mesh->material->opacity = 0.20 + 0.62 * d;
+      pe_scene.front_panel_mesh->material->color = fs::Color(
+          0.20 + 0.44 * d, 0.24 + 0.36 * d, 0.30 + 0.24 * d);
+    }
+  }
+
+  // Update thermally glowing hardware indicators (CPU, GPU, VRM, NVMe)
+  auto setThermalMat = [&](const std::shared_ptr<fs::Mesh>& m, double tc) {
+    if (!m || !m->material) return;
+    const double u = std::clamp((tc - 35.0) / 58.0, 0.0, 1.0);
+    const double r = (u < 0.5) ? (0.15 + 1.65 * u) : 1.0;
+    const double g = (u < 0.5) ? (0.78 - 0.12 * u) : (0.72 - 1.24 * (u - 0.5));
+    const double b = (u < 0.5) ? (0.95 - 1.60 * u) : 0.12;
+    m->material->color = fs::Color(r, std::max(0.08, g), std::max(0.06, b));
+    m->material->emissive = fs::Color(r * 0.72, std::max(0.04, g * 0.55), std::max(0.02, b * 0.45));
+  };
+  setThermalMat(pe_scene.cpu_glow_mesh, s.cpu_temp_c);
+  setThermalMat(pe_scene.gpu_glow_mesh, s.gpu_temp_c);
+  setThermalMat(pe_scene.vrm_glow_mesh, s.vrm_temp_c);
+  setThermalMat(pe_scene.nvme_glow_mesh, s.nvme_temp_c);
+
+  // Spin all 3D case fans & update Intake (cyan) vs Exhaust (amber) rings dynamically!
+  const auto& fans = sim.fans();
+  for (std::size_t i = 0; i < std::min(fans.size(), pe_scene.fan_groups.size()); ++i) {
+    const auto& f = fans[i];
+    if (pe_scene.fan_groups[i]) pe_scene.fan_groups[i]->visible = f.active;
+    if (pe_scene.fan_rotors[i]) pe_scene.fan_rotors[i]->rotation.y = f.angle_rad;
+    if (pe_scene.fan_ring_meshes[i] && pe_scene.fan_ring_meshes[i]->material) {
+      pe_scene.fan_ring_meshes[i]->material->color = fs::Color(f.is_intake ? 0x38bdf8u : 0xf97316u);
+      pe_scene.fan_ring_meshes[i]->material->emissive = fs::Color(f.is_intake ? 0x0284c7u : 0xea580cu);
+    }
+  }
+  const double gpu_ang = s.sim_time_s * (12.0 + cfg.gpu_tdp_w * 0.04);
+  for (auto& gr : pe_scene.gpu_fan_rotors) {
+    if (gr) gr->rotation.y = gpu_ang;
+  }
+
+  // Sync mid-plane 2D continuous thermal slice heatmap
+  if (pe_scene.thermal_slice_mesh && pe_scene.thermal_slice_mesh->geometry) {
+    const auto sl = sim.buildThermalSliceMesh();
+    if (sl.positions.empty() || sl.indices.empty()) {
+      pe_scene.thermal_slice_mesh->visible = false;
+    } else {
+      pe_scene.thermal_slice_mesh->visible = true;
+      pe_scene.thermal_slice_mesh->geometry->setAttribute("position", fs::attr(sl.positions, 3));
+      pe_scene.thermal_slice_mesh->geometry->setAttribute("normal", fs::attr(sl.normals, 3));
+      pe_scene.thermal_slice_mesh->geometry->setAttribute("uv", fs::attr(sl.uvs, 2));
+      pe_scene.thermal_slice_mesh->geometry->setAttribute("color", fs::attr(sl.colors, 3));
+      pe_scene.thermal_slice_mesh->geometry->setIndex(sl.indices);
+      pe_scene.thermal_slice_mesh->geometry->computeBoundingSphere();
+    }
+  }
+
+  // Sync 36 live 3D wind-tunnel streamlines
+  if (pe_scene.streamline_lines && pe_scene.streamline_lines->geometry) {
+    std::vector<float> sp, sc;
+    sim.buildStreamlineSegments(sp, sc);
+    if (!sp.empty()) {
+      pe_scene.streamline_lines->visible = true;
+      pe_scene.streamline_lines->geometry->setAttribute("position", fs::attr(std::move(sp), 3));
+      pe_scene.streamline_lines->geometry->setAttribute("color", fs::attr(std::move(sc), 3));
+      pe_scene.streamline_lines->geometry->computeBoundingSphere();
+    } else {
+      pe_scene.streamline_lines->visible = false;
+    }
+  }
+
+  // Sync 1,600 advected thermal smoke tracer particles
+  if (pe_scene.tracer_points && pe_scene.tracer_points->geometry) {
+    const auto& trs = sim.tracers();
+    std::vector<float> pos;
+    std::vector<float> col;
+    pos.reserve(trs.size() * 3u);
+    col.reserve(trs.size() * 3u);
+    for (const auto& tr : trs) {
+      pos.push_back(tr.x); pos.push_back(tr.y); pos.push_back(tr.z);
+      const float t = std::clamp((tr.temp_c - amb) / 42.0f, 0.0f, 1.0f);
+      float r = 0, g = 0, b = 0;
+      if (t < 0.32f) {
+        const float u = t / 0.32f;
+        r = 0.12f + 0.10f * u; g = 0.78f + 0.20f * u; b = 1.00f - 0.12f * u;
+      } else if (t < 0.64f) {
+        const float u = (t - 0.32f) / 0.32f;
+        r = 0.22f + 0.78f * u; g = 0.98f - 0.18f * u; b = 0.88f - 0.76f * u;
+      } else {
+        const float u = (t - 0.64f) / 0.36f;
+        r = 1.00f; g = 0.80f - 0.62f * u; b = 0.12f + 0.04f * u;
+      }
+      col.push_back(r); col.push_back(g); col.push_back(b);
+    }
+    pe_scene.tracer_points->geometry->setAttribute("position", fs::attr(std::move(pos), 3));
+    pe_scene.tracer_points->geometry->setAttribute("color", fs::attr(std::move(col), 3));
+    pe_scene.tracer_points->geometry->computeBoundingSphere();
+  }
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

@@ -114,6 +114,7 @@
     chladni_cymatics_27: 109,
     ipc_contact_28: 110,
     surface_tension_29: 111,
+    pc_airflow_30: 112,
   };
 
   let pe3dDebounceTimer = 0;
@@ -353,6 +354,9 @@
     }
     if (activeTab === "surface_tension_29") {
       sc = 111;
+    }
+    if (activeTab === "pc_airflow_30") {
+      sc = 112;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1292,6 +1296,21 @@
           ["string", "number", "number", "number", "number", "number", "number"],
           [sc67, gm67, th67, sp67, tp67, cn67, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "pc_airflow_30") {
+        const pr68 = document.getElementById("inp-m68-preset").value;
+        const ir68 = parseFloat(document.getElementById("inp-m68-inrpm").value) || 1500.0;
+        const er68 = parseFloat(document.getElementById("inp-m68-exrpm").value) || 1300.0;
+        const cw68 = parseFloat(document.getElementById("inp-m68-cpuw").value) || 220.0;
+        const gw68 = parseFloat(document.getElementById("inp-m68-gpuw").value) || 420.0;
+        const du68 = parseFloat(document.getElementById("inp-m68-dust").value) || 10.0;
+        const am68 = parseFloat(document.getElementById("inp-m68-amb").value) || 22.0;
+        const gl68 = document.getElementById("inp-m68-glass").checked ? 1 : 0;
+        const ti68 = document.getElementById("inp-m68-topin").checked ? 1 : 0;
+        const sl68 = document.getElementById("inp-m68-slice").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_pc30_params", null,
+          ["string", "number", "number", "number", "number", "number", "number", "number", "number", "number", "number"],
+          [pr68, ir68, er68, cw68, gw68, du68, am68, gl68, ti68, sl68, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1302,7 +1321,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1311,7 +1330,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=99";
+  const WASM_VER = "v=100";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4593,6 +4612,7 @@
       document.getElementById("panel-m65").classList.toggle("hidden", activeTab !== "chladni_cymatics_27");
       document.getElementById("panel-m66").classList.toggle("hidden", activeTab !== "ipc_contact_28");
       document.getElementById("panel-m67").classList.toggle("hidden", activeTab !== "surface_tension_29");
+      document.getElementById("panel-m68").classList.toggle("hidden", activeTab !== "pc_airflow_30");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -9660,6 +9680,110 @@
     setViewportMode("quasiray");
   });
 
+  // Scene 112 (Tab #68): 3D PC Case Airflow & Thermal Cooling CFD UI + Live Temp Curves
+  function drawPc30TempsCanvas(h) {
+    const cv = document.getElementById("canvas-m68-temps");
+    if (!cv || !h || !h.t || h.t.length < 2) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#080d16"; c.fillRect(0, 0, W, H);
+    const pL = 12, pR = 10, pT = 18, pB = 16;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    c.strokeStyle = "rgba(148,163,184,0.16)"; c.lineWidth = 1;
+    for (let k = 0; k <= 3; k++) {
+      const y = pT + (k / 3) * ph;
+      c.beginPath(); c.moveTo(pL, y); c.lineTo(W - pR, y); c.stroke();
+    }
+    // Draw 90 C thermal throttle warning dashed line
+    const y90 = pT + ph - ((90 - 20) / 85) * ph;
+    c.strokeStyle = "rgba(244,63,94,0.45)"; c.setLineDash([4, 4]);
+    c.beginPath(); c.moveTo(pL, y90); c.lineTo(W - pR, y90); c.stroke();
+    c.setLineDash([]);
+
+    const n = h.t.length;
+    const plotSeries = (arr, color) => {
+      c.strokeStyle = color; c.lineWidth = 2; c.beginPath();
+      for (let i = 0; i < n; i++) {
+        const x = pL + (i / Math.max(1, n - 1)) * pw;
+        const y = pT + ph - (Math.max(0, Math.min(85, (arr[i] || 22) - 20)) / 85) * ph;
+        if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+      }
+      c.stroke();
+    };
+    plotSeries(h.cpu, "#f43f5e");
+    plotSeries(h.gpu, "#f59e0b");
+    plotSeries(h.vrm, "#a78bfa");
+    c.font = "10px system-ui, sans-serif";
+    c.fillStyle = "#fb7185"; c.fillText(`CPU ${Number(h.cpu[n - 1] || 22).toFixed(1)}C`, pL, 12);
+    c.fillStyle = "#fbbf24"; c.fillText(`GPU ${Number(h.gpu[n - 1] || 22).toFixed(1)}C`, pL + 95, 12);
+    c.fillStyle = "#c4b5fd"; c.fillText(`VRM ${Number(h.vrm[n - 1] || 22).toFixed(1)}C`, pL + 195, 12);
+  }
+
+  function applyPc30Preset(preset, inRpm, exRpm, cpuW, gpuW, dust, glassClosed, topIn, msg) {
+    document.getElementById("inp-m68-preset").value = preset;
+    document.getElementById("inp-m68-inrpm").value = String(inRpm);
+    document.getElementById("val-m68-inrpm").textContent = String(inRpm);
+    document.getElementById("inp-m68-exrpm").value = String(exRpm);
+    document.getElementById("val-m68-exrpm").textContent = String(exRpm);
+    document.getElementById("inp-m68-cpuw").value = String(cpuW);
+    document.getElementById("val-m68-cpuw").textContent = String(cpuW);
+    document.getElementById("inp-m68-gpuw").value = String(gpuW);
+    document.getElementById("val-m68-gpuw").textContent = String(gpuW);
+    document.getElementById("inp-m68-dust").value = String(dust);
+    document.getElementById("val-m68-dust").textContent = String(dust);
+    document.getElementById("inp-m68-glass").checked = !!glassClosed;
+    document.getElementById("inp-m68-topin").checked = !!topIn;
+    simClockS = 0;
+    pushSlidersToPe3D("pc_airflow_30", true);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m68-preset").addEventListener("change", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("pc_airflow_30", true);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m68-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m68-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_pc30_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m68-glass", "inp-m68-topin", "inp-m68-slice"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      pushSlidersToPe3D("pc_airflow_30", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  ["inp-m68-inrpm", "inp-m68-exrpm", "inp-m68-cpuw", "inp-m68-gpuw", "inp-m68-dust", "inp-m68-amb"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("pc_airflow_30", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m68-p1").addEventListener("click", () => {
+    applyPc30Preset("balanced_mesh", 1600, 1300, 220, 420, 5, true, false,
+      "OPTIMAL POSITIVE-PRESSURE MESH ATX: 3x Front Intake -> laminar cool stream across GPU & CPU tower (+Pa dust resistant)!");
+  });
+  document.getElementById("btn-m68-p2").addEventListener("click", () => {
+    applyPc30Preset("choked_glass", 1600, 1300, 220, 420, 10, true, false,
+      "CHOKED GLASS FRONT OVEN: Solid front glass starves intake CFM -> hot GPU exhaust recirculates straight into CPU cooler!");
+  });
+  document.getElementById("btn-m68-p3").addEventListener("click", () => {
+    applyPc30Preset("clogged_dust", 1600, 1300, 240, 500, 85, true, false,
+      "85% DUST-CLOGGED MESH: High Darcy porous drag chokes front intake by 65% -- watch GPU & VRM heat soak!");
+  });
+  document.getElementById("btn-m68-p4").addEventListener("click", () => {
+    applyPc30Preset("top_front_conflict", 1500, 1300, 240, 420, 10, true, true,
+      "NOCTUA TOP-FRONT INTAKE MOD: Reversing front-top fan to intake stops cold-air theft and drops CPU tower temp!");
+  });
+  document.getElementById("btn-m68-reset").addEventListener("click", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("pc_airflow_30", true);
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -10955,6 +11079,35 @@
     updateTelemetry(items, "safe", s.outcome || "SURFACE TENSION & CAUSTICS ACTIVE");
   }
 
+  function renderTab68PcAirflow30() {
+    let s = {};
+    let h = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_pc30_status_json", "string", [], []) || "{}");
+        h = JSON.parse(pe3dMod.ccall("pe3d_pc30_history_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (h && h.t) drawPc30TempsCanvas(h);
+
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 112: 3D PC Case Airflow & Thermal Cooling CFD (Navier-Stokes + Buoyancy + CHT)", 22, 30);
+
+    const cpuT = Number(s.cpu_temp_c ?? 22);
+    const gpuT = Number(s.gpu_temp_c ?? 22);
+    const dp = Number(s.case_static_pressure_pa ?? 0);
+    const items = [
+      ["ATX Case CFD Setup", `${s.preset_name || "Mesh ATX"} | t = ${Number(s.sim_time_s ?? 0).toFixed(1)} s`],
+      ["CPU & GPU Temperatures", `CPU: ${cpuT.toFixed(1)} C${s.cpu_throttling ? " [THROTTLE!]" : ""} | GPU: ${gpuT.toFixed(1)} C${s.gpu_throttling ? " [THROTTLE!]" : ""}`],
+      ["Board VRM & M.2 NVMe", `VRM: ${Number(s.vrm_temp_c ?? 22).toFixed(1)} C | NVMe SSD: ${Number(s.nvme_temp_c ?? 22).toFixed(1)} C | Exhaust Air: ${Number(s.exhaust_air_c ?? 22).toFixed(1)} C`],
+      ["Static Pressure & CFM", `${s.pressure_regime || "POSITIVE"} | dP: ${dp >= 0 ? "+" : ""}${dp.toFixed(2)} Pa | In: ${Number(s.total_intake_cfm ?? 0).toFixed(0)} CFM / Out: ${Number(s.total_exhaust_cfm ?? 0).toFixed(0)} CFM`],
+      ["Airflow Dynamics & Noise", `Peak Jet: ${Number(s.peak_air_speed_ms ?? 0).toFixed(2)} m/s | Hot Recirc: ${Number(s.hot_recirc_pct ?? 0).toFixed(1)}% | Acoustic: ${Number(s.fan_noise_dba ?? 26).toFixed(1)} dBA`],
+    ];
+    const kind = (s.cpu_throttling || s.gpu_throttling) ? "danger" : ((cpuT > 80 || gpuT > 76) ? "warn" : "safe");
+    updateTelemetry(items, kind, s.outcome || "3D PC AIRFLOW CFD ACTIVE");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -11062,6 +11215,7 @@
     else if (activeTab === "chladni_cymatics_27") renderTab65Chladni27();
     else if (activeTab === "ipc_contact_28") renderTab66Ipc28();
     else if (activeTab === "surface_tension_29") renderTab67SurfaceFluid29();
+    else if (activeTab === "pc_airflow_30") renderTab68PcAirflow30();
     else renderMillingEmMultiscale();
   }
 

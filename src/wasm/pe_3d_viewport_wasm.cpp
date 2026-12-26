@@ -63,6 +63,7 @@
 #include "physics/chladni_cymatics_3d_solver.h"
 #include "physics/ipc_contact_barrier_3d_solver.h"
 #include "physics/surface_tension_oobleck_3d_solver.h"
+#include "physics/pc_airflow_cooling_3d_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
@@ -902,6 +903,16 @@ struct Pe3DViewportApp {
   ms::SurfaceFluidPeScene sf29_pe{};
   std::string last_sf29_json = "{}";
   std::string last_sf29_rheo_json = "{}";
+
+  // Scene 112 (Tab #68): 3D PC Case Airflow & Thermal Cooling CFD Lab
+  std::string pc30_preset = "balanced_mesh";
+  double pc30_in_rpm = 1500.0, pc30_ex_rpm = 1300.0, pc30_cpu_w = 220.0, pc30_gpu_w = 420.0, pc30_dust = 10.0, pc30_amb = 22.0;
+  bool pc30_glass = true, pc30_top_in = false, pc30_slice = true;
+  int pc30_view = 0;
+  std::unique_ptr<ms::PcAirflowCooling3DSolver> pc30_sim;
+  ms::PcAirflowPeScene pc30_pe{};
+  std::string last_pc30_json = "{}";
+  std::string last_pc30_hist_json = "{}";
 
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
@@ -2335,6 +2346,34 @@ struct Pe3DViewportApp {
       orbit.target_yaw = 0.02; orbit.target_pitch = 0.10;
     } else {
       orbit.target_yaw = 0.48; orbit.target_pitch = 0.42;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
+  void rebuildPc30() {
+    ms::PcAirflowConfig c{};
+    c.preset = ms::parsePcCoolingPreset(pc30_preset);
+    c.intake_rpm = std::clamp(pc30_in_rpm, 400.0, 2600.0);
+    c.exhaust_rpm = std::clamp(pc30_ex_rpm, 400.0, 2600.0);
+    c.cpu_tdp_w = std::clamp(pc30_cpu_w, 65.0, 320.0);
+    c.gpu_tdp_w = std::clamp(pc30_gpu_w, 120.0, 550.0);
+    c.dust_clog_pct = std::clamp(pc30_dust, 0.0, 95.0);
+    c.ambient_c = std::clamp(pc30_amb, 15.0, 38.0);
+    c.side_glass_closed = pc30_glass;
+    c.top_front_intake = pc30_top_in;
+    c.show_thermal_slice = pc30_slice;
+    pc30_sim = std::make_unique<ms::PcAirflowCooling3DSolver>(c);
+    (void)pc30_sim->step(0.016);
+    pc30_pe = ms::buildPcAirflow3DPEScene(*pc30_sim);
+    ms::setPcAirflowCameraView(pc30_pe, pc30_view);
+    if (pc30_view == 1) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 0.05;
+    } else if (pc30_view == 2) {
+      orbit.target_yaw = 0.78; orbit.target_pitch = 0.24;
+    } else if (pc30_view == 3) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 1.38;
+    } else {
+      orbit.target_yaw = 0.24; orbit.target_pitch = 0.16;
     }
     orbit.target_zoom = 1.0;
   }
@@ -3881,7 +3920,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 111:  // Scene 111 (Tab #67): Surface Tension, Worthington Jet, Lotus/Glass, Oobleck & 4-Pass QuasiRay++ Caustics!
-      default:
         if (!sf29_sim) rebuildSf29();
         if (sf29_sim && sf29_pe.scene) {
           if (!paused) {
@@ -3897,6 +3935,26 @@ struct Pe3DViewportApp {
             tx = 0.0; ty = 0.38; tz = 0.0; dist = 2.15;
           } else {
             tx = 0.0; ty = 0.36; tz = 0.0; dist = 2.25;
+          }
+        }
+        break;
+      case 112:  // Scene 112 (Tab #68): 3D PC Case Airflow & Thermal Cooling CFD Lab!
+      default:
+        if (!pc30_sim) rebuildPc30();
+        if (pc30_sim && pc30_pe.scene) {
+          if (!paused) {
+            (void)pc30_sim->step(dt);
+            ms::syncPcAirflow3DPEScene(pc30_pe, *pc30_sim);
+          }
+          sc = pc30_pe.scene.get(); cam = pc30_pe.camera.get();
+          if (pc30_view == 1) {
+            tx = 0.0; ty = 0.65; tz = 0.0; dist = 2.15;
+          } else if (pc30_view == 2) {
+            tx = 0.10; ty = 0.66; tz = 0.0; dist = 2.30;
+          } else if (pc30_view == 3) {
+            tx = 0.0; ty = 0.65; tz = 0.0; dist = 2.45;
+          } else {
+            tx = 0.0; ty = 0.65; tz = 0.0; dist = 2.28;
           }
         }
         break;
@@ -4672,6 +4730,10 @@ struct Pe3DViewportApp {
         title = "Capillary Wave Elevation, Oobleck Jamming Viscosity & Caustic Flux"; unit = "Pa*s"; lo = 0.0; mid = 60.0; hi = 180.0;
         grad = "linear-gradient(90deg,#0284c7,#38bdf8,#fef3c7,#f59e0b)";
         break;
+      case 112:
+        title = "PC Case 3D Air Temperature Field (Cool Intake -> Hot Exhaust Plume)"; unit = "C"; lo = 22.0; mid = 46.0; hi = 75.0;
+        grad = "linear-gradient(90deg,#06b6d4,#22c55e,#facc15,#ef4444)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -4719,7 +4781,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 111);
+  const int next = std::clamp(scene_index, 0, 112);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -4819,6 +4881,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Studio 3/4 framing for Surface Tension, Worthington Crown, Oobleck & 65k-Photon Caustics
     g_app.orbit.target_yaw = 0.48;
     g_app.orbit.target_pitch = 0.42;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 112 && g_app.active_scene != 112) {
+    // Left-side 3/4 glass ATX Mid-Tower CFD showcase framing
+    g_app.orbit.target_yaw = 0.24;
+    g_app.orbit.target_pitch = 0.16;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -8195,6 +8262,61 @@ PE3D_EXPORT const char* pe3d_sf29_rheology_json() {
   if (!g_app.sf29_sim) g_app.rebuildSf29();
   g_app.last_sf29_rheo_json = g_app.sf29_sim ? g_app.sf29_sim->rheologyJson() : "{}";
   return g_app.last_sf29_rheo_json.c_str();
+}
+
+// Scene 112 (Tab #68): 3D PC Case Airflow & Thermal Cooling CFD Exports
+PE3D_EXPORT void pe3d_set_pc30_params(
+    const char* preset, double in_rpm, double ex_rpm, double cpu_w, double gpu_w,
+    double dust_pct, double amb_c, int glass_closed, int top_in, int show_slice, int force_reset) {
+  const std::string np = preset ? std::string(preset) : "balanced_mesh";
+  const bool preset_changed = (np != g_app.pc30_preset);
+  g_app.pc30_preset = np;
+  g_app.pc30_in_rpm = std::clamp(in_rpm, 400.0, 2600.0);
+  g_app.pc30_ex_rpm = std::clamp(ex_rpm, 400.0, 2600.0);
+  g_app.pc30_cpu_w = std::clamp(cpu_w, 65.0, 320.0);
+  g_app.pc30_gpu_w = std::clamp(gpu_w, 120.0, 550.0);
+  g_app.pc30_dust = std::clamp(dust_pct, 0.0, 95.0);
+  g_app.pc30_amb = std::clamp(amb_c, 15.0, 38.0);
+  g_app.pc30_glass = (glass_closed != 0);
+  g_app.pc30_top_in = (top_in != 0);
+  g_app.pc30_slice = (show_slice != 0);
+  if (!g_app.ready) return;
+  if (!g_app.pc30_sim || force_reset != 0 || preset_changed) {
+    g_app.rebuildPc30();
+  } else {
+    ms::PcAirflowConfig c{};
+    c.preset = ms::parsePcCoolingPreset(g_app.pc30_preset);
+    c.intake_rpm = g_app.pc30_in_rpm;
+    c.exhaust_rpm = g_app.pc30_ex_rpm;
+    c.cpu_tdp_w = g_app.pc30_cpu_w;
+    c.gpu_tdp_w = g_app.pc30_gpu_w;
+    c.dust_clog_pct = g_app.pc30_dust;
+    c.ambient_c = g_app.pc30_amb;
+    c.side_glass_closed = g_app.pc30_glass;
+    c.top_front_intake = g_app.pc30_top_in;
+    c.show_thermal_slice = g_app.pc30_slice;
+    g_app.pc30_sim->updateLiveControls(c);
+    if (g_app.pc30_pe.scene) ms::syncPcAirflow3DPEScene(g_app.pc30_pe, *g_app.pc30_sim);
+  }
+}
+PE3D_EXPORT void pe3d_pc30_set_view(int view_idx) {
+  g_app.pc30_view = std::clamp(view_idx, 0, 3);
+  if (g_app.pc30_pe.scene) ms::setPcAirflowCameraView(g_app.pc30_pe, g_app.pc30_view);
+  if (g_app.pc30_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.05; }
+  else if (g_app.pc30_view == 2) { g_app.orbit.target_yaw = 0.78; g_app.orbit.target_pitch = 0.24; }
+  else if (g_app.pc30_view == 3) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.38; }
+  else { g_app.orbit.target_yaw = 0.24; g_app.orbit.target_pitch = 0.16; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_pc30_status_json() {
+  if (!g_app.pc30_sim) g_app.rebuildPc30();
+  g_app.last_pc30_json = g_app.pc30_sim ? g_app.pc30_sim->statusJson() : "{}";
+  return g_app.last_pc30_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_pc30_history_json() {
+  if (!g_app.pc30_sim) g_app.rebuildPc30();
+  g_app.last_pc30_hist_json = g_app.pc30_sim ? g_app.pc30_sim->historyJson() : "{}";
+  return g_app.last_pc30_hist_json.c_str();
 }
 
 }  // extern "C"

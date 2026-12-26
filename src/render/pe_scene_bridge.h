@@ -95,6 +95,7 @@
 #include "physics/structural_codecheck_cad_3d_solver.h"
 #include "physics/structural_collapse_rebar_3d_solver.h"
 #include "physics/surface_tension_oobleck_3d_solver.h"
+#include "physics/pc_airflow_cooling_3d_solver.h"
 #include "physics/tree_blast_wave_3d_solver.h"
 #include "physics/urban_blast_wave_3d_solver.h"
 #include "physics/underground_blast_3d_solver.h"
@@ -1618,6 +1619,33 @@ struct SurfaceFluidPeScene {
 [[nodiscard]] SurfaceFluidPeScene buildSurfaceFluid3DPEScene(const SurfaceTensionOobleck3DSolver& sim);
 void syncSurfaceFluid3DPEScene(SurfaceFluidPeScene& pe_scene, const SurfaceTensionOobleck3DSolver& sim);
 void setSurfaceFluidCameraView(SurfaceFluidPeScene& pe_scene, int view_idx);
+
+/// Scene 112 (Tab #68): 3D PC Case Airflow & Thermal Cooling CFD Lab --
+/// Detailed ATX Mid-Tower Chassis, Dual-Tower CPU Cooler, Triple-Fan Flagship GPU,
+/// 6 Spinning Color-Coded Case Fans, 1,600 Thermal Air Tracers, 3D Streamlines & Mid-Plane Heatmap!
+struct PcAirflowPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> side_glass_mesh;
+  std::shared_ptr<fs::Mesh> front_panel_mesh;
+  std::shared_ptr<fs::Mesh> front_glass_mesh;
+  std::shared_ptr<fs::Mesh> cpu_glow_mesh;
+  std::shared_ptr<fs::Mesh> gpu_glow_mesh;
+  std::shared_ptr<fs::Mesh> vrm_glow_mesh;
+  std::shared_ptr<fs::Mesh> nvme_glow_mesh;
+  std::vector<std::shared_ptr<fs::Group>> fan_groups;
+  std::vector<std::shared_ptr<fs::Group>> fan_rotors;
+  std::vector<std::shared_ptr<fs::Mesh>> fan_ring_meshes;
+  std::vector<std::shared_ptr<fs::Group>> gpu_fan_rotors;
+  std::shared_ptr<fs::Mesh> thermal_slice_mesh;
+  std::shared_ptr<fs::LineSegments> streamline_lines;
+  std::shared_ptr<fs::Points> tracer_points;
+  int view_mode = 0;  // 0=Left Side 3/4 Glass Hero, 1=Pure Side Cutaway CFD, 2=Front-3/4 Mesh Intake, 3=Top-Down Thermal Plan
+};
+
+[[nodiscard]] PcAirflowPeScene buildPcAirflow3DPEScene(const PcAirflowCooling3DSolver& sim);
+void syncPcAirflow3DPEScene(PcAirflowPeScene& pe_scene, const PcAirflowCooling3DSolver& sim);
+void setPcAirflowCameraView(PcAirflowPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
