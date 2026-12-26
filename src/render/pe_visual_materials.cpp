@@ -107,6 +107,69 @@ fs::TexturePtr proceduralBrushedMetalTexture() {
   return cached;
 }
 
+fs::TexturePtr proceduralOpticalBreadboardTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 256;
+    constexpr int kCell = 16;  // 16x16 precision drilled M6 mounting hole grid!
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    for (int y = 0; y < kS; ++y) {
+      const double brush = 0.90 + 0.08 * hash01(0, y, 0x41B2u) + 0.02 * std::sin(static_cast<double>(y) * 0.72);
+      const int cy = (y % kCell) - (kCell / 2);
+      for (int x = 0; x < kS; ++x) {
+        const int cx = (x % kCell) - (kCell / 2);
+        const double r = std::hypot(static_cast<double>(cx), static_cast<double>(cy));
+        const double grain = 0.95 + 0.05 * hash01(x / 2, y, 0x7E19u);
+        double v = brush * grain * 0.86;
+        // Precision drilled M6 threaded hole + bright machined 45-deg aluminum chamfer ring!
+        if (r < 2.2) {
+          v = 0.14 + 0.06 * (r / 2.2);  // Deep dark threaded bore
+        } else if (r < 3.4) {
+          // Chamfered metallic bevel catching subtle studio highlight on top-left side
+          const double bevel = 1.0 - std::abs(r - 2.75) / 0.65;
+          const double dir_glint = (cx + cy < 0) ? 1.32 : 0.74;
+          v = std::clamp(v * (1.0 + 0.48 * bevel * dir_glint), 0.18, 1.0);
+        }
+        const std::size_t o = static_cast<std::size_t>((y * kS + x) * 4);
+        px[o + 0] = toU8(v * 0.94);
+        px[o + 1] = toU8(v * 0.97);
+        px[o + 2] = toU8(v * 1.00);
+        px[o + 3] = 255;
+      }
+    }
+    return makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_optical_breadboard_m6");
+  }();
+  return cached;
+}
+
+fs::TexturePtr proceduralSpunMetalPlateTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 256;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    const double mid = 0.5 * static_cast<double>(kS - 1);
+    for (int y = 0; y < kS; ++y) {
+      const double dy = static_cast<double>(y) - mid;
+      for (int x = 0; x < kS; ++x) {
+        const double dx = static_cast<double>(x) - mid;
+        const double r = std::hypot(dx, dy);
+        const double ang = std::atan2(dy, dx);
+        // Fine concentric lathe-spun turning grooves + subtle directional anisotropic butterfly sheen!
+        const int r_bin = static_cast<int>(r * 1.6);
+        const double groove = 0.92 + 0.055 * hash01(r_bin, 3, 0xA8C3u) + 0.025 * std::sin(r * 1.85);
+        const double aniso_fan = 0.95 + 0.05 * std::cos(2.0 * ang - 0.85);
+        const double fine = 0.97 + 0.03 * hash01(x, y, 0x55E1u);
+        const double v = std::clamp(groove * aniso_fan * fine, 0.80, 1.0);
+        const std::size_t o = static_cast<std::size_t>((y * kS + x) * 4);
+        px[o + 0] = toU8(v);
+        px[o + 1] = toU8(v * 0.995);
+        px[o + 2] = toU8(v * 0.985);
+        px[o + 3] = 255;
+      }
+    }
+    return makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_spun_metal_plate");
+  }();
+  return cached;
+}
+
 fs::TexturePtr proceduralConcreteMasonryTexture() {
   static fs::TexturePtr cached = []() {
     constexpr int kS = 128;
@@ -3187,6 +3250,102 @@ void main() {
   mp.toneMapped = true;
   mp.name = name;
   return fs::shaderMaterial(kSphereVs, kSphereFs, std::move(uniforms), mp);
+}
+
+fs::MaterialPtr createQuartzSandGrainMaterial(
+    double point_size_px,
+    const char* name) {
+  static const char* kQuartzVs = R"GLSL(
+uniform float uPointSize;
+varying vec3 vColor;
+varying vec3 vWorldPos;
+varying float vSeed;
+
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mvPos;
+#ifdef USE_COLOR
+  vColor = color;
+#else
+  vColor = vec3(0.92, 0.88, 0.78);
+#endif
+  // Temporally stable deterministic per-grain crystal orientation seed (zero shimmer while hopping!)
+  vSeed = fract(sin(dot(vColor, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+  float dist = max(0.32, -mvPos.z);
+  float sizeVar = 0.82 + 0.36 * fract(vSeed * 19.37);
+  gl_PointSize = clamp((uPointSize * sizeVar) / dist, 2.2, 11.2);
+}
+)GLSL";
+
+  static const char* kQuartzFs = R"GLSL(
+uniform vec4 uMsClipPlane;
+varying vec3 vColor;
+varying vec3 vWorldPos;
+varying float vSeed;
+
+void main() {
+  if (dot(vWorldPos, uMsClipPlane.xyz) + uMsClipPlane.w > 0.0) discard;
+
+  vec2 p = gl_PointCoord * 2.0 - 1.0;
+  // Rotate grain silhouette by stable per-grain crystal angle so adjacent grains look like real angular silica!
+  float rot = vSeed * 6.2831853;
+  float cr = cos(rot), sr = sin(rot);
+  vec2 pr = vec2(p.x * cr - p.y * sr, p.x * sr + p.y * cr);
+  float ang = atan(pr.y, abs(pr.x) < 1e-5 ? 1e-5 : pr.x);
+  float crystalMod = 0.88 + 0.14 * cos(3.0 * ang + vSeed * 4.0) + 0.07 * sin(2.0 * ang + 1.3);
+  float r2 = dot(pr, pr) / (crystalMod * crystalMod);
+  if (r2 > 1.0) discard;
+
+  float nz = sqrt(max(0.0, 1.0 - r2));
+  // Subtle crystalline micro-facet normal perturbation for crisp silica sparkle under studio key light
+  vec3 facetN = vec3(p.x, -p.y, nz) + 0.22 * vec3(cos(2.0 * ang + rot), sin(3.0 * ang - rot), 0.08);
+  vec3 N = normalize(facetN);
+  vec3 V = vec3(0.0, 0.0, 1.0);
+
+  // Warm raking tungsten studio softbox key + cool ambient sky fill + warm dune bounce!
+  vec3 Lkey = normalize(vec3(0.64, 0.56, 0.52));
+  vec3 Lfill = normalize(vec3(-0.62, 0.42, 0.35));
+  float ndotl = max(0.0, dot(N, Lkey));
+  float fill = max(0.0, dot(N, Lfill)) * 0.24;
+  float hemi = 0.5 + 0.5 * N.y;
+
+  // Sharp glassy quartz Fresnel micro-specular glint (real silica crystal sparkle without neon bloom washout!)
+  vec3 H = normalize(Lkey + V);
+  float specPow = mix(34.0, 76.0, fract(vSeed * 7.13));
+  float spec = pow(max(0.0, dot(N, H)), specPow) * (0.34 + 0.44 * vSeed);
+  // Subtle warm subsurface translucency along thin crystalline silica edges
+  float rimTrans = pow(clamp(1.0 - nz, 0.0, 1.0), 2.3) * 0.15;
+
+  // Natural grounded studio lighting: sunlit warm crests, sculpted soft shadowed flanks, ZERO HDR neon washout!
+  vec3 diffuse = vColor * (vec3(0.18, 0.17, 0.16)
+                         + vec3(0.20, 0.23, 0.28) * hemi
+                         + vec3(0.96, 0.90, 0.80) * ndotl * 0.86
+                         + vec3(0.45, 0.58, 0.78) * fill);
+  vec3 glint = vec3(1.00, 0.96, 0.88) * spec + vColor * vec3(1.05, 0.92, 0.74) * rimTrans;
+  // Keep diffuse below bloom threshold so 3D grain micro-shadows stay razor-sharp; allow crisp pinpoint crystal glints!
+  vec3 col = min(diffuse, vec3(0.76)) + min(glint, vec3(0.38));
+
+  float edgeAlpha = 1.0 - smoothstep(0.80, 1.0, r2);
+  if (edgeAlpha < 0.06) discard;
+
+#ifdef TONE_MAPPING
+  col = toneMapping(col);
+#endif
+  gl_FragColor = linearToOutputTexel(vec4(col, 1.0));
+}
+)GLSL";
+
+  std::map<std::string, fs::UniformPtr> uniforms;
+  uniforms["uPointSize"] = fs::uniform(point_size_px);
+  uniforms["uMsClipPlane"] = sharedClipPlaneUniform();
+
+  fs::MaterialParams mp{};
+  mp.vertexColors = true;
+  mp.toneMapped = true;
+  mp.name = name;
+  return fs::shaderMaterial(kQuartzVs, kQuartzFs, std::move(uniforms), mp);
 }
 
 fs::GeometryPtr buildMotionSparkRibbonGeometry(

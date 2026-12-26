@@ -1558,15 +1558,16 @@ void syncBulletCollision3DPEScene(BulletCollisionPeScene& pe_scene, const Bullet
 void setBulletCollisionCameraView(BulletCollisionPeScene& pe_scene, int view_idx);
 
 /// Scene 109 (Tab #65): 3D Acoustic Chladni Sand Plate & Cymatics (60 FPS Real-Time) --
-/// 48x48 Live Kirchhoff-Love Vibrating Plate + 12,000 Individual 3D Lit Spherical Quartz Sand Grains
-/// + Electromagnetic Transducer Driver + 3D Standing Acoustic Air-Wave Field!
+/// Smooth Polar/Square Flexing Kirchhoff-Love Plate + 18,000 Physical Photorealistic Crystalline Quartz Grains
+/// + Optical Breadboard Bench, Ribbed Mechanical Wave Driver, Digital Function Generator & Optional Air Wave!
 struct ChladniCymaticsPeScene {
   std::shared_ptr<fs::Scene> scene;
   std::shared_ptr<fs::Camera> camera;
   std::shared_ptr<fs::Mesh> plate_mesh;
   std::shared_ptr<fs::Mesh> air_wave_mesh;
   std::shared_ptr<fs::Mesh> center_nut_mesh;
-  std::shared_ptr<fs::Points> sand_points;  // 12,000 individual 3D lit quartz sand spheres in 1 GPU draw call!
+  std::shared_ptr<fs::Points> sand_points;  // 18,000 individual 3D faceted crystalline quartz grains in 1 GPU draw call!
+  int built_plate_kind = -1;
   int view_mode = 0;  // 0=3/4 Acoustic Bench Hero, 1=Top-Down Overhead Cymatics, 2=Low Grazing Grain-Hop Macro, 3=Side Flex Profile
 };
 

@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // Scene 109 (Tab #65): 3D Acoustic Chladni Sand Plate & Cymatics (60 FPS Real-Time) --
-// Driven Kirchhoff-Love Flexural Plate Eigenmode Superposition (48x48 Live Vibrating Mesh)
-// Coupled to 12,000 Individual 3D Physical Bouncing Quartz Sand Grains + O(N) Spatial-Hash
-// 3D Nodal Dune Pileup + 3D Radiated Acoustic Pressure Wave Field!
+// Driven Kirchhoff-Love Flexural Plate Eigenmode Superposition (Smooth Polar/Square Meshes + Beveled Rims)
+// Coupled to 18,000 Individual 3D Physical Bouncing Multi-Mineral Quartz Sand Grains + O(N) Spatial-Hash
+// 3D Nodal Dune Pileup + Real-Time Sand Contact-AO Shadows + Optional 3D Standing Acoustic Wave Field!
 //
 // Governing Physics:
 //   - Flexural rigidity D = E*h^3 / (12*(1 - nu^2)), true plate eigenfrequencies f_{m,n}
 //   - Complex Lorentzian frequency response H_k(f) for free-edge square, circular Bessel J_m,
 //     and violin soundboard plates driven by central electromagnetic voice-coil transducer
-//   - 12,000 individual 3D rigid quartz sand grains (x, y, z, vx, vy, vz):
+//   - 18,000 individual 3D rigid quartz sand grains (x, y, z, vx, vy, vz):
 //       * Faraday/Chladni acceleration threshold Gamma(x,z) = omega^2 * A(x,z) / g > 1
 //       * Ballistic 3D hopping above vibrating antinodes + flexural slope-gradient migration -grad(A)
-//       * 64x64 O(N) spatial-hash grain pileup forming realistic raised 3D nodal sand ridges!
+//       * 64x64 O(N) spatial-hash grain pileup forming realistic raised 3D nodal sand ridges & contact-AO!
 #pragma once
 
 #include <cstdint>
@@ -36,14 +36,16 @@ struct ChladniConfig {
   double thickness_mm = 1.6;      // Plate thickness h [0.8 .. 3.5 mm] (shifts all eigenfrequencies linearly!)
   double damping_zeta = 0.024;    // Structural modal damping ratio [0.01 .. 0.08]
   bool show_heatmap = false;      // Overlay live flexural antinode/nodal heatmap on plate
-  bool show_air_waves = true;     // Render translucent 3D standing acoustic air-pressure wave shells above plate
+  bool show_air_waves = false;    // Optional translucent 3D standing acoustic air-pressure wave above plate
 };
 
 struct ChladniGrain3D {
   float x = 0.0f, y = 1.05f, z = 0.0f;
   float vx = 0.0f, vy = 0.0f, vz = 0.0f;
-  float shade = 0.95f;    // Natural per-grain quartz reflectance variation
-  float hop_energy = 0.0f;// Live bounce intensity [0=settled on node, 1=airborne dancing above antinode]
+  float shade = 0.95f;          // Natural per-grain quartz reflectance variation
+  float hop_energy = 0.0f;      // Live bounce intensity [0=settled on node, 1=airborne dancing above antinode]
+  float dune_height_norm = 0.5f;// Relative height within local 3D sand dune [0=shaded base, 1=sunlit crest]
+  std::uint8_t mineral = 0u;    // 0=ivory quartz (80%), 1=golden amber silica (14%), 2=smoky mica fleck (6%)
   std::uint8_t active = 1u;
   std::uint8_t settled = 0u;
 };
@@ -68,7 +70,7 @@ struct ChladniSummary {
   double sim_time_s = 0.0;
   std::string plate_name = "Black Anodized Al 6061 Square";
   std::string dominant_mode_label = "Mode (3,1)+";
-  std::string outcome = "CHLADNI ACOUSTIC PLATE RESONATING -- 12,000 GRAINS LOCKING TO NODES";
+  std::string outcome = "CHLADNI ACOUSTIC PLATE RESONATING -- 18,000 GRAINS LOCKING TO NODES";
 
   double frequency_hz = 540.0;
   double nearest_eigen_hz = 540.0;
@@ -77,7 +79,7 @@ struct ChladniSummary {
   double plate_wave_speed_ms = 240.0;
   double peak_plate_disp_mm = 0.0;
 
-  int total_grains = 12000;
+  int total_grains = 18000;
   int grains_settled = 0;
   int grains_airborne = 0;
   double nodal_concentration_pct = 0.0;  // % of grains concentrated in low-amplitude nodal zones
@@ -90,8 +92,8 @@ struct ChladniSummary {
 class ChladniCymatics3DSolver {
  public:
   static constexpr int kPlateN = 48;         // 48x48 = 2,304 dynamic Kirchhoff-Love flexural plate nodes
-  static constexpr int kHashN = 64;          // 64x64 O(N) spatial-hash grid for 12,000-grain 3D ridge pileup
-  static constexpr int kGrainCount = 12000;  // 12,000 individual physical 3D quartz sand grains!
+  static constexpr int kHashN = 64;          // 64x64 O(N) spatial-hash grid for 18,000-grain 3D ridge pileup
+  static constexpr int kGrainCount = 18000;  // 18,000 individual physical 3D multi-mineral quartz sand grains!
   static constexpr double kPlateSpanM = 1.44;// Visual studio plate span (4.5x magnification of 320 mm plate)
   static constexpr double kPlateY = 1.05;    // Plate resting height atop electromagnetic driver coil
 
@@ -128,11 +130,14 @@ class ChladniCymatics3DSolver {
   };
 
   [[nodiscard]] PlateMatProps plateMatProps() const noexcept;
+  static double violinHalfWidthAtZ(double nz) noexcept;
   double nextRand() noexcept;
   void rebuildModeBank();
   void recomputeStandingWaveField();
   static double besselJ(int m, double x) noexcept;
   double evalModeShape(const ChladniModeInfo& mode, double nx, double nz) const noexcept;
+  float sampleWavePhi(double nx, double nz) const noexcept;
+  float sampleSandContactAo(double nx, double nz) const noexcept;
 
   ChladniConfig cfg_{};
   ChladniSummary summary_{};

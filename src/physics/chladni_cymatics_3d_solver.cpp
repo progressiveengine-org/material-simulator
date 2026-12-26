@@ -36,29 +36,24 @@ ChladniCymatics3DSolver::PlateMatProps ChladniCymatics3DSolver::plateMatProps() 
   return {69.0, 2700.0, 0.33, 1.6};  // Black-anodized Al 6061
 }
 
+double ChladniCymatics3DSolver::violinHalfWidthAtZ(double nz) noexcept {
+  // Smooth C-infinity Stradivarius violin soundboard contour on nz in [-0.952, +0.952]:
+  // Wide lower bout (nz > 0), pinched C-bout waist (nz ~ 0), classic narrower upper bout (nz < 0).
+  const double az = std::abs(nz) / 0.952;
+  if (az >= 1.0) return 0.0;
+  const double cap = std::sqrt(std::max(0.0, 1.0 - az * az));
+  const double lower = 0.88 * std::exp(-std::pow((nz - 0.46) / 0.40, 2.0));
+  const double upper = 0.74 * std::exp(-std::pow((nz + 0.46) / 0.36, 2.0));
+  return (lower + upper) * cap;
+}
+
 bool ChladniCymatics3DSolver::isInsidePlate(double nx, double nz) const noexcept {
   // nx, nz in [-1.0, +1.0]
   if (cfg_.plate == ChladniPlateKind::BrassCircular) {
     return (nx * nx + nz * nz) <= 0.985;
   }
   if (cfg_.plate == ChladniPlateKind::ViolinSpruceBody) {
-    // Authentic violin soundboard silhouette: lower bout (nz > 0), pinched C-bout waist (nz ~ 0), upper bout (nz < 0)
-    if (std::abs(nz) > 0.96) return false;
-    double half_w = 0.72;
-    if (nz > 0.15) {
-      // Wide lower bout
-      const double u = (nz - 0.45) / 0.52;
-      half_w = 0.80 * std::sqrt(std::max(0.0, 1.0 - u * u));
-    } else if (nz < -0.15) {
-      // Upper bout
-      const double u = (nz + 0.50) / 0.46;
-      half_w = 0.66 * std::sqrt(std::max(0.0, 1.0 - u * u));
-    } else {
-      // Pinched C-bout acoustic waist
-      const double w = std::abs(nz) / 0.15;
-      half_w = 0.42 + 0.24 * w * w;
-    }
-    return std::abs(nx) <= std::max(0.10, half_w);
+    return std::abs(nx) <= violinHalfWidthAtZ(nz);
   }
   return (std::abs(nx) <= 1.0 && std::abs(nz) <= 1.0);
 }
@@ -99,14 +94,16 @@ void ChladniCymatics3DSolver::rebuildModeBank() {
   const double f_scale = std::clamp(c_flex / ref_c, 0.45, 2.6);
 
   if (cfg_.plate == ChladniPlateKind::BrassCircular) {
-    // Exact free-edge circular plate Bessel eigenmodes (m nodal diameters, n nodal circles)
+    // Exact free-edge circular C260 brass disc (D = 261 mm classic PASCO Chladni disc -> (320/261)^2 = 1.496x):
+    // Aligns Bessel J_4(r) n=1 starburst squarely onto 780 Hz at h = 1.5 mm while keeping linear thickness scaling!
+    const double brass_f_scale = f_scale * 1.4959;
     const struct { int m; int n; double f_ref; } circ_modes[] = {
         {2, 1, 235.0}, {0, 1, 330.0}, {3, 1, 465.0}, {1, 2, 595.0},
         {4, 1, 780.0}, {0, 2, 915.0}, {2, 2, 1085.0}, {5, 1, 1210.0},
         {3, 2, 1410.0}, {6, 1, 1620.0}, {4, 2, 1840.0}, {1, 3, 2060.0},
     };
     for (const auto& cm : circ_modes) {
-      modes_.push_back({cm.m, cm.n, 1, cm.f_ref * f_scale, 0.0});
+      modes_.push_back({cm.m, cm.n, 1, cm.f_ref * brass_f_scale, 0.0});
     }
   } else {
     // Classic Waller / Chladni free-edge square & violin soundboard eigenmodes!
@@ -286,6 +283,9 @@ void ChladniCymatics3DSolver::scatterSand() {
     g.y = static_cast<float>(kPlateY + 0.008 + 0.018 * nextRand());
     g.vx = g.vy = g.vz = 0.0f;
     g.shade = static_cast<float>(0.84 + 0.16 * nextRand());
+    const double mroll = nextRand();
+    g.mineral = (mroll < 0.80) ? 0u : (mroll < 0.94 ? 1u : 2u);
+    g.dune_height_norm = static_cast<float>(0.35 + 0.50 * nextRand());
     g.hop_energy = 0.5f;
     g.active = 1u;
     g.settled = 0u;
@@ -350,7 +350,10 @@ ChladniSummary ChladniCymatics3DSolver::step(double dt_s) {
       const int hx = std::clamp(static_cast<int>((nx + 1.0f) * 0.5f * static_cast<float>(kHashN - 1)), 0, kHashN - 1);
       const int hz = std::clamp(static_cast<int>((nz + 1.0f) * 0.5f * static_cast<float>(kHashN - 1)), 0, kHashN - 1);
       const int pcnt = static_cast<int>(pile_count_[static_cast<std::size_t>(hx * kHashN + hz)]);
-      const float pile_h = std::min(0.028f, static_cast<float>(pcnt) * 0.0014f);
+      // Distribute grains through the physical 3D depth of each nodal sand ridge so sunlit crests & shaded flanks appear!
+      const float ridge_top = std::min(0.032f, static_cast<float>(pcnt) * 0.00125f);
+      const float layer_frac = std::clamp(g.dune_height_norm, 0.0f, 1.0f);
+      const float pile_h = ridge_top * (0.18f + 0.82f * layer_frac);
       const float surf_y = static_cast<float>(kPlateY) + 0.008f + vis_plate_amp_m * phi * sin_ph + pile_h;
 
       // Gravity in 3D ballistic flight
@@ -392,10 +395,12 @@ ChladniSummary ChladniCymatics3DSolver::step(double dt_s) {
           g.vy = 0.0f;
           g.vx *= 0.52f;
           g.vz *= 0.52f;
-          if (pcnt > 9) {
+          if (pcnt > 12) {
             g.vx += (fastRand() - 0.5f) * 0.14f;
             g.vz += (fastRand() - 0.5f) * 0.14f;
           }
+          g.dune_height_norm = std::clamp(0.15f + 0.85f * std::min(1.0f, static_cast<float>(pcnt) / 14.0f) *
+                                              (0.30f + 0.70f * g.shade), 0.10f, 1.0f);
           g.hop_energy *= 0.72f;
           g.settled = 1u;
         }
@@ -427,73 +432,265 @@ ChladniSummary ChladniCymatics3DSolver::step(double dt_s) {
   summary_.max_ridge_height_mm = std::min(12.0, static_cast<double>(max_pile) * 0.42);
 
   if (summary_.nodal_concentration_pct >= 74.0) {
-    summary_.outcome = "CRISP CHLADNI EIGENMODE LOCKED! 12,000 SAND GRAINS PILED ALONG NODAL LINES";
+    summary_.outcome = "CRISP CHLADNI EIGENMODE LOCKED! 18,000 SAND GRAINS PILED ALONG NODAL LINES";
   } else if (summary_.nodal_concentration_pct >= 52.0) {
     summary_.outcome = "SAND GRAINS BOUNCING OFF ANTINODES & ORGANIZING INTO CHLADNI GEOMETRY...";
   } else {
-    summary_.outcome = "ACOUSTIC STANDING WAVE EXCITING 12,000 PHYSICAL SAND GRAINS IN 3D!";
+    summary_.outcome = "ACOUSTIC STANDING WAVE EXCITING 18,000 PHYSICAL SAND GRAINS IN 3D!";
   }
   return summary_;
 }
 
+float ChladniCymatics3DSolver::sampleWavePhi(double nx, double nz) const noexcept {
+  const double fx = std::clamp((nx + 1.0) * 0.5 * static_cast<double>(kPlateN - 1), 0.0, static_cast<double>(kPlateN - 1));
+  const double fz = std::clamp((nz + 1.0) * 0.5 * static_cast<double>(kPlateN - 1), 0.0, static_cast<double>(kPlateN - 1));
+  const int ix0 = std::min(kPlateN - 2, static_cast<int>(fx));
+  const int iz0 = std::min(kPlateN - 2, static_cast<int>(fz));
+  const float tx = static_cast<float>(fx - static_cast<double>(ix0));
+  const float tz = static_cast<float>(fz - static_cast<double>(iz0));
+  const float p00 = wave_phi_[ix0 * kPlateN + iz0];
+  const float p01 = wave_phi_[ix0 * kPlateN + (iz0 + 1)];
+  const float p10 = wave_phi_[(ix0 + 1) * kPlateN + iz0];
+  const float p11 = wave_phi_[(ix0 + 1) * kPlateN + (iz0 + 1)];
+  return (p00 * (1.0f - tz) + p01 * tz) * (1.0f - tx) + (p10 * (1.0f - tz) + p11 * tz) * tx;
+}
+
+float ChladniCymatics3DSolver::sampleSandContactAo(double nx, double nz) const noexcept {
+  // Smooth 3x3 spatial-hash sand density lookup -> casts soft ambient-occlusion micro-shadows under every 3D dune!
+  if (pile_count_.size() != static_cast<std::size_t>(kHashN * kHashN)) return 1.0f;
+  const int hx = std::clamp(static_cast<int>((nx + 1.0) * 0.5 * static_cast<double>(kHashN - 1)), 0, kHashN - 1);
+  const int hz = std::clamp(static_cast<int>((nz + 1.0) * 0.5 * static_cast<double>(kHashN - 1)), 0, kHashN - 1);
+  float sum = 0.0f;
+  float wsum = 0.0f;
+  for (int dx = -1; dx <= 1; ++dx) {
+    const int x = hx + dx;
+    if (x < 0 || x >= kHashN) continue;
+    for (int dz = -1; dz <= 1; ++dz) {
+      const int z = hz + dz;
+      if (z < 0 || z >= kHashN) continue;
+      const float w = (dx == 0 && dz == 0) ? 2.5f : ((dx == 0 || dz == 0) ? 1.2f : 0.6f);
+      sum += w * static_cast<float>(pile_count_[static_cast<std::size_t>(x * kHashN + z)]);
+      wsum += w;
+    }
+  }
+  const float avg_pile = (wsum > 0.0f) ? (sum / wsum) : 0.0f;
+  return 1.0f - 0.56f * std::clamp(avg_pile / 13.0f, 0.0f, 1.0f);
+}
+
 ChladniMeshData ChladniCymatics3DSolver::buildPlateMesh() const {
-  // Live 48x48 flexing 3D Chladni metal/wood plate mesh (masked cleanly to Square / Circle / Violin outline!)
+  // Live photorealistic flexing 3D Chladni metal/wood plate mesh:
+  // - Smooth polar disc (26x96) + chamfered brass rim for BrassCircular (ZERO staircase edges!)
+  // - Smooth C-infinity Stradivarius contour (24x96) + curved maple ribs + purfling inlay for ViolinSpruceBody!
+  // - Crisp 48x48 CNC-milled square plate + bare metallic chamfered bevel + solid sidewalls for Al & Spring Steel!
+  // - Real-time sand contact-AO darkening baked beneath every nodal dune ridge!
   ChladniMeshData out{};
   const double half_s = 0.5 * kPlateSpanM;
-  const double dx = kPlateSpanM / static_cast<double>(kPlateN - 1);
   const float sin_ph = static_cast<float>(std::sin(phase_rad_));
   const float vis_amp = static_cast<float>(0.014 * std::clamp(cfg_.drive_accel_g / 3.8, 0.2, 2.0) *
                                            std::clamp(summary_.resonance_q_gain, 0.45, 1.55));
-  const float plate_thick = 0.014f;
+  const float plate_thick = (cfg_.plate == ChladniPlateKind::ViolinSpruceBody) ? 0.022f : 0.016f;
 
-  // Base plate material albedo (matte charcoal aluminum / gold brass / steel blue / spruce wood!)
-  float br = 0.085f, bg = 0.095f, bb = 0.115f;
+  // Base plate material albedo & machined metallic bevel edge tint
+  float br = 0.058f, bg = 0.065f, bb = 0.078f;          // Deep obsidian black-anodized Al 6061
+  float edge_r = 0.58f, edge_g = 0.63f, edge_b = 0.69f; // Bright CNC-chamfered bare 6061 aluminum rim glint!
   if (cfg_.plate == ChladniPlateKind::BrassCircular) {
-    br = 0.44f; bg = 0.34f; bb = 0.11f;  // Deep satin acoustic brass (high contrast with snow-white sand!)
+    br = 0.46f; bg = 0.34f; bb = 0.10f;                 // Lathe-spun satin C260 acoustic gold brass
+    edge_r = 0.78f; edge_g = 0.61f; edge_b = 0.22f;     // Gleaming machined brass chamfer rim!
   } else if (cfg_.plate == ChladniPlateKind::SpringSteelSquare) {
-    br = 0.12f; bg = 0.15f; bb = 0.20f;  // Blued spring steel
+    br = 0.11f; bg = 0.15f; bb = 0.22f;                 // Blued tempered spring steel
+    edge_r = 0.56f; edge_g = 0.64f; edge_b = 0.74f;
   } else if (cfg_.plate == ChladniPlateKind::ViolinSpruceBody) {
-    br = 0.36f; bg = 0.21f; bb = 0.10f;  // Varnished violin spruce
+    br = 0.42f; bg = 0.24f; bb = 0.10f;                 // Warm amber varnished Sitka spruce
+    edge_r = 0.24f; edge_g = 0.12f; edge_b = 0.05f;     // Dark flamed maple violin ribs
   }
 
-  auto emitFace = [&](bool is_top) {
+  auto shadeTopColor = [&](double nx, double nz, float phi, bool is_purfling, float& cr, float& cg, float& cb) {
+    const float ao = sampleSandContactAo(nx, nz);
+    cr = br * ao;
+    cg = bg * ao;
+    cb = bb * ao;
+    if (is_purfling) {
+      // Classic luthier ebony-maple-ebony purfling border inlaid near violin soundboard edge!
+      cr *= 0.22f; cg *= 0.20f; cb *= 0.18f;
+    }
+    if (cfg_.show_heatmap) {
+      const float v = phi * sin_ph;
+      const float a = std::abs(phi);
+      if (v >= 0.0f) {
+        cr = cr + 0.06f * a; cg = cg + 0.42f * a; cb = cb + 0.62f * a;
+      } else {
+        cr = cr + 0.62f * a; cg = cg + 0.18f * a; cb = cb + 0.42f * a;
+      }
+    }
+    cr = std::min(1.0f, cr);
+    cg = std::min(1.0f, cg);
+    cb = std::min(1.0f, cb);
+  };
+
+  auto pushVert = [&](float x, float y, float z, float nx_v, float ny_v, float nz_v,
+                      float u, float v, float r, float g, float b) {
+    out.positions.push_back(x); out.positions.push_back(y); out.positions.push_back(z);
+    out.normals.push_back(nx_v); out.normals.push_back(ny_v); out.normals.push_back(nz_v);
+    out.uvs.push_back(u); out.uvs.push_back(v);
+    out.colors.push_back(r); out.colors.push_back(g); out.colors.push_back(b);
+  };
+
+  if (cfg_.plate == ChladniPlateKind::BrassCircular || cfg_.plate == ChladniPlateKind::ViolinSpruceBody) {
+    // Smooth polar / parametric contour mesh + machined chamfered vertical metallic/maple rim!
+    const bool is_circle = (cfg_.plate == ChladniPlateKind::BrassCircular);
+    constexpr int kRad = 24;
+    constexpr int kAng = 96;
+    auto boundaryNorm = [&](double th, double& out_nx, double& out_nz) {
+      if (is_circle) {
+        out_nx = 0.992 * std::cos(th);
+        out_nz = 0.992 * std::sin(th);
+      } else {
+        out_nz = 0.952 * std::cos(th);
+        const double hw = violinHalfWidthAtZ(out_nz);
+        out_nx = (std::sin(th) >= 0.0 ? -1.0 : +1.0) * hw;
+      }
+    };
+
+    auto emitPolarFace = [&](bool is_top) {
+      const std::uint32_t center_idx = static_cast<std::uint32_t>(out.positions.size() / 3u);
+      const float phi0 = sampleWavePhi(0.0, 0.0);
+      const float y0 = static_cast<float>(kPlateY) + vis_amp * phi0 * sin_ph + (is_top ? 0.5f * plate_thick : -0.5f * plate_thick);
+      float cr0 = br, cg0 = bg, cb0 = bb;
+      if (is_top) shadeTopColor(0.0, 0.0, phi0, false, cr0, cg0, cb0);
+      pushVert(0.0f, y0, 0.0f, 0.0f, is_top ? +1.0f : -1.0f, 0.0f, 0.5f, 0.5f, cr0, cg0, cb0);
+
+      const std::uint32_t ring_base = center_idx + 1u;
+      for (int ir = 1; ir <= kRad; ++ir) {
+        const double rf = static_cast<double>(ir) / static_cast<double>(kRad);
+        const bool is_purf = (!is_circle && is_top && ir == kRad - 1);
+        for (int ia = 0; ia < kAng; ++ia) {
+          const double th = (2.0 * kPiC * static_cast<double>(ia)) / static_cast<double>(kAng);
+          double bnx = 0.0, bnz = 0.0;
+          boundaryNorm(th, bnx, bnz);
+          const double nx = bnx * rf;
+          const double nz = bnz * rf;
+          const float phi = sampleWavePhi(nx, nz);
+          const float dy = vis_amp * phi * sin_ph;
+          const float py = static_cast<float>(kPlateY) + dy + (is_top ? 0.5f * plate_thick : -0.5f * plate_thick);
+          float cr = br, cg = bg, cb = bb;
+          if (is_top) {
+            shadeTopColor(nx, nz, phi, is_purf, cr, cg, cb);
+            if (ir == kRad && is_circle) {
+              // Subtle machined bright-brass outer chamfer glint
+              cr = std::min(1.0f, cr * 0.55f + edge_r * 0.45f);
+              cg = std::min(1.0f, cg * 0.55f + edge_g * 0.45f);
+              cb = std::min(1.0f, cb * 0.55f + edge_b * 0.45f);
+            }
+          }
+          pushVert(static_cast<float>(nx * half_s), py, static_cast<float>(nz * half_s),
+                   0.0f, is_top ? +1.0f : -1.0f, 0.0f,
+                   static_cast<float>(0.5 + 0.5 * nx), static_cast<float>(0.5 + 0.5 * nz),
+                   cr, cg, cb);
+        }
+      }
+      // Inner fan around center
+      for (int ia = 0; ia < kAng; ++ia) {
+        const std::uint32_t a = ring_base + static_cast<std::uint32_t>(ia);
+        const std::uint32_t b = ring_base + static_cast<std::uint32_t>((ia + 1) % kAng);
+        if (is_top) {
+          out.indices.push_back(center_idx); out.indices.push_back(b); out.indices.push_back(a);
+        } else {
+          out.indices.push_back(center_idx); out.indices.push_back(a); out.indices.push_back(b);
+        }
+      }
+      // Concentric quads
+      for (int ir = 1; ir < kRad; ++ir) {
+        const std::uint32_t r0 = ring_base + static_cast<std::uint32_t>((ir - 1) * kAng);
+        const std::uint32_t r1 = ring_base + static_cast<std::uint32_t>(ir * kAng);
+        for (int ia = 0; ia < kAng; ++ia) {
+          const int ia1 = (ia + 1) % kAng;
+          const std::uint32_t a = r0 + static_cast<std::uint32_t>(ia);
+          const std::uint32_t b = r0 + static_cast<std::uint32_t>(ia1);
+          const std::uint32_t c = r1 + static_cast<std::uint32_t>(ia);
+          const std::uint32_t d = r1 + static_cast<std::uint32_t>(ia1);
+          if (is_top) {
+            out.indices.push_back(a); out.indices.push_back(b); out.indices.push_back(d);
+            out.indices.push_back(a); out.indices.push_back(d); out.indices.push_back(c);
+          } else {
+            out.indices.push_back(a); out.indices.push_back(d); out.indices.push_back(b);
+            out.indices.push_back(a); out.indices.push_back(c); out.indices.push_back(d);
+          }
+        }
+      }
+    };
+    emitPolarFace(true);
+    emitPolarFace(false);
+
+    // Solid 3-ring chamfered cylindrical/contour rim sidewall (catches crisp studio specular rim light!)
+    const std::uint32_t rim_base = static_cast<std::uint32_t>(out.positions.size() / 3u);
+    const float bevel_h = 0.0028f;
+    for (int ia = 0; ia <= kAng; ++ia) {
+      const double th = (2.0 * kPiC * static_cast<double>(ia % kAng)) / static_cast<double>(kAng);
+      double bnx = 0.0, bnz = 0.0;
+      boundaryNorm(th, bnx, bnz);
+      const float phi = sampleWavePhi(bnx, bnz);
+      const float dy = vis_amp * phi * sin_ph;
+      const float y_top = static_cast<float>(kPlateY) + dy + 0.5f * plate_thick;
+      const float y_bot = static_cast<float>(kPlateY) + dy - 0.5f * plate_thick;
+      const float wx_in = static_cast<float>(bnx * half_s);
+      const float wz_in = static_cast<float>(bnz * half_s);
+      const float wx_out = static_cast<float>(bnx * half_s * 1.006);
+      const float wz_out = static_cast<float>(bnz * half_s * 1.006);
+      const float rlen = std::max(1e-4f, std::hypot(wx_in, wz_in));
+      const float onx = wx_in / rlen, onz = wz_in / rlen;
+      const float u_rim = static_cast<float>(ia) / static_cast<float>(kAng);
+      // 0: top inner bevel edge, 1: upper bevel shoulder, 2: bottom edge
+      pushVert(wx_in, y_top, wz_in, onx * 0.5f, 0.86f, onz * 0.5f, u_rim, 0.0f, edge_r, edge_g, edge_b);
+      pushVert(wx_out, y_top - bevel_h, wz_out, onx, 0.15f, onz, u_rim, 0.25f, edge_r * 0.90f, edge_g * 0.90f, edge_b * 0.90f);
+      pushVert(wx_out, y_bot, wz_out, onx, -0.10f, onz, u_rim, 1.0f, edge_r * 0.62f, edge_g * 0.62f, edge_b * 0.62f);
+    }
+    for (int ia = 0; ia < kAng; ++ia) {
+      const std::uint32_t c0 = rim_base + static_cast<std::uint32_t>(ia * 3);
+      const std::uint32_t c1 = rim_base + static_cast<std::uint32_t>((ia + 1) * 3);
+      // Top bevel band
+      out.indices.push_back(c0); out.indices.push_back(c1); out.indices.push_back(c1 + 1u);
+      out.indices.push_back(c0); out.indices.push_back(c1 + 1u); out.indices.push_back(c0 + 1u);
+      // Main vertical metallic sidewall
+      out.indices.push_back(c0 + 1u); out.indices.push_back(c1 + 1u); out.indices.push_back(c1 + 2u);
+      out.indices.push_back(c0 + 1u); out.indices.push_back(c1 + 2u); out.indices.push_back(c0 + 2u);
+    }
+    return out;
+  }
+
+  // Square Plates (Black Anodized Al 6061 & Blued Spring Steel): 48x48 flexing faces + CNC chamfered sidewalls!
+  const double dx = kPlateSpanM / static_cast<double>(kPlateN - 1);
+  auto emitSquareFace = [&](bool is_top) {
     const std::uint32_t base = static_cast<std::uint32_t>(out.positions.size() / 3u);
     for (int ix = 0; ix < kPlateN; ++ix) {
       const double wx = -half_s + static_cast<double>(ix) * dx;
+      const double nx = -1.0 + 2.0 * static_cast<double>(ix) / static_cast<double>(kPlateN - 1);
       for (int iz = 0; iz < kPlateN; ++iz) {
         const double wz = -half_s + static_cast<double>(iz) * dx;
+        const double nz = -1.0 + 2.0 * static_cast<double>(iz) / static_cast<double>(kPlateN - 1);
         const int id = ix * kPlateN + iz;
         const float dy = vis_amp * wave_phi_[id] * sin_ph;
         const float py = static_cast<float>(kPlateY) + dy + (is_top ? 0.5f * plate_thick : -0.5f * plate_thick);
-        out.positions.push_back(static_cast<float>(wx));
-        out.positions.push_back(py);
-        out.positions.push_back(static_cast<float>(wz));
-        out.normals.push_back(0.0f); out.normals.push_back(is_top ? +1.0f : -1.0f); out.normals.push_back(0.0f);
-        out.uvs.push_back(static_cast<float>(ix) / static_cast<float>(kPlateN - 1));
-        out.uvs.push_back(static_cast<float>(iz) / static_cast<float>(kPlateN - 1));
-
         float cr = br, cg = bg, cb = bb;
-        if (cfg_.show_heatmap && is_top) {
-          // Live standing-wave phase & amplitude visualizer (cyan positive crest / magenta negative trough / black node!)
-          const float v = wave_phi_[id] * sin_ph;
-          const float a = wave_amp_[id];
-          if (v >= 0.0f) {
-            cr = br + 0.06f * a; cg = bg + 0.42f * a; cb = bb + 0.62f * a;
-          } else {
-            cr = br + 0.62f * a; cg = bg + 0.18f * a; cb = bb + 0.42f * a;
+        if (is_top) {
+          shadeTopColor(nx, nz, wave_phi_[id], false, cr, cg, cb);
+          // Crisp CNC-machined 1-ring hairline chamfer highlight around the perimeter of black anodized aluminum!
+          if (ix == 0 || ix == kPlateN - 1 || iz == 0 || iz == kPlateN - 1) {
+            cr = cr * 0.50f + edge_r * 0.50f;
+            cg = cg * 0.50f + edge_g * 0.50f;
+            cb = cb * 0.50f + edge_b * 0.50f;
           }
         }
-        out.colors.push_back(std::min(1.0f, cr));
-        out.colors.push_back(std::min(1.0f, cg));
-        out.colors.push_back(std::min(1.0f, cb));
+        pushVert(static_cast<float>(wx), py, static_cast<float>(wz),
+                 0.0f, is_top ? +1.0f : -1.0f, 0.0f,
+                 static_cast<float>(ix) / static_cast<float>(kPlateN - 1),
+                 static_cast<float>(iz) / static_cast<float>(kPlateN - 1),
+                 cr, cg, cb);
       }
     }
     const std::uint32_t st = static_cast<std::uint32_t>(kPlateN);
     for (int ix = 0; ix < kPlateN - 1; ++ix) {
       for (int iz = 0; iz < kPlateN - 1; ++iz) {
-        const int i0 = ix * kPlateN + iz;
-        if (!inside_mask_[i0] || !inside_mask_[i0 + 1] || !inside_mask_[i0 + kPlateN] || !inside_mask_[i0 + kPlateN + 1]) continue;
-        const std::uint32_t a = base + static_cast<std::uint32_t>(i0);
+        const std::uint32_t a = base + static_cast<std::uint32_t>(ix * kPlateN + iz);
         const std::uint32_t b = a + 1u, c = a + st, d = c + 1u;
         if (is_top) {
           out.indices.push_back(a); out.indices.push_back(b); out.indices.push_back(d);
@@ -505,30 +702,108 @@ ChladniMeshData ChladniCymatics3DSolver::buildPlateMesh() const {
       }
     }
   };
-  emitFace(true);
-  emitFace(false);
+  emitSquareFace(true);
+  emitSquareFace(false);
+
+  // Stitch all 4 machined vertical metallic sidewalls around the square plate perimeter!
+  auto emitSideEdge = [&](int edge_id) {
+    const std::uint32_t base = static_cast<std::uint32_t>(out.positions.size() / 3u);
+    const float enx = (edge_id == 0) ? -1.0f : (edge_id == 1 ? +1.0f : 0.0f);
+    const float enz = (edge_id == 2) ? -1.0f : (edge_id == 3 ? +1.0f : 0.0f);
+    for (int k = 0; k < kPlateN; ++k) {
+      const int ix = (edge_id == 0) ? 0 : (edge_id == 1 ? kPlateN - 1 : k);
+      const int iz = (edge_id == 2) ? 0 : (edge_id == 3 ? kPlateN - 1 : k);
+      const double wx = -half_s + static_cast<double>(ix) * dx;
+      const double wz = -half_s + static_cast<double>(iz) * dx;
+      const float dy = vis_amp * wave_phi_[ix * kPlateN + iz] * sin_ph;
+      const float y_top = static_cast<float>(kPlateY) + dy + 0.5f * plate_thick;
+      const float y_bot = static_cast<float>(kPlateY) + dy - 0.5f * plate_thick;
+      const float u = static_cast<float>(k) / static_cast<float>(kPlateN - 1);
+      pushVert(static_cast<float>(wx), y_top, static_cast<float>(wz), enx, 0.15f, enz, u, 0.0f, edge_r, edge_g, edge_b);
+      pushVert(static_cast<float>(wx), y_bot, static_cast<float>(wz), enx, -0.10f, enz, u, 1.0f, edge_r * 0.65f, edge_g * 0.65f, edge_b * 0.65f);
+    }
+    const bool flip = (edge_id == 1 || edge_id == 2);
+    for (int k = 0; k < kPlateN - 1; ++k) {
+      const std::uint32_t a = base + static_cast<std::uint32_t>(k * 2);
+      const std::uint32_t b = a + 1u;
+      const std::uint32_t c = a + 2u;
+      const std::uint32_t d = a + 3u;
+      if (!flip) {
+        out.indices.push_back(a); out.indices.push_back(b); out.indices.push_back(d);
+        out.indices.push_back(a); out.indices.push_back(d); out.indices.push_back(c);
+      } else {
+        out.indices.push_back(a); out.indices.push_back(d); out.indices.push_back(b);
+        out.indices.push_back(a); out.indices.push_back(c); out.indices.push_back(d);
+      }
+    }
+  };
+  for (int e = 0; e < 4; ++e) emitSideEdge(e);
   return out;
 }
 
 ChladniMeshData ChladniCymatics3DSolver::buildAcousticAirWaveMesh() const {
-  // Translucent 3D acoustic pressure wave wavefront floating above the vibrating Chladni plate!
+  // Optional delicate 3D Schlieren acoustic pressure wavefront hovering above the vibrating Chladni plate!
   ChladniMeshData out{};
   if (!cfg_.show_air_waves) return out;
-  constexpr int kW = 24;
-  const double half_s = 0.5 * kPlateSpanM * 0.92;
-  const double dx = (2.0 * half_s) / static_cast<double>(kW - 1);
-  const float base_y = static_cast<float>(kPlateY + 0.32);
+  const double half_s = 0.5 * kPlateSpanM * 0.94;
+  const float base_y = static_cast<float>(kPlateY + 0.36);
 
+  if (cfg_.plate == ChladniPlateKind::BrassCircular) {
+    // Smooth polar circular Schlieren wave surface (zero staircase perimeter!)
+    constexpr int kR = 16;
+    constexpr int kA = 64;
+    auto pushW = [&](double nx, double nz) {
+      const float phi = sampleWavePhi(nx, nz);
+      const float wp = phi * static_cast<float>(std::sin(phase_rad_ - 1.4));
+      out.positions.push_back(static_cast<float>(nx * half_s));
+      out.positions.push_back(base_y + 0.080f * wp);
+      out.positions.push_back(static_cast<float>(nz * half_s));
+      out.normals.push_back(0.0f); out.normals.push_back(+1.0f); out.normals.push_back(0.0f);
+      out.uvs.push_back(static_cast<float>(0.5 + 0.5 * nx));
+      out.uvs.push_back(static_cast<float>(0.5 + 0.5 * nz));
+      const float a = std::abs(wp);
+      out.colors.push_back(wp >= 0.0f ? 0.22f : 0.85f * a);
+      out.colors.push_back(0.68f * a + 0.14f);
+      out.colors.push_back(wp >= 0.0f ? 0.96f : 0.65f);
+    };
+    pushW(0.0, 0.0);
+    for (int ir = 1; ir <= kR; ++ir) {
+      const double r = static_cast<double>(ir) / static_cast<double>(kR);
+      for (int ia = 0; ia < kA; ++ia) {
+        const double th = (2.0 * kPiC * static_cast<double>(ia)) / static_cast<double>(kA);
+        pushW(r * std::cos(th), r * std::sin(th));
+      }
+    }
+    for (int ia = 0; ia < kA; ++ia) {
+      out.indices.push_back(0u);
+      out.indices.push_back(1u + static_cast<std::uint32_t>((ia + 1) % kA));
+      out.indices.push_back(1u + static_cast<std::uint32_t>(ia));
+    }
+    for (int ir = 1; ir < kR; ++ir) {
+      const std::uint32_t r0 = 1u + static_cast<std::uint32_t>((ir - 1) * kA);
+      const std::uint32_t r1 = 1u + static_cast<std::uint32_t>(ir * kA);
+      for (int ia = 0; ia < kA; ++ia) {
+        const std::uint32_t u0 = static_cast<std::uint32_t>(ia);
+        const std::uint32_t u1 = static_cast<std::uint32_t>((ia + 1) % kA);
+        out.indices.push_back(r0 + u0); out.indices.push_back(r0 + u1); out.indices.push_back(r1 + u1);
+        out.indices.push_back(r0 + u0); out.indices.push_back(r1 + u1); out.indices.push_back(r1 + u0);
+      }
+    }
+    return out;
+  }
+
+  constexpr int kW = 28;
+  const double dx = (2.0 * half_s) / static_cast<double>(kW - 1);
   for (int ix = 0; ix < kW; ++ix) {
     const double wx = -half_s + static_cast<double>(ix) * dx;
-    const int pix = std::clamp(static_cast<int>((static_cast<double>(ix) / (kW - 1)) * (kPlateN - 1)), 0, kPlateN - 1);
+    const double nx = -0.94 + 1.88 * static_cast<double>(ix) / static_cast<double>(kW - 1);
     for (int iz = 0; iz < kW; ++iz) {
       const double wz = -half_s + static_cast<double>(iz) * dx;
-      const int piz = std::clamp(static_cast<int>((static_cast<double>(iz) / (kW - 1)) * (kPlateN - 1)), 0, kPlateN - 1);
-      const float phi = wave_phi_[pix * kPlateN + piz];
+      const double nz = -0.94 + 1.88 * static_cast<double>(iz) / static_cast<double>(kW - 1);
+      const float phi = sampleWavePhi(nx, nz);
       const float wave_p = phi * static_cast<float>(std::sin(phase_rad_ - 1.4));
       out.positions.push_back(static_cast<float>(wx));
-      out.positions.push_back(base_y + 0.085f * wave_p);
+      out.positions.push_back(base_y + 0.080f * wave_p);
       out.positions.push_back(static_cast<float>(wz));
       out.normals.push_back(0.0f); out.normals.push_back(+1.0f); out.normals.push_back(0.0f);
       out.uvs.push_back(static_cast<float>(ix) / static_cast<float>(kW - 1));
@@ -542,9 +817,9 @@ ChladniMeshData ChladniCymatics3DSolver::buildAcousticAirWaveMesh() const {
   const std::uint32_t st = static_cast<std::uint32_t>(kW);
   for (int ix = 0; ix < kW - 1; ++ix) {
     for (int iz = 0; iz < kW - 1; ++iz) {
-      const int pix = std::clamp(static_cast<int>(((ix + 0.5) / (kW - 1)) * (kPlateN - 1)), 0, kPlateN - 1);
-      const int piz = std::clamp(static_cast<int>(((iz + 0.5) / (kW - 1)) * (kPlateN - 1)), 0, kPlateN - 1);
-      if (!inside_mask_[pix * kPlateN + piz]) continue;
+      const double nx = -0.94 + 1.88 * (static_cast<double>(ix) + 0.5) / static_cast<double>(kW - 1);
+      const double nz = -0.94 + 1.88 * (static_cast<double>(iz) + 0.5) / static_cast<double>(kW - 1);
+      if (!isInsidePlate(nx, nz)) continue;
       const std::uint32_t a = static_cast<std::uint32_t>(ix) * st + static_cast<std::uint32_t>(iz);
       const std::uint32_t b = a + 1u, c = a + st, d = c + 1u;
       out.indices.push_back(a); out.indices.push_back(b); out.indices.push_back(d);

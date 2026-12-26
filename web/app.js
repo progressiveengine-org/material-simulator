@@ -1276,7 +1276,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=92";
+  const WASM_VER = "v=93";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -9296,11 +9296,11 @@
   });
   document.getElementById("btn-m65-m1").addEventListener("click", () => {
     applyChladniPreset("anodized_al", 260, 4.0, 1.6, 1,
-      "MODE (2,0)+ CROSS (260 Hz): 12,000 physical quartz grains leap off vibrating antinodes onto iconic Chladni cross!");
+      "MODE (2,0)+ CROSS (260 Hz): 18,000 physical quartz grains leap off vibrating antinodes onto iconic Chladni cross!");
   });
   document.getElementById("btn-m65-m2").addEventListener("click", () => {
     applyChladniPreset("anodized_al", 540, 4.2, 1.6, 1,
-      "MODE (3,1)+ FLOWER ROSETTE (540 Hz): 12,000 individual 3D sand grains sculpt symmetrical Chladni flower dunes!");
+      "MODE (3,1)+ FLOWER ROSETTE (540 Hz): 18,000 individual 3D sand grains sculpt symmetrical Chladni flower dunes!");
   });
   document.getElementById("btn-m65-m3").addEventListener("click", () => {
     applyChladniPreset("anodized_al", 1040, 4.5, 1.6, 0,
@@ -9308,7 +9308,7 @@
   });
   document.getElementById("btn-m65-m4").addEventListener("click", () => {
     applyChladniPreset("brass_circle", 780, 4.4, 1.5, 1,
-      "CIRCULAR BRASS BESSEL J_4 STAR (780 Hz): Real cylindrical Bessel eigenmode creates 8-ray floral nodal symmetry!");
+      "CIRCULAR BRASS BESSEL J_4 STAR (780 Hz): Real cylindrical Bessel eigenmode creates 8-ray floral nodal symmetry on spun brass!");
   });
   document.getElementById("btn-m65-scatter").addEventListener("click", () => {
     if (pe3dReady && pe3dMod) {

@@ -873,7 +873,7 @@ struct Pe3DViewportApp {
   // Scene 109 (Tab #65): 3D Acoustic Chladni Sand Plate & Cymatics (48x48 Kirchhoff Plate + 12,000 Physical Sand Grains!)
   std::string ch27_plate = "anodized_al";
   double ch27_freq_hz = 540.0, ch27_accel_g = 4.0, ch27_thick_mm = 1.6, ch27_damp = 0.024;
-  bool ch27_heatmap = false, ch27_air_waves = true;
+  bool ch27_heatmap = false, ch27_air_waves = false;
   int ch27_view = 0;
   std::unique_ptr<ms::ChladniCymatics3DSolver> ch27_sim;
   ms::ChladniCymaticsPeScene ch27_pe{};
@@ -2193,13 +2193,13 @@ struct Pe3DViewportApp {
     ch27_pe = ms::buildChladniCymatics3DPEScene(*ch27_sim);
     ms::setChladniCymaticsCameraView(ch27_pe, ch27_view);
     if (ch27_view == 1) {
-      orbit.target_yaw = 0.0; orbit.target_pitch = 1.48;
+      orbit.target_yaw = 0.0; orbit.target_pitch = 1.50;
     } else if (ch27_view == 2) {
-      orbit.target_yaw = 0.42; orbit.target_pitch = 0.12;
+      orbit.target_yaw = 0.50; orbit.target_pitch = 0.17;
     } else if (ch27_view == 3) {
-      orbit.target_yaw = 0.02; orbit.target_pitch = 0.06;
+      orbit.target_yaw = 0.06; orbit.target_pitch = 0.07;
     } else {
-      orbit.target_yaw = 0.38; orbit.target_pitch = 0.72;
+      orbit.target_yaw = 0.44; orbit.target_pitch = 0.60;
     }
   }
 
@@ -3706,7 +3706,7 @@ struct Pe3DViewportApp {
           }
         }
         break;
-      case 109:  // Scene 109 (Tab #65): 3D Acoustic Chladni Sand Plate & Cymatics (12,000 Physical Bouncing Sand Grains!)
+      case 109:  // Scene 109 (Tab #65): 3D Acoustic Chladni Sand Plate & Cymatics (18,000 Physical Bouncing Sand Grains!)
       default:
         if (!ch27_sim) rebuildChladni27(true);
         if (ch27_sim && ch27_pe.scene) {
@@ -3716,13 +3716,13 @@ struct Pe3DViewportApp {
           }
           sc = ch27_pe.scene.get(); cam = ch27_pe.camera.get();
           if (ch27_view == 1) {
-            tx = 0.0; ty = 1.05; tz = 0.0; dist = 2.15;
+            tx = 0.0; ty = 1.05; tz = 0.0; dist = 1.98;
           } else if (ch27_view == 2) {
-            tx = 0.0; ty = 1.08; tz = 0.0; dist = 1.38;
+            tx = 0.0; ty = 1.07; tz = 0.0; dist = 1.20;
           } else if (ch27_view == 3) {
-            tx = 0.0; ty = 1.05; tz = 0.0; dist = 1.95;
+            tx = 0.0; ty = 0.96; tz = 0.0; dist = 1.92;
           } else {
-            tx = 0.0; ty = 1.05; tz = 0.0; dist = 2.25;
+            tx = -0.06; ty = 0.96; tz = -0.06; dist = 2.18;
           }
         }
         break;
@@ -7741,10 +7741,10 @@ PE3D_EXPORT void pe3d_chladni27_set_view(int view_idx) {
     ms::setChladniCymaticsCameraView(g_app.ch27_pe, g_app.ch27_view);
     if (g_app.ch27_sim) ms::syncChladniCymatics3DPEScene(g_app.ch27_pe, *g_app.ch27_sim);
   }
-  if (g_app.ch27_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.48; }
-  else if (g_app.ch27_view == 2) { g_app.orbit.target_yaw = 0.42; g_app.orbit.target_pitch = 0.12; }
-  else if (g_app.ch27_view == 3) { g_app.orbit.target_yaw = 0.02; g_app.orbit.target_pitch = 0.06; }
-  else { g_app.orbit.target_yaw = 0.38; g_app.orbit.target_pitch = 0.72; }
+  if (g_app.ch27_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.50; }
+  else if (g_app.ch27_view == 2) { g_app.orbit.target_yaw = 0.50; g_app.orbit.target_pitch = 0.17; }
+  else if (g_app.ch27_view == 3) { g_app.orbit.target_yaw = 0.06; g_app.orbit.target_pitch = 0.07; }
+  else { g_app.orbit.target_yaw = 0.44; g_app.orbit.target_pitch = 0.60; }
   g_app.orbit.target_zoom = 1.0;
 }
 PE3D_EXPORT const char* pe3d_chladni27_status_json() {

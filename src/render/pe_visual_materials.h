@@ -107,6 +107,12 @@ struct PeVisualSettings {
 /// Procedural 128x128 Crisp Serrated Leaf-Twig Cluster RGBA Texture (for torn leaves & flying branches!).
 [[nodiscard]] fs::TexturePtr proceduralTornLeafClusterTexture();
 
+/// Procedural 256x256 Dark Anodized Thorlabs Optical Breadboard Texture (16x16 countersunk M6 hole grid).
+[[nodiscard]] fs::TexturePtr proceduralOpticalBreadboardTexture();
+
+/// Procedural 256x256 Lathe-Spun & Fine Satin-Brushed Metal Plate Texture (for Chladni acoustic plates).
+[[nodiscard]] fs::TexturePtr proceduralSpunMetalPlateTexture();
+
 /// DriveSim High+ Tree Blast-Wave GPU Vertex Bending + Outer-Limb Flagging + Mid-Trunk Snap Clip
 /// + Progressive Branch Shearing + Leaf-Card Defoliation + Thermal Flash Scorch + DriveSim FOLIAGE_WRAP!
 struct DriveSimBlastTreePatchHandles {
@@ -224,6 +230,14 @@ void attachUniversalCadClipPatch(fs::Scene& scene);
     double point_size_px = 9.0,
     double emissive_boost = 1.45,
     const char* name = "lit_sphere_particles");
+
+/// Photorealistic Macro Crystalline Silica / Quartz Sand Grain Shader for `fs::Points` clouds:
+/// - Perspective distance-scaled grain radius (crisp fine dust overhead, detailed angular crystals in macro!)
+/// - Temporally stable per-grain random faceted crystal silhouette & micro-normal perturbation
+/// - Warm raking studio softbox key + cool fill + sharp glassy quartz specular glints + ZERO neon bloom washout!
+[[nodiscard]] fs::MaterialPtr createQuartzSandGrainMaterial(
+    double point_size_px = 11.2,
+    const char* name = "photoreal_quartz_sand");
 
 /// Builds velocity-stretched 3D glowing spark / ember quad ribbons from particle positions & velocities.
 [[nodiscard]] fs::GeometryPtr buildMotionSparkRibbonGeometry(
