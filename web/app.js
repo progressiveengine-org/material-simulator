@@ -1110,15 +1110,15 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=66";
+  const WASM_VER = "v=67";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
     driveSimVehGlbsStarted = true;
     const assets = [
-      [0, "game_assets/passat3bg_lod2.glb"],
-      [1, "game_assets/bus_citaro_lod2.glb"],
-      [2, "game_assets/golf4_lod2.glb"],
+      [0, "game_assets/passat3bg_lod1.glb"],
+      [1, "game_assets/bus_citaro_lod1.glb"],
+      [2, "game_assets/golf4_lod1.glb"],
     ];
     let loaded = 0;
     for (const [kind, path] of assets) {
@@ -1136,7 +1136,7 @@
       }
     }
     if (loaded > 0 && activeTab === "zob_railing_16") {
-      showPe3DInspector(`Loaded ${loaded}/3 genuine DriveSim 3D vehicle GLBs (Passat 3BG + Citaro Bus + Golf IV) with live bumper crumple!`);
+      showPe3DInspector(`Loaded ${loaded}/3 genuine DriveSim LOD1 3D vehicle GLBs (Passat 3BG + Citaro Bus + Golf IV, smooth round wheels) with live bumper crumple!`);
       forceTelemetryRefresh = true;
     }
   }
@@ -7900,7 +7900,8 @@
   // Tab #54 (DriveSim 3.2.0 Core): ZOB Baunatal Umlaufsperre Railing Destruction (Scene 98)
   document.getElementById("inp-m54-scen").addEventListener("change", () => {
     const sc = document.getElementById("inp-m54-scen").value;
-    const def = (sc === "heavy_bus_sweep") ? ["bus_citaro", "34"]
+    const def = (sc === "bus_canopy_pillar_crash") ? ["bus_citaro", "42"]
+              : (sc === "heavy_bus_sweep") ? ["bus_citaro", "34"]
               : (sc === "low_speed_elastic_bump") ? ["passat3bg", "14"]
               : (sc === "oblique_sideswipe_scrape") ? ["passat3bg", "58"]
               : ["passat3bg", "46"];
@@ -8764,12 +8765,13 @@
     const glbCnt = ((vMask & 1) ? 1 : 0) + ((vMask & 2) ? 1 : 0) + ((vMask & 4) ? 1 : 0);
     const items = [
       ["Vehicle Speed & Impact Force", `${Number(s.veh_speed_kmh ?? 0).toFixed(1)} km/h | Peak ${Number(s.peak_impact_kn ?? 0).toFixed(1)} kN | Absorbed ${Number(s.energy_absorbed_kj ?? 0).toFixed(1)} kJ`],
+      ["ZOB Canopy Pillar & Shelter Roof", `DB703 Pillar Bend ${Number(s.pillar_kink_deg ?? 0).toFixed(1)} deg | Roof Sag ${Number(s.canopy_sag_m ?? 0).toFixed(2)} m | ESG Glass ${s.shelter_glass_shattered ? "SHATTERED" : "Intact"}`],
       ["ZOB Posts & Base Anchors", `Bent ${s.posts_bent ?? 0}/${s.posts_total ?? 10} | Uprooted ${s.posts_uprooted ?? 0} | Concrete Spalls ${s.concrete_spalls ?? 0}`],
       ["Brazier Kink & Ovalization", `Max Plastic Kink ${Number(s.max_kink_deg ?? 0).toFixed(1)} deg | Tube Ovalization ${Number(s.max_ovalization_pct ?? 0).toFixed(0)}%`],
       ["T-Weld Rupture & Snapped Pipes", `Welds Torn ${s.welds_broken ?? 0} | Tube Segments Snapped ${s.tubes_snapped ?? 0}`],
-      ["DriveSim GLB Vehicle Crumple", `Front Bumper Dent ${Number(s.max_veh_dent_mm ?? 0).toFixed(0)} mm | DriveSim GLBs ${glbCnt}/3 Loaded`],
+      ["DriveSim LOD1 GLB Vehicle", `Front Bumper Dent ${Number(s.max_veh_dent_mm ?? 0).toFixed(0)} mm | LOD1 GLBs ${glbCnt}/3 Loaded`],
     ];
-    const kind = ((s.welds_broken ?? 0) >= 3 || (s.posts_uprooted ?? 0) > 0) ? "danger" : (s.impacted ? "warn" : "safe");
+    const kind = ((s.pillar_kink_deg ?? 0) > 12.0 || (s.welds_broken ?? 0) >= 3 || (s.posts_uprooted ?? 0) > 0) ? "danger" : (s.impacted ? "warn" : "safe");
     updateTelemetry(items, kind, s.outcome || "ARMED");
   }
 

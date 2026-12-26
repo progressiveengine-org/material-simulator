@@ -17,7 +17,7 @@ constexpr double kPlatformY = 0.18;
 
 // Exact ZOB Baunatal platform elevation: raised concrete deck in z in [-2.20, +2.60], road/tracks at 0.0!
 double zobGroundY(double x, double z) noexcept {
-  if (z >= -2.20 && z <= 2.60 && x >= -6.5 && x <= 7.5) {
+  if (z >= -2.20 && z <= 2.60 && x >= -8.5 && x <= 13.0) {
     // Gentle curb bevel along z = +2.60 (Kasseler Sonderbord bus apron) and z = -2.20 (tram edge)
     if (z > 2.42) {
       const double t = (2.60 - z) / 0.18;
@@ -63,6 +63,9 @@ ZobImpactScenario parseZobImpactScenario(std::string_view name) noexcept {
   }
   if (name == "heavy_bus_sweep" || name == "bus_sweep") {
     return ZobImpactScenario::HeavyBusSweep;
+  }
+  if (name == "bus_canopy_pillar_crash" || name == "canopy_pillar" || name == "pillar") {
+    return ZobImpactScenario::BusCanopyPillarCrash;
   }
   return ZobImpactScenario::FrontalChicaneBreach;
 }
@@ -358,11 +361,121 @@ void ZobBaunatalRailing3DSolver::addBikeRackHoop(double cx, double cz, int run_i
   }
 }
 
+void ZobBaunatalRailing3DSolver::addCanopySupportPillar(double px, double pz, int run_id, int& top_node_out) {
+  // Authentic ZOB Baunatal twin-channel DB703 anthracite structural steel canopy support pillar
+  // (260x240x8 mm S355J2H equivalent, height 3.28 m above raised concrete platform so 3.08 m Citaro clears eave!)
+  const double fy_scale = cfg_.steel_grade_mpa / 235.0;
+  const double mp_pillar = 46000.0 * fy_scale;
+  const double y0 = kPlatformY;
+  constexpr double kColY[5] = {0.00, 0.82, 1.64, 2.46, 3.28};
+
+  int ids[5] = {};
+  for (int k = 0; k < 5; ++k) {
+    RailingNode3D n{};
+    n.x = n.x0 = px;
+    n.y = n.y0 = y0 + kColY[k];
+    n.z = n.z0 = pz;
+    n.is_anchor = (k == 0);
+    n.is_canopy_pillar = true;
+    const double m_node = (k == 0) ? 95.0 : ((k == 4) ? 140.0 : 42.0);
+    n.inv_mass = (k == 0) ? 0.0 : (1.0 / m_node);
+    n.run_id = run_id;
+    n.post_id = -1;  // Structural shelter column (tracked separately from the 10 chicane railing posts)
+    ids[k] = static_cast<int>(nodes_.size());
+    nodes_.push_back(n);
+  }
+  top_node_out = ids[4];
+
+  for (int k = 0; k < 4; ++k) {
+    RailingTubeSeg3D seg{};
+    seg.a = ids[k];
+    seg.b = ids[k + 1];
+    seg.rest_len_m = seg.cur_rest_len_m = kColY[k + 1] - kColY[k];
+    seg.radius_m = 0.132;
+    seg.wall_m = 0.008;
+    seg.color_band = 3;  // DB703 Anthracite Structural Steel
+    seg.is_post = true;
+    seg.is_canopy_pillar = true;
+    seg.is_weld_end = false;
+    tubes_.push_back(seg);
+  }
+
+  for (int k = 1; k <= 3; ++k) {
+    RailingBendingHinge3D h{};
+    h.prev = ids[k - 1];
+    h.mid = ids[k];
+    h.next = ids[k + 1];
+    h.target_ux = 0.0;
+    h.target_uy = 1.0;
+    h.target_uz = 0.0;
+    h.rest_cos = 1.0;
+    h.yield_angle_rad = 0.025;
+    h.tear_angle_rad = 1.85;  // Heavy structural H-column buckles & kinks plastically without vanishing!
+    h.moment_capacity_nm = mp_pillar;
+    hinges_.push_back(h);
+  }
+}
+
+void ZobBaunatalRailing3DSolver::addCrossingSignPost(double px, double pz, int run_id) {
+  // Authentic ZOB Baunatal royal-blue pedestrian crossing sign on 54 mm galvanized steel tube post
+  const double fy_pa = cfg_.steel_grade_mpa * 1e6;
+  const double mp_sign = analyticalTubePlasticMomentNm(0.054, 0.0028, fy_pa);
+  const double y0 = kPlatformY;
+  constexpr double kSignY[5] = {0.00, 0.48, 0.96, 1.44, 1.92};
+  int ids[5] = {};
+  for (int k = 0; k < 5; ++k) {
+    RailingNode3D n{};
+    n.x = n.x0 = px;
+    n.y = n.y0 = y0 + kSignY[k];
+    n.z = n.z0 = pz;
+    n.is_anchor = (k == 0);
+    n.is_sign_post = true;
+    n.inv_mass = (k == 0) ? 0.0 : (1.0 / 1.25);
+    n.run_id = run_id;
+    n.post_id = -1;
+    ids[k] = static_cast<int>(nodes_.size());
+    nodes_.push_back(n);
+  }
+  sign_prev_node_ = ids[3];
+  sign_top_node_ = ids[4];
+
+  for (int k = 0; k < 4; ++k) {
+    RailingTubeSeg3D seg{};
+    seg.a = ids[k];
+    seg.b = ids[k + 1];
+    seg.rest_len_m = seg.cur_rest_len_m = kSignY[k + 1] - kSignY[k];
+    seg.radius_m = 0.027;
+    seg.wall_m = 0.0028;
+    seg.color_band = 2;  // Galvanized steel pole
+    seg.is_post = true;
+    seg.is_sign_post = true;
+    tubes_.push_back(seg);
+  }
+  for (int k = 1; k <= 3; ++k) {
+    RailingBendingHinge3D h{};
+    h.prev = ids[k - 1];
+    h.mid = ids[k];
+    h.next = ids[k + 1];
+    h.target_ux = 0.0;
+    h.target_uy = 1.0;
+    h.target_uz = 0.0;
+    h.rest_cos = 1.0;
+    h.yield_angle_rad = 0.035;
+    h.tear_angle_rad = 1.65;
+    h.moment_capacity_nm = mp_sign;
+    hinges_.push_back(h);
+  }
+}
+
 void ZobBaunatalRailing3DSolver::buildChicaneGraph() {
   nodes_.clear();
   tubes_.clear();
   hinges_.clear();
   next_post_id_ = 0;
+  pillar0_top_node_ = -1;
+  pillar1_top_node_ = -1;
+  sign_top_node_ = -1;
+  sign_prev_node_ = -1;
 
   if (cfg_.layout == ZobRailingLayout::SouthPlatformChicane) {
     // Exact ZOB South Platform Umlaufsperre chicane runs (from build_z5_plaza_ground_v11.py lines 4333-4338)
@@ -381,6 +494,11 @@ void ZobBaunatalRailing3DSolver::buildChicaneGraph() {
     addRailingRun(-0.65, +0.68, +2.65, +0.68, 2);  // 3.30 m bus-side rear baffle (3 posts)
     addRailingRun(+2.65, -0.58, +2.65, +0.68, 3);  // 1.26 m east return wing (2 posts)
   }
+
+  // Destructible ZOB Baunatal Royal-Blue Pedestrian Crossing Sign + Twin DB703 Canopy Support Pillars!
+  addCrossingSignPost(3.45, +0.58, 20);
+  addCanopySupportPillar(4.55, -0.35, 21, pillar0_top_node_);
+  addCanopySupportPillar(10.05, -0.35, 22, pillar1_top_node_);
 }
 
 void ZobBaunatalRailing3DSolver::armIntact() {
@@ -445,6 +563,16 @@ void ZobBaunatalRailing3DSolver::armIntact() {
     summary_.veh_z = 0.65 - fz * dist;
     summary_.veh_vx = fx * v_ms;
     summary_.veh_vz = fz * v_ms;
+  } else if (cfg_.scenario == ZobImpactScenario::BusCanopyPillarCrash) {
+    // Direct high-energy collision aimed across East chicane edge & crossing sign straight into West DB703 ZOB Canopy Pillar!
+    summary_.veh_heading_rad = -kPiZ * 0.5 + 0.16;
+    const double fx = std::cos(summary_.veh_heading_rad);
+    const double fz = std::sin(summary_.veh_heading_rad);
+    const double dist = hl + 2.05;
+    summary_.veh_x = 4.42 - fx * dist;
+    summary_.veh_z = -0.35 - fz * dist;
+    summary_.veh_vx = fx * v_ms;
+    summary_.veh_vz = fz * v_ms;
   } else {
     // Head-on ZOB bus apron jump over Kasseler Sonderbord straight into the chicane!
     summary_.veh_heading_rad = -kPiZ * 0.5 + (cfg_.scenario == ZobImpactScenario::HeavyBusSweep ? 0.14 : -0.06);
@@ -456,6 +584,11 @@ void ZobBaunatalRailing3DSolver::armIntact() {
     summary_.veh_vx = fx * v_ms;
     summary_.veh_vz = fz * v_ms;
   }
+  canopy_ = {};
+  canopy_.p0_top_x = 4.55; canopy_.p0_top_y = kPlatformY + 3.28; canopy_.p0_top_z = -0.35;
+  canopy_.p1_top_x = 10.05; canopy_.p1_top_y = kPlatformY + 3.28; canopy_.p1_top_z = -0.35;
+  canopy_.roof_cx = 7.30; canopy_.roof_cy = kPlatformY + 3.36; canopy_.roof_cz = -0.35;
+  canopy_.sign_x = 3.45; canopy_.sign_y = kPlatformY + 1.92; canopy_.sign_z = 0.58;
   {
     const double fx = std::cos(summary_.veh_heading_rad);
     const double fz = std::sin(summary_.veh_heading_rad);
@@ -480,7 +613,7 @@ void ZobBaunatalRailing3DSolver::launch() {
 }
 
 void ZobBaunatalRailing3DSolver::spawnConcreteSpall(double x, double y, double z, int count, bool with_bolts) {
-  for (int i = 0; i < count && debris_.size() < 110u; ++i) {
+  for (int i = 0; i < count && debris_.size() < 180u; ++i) {
     const double ang = 2.0 * kPiZ * nextRand();
     const double spd = 1.6 + 3.8 * nextRand();
     ZobDebris3D d{};
@@ -500,6 +633,32 @@ void ZobBaunatalRailing3DSolver::spawnConcreteSpall(double x, double y, double z
     d.sz = bolt ? 0.018 : (0.035 + 0.045 * nextRand());
     d.mass_kg = bolt ? 0.09 : (0.12 + 0.18 * nextRand());
     d.color_hex = bolt ? 0xdbe2e9u : ((i % 2 == 0) ? 0x9ca3afu : 0x6b7280u);
+    d.active = true;
+    debris_.push_back(d);
+  }
+}
+
+void ZobBaunatalRailing3DSolver::spawnGlassShards(
+    double x, double y, double z, double vx, double vz, int count) {
+  for (int i = 0; i < count && debris_.size() < 180u; ++i) {
+    const double ang = 2.0 * kPiZ * nextRand();
+    const double spd = 1.4 + 4.8 * nextRand();
+    ZobDebris3D d{};
+    d.x = x + (nextRand() - 0.5) * 1.75;
+    d.y = y + (nextRand() - 0.5) * 1.65;
+    d.z = z + (nextRand() - 0.5) * 0.16;
+    d.vx = vx * 0.32 + std::cos(ang) * spd;
+    d.vy = 0.6 + 3.2 * nextRand();
+    d.vz = vz * 0.32 + std::sin(ang) * spd;
+    d.wx = (nextRand() - 0.5) * 34.0;
+    d.wy = (nextRand() - 0.5) * 34.0;
+    d.wz = (nextRand() - 0.5) * 34.0;
+    d.kind = 4;  // Tempered ESG safety glass Voronoi shard
+    d.sx = 0.05 + 0.11 * nextRand();
+    d.sy = 0.04 + 0.09 * nextRand();
+    d.sz = 0.012;
+    d.mass_kg = 0.08;
+    d.color_hex = (i % 2 == 0) ? 0x93c5fdu : 0xbae6fdu;
     d.active = true;
     debris_.push_back(d);
   }
@@ -578,7 +737,7 @@ void ZobBaunatalRailing3DSolver::resolveVehicleContacts(double dt_s) {
     const double lz = -(dx * fx + dz * fz);
 
     // 2-tier exact silhouette envelope (bumper + sloped hood/windshield + cabin roof!)
-    constexpr double r_pad = 0.055;
+    const double r_pad = nd.is_canopy_pillar ? 0.145 : 0.055;
     if (ly < 0.14 || ly > vh + r_pad) continue;
     if (std::abs(lx) > hw + r_pad) continue;
 
@@ -649,11 +808,12 @@ void ZobBaunatalRailing3DSolver::resolveVehicleContacts(double dt_s) {
       // Newton's 3rd law recoil on vehicle momentum, yaw torque & suspension!
       const double rx_arm = nd.x - summary_.veh_x;
       const double rz_arm = nd.z - summary_.veh_z;
-      summary_.veh_vx -= (j_imp / veh_mass_kg_) * nx * 2.15;
-      summary_.veh_vz -= (j_imp / veh_mass_kg_) * nz * 2.15;
+      const double recoil_k = nd.is_canopy_pillar ? 1.05 : 2.15;
+      summary_.veh_vx -= (j_imp / veh_mass_kg_) * nx * recoil_k;
+      summary_.veh_vz -= (j_imp / veh_mass_kg_) * nz * recoil_k;
       const double torque_y = rz_arm * (-(j_imp * nx)) - rx_arm * (-(j_imp * nz));
-      veh_omega_y_ += (torque_y / veh_iyaw_) * 1.45;
-      veh_vpitch_ += (j_imp / veh_mass_kg_) * 0.12;
+      veh_omega_y_ += (torque_y / veh_iyaw_) * (nd.is_canopy_pillar ? 0.72 : 1.45);
+      veh_vpitch_ += (j_imp / veh_mass_kg_) * (nd.is_canopy_pillar ? 0.08 : 0.12);
       veh_vroll_ += (lx / std::max(0.5, hw)) * (j_imp / veh_mass_kg_) * 0.10;
 
       const double f_inst = j_imp / std::max(1e-4, dt_s);
@@ -698,18 +858,26 @@ void ZobBaunatalRailing3DSolver::solveTubularConstraints(double dt_s) {
     const double horiz = std::hypot(dx, dz);
     const double lean_rad = std::atan2(horiz, std::max(0.02, dy));
 
-    // Concrete collar spalling begins once post leans > 5 deg!
-    if (lean_rad > 0.085 && na.concrete_spall_01 < 0.05) {
+    // Concrete collar spalling begins once post leans > 5 deg (or heavy canopy pillar > 3.5 deg)!
+    const double spall_thresh = seg.is_canopy_pillar ? 0.060 : 0.085;
+    if (lean_rad > spall_thresh && na.concrete_spall_01 < 0.05) {
       na.concrete_spall_01 = 1.0;
       summary_.concrete_spalls += 1;
-      spawnConcreteSpall(na.x, na.y, na.z, 8, cfg_.anchor == ZobAnchorMode::BoltedFlangeBaseplate);
+      spawnConcreteSpall(na.x, na.y, na.z, seg.is_canopy_pillar ? 14 : 8,
+                         cfg_.anchor == ZobAnchorMode::BoltedFlangeBaseplate || seg.is_canopy_pillar);
     }
 
     // Overturning base moment estimated from base shear stiffness
-    const double m_base = lean_rad * 22000.0;
+    const double col_cap = seg.is_canopy_pillar ? (46000.0 * (cfg_.steel_grade_mpa / 235.0)) : anchor_moment_cap;
+    const double m_base = lean_rad * (seg.is_canopy_pillar ? 145000.0 : 22000.0);
     if (!na.anchor_broken) {
       bool tear_out = false;
-      if (cfg_.anchor == ZobAnchorMode::BoltedFlangeBaseplate) {
+      if (seg.is_canopy_pillar) {
+        // Heavy DB703 ZOB canopy pillar sits on a deep structural foundation plinth:
+        // yields & buckles plastically right above the baseplate; only severe bolted-flange bus hit shears it free!
+        tear_out = (cfg_.anchor == ZobAnchorMode::BoltedFlangeBaseplate && lean_rad > 0.36) ||
+                   (cfg_.vehicle == ZobVehicleKind::BusCitaro && lean_rad > 0.88);
+      } else if (cfg_.anchor == ZobAnchorMode::BoltedFlangeBaseplate) {
         // 4x M12 anchor bolts shear cleanly under moderate impact lean!
         tear_out = (m_base > anchor_moment_cap * 1.15) || (lean_rad > 0.14);
       } else {
@@ -725,11 +893,11 @@ void ZobBaunatalRailing3DSolver::solveTubularConstraints(double dt_s) {
       if (tear_out) {
         // Snap anchor bolts / pull cast sleeve clean out of ZOB platform slab!
         na.anchor_broken = true;
-        na.inv_mass = 1.0 / 4.2;
-        na.vy += 1.2;
-        summary_.posts_uprooted += 1;
-        spawnConcreteSpall(na.x, na.y, na.z, 10, true);
-        spawnSparks(na.x, na.y + 0.04, na.z, nb.vx, 2.0, nb.vz, 8);
+        na.inv_mass = seg.is_canopy_pillar ? (1.0 / 65.0) : (1.0 / 4.2);
+        na.vy += seg.is_canopy_pillar ? 0.5 : 1.2;
+        if (!seg.is_canopy_pillar && !seg.is_sign_post) summary_.posts_uprooted += 1;
+        spawnConcreteSpall(na.x, na.y, na.z, 12, true);
+        spawnSparks(na.x, na.y + 0.04, na.z, nb.vx, 2.0, nb.vz, 10);
       } else {
         // Clamp root rigidly in concrete + apply elastic-plastic base resisting moment on nb!
         na.x = na.x0;
@@ -742,9 +910,9 @@ void ZobBaunatalRailing3DSolver::solveTubularConstraints(double dt_s) {
           const double kink = std::clamp((lean_rad - 0.04) / 0.72, 0.0, 1.0);
           na.plastic_kink_01 = std::max(na.plastic_kink_01, kink);
           nb.plastic_kink_01 = std::max(nb.plastic_kink_01, kink);
-          seg.ovalization_01 = std::max(seg.ovalization_01, kink * 0.85);
-          // Resisting moment decays slightly with Brazier ovalization softening!
-          const double m_res = std::min(m_base, anchor_moment_cap * (1.0 - 0.48 * seg.ovalization_01));
+          seg.ovalization_01 = std::max(seg.ovalization_01, kink * (seg.is_canopy_pillar ? 0.45 : 0.85));
+          // Resisting moment decays slightly with Brazier ovalization / flange buckling softening!
+          const double m_res = std::min(m_base, col_cap * (1.0 - 0.48 * seg.ovalization_01));
           const double f_res = m_res / std::max(0.12, seg.rest_len_m);
           const double dv = std::min(horiz / std::max(1e-4, dt_s) * 0.45, f_res * nb.inv_mass * dt_s);
           nb.vx -= (dx / horiz) * dv;
@@ -775,9 +943,9 @@ void ZobBaunatalRailing3DSolver::solveTubularConstraints(double dt_s) {
     seg.paint_scrape_01 = std::max({seg.paint_scrape_01, na.paint_scrape_01, nb.paint_scrape_01});
 
     // Ductile S235JR mild steel stays physically continuous & bends in catenary tension!
-    // Only extreme local weld shear/tension (>42% weld-end strain, >68% parent pipe) severs a tube cleanly!
-    const double tear_strain = seg.is_weld_end ? 0.42 : 0.68;
-    if (strain > tear_strain || (seg.is_weld_end && std::abs(strain) > 0.48)) {
+    // Structural DB703 canopy columns buckle plastically rather than vanishing!
+    const double tear_strain = seg.is_canopy_pillar ? 1.80 : (seg.is_weld_end ? 0.42 : 0.68);
+    if (!seg.is_canopy_pillar && (strain > tear_strain || (seg.is_weld_end && std::abs(strain) > 0.48))) {
       seg.broken = true;
       summary_.tubes_snapped += 1;
       if (seg.is_weld_end) summary_.welds_broken += 1;
@@ -1027,8 +1195,98 @@ void ZobBaunatalRailing3DSolver::substepPhysics(double dt_s) {
     }
   }
 
-  // 4. Update flying concrete spall chunks, anchor bolts & sparks
+  // 4. Update ZOB Canopy Roof Coupling, Roof-on-Bus Zero-Clip Contact, Shelter Glass & Crossing Sign!
+  updateCanopyRoofAndGlass(dt_s);
+
+  // 5. Update flying concrete spall chunks, anchor bolts, tempered glass shards & sparks
   updateDebrisAndSparks(dt_s);
+}
+
+void ZobBaunatalRailing3DSolver::updateCanopyRoofAndGlass(double dt_s) {
+  if (pillar0_top_node_ >= 0 && pillar1_top_node_ >= 0 &&
+      static_cast<std::size_t>(pillar0_top_node_) < nodes_.size() &&
+      static_cast<std::size_t>(pillar1_top_node_) < nodes_.size()) {
+    auto& p0 = nodes_[static_cast<std::size_t>(pillar0_top_node_)];
+    auto& p1 = nodes_[static_cast<std::size_t>(pillar1_top_node_)];
+
+    // Roof dead load accelerates downward buckling once West canopy pillar starts to lean!
+    const double p0_horiz = std::hypot(p0.x - p0.x0, p0.z - p0.z0);
+    if (p0_horiz > 0.12) {
+      p0.vy -= std::min(14.0, p0_horiz * 6.5) * dt_s;
+    }
+
+    // Stiff longitudinal DB703 roof spine girder links Pillar #0 top <-> Pillar #1 top (5.50 m bay)
+    const double dx = p1.x - p0.x;
+    const double dy = p1.y - p0.y;
+    const double dz = p1.z - p0.z;
+    const double dist = std::hypot(dx, std::hypot(dy, dz));
+    if (dist > 0.5) {
+      const double err = dist - 5.50;
+      const double corr = err * 0.42;
+      const double nx = dx / dist, ny = dy / dist, nz = dz / dist;
+      p0.x += corr * 0.55 * nx;
+      p0.y += corr * 0.55 * ny;
+      p0.z += corr * 0.55 * nz;
+      p1.x -= corr * 0.45 * nx;
+      p1.y -= corr * 0.45 * ny;
+      p1.z -= corr * 0.45 * nz;
+    }
+
+    // Strict zero-clip roof-on-bus/car-roof support contact: collapsing canopy rests ON TOP of vehicle roof!
+    const double veh_top_y = summary_.veh_y + summary_.veh_heave_m + summary_.veh_height;
+    const bool veh_under_canopy =
+        (summary_.veh_x + summary_.veh_half_l > 2.2) && (summary_.veh_x - summary_.veh_half_l < 10.6) &&
+        (summary_.veh_z + summary_.veh_half_l > -2.0) && (summary_.veh_z - summary_.veh_half_l < 1.8);
+    const double min_roof_y = veh_under_canopy ? (veh_top_y + 0.08) : (kPlatformY + 0.65);
+    if (p0.y < min_roof_y) {
+      p0.y = min_roof_y;
+      if (p0.vy < 0.0) p0.vy = -p0.vy * 0.12;
+      if (veh_under_canopy && nextRand() < 0.25) {
+        spawnSparks(p0.x - 0.4, p0.y - 0.05, p0.z, summary_.veh_vx, 0.8, summary_.veh_vz, 2);
+      }
+    }
+    if (p1.y < kPlatformY + 1.2) {
+      p1.y = kPlatformY + 1.2;
+      if (p1.vy < 0.0) p1.vy = 0.0;
+    }
+
+    canopy_.p0_top_x = p0.x; canopy_.p0_top_y = p0.y; canopy_.p0_top_z = p0.z;
+    canopy_.p1_top_x = p1.x; canopy_.p1_top_y = p1.y; canopy_.p1_top_z = p1.z;
+    canopy_.roof_cx = 0.5 * (p0.x + p1.x);
+    canopy_.roof_cy = 0.5 * (p0.y + p1.y) + 0.08;
+    canopy_.roof_cz = 0.5 * (p0.z + p1.z);
+    const double span_x = std::max(1.0, p1.x - p0.x);
+    canopy_.roof_roll_z = std::clamp(std::atan2(p1.y - p0.y, span_x), -0.68, 0.68);
+    canopy_.roof_yaw_y = std::clamp(std::atan2(-(p1.z - p0.z), span_x), -0.45, 0.45);
+    canopy_.roof_pitch_x = std::clamp(0.06 + (p0.z - p0.z0) * 0.14, -0.42, 0.48);
+
+    // Trigger ESG Tempered Shelter Glass Windscreen Shatter when Pillar #0 deflects > 4.2 deg (0.24 m)!
+    if (!summary_.shelter_glass_shattered &&
+        (p0_horiz > 0.22 || (kPlatformY + 3.28 - p0.y) > 0.08)) {
+      summary_.shelter_glass_shattered = true;
+      spawnGlassShards(6.15, kPlatformY + 1.45, -0.35, summary_.veh_vx, summary_.veh_vz, 48);
+      spawnSparks(p0.x, kPlatformY + 1.5, p0.z, summary_.veh_vx, 1.5, summary_.veh_vz, 12);
+    }
+  }
+
+  // Sync destructible royal-blue crossing sign plate orientation from its top 2 galvanized pole nodes!
+  if (sign_top_node_ >= 0 && sign_prev_node_ >= 0 &&
+      static_cast<std::size_t>(sign_top_node_) < nodes_.size()) {
+    const auto& st = nodes_[static_cast<std::size_t>(sign_top_node_)];
+    const auto& sp = nodes_[static_cast<std::size_t>(sign_prev_node_)];
+    canopy_.sign_x = st.x;
+    canopy_.sign_y = st.y;
+    canopy_.sign_z = st.z;
+    const double dx = st.x - sp.x, dy = st.y - sp.y, dz = st.z - sp.z;
+    const double ln = std::hypot(dx, std::hypot(dy, dz));
+    if (ln > 1e-4) {
+      canopy_.sign_dir_x = dx / ln;
+      canopy_.sign_dir_y = dy / ln;
+      canopy_.sign_dir_z = dz / ln;
+    }
+    const double sign_lean = std::atan2(std::hypot(st.x - st.x0, st.z - st.z0), std::max(0.1, st.y - kPlatformY));
+    if (sign_lean > 0.10) summary_.sign_bent = true;
+  }
 }
 
 ZobBaunatalRailingSummary ZobBaunatalRailing3DSolver::step(double dt_s) {
@@ -1059,20 +1317,30 @@ ZobBaunatalRailingSummary ZobBaunatalRailing3DSolver::step(double dt_s) {
   summary_.max_kink_deg = max_kink;
   summary_.max_ovalization_pct = max_oval;
 
-  // Count how many distinct vertical posts are permanently bent (> 6 deg lean!)
+  // Count how many distinct chicane posts are permanently bent (> 6 deg lean) + track ZOB canopy pillar kink & roof sag!
   int bent_posts = 0;
+  double max_pillar_deg = 0.0;
   for (const auto& seg : tubes_) {
     if (!seg.is_post) continue;
     const auto& na = nodes_[static_cast<std::size_t>(seg.a)];
     const auto& nb = nodes_[static_cast<std::size_t>(seg.b)];
-    if (!na.is_anchor) continue;
+    if (seg.is_canopy_pillar) {
+      const double lean = std::atan2(std::hypot(nb.x - na.x, nb.z - na.z), std::max(0.02, nb.y - na.y));
+      max_pillar_deg = std::max(max_pillar_deg, lean * (180.0 / kPiZ));
+      continue;
+    }
+    if (seg.is_sign_post || !na.is_anchor) continue;
     const double lean = std::atan2(std::hypot(nb.x - na.x, nb.z - na.z), std::max(0.02, nb.y - na.y));
     if (lean > 0.10 || na.anchor_broken) ++bent_posts;
   }
   summary_.posts_bent = bent_posts;
+  summary_.pillar_kink_deg = max_pillar_deg;
+  summary_.canopy_sag_m = std::max(0.0, (kPlatformY + 3.28) - canopy_.p0_top_y);
 
   if (summary_.impacted) {
-    if (summary_.posts_uprooted > 0 || summary_.welds_broken >= 4) {
+    if (summary_.pillar_kink_deg > 14.0 || summary_.canopy_sag_m > 0.18) {
+      summary_.outcome = "ZOB CANOPY PILLAR BENT + ROOF COLLAPSING";
+    } else if (summary_.posts_uprooted > 0 || summary_.welds_broken >= 4) {
       summary_.outcome = "CHICANE BREACHED + WELDS TORN";
     } else if (summary_.posts_bent >= 2 && cur_v < 0.4) {
       summary_.outcome = "VEHICLE ARRESTED BY PLASTIC RAILING";
@@ -1094,6 +1362,10 @@ std::string ZobBaunatalRailing3DSolver::statusJson() const {
      << "\"max_kink_deg\":" << summary_.max_kink_deg << ","
      << "\"max_ovalization_pct\":" << summary_.max_ovalization_pct << ","
      << "\"max_veh_dent_mm\":" << summary_.max_veh_dent_mm << ","
+     << "\"pillar_kink_deg\":" << summary_.pillar_kink_deg << ","
+     << "\"canopy_sag_m\":" << summary_.canopy_sag_m << ","
+     << "\"shelter_glass_shattered\":" << (summary_.shelter_glass_shattered ? "true" : "false") << ","
+     << "\"sign_bent\":" << (summary_.sign_bent ? "true" : "false") << ","
      << "\"posts_total\":" << summary_.posts_total << ","
      << "\"posts_bent\":" << summary_.posts_bent << ","
      << "\"posts_uprooted\":" << summary_.posts_uprooted << ","

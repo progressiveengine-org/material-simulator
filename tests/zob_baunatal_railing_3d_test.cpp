@@ -114,7 +114,7 @@ int main() {
 #if MS_HAS_PROGRESSIVE_ENGINE
     auto pe = buildZobBaunatalRailing3DPEScene(sim);
     check(pe.scene != nullptr && pe.camera != nullptr, "ZOB 3D PE scene & camera must build cleanly");
-    check(driveSimVehicleGlbLoadedMask() == 7, "All 3 genuine DriveSim vehicle GLBs must parse natively (mask=7)");
+    check(driveSimVehicleGlbLoadedMask() == 7, "All 3 genuine DriveSim LOD1 vehicle GLBs must parse natively (mask=7)");
     for (int v = 0; v < 4; ++v) {
       setZobBaunatalRailingCameraView(pe, v);
       syncZobBaunatalRailing3DPEScene(pe, sim);
@@ -122,6 +122,26 @@ int main() {
 #endif
   }
 
-  std::printf("[PASS] zob_baunatal_railing_3d_test: EN 10219 tube plasticity, Brazier kink, bolt shear, Citaro sweep & 3/3 DriveSim GLBs verified!\n");
+  // 6. 12.2t Citaro KVG Bus Direct Impact into ZOB Baunatal DB703 Shelter Canopy Support Pillar!
+  {
+    ZobBaunatalRailingConfig cfg{};
+    cfg.layout = ZobRailingLayout::NorthPlatformChicane;
+    cfg.vehicle = ZobVehicleKind::BusCitaro;
+    cfg.anchor = ZobAnchorMode::CastInConcreteSleeve;
+    cfg.scenario = ZobImpactScenario::BusCanopyPillarCrash;
+    cfg.speed_kmh = 42.0;
+    ZobBaunatalRailing3DSolver sim(cfg);
+    sim.launch();
+    ZobBaunatalRailingSummary s{};
+    for (int i = 0; i < 90; ++i) s = sim.step(0.016);
+    check(s.impacted, "12.2t Citaro bus must impact ZOB Baunatal DB703 canopy support pillar");
+    check(s.pillar_kink_deg > 18.0, "Bus impact into ZOB canopy pillar must plastically bend steel column > 18 deg");
+    check(s.canopy_sag_m > 0.18, "Buckled DB703 canopy pillar must sag/tilt the cantilevered ZOB roof > 0.18 m");
+    check(s.shelter_glass_shattered, "Canopy pillar deformation must shatter tempered ESG shelter windscreen glass");
+    check(s.peak_impact_kn > 100.0, "Heavy bus vs structural DB703 steel column must register > 100 kN impact force");
+    check(finite3(s.veh_x, s.veh_y, s.veh_z), "Citaro bus state after canopy pillar crash must stay strictly finite");
+  }
+
+  std::printf("[PASS] zob_baunatal_railing_3d_test: EN 10219 tube plasticity, Brazier kink, bolt shear, Citaro sweep, DB703 canopy pillar bend & 3/3 DriveSim LOD1 GLBs verified!\n");
   return 0;
 }

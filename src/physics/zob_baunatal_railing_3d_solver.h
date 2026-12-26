@@ -33,6 +33,7 @@ enum class ZobImpactScenario : std::uint8_t {
   ObliqueSideswipeScrape = 1, // 32 deg glancing skid folding sequential trackside posts & showering sparks
   LowSpeedElasticBump = 2,    // 14 km/h parking/curb bump: elastic flex -> mild plastic dent, arrests car!
   HeavyBusSweep = 3,          // 12.2t Citaro KVG bus wide swing bulldozing entire chicane onto tramway tracks
+  BusCanopyPillarCrash = 4,   // 12.2t Citaro bus (or car) slams directly into ZOB DB703 shelter canopy pillar -> column bends & roof collapses!
 };
 
 /// Single structural mass node inside the 3D corotational elastoplastic tubular frame graph.
@@ -47,6 +48,8 @@ struct RailingNode3D {
   bool anchor_broken = false;
   bool is_weld_joint = false;
   bool is_bike_rack = false;
+  bool is_canopy_pillar = false;
+  bool is_sign_post = false;
   double concrete_spall_01 = 0.0;
   double plastic_kink_01 = 0.0;   // Permanent Brazier ovalization / local buckling [0..1]
   double paint_scrape_01 = 0.0;   // Scraped RAL 9016 / RAL 3020 powder coat exposing bare steel [0..1]
@@ -64,10 +67,24 @@ struct RailingTubeSeg3D {
   double stress_ratio = 0.0;     // Von Mises / yield stress ratio [0..2+]
   double ovalization_01 = 0.0;   // Brazier cross-section flattening [0..1]
   double paint_scrape_01 = 0.0;
-  int color_band = 0;            // 0=RAL9016 white, 1=RAL3020 crimson red, 2=galvanized silver, 3=dark collar
+  int color_band = 0;            // 0=RAL9016 white, 1=RAL3020 crimson red, 2=galvanized silver, 3=DB703 anthracite canopy pillar
   bool is_post = false;
+  bool is_canopy_pillar = false;
+  bool is_sign_post = false;
   bool is_weld_end = false;
   bool broken = false;
+};
+
+/// Dynamic coupled state of the ZOB Baunatal cantilevered shelter canopy roof, (H) sign, and blue crossing sign.
+struct ZobCanopyRoofState3D {
+  double p0_top_x = 4.45, p0_top_y = 3.08, p0_top_z = -0.35;
+  double p1_top_x = 9.95, p1_top_y = 3.08, p1_top_z = -0.35;
+  double roof_cx = 7.20, roof_cy = 3.16, roof_cz = -0.35;
+  double roof_pitch_x = 0.06;  // Natural slight roof rain-slope + collapse twist around X
+  double roof_yaw_y = 0.0;     // Plan yaw deflection from bent pillar
+  double roof_roll_z = 0.0;    // Collapse sag tilt around Z when West pillar buckles!
+  double sign_x = 3.45, sign_y = 1.96, sign_z = 0.58;
+  double sign_dir_x = 0.0, sign_dir_y = 1.0, sign_dir_z = 0.0;
 };
 
 /// Elastoplastic bending hinge connecting two adjacent tube segments (prev -> mid -> next).
@@ -142,12 +159,16 @@ struct ZobBaunatalRailingSummary {
   double max_kink_deg = 0.0;
   double max_ovalization_pct = 0.0;
   double max_veh_dent_mm = 0.0;
+  double pillar_kink_deg = 0.0;
+  double canopy_sag_m = 0.0;
   int posts_total = 10;
   int posts_bent = 0;
   int posts_uprooted = 0;
   int welds_broken = 0;
   int tubes_snapped = 0;
   int concrete_spalls = 0;
+  bool shelter_glass_shattered = false;
+  bool sign_bent = false;
   bool impacted = false;
   bool launched = false;
   std::string outcome = "ARMED";
@@ -191,6 +212,7 @@ class ZobBaunatalRailing3DSolver {
   [[nodiscard]] const std::vector<ZobDebris3D>& debris() const noexcept { return debris_; }
   [[nodiscard]] const std::vector<ZobSpark3D>& sparks() const noexcept { return sparks_; }
   [[nodiscard]] const std::vector<VehicleGlbDentZone>& vehicleDents() const noexcept { return veh_dents_; }
+  [[nodiscard]] const ZobCanopyRoofState3D& canopyState() const noexcept { return canopy_; }
   [[nodiscard]] double platformY() const noexcept { return 0.18; }
   [[nodiscard]] std::string statusJson() const;
 
@@ -198,23 +220,32 @@ class ZobBaunatalRailing3DSolver {
   void buildChicaneGraph();
   void addRailingRun(double x0, double z0, double x1, double z1, int run_id);
   void addBikeRackHoop(double cx, double cz, int run_id);
+  void addCanopySupportPillar(double px, double pz, int run_id, int& top_node_out);
+  void addCrossingSignPost(double px, double pz, int run_id);
   void substepPhysics(double dt_s);
   void resolveVehicleContacts(double dt_s);
   void solveTubularConstraints(double dt_s);
+  void updateCanopyRoofAndGlass(double dt_s);
   void updateDebrisAndSparks(double dt_s);
   void spawnConcreteSpall(double x, double y, double z, int count, bool with_bolts);
+  void spawnGlassShards(double x, double y, double z, double vx, double vz, int count);
   void spawnSparks(double x, double y, double z, double vx, double vy, double vz, int count);
   void addVehicleDent(double lx, double ly, double lz, double depth_m);
   double nextRand() noexcept;
 
   ZobBaunatalRailingConfig cfg_{};
   ZobBaunatalRailingSummary summary_{};
+  ZobCanopyRoofState3D canopy_{};
   std::vector<RailingNode3D> nodes_;
   std::vector<RailingTubeSeg3D> tubes_;
   std::vector<RailingBendingHinge3D> hinges_;
   std::vector<ZobDebris3D> debris_;
   std::vector<ZobSpark3D> sparks_;
   std::vector<VehicleGlbDentZone> veh_dents_;
+  int pillar0_top_node_ = -1;
+  int pillar1_top_node_ = -1;
+  int sign_top_node_ = -1;
+  int sign_prev_node_ = -1;
 
   double time_s_ = 0.0;
   double veh_mass_kg_ = 1550.0;

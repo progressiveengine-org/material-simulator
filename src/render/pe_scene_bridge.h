@@ -1251,7 +1251,7 @@ struct DeepArmorPenetrationPeScene {
 void syncDeepArmorPenetration3DPEScene(DeepArmorPenetrationPeScene& pe_scene, const DeepArmorPenetration3DSolver& sim);
 void setDeepArmorPenetrationCameraView(DeepArmorPenetrationPeScene& pe_scene, int view_idx);
 
-/// Register a real DriveSim GLB vehicle model (`0=passat3bg_lod2.glb`, `1=bus_citaro_lod2.glb`, `2=golf4_lod2.glb`).
+/// Register a real DriveSim LOD1 GLB vehicle model (`0=passat3bg_lod1.glb`, `1=bus_citaro_lod1.glb`, `2=golf4_lod1.glb`).
 bool registerDriveSimVehicleGlb(int vehicle_kind, const std::uint8_t* bytes, std::size_t size);
 [[nodiscard]] int driveSimVehicleGlbLoadedMask() noexcept;
 
@@ -1262,12 +1262,15 @@ struct DriveSimGlbCrumpleMesh {
   std::size_t applied_dents = 0;
 };
 
-/// Scene 98 (DriveSim 3.2.0 Core): ZOB Baunatal Umlaufsperre Tubular Railing Destruction + Real DriveSim Vehicle GLB.
+/// Scene 98 (DriveSim 3.2.0 Core): ZOB Baunatal Umlaufsperre Tubular Railing + Destructible Canopy Pillar + Real DriveSim LOD1 GLB.
 struct ZobBaunatalRailingPeScene {
   std::shared_ptr<fs::Scene> scene;
   std::shared_ptr<fs::Camera> camera;
   std::shared_ptr<fs::Group> vehicle_group;
   std::shared_ptr<fs::Group> vehicle_glb_holder;
+  std::shared_ptr<fs::Group> canopy_roof_group;
+  std::shared_ptr<fs::Group> blue_sign_plate_group;
+  std::shared_ptr<fs::Mesh> shelter_glass_mesh;
   std::vector<DriveSimGlbCrumpleMesh> vehicle_crumple_meshes;
   std::vector<std::shared_ptr<fs::Mesh>> tube_meshes;
   std::vector<std::shared_ptr<fs::Mesh>> collar_meshes;
@@ -1275,7 +1278,7 @@ struct ZobBaunatalRailingPeScene {
   std::shared_ptr<fs::Points> spark_cloud;
   int built_veh_glb_mask = 0;
   int built_veh_kind = -1;
-  int view_mode = 0;  // 0=3/4 ZOB Platform Hero, 1=Close-Up Kink & Weld Fracture, 2=Top-Down Plan, 3=Curbside Low-Angle
+  int view_mode = 0;  // 0=3/4 ZOB Platform Hero, 1=Close-Up Kink & Pillar Fracture, 2=Top-Down Plan, 3=Bus Apron Chase
 };
 
 [[nodiscard]] ZobBaunatalRailingPeScene buildZobBaunatalRailing3DPEScene(const ZobBaunatalRailing3DSolver& sim);

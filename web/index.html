@@ -2434,11 +2434,11 @@ G01 X-110 Y20 Z-24</textarea>
             <option value="south_platform_chicane">ZOB South Platform + 4 Galvanized Fahrradstaender Bike Hoops</option>
           </select>
         </label>
-        <label class="field"><span data-i18n="ui.m54_veh">DriveSim 3D Vehicle Impactor (Real .glb)</span>
+        <label class="field"><span data-i18n="ui.m54_veh">DriveSim 3D Vehicle Impactor (Real LOD1 .glb)</span>
           <select id="inp-m54-veh">
-            <option value="passat3bg">VW Passat B5 GP 3BG (1550 kg — passat3bg_lod2.glb + Live Bumper Crumple)</option>
-            <option value="bus_citaro">Mercedes-Benz Citaro KVG City Bus (12.2 t — bus_citaro_lod2.glb)</option>
-            <option value="golf4">VW Golf IV (1280 kg — golf4_lod2.glb + Live Bumper Crumple)</option>
+            <option value="passat3bg">VW Passat B5 GP 3BG (1550 kg — passat3bg_lod1.glb, Smooth Round Wheels + Live Crumple)</option>
+            <option value="bus_citaro">Mercedes-Benz Citaro KVG City Bus (12.2 t — bus_citaro_lod1.glb, 18.5k Tris)</option>
+            <option value="golf4">VW Golf IV (1280 kg — golf4_lod1.glb, Smooth Round Wheels + Live Crumple)</option>
           </select>
         </label>
         <label class="field"><span data-i18n="ui.m54_scen">Impact Trajectory Scenario</span>
@@ -2447,6 +2447,7 @@ G01 X-110 Y20 Z-24</textarea>
             <option value="oblique_sideswipe_scrape">32 deg Oblique Sideswipe &amp; Sequential Post Fold (58 km/h)</option>
             <option value="low_speed_elastic_bump">Low-Speed Parking Bump (14 km/h — Elastic Flex / Mild Plastic Arrest)</option>
             <option value="heavy_bus_sweep">12.2t Citaro Bus Wide Swing Sweeping Chicane onto KVG Tracks (34 km/h)</option>
+            <option value="bus_canopy_pillar_crash">12.2t Citaro Bus Strikes ZOB DB703 Canopy Pillar (42 km/h -&gt; Pillar Bend, Glass Shatter &amp; Roof Collapse!)</option>
           </select>
         </label>
         <label class="field"><span data-i18n="ui.m54_anchor">Post Foundation Anchorage</span>
@@ -2581,6 +2582,6 @@ G01 X-110 Y20 Z-24</textarea>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=66"></script>
+  <script src="app.js?v=67"></script>
 </body>
 </html>

@@ -3044,14 +3044,19 @@ struct Pe3DViewportApp {
             ms::syncZobBaunatalRailing3DPEScene(zob16_pe, *zob16_sim);
           }
           sc = zob16_pe.scene.get(); cam = zob16_pe.camera.get();
+          const bool pillar_scen = (zob16_sim->config().scenario == ms::ZobImpactScenario::BusCanopyPillarCrash);
           if (zob16_view == 1) {
-            tx = 0.35; ty = 0.68; tz = 0.20; dist = 3.75;
+            if (pillar_scen) {
+              tx = 4.35; ty = 1.65; tz = -0.25; dist = 5.2;
+            } else {
+              tx = 0.35; ty = 0.68; tz = 0.20; dist = 3.75;
+            }
           } else if (zob16_view == 2) {
-            tx = 0.30; ty = 0.40; tz = 0.15; dist = 10.6;
+            tx = pillar_scen ? 3.20 : 0.30; ty = 0.40; tz = 0.15; dist = pillar_scen ? 12.4 : 10.6;
           } else if (zob16_view == 3) {
-            tx = 0.35; ty = 0.85; tz = 0.30; dist = 7.4;
+            tx = pillar_scen ? 3.40 : 0.35; ty = 1.05; tz = 0.25; dist = pillar_scen ? 9.4 : 7.4;
           } else {
-            tx = 0.45; ty = 0.78; tz = 0.25; dist = 7.8;
+            tx = pillar_scen ? 3.25 : 0.45; ty = pillar_scen ? 1.35 : 0.78; tz = pillar_scen ? -0.10 : 0.25; dist = pillar_scen ? 10.8 : 7.8;
           }
         }
         break;

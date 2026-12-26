@@ -17884,9 +17884,9 @@ void ensureNativeDriveSimVehicleGlbsLoaded() {
   if (attempted) return;
   attempted = true;
   const char* files[3] = {
-      "web/game_assets/passat3bg_lod2.glb",
-      "web/game_assets/bus_citaro_lod2.glb",
-      "web/game_assets/golf4_lod2.glb",
+      "web/game_assets/passat3bg_lod1.glb",
+      "web/game_assets/bus_citaro_lod1.glb",
+      "web/game_assets/golf4_lod1.glb",
   };
   std::vector<std::string> prefixes = {""};
 #ifdef MS_SOURCE_DIR
@@ -18055,31 +18055,136 @@ bool registerDriveSimVehicleGlb(int vehicle_kind, const std::uint8_t* bytes, std
   if (!root) return false;
   root->updateMatrixWorld(true);
 
-  std::vector<std::shared_ptr<fs::Mesh>> meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> raw_meshes;
   root->traverse([&](fs::Object3D& obj) {
     if (obj.type == fs::ObjectType::Mesh) {
       auto& mm = static_cast<fs::Mesh&>(obj);
       if (mm.geometry && mm.material) {
-        meshes.push_back(std::static_pointer_cast<fs::Mesh>(obj.shared_from_this()));
+        raw_meshes.push_back(std::static_pointer_cast<fs::Mesh>(obj.shared_from_this()));
       }
     }
   });
-  if (meshes.empty()) return false;
+  if (raw_meshes.empty()) return false;
 
+  // Bake each hierarchical LOD1 node's matrixWorld into vehicle-root coordinates and batch by material
+  // so 392-node DriveSim LOD1 vehicles render with smooth round tires in ~45-80 draw calls!
+  struct MatBatch {
+    fs::MaterialPtr mat;
+    std::vector<float> pos;
+    std::vector<float> nrm;
+    std::vector<float> uv;
+    std::vector<std::uint32_t> idx;
+    bool has_uv = false;
+  };
+  std::vector<MatBatch> batches;
   double min_y = 1e18;
-  for (const auto& mm : meshes) {
+
+  for (const auto& mm : raw_meshes) {
     const auto pos = mm->geometry->getAttribute("position");
-    if (!pos) continue;
-    for (std::size_t i = 0; i < pos->count(); ++i) {
-      min_y = std::min(min_y, static_cast<double>(pos->getY(i)));
+    if (!pos || pos->count() == 0) continue;
+    const auto nrm = mm->geometry->getAttribute("normal");
+    const auto uv = mm->geometry->getAttribute("uv");
+
+    MatBatch* b = nullptr;
+    for (auto& existing : batches) {
+      if (existing.mat.get() == mm->material.get()) {
+        b = &existing;
+        break;
+      }
+    }
+    if (!b) {
+      batches.push_back(MatBatch{});
+      b = &batches.back();
+      b->mat = mm->material;
+    }
+
+    const std::uint32_t base_v = static_cast<std::uint32_t>(b->pos.size() / 3);
+    const std::size_t nv = pos->count();
+    if (uv && uv->count() == nv) b->has_uv = true;
+
+    const auto& mw = mm->matrixWorld;
+    // Check 3x3 determinant to preserve clean outward shading on mirrored L/R Blender nodes
+    const auto& e = mw.elements;
+    const double det3 = e[0] * (e[5] * e[10] - e[9] * e[6]) -
+                        e[4] * (e[1] * e[10] - e[9] * e[2]) +
+                        e[8] * (e[1] * e[6] - e[5] * e[2]);
+    const bool flip_wind = (det3 < 0.0);
+
+    for (std::size_t i = 0; i < nv; ++i) {
+      fs::Vector3 p(pos->getX(i), pos->getY(i), pos->getZ(i));
+      p.applyMatrix4(mw);
+      b->pos.push_back(static_cast<float>(p.x));
+      b->pos.push_back(static_cast<float>(p.y));
+      b->pos.push_back(static_cast<float>(p.z));
+      if (std::isfinite(p.y)) min_y = std::min(min_y, p.y);
+
+      if (nrm && nrm->count() == nv) {
+        fs::Vector3 n(nrm->getX(i), nrm->getY(i), nrm->getZ(i));
+        n.transformDirection(mw);
+        if (flip_wind) {
+          n.x = -n.x; n.y = -n.y; n.z = -n.z;
+        }
+        b->nrm.push_back(static_cast<float>(n.x));
+        b->nrm.push_back(static_cast<float>(n.y));
+        b->nrm.push_back(static_cast<float>(n.z));
+      } else {
+        b->nrm.push_back(0.0f);
+        b->nrm.push_back(1.0f);
+        b->nrm.push_back(0.0f);
+      }
+
+      if (uv && uv->count() == nv) {
+        b->uv.push_back(static_cast<float>(uv->getX(i)));
+        b->uv.push_back(static_cast<float>(uv->getY(i)));
+      } else {
+        b->uv.push_back(0.0f);
+        b->uv.push_back(0.0f);
+      }
+    }
+
+    if (mm->geometry->index) {
+      const auto& ia = mm->geometry->index;
+      const std::size_t ni = ia->count();
+      for (std::size_t k = 0; k + 2 < ni; k += 3) {
+        const std::uint32_t i0 = base_v + static_cast<std::uint32_t>(ia->getX(k + 0));
+        const std::uint32_t i1 = base_v + static_cast<std::uint32_t>(ia->getX(k + 1));
+        const std::uint32_t i2 = base_v + static_cast<std::uint32_t>(ia->getX(k + 2));
+        b->idx.push_back(i0);
+        b->idx.push_back(flip_wind ? i2 : i1);
+        b->idx.push_back(flip_wind ? i1 : i2);
+      }
+    } else {
+      for (std::size_t k = 0; k + 2 < nv; k += 3) {
+        const std::uint32_t i0 = base_v + static_cast<std::uint32_t>(k + 0);
+        const std::uint32_t i1 = base_v + static_cast<std::uint32_t>(k + 1);
+        const std::uint32_t i2 = base_v + static_cast<std::uint32_t>(k + 2);
+        b->idx.push_back(i0);
+        b->idx.push_back(flip_wind ? i2 : i1);
+        b->idx.push_back(flip_wind ? i1 : i2);
+      }
     }
   }
+
+  std::vector<std::shared_ptr<fs::Mesh>> merged_meshes;
+  merged_meshes.reserve(batches.size());
+  for (auto& b : batches) {
+    if (b.pos.empty() || b.idx.empty()) continue;
+    auto geo = fs::make<fs::BufferGeometry>();
+    geo->setAttribute("position", fs::attr(std::move(b.pos), 3));
+    geo->setAttribute("normal", fs::attr(std::move(b.nrm), 3));
+    if (b.has_uv) geo->setAttribute("uv", fs::attr(std::move(b.uv), 2));
+    geo->setIndex(std::move(b.idx));
+    geo->computeBoundingSphere();
+    merged_meshes.push_back(fs::make<fs::Mesh>(std::move(geo), b.mat));
+  }
+  if (merged_meshes.empty()) return false;
   if (!std::isfinite(min_y) || min_y > 1e8) min_y = 0.0;
+  min_y = std::clamp(min_y, -0.08, 0.08);
 
   DriveSimVehicleProto proto{};
   proto.loaded = true;
   proto.min_y = min_y;
-  proto.meshes = std::move(meshes);
+  proto.meshes = std::move(merged_meshes);
   driveSimVehicleCache()[static_cast<std::size_t>(vehicle_kind)] = std::move(proto);
   return true;
 }
@@ -18154,13 +18259,13 @@ ZobBaunatalRailingPeScene buildZobBaunatalRailing3DPEScene(const ZobBaunatalRail
       out.scene->add(dash);
     }
 
-    // Raised ZOB Baunatal Concrete Platform Deck (y = +0.18 m, z in [-2.20, +2.60])
+    // Raised ZOB Baunatal Concrete Platform Deck (y = +0.18 m, z in [-2.20, +2.60], wide enough for Canopy Pillar #1)
     fs::MaterialParams plp{};
     plp.color = fs::Color(0xc8c5bcu);
     plp.map = proceduralConcreteMasonryTexture();
     plp.shininess = 16.0;
-    auto plat = fs::make<fs::Mesh>(fs::boxGeometry(18.0, py + 0.04, 4.80), fs::phong(plp));
-    plat->position.set(0.8, 0.5 * py - 0.02, 0.20);
+    auto plat = fs::make<fs::Mesh>(fs::boxGeometry(22.4, py + 0.04, 4.80), fs::phong(plp));
+    plat->position.set(2.2, 0.5 * py - 0.02, 0.20);
     plat->receiveShadow = true;
     out.scene->add(plat);
 
@@ -18170,15 +18275,15 @@ ZobBaunatalRailingPeScene buildZobBaunatalRailing3DPEScene(const ZobBaunatalRail
     kbp.shininess = 22.0;
     auto kb_mat = fs::phong(kbp);
     for (double kz : {-2.16, +2.56}) {
-      auto curb = fs::make<fs::Mesh>(fs::boxGeometry(18.2, py + 0.02, 0.24), kb_mat);
-      curb->position.set(0.8, 0.5 * py, kz);
+      auto curb = fs::make<fs::Mesh>(fs::boxGeometry(22.6, py + 0.02, 0.24), kb_mat);
+      curb->position.set(2.2, 0.5 * py, kz);
       curb->receiveShadow = true;
       out.scene->add(curb);
     }
 
     // Bright White Tactile Blindenleitstreifen strip parallel to tramway platform edge!
-    auto tactile = fs::make<fs::Mesh>(fs::boxGeometry(17.6, 0.008, 0.30), w_mat);
-    tactile->position.set(0.8, py + 0.005, -1.68);
+    auto tactile = fs::make<fs::Mesh>(fs::boxGeometry(21.8, 0.008, 0.30), w_mat);
+    tactile->position.set(2.2, py + 0.005, -1.68);
     out.scene->add(tactile);
 
     // KVG Double-Rail Tramway Trackbed (z in [-7.6, -2.20]): Warm Granite Ballast + Sleepers + 4 Bright Steel Rails!
@@ -18226,7 +18331,7 @@ ZobBaunatalRailingPeScene buildZobBaunatalRailing3DPEScene(const ZobBaunatalRail
       }
     }
 
-    // Authentic ZOB Baunatal East Platform Canopy Edge + Yellow/Green German (H) Haltestelle Arch!
+    // Dynamic Destructible ZOB Baunatal East Canopy Roof Assembly (coupled to the 2 live deforming DB703 pillars!)
     fs::MaterialParams anthp{};
     anthp.color = fs::Color(0x2d333bu);  // DB703 Anthracite Steel
     anthp.specular = fs::Color(0x94a3b8u);
@@ -18239,66 +18344,84 @@ ZobBaunatalRailingPeScene buildZobBaunatalRailing3DPEScene(const ZobBaunatalRail
     galvp.shininess = 110.0;
     auto galv_mat = fs::phong(galvp);
 
-    // Twin DB703 canopy columns + cantilevered roof deck starting east of the chicane (x = +5.4 .. +12.5)
-    for (double cx : {5.8, 10.6}) {
-      auto col = fs::make<fs::Mesh>(fs::boxGeometry(0.24, 3.05, 0.24), anth_mat);
-      col->position.set(cx, py + 1.52, -0.45);
-      col->castShadow = true;
-      out.scene->add(col);
+    out.canopy_roof_group = fs::make<fs::Group>();
+    // Longitudinal DB703 steel spine girder spanning Pillar #0 (-2.75) to Pillar #1 (+2.75) + 1.85 m West cantilever!
+    auto spine = fs::make<fs::Mesh>(fs::boxGeometry(8.9, 0.20, 0.24), anth_mat);
+    spine->position.set(-0.35, -0.06, 0.0);
+    spine->castShadow = true;
+    out.canopy_roof_group->add(spine);
+    // Tapered steel cantilever cross-arms (Quertraeger) over both twin columns
+    for (double qx : {-2.75, +2.75}) {
+      auto arm = fs::make<fs::Mesh>(fs::boxGeometry(0.18, 0.16, 3.05), anth_mat);
+      arm->position.set(qx, -0.04, 0.0);
+      arm->castShadow = true;
+      out.canopy_roof_group->add(arm);
     }
-    auto roof = fs::make<fs::Mesh>(fs::boxGeometry(7.6, 0.14, 3.10), galv_mat);
-    roof->position.set(8.6, py + 3.04, -0.35);
-    roof->rotation.x = 0.08;
+    // Galvanized trapezoidal roof deck (9.4 x 3.16 m)
+    auto roof = fs::make<fs::Mesh>(fs::boxGeometry(9.4, 0.13, 3.16), galv_mat);
+    roof->position.set(-0.25, +0.06, 0.0);
     roof->castShadow = true;
-    out.scene->add(roof);
+    roof->receiveShadow = true;
+    out.canopy_roof_group->add(roof);
 
-    // Iconic ZOB Baunatal Circular Yellow/Green (H) Stop Drum Sign bolted cleanly to East canopy column!
-    auto h_arm = fs::make<fs::Mesh>(fs::boxGeometry(0.90, 0.08, 0.08), anth_mat);
-    h_arm->position.set(5.38, py + 2.65, -0.45);
-    out.scene->add(h_arm);
+    // Iconic ZOB Baunatal Circular Yellow/Green (H) Stop Drum Sign hanging dynamically from West canopy overhang!
+    auto h_arm = fs::make<fs::Mesh>(fs::boxGeometry(0.95, 0.08, 0.08), anth_mat);
+    h_arm->position.set(-3.35, -0.34, 0.0);
+    out.canopy_roof_group->add(h_arm);
     fs::MaterialParams hgp{};
-    hgp.color = fs::Color(0x15803du);  // German Haltestelle dark green rim & crisp H letter
+    hgp.color = fs::Color(0x15803du);
     auto hg_mat = fs::phong(hgp);
     auto h_rim = fs::make<fs::Mesh>(fs::cylinderGeometry(0.35, 0.35, 0.12, 24), hg_mat);
     h_rim->rotation.x = 1.5707963267948966;
-    h_rim->position.set(4.95, py + 2.65, -0.45);
-    out.scene->add(h_rim);
+    h_rim->position.set(-3.75, -0.34, 0.0);
+    out.canopy_roof_group->add(h_rim);
     fs::MaterialParams hp{};
-    hp.color = fs::Color(0xfacc15u);  // German Haltestelle bright yellow face
+    hp.color = fs::Color(0xfacc15u);
     hp.specular = fs::Color(0xfef9c3u);
     hp.shininess = 90.0;
     auto h_drum = fs::make<fs::Mesh>(fs::cylinderGeometry(0.29, 0.29, 0.132, 24), fs::phong(hp));
     h_drum->rotation.x = 1.5707963267948966;
-    h_drum->position.set(4.95, py + 2.65, -0.45);
-    out.scene->add(h_drum);
-    // Crisp 3-bar green 'H' glyph protruding cleanly on both front (-Z) & back (+Z) faces!
+    h_drum->position.set(-3.75, -0.34, 0.0);
+    out.canopy_roof_group->add(h_drum);
     for (double hx : {-0.10, +0.10}) {
       auto h_leg = fs::make<fs::Mesh>(fs::boxGeometry(0.062, 0.30, 0.148), hg_mat);
-      h_leg->position.set(4.95 + hx, py + 2.65, -0.45);
-      out.scene->add(h_leg);
+      h_leg->position.set(-3.75 + hx, -0.34, 0.0);
+      out.canopy_roof_group->add(h_leg);
     }
     auto h_cross = fs::make<fs::Mesh>(fs::boxGeometry(0.22, 0.062, 0.148), hg_mat);
-    h_cross->position.set(4.95, py + 2.65, -0.45);
-    out.scene->add(h_cross);
+    h_cross->position.set(-3.75, -0.34, 0.0);
+    out.canopy_roof_group->add(h_cross);
+    out.scene->add(out.canopy_roof_group);
 
-    // Authentic Compact Royal-Blue ZOB Pedestrian Crossing Sign right beside chicane (x = +3.95, z = +0.58)!
-    auto sign_post = fs::make<fs::Mesh>(fs::cylinderGeometry(0.026, 0.026, 1.95, 10), galv_mat);
-    sign_post->position.set(3.95, py + 0.975, 0.58);
-    sign_post->castShadow = true;
-    out.scene->add(sign_post);
+    // Shattering ESG Tempered Glass Shelter Windscreen Panel inside the West ZOB Canopy bay (x = 5.2..7.1)!
+    fs::MaterialParams glp{};
+    glp.color = fs::Color(0x7dd3fcu);
+    glp.specular = fs::Color(0xffffffu);
+    glp.shininess = 180.0;
+    glp.transparent = true;
+    glp.opacity = 0.34;
+    glp.depthWrite = false;
+    glp.side = fs::Side::Double;
+    out.shelter_glass_mesh = fs::make<fs::Mesh>(fs::boxGeometry(2.05, 2.20, 0.022), fs::phong(glp));
+    out.shelter_glass_mesh->position.set(6.15, py + 1.32, -0.35);
+    out.scene->add(out.shelter_glass_mesh);
+
+    // Dynamic Royal-Blue ZOB Pedestrian Crossing Sign Plate tracking its live deforming galvanized tube post!
+    out.blue_sign_plate_group = fs::make<fs::Group>();
     fs::MaterialParams blup{};
     blup.color = fs::Color(0x1d4ed8u);
     blup.specular = fs::Color(0x93c5fdu);
     blup.shininess = 76.0;
     auto blue_sign = fs::make<fs::Mesh>(fs::boxGeometry(0.28, 0.36, 0.024), fs::phong(blup));
-    blue_sign->position.set(3.95, py + 1.78, 0.58);
-    out.scene->add(blue_sign);
+    blue_sign->position.set(0.0, -0.14, 0.0);
+    out.blue_sign_plate_group->add(blue_sign);
     auto sign_border = fs::make<fs::Mesh>(fs::boxGeometry(0.22, 0.045, 0.030), w_mat);
-    sign_border->position.set(3.95, py + 1.84, 0.58);
-    out.scene->add(sign_border);
+    sign_border->position.set(0.0, -0.08, 0.0);
+    out.blue_sign_plate_group->add(sign_border);
     auto sign_fig = fs::make<fs::Mesh>(fs::boxGeometry(0.075, 0.15, 0.030), w_mat);
-    sign_fig->position.set(3.95, py + 1.72, 0.58);
-    out.scene->add(sign_fig);
+    sign_fig->position.set(0.0, -0.20, 0.0);
+    out.blue_sign_plate_group->add(sign_fig);
+    out.scene->add(out.blue_sign_plate_group);
   }
 
   // 2. Real DriveSim Vehicle GLB Container (Passat 3BG / Bus Citaro / Golf IV with live bumper crumple!)
@@ -18308,47 +18431,50 @@ ZobBaunatalRailingPeScene buildZobBaunatalRailing3DPEScene(const ZobBaunatalRail
   out.scene->add(out.vehicle_group);
   populateDriveSimVehicleHolder(out, sim);
 
-  // 3. Individual 3D Tubular Steel Umlaufsperre Segments (RAL 9016 White / RAL 3020 Red / Galvanized Bike Hoops)
+  // 3. Individual 3D Tubular Steel Umlaufsperre Segments + Destructible DB703 Canopy Pillars & Crossing Sign Pole!
   {
     auto cyl_geo = fs::cylinderGeometry(1.0, 1.0, 1.0, 12);
+    auto col_geo = fs::boxGeometry(1.92, 1.0, 1.92);
     const auto& tubes = sim.tubes();
     out.tube_meshes.reserve(tubes.size());
     for (const auto& seg : tubes) {
       fs::MaterialParams mp{};
-      const std::uint32_t hex = (seg.color_band == 1) ? 0xc81414u
+      const std::uint32_t hex = (seg.color_band == 3) ? 0x2d333bu
+                              : (seg.color_band == 1) ? 0xc81414u
                               : (seg.color_band == 2) ? 0x94a3b8u
                                                       : 0xebedf0u;
       mp.color = fs::Color(hex);
-      mp.specular = fs::Color(0xf8fafcu);
+      mp.specular = fs::Color(seg.color_band == 3 ? 0x94a3b8u : 0xf8fafcu);
       mp.shininess = (seg.color_band == 2) ? 115.0 : 84.0;
-      auto m = fs::make<fs::Mesh>(cyl_geo, fs::phong(mp));
+      auto m = fs::make<fs::Mesh>(seg.is_canopy_pillar ? col_geo : cyl_geo, fs::phong(mp));
       m->castShadow = true;
       m->receiveShadow = true;
       out.scene->add(m);
       out.tube_meshes.push_back(std::move(m));
     }
 
-    // Dark charcoal concrete foundation base collars seated on the ZOB platform at every anchor post!
+    // Dark charcoal concrete foundation base collars seated on the ZOB platform at every anchor post & canopy pillar!
     auto collar_geo = fs::cylinderGeometry(0.046, 0.052, 0.042, 12);
+    auto plinth_geo = fs::boxGeometry(0.42, 0.08, 0.42);
     for (const auto& nd : sim.nodes()) {
       if (!nd.is_anchor) continue;
       fs::MaterialParams cp{};
       cp.color = fs::Color(0x1f2937u);
       cp.shininess = 48.0;
-      auto cm = fs::make<fs::Mesh>(collar_geo, fs::phong(cp));
-      cm->position.set(nd.x0, nd.y0 + 0.018, nd.z0);
+      auto cm = fs::make<fs::Mesh>(nd.is_canopy_pillar ? plinth_geo : collar_geo, fs::phong(cp));
+      cm->position.set(nd.x0, nd.y0 + (nd.is_canopy_pillar ? 0.04 : 0.018), nd.z0);
       out.scene->add(cm);
       out.collar_meshes.push_back(std::move(cm));
     }
   }
 
-  // 4. Pooled Concrete Spall Chunks & Sheared M12 Anchor Bolts (110 rigid meshes)
+  // 4. Pooled Concrete Spall Chunks, Sheared M12 Anchor Bolts & Glittering ESG Glass Shards (180 rigid meshes)
   {
     auto box_geo = fs::boxGeometry(1.0, 1.0, 1.0);
-    for (int i = 0; i < 110; ++i) {
+    for (int i = 0; i < 180; ++i) {
       fs::MaterialParams dp{};
       dp.color = fs::Color(0x9ca3afu);
-      dp.shininess = 26.0;
+      dp.shininess = 42.0;
       auto dm = fs::make<fs::Mesh>(box_geo, fs::phong(dp));
       dm->visible = false;
       dm->castShadow = true;
@@ -18396,9 +18522,11 @@ void syncZobBaunatalRailing3DPEScene(ZobBaunatalRailingPeScene& pe_scene, const 
     pe_scene.vehicle_group->quaternion.set(qx, qy, qz, qw);
   }
 
-  // Apply live bumper/fender/hood plastic vertex crumple directly onto genuine DriveSim GLB vertices!
+  // Apply live bumper/fender/hood plastic vertex crumple ONLY on front crush zone ahead of front wheels!
   const auto& dents = sim.vehicleDents();
   const std::size_t dent_sig = dents.size() * 1000u + static_cast<std::size_t>(std::round(sum.max_veh_dent_mm));
+  const bool is_bus_v = (sim.config().vehicle == ZobVehicleKind::BusCitaro);
+  const float wheel_z_guard = is_bus_v ? -4.25f : -static_cast<float>(sum.veh_half_l - 0.56);
   for (auto& cm : pe_scene.vehicle_crumple_meshes) {
     if (!cm.mesh || !cm.mesh->geometry || cm.rest_pos.empty()) continue;
     if (dent_sig == cm.applied_dents) continue;
@@ -18411,8 +18539,8 @@ void syncZobBaunatalRailing3DPEScene(ZobBaunatalRailingPeScene& pe_scene, const 
         float& vx = cur[i * 3 + 0];
         float& vy = cur[i * 3 + 1];
         float& vz = cur[i * 3 + 2];
-        // Only crumple exterior front bumper/hood/fender vertices (preserve rear & wheels below 0.22 m!)
-        if (vy < 0.22f) continue;
+        // Strictly protect round LOD1 tires, rims & wheel wells (only deform front crush zone ahead of front axle!)
+        if (vy < 0.24f || vz > wheel_z_guard) continue;
         for (const auto& d : dents) {
           const double dx = static_cast<double>(vx) - d.local_x;
           const double dy = static_cast<double>(vy) - d.local_y;
@@ -18423,7 +18551,7 @@ void syncZobBaunatalRailing3DPEScene(ZobBaunatalRailingPeScene& pe_scene, const 
             const double w = std::exp(-r2 / std::max(0.02, rad2));
             // Push front bumper/hood inward along +Z (toward rear) & slightly upward (hood V-tent crease!)
             vz += static_cast<float>(d.depth_m * w);
-            if (vy > 0.72f) vy += static_cast<float>(d.depth_m * 0.28 * w);
+            if (!is_bus_v && vy > 0.72f) vy += static_cast<float>(d.depth_m * 0.28 * w);
           }
         }
       }
@@ -18463,12 +18591,42 @@ void syncZobBaunatalRailing3DPEScene(ZobBaunatalRailingPeScene& pe_scene, const 
     m->scale.set(rx, len * 1.03, rz);
 
     if (m->material) {
-      const std::uint32_t base_hex = (seg.color_band == 1) ? 0xc81414u
+      const std::uint32_t base_hex = (seg.color_band == 3) ? 0x2d333bu
+                                   : (seg.color_band == 1) ? 0xc81414u
                                    : (seg.color_band == 2) ? 0x94a3b8u
                                                            : 0xebedf0u;
       // Blend toward bright scratched bare galvanized steel where bumper scrapes paint off!
       const double sc = std::clamp(seg.paint_scrape_01 * 0.72 + ov * 0.25, 0.0, 0.85);
       m->material->color = fs::Color(base_hex).lerp(fs::Color(0x8b95a5u), sc);
+    }
+  }
+
+  // 2b. Sync Dynamic Collapsing ZOB Baunatal Canopy Roof + (H) Drum + ESG Shelter Glass + Blue Sign Plate!
+  const auto& can = sim.canopyState();
+  if (pe_scene.canopy_roof_group) {
+    pe_scene.canopy_roof_group->position.set(can.roof_cx, can.roof_cy, can.roof_cz);
+    const double cy = std::cos(0.5 * can.roof_yaw_y), sy = std::sin(0.5 * can.roof_yaw_y);
+    const double cp = std::cos(0.5 * can.roof_pitch_x), sp = std::sin(0.5 * can.roof_pitch_x);
+    const double cr = std::cos(0.5 * can.roof_roll_z), sr = std::sin(0.5 * can.roof_roll_z);
+    pe_scene.canopy_roof_group->quaternion.set(
+        cy * sp * cr + sy * cp * sr,
+        sy * cp * cr - cy * sp * sr,
+        cy * cp * sr - sy * sp * cr,
+        cy * cp * cr + sy * sp * sr);
+  }
+  if (pe_scene.shelter_glass_mesh) {
+    pe_scene.shelter_glass_mesh->visible = !sum.shelter_glass_shattered;
+  }
+  if (pe_scene.blue_sign_plate_group) {
+    pe_scene.blue_sign_plate_group->position.set(can.sign_x, can.sign_y, can.sign_z);
+    if (can.sign_dir_y < -0.9999) {
+      pe_scene.blue_sign_plate_group->quaternion.set(1.0, 0.0, 0.0, 0.0);
+    } else {
+      const double qx = can.sign_dir_z;
+      const double qz = -can.sign_dir_x;
+      const double qw = 1.0 + can.sign_dir_y;
+      const double ql = std::sqrt(qx * qx + qz * qz + qw * qw);
+      if (ql > 1e-8) pe_scene.blue_sign_plate_group->quaternion.set(qx / ql, 0.0, qz / ql, qw / ql);
     }
   }
 
@@ -18482,7 +18640,7 @@ void syncZobBaunatalRailing3DPEScene(ZobBaunatalRailingPeScene& pe_scene, const 
         cm->position.set(nd.x, nd.y, nd.z);
         if (cm->material) cm->material->color = fs::Color(0x64748bu);
       } else {
-        cm->position.set(nd.x0, nd.y0 + 0.018, nd.z0);
+        cm->position.set(nd.x0, nd.y0 + (nd.is_canopy_pillar ? 0.04 : 0.018), nd.z0);
         if (cm->material) {
           cm->material->color = fs::Color(nd.concrete_spall_01 > 0.1 ? 0x6b7280u : 0x1f2937u);
         }
