@@ -20452,7 +20452,7 @@ void setRailDerailmentCameraView(RailDerailmentPeScene& pe_scene, int view_idx) 
 }
 
 RailDerailmentPeScene buildRailDerailment3DPEScene(const RailDerailment3DSolver& sim) {
-  RailDerailmentPeScene out{};
+  RailDerailmentPeScene out;
   out.scene = fs::make<fs::Scene>();
   out.scene->name = "ms_rail_derailment_101";
   out.scene->background = fs::Color(0x9bc4ebu);

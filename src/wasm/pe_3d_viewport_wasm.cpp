@@ -780,7 +780,7 @@ struct Pe3DViewportApp {
   int rd19_view = 0;
   bool rd19_user_interacted = false;
   std::unique_ptr<ms::RailDerailment3DSolver> rd19_sim;
-  ms::RailDerailmentPeScene rd19_pe{};
+  ms::RailDerailmentPeScene rd19_pe;
   std::string last_rd19_json = "{}";
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
