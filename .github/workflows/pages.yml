@@ -45,7 +45,7 @@ jobs:
           cp l10n/ui/*.json site/l10n/ui/
           em++ -O2 -msimd128 -std=c++23 -Wall -Wextra -Wno-unused-parameter \
             -DMS_HAS_PROGRESSIVE_ENGINE=0 \
-            -Isrc -Iinclude \
+            -Isrc -Iinclude -Iexternal/progressive-engine/src \
             src/io/vtk_exporter.cpp \
             src/materials/material_catalog.cpp \
             src/materials/constitutive_models.cpp \
@@ -153,7 +153,8 @@ jobs:
             src/physics/kilometer_rift_3d_solver.cpp \
             src/physics/deep_armor_penetration_3d_solver.cpp \
             src/physics/zob_baunatal_railing_3d_solver.cpp \
-            src/physics/pe_destructible_world.cpp \
+            external/progressive-engine/src/physics/pe_destructible_world.cpp \
+            external/progressive-engine/src/physics/pe_glass_fracture.cpp \
             src/physics/vv_benchmark_suite.cpp \
             src/render/marching_cubes_3d.cpp \
             src/wasm/ms_wasm_api.cpp \
@@ -165,12 +166,14 @@ jobs:
             -o site/wasm/ms_physics.js
           em++ -O2 -msimd128 -pthread -std=c++23 -Wall -Wextra -Wno-unused-parameter \
             -DMS_HAS_PROGRESSIVE_ENGINE=0 \
-            -Isrc -Iinclude \
+            -Isrc -Iinclude -Iexternal/progressive-engine/src \
             src/io/vtk_exporter.cpp \
             src/materials/material_catalog.cpp \
             src/materials/constitutive_models.cpp \
             src/materials/material_registry.cpp \
             src/physics/*.cpp \
+            external/progressive-engine/src/physics/pe_destructible_world.cpp \
+            external/progressive-engine/src/physics/pe_glass_fracture.cpp \
             src/render/marching_cubes_3d.cpp \
             src/wasm/ms_wasm_api.cpp \
             -sMODULARIZE=1 \

@@ -18869,49 +18869,106 @@ DestructibleWorldPeScene buildDestructibleWorld3DPEScene(
   out.vehicle_group = fs::make<fs::Group>();
   out.vehicle_glb_holder = fs::make<fs::Group>();
   out.vehicle_group->add(out.vehicle_glb_holder);
-  // Conformal PVB Laminated Windshield Spiderweb Fracture Overlay (appears dynamically on high-energy frontal/tree impact!)
+  // Conformal 14x8 Curved PVB Laminated Windshield Mesh backed by live PE 0.3.0 GlassFractureMesh (512x256 RGBA8 + 3D PVB Bow!)
   {
-    out.windshield_crack_group = fs::make<fs::Group>();
-    fs::MaterialParams crp{};
-    crp.color = fs::Color(0xf8fafcu);
-    crp.emissive = fs::Color(0xbae6fdu);
-    crp.emissiveIntensity = 0.48;
-    crp.transparent = true;
-    crp.opacity = 0.90;
-    crp.depthWrite = false;
-    crp.side = fs::Side::Double;
-    auto cr_mat = fs::phong(crp);
-    // Milky PVB delamination bullseye star + 14 radiating spiderweb fracture rays + 3 concentric crack rings
-    auto core = fs::make<fs::Mesh>(fs::cylinderGeometry(0.11, 0.11, 0.008, 16), cr_mat);
-    core->rotation.x = 1.5707963267948966;
-    out.windshield_crack_group->add(core);
-    for (int ri = 0; ri < 14; ++ri) {
-      const double a = static_cast<double>(ri) * (6.283185307179586 / 14.0) + 0.15;
-      const double rlen = (ri % 3 == 0) ? 0.62 : ((ri % 2 == 0) ? 0.46 : 0.34);
-      auto ray = fs::make<fs::Mesh>(fs::boxGeometry(rlen, 0.015, 0.008), cr_mat);
-      ray->position.set(std::cos(a) * rlen * 0.45, std::sin(a) * rlen * 0.31, 0.0);
-      ray->rotation.z = a;
-      out.windshield_crack_group->add(ray);
-    }
-    for (double ring_r : {0.16, 0.28, 0.41}) {
-      for (int s = 0; s < 10; ++s) {
-        const double a = static_cast<double>(s) * (6.283185307179586 / 10.0) + ring_r * 0.9;
-        auto seg = fs::make<fs::Mesh>(fs::boxGeometry(ring_r * 0.58, 0.011, 0.008), cr_mat);
-        seg->position.set(std::cos(a) * ring_r, std::sin(a) * ring_r * 0.72, 0.0);
-        seg->rotation.z = a + 1.5707963267948966;
-        out.windshield_crack_group->add(seg);
+    const bool is_bus = (sim.config().vehicle_kind == 1);
+    out.glass_rig.configureVehicle(is_bus,
+                                   is_bus ? 1.28 : 0.94,
+                                   is_bus ? 6.08 : 2.35,
+                                   is_bus ? 3.06 : 1.48,
+                                   512, 256);
+    std::vector<std::uint8_t> init_rgba(512u * 256u * 4u, 0u);
+    out.windshield_crack_tex = fs::dataTexture(std::move(init_rgba), 512, 256, fs::PixelFormat::RGBA);
+    out.windshield_crack_tex->name = "pe030_pvb_windshield_fracture";
+    out.windshield_crack_tex->srgb = true;
+    out.windshield_crack_tex->wrapS = fs::Wrapping::ClampToEdge;
+    out.windshield_crack_tex->wrapT = fs::Wrapping::ClampToEdge;
+    out.windshield_crack_tex->minFilter = fs::Filter::Linear;
+    out.windshield_crack_tex->magFilter = fs::Filter::Linear;
+    out.windshield_crack_tex->generateMipmaps = false;
+    out.windshield_crack_tex->flipY = false;
+    out.windshield_crack_tex->needsUpdate();
+
+    constexpr int kNu = 14;
+    constexpr int kNv = 8;
+    std::vector<float> pos;
+    std::vector<float> nrm;
+    std::vector<float> uvs;
+    std::vector<std::uint32_t> idx;
+    pos.reserve(static_cast<std::size_t>((kNu + 1) * (kNv + 1) * 3));
+    nrm.reserve(static_cast<std::size_t>((kNu + 1) * (kNv + 1) * 3));
+    uvs.reserve(static_cast<std::size_t>((kNu + 1) * (kNv + 1) * 2));
+    const double w = is_bus ? 2.24 : 1.32;
+    const double h = is_bus ? 1.46 : 0.76;
+    const double crown = is_bus ? 0.04 : 0.075;
+    for (int j = 0; j <= kNv; ++j) {
+      const double v = static_cast<double>(j) / static_cast<double>(kNv);
+      for (int i = 0; i <= kNu; ++i) {
+        const double u = static_cast<double>(i) / static_cast<double>(kNu);
+        const double lx = (u - 0.5) * w;
+        const double ly = (v - 0.5) * h;
+        const double lz = -crown * (1.0 - 4.0 * (u - 0.5) * (u - 0.5)) - 0.022;
+        pos.push_back(static_cast<float>(lx));
+        pos.push_back(static_cast<float>(ly));
+        pos.push_back(static_cast<float>(lz));
+        nrm.push_back(0.0f); nrm.push_back(0.0f); nrm.push_back(-1.0f);
+        uvs.push_back(static_cast<float>(u));
+        uvs.push_back(static_cast<float>(v));
       }
     }
-    const bool is_bus = (sim.config().vehicle_kind == 1);
-    if (is_bus) {
-      out.windshield_crack_group->position.set(0.15, 1.98, -5.94);
-      out.windshield_crack_group->rotation.x = +0.10;
-    } else {
-      out.windshield_crack_group->position.set(-0.14, 1.20, -0.70);
-      out.windshield_crack_group->rotation.x = +0.92;  // Positive +X tilts top back (+Z) to match raked windshield!
+    for (int j = 0; j < kNv; ++j) {
+      for (int i = 0; i < kNu; ++i) {
+        const std::uint32_t a = static_cast<std::uint32_t>(j * (kNu + 1) + i);
+        const std::uint32_t b = a + 1u;
+        const std::uint32_t c = a + static_cast<std::uint32_t>(kNu + 1);
+        const std::uint32_t d = c + 1u;
+        idx.push_back(a); idx.push_back(b); idx.push_back(d);
+        idx.push_back(a); idx.push_back(d); idx.push_back(c);
+      }
     }
-    out.windshield_crack_group->visible = false;
-    out.vehicle_group->add(out.windshield_crack_group);
+    auto geo = fs::make<fs::BufferGeometry>();
+    geo->setAttribute("position", fs::attr(std::move(pos), 3));
+    geo->setAttribute("normal", fs::attr(std::move(nrm), 3));
+    geo->setAttribute("uv", fs::attr(std::move(uvs), 2));
+    geo->setIndex(std::move(idx));
+    geo->computeVertexNormals();
+
+    fs::MaterialParams crp{};
+    crp.color = fs::Color(0xffffffu);
+    crp.emissive = fs::Color(0xdbeafeu);
+    crp.emissiveIntensity = 0.38;
+    crp.map = out.windshield_crack_tex;
+    crp.transparent = true;
+    crp.opacity = 0.96;
+    crp.depthWrite = false;
+    crp.side = fs::Side::Double;
+    out.windshield_crack_mesh = fs::make<fs::Mesh>(geo, fs::phong(crp));
+    if (is_bus) {
+      out.windshield_crack_mesh->position.set(0.0, 1.98, -5.94);
+      out.windshield_crack_mesh->rotation.x = +0.10;
+    } else {
+      out.windshield_crack_mesh->position.set(0.0, 1.18, -0.71);
+      out.windshield_crack_mesh->rotation.x = +0.92;
+    }
+    out.windshield_crack_mesh->visible = false;
+    out.vehicle_group->add(out.windshield_crack_mesh);
+
+    // Pool of 160 tumbling 3D TemperedESG safety-glass cubes spawned by PE 0.3.0 VehicleGlassRig on side-door shatter!
+    auto cube_geo = fs::boxGeometry(0.018, 0.014, 0.018);
+    fs::MaterialParams esgp{};
+    esgp.color = fs::Color(0xdcfce7u);
+    esgp.emissive = fs::Color(0x93c5fdu);
+    esgp.emissiveIntensity = 0.35;
+    esgp.shininess = 120.0;
+    esgp.transparent = true;
+    esgp.opacity = 0.88;
+    auto esg_mat = fs::phong(esgp);
+    for (int ci = 0; ci < 160; ++ci) {
+      auto cm = fs::make<fs::Mesh>(cube_geo, esg_mat);
+      cm->visible = false;
+      out.scene->add(cm);
+      out.vehicle_esg_cubes.push_back(std::move(cm));
+    }
   }
   out.scene->add(out.vehicle_group);
   populateUnifiedVehicleHolder(out, sim);
@@ -19209,18 +19266,123 @@ void syncDestructibleWorld3DPEScene(DestructibleWorldPeScene& pe_scene,
         cy * cp * sr - sy * sp * cr,
         cy * cp * cr + sy * sp * sr);
   }
-  if (pe_scene.windshield_crack_group) {
+  // Live PE 0.3.0 VehicleGlassRig: dynamic LaminatedPVB RGBA8 spiderweb + 3D PVB bow + TemperedESG door cubes!
+  if (pe_scene.windshield_crack_mesh && pe_scene.windshield_crack_tex) {
     const bool is_bus_ws = (cur_vk == 1);
     if (is_bus_ws) {
-      pe_scene.windshield_crack_group->position.set(0.15, 1.98, -5.94);
-      pe_scene.windshield_crack_group->rotation.x = +0.10;
+      pe_scene.windshield_crack_mesh->position.set(0.0, 1.98, -5.94);
+      pe_scene.windshield_crack_mesh->rotation.x = +0.10;
     } else {
-      pe_scene.windshield_crack_group->position.set(-0.14, 1.20, -0.70);
-      pe_scene.windshield_crack_group->rotation.x = +0.92;
+      pe_scene.windshield_crack_mesh->position.set(0.0, 1.18, -0.71);
+      pe_scene.windshield_crack_mesh->rotation.x = +0.92;
     }
-    pe_scene.windshield_crack_group->visible = (sum.windshield_crack_01 > 0.12);
-    const double s_cr = 0.65 + 0.55 * std::clamp(sum.windshield_crack_01, 0.0, 1.0);
-    pe_scene.windshield_crack_group->scale.set(s_cr, s_cr, 1.0);
+    if (sum.sim_time_s < 0.04 || (!sum.impacted && pe_scene.glass_ws_struck)) {
+      pe_scene.glass_rig.configureVehicle(is_bus_ws,
+                                          is_bus_ws ? 1.28 : 0.94,
+                                          is_bus_ws ? 6.08 : 2.35,
+                                          is_bus_ws ? 3.06 : 1.48,
+                                          512, 256);
+      pe_scene.glass_ws_struck = false;
+      pe_scene.glass_esg_struck = false;
+      pe_scene.last_glass_sync_t = sum.sim_time_s;
+    }
+    std::vector<pe::physics::GlassAudioEvent> g_aud;
+    if (sum.windshield_crack_01 > 0.12 && !pe_scene.glass_ws_struck) {
+      pe_scene.glass_ws_struck = true;
+      auto& ws = pe_scene.glass_rig.pane(pe::physics::VehiclePaneId::Windshield);
+      const double e1 = 165.0 + sum.peak_impact_kn * 0.9;
+      ws.strikeUv(0.42, 0.44, e1, 0.065, sum.veh_vx, 0.0, sum.veh_vz, &g_aud, 0);
+      if (sum.world_stats.canopies_damaged > 0 || sum.peak_impact_kn > 320.0) {
+        ws.strikeUv(0.60, 0.56, 480.0, 0.085, sum.veh_vx, 0.0, sum.veh_vz, &g_aud, 0);
+      }
+    }
+    if (sum.side_glass_shattered && !pe_scene.glass_esg_struck) {
+      pe_scene.glass_esg_struck = true;
+      pe_scene.glass_rig.applyJBeamDisplacements(0.015, 0.018, 0.020, 0.025, 0.025, 0.0, 0.0, 0.0,
+                                                 sum.veh_vx, 0.0, sum.veh_vz, g_aud);
+    }
+    const double dt_g = (pe_scene.last_glass_sync_t >= 0.0)
+                            ? std::clamp(sum.sim_time_s - pe_scene.last_glass_sync_t, 0.0, 0.035)
+                            : 0.0;
+    pe_scene.last_glass_sync_t = sum.sim_time_s;
+    if (dt_g > 0.0) pe_scene.glass_rig.step(dt_g, 0.0);
+
+    auto& ws = pe_scene.glass_rig.pane(pe::physics::VehiclePaneId::Windshield);
+    pe_scene.windshield_crack_mesh->visible = ws.cracked();
+    if (ws.textureDirty() && pe_scene.windshield_crack_tex->data) {
+      const auto& src = ws.rgba8Texture();
+      auto& dst = *pe_scene.windshield_crack_tex->data;
+      if (dst.size() == src.size()) {
+        for (std::size_t i = 0; i < src.size(); i += 4u) {
+          const std::uint8_t cr = src[i + 0u];
+          const double gnx = (static_cast<double>(src[i + 1u]) - 128.0) / 128.0;
+          const double gny = (static_cast<double>(src[i + 2u]) - 128.0) / 128.0;
+          const std::uint8_t hole_a = src[i + 3u];
+          const double glint = std::clamp(0.76 + 0.34 * std::abs(gnx - gny), 0.70, 1.0);
+          if (hole_a < 110u) {
+            // Torn PVB aperture shows dark interior cutout with jagged frosted rim
+            dst[i + 0u] = 28u; dst[i + 1u] = 36u; dst[i + 2u] = 48u; dst[i + 3u] = 220u;
+          } else {
+            dst[i + 0u] = static_cast<std::uint8_t>(std::min(255.0, 236.0 * glint));
+            dst[i + 1u] = static_cast<std::uint8_t>(std::min(255.0, 246.0 * glint));
+            dst[i + 2u] = 255u;
+            dst[i + 3u] = static_cast<std::uint8_t>(std::min(255, static_cast<int>(cr) * 5 / 4));
+          }
+        }
+        pe_scene.windshield_crack_tex->needsUpdate();
+      }
+      // Deform the 14x8 conformal windshield mesh vertices using live 3D PVB membrane bow (`displacePoint`)!
+      constexpr int kNu = 14;
+      constexpr int kNv = 8;
+      const double w = is_bus_ws ? 2.24 : 1.32;
+      const double h = is_bus_ws ? 1.46 : 0.76;
+      const double crown = is_bus_ws ? 0.04 : 0.075;
+      std::vector<float> pos;
+      pos.reserve(static_cast<std::size_t>((kNu + 1) * (kNv + 1) * 3));
+      for (int j = 0; j <= kNv; ++j) {
+        const double v = static_cast<double>(j) / static_cast<double>(kNv);
+        for (int i = 0; i <= kNu; ++i) {
+          const double u = static_cast<double>(i) / static_cast<double>(kNu);
+          const double lx = (u - 0.5) * w;
+          const double ly = (v - 0.5) * h;
+          const double bow = ws.displacePoint(u, v);
+          const double lz = -crown * (1.0 - 4.0 * (u - 0.5) * (u - 0.5)) + bow - 0.022;
+          pos.push_back(static_cast<float>(lx));
+          pos.push_back(static_cast<float>(ly));
+          pos.push_back(static_cast<float>(lz));
+        }
+      }
+      if (pe_scene.windshield_crack_mesh->geometry) {
+        pe_scene.windshield_crack_mesh->geometry->setAttribute("position", fs::attr(std::move(pos), 3));
+        pe_scene.windshield_crack_mesh->geometry->computeVertexNormals();
+      }
+      ws.clearTextureDirty();
+    }
+
+    // Sync tumbling 3D TemperedESG door glass cubes into world coordinates!
+    const double ch = std::cos(sum.veh_heading_rad), sh = std::sin(sum.veh_heading_rad);
+    const double rx_v = -sh, rz_v = ch;
+    std::size_t ci = 0;
+    const pe::physics::VehiclePaneId esg_panes[2] = {
+        pe::physics::VehiclePaneId::DoorFL, pe::physics::VehiclePaneId::DoorFR};
+    for (auto pid : esg_panes) {
+      const auto& cubes = pe_scene.glass_rig.pane(pid).cubes();
+      for (const auto& c : cubes) {
+        if (ci >= pe_scene.vehicle_esg_cubes.size()) break;
+        if (!c.active) continue;
+        auto& cm = pe_scene.vehicle_esg_cubes[ci++];
+        if (!cm) continue;
+        const double wx = sum.veh_x + c.px * rx_v - c.pz * ch;
+        const double wy = std::max(0.02, c.py);
+        const double wz = sum.veh_z + c.px * rz_v - c.pz * sh;
+        cm->visible = true;
+        cm->position.set(wx, wy, wz);
+        cm->rotation.set(c.rx, c.ry, c.rz);
+      }
+    }
+    for (; ci < pe_scene.vehicle_esg_cubes.size(); ++ci) {
+      if (pe_scene.vehicle_esg_cubes[ci]) pe_scene.vehicle_esg_cubes[ci]->visible = false;
+    }
   }
 
   const auto& dents = sim.vehicleDents();

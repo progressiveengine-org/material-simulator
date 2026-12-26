@@ -93,7 +93,6 @@ set(MS_PHYSICS_SOURCES
   src/physics/kilometer_rift_3d_solver.cpp
   src/physics/deep_armor_penetration_3d_solver.cpp
   src/physics/zob_baunatal_railing_3d_solver.cpp
-  src/physics/pe_destructible_world.cpp
   src/physics/implicit_fem_phase_field_3d.cpp
   src/physics/interactive_crt_v5_solver.cpp
   src/physics/inverse_calibration_solver.cpp
@@ -219,6 +218,10 @@ if(MS_ENGINE_AVAILABLE AND TARGET pe_engine)
   endif()
   target_compile_definitions(ms_core PUBLIC MS_HAS_PROGRESSIVE_ENGINE=1)
 else()
+  target_sources(ms_core PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/external/progressive-engine/src/physics/pe_destructible_world.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/external/progressive-engine/src/physics/pe_glass_fracture.cpp")
+  target_include_directories(ms_core SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/external/progressive-engine/src")
   target_compile_definitions(ms_core PUBLIC MS_HAS_PROGRESSIVE_ENGINE=0)
 endif()
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "physics/pe_destructible_world.h"
+#include "physics/pe_glass_fracture.h"
 
 #include <cmath>
 #include <cstdio>
@@ -162,6 +163,24 @@ int main() {
     check(finite3(s.veh_x, s.veh_y, s.veh_z), "Car state after tree crash must remain finite");
   }
 
-  std::printf("[PASS] pe_destructible_world_test: PE 0.3.0 Unified DestructibleWorld3D (Spatial Sleep, StVO Comfort, W-Beam Redirect, Citaro Boulevard Canopy Collapse, Tree Branch Drop + PVB Windshield, GLB Classifier & 3/3 LOD1 GLBs) verified!\n");
+  // 7. PE 0.3.0 3-Regime VehicleGlassRig (LaminatedPVB RGBA8 + 3D Bow + TemperedESG Door Cubes)
+  {
+    VehicleGlassRig rig;
+    rig.configureVehicle(false, 0.94, 2.35, 1.48, 256, 128);
+    std::vector<GlassAudioEvent> g_aud;
+    rig.applyVehicleImpact(-0.14, 0.92, -2.20, 0.0, 0.0, 1.0, 13.5, 15000.0,
+                           true, false, 0.0, 0.0, -13.5, g_aud);
+    auto gs1 = rig.summary();
+    check(gs1.windshield_crack_01 > 0.35 && gs1.shattered_esg_panes == 0,
+          "Frontal tree hit must crack PVB windshield RGBA8 while keeping side ESG intact");
+    check(rig.pane(VehiclePaneId::Windshield).displacePoint(0.42, 0.44) > 0.005,
+          "PVB windshield must deform 3D vertices via displacePoint(u, v)");
+    rig.applyJBeamDisplacements(0.015, 0.018, 0.0, 0.025, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, g_aud);
+    auto gs2 = rig.summary();
+    check(gs2.door_fl_shattered && gs2.total_active_cubes >= 150,
+          "25 mm driver-door JBeam crush must shatter TemperedESG into >= 150 safety cubes");
+  }
+
+  std::printf("[PASS] pe_destructible_world_test: PE 0.3.0 Unified DestructibleWorld3D + 3-Regime VehicleGlassRig (Spatial Sleep, StVO Comfort, W-Beam Redirect, Citaro Boulevard Canopy Collapse, Tree Branch Drop, Dynamic PVB RGBA8 + ESG Cubes, GLB Classifier & 3/3 LOD1 GLBs) verified!\n");
   return 0;
 }

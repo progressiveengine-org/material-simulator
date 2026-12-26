@@ -94,6 +94,7 @@
 #include "physics/underground_blast_3d_solver.h"
 #include "physics/kilometer_rift_3d_solver.h"
 #include "physics/pe_destructible_world.h"
+#include "physics/pe_glass_fracture.h"
 #include "physics/deep_armor_penetration_3d_solver.h"
 #include "physics/zob_baunatal_railing_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
@@ -1298,7 +1299,13 @@ struct DestructibleWorldPeScene {
   std::vector<std::shared_ptr<fs::Group>> attachment_groups;
   std::vector<std::shared_ptr<fs::Mesh>> glass_meshes;
   std::vector<std::shared_ptr<fs::Group>> branch_groups;
-  std::shared_ptr<fs::Group> windshield_crack_group;
+  std::shared_ptr<fs::Mesh> windshield_crack_mesh;
+  fs::TexturePtr windshield_crack_tex;
+  std::vector<std::shared_ptr<fs::Mesh>> vehicle_esg_cubes;
+  pe::physics::VehicleGlassRig glass_rig;
+  bool glass_ws_struck = false;
+  bool glass_esg_struck = false;
+  double last_glass_sync_t = -1.0;
   std::vector<std::shared_ptr<fs::Mesh>> debris_meshes;
   std::shared_ptr<fs::Points> spark_cloud;
   int built_veh_glb_mask = 0;
