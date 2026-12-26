@@ -96,6 +96,7 @@
 #include "physics/structural_collapse_rebar_3d_solver.h"
 #include "physics/surface_tension_oobleck_3d_solver.h"
 #include "physics/pc_airflow_cooling_3d_solver.h"
+#include "physics/salt_crystal_growth_3d_solver.h"
 #include "physics/tree_blast_wave_3d_solver.h"
 #include "physics/urban_blast_wave_3d_solver.h"
 #include "physics/underground_blast_3d_solver.h"
@@ -1646,6 +1647,27 @@ struct PcAirflowPeScene {
 [[nodiscard]] PcAirflowPeScene buildPcAirflow3DPEScene(const PcAirflowCooling3DSolver& sim);
 void syncPcAirflow3DPEScene(PcAirflowPeScene& pe_scene, const PcAirflowCooling3DSolver& sim);
 void setPcAirflowCameraView(PcAirflowPeScene& pe_scene, int view_idx);
+
+/// Scene 113 (Tab #69): 3D Salt Crystal Growth, Supersaturation Nucleation, Wulff Habit & Dendritic Brine Lab --
+/// Refractive Borosilicate Beaker, Evaporating Brine Meniscus, Hotplate, Seed Thread, Crystallographic
+/// Halite/Sapphire-CuSO4/Alum-Octahedron/NH4Cl-Dendrite Meshes & Rising Solutal Schlieren Ion Plume!
+struct SaltCrystalPeScene {
+  static constexpr int kMaxCrystalMeshes = 185;
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> brine_column_mesh;
+  std::shared_ptr<fs::Mesh> meniscus_ring_mesh;
+  std::shared_ptr<fs::Mesh> seed_string_mesh;
+  std::shared_ptr<fs::Mesh> hotplate_led_mesh;
+  std::vector<std::shared_ptr<fs::Mesh>> crystal_meshes;
+  std::shared_ptr<fs::Points> ion_plume_points;
+  int built_species = -1;
+  int view_mode = 0;  // 0=3/4 Beaker Lab Hero, 1=Gem Crystal Ultra-Macro, 2=Top-Down Meniscus View, 3=Side Elevation
+};
+
+[[nodiscard]] SaltCrystalPeScene buildSaltCrystal3DPEScene(const SaltCrystalGrowth3DSolver& sim);
+void syncSaltCrystal3DPEScene(SaltCrystalPeScene& pe_scene, const SaltCrystalGrowth3DSolver& sim);
+void setSaltCrystalCameraView(SaltCrystalPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

@@ -25360,6 +25360,383 @@ void syncPcAirflow3DPEScene(PcAirflowPeScene& pe_scene, const PcAirflowCooling3D
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 113 (Tab #69): 3D Salt Crystal Growth, Supersaturation Nucleation,
+// Wulff Faceted Habit (NaCl / CuSO4 Sapphire / Alum Octahedra / NH4Cl Dendrites)
+// ============================================================================
+
+namespace {
+
+fs::GeometryPtr buildSaltHabitGeometry(SaltSpeciesKind species) {
+  auto geo = fs::make<fs::BufferGeometry>();
+  std::vector<float> pos;
+  std::vector<std::uint32_t> idx;
+
+  auto pushTri = [&](const std::array<float, 3>& a,
+                     const std::array<float, 3>& b,
+                     const std::array<float, 3>& c) {
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3u);
+    pos.push_back(a[0]); pos.push_back(a[1]); pos.push_back(a[2]);
+    pos.push_back(b[0]); pos.push_back(b[1]); pos.push_back(b[2]);
+    pos.push_back(c[0]); pos.push_back(c[1]); pos.push_back(c[2]);
+    idx.push_back(base); idx.push_back(base + 1u); idx.push_back(base + 2u);
+  };
+
+  if (species == SaltSpeciesKind::AlumOctahedron) {
+    // True {111} regular octahedron (8 triangular diamond-like facets!)
+    const std::array<float, 3> v[6] = {
+        {0, 1.12f, 0}, {0, -1.12f, 0}, {1.0f, 0, 0}, {-1.0f, 0, 0}, {0, 0, 1.0f}, {0, 0, -1.0f},
+    };
+    const int f[8][3] = {
+        {0, 4, 2}, {0, 2, 5}, {0, 5, 3}, {0, 3, 4},
+        {1, 2, 4}, {1, 5, 2}, {1, 3, 5}, {1, 4, 3},
+    };
+    for (int i = 0; i < 8; ++i) pushTri(v[f[i][0]], v[f[i][1]], v[f[i][2]]);
+  } else if (species == SaltSpeciesKind::CuSO4Sapphire) {
+    // True sheared triclinic chalcanthite gem prism (oblique rhombohedral facets!)
+    const std::array<float, 3> v[8] = {
+        {-0.92f, -0.68f, -0.56f}, {+0.78f, -0.78f, -0.44f},
+        {+1.10f, -0.60f, +0.62f}, {-0.60f, -0.52f, +0.52f},
+        {-0.62f, +0.72f, -0.48f}, {+1.06f, +0.62f, -0.36f},
+        {+1.32f, +0.78f, +0.68f}, {-0.34f, +0.86f, +0.58f},
+    };
+    const int f[12][3] = {
+        {4, 5, 6}, {4, 6, 7}, {1, 0, 3}, {1, 3, 2},
+        {0, 1, 5}, {0, 5, 4}, {2, 3, 7}, {2, 7, 6},
+        {1, 2, 6}, {1, 6, 5}, {3, 0, 4}, {3, 4, 7},
+    };
+    for (int i = 0; i < 12; ++i) pushTri(v[f[i][0]], v[f[i][1]], v[f[i][2]]);
+  } else if (species == SaltSpeciesKind::NaClHalite) {
+    // Stepped skeletal NaCl Halite Hopper cube: 6 faces each subdivided into crisp terraced inward-stepped pyramid!
+    const float h = 0.96f;
+    const float inset = 0.62f;
+    const float depth = 0.72f;
+    auto addHopperFace = [&](std::array<float, 3> p0, std::array<float, 3> p1,
+                             std::array<float, 3> p2, std::array<float, 3> p3,
+                             std::array<float, 3> n) {
+      std::array<float, 3> ctr{
+          0.25f * (p0[0] + p1[0] + p2[0] + p3[0]),
+          0.25f * (p0[1] + p1[1] + p2[1] + p3[1]),
+          0.25f * (p0[2] + p1[2] + p2[2] + p3[2]),
+      };
+      auto lerp3 = [&](const std::array<float, 3>& p) -> std::array<float, 3> {
+        return {ctr[0] + (p[0] - ctr[0]) * inset - n[0] * (1.0f - depth),
+                ctr[1] + (p[1] - ctr[1]) * inset - n[1] * (1.0f - depth),
+                ctr[2] + (p[2] - ctr[2]) * inset - n[2] * (1.0f - depth)};
+      };
+      const auto q0 = lerp3(p0), q1 = lerp3(p1), q2 = lerp3(p2), q3 = lerp3(p3);
+      pushTri(p0, p1, q1); pushTri(p0, q1, q0);
+      pushTri(p1, p2, q2); pushTri(p1, q2, q1);
+      pushTri(p2, p3, q3); pushTri(p2, q3, q2);
+      pushTri(p3, p0, q0); pushTri(p3, q0, q3);
+      pushTri(q0, q1, q2); pushTri(q0, q2, q3);
+    };
+    addHopperFace({-h, -h, +h}, {+h, -h, +h}, {+h, +h, +h}, {-h, +h, +h}, {0, 0, 1});
+    addHopperFace({+h, -h, -h}, {-h, -h, -h}, {-h, +h, -h}, {+h, +h, -h}, {0, 0, -1});
+    addHopperFace({+h, -h, +h}, {+h, -h, -h}, {+h, +h, -h}, {+h, +h, +h}, {1, 0, 0});
+    addHopperFace({-h, -h, -h}, {-h, -h, +h}, {-h, +h, +h}, {-h, +h, -h}, {-1, 0, 0});
+    addHopperFace({-h, +h, +h}, {+h, +h, +h}, {+h, +h, -h}, {-h, +h, -h}, {0, 1, 0});
+    addHopperFace({-h, -h, -h}, {+h, -h, -h}, {+h, -h, +h}, {-h, -h, +h}, {0, -1, 0});
+  } else {
+    // NH4Cl elongated 3-axis orthogonal dendritic crystal star prism!
+    auto addSpindle = [&](int axis) {
+      std::array<float, 3> tipA{0, 0, 0}, tipB{0, 0, 0}, e1{0, 0, 0}, e2{0, 0, 0};
+      tipA[axis] = +1.45f; tipB[axis] = -1.45f;
+      e1[(axis + 1) % 3] = 0.42f;
+      e2[(axis + 2) % 3] = 0.42f;
+      std::array<float, 3> m1{-e1[0], -e1[1], -e1[2]}, m2{-e2[0], -e2[1], -e2[2]};
+      pushTri(tipA, e1, e2); pushTri(tipA, e2, m1); pushTri(tipA, m1, m2); pushTri(tipA, m2, e1);
+      pushTri(tipB, e2, e1); pushTri(tipB, m1, e2); pushTri(tipB, m2, m1); pushTri(tipB, e1, m2);
+    };
+    addSpindle(0); addSpindle(1); addSpindle(2);
+  }
+
+  geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  geo->setIndex(std::move(idx));
+  geo->computeVertexNormals();
+  return geo;
+}
+
+}  // namespace
+
+void setSaltCrystalCameraView(SaltCrystalPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+}
+
+SaltCrystalPeScene buildSaltCrystal3DPEScene(const SaltCrystalGrowth3DSolver& sim) {
+  SaltCrystalPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_salt_crystal_growth_113";
+  out.scene->background = fs::Color(0x060a12u);
+  out.built_species = static_cast<int>(sim.config().species);
+
+  // Full Studio Macro Lighting: 2048px softbox shadows + overhead SpotLight + glowing crystal backlight PointLight!
+  setupStudioLightingRig(*out.scene, 0.0, 0.46, 0.0, 3.6, true);
+
+  auto spot_t = fs::make<fs::Object3D>();
+  spot_t->position.set(0.0, 0.44, 0.0);
+  out.scene->add(spot_t);
+  auto spot = fs::spotLight(fs::Color(0xf8fafcu), 1.45, 7.5, 0.56, 0.68, 1.4);
+  spot->position.set(0.65, 3.25, 0.85);
+  spot->target = spot_t;
+  out.scene->add(spot);
+
+  const auto sp = sim.config().species;
+  const std::uint32_t gem_pt_hex = (sp == SaltSpeciesKind::CuSO4Sapphire) ? 0x2563ebu
+                                 : (sp == SaltSpeciesKind::AlumOctahedron) ? 0xbae6fdu
+                                 : (sp == SaltSpeciesKind::NH4ClDendrite)  ? 0x7dd3fcu : 0xfef3c7u;
+  auto crystal_pt = fs::pointLight(fs::Color(gem_pt_hex), 1.40, 2.4, 1.8);
+  crystal_pt->position.set(0.0, 0.42, 0.28);
+  out.scene->add(crystal_pt);
+
+  auto bench_tex = proceduralOpticalBreadboardTexture();
+  auto metal_tex = proceduralBrushedMetalTexture();
+
+  // Matte obsidian macro chemistry bench (y <= 0)
+  {
+    fs::MaterialParams bp{};
+    bp.color = fs::Color(0x1f2633u); bp.specular = fs::Color(0x18202cu); bp.shininess = 28.0; bp.map = bench_tex;
+    auto bmat = fs::phong(bp);
+    bmat->patch = createStudioAnisoMetalPatch(0.12, 0.72, 0.0, 0.06);
+    auto bench = fs::make<fs::Mesh>(fs::boxGeometry(4.2, 0.12, 4.2), bmat);
+    bench->position.set(0.0, -0.06, 0.0);
+    bench->receiveShadow = true;
+    out.scene->add(bench);
+  }
+
+  // Brushed stainless magnetic stirrer / laboratory hotplate plinth beneath the beaker
+  {
+    fs::MaterialParams hp{};
+    hp.color = fs::Color(0x283140u); hp.specular = fs::Color(0x94a3b8u); hp.shininess = 72.0; hp.map = metal_tex;
+    auto hmat = fs::phong(hp);
+    hmat->patch = createMetallicIblBumpPatch(0.76, 0.28, 0.14);
+    auto base = fs::make<fs::Mesh>(fs::boxGeometry(1.18, 0.06, 1.18), hmat);
+    base->position.set(0.0, -0.01, 0.0);
+    base->receiveShadow = true; base->castShadow = true;
+    out.scene->add(base);
+
+    fs::MaterialParams tp{};
+    tp.color = fs::Color(0xdbe4eeu); tp.specular = fs::Color(0xffffffu); tp.shininess = 128.0; tp.map = metal_tex;
+    auto top_mat = fs::phong(tp);
+    top_mat->patch = createMetallicIblBumpPatch(0.92, 0.16, 0.08);
+    auto plate = fs::make<fs::Mesh>(fs::cylinderGeometry(0.49, 0.50, 0.024, 36), top_mat);
+    plate->position.set(0.0, 0.022, 0.0);
+    plate->receiveShadow = true;
+    out.scene->add(plate);
+
+    // Hotplate live thermal LED ring (shifts glowing orange when hot -> cool blue at 20 C!)
+    fs::MaterialParams lp{}; lp.color = fs::Color(0xf97316u); lp.emissive = fs::Color(0xea580cu);
+    out.hotplate_led_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.51, 0.51, 0.012, 36, 1, true), fs::phong(lp));
+    out.hotplate_led_mesh->position.set(0.0, 0.024, 0.0);
+    out.scene->add(out.hotplate_led_mesh);
+
+    // Glass bridge rod across top of beaker + fine vertical nylon seed suspension thread!
+    auto rod = fs::make<fs::Mesh>(fs::cylinderGeometry(0.014, 0.014, 1.06, 12), top_mat);
+    rod->rotation.set(0.0, 0.0, 1.5707963);
+    rod->position.set(0.0, SaltCrystalGrowth3DSolver::kBeakerHeightM + 0.045, 0.0);
+    rod->castShadow = true;
+    out.scene->add(rod);
+
+    auto str_mat = fs::basic({.color = fs::Color(0xe2e8f0u), .name = "nylon_seed_thread"});
+    out.seed_string_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.0035, 0.0035, 0.54, 8), str_mat);
+    out.seed_string_mesh->position.set(0.0, 0.72, 0.0);
+    out.scene->add(out.seed_string_mesh);
+  }
+
+  // Translucent Refractive Brine Column inside the Beaker (shrinks vertically as water evaporates!)
+  {
+    const std::uint32_t brine_hex = (sp == SaltSpeciesKind::CuSO4Sapphire) ? 0x0ea5e9u
+                                  : (sp == SaltSpeciesKind::AlumOctahedron) ? 0xbae6fdu
+                                  : (sp == SaltSpeciesKind::NH4ClDendrite)  ? 0x7dd3fcu : 0x99f6e4u;
+    fs::MaterialParams bp{};
+    bp.color = fs::Color(brine_hex);
+    bp.specular = fs::Color(0xffffffu);
+    bp.shininess = 180.0;
+    bp.transparent = true;
+    bp.opacity = (sp == SaltSpeciesKind::CuSO4Sapphire) ? 0.30 : 0.16;
+    bp.depthWrite = false;
+    auto bmat = fs::phong(bp);
+    bmat->patch = createPbrClearcoatSssPatch(0.90, 0.06, 0.32, 0.08);
+    out.brine_column_mesh = fs::make<fs::Mesh>(
+        fs::cylinderGeometry(SaltCrystalGrowth3DSolver::kBeakerRadiusM - 0.014,
+                             SaltCrystalGrowth3DSolver::kBeakerRadiusM - 0.014, 1.0, 36),
+        bmat);
+    out.brine_column_mesh->renderOrder = 10;
+    out.scene->add(out.brine_column_mesh);
+
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(0xe0f2feu); mp.transparent = true; mp.opacity = 0.52; mp.depthWrite = false;
+    out.meniscus_ring_mesh = fs::make<fs::Mesh>(
+        fs::cylinderGeometry(SaltCrystalGrowth3DSolver::kBeakerRadiusM - 0.012,
+                             SaltCrystalGrowth3DSolver::kBeakerRadiusM - 0.012, 0.010, 36, 1, true),
+        fs::basic(mp));
+    out.meniscus_ring_mesh->renderOrder = 11;
+    out.scene->add(out.meniscus_ring_mesh);
+  }
+
+  // Refractive Borosilicate Glass Laboratory Beaker (open cylinder wall + glass base + graduation marks!)
+  {
+    const double R = SaltCrystalGrowth3DSolver::kBeakerRadiusM;
+    const double H = SaltCrystalGrowth3DSolver::kBeakerHeightM;
+    auto glass_mat = createRefractiveGlassWaterMaterial(false, 1.52, 0.78, 0.94, 0.99, "lab_beaker_glass");
+    auto wall = fs::make<fs::Mesh>(fs::cylinderGeometry(R, R, H, 40, 1, true), glass_mat);
+    wall->position.set(0.0, 0.036 + 0.5 * H, 0.0);
+    wall->renderOrder = 14;
+    out.scene->add(wall);
+    auto base = fs::make<fs::Mesh>(fs::cylinderGeometry(R, R, 0.020, 40), glass_mat);
+    base->position.set(0.0, 0.038, 0.0);
+    base->renderOrder = 13;
+    out.scene->add(base);
+    // White ceramic mL graduation stripes along glass front
+    auto tick_mat = fs::basic({.color = fs::Color(0xcbd5e1u)});
+    for (int m = 1; m <= 4; ++m) {
+      auto tk = fs::make<fs::Mesh>(fs::boxGeometry(0.065, 0.005, 0.004), tick_mat);
+      tk->position.set(-0.22, 0.14 + m * 0.17, R - 0.05);
+      tk->rotation.y = -0.45;
+      out.scene->add(tk);
+    }
+  }
+
+  // Crystallographic 3D Salt Crystal Pool (185 faceted gem crystals sharing species-specific Wulff geometry!)
+  {
+    auto c_geo = buildSaltHabitGeometry(sp);
+    fs::MaterialParams cp{};
+    if (sp == SaltSpeciesKind::CuSO4Sapphire) {
+      cp.color = fs::Color(0x0284c7u);
+      cp.emissive = fs::Color(0x0369a1u);
+      cp.emissiveIntensity = 0.42;
+      cp.specular = fs::Color(0xbae6fdu);
+      cp.shininess = 220.0;
+    } else if (sp == SaltSpeciesKind::AlumOctahedron) {
+      cp.color = fs::Color(0xe0f2feu);
+      cp.emissive = fs::Color(0x38bdf8u);
+      cp.emissiveIntensity = 0.16;
+      cp.specular = fs::Color(0xffffffu);
+      cp.shininess = 240.0;
+    } else if (sp == SaltSpeciesKind::NH4ClDendrite) {
+      cp.color = fs::Color(0xf1f5f9u);
+      cp.emissive = fs::Color(0x38bdf8u);
+      cp.emissiveIntensity = 0.22;
+      cp.specular = fs::Color(0xffffffu);
+      cp.shininess = 180.0;
+    } else {
+      // NaCl Halite: gleaming translucent ivory-pearl stepped Hopper cube!
+      cp.color = fs::Color(0xf8fafcu);
+      cp.emissive = fs::Color(0x94a3b8u);
+      cp.emissiveIntensity = 0.14;
+      cp.specular = fs::Color(0xffffffu);
+      cp.shininess = 210.0;
+    }
+    auto c_mat = fs::phong(cp);
+    c_mat->patch = createPbrClearcoatSssPatch(0.96, 0.12, 0.56, 0.07);
+
+    out.crystal_meshes.reserve(SaltCrystalPeScene::kMaxCrystalMeshes);
+    for (int i = 0; i < SaltCrystalPeScene::kMaxCrystalMeshes; ++i) {
+      auto cm = fs::make<fs::Mesh>(c_geo, c_mat);
+      cm->castShadow = true;
+      cm->receiveShadow = true;
+      cm->visible = false;
+      cm->renderOrder = 6;
+      out.scene->add(cm);
+      out.crystal_meshes.push_back(cm);
+    }
+  }
+
+  // Rising Solute-Depletion Schlieren Ion Plume (`fs::Points`)
+  {
+    auto pgeo = fs::make<fs::BufferGeometry>();
+    auto pmat = createVolumetricPlumeMaterial(5.8, false, "salt_brine_ion_plume");
+    out.ion_plume_points = fs::make<fs::Points>(pgeo, pmat);
+    out.ion_plume_points->renderOrder = 8;
+    out.ion_plume_points->frustumCulled = false;
+    out.scene->add(out.ion_plume_points);
+  }
+
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 10.0, 0.03, 40.0);
+  out.camera->position.set(0.85, 0.96, 1.48);
+  out.camera->lookAt(0.0, 0.46, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+  syncSaltCrystal3DPEScene(out, sim);
+  return out;
+}
+
+void syncSaltCrystal3DPEScene(SaltCrystalPeScene& pe_scene, const SaltCrystalGrowth3DSolver& sim) {
+  const auto& cfg = sim.config();
+  const auto& s = sim.summary();
+
+  // Update evaporating brine column height & meniscus ring
+  const double top_y = sim.currentWaterTopY();
+  const double col_h = std::max(0.06, top_y - 0.045);
+  if (pe_scene.brine_column_mesh) {
+    pe_scene.brine_column_mesh->position.set(0.0, 0.045 + 0.5 * col_h, 0.0);
+    pe_scene.brine_column_mesh->scale.set(1.0, col_h, 1.0);
+  }
+  if (pe_scene.meniscus_ring_mesh) {
+    pe_scene.meniscus_ring_mesh->position.set(0.0, top_y, 0.0);
+  }
+  if (pe_scene.seed_string_mesh) {
+    pe_scene.seed_string_mesh->visible = cfg.seed_on_string;
+  }
+  if (pe_scene.hotplate_led_mesh && pe_scene.hotplate_led_mesh->material) {
+    const double h01 = std::clamp((s.temp_c - 18.0) / 60.0, 0.0, 1.0);
+    pe_scene.hotplate_led_mesh->material->color = fs::Color(0.15 + 0.85 * h01, 0.65 - 0.25 * h01, 0.95 - 0.85 * h01);
+    pe_scene.hotplate_led_mesh->material->emissive = fs::Color(0.10 + 0.85 * h01, 0.45 - 0.22 * h01, 0.85 - 0.80 * h01);
+  }
+
+  // Sync all active 3D salt crystals (primary hanging gem + floor nuclei + dendrite arms!)
+  const auto& crysts = sim.crystals();
+  std::size_t ci = 0;
+  for (const auto& c : crysts) {
+    if (!c.active || ci >= pe_scene.crystal_meshes.size()) continue;
+    auto& m = pe_scene.crystal_meshes[ci++];
+    m->visible = true;
+    m->position.set(c.x, c.y, c.z);
+    m->rotation.set(c.rx, c.ry, c.rz);
+    // Elongate sapphire triclinic prisms slightly along c-axis; keep cubic/octahedral symmetric!
+    const double sx = c.radius_m * (cfg.species == SaltSpeciesKind::CuSO4Sapphire ? 1.18 : 1.0);
+    const double sy = c.radius_m * (cfg.species == SaltSpeciesKind::CuSO4Sapphire ? 0.88 : 1.0);
+    const double sz = c.radius_m * (cfg.species == SaltSpeciesKind::CuSO4Sapphire ? 0.78 : 1.0);
+    m->scale.set(sx, sy, sz);
+  }
+  for (; ci < pe_scene.crystal_meshes.size(); ++ci) {
+    if (pe_scene.crystal_meshes[ci]) pe_scene.crystal_meshes[ci]->visible = false;
+  }
+
+  // Sync rising solutal depletion Schlieren plume particles
+  if (pe_scene.ion_plume_points && pe_scene.ion_plume_points->geometry) {
+    if (!cfg.show_ion_plume) {
+      pe_scene.ion_plume_points->visible = false;
+    } else {
+      pe_scene.ion_plume_points->visible = true;
+      const auto& ions = sim.ions();
+      std::vector<float> pos;
+      std::vector<float> col;
+      pos.reserve(ions.size() * 3u);
+      col.reserve(ions.size() * 3u);
+      const bool is_cu = (cfg.species == SaltSpeciesKind::CuSO4Sapphire);
+      for (const auto& p : ions) {
+        pos.push_back(p.x); pos.push_back(p.y); pos.push_back(p.z);
+        const float d = p.depletion;
+        if (is_cu) {
+          col.push_back(0.18f + 0.55f * d);
+          col.push_back(0.68f + 0.28f * d);
+          col.push_back(1.00f);
+        } else {
+          col.push_back(0.62f + 0.35f * d);
+          col.push_back(0.86f + 0.12f * d);
+          col.push_back(0.98f);
+        }
+      }
+      pe_scene.ion_plume_points->geometry->setAttribute("position", fs::attr(std::move(pos), 3));
+      pe_scene.ion_plume_points->geometry->setAttribute("color", fs::attr(std::move(col), 3));
+      pe_scene.ion_plume_points->geometry->computeBoundingSphere();
+    }
+  }
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

@@ -115,6 +115,7 @@
     ipc_contact_28: 110,
     surface_tension_29: 111,
     pc_airflow_30: 112,
+    salt_crystal_31: 113,
   };
 
   let pe3dDebounceTimer = 0;
@@ -357,6 +358,9 @@
     }
     if (activeTab === "pc_airflow_30") {
       sc = 112;
+    }
+    if (activeTab === "salt_crystal_31") {
+      sc = 113;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1311,6 +1315,20 @@
           ["string", "number", "number", "number", "number", "number", "number", "number", "number", "number", "number"],
           [pr68, ir68, er68, cw68, gw68, du68, am68, gl68, ti68, sl68, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "salt_crystal_31") {
+        const sp69 = document.getElementById("inp-m69-species").value;
+        const ts69 = parseFloat(document.getElementById("inp-m69-tstart").value) || 68.0;
+        const te69 = parseFloat(document.getElementById("inp-m69-tend").value) || 20.0;
+        const cl69 = parseFloat(document.getElementById("inp-m69-cool").value) || 4.5;
+        const ev69 = parseFloat(document.getElementById("inp-m69-evap").value) || 0.85;
+        const cn69 = parseFloat(document.getElementById("inp-m69-conc").value) || 1.04;
+        const tl69 = parseFloat(document.getElementById("inp-m69-tl").value) || 3.5;
+        const sd69 = document.getElementById("inp-m69-seed").checked ? 1 : 0;
+        const pl69 = document.getElementById("inp-m69-plume").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_salt31_params", null,
+          ["string", "number", "number", "number", "number", "number", "number", "number", "number", "number"],
+          [sp69, ts69, te69, cl69, ev69, cn69, tl69, sd69, pl69, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1321,7 +1339,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1330,7 +1348,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=100";
+  const WASM_VER = "v=101";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4613,6 +4631,7 @@
       document.getElementById("panel-m66").classList.toggle("hidden", activeTab !== "ipc_contact_28");
       document.getElementById("panel-m67").classList.toggle("hidden", activeTab !== "surface_tension_29");
       document.getElementById("panel-m68").classList.toggle("hidden", activeTab !== "pc_airflow_30");
+      document.getElementById("panel-m69").classList.toggle("hidden", activeTab !== "salt_crystal_31");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -9784,6 +9803,150 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 113 (Tab #69): 3D Salt Crystal Growth, Supersaturation & Solubility Phase Diagram UI
+  function drawSalt31PhaseCanvas(pd) {
+    const cv = document.getElementById("canvas-m69-phase");
+    if (!cv || !pd || !pd.t_grid || !pd.c_sat || pd.t_grid.length < 2) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#080d16"; c.fillRect(0, 0, W, H);
+    const pL = 28, pR = 10, pT = 18, pB = 18;
+    const pw = W - pL - pR, ph = H - pT - pB;
+
+    let maxC = 50;
+    const mszw = Number(pd.mszw || 1.14);
+    for (const v of pd.c_sat) maxC = Math.max(maxC, v * mszw * 1.12);
+    maxC = Math.max(maxC, Number(pd.cur_c || 35) * 1.15);
+    const tMin = pd.t_grid[0], tMax = pd.t_grid[pd.t_grid.length - 1];
+    const sx = (t) => pL + (Math.max(0, Math.min(1, (t - tMin) / Math.max(1, tMax - tMin)))) * pw;
+    const sy = (v) => pT + ph - (Math.max(0, Math.min(1, v / maxC))) * ph;
+
+    // Grid lines
+    c.strokeStyle = "rgba(148,163,184,0.14)"; c.lineWidth = 1;
+    for (let k = 0; k <= 3; k++) {
+      const y = pT + (k / 3) * ph;
+      c.beginPath(); c.moveTo(pL, y); c.lineTo(W - pR, y); c.stroke();
+    }
+
+    // Metastable corridor fill between C_sat and MSZW
+    c.fillStyle = "rgba(56,189,248,0.12)";
+    c.beginPath();
+    pd.t_grid.forEach((t, i) => {
+      const x = sx(t), y = sy(pd.c_sat[i]);
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    });
+    for (let i = pd.t_grid.length - 1; i >= 0; i--) {
+      c.lineTo(sx(pd.t_grid[i]), sy(pd.c_sat[i] * mszw));
+    }
+    c.closePath();
+    c.fill();
+
+    // MSZW dashed nucleation line
+    c.strokeStyle = "#f59e0b"; c.lineWidth = 1.5; c.setLineDash([4, 3]);
+    c.beginPath();
+    pd.t_grid.forEach((t, i) => {
+      const x = sx(t), y = sy(pd.c_sat[i] * mszw);
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    });
+    c.stroke();
+    c.setLineDash([]);
+
+    // Solubility C_sat(T) curve
+    c.strokeStyle = "#38bdf8"; c.lineWidth = 2.2;
+    c.beginPath();
+    pd.t_grid.forEach((t, i) => {
+      const x = sx(t), y = sy(pd.c_sat[i]);
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    });
+    c.stroke();
+
+    // Live operating point (T, C)
+    const cx = sx(Number(pd.cur_t ?? 25));
+    const cy = sy(Number(pd.cur_c ?? 35));
+    c.fillStyle = "rgba(52,211,153,0.28)";
+    c.beginPath(); c.arc(cx, cy, 8, 0, Math.PI * 2); c.fill();
+    c.fillStyle = "#34d399";
+    c.beginPath(); c.arc(cx, cy, 4, 0, Math.PI * 2); c.fill();
+
+    c.font = "10px system-ui, sans-serif";
+    c.fillStyle = "#38bdf8"; c.fillText("C_sat(T)", pL, 12);
+    c.fillStyle = "#fbbf24"; c.fillText("MSZW", pL + 56, 12);
+    c.fillStyle = "#34d399"; c.fillText(`Now: ${Number(pd.cur_t ?? 25).toFixed(1)}C, ${Number(pd.cur_c ?? 35).toFixed(1)} g/100g`, pL + 102, 12);
+    c.fillStyle = "#94a3b8";
+    c.fillText(`${tMin}C`, pL, H - 4);
+    c.fillText(`${tMax}C`, W - pR - 22, H - 4);
+  }
+
+  function applySalt31Preset(species, tStart, tEnd, cool, evap, conc, tl, seedOn, msg) {
+    document.getElementById("inp-m69-species").value = species;
+    document.getElementById("inp-m69-tstart").value = String(tStart);
+    document.getElementById("val-m69-tstart").textContent = String(tStart);
+    document.getElementById("inp-m69-tend").value = String(tEnd);
+    document.getElementById("val-m69-tend").textContent = String(tEnd);
+    document.getElementById("inp-m69-cool").value = String(cool);
+    document.getElementById("val-m69-cool").textContent = String(cool);
+    document.getElementById("inp-m69-evap").value = String(evap);
+    document.getElementById("val-m69-evap").textContent = String(evap);
+    document.getElementById("inp-m69-conc").value = String(conc);
+    document.getElementById("val-m69-conc").textContent = String(conc);
+    document.getElementById("inp-m69-tl").value = String(tl);
+    document.getElementById("val-m69-tl").textContent = String(tl);
+    document.getElementById("inp-m69-seed").checked = !!seedOn;
+    simClockS = 0;
+    pushSlidersToPe3D("salt_crystal_31", true);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m69-species").addEventListener("change", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("salt_crystal_31", true);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m69-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m69-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_salt31_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m69-seed", "inp-m69-plume"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      pushSlidersToPe3D("salt_crystal_31", id === "inp-m69-seed");
+      forceTelemetryRefresh = true;
+    });
+  });
+  ["inp-m69-tstart", "inp-m69-tend", "inp-m69-cool", "inp-m69-evap", "inp-m69-conc", "inp-m69-tl"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("salt_crystal_31", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m69-p1").addEventListener("click", () => {
+    applySalt31Preset("cuso4_sapphire", 70, 20, 4.2, 0.75, 1.04, 3.5, true,
+      "CuSO4*5H2O SAPPHIRE PRISM: Steep cooling curve drives clean BCF spiral growth + rising blue depletion Schlieren plume!");
+  });
+  document.getElementById("btn-m69-p2").addEventListener("click", () => {
+    applySalt31Preset("nacl_halite", 52, 24, 1.5, 3.4, 1.06, 5.5, true,
+      "NaCl HALITE HOPPER CUBES: Flat solubility curve makes water evaporation dominate -> terraced hollow-face Hopper salt cubes!");
+  });
+  document.getElementById("btn-m69-p3").addEventListener("click", () => {
+    applySalt31Preset("alum_octahedron", 66, 18, 3.0, 0.55, 1.03, 3.0, true,
+      "KAl(SO4)2*12H2O ALUM OCTAHEDRON: Slow metastable cooling grows diamond-clear {111} octahedral single crystal gems!");
+  });
+  document.getElementById("btn-m69-p4").addEventListener("click", () => {
+    applySalt31Preset("nh4cl_dendrite", 74, 16, 18.0, 1.2, 1.26, 4.5, true,
+      "NH4Cl 3D SALT DENDRITES: Rapid thermal quench crosses MSZW -> Mullins-Sekerka instability shoots 3D fractal dendritic branches!");
+  });
+  document.getElementById("btn-m69-drop").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_salt31_drop_seed", null, [], []);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m69-reset").addEventListener("click", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("salt_crystal_31", true);
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -11108,6 +11271,33 @@
     updateTelemetry(items, kind, s.outcome || "3D PC AIRFLOW CFD ACTIVE");
   }
 
+  function renderTab69Salt31() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_salt31_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_salt31_phase_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.t_grid) drawSalt31PhaseCanvas(pd);
+
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 113: 3D Salt Crystal Growth (CNT Nucleation, BCF Facets, Hopper Cubes, Ostwald Ripening & Dendrites)", 22, 30);
+
+    const sigma = Number(s.supersaturation_sigma ?? 0);
+    const items = [
+      ["Salt Species & Regime", `${s.species_name || "CuSO4*5H2O Sapphire"} | ${s.growth_regime || "BCF GROWTH"} | t = ${Number(s.sim_hours ?? 0).toFixed(1)} hr`],
+      ["Brine Supersaturation", `T: ${Number(s.temp_c ?? 68).toFixed(1)} C | C: ${Number(s.concentration_g_100g ?? 46).toFixed(1)} vs C_sat: ${Number(s.solubility_g_100g ?? 45).toFixed(1)} g/100g | sigma = ${(sigma * 100).toFixed(1)}%`],
+      ["Crystal Yield & Clarity", `Primary Gem: ${Number(s.primary_crystal_mm ?? 6).toFixed(1)} mm | Total Salt: ${Number(s.total_crystal_mass_g ?? 0).toFixed(2)} g | Clarity: ${Number(s.gem_clarity_pct ?? 96).toFixed(0)}%`],
+      ["Nucleation & Ostwald", `Active: ${s.active_crystals ?? 1} | Nucleated: ${s.nucleated_total ?? 0} | Ostwald Dissolved: ${s.ostwald_dissolved ?? 0} | Dendrite Arms: ${s.dendrite_branches ?? 0}`],
+      ["Evaporation & Mass Audit", `H2O Level: ${Number(s.water_level_pct ?? 100).toFixed(1)}% (${Number(s.water_mass_g ?? 250).toFixed(0)} g) | CNT r*: ${Number(s.critical_radius_nm ?? 1.5).toFixed(2)} nm | Mass Err: ${Number(s.mass_conservation_err_pct ?? 0).toFixed(3)}%`],
+    ];
+    const kind = sigma < -0.01 ? "warn" : (sigma > 0.25 ? "warn" : "safe");
+    updateTelemetry(items, kind, s.outcome || "SALT CRYSTAL BEAKER ACTIVE");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -11216,6 +11406,7 @@
     else if (activeTab === "ipc_contact_28") renderTab66Ipc28();
     else if (activeTab === "surface_tension_29") renderTab67SurfaceFluid29();
     else if (activeTab === "pc_airflow_30") renderTab68PcAirflow30();
+    else if (activeTab === "salt_crystal_31") renderTab69Salt31();
     else renderMillingEmMultiscale();
   }
 

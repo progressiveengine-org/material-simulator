@@ -137,6 +137,7 @@
     <button class="tab" data-tab="ipc_contact_28" data-cat="structures" data-i18n="showcase.ipc_contact_28">3D IPC Interpenetration-Free Barrier Contact &amp; Coulomb Stick-Slip Friction (1000:1 CCD + Self-Fold Vise)</button>
     <button class="tab" data-tab="surface_tension_29" data-cat="fluids" data-i18n="showcase.surface_tension_29">3D Surface Tension, Worthington Jet, Lotus Wetting, DST Oobleck &amp; 65k-Photon QuasiRay++ Caustics</button>
     <button class="tab" data-tab="pc_airflow_30" data-cat="fluids" data-i18n="showcase.pc_airflow_30">3D PC Case Airflow &amp; Thermal Cooling CFD (Navier-Stokes, CPU/GPU/VRM, Positive vs Negative Pressure &amp; Dust)</button>
+    <button class="tab" data-tab="salt_crystal_31" data-cat="quantum" data-i18n="showcase.salt_crystal_31">3D Salt Crystal Growth &amp; Supersaturation Lab (NaCl Hopper, CuSO4 Sapphire, Alum Octahedra &amp; NH4Cl Dendrites)</button>
   </nav>
 
   <main class="workspace">
@@ -3236,6 +3237,61 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m69" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m69_species">Salt Crystal Species &amp; Lattice Habit</span>
+          <select id="inp-m69-species">
+            <option value="cuso4_sapphire">CuSO4*5H2O Chalcanthite (Sapphire Triclinic Prisms — Steep Cooling)</option>
+            <option value="nacl_halite">NaCl Halite (Cubic {100} &amp; Stepped Skeletal Hopper Cubes — Evaporation)</option>
+            <option value="alum_octahedron">KAl(SO4)2*12H2O Potassium Alum (Diamond-Clear {111} Octahedra)</option>
+            <option value="nh4cl_dendrite">NH4Cl Ammonium Chloride (Rapid 3D Fractal Salt Dendrites)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m69_view">3D Camera Framing</span>
+          <select id="inp-m69-view">
+            <option value="0">3/4 Borosilicate Beaker &amp; Hotplate Hero</option>
+            <option value="1">Macro Close-Up: Faceted Crystal &amp; Rising Ion Plume</option>
+            <option value="2">Top-Down Brine Meniscus &amp; Floating Hopper Crust</option>
+            <option value="3">Side Cross-Section: Seed Thread &amp; Beaker Floor Cluster</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m69_tstart">Initial Hot Brine Temperature (C)</span>: <strong id="val-m69-tstart">68</strong></span>
+          <input id="inp-m69-tstart" type="range" min="25" max="92" step="1" value="68" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m69_tend">Target Cooling Temperature (C)</span>: <strong id="val-m69-tend">20</strong></span>
+          <input id="inp-m69-tend" type="range" min="5" max="55" step="1" value="20" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m69_cool">Cooling Rate (C/hr, Slow = Clear Gem / Fast = Nucleation)</span>: <strong id="val-m69-cool">4.5</strong></span>
+          <input id="inp-m69-cool" type="range" min="0.2" max="25.0" step="0.2" value="4.5" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m69_evap">Water Evaporation Rate (%/hr, Drives NaCl Hoppers)</span>: <strong id="val-m69-evap">0.85</strong></span>
+          <input id="inp-m69-evap" type="range" min="0.0" max="4.0" step="0.05" value="0.85" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m69_conc">Initial Saturation Ratio C / C_sat (&lt;1 Dissolves, &gt;1.2 Labile)</span>: <strong id="val-m69-conc">1.04</strong></span>
+          <input id="inp-m69-conc" type="range" min="0.85" max="1.45" step="0.01" value="1.04" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m69_tl">Time-Lapse Speed (Simulated Hours / Real Second)</span>: <strong id="val-m69-tl">3.5</strong></span>
+          <input id="inp-m69-tl" type="range" min="0.5" max="12.0" step="0.5" value="3.5" />
+        </label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:12px;cursor:pointer;flex-wrap:wrap;">
+          <span><input id="inp-m69-seed" type="checkbox" checked style="width:auto;" /> <span data-i18n="ui.m69_seed">Suspended Seed Crystal</span></span>
+          <span><input id="inp-m69-plume" type="checkbox" checked style="width:auto;" /> <span data-i18n="ui.m69_plume">Schlieren Ion Plume</span></span>
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m69_plot">Live Solubility Phase Diagram: C_sat(T), MSZW &amp; Operating Point</span>
+          <canvas id="canvas-m69-phase" width="320" height="134" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#0b1120;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m69-p1" type="button" data-i18n="ui.m69_btn_p1">CuSO4 Sapphire</button>
+          <button id="btn-m69-p2" type="button" data-i18n="ui.m69_btn_p2">NaCl Hopper</button>
+          <button id="btn-m69-p3" type="button" data-i18n="ui.m69_btn_p3">Alum Octahedron</button>
+          <button id="btn-m69-p4" type="button" data-i18n="ui.m69_btn_p4">NH4Cl Dendrite</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m69-drop" type="button" data-i18n="ui.m69_drop">Drop Fresh Seed</button>
+          <button id="btn-m69-reset" type="button" class="primary" data-i18n="ui.m69_reset">Reset Brine Beaker</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -3341,8 +3397,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=100"></script>
+  <script src="quasiray_webgpu.js?v=101"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=100"></script>
+  <script src="app.js?v=101"></script>
 </body>
 </html>

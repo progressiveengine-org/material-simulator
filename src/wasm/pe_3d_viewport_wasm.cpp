@@ -64,6 +64,7 @@
 #include "physics/ipc_contact_barrier_3d_solver.h"
 #include "physics/surface_tension_oobleck_3d_solver.h"
 #include "physics/pc_airflow_cooling_3d_solver.h"
+#include "physics/salt_crystal_growth_3d_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
@@ -913,6 +914,16 @@ struct Pe3DViewportApp {
   ms::PcAirflowPeScene pc30_pe{};
   std::string last_pc30_json = "{}";
   std::string last_pc30_hist_json = "{}";
+
+  // Scene 113 (Tab #69): 3D Salt Crystal Growth, Supersaturation Nucleation & Dendritic Brine Lab
+  std::string salt31_species = "cuso4_sapphire";
+  double salt31_t_start = 68.0, salt31_t_end = 20.0, salt31_cool = 5.0, salt31_evap = 0.85, salt31_conc = 1.05, salt31_tl = 4.0;
+  bool salt31_seed = true, salt31_plume = true;
+  int salt31_view = 0;
+  std::unique_ptr<ms::SaltCrystalGrowth3DSolver> salt31_sim;
+  ms::SaltCrystalPeScene salt31_pe{};
+  std::string last_salt31_json = "{}";
+  std::string last_salt31_phase_json = "{}";
 
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
@@ -2374,6 +2385,33 @@ struct Pe3DViewportApp {
       orbit.target_yaw = 0.0; orbit.target_pitch = 1.38;
     } else {
       orbit.target_yaw = 0.24; orbit.target_pitch = 0.16;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
+  void rebuildSalt31() {
+    ms::SaltCrystalConfig c{};
+    c.species = ms::parseSaltSpeciesKind(salt31_species);
+    c.start_temp_c = std::clamp(salt31_t_start, 22.0, 92.0);
+    c.target_temp_c = std::clamp(salt31_t_end, 5.0, c.start_temp_c);
+    c.cooling_rate_c_hr = std::clamp(salt31_cool, 0.2, 25.0);
+    c.evap_rate_pct_hr = std::clamp(salt31_evap, 0.0, 4.0);
+    c.initial_conc_mult = std::clamp(salt31_conc, 0.85, 1.45);
+    c.timelapse_hrs_per_s = std::clamp(salt31_tl, 0.5, 12.0);
+    c.seed_on_string = salt31_seed;
+    c.show_ion_plume = salt31_plume;
+    salt31_sim = std::make_unique<ms::SaltCrystalGrowth3DSolver>(c);
+    (void)salt31_sim->step(0.016);
+    salt31_pe = ms::buildSaltCrystal3DPEScene(*salt31_sim);
+    ms::setSaltCrystalCameraView(salt31_pe, salt31_view);
+    if (salt31_view == 1) {
+      orbit.target_yaw = 0.35; orbit.target_pitch = 0.18;
+    } else if (salt31_view == 2) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 1.42;
+    } else if (salt31_view == 3) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 0.08;
+    } else {
+      orbit.target_yaw = 0.42; orbit.target_pitch = 0.34;
     }
     orbit.target_zoom = 1.0;
   }
@@ -3939,7 +3977,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 112:  // Scene 112 (Tab #68): 3D PC Case Airflow & Thermal Cooling CFD Lab!
-      default:
         if (!pc30_sim) rebuildPc30();
         if (pc30_sim && pc30_pe.scene) {
           if (!paused) {
@@ -3955,6 +3992,26 @@ struct Pe3DViewportApp {
             tx = 0.0; ty = 0.65; tz = 0.0; dist = 2.45;
           } else {
             tx = 0.0; ty = 0.65; tz = 0.0; dist = 2.28;
+          }
+        }
+        break;
+      case 113:  // Scene 113 (Tab #69): 3D Salt Crystal Growth, Supersaturation Nucleation & Dendritic Brine Lab!
+      default:
+        if (!salt31_sim) rebuildSalt31();
+        if (salt31_sim && salt31_pe.scene) {
+          if (!paused) {
+            (void)salt31_sim->step(dt);
+            ms::syncSaltCrystal3DPEScene(salt31_pe, *salt31_sim);
+          }
+          sc = salt31_pe.scene.get(); cam = salt31_pe.camera.get();
+          if (salt31_view == 1) {
+            tx = 0.0; ty = 0.44; tz = 0.0; dist = 1.05;
+          } else if (salt31_view == 2) {
+            tx = 0.0; ty = 0.44; tz = 0.0; dist = 1.68;
+          } else if (salt31_view == 3) {
+            tx = 0.0; ty = 0.46; tz = 0.0; dist = 1.72;
+          } else {
+            tx = 0.0; ty = 0.46; tz = 0.0; dist = 1.78;
           }
         }
         break;
@@ -4734,6 +4791,10 @@ struct Pe3DViewportApp {
         title = "PC Case 3D Air Temperature Field (Cool Intake -> Hot Exhaust Plume)"; unit = "C"; lo = 22.0; mid = 46.0; hi = 75.0;
         grad = "linear-gradient(90deg,#06b6d4,#22c55e,#facc15,#ef4444)";
         break;
+      case 113:
+        title = "Brine Relative Supersaturation sigma = (C - C_sat) / C_sat"; unit = "%"; lo = -10.0; mid = 15.0; hi = 45.0;
+        grad = "linear-gradient(90deg,#1e3a8a,#0284c7,#38bdf8,#e0f2fe)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -4781,7 +4842,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 112);
+  const int next = std::clamp(scene_index, 0, 113);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -4886,6 +4947,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Left-side 3/4 glass ATX Mid-Tower CFD showcase framing
     g_app.orbit.target_yaw = 0.24;
     g_app.orbit.target_pitch = 0.16;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 113 && g_app.active_scene != 113) {
+    // Chemistry macro 3/4 beaker showcase framing for 3D Salt Crystal Growth!
+    g_app.orbit.target_yaw = 0.42;
+    g_app.orbit.target_pitch = 0.34;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -8317,6 +8383,69 @@ PE3D_EXPORT const char* pe3d_pc30_history_json() {
   if (!g_app.pc30_sim) g_app.rebuildPc30();
   g_app.last_pc30_hist_json = g_app.pc30_sim ? g_app.pc30_sim->historyJson() : "{}";
   return g_app.last_pc30_hist_json.c_str();
+}
+
+// Scene 113 (Tab #69): 3D Salt Crystal Growth, Supersaturation Nucleation & Dendritic Brine Exports
+PE3D_EXPORT void pe3d_set_salt31_params(
+    const char* species, double t_start, double t_end, double cool_rate, double evap_rate,
+    double conc_mult, double tl_hrs, int seed_on, int show_plume, int force_reset) {
+  const std::string ns = species ? std::string(species) : "cuso4_sapphire";
+  const bool need_rebuild = (force_reset != 0) || !g_app.salt31_sim ||
+                            (ns != g_app.salt31_species) ||
+                            (std::abs(t_start - g_app.salt31_t_start) > 0.5) ||
+                            (std::abs(conc_mult - g_app.salt31_conc) > 0.01) ||
+                            ((seed_on != 0) != g_app.salt31_seed);
+  g_app.salt31_species = ns;
+  g_app.salt31_t_start = std::clamp(t_start, 22.0, 92.0);
+  g_app.salt31_t_end = std::clamp(t_end, 5.0, g_app.salt31_t_start);
+  g_app.salt31_cool = std::clamp(cool_rate, 0.2, 25.0);
+  g_app.salt31_evap = std::clamp(evap_rate, 0.0, 4.0);
+  g_app.salt31_conc = std::clamp(conc_mult, 0.85, 1.45);
+  g_app.salt31_tl = std::clamp(tl_hrs, 0.5, 12.0);
+  g_app.salt31_seed = (seed_on != 0);
+  g_app.salt31_plume = (show_plume != 0);
+  if (!g_app.ready) return;
+  if (need_rebuild) {
+    g_app.rebuildSalt31();
+  } else {
+    ms::SaltCrystalConfig c{};
+    c.species = ms::parseSaltSpeciesKind(g_app.salt31_species);
+    c.start_temp_c = g_app.salt31_t_start;
+    c.target_temp_c = g_app.salt31_t_end;
+    c.cooling_rate_c_hr = g_app.salt31_cool;
+    c.evap_rate_pct_hr = g_app.salt31_evap;
+    c.initial_conc_mult = g_app.salt31_conc;
+    c.timelapse_hrs_per_s = g_app.salt31_tl;
+    c.seed_on_string = g_app.salt31_seed;
+    c.show_ion_plume = g_app.salt31_plume;
+    g_app.salt31_sim->updateLiveControls(c);
+    if (g_app.salt31_pe.scene) ms::syncSaltCrystal3DPEScene(g_app.salt31_pe, *g_app.salt31_sim);
+  }
+}
+PE3D_EXPORT void pe3d_salt31_drop_seed() {
+  if (!g_app.salt31_sim) g_app.rebuildSalt31();
+  if (!g_app.salt31_sim) return;
+  g_app.salt31_sim->dropFreshSeed();
+  if (g_app.salt31_pe.scene) ms::syncSaltCrystal3DPEScene(g_app.salt31_pe, *g_app.salt31_sim);
+}
+PE3D_EXPORT void pe3d_salt31_set_view(int view_idx) {
+  g_app.salt31_view = std::clamp(view_idx, 0, 3);
+  if (g_app.salt31_pe.scene) ms::setSaltCrystalCameraView(g_app.salt31_pe, g_app.salt31_view);
+  if (g_app.salt31_view == 1) { g_app.orbit.target_yaw = 0.35; g_app.orbit.target_pitch = 0.18; }
+  else if (g_app.salt31_view == 2) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.42; }
+  else if (g_app.salt31_view == 3) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.08; }
+  else { g_app.orbit.target_yaw = 0.42; g_app.orbit.target_pitch = 0.34; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_salt31_status_json() {
+  if (!g_app.salt31_sim) g_app.rebuildSalt31();
+  g_app.last_salt31_json = g_app.salt31_sim ? g_app.salt31_sim->statusJson() : "{}";
+  return g_app.last_salt31_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_salt31_phase_json() {
+  if (!g_app.salt31_sim) g_app.rebuildSalt31();
+  g_app.last_salt31_phase_json = g_app.salt31_sim ? g_app.salt31_sim->phaseDiagramJson() : "{}";
+  return g_app.last_salt31_phase_json.c_str();
 }
 
 }  // extern "C"
