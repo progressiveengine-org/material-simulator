@@ -156,6 +156,7 @@ jobs:
             src/physics/pressurized_tank_bleve_3d_solver.cpp \
             src/physics/rail_derailment_3d_solver.cpp \
             src/physics/armor_regime_tester_3d_solver.cpp \
+            src/physics/shaped_charge_era_3d_solver.cpp \
             external/progressive-engine/src/physics/pe_destructible_world.cpp \
             external/progressive-engine/src/physics/pe_glass_fracture.cpp \
             src/physics/vv_benchmark_suite.cpp \

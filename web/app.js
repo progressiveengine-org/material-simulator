@@ -105,6 +105,7 @@
     tank_bleve_18: 100,
     rail_derail_19: 101,
     armor_regime_tester_20: 102,
+    shaped_charge_era_21: 103,
   };
 
   let pe3dDebounceTimer = 0;
@@ -314,6 +315,9 @@
     }
     if (activeTab === "armor_regime_tester_20") {
       sc = 102;
+    }
+    if (activeTab === "shaped_charge_era_21") {
+      sc = 103;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1147,6 +1151,20 @@
         pe3dMod.ccall("pe3d_set_armor_tester20_params", null, ["string", "string", "number", "number", "number", "number"],
           [pr, ar, sp, ob, th, ca]);
       }
+      if (scope === "all" || scope === "shaped_charge_era_21") {
+        const pr = document.getElementById("inp-m59-preset").value;
+        const ar = document.getElementById("inp-m59-array").value;
+        const ca = parseFloat(document.getElementById("inp-m59-cal").value) || 105.0;
+        const co = parseFloat(document.getElementById("inp-m59-cone").value) || 44.0;
+        const so = parseFloat(document.getElementById("inp-m59-standoff").value) || 2.6;
+        const th = parseFloat(document.getElementById("inp-m59-thick").value) || 380.0;
+        const ob = parseFloat(document.getElementById("inp-m59-obliq").value) || 25.0;
+        const cut = document.getElementById("inp-m59-cutaway").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_shaped_charge21_set_cutaway", null, ["number"], [cut]);
+        pe3dMod.ccall("pe3d_set_shaped_charge21_params", null,
+          ["string", "string", "number", "number", "number", "number", "number"],
+          [pr, ar, ca, co, so, th, ob]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1157,7 +1175,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -4436,6 +4454,7 @@
       document.getElementById("panel-m56").classList.toggle("hidden", activeTab !== "tank_bleve_18");
       document.getElementById("panel-m57").classList.toggle("hidden", activeTab !== "rail_derail_19");
       document.getElementById("panel-m58").classList.toggle("hidden", activeTab !== "armor_regime_tester_20");
+      document.getElementById("panel-m59").classList.toggle("hidden", activeTab !== "shaped_charge_era_21");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -8325,6 +8344,164 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 103 (Tab #59): 3D Shaped-Charge HEAT / EFP Liner Collapse, ERA Slicing & Composite Armor!
+  let lastShapedCurveData = null;
+  function drawShapedStandoffCurveCanvas(cd) {
+    const cv = document.getElementById("canvas-m59-standoff");
+    if (!cv || !cd || !cd.pts || !cd.pts.length) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#0b1120"; c.fillRect(0, 0, W, H);
+    const pL = 34, pR = 10, pT = 10, pB = 22;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    let maxPen = Math.max(450, cd.los_mm || 400);
+    for (const pt of cd.pts) maxPen = Math.max(maxPen, pt[1], pt[2], pt[3]);
+    maxPen = Math.ceil(maxPen / 100) * 100;
+
+    const sx = (so) => pL + ((so - 0.5) / 7.5) * pw;
+    const sy = (pen) => pT + (1.0 - Math.min(1.0, pen / maxPen)) * ph;
+
+    // Armor LOS thickness dashed threshold line
+    const ly = sy(cd.los_mm || 380);
+    c.strokeStyle = "rgba(148,163,184,0.65)"; c.lineWidth = 1; c.setLineDash([4, 3]);
+    c.beginPath(); c.moveTo(pL, ly); c.lineTo(pL + pw, ly); c.stroke();
+    c.setLineDash([]);
+
+    const drawSeries = (idx, color, dashed) => {
+      c.strokeStyle = color; c.lineWidth = 2;
+      if (dashed) c.setLineDash([5, 3]);
+      c.beginPath();
+      cd.pts.forEach((pt, i) => {
+        const x = sx(pt[0]), y = sy(pt[idx]);
+        if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+      });
+      c.stroke();
+      c.setLineDash([]);
+    };
+    drawSeries(1, "#f97316", false);
+    drawSeries(2, "#ef4444", true);
+    drawSeries(3, "#10b981", false);
+
+    // Current standoff operating marker
+    const cx = sx(cd.cur_so || 2.6), cy = sy(cd.cur_pen || 200);
+    c.strokeStyle = "#ffffff"; c.lineWidth = 1.8;
+    c.beginPath(); c.arc(cx, cy, 5, 0, Math.PI * 2); c.stroke();
+    c.beginPath(); c.moveTo(cx - 8, cy); c.lineTo(cx + 8, cy); c.moveTo(cx, cy - 8); c.lineTo(cx, cy + 8); c.stroke();
+
+    c.strokeStyle = "#475569"; c.lineWidth = 1; c.strokeRect(pL, pT, pw, ph);
+    c.fillStyle = "#cbd5e1"; c.font = "10px system-ui, sans-serif";
+    c.fillText("0.5D", pL, H - 6);
+    c.fillText("Standoff (D)", pL + pw * 0.38, H - 6);
+    c.fillText("8.0D", pL + pw - 22, H - 6);
+    c.fillText(`${maxPen}`, 3, pT + 9);
+    c.fillText("0", 14, pT + ph);
+  }
+
+  function applyShapedPreset(preset, arr, cal, cone, so, thick, obliq, viewIdx, msg) {
+    document.getElementById("inp-m59-preset").value = preset;
+    document.getElementById("inp-m59-array").value = arr;
+    document.getElementById("inp-m59-cal").value = String(cal);
+    document.getElementById("val-m59-cal").textContent = String(cal);
+    document.getElementById("inp-m59-cone").value = String(cone);
+    document.getElementById("val-m59-cone").textContent = String(cone);
+    document.getElementById("inp-m59-standoff").value = String(so);
+    document.getElementById("val-m59-standoff").textContent = String(so);
+    document.getElementById("inp-m59-thick").value = String(thick);
+    document.getElementById("val-m59-thick").textContent = String(thick);
+    document.getElementById("inp-m59-obliq").value = String(obliq);
+    document.getElementById("val-m59-obliq").textContent = String(obliq);
+    if (typeof viewIdx === "number") {
+      document.getElementById("inp-m59-view").value = String(viewIdx);
+      if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_shaped_charge21_set_view", null, ["number"], [viewIdx]);
+    }
+    simClockS = 0;
+    pushSlidersToPe3D("shaped_charge_era_21", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_shaped_charge21_detonate", null, [], []);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m59-preset").addEventListener("change", () => {
+    const pr = document.getElementById("inp-m59-preset").value;
+    const def = (pr === "heat_tandem_atgm") ? [152, 46, 2.8, 520, 25]
+              : (pr === "efp_tantalum")     ? [120, 134, 4.5, 160, 15]
+              : (pr === "custom_cone")      ? [110, 82, 3.0, 260, 20]
+                                            : [105, 44, 2.6, 380, 25];
+    document.getElementById("inp-m59-cal").value = String(def[0]);
+    document.getElementById("val-m59-cal").textContent = String(def[0]);
+    document.getElementById("inp-m59-cone").value = String(def[1]);
+    document.getElementById("val-m59-cone").textContent = String(def[1]);
+    document.getElementById("inp-m59-standoff").value = String(def[2]);
+    document.getElementById("val-m59-standoff").textContent = String(def[2]);
+    document.getElementById("inp-m59-thick").value = String(def[3]);
+    document.getElementById("val-m59-thick").textContent = String(def[3]);
+    document.getElementById("inp-m59-obliq").value = String(def[4]);
+    document.getElementById("val-m59-obliq").textContent = String(def[4]);
+    simClockS = 0; syncPe3DScene(); pushSlidersToPe3D("shaped_charge_era_21", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m59-array").addEventListener("change", () => {
+    simClockS = 0; pushSlidersToPe3D("shaped_charge_era_21", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m59-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m59-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_shaped_charge21_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m59-cutaway").addEventListener("change", () => {
+    const cut = document.getElementById("inp-m59-cutaway").checked ? 1 : 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_shaped_charge21_set_cutaway", null, ["number"], [cut]);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m59-cal", "inp-m59-cone", "inp-m59-standoff", "inp-m59-thick", "inp-m59-obliq"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("shaped_charge_era_21", false); forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("canvas-m59-standoff").addEventListener("click", (ev) => {
+    const cv = ev.currentTarget;
+    const rect = cv.getBoundingClientRect();
+    const rx = (ev.clientX - rect.left) * (cv.width / Math.max(1, rect.width));
+    const u = Math.max(0, Math.min(1, (rx - 34) / (cv.width - 44)));
+    const so = (0.5 + u * 7.5).toFixed(1);
+    document.getElementById("inp-m59-standoff").value = so;
+    document.getElementById("val-m59-standoff").textContent = so;
+    simClockS = 0; pushSlidersToPe3D("shaped_charge_era_21", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_shaped_charge21_detonate", null, [], []);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m59-heat-rha").addEventListener("click", () => {
+    applyShapedPreset("heat_pg7v", "monolithic_rha", 105, 44, 3.0, 380, 22, 0,
+      "HEAT vs MONOLITHIC RHA: 8.4 km/s copper jet drills copper-lined hydrodynamic cavity straight through 380 mm RHA!");
+  });
+  document.getElementById("btn-m59-heat-era").addEventListener("click", () => {
+    applyShapedPreset("heat_pg7v", "era_kontakt5", 105, 44, 2.6, 380, 25, 0,
+      "HEAT vs ERA KONTAKT-5: 4S22 detonates & oblique 15mm steel flyer slices/deflects jet segments -- main RHA survives!");
+  });
+  document.getElementById("btn-m59-tandem-era").addEventListener("click", () => {
+    applyShapedPreset("heat_tandem_atgm", "era_kontakt5", 152, 46, 2.8, 520, 25, 0,
+      "TANDEM ATGM vs ERA: 45mm precursor clears ERA flyer early -> main 152mm 9.5 km/s jet punches clean through 520 mm RHA!");
+  });
+  document.getElementById("btn-m59-efp-spaced").addEventListener("click", () => {
+    applyShapedPreset("efp_tantalum", "spaced_whipple", 120, 134, 5.2, 160, 15, 0,
+      "EFP 134 deg vs SPACED ARMOR: dish inverts into single 2.15 km/s coherent penetrator -- immune to standoff jet breakup!");
+  });
+  document.getElementById("btn-m59-detonate").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      simClockS = 0;
+      pe3dMod.ccall("pe3d_shaped_charge21_detonate", null, [], []);
+      showPe3DInspector("CJ detonation wave initiated at warhead base -> live Birkhoff-PER liner collapse!");
+    }
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m59-reset").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_shaped_charge21_reset", null, [], []);
+      showPe3DInspector("Fresh intact warhead, ERA cassette & main RHA block loaded into cutaway test rig.");
+    }
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -9297,6 +9474,68 @@
     updateTelemetry(items, kind, s.outcome || "ARMOR REGIME TESTER ARMED");
   }
 
+  function renderTab59ShapedCharge21() {
+    let s = {};
+    let cd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_shaped_charge21_status_json", "string", [], []) || "{}");
+        cd = JSON.parse(pe3dMod.ccall("pe3d_shaped_charge21_curve_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (cd && cd.pts) {
+      lastShapedCurveData = cd;
+      drawShapedStandoffCurveCanvas(cd);
+    }
+
+    // 2D Engineering View: High-res Standoff Curve (HEAT vs ERA vs EFP) & Penetration Budget!
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 103: Shaped-Charge (HEAT) / EFP Standoff & ERA Disruption Analysis (Birkhoff-PER + Tate-Alekseevskii)", 22, 30);
+    if (cd && cd.pts && cd.pts.length) {
+      const pL = 62, pR = 28, pT = 54, pB = 50;
+      const pw = W - pL - pR, ph = H - pT - pB;
+      let maxPen = Math.max(450, cd.los_mm || 400);
+      for (const pt of cd.pts) maxPen = Math.max(maxPen, pt[1], pt[2], pt[3]);
+      maxPen = Math.ceil(maxPen / 100) * 100;
+      const sx = (so) => pL + ((so - 0.5) / 7.5) * pw;
+      const sy = (pen) => pT + (1.0 - Math.min(1.0, pen / maxPen)) * ph;
+
+      ctx.strokeStyle = "#334155"; ctx.strokeRect(pL, pT, pw, ph);
+      const ly = sy(cd.los_mm || 380);
+      ctx.strokeStyle = "#94a3b8"; ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(pL, ly); ctx.lineTo(pL + pw, ly); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#cbd5e1"; ctx.font = "12px system-ui, sans-serif";
+      ctx.fillText(`Main RHA LOS = ${Number(cd.los_mm || 380).toFixed(0)} mm`, pL + 10, ly - 6);
+
+      const plot = (idx, color, label, offY) => {
+        ctx.strokeStyle = color; ctx.lineWidth = 3;
+        ctx.beginPath();
+        cd.pts.forEach((pt, i) => {
+          const x = sx(pt[0]), y = sy(pt[idx]);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.fillStyle = color; ctx.fillText(label, pL + pw - 195, pT + 20 + offY);
+      };
+      plot(1, "#f97316", "HEAT vs Monolithic RHA", 0);
+      plot(2, "#ef4444", "HEAT vs ERA Kontakt-5", 18);
+      plot(3, "#10b981", "EFP 134 deg (Standoff-Immune)", 36);
+    }
+
+    const items = [
+      ["Warhead Regime & Timeline", `${s.regime_code || "HEAT_JET"} | t = ${Number(s.sim_time_us ?? 0).toFixed(1)} us | ${s.phase_label || "ARMED"}`],
+      ["Birkhoff-PER Kinematics", `v_tip ${Number(s.jet_tip_vel_ms ?? 8400).toFixed(0)} m/s | Slug ${Number(s.slug_vel_ms ?? 720).toFixed(0)} m/s | Breakup t_b ${Number(s.breakup_time_us ?? 135).toFixed(0)} us${s.jet_particulated ? " (PARTICULATED)" : ""}`],
+      ["ERA / Composite Disruption", `Loss ${Number(s.disruption_pct ?? 0).toFixed(0)}% | ERA ${s.era_triggered ? "DETONATED" : "Intact"} | Segments Sliced ${s.segments_disrupted ?? 0}`],
+      ["Tate-Alekseevskii Cavity", `Depth ${Number(s.current_pen_mm ?? 0).toFixed(0)} / Max ${Number(s.max_pen_mm ?? 0).toFixed(0)} mm vs LOS ${Number(s.main_los_mm ?? 419).toFixed(0)} mm`],
+      ["Behind-Armor Outcome", `${s.main_perforated ? "PERFORATED" : "ARRESTED"} | Residual Jet ${Number(s.residual_vel_ms ?? 0).toFixed(0)} m/s | Cone ${Number(s.cone_angle_deg ?? 44).toFixed(0)} deg | SO ${Number(s.standoff_calibers ?? 2.6).toFixed(1)} D`],
+    ];
+    const kind = s.main_perforated ? "danger" : (s.era_triggered ? "warn" : "safe");
+    updateTelemetry(items, kind, s.outcome || "SHAPED CHARGE ARMED");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -9395,6 +9634,7 @@
     else if (activeTab === "tank_bleve_18") renderTab56TankBleve18();
     else if (activeTab === "rail_derail_19") renderTab57RailDerail19();
     else if (activeTab === "armor_regime_tester_20") renderTab58ArmorTester20();
+    else if (activeTab === "shaped_charge_era_21") renderTab59ShapedCharge21();
     else renderMillingEmMultiscale();
   }
 

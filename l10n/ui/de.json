@@ -570,5 +570,22 @@
   "ui.m58_edge_slowplug": "Grenzfall: 152mm 280m/s (Beule+Pfropf)",
   "ui.m58_edge_shatter": "Grenzfall: APCR Shatter Gap (AR500)",
   "ui.m58_edge_graze": "Kontrast: 152mm vs 140mm @78° (Abpraller)",
-  "ui.m58_cutaway": "Metallurgischer Plattenschnitt (z <= 0)"
+  "ui.m58_cutaway": "Metallurgischer Plattenschnitt (z <= 0)",
+  "showcase.shaped_charge_era_21": "3D Hohlladung HEAT / EFP-Einlage, ERA-Reaktivpanzerung & Chobham/NERA",
+  "ui.m59_preset": "Gefechtskopf (HEAT / Tandem / EFP)",
+  "ui.m59_array": "Mehrschicht-Panzerungsschutz",
+  "ui.m59_view": "3D-Kameraperspektive",
+  "ui.m59_cutaway": "3/4-Metallurgieschnitt (z <= 0)",
+  "ui.m59_cal": "Ladungskaliber D (mm)",
+  "ui.m59_cone": "Einlagenwinkel 2a (42°=HEAT / 134°=EFP)",
+  "ui.m59_standoff": "Abstand Standoff (Kaliber D)",
+  "ui.m59_thick": "Hauptpanzerung RHA-Dicke (mm)",
+  "ui.m59_obliq": "Neigung der Hauptpanzerung (°)",
+  "ui.m59_curve": "Standoff-Kurve: HEAT vs ERA vs EFP (Klick testet!)",
+  "ui.m59_btn_heat_rha": "HEAT vs RHA",
+  "ui.m59_btn_heat_era": "HEAT vs ERA (Schnitt!)",
+  "ui.m59_btn_tandem_era": "Tandem vs ERA",
+  "ui.m59_btn_efp_spaced": "EFP 134° vs Abstand",
+  "ui.m59_detonate": "Ladung zünden",
+  "ui.m59_reset": "Prüfstand zurücksetzen"
 }

@@ -21948,6 +21948,558 @@ void syncArmorRegimeTester3DPEScene(ArmorRegimeTesterPeScene& pe_scene, const Ar
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 103 (Tab #59): 3D Shaped-Charge (HEAT) / EFP Liner Collapse,
+// Physical ERA Flyer-Plate Slicing & Multi-Layer Composite Armor!
+// ============================================================================
+
+void setShapedChargeEraCameraView(ShapedChargeEraPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 4);
+}
+
+ShapedChargeEraPeScene buildShapedChargeEra3DPEScene(const ShapedChargeEra3DSolver& sim) {
+  ShapedChargeEraPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_shaped_charge_era_103";
+  out.scene->background = fs::Color(0x141d2bu);
+  setupStudioLightingRig(*out.scene, 0.25, 1.75, 0.0, 10.0, false);
+
+  // Balanced raking metallurgical studio lights (highlights collapsing copper cone, ERA flyers & copper-lined cavity!)
+  {
+    auto rake_front = fs::directionalLight(fs::Color(0xfff0d8u), 0.62);
+    rake_front->position.set(-4.8, 4.2, 2.8);
+    out.scene->add(rake_front);
+    auto rake_rear = fs::directionalLight(fs::Color(0xc8e0ffu), 0.56);
+    rake_rear->position.set(+4.8, 3.6, 2.6);
+    out.scene->add(rake_rear);
+  }
+
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.03, 140.0);
+  out.camera->position.set(-0.2, 2.1, 3.2);
+  out.camera->lookAt(0.15, ShapedChargeEra3DSolver::kAxisY, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  auto metal_tex = proceduralBrushedMetalTexture();
+  auto conc_tex = proceduralConcreteMasonryTexture();
+
+  // 1. Proving-Ground Ballistic Bunker Floor, Calibrated Scale Wall & Steel Armor Pedestal
+  {
+    fs::MaterialParams flp{};
+    flp.color = fs::Color(0x363e47u);
+    flp.map = conc_tex;
+    flp.shininess = 16.0;
+    auto floor = fs::make<fs::Mesh>(fs::boxGeometry(16.0, 0.20, 10.0), fs::phong(flp));
+    floor->position.set(0.4, -0.10, 0.0);
+    floor->receiveShadow = true;
+    out.scene->add(floor);
+
+    fs::MaterialParams ylp{};
+    ylp.color = fs::Color(0xeab308u);
+    ylp.shininess = 24.0;
+    auto yel_mat = fs::phong(ylp);
+    for (double sz : {-1.15, +1.15}) {
+      auto stripe = fs::make<fs::Mesh>(fs::boxGeometry(10.0, 0.014, 0.08), yel_mat);
+      stripe->position.set(0.4, 0.007, sz);
+      out.scene->add(stripe);
+    }
+
+    // Calibrated ballistic test bay back wall (z = -3.8 m) with 0.5 m grid lines
+    fs::MaterialParams bwp{};
+    bwp.color = fs::Color(0x242e3cu);
+    bwp.map = conc_tex;
+    bwp.shininess = 10.0;
+    auto back_wall = fs::make<fs::Mesh>(fs::boxGeometry(16.0, 5.8, 0.22), fs::phong(bwp));
+    back_wall->position.set(0.4, 2.8, -3.85);
+    out.scene->add(back_wall);
+    fs::MaterialParams rlp{};
+    rlp.color = fs::Color(0x64748bu);
+    auto rule_mat = fs::phong(rlp);
+    for (double hy : {0.85, 1.65, 2.45}) {
+      auto hline = fs::make<fs::Mesh>(fs::boxGeometry(9.0, 0.015, 0.02), rule_mat);
+      hline->position.set(0.3, hy, -3.72);
+      out.scene->add(hline);
+    }
+    for (double vx : {-1.5, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0}) {
+      auto vline = fs::make<fs::Mesh>(fs::boxGeometry(0.015, 3.0, 0.02), rule_mat);
+      vline->position.set(vx, 1.6, -3.72);
+      out.scene->add(vline);
+    }
+
+    // Heavy armored target plinth beneath main armor + rear catcher wall
+    fs::MaterialParams stp{};
+    stp.color = fs::Color(0x28313du);
+    stp.map = metal_tex;
+    stp.shininess = 54.0;
+    auto frame_mat = fs::phong(stp);
+    out.front_trunnion_group = fs::make<fs::Group>();
+    out.scene->add(out.front_trunnion_group);
+    for (double tz : {-0.76, +0.76}) {
+      auto addP = [&](const std::shared_ptr<fs::Mesh>& m) {
+        if (tz > 0.0) out.front_trunnion_group->add(m);
+        else out.scene->add(m);
+      };
+      auto post = fs::make<fs::Mesh>(fs::boxGeometry(0.36, 1.05, 0.22), frame_mat);
+      post->position.set(0.76, 0.525, tz);
+      post->castShadow = true;
+      addP(post);
+    }
+    auto trap = fs::make<fs::Mesh>(fs::boxGeometry(1.0, 3.0, 3.0), frame_mat);
+    trap->position.set(3.2, 1.5, 0.0);
+    out.scene->add(trap);
+
+    // Subtle calibration laser along horizontal jet axis (y = kAxisY, z = 0)
+    fs::MaterialParams lp{};
+    lp.color = fs::Color(0x38bdf8u);
+    lp.emissive = fs::Color(0x0ea5e9u);
+    lp.emissiveIntensity = 0.85;
+    lp.transparent = true;
+    lp.opacity = 0.30;
+    out.axis_laser_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.005, 0.005, 4.2, 8), fs::phong(lp));
+    out.axis_laser_mesh->position.set(0.55, ShapedChargeEra3DSolver::kAxisY, 0.0);
+    out.axis_laser_mesh->rotation.z = -1.5707963267948966;
+    out.scene->add(out.axis_laser_mesh);
+  }
+
+  // 2. Live Deforming 3D Warhead Casing + Octol Explosive + Collapsing Copper/Tantalum Liner!
+  {
+    auto w_geo = fs::make<fs::BufferGeometry>();
+    const auto wm = sim.buildWarheadAndLinerMesh();
+    w_geo->setAttribute("position", fs::attr(wm.positions, 3));
+    w_geo->setAttribute("normal", fs::attr(wm.normals, 3));
+    w_geo->setAttribute("uv", fs::attr(wm.uvs, 2));
+    w_geo->setAttribute("color", fs::attr(wm.colors, 3));
+    w_geo->setIndex(wm.indices);
+    w_geo->computeVertexNormals();
+    fs::MaterialParams wmp{};
+    wmp.color = fs::Color(0xffffffu);
+    wmp.specular = fs::Color(0xcbd5e1u);
+    wmp.vertexColors = true;
+    wmp.map = metal_tex;
+    wmp.shininess = 104.0;
+    wmp.side = fs::Side::Double;
+    out.warhead_mesh = fs::make<fs::Mesh>(w_geo, fs::phong(wmp));
+    out.warhead_mesh->castShadow = true;
+    out.scene->add(out.warhead_mesh);
+
+    // Optional Tandem Precursor 45 mm Nose Charge (visible for HeatTandemAtgm prior to precursor detonation!)
+    out.precursor_group = fs::make<fs::Group>();
+    fs::MaterialParams pcp{};
+    pcp.color = fs::Color(0x334155u);
+    pcp.map = metal_tex;
+    pcp.shininess = 64.0;
+    auto pc_mat = fs::phong(pcp);
+    fs::MaterialParams cup{};
+    cup.color = fs::Color(0xd97706u);
+    cup.specular = fs::Color(0xfde68au);
+    cup.shininess = 120.0;
+    auto cu_mat = fs::phong(cup);
+    auto rod = fs::make<fs::Mesh>(fs::cylinderGeometry(0.014, 0.014, 0.16, 12), pc_mat);
+    rod->rotation.z = -1.5707963267948966;
+    rod->position.set(0.06, 0.0, 0.0);
+    out.precursor_group->add(rod);
+    auto body = fs::make<fs::Mesh>(fs::cylinderGeometry(0.042, 0.042, 0.11, 16), pc_mat);
+    body->rotation.z = -1.5707963267948966;
+    body->position.set(0.14, 0.0, 0.0);
+    out.precursor_group->add(body);
+    auto cone = fs::make<fs::Mesh>(fs::coneGeometry(0.036, 0.065, 16), cu_mat);
+    cone->rotation.z = +1.5707963267948966;
+    cone->position.set(0.165, 0.0, 0.0);
+    out.precursor_group->add(cone);
+    out.scene->add(out.precursor_group);
+  }
+
+  // 3. Front Multi-Layer Protection Modules (ERA Kontakt-5 / Chobham Ceramic / NERA Bulging / Spaced Screen)
+  {
+    fs::MaterialParams erap{};
+    erap.color = fs::Color(0x374151u);
+    erap.specular = fs::Color(0x94a3b8u);
+    erap.map = metal_tex;
+    erap.shininess = 82.0;
+    auto era_steel = fs::phong(erap);
+    fs::MaterialParams hep{};
+    hep.color = fs::Color(0xd97706u);
+    hep.emissive = fs::Color(0x92400eu);
+    hep.emissiveIntensity = 0.28;
+    hep.shininess = 24.0;
+    auto he_mat = fs::phong(hep);
+
+    // 3a. Heavy Oblique ERA Kontakt-5 Cassette (55 deg slope -> 15mm front steel flyer + 4S22 HE + 8mm rear steel!)
+    out.era_group = fs::make<fs::Group>();
+    out.era_front_flyer = fs::make<fs::Mesh>(fs::boxGeometry(0.032, 0.72, 0.72), era_steel);
+    out.era_front_flyer->castShadow = true;
+    out.era_group->add(out.era_front_flyer);
+    out.era_he_layer = fs::make<fs::Mesh>(fs::boxGeometry(0.044, 0.68, 0.68), he_mat);
+    out.era_group->add(out.era_he_layer);
+    out.era_rear_flyer = fs::make<fs::Mesh>(fs::boxGeometry(0.022, 0.72, 0.72), era_steel);
+    out.era_rear_flyer->castShadow = true;
+    out.era_group->add(out.era_rear_flyer);
+    out.scene->add(out.era_group);
+
+    // 3b. Chobham Composite (Outer Steel + Thick White-Cream SiC/Al2O3 Brittle Armor Ceramic + Gold Kevlar Backing!)
+    out.chobham_group = fs::make<fs::Group>();
+    auto ch_outer = fs::make<fs::Mesh>(fs::boxGeometry(0.035, 1.15, 1.15), era_steel);
+    ch_outer->position.set(0.14, ShapedChargeEra3DSolver::kAxisY, 0.0);
+    out.chobham_group->add(ch_outer);
+    fs::MaterialParams cerp{};
+    cerp.color = fs::Color(0xe2e8f0u);
+    cerp.specular = fs::Color(0xffffffu);
+    cerp.shininess = 68.0;
+    auto ch_cer = fs::make<fs::Mesh>(fs::boxGeometry(0.16, 1.12, 1.12), fs::phong(cerp));
+    ch_cer->position.set(0.245, ShapedChargeEra3DSolver::kAxisY, 0.0);
+    out.chobham_group->add(ch_cer);
+    fs::MaterialParams kevp{};
+    kevp.color = fs::Color(0xca8a04u);
+    kevp.shininess = 18.0;
+    auto ch_kev = fs::make<fs::Mesh>(fs::boxGeometry(0.06, 1.12, 1.12), fs::phong(kevp));
+    ch_kev->position.set(0.365, ShapedChargeEra3DSolver::kAxisY, 0.0);
+    out.chobham_group->add(ch_kev);
+    out.scene->add(out.chobham_group);
+
+    // 3c. NERA Bulging Sandwich Array (3 slanted steel-elastomer-steel pairs that bulge inward into jet!)
+    out.nera_group = fs::make<fs::Group>();
+    fs::MaterialParams rubp{};
+    rubp.color = fs::Color(0x111827u);
+    rubp.shininess = 10.0;
+    auto rub_mat = fs::phong(rubp);
+    for (int i = 0; i < 3; ++i) {
+      const double nx = 0.08 + 0.14 * static_cast<double>(i);
+      auto fp = fs::make<fs::Mesh>(fs::boxGeometry(0.018, 0.88, 0.88), era_steel);
+      fp->position.set(nx - 0.022, ShapedChargeEra3DSolver::kAxisY, 0.0);
+      fp->rotation.z = -0.82;
+      out.nera_group->add(fp);
+      out.nera_front_plates.push_back(std::move(fp));
+
+      auto rub = fs::make<fs::Mesh>(fs::boxGeometry(0.026, 0.86, 0.86), rub_mat);
+      rub->position.set(nx, ShapedChargeEra3DSolver::kAxisY, 0.0);
+      rub->rotation.z = -0.82;
+      out.nera_group->add(rub);
+
+      auto rp = fs::make<fs::Mesh>(fs::boxGeometry(0.018, 0.88, 0.88), era_steel);
+      rp->position.set(nx + 0.022, ShapedChargeEra3DSolver::kAxisY, 0.0);
+      rp->rotation.z = -0.82;
+      out.nera_group->add(rp);
+      out.nera_rear_plates.push_back(std::move(rp));
+    }
+    out.scene->add(out.nera_group);
+
+    // 3d. Spaced Whipple Outer Steel Screen (x = 0.02 m -> 53 cm wide air gap before main RHA at 0.55 m!)
+    out.spaced_group = fs::make<fs::Group>();
+    auto scr = fs::make<fs::Mesh>(fs::boxGeometry(0.028, 1.18, 1.18), era_steel);
+    scr->position.set(0.02, ShapedChargeEra3DSolver::kAxisY, 0.0);
+    out.spaced_group->add(scr);
+    out.scene->add(out.spaced_group);
+  }
+
+  // 4. Main Sloped RHA Armor Block with Live Growing Hydrodynamic Cavity & Copper Lining!
+  {
+    out.armor_pivot_group = fs::make<fs::Group>();
+    out.scene->add(out.armor_pivot_group);
+
+    auto a_geo = fs::make<fs::BufferGeometry>();
+    const auto am = sim.buildMainArmorMesh();
+    a_geo->setAttribute("position", fs::attr(am.positions, 3));
+    a_geo->setAttribute("normal", fs::attr(am.normals, 3));
+    a_geo->setAttribute("uv", fs::attr(am.uvs, 2));
+    a_geo->setAttribute("color", fs::attr(am.colors, 3));
+    a_geo->setIndex(am.indices);
+    a_geo->computeVertexNormals();
+    fs::MaterialParams amp{};
+    amp.color = fs::Color(0xffffffu);
+    amp.specular = fs::Color(0x7c93abu);
+    amp.vertexColors = true;
+    amp.map = metal_tex;
+    amp.shininess = 94.0;
+    amp.side = fs::Side::Double;
+    out.main_armor_mesh = fs::make<fs::Mesh>(a_geo, fs::phong(amp));
+    out.main_armor_mesh->castShadow = true;
+    out.main_armor_mesh->receiveShadow = true;
+    out.armor_pivot_group->add(out.main_armor_mesh);
+
+    fs::MaterialParams clp{};
+    clp.color = fs::Color(0x1f2937u);
+    clp.map = metal_tex;
+    clp.shininess = 56.0;
+    auto clamp_mat = fs::phong(clp);
+    for (double cy : {-0.74, +0.74}) {
+      auto cl = fs::make<fs::Mesh>(fs::boxGeometry(0.42, 0.12, 1.48), clamp_mat);
+      cl->position.set(0.0, cy, 0.0);
+      out.armor_pivot_group->add(cl);
+      out.clamp_meshes.push_back(std::move(cl));
+    }
+  }
+
+  // 5. Pool of 40 Glowing Copper Jet Segments + Slow Copper Slug + Compact ERA Detonation Flash + Debris Clouds!
+  {
+    fs::MaterialParams jtp{};
+    jtp.color = fs::Color(0xfdba74u);
+    jtp.emissive = fs::Color(0xf97316u);
+    jtp.emissiveIntensity = 1.35;
+    jtp.shininess = 128.0;
+    auto seg_geo = fs::cylinderGeometry(1.0, 0.82, 1.0, 12);
+    for (int i = 0; i < 40; ++i) {
+      auto sm = fs::make<fs::Mesh>(seg_geo, fs::phong(jtp));
+      sm->visible = false;
+      out.scene->add(sm);
+      out.segment_meshes.push_back(std::move(sm));
+    }
+
+    fs::MaterialParams slgp{};
+    slgp.color = fs::Color(0xc2410cu);
+    slgp.emissive = fs::Color(0x9a3412u);
+    slgp.emissiveIntensity = 0.55;
+    slgp.shininess = 88.0;
+    out.slug_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.022, 0.032, 0.14, 14), fs::phong(slgp));
+    out.slug_mesh->rotation.z = -1.5707963267948966;
+    out.slug_mesh->visible = false;
+    out.scene->add(out.slug_mesh);
+
+    fs::MaterialParams flp{};
+    flp.color = fs::Color(0xfef9c3u);
+    flp.emissive = fs::Color(0xfb923cu);
+    flp.emissiveIntensity = 1.4;
+    flp.transparent = true;
+    flp.opacity = 0.52;
+    flp.depthWrite = false;
+    out.era_flash_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(0.11, 14, 10), fs::phong(flp));
+    out.era_flash_mesh->visible = false;
+    out.scene->add(out.era_flash_mesh);
+
+    fs::MaterialParams chp{};
+    chp.color = fs::Color(0xb45309u);
+    chp.emissive = fs::Color(0xd97706u);
+    chp.emissiveIntensity = 0.35;
+    chp.shininess = 78.0;
+    auto ch_geo = fs::boxGeometry(1.0, 0.6, 0.8);
+    for (int i = 0; i < 64; ++i) {
+      auto cm = fs::make<fs::Mesh>(ch_geo, fs::phong(chp));
+      cm->visible = false;
+      out.scene->add(cm);
+      out.chunk_meshes.push_back(std::move(cm));
+    }
+
+    out.spark_cloud = fs::make<fs::Points>(
+        fs::make<fs::BufferGeometry>(),
+        createVolumetricPlumeMaterial(10.0, true, "shaped103_sparks"));
+    out.spark_cloud->visible = false;
+    out.scene->add(out.spark_cloud);
+
+    out.smoke_cloud = fs::make<fs::Points>(
+        fs::make<fs::BufferGeometry>(),
+        createVolumetricPlumeMaterial(42.0, false, "shaped103_smoke"));
+    out.smoke_cloud->visible = false;
+    out.scene->add(out.smoke_cloud);
+  }
+
+  syncShapedChargeEra3DPEScene(out, sim);
+  return out;
+}
+
+void syncShapedChargeEra3DPEScene(ShapedChargeEraPeScene& pe_scene, const ShapedChargeEra3DSolver& sim) {
+  const auto& s = sim.summary();
+  const auto& cfg = sim.config();
+  const auto& ev = sim.evaluation();
+  const bool cut = cfg.cutaway_section;
+  const double ob_rad = cfg.obliquity_deg * (3.14159265358979323846 / 180.0);
+  const double los_vis = s.armor_vis_thick_m / std::max(0.45, std::cos(ob_rad));
+
+  // 1. Sync Live Collapsing Warhead + Octol CJ Front + Copper/Tantalum Liner Mesh (ALL 5 attributes!)
+  if (pe_scene.warhead_mesh && pe_scene.warhead_mesh->geometry) {
+    const auto wm = sim.buildWarheadAndLinerMesh();
+    pe_scene.warhead_mesh->geometry->setAttribute("position", fs::attr(wm.positions, 3));
+    pe_scene.warhead_mesh->geometry->setAttribute("normal", fs::attr(wm.normals, 3));
+    pe_scene.warhead_mesh->geometry->setAttribute("uv", fs::attr(wm.uvs, 2));
+    pe_scene.warhead_mesh->geometry->setAttribute("color", fs::attr(wm.colors, 3));
+    pe_scene.warhead_mesh->geometry->setIndex(wm.indices);
+    pe_scene.warhead_mesh->geometry->computeVertexNormals();
+    pe_scene.warhead_mesh->geometry->computeBoundingSphere();
+  }
+  if (pe_scene.precursor_group) {
+    pe_scene.precursor_group->visible = ev.is_tandem && (s.sim_time_us < 12.0);
+    pe_scene.precursor_group->position.set(s.warhead_base_x, ShapedChargeEra3DSolver::kAxisY, 0.0);
+  }
+
+  // 2. Sync Main Sloped RHA Block with Live Deepening Copper-Lined Hydrodynamic Cavity!
+  if (pe_scene.armor_pivot_group) {
+    pe_scene.armor_pivot_group->position.set(s.armor_front_x + 0.5 * los_vis, ShapedChargeEra3DSolver::kAxisY, 0.0);
+    pe_scene.armor_pivot_group->rotation.z = -ob_rad;
+  }
+  if (pe_scene.front_trunnion_group) {
+    pe_scene.front_trunnion_group->visible = !cut;
+  }
+  for (auto& cl : pe_scene.clamp_meshes) {
+    if (!cl) continue;
+    cl->scale.set(std::max(0.6, s.armor_vis_thick_m / 0.36), 1.0, cut ? 0.5 : 1.0);
+    cl->position.z = cut ? -0.37 : 0.0;
+  }
+  if (pe_scene.main_armor_mesh && pe_scene.main_armor_mesh->geometry) {
+    const auto am = sim.buildMainArmorMesh();
+    pe_scene.main_armor_mesh->geometry->setAttribute("position", fs::attr(am.positions, 3));
+    pe_scene.main_armor_mesh->geometry->setAttribute("normal", fs::attr(am.normals, 3));
+    pe_scene.main_armor_mesh->geometry->setAttribute("uv", fs::attr(am.uvs, 2));
+    pe_scene.main_armor_mesh->geometry->setAttribute("color", fs::attr(am.colors, 3));
+    pe_scene.main_armor_mesh->geometry->setIndex(am.indices);
+    pe_scene.main_armor_mesh->geometry->computeVertexNormals();
+    pe_scene.main_armor_mesh->geometry->computeBoundingSphere();
+  }
+
+  // 3. Sync Multi-Layer Protection Module (ERA Kontakt-5 Flyers / Chobham Ceramic / NERA Bulging / Spaced Screen)
+  const double z_sc = cut ? 0.5 : 1.0;
+  if (pe_scene.era_group) {
+    const bool is_era = (cfg.armor_array == ShapedArmorArrayKind::EraKontakt5);
+    pe_scene.era_group->visible = is_era;
+    if (is_era) {
+      const double ex = s.era_center_x;
+      const double ey = ShapedChargeEra3DSolver::kAxisY;
+      const double era_rot = -0.96;  // 55 deg heavy oblique Kontakt-5 slope!
+      if (pe_scene.era_front_flyer) {
+        pe_scene.era_front_flyer->position.set(ex - 0.042 + s.era_front_plate_dx, ey + s.era_front_plate_dy, cut ? -0.18 : 0.0);
+        pe_scene.era_front_flyer->rotation.z = era_rot;
+        pe_scene.era_front_flyer->scale.set(1.0, 1.0, z_sc);
+      }
+      if (pe_scene.era_he_layer) {
+        pe_scene.era_he_layer->visible = !s.era_triggered || (s.era_flash_01 > 0.25);
+        pe_scene.era_he_layer->position.set(ex, ey, cut ? -0.17 : 0.0);
+        pe_scene.era_he_layer->rotation.z = era_rot;
+        pe_scene.era_he_layer->scale.set(1.0, 1.0, z_sc);
+      }
+      if (pe_scene.era_rear_flyer) {
+        pe_scene.era_rear_flyer->position.set(ex + 0.042 + s.era_rear_plate_dx, ey + s.era_rear_plate_dy, cut ? -0.18 : 0.0);
+        pe_scene.era_rear_flyer->rotation.z = era_rot;
+        pe_scene.era_rear_flyer->scale.set(1.0, 1.0, z_sc);
+      }
+    }
+  }
+  if (pe_scene.chobham_group) {
+    pe_scene.chobham_group->visible = (cfg.armor_array == ShapedArmorArrayKind::ChobhamCeramic);
+    pe_scene.chobham_group->scale.set(1.0, 1.0, z_sc);
+    pe_scene.chobham_group->position.z = cut ? -0.28 : 0.0;
+  }
+  if (pe_scene.nera_group) {
+    const bool is_nera = (cfg.armor_array == ShapedArmorArrayKind::NeraBulging);
+    pe_scene.nera_group->visible = is_nera;
+    pe_scene.nera_group->scale.set(1.0, 1.0, z_sc);
+    pe_scene.nera_group->position.z = cut ? -0.22 : 0.0;
+    if (is_nera) {
+      const double b = s.nera_bulge_01 * 0.048;
+      for (std::size_t i = 0; i < pe_scene.nera_front_plates.size(); ++i) {
+        const double nx = 0.08 + 0.14 * static_cast<double>(i);
+        if (pe_scene.nera_front_plates[i]) {
+          pe_scene.nera_front_plates[i]->position.set(nx - 0.022 - b * 0.68, ShapedChargeEra3DSolver::kAxisY + b * 0.72, 0.0);
+        }
+        if (i < pe_scene.nera_rear_plates.size() && pe_scene.nera_rear_plates[i]) {
+          pe_scene.nera_rear_plates[i]->position.set(nx + 0.022 + b * 0.68, ShapedChargeEra3DSolver::kAxisY - b * 0.72, 0.0);
+        }
+      }
+    }
+  }
+  if (pe_scene.spaced_group) {
+    pe_scene.spaced_group->visible = (cfg.armor_array == ShapedArmorArrayKind::SpacedWhipple);
+    pe_scene.spaced_group->scale.set(1.0, 1.0, z_sc);
+    pe_scene.spaced_group->position.z = cut ? -0.295 : 0.0;
+  }
+
+  // 4. Sync 32+ Live Jet Segments / Monolithic EFP Body + Copper Slug + ERA Flash!
+  const auto& segs = sim.segments();
+  std::size_t si = 0;
+  for (const auto& seg : segs) {
+    if (!seg.active || si >= pe_scene.segment_meshes.size()) continue;
+    auto& m = pe_scene.segment_meshes[si++];
+    m->visible = true;
+    m->position.set(seg.x, seg.y, seg.z);
+    m->rotation.set(0.0, seg.yaw_rad, seg.pitch_rad - 1.5707963267948966);
+    m->scale.set(seg.radius_m, seg.length_m, seg.radius_m);
+    if (m->material) {
+      if (seg.is_efp_body) {
+        m->material->color = fs::Color(0xd97706u);
+        m->material->emissive = fs::Color(0xea580cu);
+        m->material->emissiveIntensity = 0.75;
+      } else if (seg.disrupted) {
+        m->material->color = fs::Color(0x9a3412u);
+        m->material->emissive = fs::Color(0x7c2d12u);
+        m->material->emissiveIntensity = 0.65;
+      } else {
+        m->material->color = fs::Color(0xfef08au);
+        m->material->emissive = fs::Color(0xf97316u);
+        m->material->emissiveIntensity = 1.45;
+      }
+    }
+  }
+  for (; si < pe_scene.segment_meshes.size(); ++si) {
+    pe_scene.segment_meshes[si]->visible = false;
+  }
+
+  if (pe_scene.slug_mesh) {
+    pe_scene.slug_mesh->visible = s.slug_active;
+    if (s.slug_active) {
+      pe_scene.slug_mesh->position.set(s.slug_x, ShapedChargeEra3DSolver::kAxisY, 0.0);
+    }
+  }
+  if (pe_scene.era_flash_mesh) {
+    const bool show_f = (s.era_flash_01 > 0.25);
+    pe_scene.era_flash_mesh->visible = show_f;
+    if (show_f) {
+      const double sc = std::clamp(0.45 + 0.65 * s.era_flash_01, 0.35, 1.35);
+      pe_scene.era_flash_mesh->position.set(s.era_center_x, ShapedChargeEra3DSolver::kAxisY, 0.0);
+      pe_scene.era_flash_mesh->scale.set(sc, sc, sc);
+      if (pe_scene.era_flash_mesh->material) {
+        pe_scene.era_flash_mesh->material->opacity = std::clamp(0.42 * s.era_flash_01, 0.05, 0.62);
+      }
+    }
+  }
+
+  // 5. Sync 64 Debris Chunks + Volumetric Spark & Smoke Clouds!
+  const auto& pts = sim.particles();
+  std::size_t ci = 0;
+  std::vector<float> sp, sc, smp, smc;
+  for (const auto& p : pts) {
+    if (!p.active) continue;
+    const float life = static_cast<float>(std::clamp(1.0 - p.age_s / std::max(0.1, p.max_age_s), 0.1, 1.0));
+    if (p.kind == 1) {
+      if (ci < pe_scene.chunk_meshes.size()) {
+        auto& cm = pe_scene.chunk_meshes[ci++];
+        cm->visible = true;
+        cm->position.set(p.x, p.y, p.z);
+        cm->rotation.set(p.rx, p.ry, p.rz);
+        cm->scale.set(p.scale, p.scale, p.scale);
+        if (cm->material) cm->material->color = fs::Color(p.color_hex);
+      }
+    } else if (p.kind == 2) {
+      smp.push_back(static_cast<float>(p.x));
+      smp.push_back(static_cast<float>(p.y));
+      smp.push_back(static_cast<float>(p.z));
+      smc.push_back(0.44f * life);
+      smc.push_back(0.46f * life);
+      smc.push_back(0.50f * life);
+    } else {
+      sp.push_back(static_cast<float>(p.x));
+      sp.push_back(static_cast<float>(p.y));
+      sp.push_back(static_cast<float>(p.z));
+      sc.push_back(1.00f * life);
+      sc.push_back((p.kind == 3 ? 0.78f : 0.48f) * life);
+      sc.push_back((p.kind == 3 ? 0.25f : 0.08f) * life);
+    }
+  }
+  for (; ci < pe_scene.chunk_meshes.size(); ++ci) pe_scene.chunk_meshes[ci]->visible = false;
+
+  auto syncPt = [](const std::shared_ptr<fs::Points>& cloud,
+                   std::vector<float>& pos, std::vector<float>& col) {
+    if (!cloud || !cloud->geometry) return;
+    if (!pos.empty()) {
+      cloud->geometry->setAttribute("position", fs::attr(std::move(pos), 3));
+      cloud->geometry->setAttribute("color", fs::attr(std::move(col), 3));
+      cloud->geometry->computeBoundingSphere();
+      cloud->visible = true;
+    } else {
+      cloud->visible = false;
+    }
+  };
+  syncPt(pe_scene.spark_cloud, sp, sc);
+  syncPt(pe_scene.smoke_cloud, smp, smc);
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

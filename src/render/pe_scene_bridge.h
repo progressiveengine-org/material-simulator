@@ -98,6 +98,7 @@
 #include "physics/pressurized_tank_bleve_3d_solver.h"
 #include "physics/rail_derailment_3d_solver.h"
 #include "physics/armor_regime_tester_3d_solver.h"
+#include "physics/shaped_charge_era_3d_solver.h"
 #include "physics/deep_armor_penetration_3d_solver.h"
 #include "physics/zob_baunatal_railing_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
@@ -1414,6 +1415,44 @@ struct ArmorRegimeTesterPeScene {
 [[nodiscard]] ArmorRegimeTesterPeScene buildArmorRegimeTester3DPEScene(const ArmorRegimeTester3DSolver& sim);
 void syncArmorRegimeTester3DPEScene(ArmorRegimeTesterPeScene& pe_scene, const ArmorRegimeTester3DSolver& sim);
 void setArmorRegimeTesterCameraView(ArmorRegimeTesterPeScene& pe_scene, int view_idx);
+
+/// Scene 103 (Tab #59): 3D Shaped-Charge (HEAT) / EFP Liner Collapse, Jet Particulation,
+/// Physical ERA Flyer-Plate Slicing & Multi-Layer Composite Armor (Chobham / NERA / Spaced)!
+struct ShapedChargeEraPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> warhead_mesh;
+  std::shared_ptr<fs::Group> precursor_group;
+  std::shared_ptr<fs::Group> armor_pivot_group;
+  std::shared_ptr<fs::Mesh> main_armor_mesh;
+  std::vector<std::shared_ptr<fs::Mesh>> clamp_meshes;
+  std::shared_ptr<fs::Group> front_trunnion_group;
+
+  // Front multi-layer protection array meshes (ERA Kontakt-5 / Chobham Ceramic / NERA / Spaced Screen)
+  std::shared_ptr<fs::Group> era_group;
+  std::shared_ptr<fs::Mesh> era_front_flyer;
+  std::shared_ptr<fs::Mesh> era_he_layer;
+  std::shared_ptr<fs::Mesh> era_rear_flyer;
+  std::shared_ptr<fs::Group> chobham_group;
+  std::shared_ptr<fs::Group> nera_group;
+  std::vector<std::shared_ptr<fs::Mesh>> nera_front_plates;
+  std::vector<std::shared_ptr<fs::Mesh>> nera_rear_plates;
+  std::shared_ptr<fs::Group> spaced_group;
+
+  // Live 3D jet segments (up to 40: 32 HEAT + 6 tandem precursor + EFP body), slow copper slug & axis laser
+  std::vector<std::shared_ptr<fs::Mesh>> segment_meshes;
+  std::shared_ptr<fs::Mesh> slug_mesh;
+  std::shared_ptr<fs::Mesh> axis_laser_mesh;
+  std::shared_ptr<fs::Mesh> era_flash_mesh;
+  std::vector<std::shared_ptr<fs::Mesh>> chunk_meshes;
+  std::shared_ptr<fs::Points> spark_cloud;
+  std::shared_ptr<fs::Points> smoke_cloud;
+  int view_mode = 0;  // 0=Full 3/4 Cutaway Hero, 1=Liner Collapse Macro, 2=ERA/Composite Slicing Macro, 3=Cavity & Behind-Armor Macro, 4=Pure Side X-Ray Profile
+};
+
+[[nodiscard]] ShapedChargeEraPeScene buildShapedChargeEra3DPEScene(const ShapedChargeEra3DSolver& sim);
+void syncShapedChargeEra3DPEScene(ShapedChargeEraPeScene& pe_scene, const ShapedChargeEra3DSolver& sim);
+void setShapedChargeEraCameraView(ShapedChargeEraPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

@@ -79,6 +79,7 @@
 #include "physics/quantum_v3_radiation_solver.h"
 #include "physics/renault_ft_ballistics_5_solver.h"
 #include "physics/scene_builder_physics.h"
+#include "physics/shaped_charge_era_3d_solver.h"
 #include "physics/shells_ropes_composites_solver.h"
 #include "physics/soft_fiber_rope_paper_3d_solver.h"
 #include "physics/soft_paper_textile_dem_solver.h"
@@ -794,6 +795,19 @@ struct Pe3DViewportApp {
   ms::ArmorRegimeTesterPeScene at20_pe{};
   std::string last_at20_json = "{}";
   std::string last_at20_sweep_json = "{}";
+
+  // Scene 103 (Tab #59): 3D Shaped-Charge (HEAT) / EFP Liner Collapse, ERA Slicing & Composite Armor!
+  std::string sc21_preset = "heat_pg7v";
+  std::string sc21_armor_array = "era_kontakt5";
+  double sc21_caliber_mm = 105.0, sc21_cone_deg = 44.0, sc21_standoff_d = 2.6;
+  double sc21_thick_mm = 380.0, sc21_obliq_deg = 25.0;
+  int sc21_view = 0;
+  bool sc21_cutaway = true;
+  bool sc21_user_interacted = false;
+  std::unique_ptr<ms::ShapedChargeEra3DSolver> sc21_sim;
+  ms::ShapedChargeEraPeScene sc21_pe{};
+  std::string last_sc21_json = "{}";
+  std::string last_sc21_curve_json = "{}";
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -1948,6 +1962,33 @@ struct Pe3DViewportApp {
       orbit.target_yaw = 0.36; orbit.target_pitch = 0.12;   // 3/4 Metallurgical Cross-Section Cutaway Macro (z = 0)!
     } else {
       orbit.target_yaw = -0.42; orbit.target_pitch = 0.16;  // Proving-ground 3/4 hero!
+    }
+  }
+  void rebuildShapedCharge21() {
+    sc21_user_interacted = false;
+    ms::ShapedChargeConfig c{};
+    c.preset = ms::parseShapedChargePreset(sc21_preset);
+    c.armor_array = ms::parseShapedArmorArrayKind(sc21_armor_array);
+    c.caliber_mm = std::clamp(sc21_caliber_mm, 60.0, 160.0);
+    c.cone_angle_deg = std::clamp(sc21_cone_deg, 36.0, 150.0);
+    c.standoff_calibers = std::clamp(sc21_standoff_d, 0.5, 8.0);
+    c.armor_thickness_mm = std::clamp(sc21_thick_mm, 120.0, 650.0);
+    c.obliquity_deg = std::clamp(sc21_obliq_deg, 0.0, 60.0);
+    c.cutaway_section = sc21_cutaway;
+    sc21_sim = std::make_unique<ms::ShapedChargeEra3DSolver>(c);
+    sc21_sim->detonate();
+    sc21_pe = ms::buildShapedChargeEra3DPEScene(*sc21_sim);
+    ms::setShapedChargeEraCameraView(sc21_pe, sc21_view);
+    if (sc21_view == 1) {
+      orbit.target_yaw = 0.30; orbit.target_pitch = 0.12;
+    } else if (sc21_view == 2) {
+      orbit.target_yaw = 0.28; orbit.target_pitch = 0.12;
+    } else if (sc21_view == 3) {
+      orbit.target_yaw = 0.34; orbit.target_pitch = 0.12;
+    } else if (sc21_view == 4) {
+      orbit.target_yaw = 0.02; orbit.target_pitch = 0.04;
+    } else {
+      orbit.target_yaw = 0.24; orbit.target_pitch = 0.14;
     }
   }
 
@@ -3283,7 +3324,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 102:  // Scene 102 (Tab #58): 3D Ballistic Armor Regime Tester (Ricochet / Bulge-Spall / Direct Penetration)!
-      default:
         if (!at20_sim) rebuildArmorTester20();
         if (at20_sim && at20_pe.scene) {
           if (!paused) {
@@ -3311,6 +3351,33 @@ struct Pe3DViewportApp {
             tx = 0.5 * (bg.x_entry_world + bg.x_exit_world); ty = 1.65; tz = 0.0; dist = 1.40;
           } else {
             tx = 0.30; ty = 1.65; tz = 0.0; dist = 5.0;
+          }
+        }
+        break;
+      case 103:  // Scene 103 (Tab #59): 3D Shaped-Charge (HEAT) / EFP Liner Collapse, ERA Slicing & Composite Armor!
+      default:
+        if (!sc21_sim) rebuildShapedCharge21();
+        if (sc21_sim && sc21_pe.scene) {
+          if (!paused) {
+            if (sc21_sim->summary().sim_time_us >= ms::ShapedChargeEra3DSolver::kMaxSimUs - 1.0 && !sc21_user_interacted) {
+              sc21_sim->reset();
+              sc21_sim->detonate();
+            }
+            (void)sc21_sim->step(dt);
+            ms::syncShapedChargeEra3DPEScene(sc21_pe, *sc21_sim);
+          }
+          sc = sc21_pe.scene.get(); cam = sc21_pe.camera.get();
+          const auto& s21 = sc21_sim->summary();
+          if (sc21_view == 1) {
+            tx = s21.warhead_base_x - 0.10; ty = 1.65; tz = 0.0; dist = 1.15;
+          } else if (sc21_view == 2) {
+            tx = 0.24; ty = 1.65; tz = 0.0; dist = 1.38;
+          } else if (sc21_view == 3) {
+            tx = 0.82; ty = 1.65; tz = 0.0; dist = 1.48;
+          } else if (sc21_view == 4) {
+            tx = 0.22; ty = 1.65; tz = 0.0; dist = 2.85;
+          } else {
+            tx = 0.20; ty = 1.65; tz = 0.0; dist = 2.55;
           }
         }
         break;
@@ -4045,6 +4112,10 @@ struct Pe3DViewportApp {
         title = "Armor Plastic Work & Penetration Ratio P/T_eff"; unit = "P/T"; lo = 0.0; mid = 0.75; hi = 1.50;
         grad = "linear-gradient(90deg,#0284c7,#f59e0b,#a855f7,#ef4444,#fef08a)";
         break;
+      case 103:
+        title = "Birkhoff-PER Copper Jet Velocity & Hydrodynamic Cavity"; unit = "km/s"; lo = 0.0; mid = 4.5; hi = 9.6;
+        grad = "linear-gradient(90deg,#1e293b,#7c2d12,#ea580c,#f59e0b,#fef08a,#7dd3fc)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -4090,7 +4161,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 102);
+  const int next = std::clamp(scene_index, 0, 103);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -4145,6 +4216,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Proving-ground ballistic range 3/4 framing: sloped armor fixture, live crater/bulge/bore & witness stack!
     g_app.orbit.target_yaw = -0.42;
     g_app.orbit.target_pitch = 0.16;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 103 && g_app.active_scene != 103) {
+    // 3/4 Metallurgical Cutaway framing: collapsing copper liner, 32 jet segments, ERA flyer & cavity!
+    g_app.orbit.target_yaw = 0.24;
+    g_app.orbit.target_pitch = 0.14;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -6824,6 +6900,86 @@ PE3D_EXPORT const char* pe3d_armor_tester20_sweep_json() {
   if (!g_app.at20_sim) g_app.rebuildArmorTester20();
   g_app.last_at20_sweep_json = g_app.at20_sim ? g_app.at20_sim->sweepJson() : "{}";
   return g_app.last_at20_sweep_json.c_str();
+}
+
+PE3D_EXPORT void pe3d_set_shaped_charge21_params(
+    const char* preset, const char* array_kind, double cal_mm, double cone_deg,
+    double standoff_d, double thick_mm, double obliq_deg) {
+  const std::string np = preset ? std::string(preset) : "heat_pg7v";
+  const std::string na = array_kind ? std::string(array_kind) : "era_kontakt5";
+  const bool changed = (np != g_app.sc21_preset) || (na != g_app.sc21_armor_array) ||
+                       (std::abs(cal_mm - g_app.sc21_caliber_mm) > 0.5) ||
+                       (std::abs(cone_deg - g_app.sc21_cone_deg) > 0.5) ||
+                       (std::abs(standoff_d - g_app.sc21_standoff_d) > 0.05) ||
+                       (std::abs(thick_mm - g_app.sc21_thick_mm) > 1.0) ||
+                       (std::abs(obliq_deg - g_app.sc21_obliq_deg) > 0.5);
+  g_app.sc21_preset = np;
+  g_app.sc21_armor_array = na;
+  g_app.sc21_caliber_mm = std::clamp(cal_mm, 60.0, 160.0);
+  g_app.sc21_cone_deg = std::clamp(cone_deg, 36.0, 150.0);
+  g_app.sc21_standoff_d = std::clamp(standoff_d, 0.5, 8.0);
+  g_app.sc21_thick_mm = std::clamp(thick_mm, 120.0, 650.0);
+  g_app.sc21_obliq_deg = std::clamp(obliq_deg, 0.0, 60.0);
+  if (g_app.ready && (!g_app.sc21_sim || changed)) {
+    g_app.rebuildShapedCharge21();
+  }
+}
+PE3D_EXPORT void pe3d_shaped_charge21_detonate() {
+  if (!g_app.sc21_sim) g_app.rebuildShapedCharge21();
+  if (!g_app.sc21_sim) return;
+  g_app.sc21_user_interacted = true;
+  g_app.sc21_sim->reset();
+  g_app.sc21_sim->detonate();
+  (void)g_app.sc21_sim->step(0.016);
+  if (g_app.sc21_pe.scene) ms::syncShapedChargeEra3DPEScene(g_app.sc21_pe, *g_app.sc21_sim);
+}
+PE3D_EXPORT void pe3d_shaped_charge21_reset() {
+  if (!g_app.ready) return;
+  if (!g_app.sc21_sim) g_app.rebuildShapedCharge21();
+  if (g_app.sc21_sim) {
+    g_app.sc21_user_interacted = true;
+    g_app.sc21_sim->reset();
+    if (g_app.sc21_pe.scene) ms::syncShapedChargeEra3DPEScene(g_app.sc21_pe, *g_app.sc21_sim);
+  }
+}
+PE3D_EXPORT void pe3d_shaped_charge21_set_view(int view_idx) {
+  g_app.sc21_view = std::clamp(view_idx, 0, 4);
+  if (g_app.sc21_pe.scene) {
+    ms::setShapedChargeEraCameraView(g_app.sc21_pe, g_app.sc21_view);
+    if (g_app.sc21_sim) ms::syncShapedChargeEra3DPEScene(g_app.sc21_pe, *g_app.sc21_sim);
+  }
+  if (g_app.sc21_view == 1) {
+    g_app.orbit.target_yaw = 0.30; g_app.orbit.target_pitch = 0.12; g_app.orbit.target_zoom = 1.0;
+  } else if (g_app.sc21_view == 2) {
+    g_app.orbit.target_yaw = 0.28; g_app.orbit.target_pitch = 0.12; g_app.orbit.target_zoom = 1.0;
+  } else if (g_app.sc21_view == 3) {
+    g_app.orbit.target_yaw = 0.34; g_app.orbit.target_pitch = 0.12; g_app.orbit.target_zoom = 1.0;
+  } else if (g_app.sc21_view == 4) {
+    g_app.orbit.target_yaw = 0.02; g_app.orbit.target_pitch = 0.04; g_app.orbit.target_zoom = 1.0;
+  } else {
+    g_app.orbit.target_yaw = 0.24; g_app.orbit.target_pitch = 0.14; g_app.orbit.target_zoom = 1.0;
+  }
+}
+PE3D_EXPORT void pe3d_shaped_charge21_set_cutaway(int enabled) {
+  g_app.sc21_cutaway = (enabled != 0);
+  if (!g_app.sc21_sim) {
+    if (g_app.ready) g_app.rebuildShapedCharge21();
+    return;
+  }
+  g_app.sc21_sim->setCutawaySection(g_app.sc21_cutaway);
+  if (g_app.sc21_pe.scene) {
+    ms::syncShapedChargeEra3DPEScene(g_app.sc21_pe, *g_app.sc21_sim);
+  }
+}
+PE3D_EXPORT const char* pe3d_shaped_charge21_status_json() {
+  if (!g_app.sc21_sim) g_app.rebuildShapedCharge21();
+  g_app.last_sc21_json = g_app.sc21_sim ? g_app.sc21_sim->statusJson() : "{}";
+  return g_app.last_sc21_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_shaped_charge21_curve_json() {
+  if (!g_app.sc21_sim) g_app.rebuildShapedCharge21();
+  g_app.last_sc21_curve_json = g_app.sc21_sim ? g_app.sc21_sim->curveJson() : "{}";
+  return g_app.last_sc21_curve_json.c_str();
 }
 
 }  // extern "C"

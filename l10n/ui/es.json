@@ -570,5 +570,22 @@
   "ui.m58_edge_slowplug": "Límite: 152mm 280m/s (Tapón gigante)",
   "ui.m58_edge_shatter": "Límite: Shatter Gap APCR (AR500)",
   "ui.m58_edge_graze": "Contraste: 152mm vs 140mm @78° (Rebote)",
-  "ui.m58_cutaway": "Corte transversal metalúrgico (z <= 0)"
+  "ui.m58_cutaway": "Corte transversal metalúrgico (z <= 0)",
+  "showcase.shaped_charge_era_21": "3D Carga Hueca HEAT / EFP, Blindaje Reactivo ERA y Compuesto Chobham/NERA",
+  "ui.m59_preset": "Cabeza de carga hueca / EFP",
+  "ui.m59_array": "Protección de blindaje multicapa",
+  "ui.m59_view": "Encuadre de cámara 3D",
+  "ui.m59_cutaway": "Corte metalúrgico 3/4 (z <= 0)",
+  "ui.m59_cal": "Calibre de carga D (mm)",
+  "ui.m59_cone": "Ángulo del cono 2a (42°=HEAT / 134°=EFP)",
+  "ui.m59_standoff": "Distancia focal Standoff (calibres D)",
+  "ui.m59_thick": "Espesor RHA principal (mm)",
+  "ui.m59_obliq": "Oblicuidad del blindaje (°)",
+  "ui.m59_curve": "Curva Standoff: HEAT vs ERA vs EFP (¡clic para probar!)",
+  "ui.m59_btn_heat_rha": "HEAT vs RHA",
+  "ui.m59_btn_heat_era": "HEAT vs ERA (¡Corte!)",
+  "ui.m59_btn_tandem_era": "Tándem vs ERA",
+  "ui.m59_btn_efp_spaced": "EFP 134° vs Espaciado",
+  "ui.m59_detonate": "Detonar carga",
+  "ui.m59_reset": "Recargar banco"
 }

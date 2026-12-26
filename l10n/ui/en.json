@@ -570,5 +570,22 @@
   "ui.m58_edge_slowplug": "Edge: 152mm Slow 280m/s (Dish+Plug)",
   "ui.m58_edge_shatter": "Edge: 40mm APCR Shatter Gap (AR500)",
   "ui.m58_edge_graze": "Edge: 152mm vs 140mm @78 deg (Ricochet)",
-  "ui.m58_cutaway": "Half-Plate Cross-Section Cutaway (z <= 0)"
+  "ui.m58_cutaway": "Half-Plate Cross-Section Cutaway (z <= 0)",
+  "showcase.shaped_charge_era_21": "3D Shaped-Charge HEAT / EFP Liner Collapse, ERA Slicing & Chobham/NERA Armor",
+  "ui.m59_preset": "Shaped-Charge / EFP Warhead",
+  "ui.m59_array": "Multi-Layer Armor Protection",
+  "ui.m59_view": "3D Camera Framing",
+  "ui.m59_cutaway": "3/4 Metallurgical Cutaway (z <= 0)",
+  "ui.m59_cal": "Warhead Caliber D (mm)",
+  "ui.m59_cone": "Liner Cone Angle 2a (deg, 42=HEAT / 134=EFP)",
+  "ui.m59_standoff": "Standoff Distance (Calibers D)",
+  "ui.m59_thick": "Main RHA Backing Thickness (mm)",
+  "ui.m59_obliq": "Main Armor Obliquity (deg)",
+  "ui.m59_curve": "Standoff Curve: HEAT vs ERA vs EFP (Click to Test Standoff!)",
+  "ui.m59_btn_heat_rha": "HEAT vs RHA",
+  "ui.m59_btn_heat_era": "HEAT vs ERA (Slice!)",
+  "ui.m59_btn_tandem_era": "Tandem ATGM vs ERA",
+  "ui.m59_btn_efp_spaced": "EFP 134° vs Spaced",
+  "ui.m59_detonate": "Detonate Charge",
+  "ui.m59_reset": "Reload Fresh Rig"
 }

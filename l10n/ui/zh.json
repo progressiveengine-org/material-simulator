@@ -570,5 +570,22 @@
   "ui.m58_edge_slowplug": "极限：152mm 280m/s（大凹陷+冲塞）",
   "ui.m58_edge_shatter": "极限：40mm APCR 破片带（AR500）",
   "ui.m58_edge_graze": "对比：152mm 击 140mm @78°（跳弹）",
-  "ui.m58_cutaway": "半板金相剖面视图 (z <= 0)"
+  "ui.m58_cutaway": "半板金相剖面视图 (z <= 0)",
+  "showcase.shaped_charge_era_21": "3D 聚能装药 HEAT / 爆炸成型弹丸 EFP、反应装甲 ERA 与乔巴姆/NERA 复合装甲",
+  "ui.m59_preset": "聚能破甲弹 / EFP 战斗部",
+  "ui.m59_array": "多层装甲防护结构",
+  "ui.m59_view": "3D 相机视角",
+  "ui.m59_cutaway": "3/4 金相剖面视图 (z <= 0)",
+  "ui.m59_cal": "装药口径 D (mm)",
+  "ui.m59_cone": "药型罩锥角 2a (42°=HEAT / 134°=EFP)",
+  "ui.m59_standoff": "炸高 Standoff (倍径 D)",
+  "ui.m59_thick": "主 RHA 装甲厚度 (mm)",
+  "ui.m59_obliq": "主装甲法向倾角 (°)",
+  "ui.m59_curve": "炸高穿透曲线：HEAT / ERA / EFP（点击试爆！）",
+  "ui.m59_btn_heat_rha": "HEAT 击穿 RHA",
+  "ui.m59_btn_heat_era": "HEAT 遇 ERA 切割",
+  "ui.m59_btn_tandem_era": "串联导弹破 ERA",
+  "ui.m59_btn_efp_spaced": "EFP 134° 破间隙甲",
+  "ui.m59_detonate": "起爆聚能装药",
+  "ui.m59_reset": "重置试验台"
 }
