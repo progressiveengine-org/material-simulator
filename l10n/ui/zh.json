@@ -746,5 +746,21 @@
   "ui.m69_btn_p3": "明矾八面体",
   "ui.m69_btn_p4": "NH4Cl 3D 枝晶",
   "ui.m69_drop": "投入新籽晶",
-  "ui.m69_reset": "重置结晶烧杯"
+  "ui.m69_reset": "重置结晶烧杯",
+  "showcase.fire_collapse_32": "3D 双向火灾、热解与 Eurocode 3 结构热坍塌（裸钢 vs 25mm 防火涂层、混凝土爆裂与 CLT 木结构）",
+  "ui.m70_scen": "建筑火灾与热坍塌场景",
+  "ui.m70_view": "3D 相机视角",
+  "ui.m70_hrr": "峰值火源放热率 HRR (MW)",
+  "ui.m70_sfrm": "防火隔热涂层 SFRM 厚度 (mm)",
+  "ui.m70_load": "结构活荷载利用比 mu_0",
+  "ui.m70_vent": "幕墙通风与氧气开口系数",
+  "ui.m70_tl": "火灾延时倍率（分钟 / 实时秒）",
+  "ui.m70_sprink": "启动顶部喷淋水幕灭火系统",
+  "ui.m70_plot": "Eurocode 3 实时曲线：烟气温度（橙）、构件温度（红）、剩余强度 k_y（蓝）",
+  "ui.m70_btn_p1": "裸钢坍塌",
+  "ui.m70_btn_p2": "25mm 防火层",
+  "ui.m70_btn_p3": "混凝土爆裂",
+  "ui.m70_btn_p4": "CLT 木炭化",
+  "ui.m70_flash": "触发轰燃 Flashover",
+  "ui.m70_reset": "重置火灾试验馆"
 }

@@ -97,6 +97,7 @@
 #include "physics/surface_tension_oobleck_3d_solver.h"
 #include "physics/pc_airflow_cooling_3d_solver.h"
 #include "physics/salt_crystal_growth_3d_solver.h"
+#include "physics/fire_pyrolysis_collapse_3d_solver.h"
 #include "physics/tree_blast_wave_3d_solver.h"
 #include "physics/urban_blast_wave_3d_solver.h"
 #include "physics/underground_blast_3d_solver.h"
@@ -1668,6 +1669,28 @@ struct SaltCrystalPeScene {
 [[nodiscard]] SaltCrystalPeScene buildSaltCrystal3DPEScene(const SaltCrystalGrowth3DSolver& sim);
 void syncSaltCrystal3DPEScene(SaltCrystalPeScene& pe_scene, const SaltCrystalGrowth3DSolver& sim);
 void setSaltCrystalCameraView(SaltCrystalPeScene& pe_scene, int view_idx);
+
+/// Scene 114 (Tab #70): 2-Way Coupled Fire, Pyrolysis, Buoyant Smoke Plume & Eurocode 3 Collapse --
+/// Articulated Multi-Segment Steel/Concrete/Timber Portal Frame, Blackbody Incandescent Thermal Glow,
+/// Shatterable Glazing, Additive Fire Plume, Convective Smoke, Sprinkler Deluge & Spalling Debris!
+struct FireCollapsePeScene {
+  static constexpr int kMaxDebrisMeshes = 140;
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Light> fire_light;
+  std::shared_ptr<fs::Mesh> burner_glow_mesh;
+  std::vector<std::shared_ptr<fs::Mesh>> member_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> glass_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> debris_meshes;
+  std::shared_ptr<fs::Points> flame_points;
+  std::shared_ptr<fs::Points> smoke_points;
+  std::shared_ptr<fs::Points> mist_points;
+  int view_mode = 0;  // 0=3/4 Fire Lab Hero, 1=Close-Up Sagging Fire Bay, 2=Elevation Cross-Section, 3=High Aerial
+};
+
+[[nodiscard]] FireCollapsePeScene buildFireCollapse3DPEScene(const FirePyrolysisCollapse3DSolver& sim);
+void syncFireCollapse3DPEScene(FireCollapsePeScene& pe_scene, const FirePyrolysisCollapse3DSolver& sim);
+void setFireCollapseCameraView(FireCollapsePeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

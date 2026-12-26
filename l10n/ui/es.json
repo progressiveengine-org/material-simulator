@@ -746,5 +746,21 @@
   "ui.m69_btn_p3": "Octaedro Alumbre",
   "ui.m69_btn_p4": "Dendrita NH4Cl",
   "ui.m69_drop": "Soltar Semilla",
-  "ui.m69_reset": "Reiniciar Vaso"
+  "ui.m69_reset": "Reiniciar Vaso",
+  "showcase.fire_collapse_32": "3D Incendio Acoplado, Pirólisis y Colapso Eurocódigo 3 (Acero vs SFRM 25 mm, Desprendimiento Hormigón y CLT)",
+  "ui.m70_scen": "Escenario de Incendio y Colapso Estructural",
+  "ui.m70_view": "Encuadre de Cámara 3D",
+  "ui.m70_hrr": "Tasa de Liberación de Calor HRR (MW)",
+  "ui.m70_sfrm": "Recubrimiento Ignífugo SFRM (mm)",
+  "ui.m70_load": "Ratio de Carga Estructural mu_0",
+  "ui.m70_vent": "Factor de Ventilación y O2 en Fachada",
+  "ui.m70_tl": "Aceleración de Incendio (Minutos / Seg)",
+  "ui.m70_sprink": "Activar Rociadores de Diluvio Superior",
+  "ui.m70_plot": "Curvas Eurocódigo 3: Gas (Ámbar), Núcleo (Rojo), Resistencia k_y (Cian)",
+  "ui.m70_btn_p1": "Acero Desnudo",
+  "ui.m70_btn_p2": "SFRM 25 mm",
+  "ui.m70_btn_p3": "Hormigón Spall",
+  "ui.m70_btn_p4": "Madera CLT",
+  "ui.m70_flash": "Disparar Flashover",
+  "ui.m70_reset": "Reiniciar Pabellón"
 }

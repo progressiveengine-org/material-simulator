@@ -138,6 +138,7 @@
     <button class="tab" data-tab="surface_tension_29" data-cat="fluids" data-i18n="showcase.surface_tension_29">3D Surface Tension, Worthington Jet, Lotus Wetting, DST Oobleck &amp; 65k-Photon QuasiRay++ Caustics</button>
     <button class="tab" data-tab="pc_airflow_30" data-cat="fluids" data-i18n="showcase.pc_airflow_30">3D PC Case Airflow &amp; Thermal Cooling CFD (Navier-Stokes, CPU/GPU/VRM, Positive vs Negative Pressure &amp; Dust)</button>
     <button class="tab" data-tab="salt_crystal_31" data-cat="quantum" data-i18n="showcase.salt_crystal_31">3D Salt Crystal Growth &amp; Supersaturation Lab (NaCl Hopper, CuSO4 Sapphire, Alum Octahedra &amp; NH4Cl Dendrites)</button>
+    <button class="tab" data-tab="fire_collapse_32" data-cat="structures" data-i18n="showcase.fire_collapse_32">3D 2-Way Fire, Pyrolysis &amp; Eurocode 3 Structural Collapse (Bare Steel vs 25mm SFRM, RC Spalling &amp; CLT Timber)</button>
   </nav>
 
   <main class="workspace">
@@ -3292,6 +3293,58 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m70" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m70_scen">Structural Fire &amp; Collapse Scenario</span>
+          <select id="inp-m70-scen">
+            <option value="bare_steel_warehouse">Bare S355 Steel Frame vs 18 MW Hydrocarbon Pool Fire (Eurocode 3 Catenary Collapse!)</option>
+            <option value="sfrm_protected_frame">25 mm SFRM Fireproofed Steel Frame (A/B Survival Benchmark &gt; 90 min!)</option>
+            <option value="concrete_spall_tunnel">High-Moisture C50/60 RC Frame vs 1100 C Tunnel Fire (Explosive Steam Spalling!)</option>
+            <option value="mass_timber_clt">Cross-Laminated Timber (CLT) Portal Frame (Eurocode 5 Pyrolysis &amp; Charring)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m70_view">3D Camera Framing</span>
+          <select id="inp-m70-view">
+            <option value="0">3/4 Fire-Test Pavilion Hero (Dual Bay + Plume + Smoke)</option>
+            <option value="1">Close-Up: Incandescent Sagging Steel Girder &amp; Firebed</option>
+            <option value="2">Pure Structural Elevation (Catenary Sag &amp; Column Pull-In)</option>
+            <option value="3">High Aerial View (Roof Slab Plunge &amp; Smoke Canopy)</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m70_hrr">Peak Fire Heat Release Rate HRR (MW)</span>: <strong id="val-m70-hrr">18</strong></span>
+          <input id="inp-m70-hrr" type="range" min="4" max="45" step="1" value="18" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m70_sfrm">SFRM / Intumescent Fireproofing Coating (mm)</span>: <strong id="val-m70-sfrm">0</strong></span>
+          <input id="inp-m70-sfrm" type="range" min="0" max="40" step="1" value="0" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m70_load">Structural Live-Load Utilization Ratio mu_0</span>: <strong id="val-m70-load">0.55</strong></span>
+          <input id="inp-m70-load" type="range" min="0.20" max="0.85" step="0.05" value="0.55" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m70_vent">Facade Ventilation &amp; O2 Opening Factor</span>: <strong id="val-m70-vent">0.65</strong></span>
+          <input id="inp-m70-vent" type="range" min="0.20" max="1.00" step="0.05" value="0.65" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m70_tl">Fire Time-Lapse (Fire Minutes / Real Second)</span>: <strong id="val-m70-tl">3.2</strong></span>
+          <input id="inp-m70-tl" type="range" min="0.5" max="10.0" step="0.5" value="3.2" />
+        </label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:10px;cursor:pointer;">
+          <input id="inp-m70-sprink" type="checkbox" style="width:auto;" />
+          <span data-i18n="ui.m70_sprink">Activate Overhead Water Sprinkler Deluge</span>
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m70_plot">Eurocode 3 Live Curves: Gas T (Amber), Core T (Red), Strength k_y (Cyan)</span>
+          <canvas id="canvas-m70-curve" width="320" height="134" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#0b1120;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m70-p1" type="button" data-i18n="ui.m70_btn_p1">Bare Steel</button>
+          <button id="btn-m70-p2" type="button" data-i18n="ui.m70_btn_p2">25mm SFRM</button>
+          <button id="btn-m70-p3" type="button" data-i18n="ui.m70_btn_p3">RC Spalling</button>
+          <button id="btn-m70-p4" type="button" data-i18n="ui.m70_btn_p4">CLT Timber</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m70-flash" type="button" data-i18n="ui.m70_flash">Trigger Flashover</button>
+          <button id="btn-m70-reset" type="button" class="primary" data-i18n="ui.m70_reset">Reset Fire Pavilion</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -3397,8 +3450,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=102"></script>
+  <script src="quasiray_webgpu.js?v=103"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=102"></script>
+  <script src="app.js?v=103"></script>
 </body>
 </html>

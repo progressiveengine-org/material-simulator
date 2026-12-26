@@ -746,5 +746,21 @@
   "ui.m69_btn_p3": "Alum Octahedron",
   "ui.m69_btn_p4": "NH4Cl Dendrite",
   "ui.m69_drop": "Drop Fresh Seed",
-  "ui.m69_reset": "Reset Brine Beaker"
+  "ui.m69_reset": "Reset Brine Beaker",
+  "showcase.fire_collapse_32": "3D 2-Way Fire, Pyrolysis & Eurocode 3 Structural Collapse (Bare Steel vs 25mm SFRM, RC Spalling & CLT Timber)",
+  "ui.m70_scen": "Structural Fire & Collapse Scenario",
+  "ui.m70_view": "3D Camera Framing",
+  "ui.m70_hrr": "Peak Fire Heat Release Rate HRR (MW)",
+  "ui.m70_sfrm": "SFRM / Intumescent Fireproofing Coating (mm)",
+  "ui.m70_load": "Structural Live-Load Utilization Ratio mu_0",
+  "ui.m70_vent": "Facade Ventilation & O2 Opening Factor",
+  "ui.m70_tl": "Fire Time-Lapse (Fire Minutes / Real Second)",
+  "ui.m70_sprink": "Activate Overhead Water Sprinkler Deluge",
+  "ui.m70_plot": "Eurocode 3 Live Curves: Gas T (Amber), Core T (Red), Strength k_y (Cyan)",
+  "ui.m70_btn_p1": "Bare Steel",
+  "ui.m70_btn_p2": "25mm SFRM",
+  "ui.m70_btn_p3": "RC Spalling",
+  "ui.m70_btn_p4": "CLT Timber",
+  "ui.m70_flash": "Trigger Flashover",
+  "ui.m70_reset": "Reset Fire Pavilion"
 }

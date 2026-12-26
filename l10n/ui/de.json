@@ -746,5 +746,21 @@
   "ui.m69_btn_p3": "Alaun Oktaeder",
   "ui.m69_btn_p4": "NH4Cl Dendrit",
   "ui.m69_drop": "Keim einwerfen",
-  "ui.m69_reset": "Becherglas zurücksetzen"
+  "ui.m69_reset": "Becherglas zurücksetzen",
+  "showcase.fire_collapse_32": "3D 2-Wege Brand, Pyrolyse & Eurocode-3-Einsturz (Stahl vs 25 mm Brandschutz, Betonabplatzung & CLT-Holz)",
+  "ui.m70_scen": "Brand- & Tragwerksszenario",
+  "ui.m70_view": "3D-Kameraperspektive",
+  "ui.m70_hrr": "Wärmefreisetzungsrate HRR (MW)",
+  "ui.m70_sfrm": "Brandschutzbeschichtung SFRM (mm)",
+  "ui.m70_load": "Tragwerks-Ausnutzungsgrad mu_0",
+  "ui.m70_vent": "Fassadenbelüftung & O2-Faktor",
+  "ui.m70_tl": "Brand-Zeitraffer (Brandminuten / Sek.)",
+  "ui.m70_sprink": "Sprinkler-Sprühflutanlage aktivieren",
+  "ui.m70_plot": "Eurocode-3-Kurven: Gas (Amber), Kern (Rot), Festigkeit k_y (Cyan)",
+  "ui.m70_btn_p1": "Blanker Stahl",
+  "ui.m70_btn_p2": "25 mm SFRM",
+  "ui.m70_btn_p3": "Betonabplatzung",
+  "ui.m70_btn_p4": "CLT-Holz",
+  "ui.m70_flash": "Flashover auslösen",
+  "ui.m70_reset": "Brandhalle zurücksetzen"
 }

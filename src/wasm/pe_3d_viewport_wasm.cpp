@@ -65,6 +65,7 @@
 #include "physics/surface_tension_oobleck_3d_solver.h"
 #include "physics/pc_airflow_cooling_3d_solver.h"
 #include "physics/salt_crystal_growth_3d_solver.h"
+#include "physics/fire_pyrolysis_collapse_3d_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
@@ -924,6 +925,16 @@ struct Pe3DViewportApp {
   ms::SaltCrystalPeScene salt31_pe{};
   std::string last_salt31_json = "{}";
   std::string last_salt31_phase_json = "{}";
+
+  // Scene 114 (Tab #70): 2-Way Coupled Fire, Pyrolysis & Eurocode 3 Structural Collapse Lab
+  std::string fire32_scen = "bare_steel_warehouse";
+  double fire32_hrr = 18.0, fire32_sfrm = 0.0, fire32_load = 0.55, fire32_vent = 0.65, fire32_tl = 3.2;
+  bool fire32_sprink = false;
+  int fire32_view = 0;
+  std::unique_ptr<ms::FirePyrolysisCollapse3DSolver> fire32_sim;
+  ms::FireCollapsePeScene fire32_pe{};
+  std::string last_fire32_json = "{}";
+  std::string last_fire32_hist_json = "{}";
 
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
@@ -2414,6 +2425,32 @@ struct Pe3DViewportApp {
       orbit.target_yaw = 0.0; orbit.target_pitch = 0.08;
     } else {
       orbit.target_yaw = 0.42; orbit.target_pitch = 0.34;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
+  void rebuildFire32() {
+    ms::FireCollapseConfig c{};
+    c.scenario = ms::parseFireCollapseScenario(fire32_scen);
+    c.fire_hrr_mw = std::clamp(fire32_hrr, 4.0, 45.0);
+    c.fireproofing_mm = std::clamp(fire32_sfrm, 0.0, 40.0);
+    c.live_load_ratio = std::clamp(fire32_load, 0.20, 0.85);
+    c.ventilation_factor = std::clamp(fire32_vent, 0.20, 1.00);
+    c.timelapse_min_per_s = std::clamp(fire32_tl, 0.5, 10.0);
+    c.sprinklers_active = fire32_sprink;
+    fire32_sim = std::make_unique<ms::FirePyrolysisCollapse3DSolver>(c);
+    // Warm up compartment plume so flames & initial thermal gradient are immediately dramatic!
+    for (int k = 0; k < 24; ++k) (void)fire32_sim->step(0.033);
+    fire32_pe = ms::buildFireCollapse3DPEScene(*fire32_sim);
+    ms::setFireCollapseCameraView(fire32_pe, fire32_view);
+    if (fire32_view == 1) {
+      orbit.target_yaw = 0.25; orbit.target_pitch = 0.14;
+    } else if (fire32_view == 2) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 0.08;
+    } else if (fire32_view == 3) {
+      orbit.target_yaw = 0.52; orbit.target_pitch = 0.62;
+    } else {
+      orbit.target_yaw = 0.36; orbit.target_pitch = 0.24;
     }
     orbit.target_zoom = 1.0;
   }
@@ -3998,7 +4035,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 113:  // Scene 113 (Tab #69): 3D Salt Crystal Growth, Supersaturation Nucleation & Dendritic Brine Lab!
-      default:
         if (!salt31_sim) rebuildSalt31();
         if (salt31_sim && salt31_pe.scene) {
           if (!paused) {
@@ -4014,6 +4050,26 @@ struct Pe3DViewportApp {
             tx = 0.0; ty = 0.46; tz = 0.0; dist = 1.72;
           } else {
             tx = 0.0; ty = 0.46; tz = 0.0; dist = 1.78;
+          }
+        }
+        break;
+      case 114:  // Scene 114 (Tab #70): 2-Way Coupled Fire, Pyrolysis & Eurocode 3 Structural Collapse Lab!
+      default:
+        if (!fire32_sim) rebuildFire32();
+        if (fire32_sim && fire32_pe.scene) {
+          if (!paused) {
+            (void)fire32_sim->step(dt);
+            ms::syncFireCollapse3DPEScene(fire32_pe, *fire32_sim);
+          }
+          sc = fire32_pe.scene.get(); cam = fire32_pe.camera.get();
+          if (fire32_view == 1) {
+            tx = -2.2; ty = 2.6; tz = 0.0; dist = 8.4;
+          } else if (fire32_view == 2) {
+            tx = -0.3; ty = 2.3; tz = 0.0; dist = 13.8;
+          } else if (fire32_view == 3) {
+            tx = -0.4; ty = 2.2; tz = 0.0; dist = 15.2;
+          } else {
+            tx = -0.5; ty = 2.3; tz = 0.0; dist = 13.2;
           }
         }
         break;
@@ -4797,6 +4853,10 @@ struct Pe3DViewportApp {
         title = "Brine Relative Supersaturation sigma = (C - C_sat) / C_sat"; unit = "%"; lo = -10.0; mid = 15.0; hi = 45.0;
         grad = "linear-gradient(90deg,#1e3a8a,#0284c7,#38bdf8,#e0f2fe)";
         break;
+      case 114:
+        title = "Structural Member Blackbody Temperature & Eurocode 3 Criticality"; unit = "C"; lo = 20.0; mid = 550.0; hi = 1050.0;
+        grad = "linear-gradient(90deg,#334155,#b91c1c,#f97316,#fef08a)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -4844,7 +4904,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 113);
+  const int next = std::clamp(scene_index, 0, 114);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -4954,6 +5014,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Chemistry macro 3/4 beaker showcase framing for 3D Salt Crystal Growth!
     g_app.orbit.target_yaw = 0.42;
     g_app.orbit.target_pitch = 0.34;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 114 && g_app.active_scene != 114) {
+    // Wide 3/4 industrial pavilion framing for 2-Way Fire & Eurocode 3 Collapse!
+    g_app.orbit.target_yaw = 0.36;
+    g_app.orbit.target_pitch = 0.24;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -8454,6 +8519,62 @@ PE3D_EXPORT const char* pe3d_salt31_phase_json() {
   if (!g_app.salt31_sim) g_app.rebuildSalt31();
   g_app.last_salt31_phase_json = g_app.salt31_sim ? g_app.salt31_sim->phaseDiagramJson() : "{}";
   return g_app.last_salt31_phase_json.c_str();
+}
+
+// Scene 114 (Tab #70): 2-Way Coupled Fire, Pyrolysis & Eurocode 3 Structural Collapse Exports
+PE3D_EXPORT void pe3d_set_fire32_params(
+    const char* scen, double hrr_mw, double sfrm_mm, double load_ratio, double vent,
+    double tl_min, int sprinklers, int force_reset) {
+  const std::string ns = scen ? std::string(scen) : "bare_steel_warehouse";
+  const bool need_rebuild = (force_reset != 0) || !g_app.fire32_sim || (ns != g_app.fire32_scen);
+  g_app.fire32_scen = ns;
+  g_app.fire32_hrr = std::clamp(hrr_mw, 4.0, 45.0);
+  g_app.fire32_sfrm = std::clamp(sfrm_mm, 0.0, 40.0);
+  g_app.fire32_load = std::clamp(load_ratio, 0.20, 0.85);
+  g_app.fire32_vent = std::clamp(vent, 0.20, 1.00);
+  g_app.fire32_tl = std::clamp(tl_min, 0.5, 10.0);
+  g_app.fire32_sprink = (sprinklers != 0);
+  if (!g_app.ready) return;
+  if (need_rebuild) {
+    g_app.rebuildFire32();
+  } else {
+    ms::FireCollapseConfig c{};
+    c.scenario = ms::parseFireCollapseScenario(g_app.fire32_scen);
+    c.fire_hrr_mw = g_app.fire32_hrr;
+    c.fireproofing_mm = g_app.fire32_sfrm;
+    c.live_load_ratio = g_app.fire32_load;
+    c.ventilation_factor = g_app.fire32_vent;
+    c.timelapse_min_per_s = g_app.fire32_tl;
+    c.sprinklers_active = g_app.fire32_sprink;
+    g_app.fire32_sim->updateLiveControls(c);
+    if (g_app.fire32_pe.scene) ms::syncFireCollapse3DPEScene(g_app.fire32_pe, *g_app.fire32_sim);
+  }
+}
+PE3D_EXPORT void pe3d_fire32_flashover() {
+  if (!g_app.fire32_sim) g_app.rebuildFire32();
+  if (!g_app.fire32_sim) return;
+  g_app.fire32_sprink = false;
+  g_app.fire32_sim->triggerFlashoverSurge();
+  if (g_app.fire32_pe.scene) ms::syncFireCollapse3DPEScene(g_app.fire32_pe, *g_app.fire32_sim);
+}
+PE3D_EXPORT void pe3d_fire32_set_view(int view_idx) {
+  g_app.fire32_view = std::clamp(view_idx, 0, 3);
+  if (g_app.fire32_pe.scene) ms::setFireCollapseCameraView(g_app.fire32_pe, g_app.fire32_view);
+  if (g_app.fire32_view == 1) { g_app.orbit.target_yaw = 0.25; g_app.orbit.target_pitch = 0.14; }
+  else if (g_app.fire32_view == 2) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.08; }
+  else if (g_app.fire32_view == 3) { g_app.orbit.target_yaw = 0.52; g_app.orbit.target_pitch = 0.62; }
+  else { g_app.orbit.target_yaw = 0.36; g_app.orbit.target_pitch = 0.24; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_fire32_status_json() {
+  if (!g_app.fire32_sim) g_app.rebuildFire32();
+  g_app.last_fire32_json = g_app.fire32_sim ? g_app.fire32_sim->statusJson() : "{}";
+  return g_app.last_fire32_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_fire32_history_json() {
+  if (!g_app.fire32_sim) g_app.rebuildFire32();
+  g_app.last_fire32_hist_json = g_app.fire32_sim ? g_app.fire32_sim->historyJson() : "{}";
+  return g_app.last_fire32_hist_json.c_str();
 }
 
 }  // extern "C"

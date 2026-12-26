@@ -25738,6 +25738,311 @@ void syncSaltCrystal3DPEScene(SaltCrystalPeScene& pe_scene, const SaltCrystalGro
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 114 (Tab #70): 2-Way Coupled Fire, Pyrolysis, Buoyant Smoke Plume &
+// Eurocode 3 Structural Steel / Concrete / CLT Timber Thermal Collapse
+// ============================================================================
+
+void setFireCollapseCameraView(FireCollapsePeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+}
+
+FireCollapsePeScene buildFireCollapse3DPEScene(const FirePyrolysisCollapse3DSolver& sim) {
+  FireCollapsePeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_fire_pyrolysis_collapse_114";
+  out.scene->background = fs::Color(0x070a10u);
+
+  // Dark industrial fire-testing pavilion lighting + 2048px soft shadows + flickering fire PointLight!
+  setupStudioLightingRig(*out.scene, 0.0, 2.2, 0.0, 14.5, true);
+
+  auto fire_pt = fs::pointLight(fs::Color(0xff6b1au), 3.2, 16.0, 1.5);
+  fire_pt->position.set(-2.4, 2.2, 0.0);
+  out.scene->add(fire_pt);
+  out.fire_light = fire_pt;
+
+  auto conc_tex = proceduralConcreteMasonryTexture();
+  auto metal_tex = proceduralBrushedMetalTexture();
+
+  // Reinforced concrete fire-test laboratory floor (18 x 14 m)
+  {
+    fs::MaterialParams fp{};
+    fp.color = fs::Color(0x282f3bu); fp.specular = fs::Color(0x1e293bu); fp.shininess = 18.0; fp.map = conc_tex;
+    auto fmat = fs::phong(fp);
+    fmat->patch = createStudioAnisoMetalPatch(0.08, 0.78, 0.0, 0.14);
+    auto floor_m = fs::make<fs::Mesh>(fs::boxGeometry(18.0, 0.24, 14.0), fmat);
+    floor_m->position.set(0.0, -0.12, 0.0);
+    floor_m->receiveShadow = true;
+    out.scene->add(floor_m);
+
+    // Concrete column foundation footings
+    fs::MaterialParams pd{}; pd.color = fs::Color(0x475569u); pd.map = conc_tex;
+    auto pd_mat = fs::phong(pd);
+    static constexpr double kColX[3] = {-4.8, 0.0, 4.8};
+    static constexpr double kColZ[2] = {-2.6, 2.6};
+    for (double cx : kColX) {
+      for (double cz : kColZ) {
+        auto ft = fs::make<fs::Mesh>(fs::boxGeometry(0.76, 0.14, 0.76), pd_mat);
+        ft->position.set(cx, 0.07, cz);
+        ft->receiveShadow = true; ft->castShadow = true;
+        out.scene->add(ft);
+      }
+    }
+  }
+
+  // Hydrocarbon steel pool burner pan & glowing firebed centered in West Bay (x = -2.4, z = 0)
+  {
+    fs::MaterialParams bp{};
+    bp.color = fs::Color(0x1f2937u); bp.specular = fs::Color(0x94a3b8u); bp.shininess = 64.0; bp.map = metal_tex;
+    auto bmat = fs::phong(bp);
+    bmat->patch = createMetallicIblBumpPatch(0.80, 0.35, 0.18);
+    auto pan = fs::make<fs::Mesh>(fs::cylinderGeometry(1.55, 1.62, 0.18, 28), bmat);
+    pan->position.set(-2.4, 0.09, 0.0);
+    pan->receiveShadow = true; pan->castShadow = true;
+    out.scene->add(pan);
+
+    fs::MaterialParams gp{};
+    gp.color = fs::Color(0xff5a00u); gp.emissive = fs::Color(0xff4500u); gp.emissiveIntensity = 1.6;
+    out.burner_glow_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(1.42, 1.42, 0.06, 28), fs::phong(gp));
+    out.burner_glow_mesh->position.set(-2.4, 0.18, 0.0);
+    out.scene->add(out.burner_glow_mesh);
+  }
+
+  // Overhead stainless steel sprinkler deluge manifold & 6 nozzle heads (y = 4.02 m)
+  {
+    fs::MaterialParams sp{}; sp.color = fs::Color(0xdc2626u); sp.specular = fs::Color(0xfca5a5u); sp.shininess = 80.0;
+    auto sp_mat = fs::phong(sp);
+    auto pipe = fs::make<fs::Mesh>(fs::cylinderGeometry(0.036, 0.036, 9.6, 12), sp_mat);
+    pipe->rotation.set(0.0, 0.0, 1.5707963);
+    pipe->position.set(0.0, 4.02, 0.0);
+    out.scene->add(pipe);
+    for (int i = 0; i < 6; ++i) {
+      auto head = fs::make<fs::Mesh>(fs::cylinderGeometry(0.04, 0.06, 0.10, 10), sp_mat);
+      head->position.set(-4.0 + i * 1.6, 3.94, 0.0);
+      out.scene->add(head);
+    }
+  }
+
+  // Articulated 3D Structural Members (each gets its own material for per-member blackbody incandescence!)
+  const auto sc = sim.config().scenario;
+  const auto& mems = sim.members();
+  out.member_meshes.reserve(mems.size());
+  for (const auto& m : mems) {
+    fs::MaterialParams mp{};
+    if (sc == FireCollapseScenario::MassTimberCltFrame && !m.is_slab) {
+      mp.color = fs::Color(0xb47b44u); mp.specular = fs::Color(0x4a3219u); mp.shininess = 18.0;
+    } else if (sc == FireCollapseScenario::ConcreteSpallTunnel || m.is_slab) {
+      mp.color = fs::Color(0x7c8798u); mp.specular = fs::Color(0x334155u); mp.shininess = 16.0; mp.map = conc_tex;
+    } else if (sc == FireCollapseScenario::SfrmProtectedFrame) {
+      // Chalky sprayed vermiculite SFRM fireproofing finish!
+      mp.color = fs::Color(0xcbd5e1u); mp.specular = fs::Color(0x64748bu); mp.shininess = 12.0; mp.map = conc_tex;
+    } else {
+      // Bare structural S355 steel I-beams & H-columns
+      mp.color = fs::Color(0x475569u); mp.specular = fs::Color(0xcbd5e1u); mp.shininess = 78.0; mp.map = metal_tex;
+    }
+    auto mat = fs::phong(mp);
+    if (sc == FireCollapseScenario::BareSteelWarehouse && !m.is_slab) {
+      mat->patch = createMetallicIblBumpPatch(0.84, 0.28, 0.12);
+    }
+    auto mesh = fs::make<fs::Mesh>(fs::boxGeometry(m.sx, m.sy, m.sz), mat);
+    mesh->position.set(m.x, m.y, m.z);
+    mesh->castShadow = true;
+    mesh->receiveShadow = true;
+    out.scene->add(mesh);
+    out.member_meshes.push_back(mesh);
+  }
+
+  // 6 Front Facade Shatterable Tempered Glass Panes (z = +2.64 m)
+  {
+    auto gmat = createRefractiveGlassWaterMaterial(false, 1.52, 0.56, 0.90, 0.96, "fire32_curtain_glass");
+    out.glass_meshes.reserve(6);
+    for (int i = 0; i < 6; ++i) {
+      auto gm = fs::make<fs::Mesh>(fs::boxGeometry(1.52, 3.85, 0.045), gmat);
+      gm->position.set(-4.0 + i * 1.6, 2.08, 2.64);
+      gm->renderOrder = 10;
+      out.scene->add(gm);
+      out.glass_meshes.push_back(gm);
+    }
+  }
+
+  // Ballistic Spall Concrete / Shattered Glass Debris Pool
+  {
+    auto dgeo = fs::boxGeometry(1.0, 0.65, 0.85);
+    out.debris_meshes.reserve(FireCollapsePeScene::kMaxDebrisMeshes);
+    for (int i = 0; i < FireCollapsePeScene::kMaxDebrisMeshes; ++i) {
+      fs::MaterialParams dp{};
+      dp.color = fs::Color(0x94a3b8u); dp.specular = fs::Color(0xe2e8f0u); dp.shininess = 45.0;
+      auto dm = fs::make<fs::Mesh>(dgeo, fs::phong(dp));
+      dm->visible = false;
+      dm->castShadow = true;
+      out.scene->add(dm);
+      out.debris_meshes.push_back(dm);
+    }
+  }
+
+  // 3 Volumetric Plume Point Systems: Additive Flames + Dark Convective Smoke + Overhead Sprinkler Water Mist
+  {
+    out.flame_points = fs::make<fs::Points>(
+        fs::make<fs::BufferGeometry>(), createVolumetricPlumeMaterial(34.0, true, "fire32_flames"));
+    out.flame_points->renderOrder = 14;
+    out.flame_points->frustumCulled = false;
+    out.scene->add(out.flame_points);
+
+    out.smoke_points = fs::make<fs::Points>(
+        fs::make<fs::BufferGeometry>(), createVolumetricPlumeMaterial(58.0, false, "fire32_smoke"));
+    out.smoke_points->renderOrder = 12;
+    out.smoke_points->frustumCulled = false;
+    out.scene->add(out.smoke_points);
+
+    out.mist_points = fs::make<fs::Points>(
+        fs::make<fs::BufferGeometry>(), createVolumetricPlumeMaterial(14.0, false, "fire32_mist"));
+    out.mist_points->renderOrder = 15;
+    out.mist_points->frustumCulled = false;
+    out.scene->add(out.mist_points);
+  }
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 10.0, 0.1, 120.0);
+  out.camera->position.set(4.5, 4.8, 12.2);
+  out.camera->lookAt(-0.6, 2.3, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+  syncFireCollapse3DPEScene(out, sim);
+  return out;
+}
+
+void syncFireCollapse3DPEScene(FireCollapsePeScene& pe_scene, const FirePyrolysisCollapse3DSolver& sim) {
+  const auto& cfg = sim.config();
+  const auto& s = sim.summary();
+  const auto sc = cfg.scenario;
+
+  // Flickering firelight intensity & burner glow coupled to live MW HRR!
+  const double hrr01 = std::clamp(s.current_hrr_mw / 22.0, 0.05, 1.8);
+  const double flicker = 0.88 + 0.24 * std::sin(s.fire_minutes * 37.0 + s.gas_temp_c * 0.1);
+  if (pe_scene.fire_light) {
+    pe_scene.fire_light->intensity = (cfg.sprinklers_active ? 0.55 : 3.6 * hrr01) * flicker;
+  }
+  if (pe_scene.burner_glow_mesh && pe_scene.burner_glow_mesh->material) {
+    pe_scene.burner_glow_mesh->material->emissiveIntensity =
+        cfg.sprinklers_active ? 0.25 : (1.5 * hrr01 * flicker);
+  }
+
+  // Sync structural member positions, catenary sag rotations & physical blackbody incandescence!
+  const auto& mems = sim.members();
+  const std::size_t nm = std::min(mems.size(), pe_scene.member_meshes.size());
+  for (std::size_t i = 0; i < nm; ++i) {
+    const auto& m = mems[i];
+    auto& mesh = pe_scene.member_meshes[i];
+    mesh->position.set(m.x, m.y, m.z);
+    mesh->rotation.set(m.rx, m.ry, m.rz);
+    if (mesh->material) {
+      const double t = static_cast<double>(m.temp_c);
+      if (sc == FireCollapseScenario::MassTimberCltFrame && !m.is_slab) {
+        // Wood darkens smoothly into black charred pyrolysis crust with glowing ember fissures!
+        const double ch = std::clamp(static_cast<double>(m.char_depth_mm) / 48.0, 0.0, 1.0);
+        mesh->material->color = fs::Color(0.70 * (1.0 - 0.82 * ch), 0.48 * (1.0 - 0.86 * ch), 0.26 * (1.0 - 0.88 * ch));
+        const double ember = ch * std::clamp((t - 320.0) / 420.0, 0.0, 1.0);
+        mesh->material->emissive = fs::Color(0.95 * ember, 0.24 * ember, 0.03 * ember);
+        mesh->material->emissiveIntensity = 1.15 * ember;
+      } else {
+        // Steel / Concrete blackbody glow: 420 C dark cherry -> 680 C bright red -> 920 C incandescent orange-yellow!
+        const double glow = std::clamp((t - 380.0) / 560.0, 0.0, 1.0);
+        const double r_em = std::clamp(glow * 1.35, 0.0, 1.0);
+        const double g_em = std::clamp((glow - 0.28) * 1.15, 0.0, 0.85);
+        const double b_em = std::clamp((glow - 0.72) * 1.10, 0.0, 0.42);
+        mesh->material->emissive = fs::Color(r_em, g_em, b_em);
+        mesh->material->emissiveIntensity = glow * 1.85;
+      }
+    }
+  }
+
+  // Sync shatterable front glass curtain wall visibility
+  const auto& gi = sim.glassIntact();
+  for (std::size_t i = 0; i < std::min<std::size_t>(6u, pe_scene.glass_meshes.size()); ++i) {
+    if (pe_scene.glass_meshes[i]) pe_scene.glass_meshes[i]->visible = gi[i];
+  }
+
+  // Sync ballistic spalling concrete & shattered glass debris chips
+  const auto& deb = sim.debris();
+  const std::size_t nd = std::min(deb.size(), pe_scene.debris_meshes.size());
+  for (std::size_t i = 0; i < nd; ++i) {
+    const auto& d = deb[i];
+    auto& dm = pe_scene.debris_meshes[i];
+    dm->visible = d.active;
+    if (!d.active) continue;
+    dm->position.set(d.x, d.y, d.z);
+    dm->rotation.set(d.rx, d.ry, d.rz);
+    dm->scale.set(d.size, d.size, d.size);
+    if (dm->material) {
+      if (d.is_glass) {
+        dm->material->color = fs::Color(0xbae6fdu);
+        dm->material->emissive = fs::Color(0x38bdf8u);
+        dm->material->emissiveIntensity = 0.25;
+      } else {
+        dm->material->color = fs::Color(0x64748bu);
+        dm->material->emissive = fs::Color(1.0 * d.glow, 0.35 * d.glow, 0.04 * d.glow);
+        dm->material->emissiveIntensity = 1.4 * d.glow;
+      }
+    }
+  }
+
+  // Sync additive turbulent flame plume points
+  if (pe_scene.flame_points && pe_scene.flame_points->geometry) {
+    const auto& fl = sim.flames();
+    std::vector<float> pos, col;
+    pos.reserve(fl.size() * 3u);
+    col.reserve(fl.size() * 3u);
+    const float dim = cfg.sprinklers_active ? 0.22f : 1.0f;
+    for (const auto& p : fl) {
+      pos.push_back(p.x); pos.push_back(p.y); pos.push_back(p.z);
+      const float tn = std::clamp(p.temp_norm, 0.0f, 1.0f);
+      col.push_back(std::min(1.0f, (0.85f + 0.15f * tn) * dim));
+      col.push_back(std::min(1.0f, (0.14f + 0.72f * tn * tn) * dim));
+      col.push_back(std::min(1.0f, (0.02f + 0.28f * tn * tn * tn) * dim));
+    }
+    pe_scene.flame_points->geometry->setAttribute("position", fs::attr(std::move(pos), 3));
+    pe_scene.flame_points->geometry->setAttribute("color", fs::attr(std::move(col), 3));
+    pe_scene.flame_points->geometry->computeBoundingSphere();
+  }
+
+  // Sync dark buoyant smoke column points
+  if (pe_scene.smoke_points && pe_scene.smoke_points->geometry) {
+    const auto& sm = sim.smoke();
+    std::vector<float> pos, col;
+    pos.reserve(sm.size() * 3u);
+    col.reserve(sm.size() * 3u);
+    for (const auto& p : sm) {
+      pos.push_back(p.x); pos.push_back(p.y); pos.push_back(p.z);
+      const float g = cfg.sprinklers_active ? 0.58f : (0.11f + 0.26f * p.temp_norm);
+      col.push_back(g + (cfg.sprinklers_active ? 0.08f : 0.14f * p.temp_norm));
+      col.push_back(g + (cfg.sprinklers_active ? 0.12f : 0.03f * p.temp_norm));
+      col.push_back(g + (cfg.sprinklers_active ? 0.18f : 0.0f));
+    }
+    pe_scene.smoke_points->geometry->setAttribute("position", fs::attr(std::move(pos), 3));
+    pe_scene.smoke_points->geometry->setAttribute("color", fs::attr(std::move(col), 3));
+    pe_scene.smoke_points->geometry->computeBoundingSphere();
+  }
+
+  // Sync overhead sprinkler deluge mist points
+  if (pe_scene.mist_points && pe_scene.mist_points->geometry) {
+    pe_scene.mist_points->visible = cfg.sprinklers_active;
+    if (cfg.sprinklers_active) {
+      const auto& mi = sim.mist();
+      std::vector<float> pos, col;
+      pos.reserve(mi.size() * 3u);
+      col.reserve(mi.size() * 3u);
+      for (const auto& p : mi) {
+        pos.push_back(p.x); pos.push_back(p.y); pos.push_back(p.z);
+        col.push_back(0.65f); col.push_back(0.90f); col.push_back(1.0f);
+      }
+      pe_scene.mist_points->geometry->setAttribute("position", fs::attr(std::move(pos), 3));
+      pe_scene.mist_points->geometry->setAttribute("color", fs::attr(std::move(col), 3));
+      pe_scene.mist_points->geometry->computeBoundingSphere();
+    }
+  }
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

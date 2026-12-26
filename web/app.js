@@ -116,6 +116,7 @@
     surface_tension_29: 111,
     pc_airflow_30: 112,
     salt_crystal_31: 113,
+    fire_collapse_32: 114,
   };
 
   let pe3dDebounceTimer = 0;
@@ -361,6 +362,9 @@
     }
     if (activeTab === "salt_crystal_31") {
       sc = 113;
+    }
+    if (activeTab === "fire_collapse_32") {
+      sc = 114;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1329,6 +1333,18 @@
           ["string", "number", "number", "number", "number", "number", "number", "number", "number", "number"],
           [sp69, ts69, te69, cl69, ev69, cn69, tl69, sd69, pl69, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "fire_collapse_32") {
+        const sc70 = document.getElementById("inp-m70-scen").value;
+        const hr70 = parseFloat(document.getElementById("inp-m70-hrr").value) || 18.0;
+        const sf70 = parseFloat(document.getElementById("inp-m70-sfrm").value) || 0.0;
+        const ld70 = parseFloat(document.getElementById("inp-m70-load").value) || 0.55;
+        const vn70 = parseFloat(document.getElementById("inp-m70-vent").value) || 0.65;
+        const tl70 = parseFloat(document.getElementById("inp-m70-tl").value) || 3.2;
+        const sp70 = document.getElementById("inp-m70-sprink").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_fire32_params", null,
+          ["string", "number", "number", "number", "number", "number", "number", "number"],
+          [sc70, hr70, sf70, ld70, vn70, tl70, sp70, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1339,7 +1355,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1348,7 +1364,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=102";
+  const WASM_VER = "v=103";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4632,6 +4648,7 @@
       document.getElementById("panel-m67").classList.toggle("hidden", activeTab !== "surface_tension_29");
       document.getElementById("panel-m68").classList.toggle("hidden", activeTab !== "pc_airflow_30");
       document.getElementById("panel-m69").classList.toggle("hidden", activeTab !== "salt_crystal_31");
+      document.getElementById("panel-m70").classList.toggle("hidden", activeTab !== "fire_collapse_32");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -9947,6 +9964,108 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 114 (Tab #70): 2-Way Fire, Pyrolysis & Eurocode 3 Structural Collapse UI
+  function drawFire32CurveCanvas(h) {
+    const cv = document.getElementById("canvas-m70-curve");
+    if (!cv || !h || !h.t || h.t.length < 2) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#080d16"; c.fillRect(0, 0, W, H);
+    const pL = 14, pR = 10, pT = 18, pB = 16;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    c.strokeStyle = "rgba(148,163,184,0.14)"; c.lineWidth = 1;
+    for (let k = 0; k <= 3; k++) {
+      const y = pT + (k / 3) * ph;
+      c.beginPath(); c.moveTo(pL, y); c.lineTo(W - pR, y); c.stroke();
+    }
+    const n = h.t.length;
+    const plotSeries = (arr, maxV, color) => {
+      c.strokeStyle = color; c.lineWidth = 2; c.beginPath();
+      for (let i = 0; i < n; i++) {
+        const x = pL + (i / Math.max(1, n - 1)) * pw;
+        const y = pT + ph - (Math.max(0, Math.min(maxV, arr[i] || 0)) / maxV) * ph;
+        if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+      }
+      c.stroke();
+    };
+    plotSeries(h.gas, 1200, "#f59e0b");
+    plotSeries(h.core, 1200, "#ef4444");
+    plotSeries(h.ky, 100, "#38bdf8");
+    c.font = "10px system-ui, sans-serif";
+    c.fillStyle = "#fbbf24"; c.fillText(`Gas ${Number(h.gas[n - 1] || 20).toFixed(0)}C`, pL, 12);
+    c.fillStyle = "#f87171"; c.fillText(`Core ${Number(h.core[n - 1] || 20).toFixed(0)}C`, pL + 84, 12);
+    c.fillStyle = "#38bdf8"; c.fillText(`k_y ${Number(h.ky[n - 1] || 100).toFixed(0)}%`, pL + 178, 12);
+    c.fillStyle = "#94a3b8"; c.fillText(`${Number(h.t[n - 1] || 0).toFixed(0)} min`, W - 46, H - 4);
+  }
+
+  function applyFire32Preset(scen, hrr, sfrm, loadR, vent, tl, sprink, msg) {
+    document.getElementById("inp-m70-scen").value = scen;
+    document.getElementById("inp-m70-hrr").value = String(hrr);
+    document.getElementById("val-m70-hrr").textContent = String(hrr);
+    document.getElementById("inp-m70-sfrm").value = String(sfrm);
+    document.getElementById("val-m70-sfrm").textContent = String(sfrm);
+    document.getElementById("inp-m70-load").value = String(loadR);
+    document.getElementById("val-m70-load").textContent = String(loadR);
+    document.getElementById("inp-m70-vent").value = String(vent);
+    document.getElementById("val-m70-vent").textContent = String(vent);
+    document.getElementById("inp-m70-tl").value = String(tl);
+    document.getElementById("val-m70-tl").textContent = String(tl);
+    document.getElementById("inp-m70-sprink").checked = !!sprink;
+    simClockS = 0;
+    pushSlidersToPe3D("fire_collapse_32", true);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m70-scen").addEventListener("change", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("fire_collapse_32", true);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m70-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m70-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_fire32_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m70-sprink").addEventListener("change", () => {
+    pushSlidersToPe3D("fire_collapse_32", false);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m70-hrr", "inp-m70-sfrm", "inp-m70-load", "inp-m70-vent", "inp-m70-tl"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("fire_collapse_32", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m70-p1").addEventListener("click", () => {
+    applyFire32Preset("bare_steel_warehouse", 22, 0, 0.55, 0.70, 4.5, false,
+      "BARE S355 STEEL FRAME: Unprotected steel heats past 600 C -> Eurocode 3 k_y plummets to 47% -> glowing catenary roof collapse!");
+  });
+  document.getElementById("btn-m70-p2").addEventListener("click", () => {
+    applyFire32Preset("sfrm_protected_frame", 22, 25, 0.55, 0.70, 4.5, false,
+      "25 mm SFRM FIREPROOFED STEEL: Vermiculite insulation blocks radiant heat -> steel stays <350 C and survives >90 min!");
+  });
+  document.getElementById("btn-m70-p3").addEventListener("click", () => {
+    applyFire32Preset("concrete_spall_tunnel", 30, 0, 0.55, 0.75, 4.5, false,
+      "1100 C TUNNEL FIRE CONCRETE SPALLING: High-moisture C50/60 pore steam blasts incandescent spall chunks off beams!");
+  });
+  document.getElementById("btn-m70-p4").addEventListener("click", () => {
+    applyFire32Preset("mass_timber_clt", 18, 0, 0.50, 0.65, 5.0, false,
+      "CLT MASS TIMBER PYROLYSIS: Eurocode 5 Arrhenius char front advances at 0.65 mm/min while volatile gas feeds the compartment flame!");
+  });
+  document.getElementById("btn-m70-flash").addEventListener("click", () => {
+    document.getElementById("inp-m70-sprink").checked = false;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_fire32_flashover", null, [], []);
+    showPe3DInspector("COMPARTMENT FLASHOVER / BACKDRAFT: Curtain-wall glass shatters -> O2 rush spikes heat flux & collapses heated bay!");
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m70-reset").addEventListener("click", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("fire_collapse_32", true);
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -11298,6 +11417,32 @@
     updateTelemetry(items, kind, s.outcome || "SALT CRYSTAL BEAKER ACTIVE");
   }
 
+  function renderTab70Fire32() {
+    let s = {};
+    let h = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_fire32_status_json", "string", [], []) || "{}");
+        h = JSON.parse(pe3dMod.ccall("pe3d_fire32_history_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (h && h.t) drawFire32CurveCanvas(h);
+
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 114: 2-Way Coupled Fire, Pyrolysis & Eurocode 3 Structural Steel/Concrete Thermal Collapse", 22, 30);
+
+    const items = [
+      ["Fire Scenario & Stage", `${s.scenario_name || "Bare S355 Steel"} | ${s.fire_stage || "GROWTH"} | t = ${Number(s.fire_minutes ?? 0).toFixed(1)} min`],
+      ["Compartment Fire & Flux", `Gas T: ${Number(s.gas_temp_c ?? 20).toFixed(0)} C | HRR: ${Number(s.current_hrr_mw ?? 0).toFixed(1)} MW | Flux: ${Number(s.radiant_flux_kw_m2 ?? 0).toFixed(1)} kW/m2${s.flashover_reached ? " [FLASHOVER]" : ""}`],
+      ["Eurocode 3 Thermal Retention", `Core T: ${Number(s.peak_member_temp_c ?? 20).toFixed(0)} C | k_y(T): ${Number(s.eurocode_ky_pct ?? 100).toFixed(0)}% | k_E(T): ${Number(s.eurocode_ke_pct ?? 100).toFixed(0)}%`],
+      ["Thermal Sag & Expansion", `Max Sag: ${Number(s.max_beam_sag_mm ?? 0).toFixed(0)} mm | Expansion: +${Number(s.thermal_expansion_mm ?? 0).toFixed(1)} mm | Char/Spall: ${Number(s.max_char_or_spall_mm ?? 0).toFixed(1)} mm`],
+      ["2-Way Structural Integrity", `Buckled: ${s.members_buckled ?? 0} | Collapsed: ${s.members_collapsed ?? 0} | Glass: ${s.glass_panes_intact ?? 6}/6 | Spall Chunks: ${s.spall_chunks_ejected ?? 0}`],
+    ];
+    const kind = s.structural_collapsed ? "danger" : ((Number(s.members_buckled ?? 0) > 0 || s.flashover_reached) ? "warn" : "safe");
+    updateTelemetry(items, kind, s.outcome || "FIRE TESTING PAVILION ACTIVE");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -11407,6 +11552,7 @@
     else if (activeTab === "surface_tension_29") renderTab67SurfaceFluid29();
     else if (activeTab === "pc_airflow_30") renderTab68PcAirflow30();
     else if (activeTab === "salt_crystal_31") renderTab69Salt31();
+    else if (activeTab === "fire_collapse_32") renderTab70Fire32();
     else renderMillingEmMultiscale();
   }
 
