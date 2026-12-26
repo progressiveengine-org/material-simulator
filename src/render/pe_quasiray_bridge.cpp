@@ -226,8 +226,8 @@ QuasiRaySceneStats buildChladniQuasiRayPackedScene(
   } else {
     mats.push_back(makeMat({0.038f, 0.043f, 0.052f}, 0.34f, 0.54f, 0.20f));  // Velvet Black-Anodized Al 6061
   }
-  // 1: Matte Thorlabs Optical Breadboard
-  mats.push_back(makeMat({0.075f, 0.092f, 0.118f}, 0.68f, 0.14f, 0.0f));
+  // 1: Matte Obsidian Thorlabs Optical Breadboard (matches WebGL2 black-anodized studio table!)
+  mats.push_back(makeMat({0.018f, 0.022f, 0.030f}, 0.72f, 0.12f, 0.0f));
   // 2: Brushed Silver Aluminum / Chrome
   mats.push_back(makeMat({0.78f, 0.82f, 0.86f}, 0.18f, 0.92f, 0.20f));
   // 3: Dark Anodized Aluminum Housing & Fins
@@ -331,9 +331,9 @@ QuasiRaySceneStats buildChladniQuasiRayPackedScene(
   for (std::size_t i = 0; i < grains.size() && placed < cap; i += stride) {
     const auto& g = grains[i];
     if (!g.active) continue;
-    const float r = 0.0085f + 0.0042f * (g.shade - 0.84f) * 6.25f;
+    const float r = 0.0046f + 0.0022f * (g.shade - 0.84f) * 6.25f;
     const auto rot = fs::gi::mat4Mul(fs::gi::mat4RotateY(g.rot_y), fs::gi::mat4RotateX(g.rot_x));
-    const auto scl = fs::gi::mat4Scale(r * 1.24f, r * 0.84f, r * 1.08f);
+    const auto scl = fs::gi::mat4Scale(r * 1.18f, r * 0.80f, r * 1.04f);
     fs::gi::InstanceDesc inst{};
     inst.blasIndex = 3u;
     inst.model = fs::gi::mat4Mul(fs::gi::mat4Translate(g.x, g.y + 0.002f, g.z), fs::gi::mat4Mul(rot, scl));

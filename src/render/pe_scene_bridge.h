@@ -60,6 +60,7 @@
 #include "physics/hydraulic_press_sota_9_solver.h"
 #include "physics/hydrodynamic_ram_3d_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
+#include "physics/ipc_contact_barrier_3d_solver.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/lab_curve_fitting_studio_solver.h"
 #include "physics/machining_joining_v3_solver.h"
@@ -1579,6 +1580,22 @@ struct ChladniCymaticsPeScene {
 [[nodiscard]] ChladniCymaticsPeScene buildChladniCymatics3DPEScene(const ChladniCymatics3DSolver& sim);
 void syncChladniCymatics3DPEScene(ChladniCymaticsPeScene& pe_scene, const ChladniCymatics3DSolver& sim);
 void setChladniCymaticsCameraView(ChladniCymaticsPeScene& pe_scene, int view_idx);
+
+/// Scene 110 (Tab #66): IPC Interpenetration-Free Barrier Contact & Coulomb Stick-Slip Friction Engine --
+/// Precision Industrial Metrology Rig with 1000:1 Anvil Stack, Hydraulic Self-Fold Vise, Stick-Slip Arch & 64-Block Rubble!
+struct IpcContactPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::vector<std::shared_ptr<fs::Mesh>> body_meshes;
+  std::shared_ptr<fs::Mesh> vise_leadscrew_mesh;
+  std::shared_ptr<fs::LineSegments> contact_force_lines;
+  int built_scenario = -1;
+  int view_mode = 0;  // 0=3/4 Metrology Hero, 1=Close-Up Gap Macro, 2=Front Elevation, 3=Overhead Plan
+};
+
+[[nodiscard]] IpcContactPeScene buildIpcContact3DPEScene(const IpcContactBarrier3DSolver& sim);
+void syncIpcContact3DPEScene(IpcContactPeScene& pe_scene, const IpcContactBarrier3DSolver& sim);
+void setIpcContactCameraView(IpcContactPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

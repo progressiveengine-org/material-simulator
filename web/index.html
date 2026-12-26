@@ -7,7 +7,7 @@
   <title>Material Simulator 10.1 — Progressive Engine Multiphysics Lab</title>
   <meta name="theme-color" content="#1f6feb" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=28" />
+  <link rel="stylesheet" href="styles.css?v=29" />
 </head>
 <body>
   <header class="topbar">
@@ -134,6 +134,7 @@
     <button class="tab" data-tab="granular_sandbags_25" data-cat="structures" data-i18n="showcase.granular_sandbags_25">3D Granular Media (Drucker-Prager Dry Sand, 32-Bag Sandbag Wall, Wet Clay &amp; Gravel Berm)</button>
     <button class="tab" data-tab="bullet_collision_26" data-cat="ballistics" data-i18n="showcase.bullet_collision_26">3D Mid-Air Bullet-on-Bullet Collision (1M FPS Taylor Mushrooming, Lead Fusion Weld &amp; 360 deg Splash Corona)</button>
     <button class="tab" data-tab="chladni_cymatics_27" data-cat="structures" data-i18n="showcase.chladni_cymatics_27">3D Acoustic Chladni Sand Plate &amp; Cymatics (60 FPS: 40,000 Physical Bouncing Sand Grains + Live Audio)</button>
+    <button class="tab" data-tab="ipc_contact_28" data-cat="structures" data-i18n="showcase.ipc_contact_28">3D IPC Interpenetration-Free Barrier Contact &amp; Coulomb Stick-Slip Friction (1000:1 CCD + Self-Fold Vise)</button>
   </nav>
 
   <main class="workspace">
@@ -3072,6 +3073,63 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m66" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m66_scenario">IPC Contact Benchmark Scenario</span>
+          <select id="inp-m66-scenario">
+            <option value="anvil_1000_1">1000:1 Cast-Iron Anvil vs 5 Thin Al Plates &amp; Stone Arch</option>
+            <option value="vise_accordion">200 kN Hydraulic Vise Crushing 14-Fold Copper Accordion</option>
+            <option value="stick_slip_arch">Stribeck Stick-Slip Tribology Ramp &amp; Dry-Stone Arch</option>
+            <option value="rubble_avalanche">64-Block 3D Rubble Avalanche &amp; Angle-of-Repose Heap</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m66_mode">Contact Formulation (A/B Proof)</span>
+          <select id="inp-m66-mode">
+            <option value="ipc_barrier">IPC C2 Log-Barrier + CCD (Strict Zero Interpenetration!)</option>
+            <option value="naive_penalty">Naive Penalty Springs (A/B Compare: Sinks &amp; Tunnels!)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m66_view">3D Camera Framing</span>
+          <select id="inp-m66-view">
+            <option value="0">3/4 Metrology Lab Hero</option>
+            <option value="1">Close-Up Contact Gap Macro</option>
+            <option value="2">Front Elevation Profile</option>
+            <option value="3">Overhead Plan View</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m66_dhat">IPC Barrier Shell d_hat (mm)</span>: <strong id="val-m66-dhat">4.0</strong></span>
+          <input id="inp-m66-dhat" type="range" min="1.0" max="12.0" step="0.5" value="4.0" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m66_mus">Static Coulomb Friction mu_s</span>: <strong id="val-m66-mus">0.65</strong></span>
+          <input id="inp-m66-mus" type="range" min="0.05" max="1.10" step="0.05" value="0.65" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m66_muk">Kinetic Stribeck Friction mu_k</span>: <strong id="val-m66-muk">0.42</strong></span>
+          <input id="inp-m66-muk" type="range" min="0.03" max="0.95" step="0.03" value="0.42" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m66_ratio">Heavy-to-Light Mass Ratio (Anvil : Plate)</span>: <strong id="val-m66-ratio">1000</strong></span>
+          <input id="inp-m66-ratio" type="range" min="10" max="2000" step="10" value="1000" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m66_vise">Hydraulic Vise Clamp Force (kN)</span>: <strong id="val-m66-vise">180</strong></span>
+          <input id="inp-m66-vise" type="range" min="20" max="350" step="10" value="180" />
+        </label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:10px;cursor:pointer;">
+          <span><input id="inp-m66-forces" type="checkbox" checked style="width:auto;" /> <span data-i18n="ui.m66_forces">3D Barrier Normal (Cyan) &amp; Stick/Slip Vectors (Gold/Red)</span></span>
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m66_plot">Live Separation Gap d_min (Cyan) vs Penetration (Red) &amp; Peak Force</span>
+          <canvas id="canvas-m66-history" width="320" height="128" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#0b1120;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m66-p1" type="button" data-i18n="ui.m66_btn_p1">1000:1 IPC Stack</button>
+          <button id="btn-m66-p2" type="button" data-i18n="ui.m66_btn_p2">Penalty Fail A/B</button>
+          <button id="btn-m66-p3" type="button" data-i18n="ui.m66_btn_p3">200kN Vise Fold</button>
+          <button id="btn-m66-p4" type="button" data-i18n="ui.m66_btn_p4">64-Block Rubble</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m66-pulse" type="button" class="primary" data-i18n="ui.m66_pulse">Drop / Impact Pulse</button>
+          <button id="btn-m66-reset" type="button" data-i18n="ui.m66_reset">Reset IPC Rig</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -3177,8 +3235,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=97"></script>
+  <script src="quasiray_webgpu.js?v=98"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=97"></script>
+  <script src="app.js?v=98"></script>
 </body>
 </html>

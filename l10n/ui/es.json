@@ -678,5 +678,22 @@
   "ui.m65_btn_m4": "Estrella Latón 780 Hz",
   "ui.m65_scatter": "Esparcir 40k granos",
   "ui.m65_audio": "Tono audio: OFF",
-  "ui.cad_snapshot_4k": "Foto 4K (3840x2160)"
+  "ui.cad_snapshot_4k": "Foto 4K (3840x2160)",
+  "showcase.ipc_contact_28": "3D IPC Contacto de Barrera sin Interpenetración y Fricción Stick-Slip (1000:1 CCD + Prensa)",
+  "ui.m66_scenario": "Escenario de Contacto IPC",
+  "ui.m66_mode": "Formulación de Contacto (A/B)",
+  "ui.m66_view": "Encuadre de Cámara 3D",
+  "ui.m66_dhat": "Zona de Barrera IPC d_hat (mm)",
+  "ui.m66_mus": "Fricción Estática Coulomb mu_s",
+  "ui.m66_muk": "Fricción Cinética Stribeck mu_k",
+  "ui.m66_ratio": "Relación de Masas (Yunque : Placa)",
+  "ui.m66_vise": "Fuerza de Prensa Hidráulica (kN)",
+  "ui.m66_forces": "Vectores 3D Normal (Cian) y Stick/Slip (Oro/Rojo)",
+  "ui.m66_plot": "Brecha d_min (Cian) vs Penetración (Rojo) y Fuerza Pico",
+  "ui.m66_btn_p1": "1000:1 Pila IPC",
+  "ui.m66_btn_p2": "Fallo Penalty A/B",
+  "ui.m66_btn_p3": "Prensa 200kN",
+  "ui.m66_btn_p4": "64 Bloques Escombro",
+  "ui.m66_pulse": "Pulso de Impacto",
+  "ui.m66_reset": "Reiniciar Banco IPC"
 }

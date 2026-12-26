@@ -112,6 +112,7 @@
     granular_sandbags_25: 107,
     bullet_collision_26: 108,
     chladni_cymatics_27: 109,
+    ipc_contact_28: 110,
   };
 
   let pe3dDebounceTimer = 0;
@@ -345,6 +346,9 @@
     }
     if (activeTab === "chladni_cymatics_27") {
       sc = 109;
+    }
+    if (activeTab === "ipc_contact_28") {
+      sc = 110;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1260,6 +1264,19 @@
           ["string", "number", "number", "number", "number", "number"],
           [pl, fr, ac, tk, hm, aw]);
       }
+      if (scope === "all" || scope === "ipc_contact_28") {
+        const sc66 = document.getElementById("inp-m66-scenario").value;
+        const md66 = document.getElementById("inp-m66-mode").value;
+        const dh66 = parseFloat(document.getElementById("inp-m66-dhat").value) || 4.0;
+        const ms66 = parseFloat(document.getElementById("inp-m66-mus").value) || 0.65;
+        const mk66 = parseFloat(document.getElementById("inp-m66-muk").value) || 0.42;
+        const mr66 = parseFloat(document.getElementById("inp-m66-ratio").value) || 1000.0;
+        const vk66 = parseFloat(document.getElementById("inp-m66-vise").value) || 180.0;
+        const sf66 = document.getElementById("inp-m66-forces").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_ipc28_params", null,
+          ["string", "string", "number", "number", "number", "number", "number", "number", "number"],
+          [sc66, md66, dh66, ms66, mk66, mr66, vk66, sf66, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1270,7 +1287,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1279,7 +1296,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=97";
+  const WASM_VER = "v=98";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4559,6 +4576,7 @@
       document.getElementById("panel-m63").classList.toggle("hidden", activeTab !== "granular_sandbags_25");
       document.getElementById("panel-m64").classList.toggle("hidden", activeTab !== "bullet_collision_26");
       document.getElementById("panel-m65").classList.toggle("hidden", activeTab !== "chladni_cymatics_27");
+      document.getElementById("panel-m66").classList.toggle("hidden", activeTab !== "ipc_contact_28");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -9413,6 +9431,120 @@
   });
   document.getElementById("btn-m65-audio").addEventListener("click", toggleChladniTone);
 
+  // Scene 110 (Tab #66): IPC Barrier Contact & Coulomb Stick-Slip Friction UI + Live Gap/Force Strip Chart
+  function drawIpcHistoryCanvas(h) {
+    const cv = document.getElementById("canvas-m66-history");
+    if (!cv || !h || !h.t || h.t.length < 2) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#080d16"; c.fillRect(0, 0, W, H);
+    const pL = 12, pR = 10, pT = 16, pB = 18;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    c.strokeStyle = "rgba(148,163,184,0.16)"; c.lineWidth = 1;
+    for (let k = 0; k <= 3; k++) {
+      const y = pT + (k / 3) * ph;
+      c.beginPath(); c.moveTo(pL, y); c.lineTo(W - pR, y); c.stroke();
+    }
+    const n = h.t.length;
+    const maxGap = Math.max(5.0, ...h.min_gap_mm.map((v) => Math.abs(v)), ...h.max_pen_mm);
+    // Plot cyan min_gap_mm curve
+    c.strokeStyle = "#22d3ee"; c.lineWidth = 2; c.beginPath();
+    for (let i = 0; i < n; i++) {
+      const x = pL + (i / Math.max(1, n - 1)) * pw;
+      const y = pT + ph - (Math.max(0, h.min_gap_mm[i]) / maxGap) * ph;
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    }
+    c.stroke();
+    // Plot red max_pen_mm curve
+    c.strokeStyle = "#f43f5e"; c.lineWidth = 2; c.beginPath();
+    for (let i = 0; i < n; i++) {
+      const x = pL + (i / Math.max(1, n - 1)) * pw;
+      const y = pT + ph - (Math.max(0, h.max_pen_mm[i]) / maxGap) * ph;
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    }
+    c.stroke();
+    c.fillStyle = "#22d3ee"; c.font = "10px system-ui, sans-serif";
+    c.fillText(`d_min: ${Number(h.min_gap_mm[n - 1] || 0).toFixed(2)}mm`, pL, 12);
+    c.fillStyle = "#fb7185";
+    c.fillText(`max_pen: ${Number(h.max_pen_mm[n - 1] || 0).toFixed(2)}mm`, pL + 108, 12);
+    c.fillStyle = "#facc15";
+    c.fillText(`F: ${Number(h.force_kn[n - 1] || 0).toFixed(0)}kN`, pL + 225, 12);
+  }
+
+  function applyIpc28Preset(scenario, mode, muS, muK, ratio, viseKn, viewIdx, msg) {
+    document.getElementById("inp-m66-scenario").value = scenario;
+    document.getElementById("inp-m66-mode").value = mode;
+    document.getElementById("inp-m66-mus").value = String(muS);
+    document.getElementById("val-m66-mus").textContent = Number(muS).toFixed(2);
+    document.getElementById("inp-m66-muk").value = String(muK);
+    document.getElementById("val-m66-muk").textContent = Number(muK).toFixed(2);
+    document.getElementById("inp-m66-ratio").value = String(ratio);
+    document.getElementById("val-m66-ratio").textContent = String(ratio);
+    document.getElementById("inp-m66-vise").value = String(viseKn);
+    document.getElementById("val-m66-vise").textContent = String(viseKn);
+    if (typeof viewIdx === "number") {
+      document.getElementById("inp-m66-view").value = String(viewIdx);
+      if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_ipc28_set_view", null, ["number"], [viewIdx]);
+    }
+    simClockS = 0;
+    pushSlidersToPe3D("ipc_contact_28", true);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  ["inp-m66-scenario", "inp-m66-mode"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      simClockS = 0;
+      pushSlidersToPe3D("ipc_contact_28", true);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("inp-m66-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m66-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_ipc28_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m66-forces").addEventListener("change", () => {
+    pushSlidersToPe3D("ipc_contact_28", false);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m66-dhat", "inp-m66-mus", "inp-m66-muk", "inp-m66-ratio", "inp-m66-vise"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const val = document.getElementById(id).value;
+      document.getElementById(id.replace("inp-", "val-")).textContent = val;
+      pushSlidersToPe3D("ipc_contact_28", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m66-p1").addEventListener("click", () => {
+    applyIpc28Preset("anvil_1000_1", "ipc_barrier", 0.65, 0.42, 1000, 180, 0,
+      "IPC C2 LOG-BARRIER + CCD (1000:1): 1,500 kg cast-iron anvil drops onto 5x 1.5 kg Al plates with 0.000 mm interpenetration!");
+  });
+  document.getElementById("btn-m66-p2").addEventListener("click", () => {
+    applyIpc28Preset("anvil_1000_1", "naive_penalty", 0.65, 0.42, 1000, 180, 1,
+      "NAIVE PENALTY A/B PROOF: Unfiltered springs visibly sink & tunnel through the 1000:1 aluminum stack -- red penetration vectors!");
+  });
+  document.getElementById("btn-m66-p3").addEventListener("click", () => {
+    applyIpc28Preset("vise_accordion", "ipc_barrier", 0.62, 0.40, 1000, 200, 0,
+      "200 kN HYDRAULIC VISE SELF-FOLD: 14 annealed copper sheet folds stack tightly with strict IPC self-contact barriers!");
+  });
+  document.getElementById("btn-m66-p4").addEventListener("click", () => {
+    applyIpc28Preset("rubble_avalanche", "ipc_barrier", 0.68, 0.48, 1000, 180, 0,
+      "64-BLOCK 3D RUBBLE AVALANCHE: Faceted granite & concrete heap locks at true Coulomb angle of repose with zero floor sink!");
+  });
+  document.getElementById("btn-m66-pulse").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) {
+      pe3dMod.ccall("pe3d_ipc28_pulse", null, [], []);
+      showPe3DInspector("Impact pulse injected into IPC Barrier Contact Rig!");
+    }
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m66-reset").addEventListener("click", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("ipc_contact_28", true);
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -10656,6 +10788,33 @@
     updateTelemetry(items, kind, s.outcome || "CHLADNI ACOUSTIC PLATE ACTIVE");
   }
 
+  function renderTab66Ipc28() {
+    let s = {};
+    let h = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_ipc28_status_json", "string", [], []) || "{}");
+        h = JSON.parse(pe3dMod.ccall("pe3d_ipc28_history_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (h && h.t) drawIpcHistoryCanvas(h);
+
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 110: IPC C2 Log-Barrier Contact + CCD + Stribeck Coulomb Stick-Slip Friction", 22, 30);
+
+    const maxPen = Number(s.max_penetration_mm ?? 0);
+    const items = [
+      ["IPC Contact Scenario", `${s.scenario_name || "1000:1 Anvil Stack"} | t = ${Number(s.sim_time_s ?? 0).toFixed(2)} s | Bodies: ${s.body_count ?? 0}`],
+      ["Formulation & CCD", `${s.solver_label || "IPC C2 Barrier + CCD"} | CCD Clamps: ${s.ccd_clamps_total ?? 0}`],
+      ["Zero-Penetration Audit", `Min Gap d_min: ${Number(s.min_gap_mm ?? 0).toFixed(3)} mm | Max Penetration: ${maxPen.toFixed(3)} mm`],
+      ["Barrier & Coulomb Friction", `Peak Force: ${Number(s.peak_contact_force_kn ?? 0).toFixed(1)} kN | Active: ${s.active_contacts ?? 0} | Stick: ${Number(s.stick_ratio_pct ?? 100).toFixed(1)}%`],
+      ["Energy & Stability", `Barrier E: ${Number(s.total_barrier_energy_j ?? 0).toFixed(1)} J | KE: ${Number(s.kinetic_energy_j ?? 0).toFixed(1)} J | Sleep: ${s.sleeping_bodies ?? 0} | Heap: ${Number(s.heap_height_m ?? 0).toFixed(2)} m`],
+    ];
+    const kind = maxPen > 1.0 ? "danger" : (maxPen > 0.08 ? "warn" : "safe");
+    updateTelemetry(items, kind, s.outcome || "IPC BARRIER ACTIVE");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -10761,6 +10920,7 @@
     else if (activeTab === "granular_sandbags_25") renderTab63Granular25();
     else if (activeTab === "bullet_collision_26") renderTab64BulletCol26();
     else if (activeTab === "chladni_cymatics_27") renderTab65Chladni27();
+    else if (activeTab === "ipc_contact_28") renderTab66Ipc28();
     else renderMillingEmMultiscale();
   }
 

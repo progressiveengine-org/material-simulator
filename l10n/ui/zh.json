@@ -678,5 +678,22 @@
   "ui.m65_btn_m4": "黄铜星 780 Hz",
   "ui.m65_scatter": "重撒 40,000 粒沙",
   "ui.m65_audio": "实时音频：关",
-  "ui.cad_snapshot_4k": "4K 照片 (3840x2160)"
+  "ui.cad_snapshot_4k": "4K 照片 (3840x2160)",
+  "showcase.ipc_contact_28": "3D IPC 零穿透势垒接触与库仑粘滑摩擦引擎（1000:1 CCD + 液压虎钳自折叠）",
+  "ui.m66_scenario": "IPC 接触基准场景",
+  "ui.m66_mode": "接触算法（A/B 对比证明）",
+  "ui.m66_view": "3D 相机视角",
+  "ui.m66_dhat": "IPC 势垒厚度 d_hat (mm)",
+  "ui.m66_mus": "库仑静摩擦系数 mu_s",
+  "ui.m66_muk": "Stribeck 动摩擦系数 mu_k",
+  "ui.m66_ratio": "重轻质量比（铁砧 : 薄板）",
+  "ui.m66_vise": "液压虎钳夹紧力 (kN)",
+  "ui.m66_forces": "3D 势垒法向力（青色）与粘滑摩擦矢量（金/红）",
+  "ui.m66_plot": "实时最小间隙 d_min（青）vs 穿透量（红）与峰值力",
+  "ui.m66_btn_p1": "1000:1 IPC 叠层",
+  "ui.m66_btn_p2": "传统惩罚法失效 A/B",
+  "ui.m66_btn_p3": "200kN 虎钳折叠",
+  "ui.m66_btn_p4": "64块碎石堆积",
+  "ui.m66_pulse": "施加冲击脉冲",
+  "ui.m66_reset": "重置 IPC 实验台"
 }

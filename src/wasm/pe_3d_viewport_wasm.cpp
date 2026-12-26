@@ -61,6 +61,7 @@
 #include "physics/granular_sandbags_3d_solver.h"
 #include "physics/bullet_collision_3d_solver.h"
 #include "physics/chladni_cymatics_3d_solver.h"
+#include "physics/ipc_contact_barrier_3d_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
@@ -880,6 +881,17 @@ struct Pe3DViewportApp {
   ms::ChladniCymaticsPeScene ch27_pe{};
   std::string last_ch27_json = "{}";
   std::string last_ch27_spec_json = "{}";
+
+  // Scene 110 (Tab #66): IPC Interpenetration-Free Barrier Contact & Coulomb Stick-Slip Friction Engine
+  std::string ipc28_scenario = "anvil_1000_1";
+  std::string ipc28_mode = "ipc_barrier";
+  double ipc28_d_hat_mm = 4.0, ipc28_mu_s = 0.65, ipc28_mu_k = 0.42, ipc28_mass_ratio = 1000.0, ipc28_vise_kn = 180.0;
+  bool ipc28_show_forces = true;
+  int ipc28_view = 0;
+  std::unique_ptr<ms::IpcContactBarrier3DSolver> ipc28_sim;
+  ms::IpcContactPeScene ipc28_pe{};
+  std::string last_ipc28_json = "{}";
+  std::string last_ipc28_hist_json = "{}";
 
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI live ray-tracing state
   fs::gi::PackedScene qr_scene{};
@@ -2247,6 +2259,32 @@ struct Pe3DViewportApp {
     } else {
       orbit.target_yaw = 0.44; orbit.target_pitch = 0.60;
     }
+  }
+
+  void rebuildIpc28() {
+    ms::IpcContactConfig c{};
+    c.scenario = ms::parseIpcScenarioKind(ipc28_scenario);
+    c.mode = ms::parseIpcContactMode(ipc28_mode);
+    c.d_hat_mm = std::clamp(ipc28_d_hat_mm, 1.0, 12.0);
+    c.mu_static = std::clamp(ipc28_mu_s, 0.05, 1.10);
+    c.mu_kinetic = std::clamp(ipc28_mu_k, 0.03, c.mu_static);
+    c.mass_ratio = std::clamp(ipc28_mass_ratio, 10.0, 2000.0);
+    c.vise_force_kn = std::clamp(ipc28_vise_kn, 20.0, 350.0);
+    c.show_contact_forces = ipc28_show_forces;
+    ipc28_sim = std::make_unique<ms::IpcContactBarrier3DSolver>(c);
+    (void)ipc28_sim->step(0.016);
+    ipc28_pe = ms::buildIpcContact3DPEScene(*ipc28_sim);
+    ms::setIpcContactCameraView(ipc28_pe, ipc28_view);
+    if (ipc28_view == 1) {
+      orbit.target_yaw = 0.14; orbit.target_pitch = 0.12;
+    } else if (ipc28_view == 2) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 0.08;
+    } else if (ipc28_view == 3) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 1.42;
+    } else {
+      orbit.target_yaw = 0.34; orbit.target_pitch = 0.28;
+    }
+    orbit.target_zoom = 1.0;
   }
 
   void rebuildMpmTaylor() {
@@ -3752,8 +3790,7 @@ struct Pe3DViewportApp {
           }
         }
         break;
-      case 109:  // Scene 109 (Tab #65): 3D Acoustic Chladni Sand Plate & Cymatics (18,000 Physical Bouncing Sand Grains!)
-      default:
+      case 109:  // Scene 109 (Tab #65): 3D Acoustic Chladni Sand Plate & Cymatics (40,000 Physical Bouncing Sand Grains!)
         if (!ch27_sim) rebuildChladni27(true);
         if (ch27_sim && ch27_pe.scene) {
           if (!paused) {
@@ -3769,6 +3806,26 @@ struct Pe3DViewportApp {
             tx = 0.0; ty = 0.96; tz = 0.0; dist = 1.92;
           } else {
             tx = -0.06; ty = 0.96; tz = -0.06; dist = 2.18;
+          }
+        }
+        break;
+      case 110:  // Scene 110 (Tab #66): IPC Interpenetration-Free Barrier Contact & Coulomb Stick-Slip Friction Engine!
+      default:
+        if (!ipc28_sim) rebuildIpc28();
+        if (ipc28_sim && ipc28_pe.scene) {
+          if (!paused) {
+            (void)ipc28_sim->step(dt);
+            ms::syncIpcContact3DPEScene(ipc28_pe, *ipc28_sim);
+          }
+          sc = ipc28_pe.scene.get(); cam = ipc28_pe.camera.get();
+          if (ipc28_view == 1) {
+            tx = 0.0; ty = 0.96; tz = 0.0; dist = 1.65;
+          } else if (ipc28_view == 2) {
+            tx = 0.0; ty = 0.72; tz = 0.0; dist = 3.25;
+          } else if (ipc28_view == 3) {
+            tx = 0.0; ty = 0.50; tz = 0.0; dist = 3.40;
+          } else {
+            tx = 0.0; ty = 0.72; tz = 0.0; dist = 3.35;
           }
         }
         break;
@@ -4536,6 +4593,10 @@ struct Pe3DViewportApp {
         title = "Chladni Flexural Standing Wave Amplitude & Nodal Sand Ridges"; unit = "g"; lo = 0.0; mid = 2.5; hi = 6.0;
         grad = "linear-gradient(90deg,#0f172a,#0284c7,#a855f7,#f8f3e6)";
         break;
+      case 110:
+        title = "IPC Barrier Normal Force (Cyan) & Coulomb Friction Stick/Slip (Gold/Red)"; unit = "kN"; lo = 0.0; mid = 80.0; hi = 240.0;
+        grad = "linear-gradient(90deg,#0ea5e9,#22d3ee,#facc15,#ef4444)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -4583,7 +4644,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 109);
+  const int next = std::clamp(scene_index, 0, 110);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -4670,9 +4731,14 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     g_app.orbit.target_pitch = 0.14;
     g_app.orbit.target_zoom = 1.0;
   } else if (next == 109 && g_app.active_scene != 109) {
-    // High-angle 3/4 Acoustic Cymatics bench framing: dark Chladni plate, 12,000 glowing white quartz sand grains & driver coil!
+    // High-angle 3/4 Acoustic Cymatics bench framing: dark Chladni plate, 40,000 glowing white quartz sand grains & driver coil!
     g_app.orbit.target_yaw = 0.38;
     g_app.orbit.target_pitch = 0.72;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 110 && g_app.active_scene != 110) {
+    // Metrology 3/4 framing for IPC Barrier Contact & Stick-Slip Friction Lab
+    g_app.orbit.target_yaw = 0.34;
+    g_app.orbit.target_pitch = 0.28;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -7818,6 +7884,11 @@ PE3D_EXPORT const char* pe3d_quasiray_build_chladni(int max_crystals) {
     g_app.last_qr_stats_json = "{}";
     return g_app.last_qr_stats_json.c_str();
   }
+  // Ensure sand grains have settled onto crisp Chladni nodal dunes before ray tracing!
+  if (g_app.ch27_sim->summary().sim_time_s < 1.2) {
+    for (int k = 0; k < 75; ++k) (void)g_app.ch27_sim->step(0.016);
+    if (g_app.ch27_pe.scene) ms::syncChladniCymatics3DPEScene(g_app.ch27_pe, *g_app.ch27_sim);
+  }
   const uint32_t cap = static_cast<uint32_t>(std::clamp(max_crystals > 0 ? max_crystals : 3200, 128, 6000));
   g_app.qr_stats = ms::buildChladniQuasiRayPackedScene(*g_app.ch27_sim, g_app.qr_scene, cap, 1024u);
   g_app.qr_accum_rgb.clear();
@@ -7884,6 +7955,63 @@ PE3D_EXPORT uintptr_t pe3d_quasiray_trace_cpu_pass(
       g_app.qr_scene, cam, cw, ch, static_cast<uint32_t>(std::max(0, sample_idx)),
       g_app.qr_accum_rgb, g_app.qr_rgba);
   return reinterpret_cast<uintptr_t>(g_app.qr_rgba.data());
+}
+
+// Scene 110 (Tab #66): IPC Interpenetration-Free Barrier Contact & Coulomb Stick-Slip Friction Exports
+PE3D_EXPORT void pe3d_set_ipc28_params(
+    const char* scenario, const char* mode, double d_hat_mm, double mu_s, double mu_k,
+    double mass_ratio, double vise_kn, int show_forces, int force_reset) {
+  const std::string ns = scenario ? std::string(scenario) : "anvil_1000_1";
+  const std::string nm = mode ? std::string(mode) : "ipc_barrier";
+  const bool need_rebuild = (force_reset != 0) || !g_app.ipc28_sim ||
+                            (ns != g_app.ipc28_scenario) || (nm != g_app.ipc28_mode) ||
+                            (std::abs(mass_ratio - g_app.ipc28_mass_ratio) > 1.0) ||
+                            (std::abs(d_hat_mm - g_app.ipc28_d_hat_mm) > 0.15) ||
+                            (std::abs(vise_kn - g_app.ipc28_vise_kn) > 2.0);
+  g_app.ipc28_scenario = ns;
+  g_app.ipc28_mode = nm;
+  g_app.ipc28_d_hat_mm = std::clamp(d_hat_mm, 1.0, 12.0);
+  g_app.ipc28_mu_s = std::clamp(mu_s, 0.05, 1.10);
+  g_app.ipc28_mu_k = std::clamp(mu_k, 0.03, g_app.ipc28_mu_s);
+  g_app.ipc28_mass_ratio = std::clamp(mass_ratio, 10.0, 2000.0);
+  g_app.ipc28_vise_kn = std::clamp(vise_kn, 20.0, 350.0);
+  g_app.ipc28_show_forces = (show_forces != 0);
+  if (!g_app.ready) return;
+  if (need_rebuild) {
+    g_app.rebuildIpc28();
+  } else {
+    g_app.ipc28_sim->setFriction(g_app.ipc28_mu_s, g_app.ipc28_mu_k);
+    g_app.ipc28_sim->setShowForces(g_app.ipc28_show_forces);
+    if (g_app.ipc28_pe.scene) ms::syncIpcContact3DPEScene(g_app.ipc28_pe, *g_app.ipc28_sim);
+  }
+}
+PE3D_EXPORT void pe3d_ipc28_pulse() {
+  if (!g_app.ipc28_sim) g_app.rebuildIpc28();
+  if (!g_app.ipc28_sim) return;
+  g_app.ipc28_sim->triggerImpactPulse();
+  (void)g_app.ipc28_sim->step(0.016);
+  if (g_app.ipc28_pe.scene) ms::syncIpcContact3DPEScene(g_app.ipc28_pe, *g_app.ipc28_sim);
+}
+PE3D_EXPORT void pe3d_ipc28_set_view(int view_idx) {
+  g_app.ipc28_view = std::clamp(view_idx, 0, 3);
+  if (g_app.ipc28_pe.scene) {
+    ms::setIpcContactCameraView(g_app.ipc28_pe, g_app.ipc28_view);
+  }
+  if (g_app.ipc28_view == 1) { g_app.orbit.target_yaw = 0.14; g_app.orbit.target_pitch = 0.12; }
+  else if (g_app.ipc28_view == 2) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.08; }
+  else if (g_app.ipc28_view == 3) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.42; }
+  else { g_app.orbit.target_yaw = 0.34; g_app.orbit.target_pitch = 0.28; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_ipc28_status_json() {
+  if (!g_app.ipc28_sim) g_app.rebuildIpc28();
+  g_app.last_ipc28_json = g_app.ipc28_sim ? g_app.ipc28_sim->statusJson() : "{}";
+  return g_app.last_ipc28_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_ipc28_history_json() {
+  if (!g_app.ipc28_sim) g_app.rebuildIpc28();
+  g_app.last_ipc28_hist_json = g_app.ipc28_sim ? g_app.ipc28_sim->historyJson() : "{}";
+  return g_app.last_ipc28_hist_json.c_str();
 }
 
 }  // extern "C"

@@ -678,5 +678,22 @@
   "ui.m65_btn_m4": "Messing-Stern 780 Hz",
   "ui.m65_scatter": "40k Sand neu streuen",
   "ui.m65_audio": "Live-Ton: AUS",
-  "ui.cad_snapshot_4k": "4K Foto (3840x2160)"
+  "ui.cad_snapshot_4k": "4K Foto (3840x2160)",
+  "showcase.ipc_contact_28": "3D IPC Durchdringungsfreier Barrierekontakt & Coulomb Stick-Slip-Reibung (1000:1 CCD + Schraubstock)",
+  "ui.m66_scenario": "IPC-Kontakt-Benchmark-Szenario",
+  "ui.m66_mode": "Kontaktformulierung (A/B-Vergleich)",
+  "ui.m66_view": "3D-Kameraperspektive",
+  "ui.m66_dhat": "IPC-Barrierezone d_hat (mm)",
+  "ui.m66_mus": "Haftreibungskoeffizient mu_s",
+  "ui.m66_muk": "Gleitreibungskoeffizient mu_k",
+  "ui.m66_ratio": "Massenverhältnis (Amboss : Platte)",
+  "ui.m66_vise": "Hydraulik-Schraubstockkraft (kN)",
+  "ui.m66_forces": "3D Barriere-Normalkraft (Cyan) & Stick/Slip-Vektoren (Gold/Rot)",
+  "ui.m66_plot": "Spalt d_min (Cyan) vs. Durchdringung (Rot) & Spitzenkraft",
+  "ui.m66_btn_p1": "1000:1 IPC Stapel",
+  "ui.m66_btn_p2": "Penalty-Fehler A/B",
+  "ui.m66_btn_p3": "200kN Falt-Presse",
+  "ui.m66_btn_p4": "64-Block Schutt",
+  "ui.m66_pulse": "Stoßimpuls auslösen",
+  "ui.m66_reset": "IPC-Stand zurücksetzen"
 }

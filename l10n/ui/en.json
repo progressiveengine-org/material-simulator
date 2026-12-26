@@ -678,5 +678,22 @@
   "ui.m65_btn_m4": "Brass Star 780 Hz",
   "ui.m65_scatter": "Scatter 40k Fresh Sand",
   "ui.m65_audio": "Audio Tone: OFF",
-  "ui.cad_snapshot_4k": "4K Photo (3840x2160)"
+  "ui.cad_snapshot_4k": "4K Photo (3840x2160)",
+  "showcase.ipc_contact_28": "3D IPC Interpenetration-Free Barrier Contact & Coulomb Stick-Slip Friction (1000:1 CCD + Self-Fold Vise)",
+  "ui.m66_scenario": "IPC Contact Benchmark Scenario",
+  "ui.m66_mode": "Contact Formulation (A/B Proof)",
+  "ui.m66_view": "3D Camera Framing",
+  "ui.m66_dhat": "IPC Barrier Shell d_hat (mm)",
+  "ui.m66_mus": "Static Coulomb Friction mu_s",
+  "ui.m66_muk": "Kinetic Stribeck Friction mu_k",
+  "ui.m66_ratio": "Heavy-to-Light Mass Ratio (Anvil : Plate)",
+  "ui.m66_vise": "Hydraulic Vise Clamp Force (kN)",
+  "ui.m66_forces": "3D Barrier Normal (Cyan) & Stick/Slip Vectors (Gold/Red)",
+  "ui.m66_plot": "Live Separation Gap d_min (Cyan) vs Penetration (Red) & Peak Force",
+  "ui.m66_btn_p1": "1000:1 IPC Stack",
+  "ui.m66_btn_p2": "Penalty Fail A/B",
+  "ui.m66_btn_p3": "200kN Vise Fold",
+  "ui.m66_btn_p4": "64-Block Rubble",
+  "ui.m66_pulse": "Drop / Impact Pulse",
+  "ui.m66_reset": "Reset IPC Rig"
 }

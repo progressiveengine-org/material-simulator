@@ -296,7 +296,7 @@ button:hover, select:hover {
   font-size: 0.78rem;
 }
 
-#sim-canvas, #pe-gl-canvas, #webgpu-canvas {
+#sim-canvas, #pe-gl-canvas, #webgpu-canvas, #quasiray-canvas {
   display: block;
   width: 100%;
   height: auto;
@@ -307,12 +307,12 @@ button:hover, select:hover {
   touch-action: manipulation;
 }
 
-#pe-gl-canvas, #webgpu-canvas {
+#pe-gl-canvas, #webgpu-canvas, #quasiray-canvas {
   touch-action: none;
   cursor: grab;
 }
 
-#pe-gl-canvas:active, #webgpu-canvas:active {
+#pe-gl-canvas:active, #webgpu-canvas:active, #quasiray-canvas:active {
   cursor: grabbing;
 }
 
@@ -530,7 +530,7 @@ button:hover, select:hover {
 }
 
 /* Material Simulator 5.0 UX 2.0: Smartphone, Touch/Pinch & 150-250% High-DPI Zoom Ergonomics */
-#pe-gl-canvas, #webgpu-canvas, #sim-canvas {
+#pe-gl-canvas, #webgpu-canvas, #quasiray-canvas, #sim-canvas {
   touch-action: none;
 }
 
