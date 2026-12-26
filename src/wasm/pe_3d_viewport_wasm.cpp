@@ -90,6 +90,7 @@
 #include "physics/underground_blast_3d_solver.h"
 #include "physics/kilometer_rift_3d_solver.h"
 #include "physics/deep_armor_penetration_3d_solver.h"
+#include "physics/zob_baunatal_railing_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/unified_destruction_sandbox_3d_solver.h"
@@ -745,6 +746,13 @@ struct Pe3DViewportApp {
   int da15_view = 0;
   bool da15_user_interacted = false;
   std::unique_ptr<ms::DeepArmorPenetration3DSolver> da15_sim; ms::DeepArmorPenetrationPeScene da15_pe{}; std::string last_da15_json = "{}";
+
+  // Scene 98 (DriveSim 3.2.0 Core): ZOB Baunatal Umlaufsperre Railing Destruction + Real DriveSim Vehicle GLBs!
+  std::string zob16_layout = "north_platform_chicane", zob16_veh = "passat3bg", zob16_anchor = "cast_in_sleeve", zob16_scen = "frontal_chicane_breach";
+  double zob16_speed_kmh = 46.0, zob16_steel_mpa = 235.0;
+  int zob16_view = 0;
+  bool zob16_user_interacted = false;
+  std::unique_ptr<ms::ZobBaunatalRailing3DSolver> zob16_sim; ms::ZobBaunatalRailingPeScene zob16_pe{}; std::string last_zob16_json = "{}";
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -1790,6 +1798,20 @@ struct Pe3DViewportApp {
     da15_sim->fire();
     da15_pe = ms::buildDeepArmorPenetration3DPEScene(*da15_sim);
     ms::setDeepArmorPenetrationCameraView(da15_pe, da15_view);
+  }
+  void rebuildZobRailing16() {
+    zob16_user_interacted = false;
+    ms::ZobBaunatalRailingConfig c{};
+    c.layout = ms::parseZobRailingLayout(zob16_layout);
+    c.vehicle = ms::parseZobVehicleKind(zob16_veh);
+    c.anchor = ms::parseZobAnchorMode(zob16_anchor);
+    c.scenario = ms::parseZobImpactScenario(zob16_scen);
+    c.speed_kmh = std::clamp(zob16_speed_kmh, 8.0, 115.0);
+    c.steel_grade_mpa = std::clamp(zob16_steel_mpa, 180.0, 460.0);
+    zob16_sim = std::make_unique<ms::ZobBaunatalRailing3DSolver>(c);
+    zob16_sim->launch();
+    zob16_pe = ms::buildZobBaunatalRailing3DPEScene(*zob16_sim);
+    ms::setZobBaunatalRailingCameraView(zob16_pe, zob16_view);
   }
 
   void rebuildMpmTaylor() {
@@ -2984,7 +3006,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 97:  // Deep 3D Microsecond Armor Penetration & Multi-Layer Composite Cutaway Lab!
-      default:
         if (!da15_sim) rebuildDeepArmor15();
         if (da15_sim && da15_pe.scene) {
           if (!paused) {
@@ -3005,6 +3026,32 @@ struct Pe3DViewportApp {
             tx = 0.14; ty = -0.02; tz = 0.0; dist = 1.42;
           } else {
             tx = 0.20; ty = -0.02; tz = -0.05; dist = 1.32;
+          }
+        }
+        break;
+      case 98:  // DriveSim 3.2.0 Core: ZOB Baunatal Umlaufsperre Railing Destruction + Real Vehicle GLBs!
+      default:
+        if (!zob16_sim) rebuildZobRailing16();
+        if (zob16_sim && zob16_pe.scene) {
+          if (!paused) {
+            if (zob16_sim->summary().sim_time_s > 4.2 && !zob16_user_interacted) {
+              zob16_sim->armIntact();
+              zob16_sim->launch();
+            }
+            (void)zob16_sim->step(dt);
+            ms::syncZobBaunatalRailing3DPEScene(zob16_pe, *zob16_sim);
+          } else if (zob16_pe.built_veh_glb_mask != ms::driveSimVehicleGlbLoadedMask()) {
+            ms::syncZobBaunatalRailing3DPEScene(zob16_pe, *zob16_sim);
+          }
+          sc = zob16_pe.scene.get(); cam = zob16_pe.camera.get();
+          if (zob16_view == 1) {
+            tx = 0.45; ty = 0.72; tz = 0.45; dist = 3.85;
+          } else if (zob16_view == 2) {
+            tx = 0.25; ty = 0.40; tz = 0.20; dist = 10.8;
+          } else if (zob16_view == 3) {
+            tx = 0.30; ty = 0.85; tz = 0.30; dist = 6.2;
+          } else {
+            tx = 0.35; ty = 0.75; tz = 0.35; dist = 8.4;
           }
         }
         break;
@@ -3033,7 +3080,8 @@ struct Pe3DViewportApp {
       const ms::PeStudioTheme eff_theme =
           ((active_scene == 63 || active_scene == 88 || active_scene == 90 ||
             active_scene == 91 || active_scene == 92 || active_scene == 93 ||
-            active_scene == 94 || active_scene == 95 || active_scene == 96) &&
+            active_scene == 94 || active_scene == 95 || active_scene == 96 ||
+            active_scene == 98) &&
            visual.theme == ms::PeStudioTheme::DarkroomLab)
               ? ms::PeStudioTheme::DaylightStudio
               : visual.theme;
@@ -3715,6 +3763,10 @@ struct Pe3DViewportApp {
         title = "Bore Wall Blackbody Temp & Elastic-Plastic Shock"; unit = "K"; lo = 300.0; mid = 1250.0; hi = 2400.0;
         grad = "linear-gradient(90deg,#38bdf8,#475569,#dc2626,#f97316,#fef9c3)";
         break;
+      case 98:
+        title = "S235JR Tube Brazier Kink & Bare-Steel Scrape"; unit = "deg"; lo = 0.0; mid = 35.0; hi = 85.0;
+        grad = "linear-gradient(90deg,#ebedf0,#94a3b8,#c81414,#f97316,#fef08a)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -3760,7 +3812,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 97);
+  const int next = std::clamp(scene_index, 0, 98);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -3790,6 +3842,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // High-speed ballistic laboratory 3/4 cutaway framing looking into the glowing hollowed bore!
     g_app.orbit.target_yaw = -0.28;
     g_app.orbit.target_pitch = 0.22;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 98 && g_app.active_scene != 98) {
+    // Sunlit 3/4 ZOB Baunatal platform framing: incoming DriveSim GLB vehicle + red/white Umlaufsperre + KVG tramway!
+    g_app.orbit.target_yaw = 0.62;
+    g_app.orbit.target_pitch = 0.26;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -6141,6 +6198,78 @@ PE3D_EXPORT const char* pe3d_deep_armor15_status_json() {
   if (!g_app.da15_sim) g_app.rebuildDeepArmor15();
   g_app.last_da15_json = g_app.da15_sim ? g_app.da15_sim->statusJson() : "{}";
   return g_app.last_da15_json.c_str();
+}
+
+// --- Material Simulator 16.0 / DriveSim 3.2.0 C-APIs: ZOB Baunatal Umlaufsperre Railing Destruction (Scene 98) ---
+PE3D_EXPORT int pe3d_load_drivesim_vehicle_glb(int veh_kind, const std::uint8_t* ptr, int size) {
+  if (!ptr || size <= 24) return 0;
+  const bool ok = ms::registerDriveSimVehicleGlb(veh_kind, ptr, static_cast<std::size_t>(size));
+  if (ok && g_app.zob16_sim && g_app.zob16_pe.scene) {
+    ms::syncZobBaunatalRailing3DPEScene(g_app.zob16_pe, *g_app.zob16_sim);
+  }
+  return ok ? 1 : 0;
+}
+PE3D_EXPORT int pe3d_drivesim_vehicle_glb_mask() {
+  return ms::driveSimVehicleGlbLoadedMask();
+}
+PE3D_EXPORT void pe3d_set_zob_railing16_params(const char* layout, const char* veh,
+                                               const char* anchor, const char* scen,
+                                               double speed_kmh, double steel_mpa) {
+  const bool changed =
+      (layout && layout[0] && g_app.zob16_layout != layout) ||
+      (veh && veh[0] && g_app.zob16_veh != veh) ||
+      (anchor && anchor[0] && g_app.zob16_anchor != anchor) ||
+      (scen && scen[0] && g_app.zob16_scen != scen) ||
+      (std::abs(speed_kmh - g_app.zob16_speed_kmh) > 0.5) ||
+      (std::abs(steel_mpa - g_app.zob16_steel_mpa) > 2.0);
+  if (layout && layout[0]) g_app.zob16_layout = layout;
+  if (veh && veh[0]) g_app.zob16_veh = veh;
+  if (anchor && anchor[0]) g_app.zob16_anchor = anchor;
+  if (scen && scen[0]) g_app.zob16_scen = scen;
+  g_app.zob16_speed_kmh = std::clamp(speed_kmh, 8.0, 115.0);
+  g_app.zob16_steel_mpa = std::clamp(steel_mpa, 180.0, 460.0);
+  if (g_app.ready && (!g_app.zob16_sim || changed)) {
+    g_app.rebuildZobRailing16();
+  }
+}
+PE3D_EXPORT void pe3d_zob_railing16_launch() {
+  if (!g_app.zob16_sim) g_app.rebuildZobRailing16();
+  if (!g_app.zob16_sim) return;
+  g_app.zob16_user_interacted = true;
+  g_app.zob16_sim->armIntact();
+  g_app.zob16_sim->launch();
+  (void)g_app.zob16_sim->step(0.016);
+  if (g_app.zob16_pe.scene) ms::syncZobBaunatalRailing3DPEScene(g_app.zob16_pe, *g_app.zob16_sim);
+}
+PE3D_EXPORT void pe3d_zob_railing16_reset() {
+  if (!g_app.ready) return;
+  if (!g_app.zob16_sim) g_app.rebuildZobRailing16();
+  if (g_app.zob16_sim) {
+    g_app.zob16_user_interacted = true;
+    g_app.zob16_sim->armIntact();
+    if (g_app.zob16_pe.scene) ms::syncZobBaunatalRailing3DPEScene(g_app.zob16_pe, *g_app.zob16_sim);
+  }
+}
+PE3D_EXPORT void pe3d_zob_railing16_set_view(int view_idx) {
+  g_app.zob16_view = std::clamp(view_idx, 0, 3);
+  if (g_app.zob16_pe.scene) {
+    ms::setZobBaunatalRailingCameraView(g_app.zob16_pe, g_app.zob16_view);
+    if (g_app.zob16_sim) ms::syncZobBaunatalRailing3DPEScene(g_app.zob16_pe, *g_app.zob16_sim);
+  }
+  if (g_app.zob16_view == 1) {
+    g_app.orbit.target_yaw = 0.72; g_app.orbit.target_pitch = 0.16; g_app.orbit.target_zoom = 1.0;
+  } else if (g_app.zob16_view == 2) {
+    g_app.orbit.target_yaw = 0.05; g_app.orbit.target_pitch = 1.32; g_app.orbit.target_zoom = 1.0;
+  } else if (g_app.zob16_view == 3) {
+    g_app.orbit.target_yaw = -0.92; g_app.orbit.target_pitch = 0.10; g_app.orbit.target_zoom = 1.0;
+  } else {
+    g_app.orbit.target_yaw = 0.62; g_app.orbit.target_pitch = 0.26; g_app.orbit.target_zoom = 1.0;
+  }
+}
+PE3D_EXPORT const char* pe3d_zob_railing16_status_json() {
+  if (!g_app.zob16_sim) g_app.rebuildZobRailing16();
+  g_app.last_zob16_json = g_app.zob16_sim ? g_app.zob16_sim->statusJson() : "{}";
+  return g_app.last_zob16_json.c_str();
 }
 
 }  // extern "C"

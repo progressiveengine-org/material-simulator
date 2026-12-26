@@ -64,6 +64,7 @@
     <button type="button" class="quick-pill" data-quick="underground_blast13" data-i18n="ui.quick_underground_blast13">Powerful Underground Explosion (Cutaway + Crater + Subsidence)</button>
     <button type="button" class="quick-pill" data-quick="kilometer_rift14" data-i18n="ui.quick_kilometer_rift14">1-Kilometer Earth Rift (Row Charges / Tectonic Fault / Shaped Wedge)</button>
     <button type="button" class="quick-pill" data-quick="deep_armor15" data-i18n="ui.quick_deep_armor15">Deep 3D Armor Penetration Cutaway (APFSDS / HEAT / Renault FT / HESH / NIJ IV)</button>
+    <button type="button" class="quick-pill" data-quick="zob_railing16" data-i18n="ui.quick_zob_railing16">ZOB Baunatal Umlaufsperre Railing Destruction (DriveSim 3.2.0 + Real Passat/Citaro GLBs)</button>
   </div>
 
   <nav class="tabs" role="tablist">
@@ -120,6 +121,7 @@
     <button class="tab" data-tab="underground_blast_13" data-cat="ballistics" data-i18n="showcase.underground_blast_13">Powerful Underground Explosion 3D (Geological Cutaway + Cratering + Deep Subsidence)</button>
     <button class="tab" data-tab="kilometer_rift_14" data-cat="ballistics" data-i18n="showcase.kilometer_rift_14">1-Kilometer Earth Rift &amp; Directional Mega-Blast (Row Charges / Tectonic Fault / Shaped Wedge / Karst)</button>
     <button class="tab" data-tab="deep_armor_15" data-cat="ballistics" data-i18n="showcase.deep_armor_15">Deep 3D Armor Penetration Cutaway (10,000 fps Tate Erosion / ERA / Ceramic Dwell / FT-17 Rivets / Spall)</button>
+    <button class="tab" data-tab="zob_railing_16" data-cat="structures" data-i18n="showcase.zob_railing_16">ZOB Baunatal Umlaufsperre Railings Destruction (DriveSim 3.2.0 Tubular Steel / Brazier Kink / Real Vehicle GLBs)</button>
   </nav>
 
   <main class="workspace">
@@ -2425,6 +2427,54 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m54" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m54_layout">ZOB Baunatal Platform Railing Layout</span>
+          <select id="inp-m54-layout">
+            <option value="north_platform_chicane">ZOB North Platform Tram Crossing (4-Run Red/White Umlaufsperre, 10 Posts)</option>
+            <option value="south_platform_chicane">ZOB South Platform + 4 Galvanized Fahrradstaender Bike Hoops</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m54_veh">DriveSim 3D Vehicle Impactor (Real .glb)</span>
+          <select id="inp-m54-veh">
+            <option value="passat3bg">VW Passat B5 GP 3BG (1550 kg — passat3bg_lod2.glb + Live Bumper Crumple)</option>
+            <option value="bus_citaro">Mercedes-Benz Citaro KVG City Bus (12.2 t — bus_citaro_lod2.glb)</option>
+            <option value="golf4">VW Golf IV (1280 kg — golf4_lod2.glb + Live Bumper Crumple)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m54_scen">Impact Trajectory Scenario</span>
+          <select id="inp-m54-scen">
+            <option value="frontal_chicane_breach">Frontal ZOB Curb Jump &amp; Chicane Breach (46 km/h)</option>
+            <option value="oblique_sideswipe_scrape">32 deg Oblique Sideswipe &amp; Sequential Post Fold (58 km/h)</option>
+            <option value="low_speed_elastic_bump">Low-Speed Parking Bump (14 km/h — Elastic Flex / Mild Plastic Arrest)</option>
+            <option value="heavy_bus_sweep">12.2t Citaro Bus Wide Swing Sweeping Chicane onto KVG Tracks (34 km/h)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m54_anchor">Post Foundation Anchorage</span>
+          <select id="inp-m54-anchor">
+            <option value="cast_in_sleeve">Cast-In Concrete Sleeve (0.65 m Embedment -&gt; Concrete Spall + Base Kink Hinge)</option>
+            <option value="bolted_flange">Bolted Steel Flange (4x M12 Bolts -&gt; Shear Pull-Out &amp; Flying Post)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m54_view">3D Camera Framing</span>
+          <select id="inp-m54-view">
+            <option value="0">3/4 ZOB Baunatal Platform Hero (Vehicle + Red/White Chicane + KVG Tracks)</option>
+            <option value="1">Close-Up: Brazier Tubular Kink, Concrete Spall &amp; T-Weld Fracture</option>
+            <option value="2">Top-Down Engineering Plan (Chicane Deformation &amp; Deflection)</option>
+            <option value="3">Curbside Pedestrian View (Beside Royal-Blue ZOB Crossing Sign)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m54_speed">Impact Speed (km/h)</span>: <strong id="val-m54-speed">46</strong>
+          <input id="inp-m54-speed" type="range" min="10" max="110" step="2" value="46" />
+        </label>
+        <label class="field"><span data-i18n="ui.m54_steel">EN 10219 Steel Yield Grade f_y (MPa: 235 = S235JR, 355 = S355J2H)</span>: <strong id="val-m54-steel">235</strong>
+          <input id="inp-m54-steel" type="range" min="180" max="460" step="5" value="235" />
+        </label>
+        <div class="action-row builder-actions">
+          <button id="btn-m54-launch" type="button" class="primary" data-i18n="ui.m54_launch">Launch Vehicle Impact</button>
+          <button id="btn-m54-reset" type="button" data-i18n="ui.m54_reset">Repair ZOB Railings &amp; Vehicle</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -2531,6 +2581,6 @@ G01 X-110 Y20 Z-24</textarea>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=64"></script>
+  <script src="app.js?v=65"></script>
 </body>
 </html>

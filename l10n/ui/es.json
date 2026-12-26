@@ -512,5 +512,16 @@
   "ui.m53_speed": "Velocidad en Cámara Lenta (µs/s, 140 ≈ 10.000 fps)",
   "ui.m53_fire": "Disparar (Cámara Lenta)",
   "ui.m53_step": "Paso +15 µs",
-  "ui.m53_reset": "Restaurar Blindaje Intacto"
+  "ui.m53_reset": "Restaurar Blindaje Intacto",
+  "ui.quick_zob_railing16": "Destrucción de Barandillas ZOB Baunatal (DriveSim 3.2.0 + GLBs Passat/Citaro)",
+  "showcase.zob_railing_16": "Destrucción de Barandillas Umlaufsperre ZOB Baunatal (DriveSim 3.2.0 Acero Tubular / Pandeo Brazier / GLB)",
+  "ui.m54_layout": "Diseño de Barandillas Andén ZOB Baunatal",
+  "ui.m54_veh": "Vehículo 3D de DriveSim (.glb real)",
+  "ui.m54_scen": "Escenario de Trayectoria de Impacto",
+  "ui.m54_anchor": "Anclaje de Postes en Hormigón",
+  "ui.m54_view": "Encuadre de Cámara 3D",
+  "ui.m54_speed": "Velocidad de Impacto (km/h)",
+  "ui.m54_steel": "Límite Elástico Acero EN 10219 f_y (MPa: 235 = S235JR, 355 = S355J2H)",
+  "ui.m54_launch": "Lanzar Impacto de Vehículo",
+  "ui.m54_reset": "Reparar Barandillas ZOB y Vehículo"
 }

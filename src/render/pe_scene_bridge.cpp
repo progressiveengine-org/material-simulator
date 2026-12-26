@@ -17861,6 +17861,637 @@ void syncDeepArmorPenetration3DPEScene(DeepArmorPenetrationPeScene& pe_scene, co
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 98 (DriveSim 3.2.0 Core): ZOB Baunatal Umlaufsperre Railing Destruction
+// with Genuine DriveSim Vehicle GLBs (Passat 3BG / Bus Citaro / Golf IV)
+// ============================================================================
+namespace {
+
+struct DriveSimVehicleProto {
+  bool loaded = false;
+  double min_y = 0.0;
+  std::vector<std::shared_ptr<fs::Mesh>> meshes;
+};
+
+std::array<DriveSimVehicleProto, 3>& driveSimVehicleCache() {
+  static std::array<DriveSimVehicleProto, 3> cache{};
+  return cache;
+}
+
+#if !defined(__EMSCRIPTEN__)
+void ensureNativeDriveSimVehicleGlbsLoaded() {
+  static bool attempted = false;
+  if (attempted) return;
+  attempted = true;
+  const char* files[3] = {
+      "web/game_assets/passat3bg_lod2.glb",
+      "web/game_assets/bus_citaro_lod2.glb",
+      "web/game_assets/golf4_lod2.glb",
+  };
+  std::vector<std::string> prefixes = {""};
+#ifdef MS_SOURCE_DIR
+  prefixes.push_back(std::string(MS_SOURCE_DIR) + "/");
+#endif
+  prefixes.push_back("../");
+  prefixes.push_back("../../");
+  for (int k = 0; k < 3; ++k) {
+    if (driveSimVehicleCache()[static_cast<std::size_t>(k)].loaded) continue;
+    for (const auto& pre : prefixes) {
+      std::ifstream in(pre + files[k], std::ios::binary | std::ios::ate);
+      if (!in.is_open()) continue;
+      const std::streamsize sz = in.tellg();
+      if (sz <= 24 || sz > 16 * 1024 * 1024) continue;
+      in.seekg(0, std::ios::beg);
+      std::vector<std::uint8_t> buf(static_cast<std::size_t>(sz));
+      if (in.read(reinterpret_cast<char*>(buf.data()), sz)) {
+        if (registerDriveSimVehicleGlb(k, buf.data(), buf.size())) break;
+      }
+    }
+  }
+}
+#endif
+
+void populateDriveSimVehicleHolder(ZobBaunatalRailingPeScene& pe_scene,
+                                   const ZobBaunatalRailing3DSolver& sim) {
+  if (!pe_scene.vehicle_glb_holder) return;
+  // Clear previous children
+  auto old_children = pe_scene.vehicle_glb_holder->children;
+  for (const auto& ch : old_children) {
+    pe_scene.vehicle_glb_holder->remove(ch);
+  }
+  pe_scene.vehicle_crumple_meshes.clear();
+
+  const int vk = static_cast<int>(sim.config().vehicle);
+  pe_scene.built_veh_kind = vk;
+  pe_scene.built_veh_glb_mask = driveSimVehicleGlbLoadedMask();
+
+  const auto& proto = driveSimVehicleCache()[static_cast<std::size_t>(std::clamp(vk, 0, 2))];
+  if (proto.loaded && !proto.meshes.empty()) {
+    // Clone genuine DriveSim GLB meshes with dedicated writable vertex position buffers for live bumper crumple!
+    for (const auto& src_m : proto.meshes) {
+      if (!src_m || !src_m->geometry || !src_m->material) continue;
+      const auto src_pos = src_m->geometry->getAttribute("position");
+      if (!src_pos || src_pos->count() == 0) continue;
+
+      auto g_clone = fs::make<fs::BufferGeometry>();
+      std::vector<float> p_copy;
+      p_copy.reserve(src_pos->count() * 3);
+      for (std::size_t i = 0; i < src_pos->count(); ++i) {
+        p_copy.push_back(static_cast<float>(src_pos->getX(i)));
+        p_copy.push_back(static_cast<float>(src_pos->getY(i)));
+        p_copy.push_back(static_cast<float>(src_pos->getZ(i)));
+      }
+      DriveSimGlbCrumpleMesh cm{};
+      cm.rest_pos = p_copy;
+      g_clone->setAttribute("position", fs::attr(std::move(p_copy), 3));
+      if (const auto src_nrm = src_m->geometry->getAttribute("normal")) {
+        std::vector<float> n_copy;
+        n_copy.reserve(src_nrm->count() * 3);
+        for (std::size_t i = 0; i < src_nrm->count(); ++i) {
+          n_copy.push_back(static_cast<float>(src_nrm->getX(i)));
+          n_copy.push_back(static_cast<float>(src_nrm->getY(i)));
+          n_copy.push_back(static_cast<float>(src_nrm->getZ(i)));
+        }
+        g_clone->setAttribute("normal", fs::attr(std::move(n_copy), 3));
+      }
+      if (const auto src_uv = src_m->geometry->getAttribute("uv")) {
+        std::vector<float> u_copy;
+        u_copy.reserve(src_uv->count() * 2);
+        for (std::size_t i = 0; i < src_uv->count(); ++i) {
+          u_copy.push_back(static_cast<float>(src_uv->getX(i)));
+          u_copy.push_back(static_cast<float>(src_uv->getY(i)));
+        }
+        g_clone->setAttribute("uv", fs::attr(std::move(u_copy), 2));
+      }
+      if (src_m->geometry->index) {
+        std::vector<std::uint32_t> i_copy;
+        const auto& idx_attr = src_m->geometry->index;
+        i_copy.reserve(idx_attr->count());
+        for (std::size_t i = 0; i < idx_attr->count(); ++i) {
+          i_copy.push_back(static_cast<std::uint32_t>(idx_attr->getX(i)));
+        }
+        g_clone->setIndex(std::move(i_copy));
+      }
+      g_clone->computeBoundingSphere();
+
+      auto m_clone = fs::make<fs::Mesh>(g_clone, src_m->material);
+      m_clone->position.set(0.0, -proto.min_y, 0.0);
+      m_clone->castShadow = true;
+      m_clone->receiveShadow = true;
+      pe_scene.vehicle_glb_holder->add(m_clone);
+      cm.mesh = std::move(m_clone);
+      pe_scene.vehicle_crumple_meshes.push_back(std::move(cm));
+    }
+    return;
+  }
+
+  // Crisp fallback vehicle while GLB finishes downloading (auto-swapped the instant GLB registers!)
+  const auto& sum = sim.summary();
+  const bool is_bus = (sim.config().vehicle == ZobVehicleKind::BusCitaro);
+  fs::MaterialParams bp{};
+  bp.color = fs::Color(is_bus ? 0xe8edf2u : 0x2563ebu);
+  bp.specular = fs::Color(0xe2e8f0u);
+  bp.shininess = 96.0;
+  auto body = fs::make<fs::Mesh>(
+      fs::boxGeometry(sum.veh_half_w * 2.0, is_bus ? 2.75 : 0.72, sum.veh_half_l * 2.0), fs::phong(bp));
+  body->position.set(0.0, is_bus ? 1.62 : 0.62, 0.0);
+  body->castShadow = true;
+  pe_scene.vehicle_glb_holder->add(body);
+  if (!is_bus) {
+    fs::MaterialParams cp{};
+    cp.color = fs::Color(0x1e293bu);
+    cp.shininess = 120.0;
+    auto cab = fs::make<fs::Mesh>(fs::boxGeometry(sum.veh_half_w * 1.72, 0.58, sum.veh_half_l * 0.96), fs::phong(cp));
+    cab->position.set(0.0, 1.24, 0.22);
+    cab->castShadow = true;
+    pe_scene.vehicle_glb_holder->add(cab);
+  }
+}
+
+void orientCylinderYToDir(fs::Mesh& mesh, double ux, double uy, double uz) noexcept {
+  // Exact closed-form unit quaternion rotating +Y = (0, 1, 0) onto unit vector (ux, uy, uz)
+  if (uy < -0.9999) {
+    mesh.quaternion.set(1.0, 0.0, 0.0, 0.0);
+    return;
+  }
+  const double qx = uz;
+  const double qy = 0.0;
+  const double qz = -ux;
+  const double qw = 1.0 + uy;
+  const double ql = std::sqrt(qx * qx + qy * qy + qz * qz + qw * qw);
+  if (ql > 1e-8) {
+    mesh.quaternion.set(qx / ql, qy / ql, qz / ql, qw / ql);
+  } else {
+    mesh.quaternion.set(0.0, 0.0, 0.0, 1.0);
+  }
+}
+
+}  // namespace
+
+bool registerDriveSimVehicleGlb(int vehicle_kind, const std::uint8_t* bytes, std::size_t size) {
+  if (vehicle_kind < 0 || vehicle_kind > 2 || !bytes || size < 24u) return false;
+  fs::Bytes raw(bytes, bytes + size);
+  if (!fs::gltf::isGlb(raw)) return false;
+
+  fs::gltf::Model model{};
+  std::string why;
+  if (!fs::gltf::parseGlb(raw, model, &why)) return false;
+
+  auto maker = [](const fs::MaterialParams& plain, const fs::gltf::Material& of) -> fs::MaterialPtr {
+    fs::MaterialParams mp = plain;
+    mp.shininess = (of.alphaMode == "BLEND" || mp.transparent) ? 140.0 : 82.0;
+    mp.specular = fs::Color(0xdbe2e9u);
+    if (of.alphaMode == "BLEND" || mp.transparent) {
+      mp.transparent = true;
+      mp.depthWrite = false;
+      mp.opacity = std::clamp(mp.opacity, 0.25, 0.85);
+    }
+    return fs::phong(mp);
+  };
+
+  auto root = fs::gltf::buildObject(model, maker);
+  if (!root) return false;
+  root->updateMatrixWorld(true);
+
+  std::vector<std::shared_ptr<fs::Mesh>> meshes;
+  root->traverse([&](fs::Object3D& obj) {
+    if (obj.type == fs::ObjectType::Mesh) {
+      auto& mm = static_cast<fs::Mesh&>(obj);
+      if (mm.geometry && mm.material) {
+        meshes.push_back(std::static_pointer_cast<fs::Mesh>(obj.shared_from_this()));
+      }
+    }
+  });
+  if (meshes.empty()) return false;
+
+  double min_y = 1e18;
+  for (const auto& mm : meshes) {
+    const auto pos = mm->geometry->getAttribute("position");
+    if (!pos) continue;
+    for (std::size_t i = 0; i < pos->count(); ++i) {
+      min_y = std::min(min_y, static_cast<double>(pos->getY(i)));
+    }
+  }
+  if (!std::isfinite(min_y) || min_y > 1e8) min_y = 0.0;
+
+  DriveSimVehicleProto proto{};
+  proto.loaded = true;
+  proto.min_y = min_y;
+  proto.meshes = std::move(meshes);
+  driveSimVehicleCache()[static_cast<std::size_t>(vehicle_kind)] = std::move(proto);
+  return true;
+}
+
+int driveSimVehicleGlbLoadedMask() noexcept {
+  const auto& c = driveSimVehicleCache();
+  return (c[0].loaded ? 1 : 0) | (c[1].loaded ? 2 : 0) | (c[2].loaded ? 4 : 0);
+}
+
+void setZobBaunatalRailingCameraView(ZobBaunatalRailingPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+}
+
+ZobBaunatalRailingPeScene buildZobBaunatalRailing3DPEScene(const ZobBaunatalRailing3DSolver& sim) {
+#if !defined(__EMSCRIPTEN__)
+  ensureNativeDriveSimVehicleGlbsLoaded();
+#endif
+  ZobBaunatalRailingPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_zob_baunatal_railing_98";
+  out.scene->background = fs::Color(0x9bc4ebu);  // Sunlit Baunatal daytime sky!
+  setupStudioLightingRig(*out.scene, 0.2, 0.8, 0.0, 12.0, true);
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.05, 160.0);
+  out.camera->position.set(5.4, 3.2, 6.2);
+  out.camera->lookAt(0.2, 0.75, 0.1);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  const double py = sim.platformY();  // +0.18 m ZOB platform elevation
+
+  // 1. Authentic ZOB Baunatal Environment: Asphalt Bus Apron, Raised Platform Slabs, Kasseler Sonderbord & KVG Tramway!
+  {
+    // Surrounding Baunatal plaza / grass verge base
+    fs::MaterialParams gp{};
+    gp.color = fs::Color(0x6c8252u);
+    gp.map = proceduralUrbanLawnGrassTexture();
+    gp.shininess = 8.0;
+    auto ground = fs::make<fs::Mesh>(fs::boxGeometry(110.0, 0.20, 110.0), fs::phong(gp));
+    ground->position.set(0.0, -0.14, 0.0);
+    ground->receiveShadow = true;
+    out.scene->add(ground);
+
+    // Bus Bay Asphalt Road Apron (z in [+2.55, +15.0])
+    fs::MaterialParams ap{};
+    ap.color = fs::Color(0x4b5058u);
+    ap.map = proceduralAsphaltAggregateTexture();
+    ap.shininess = 14.0;
+    auto road = fs::make<fs::Mesh>(fs::boxGeometry(44.0, 0.08, 13.0), fs::phong(ap));
+    road->position.set(0.0, -0.04, 9.0);
+    road->receiveShadow = true;
+    out.scene->add(road);
+
+    // Crisp white dashed bus bay guide stripes on asphalt
+    fs::MaterialParams wp{};
+    wp.color = fs::Color(0xe5e7ebu);
+    auto w_mat = fs::phong(wp);
+    for (int i = -4; i <= 4; ++i) {
+      auto dash = fs::make<fs::Mesh>(fs::boxGeometry(1.6, 0.008, 0.12), w_mat);
+      dash->position.set(i * 3.2, 0.004, 6.4);
+      out.scene->add(dash);
+    }
+
+    // Raised ZOB Baunatal Concrete Platform Deck (y = +0.18 m, z in [-2.20, +2.60])
+    fs::MaterialParams plp{};
+    plp.color = fs::Color(0xc8c5bcu);
+    plp.map = proceduralConcreteMasonryTexture();
+    plp.shininess = 16.0;
+    auto plat = fs::make<fs::Mesh>(fs::boxGeometry(18.0, py + 0.04, 4.80), fs::phong(plp));
+    plat->position.set(0.8, 0.5 * py - 0.02, 0.20);
+    plat->receiveShadow = true;
+    out.scene->add(plat);
+
+    // Iconic Pale-Grey Kasseler Sonderbord Bus & Tram Boarding Curbs (along z = +2.55 and z = -2.18)
+    fs::MaterialParams kbp{};
+    kbp.color = fs::Color(0xdad8d1u);
+    kbp.shininess = 22.0;
+    auto kb_mat = fs::phong(kbp);
+    for (double kz : {-2.16, +2.56}) {
+      auto curb = fs::make<fs::Mesh>(fs::boxGeometry(18.2, py + 0.02, 0.24), kb_mat);
+      curb->position.set(0.8, 0.5 * py, kz);
+      curb->receiveShadow = true;
+      out.scene->add(curb);
+    }
+
+    // Bright White Tactile Blindenleitstreifen strip parallel to tramway platform edge!
+    auto tactile = fs::make<fs::Mesh>(fs::boxGeometry(17.6, 0.008, 0.30), w_mat);
+    tactile->position.set(0.8, py + 0.005, -1.68);
+    out.scene->add(tactile);
+
+    // KVG Double-Rail Tramway Trackbed (z in [-7.6, -2.20]): Warm Granite Ballast + Sleepers + 4 Bright Steel Rails!
+    fs::MaterialParams balp{};
+    balp.color = fs::Color(0x887966u);
+    balp.map = proceduralProvingGroundEarthTexture();
+    balp.shininess = 6.0;
+    auto ballast = fs::make<fs::Mesh>(fs::boxGeometry(44.0, 0.08, 5.8), fs::phong(balp));
+    ballast->position.set(0.0, -0.05, -5.0);
+    ballast->receiveShadow = true;
+    out.scene->add(ballast);
+
+    // Dark Rubber STRAIL Pedestrian Tram Crossing Panels aligned with the Umlaufsperre chicane!
+    fs::MaterialParams strp{};
+    strp.color = fs::Color(0x282c32u);
+    strp.shininess = 18.0;
+    auto strail = fs::make<fs::Mesh>(fs::boxGeometry(4.2, 0.06, 5.4), fs::phong(strp));
+    strail->position.set(0.0, -0.015, -4.9);
+    strail->receiveShadow = true;
+    out.scene->add(strail);
+
+    // Dark creosote tram sleepers + 4 gleaming bright steel Rillenschiene rails (2 tracks x 1.435 m gauge)
+    fs::MaterialParams slp{};
+    slp.color = fs::Color(0x3a322bu);
+    auto sl_mat = fs::phong(slp);
+    auto sl_geo = fs::boxGeometry(0.24, 0.05, 2.15);
+    for (int ti = 0; ti < 2; ++ti) {
+      const double track_cz = (ti == 0) ? -3.45 : -6.15;
+      for (int si = -16; si <= 16; ++si) {
+        const double sx = si * 0.72;
+        if (std::abs(sx) < 2.2) continue;  // Covered by STRAIL crossing panels!
+        auto sl = fs::make<fs::Mesh>(sl_geo, sl_mat);
+        sl->position.set(sx, -0.015, track_cz);
+        out.scene->add(sl);
+      }
+      fs::MaterialParams railp{};
+      railp.color = fs::Color(0xcbd5e1u);
+      railp.specular = fs::Color(0xffffffu);
+      railp.shininess = 140.0;
+      auto rail_mat = fs::phong(railp);
+      for (double dz_r : {-0.7175, +0.7175}) {
+        auto rail = fs::make<fs::Mesh>(fs::boxGeometry(44.0, 0.045, 0.065), rail_mat);
+        rail->position.set(0.0, 0.018, track_cz + dz_r);
+        out.scene->add(rail);
+      }
+    }
+
+    // Authentic ZOB Baunatal East Platform Canopy Edge + Yellow/Green German (H) Haltestelle Arch!
+    fs::MaterialParams anthp{};
+    anthp.color = fs::Color(0x2d333bu);  // DB703 Anthracite Steel
+    anthp.specular = fs::Color(0x94a3b8u);
+    anthp.shininess = 85.0;
+    auto anth_mat = fs::phong(anthp);
+
+    fs::MaterialParams galvp{};
+    galvp.color = fs::Color(0xbfc6ceu);  // Galvanized Trapezoidal Roof & Arch Tube
+    galvp.specular = fs::Color(0xf8fafcu);
+    galvp.shininess = 110.0;
+    auto galv_mat = fs::phong(galvp);
+
+    // Twin DB703 canopy columns + cantilevered roof deck starting east of the chicane (x = +5.4 .. +12.5)
+    for (double cx : {5.8, 10.6}) {
+      auto col = fs::make<fs::Mesh>(fs::boxGeometry(0.24, 3.05, 0.24), anth_mat);
+      col->position.set(cx, py + 1.52, -0.45);
+      col->castShadow = true;
+      out.scene->add(col);
+    }
+    auto roof = fs::make<fs::Mesh>(fs::boxGeometry(7.6, 0.14, 3.10), galv_mat);
+    roof->position.set(8.6, py + 3.04, -0.35);
+    roof->rotation.x = 0.08;
+    roof->castShadow = true;
+    out.scene->add(roof);
+
+    // Iconic ZOB Baunatal Circular Yellow/Green (H) Stop Drum Sign at canopy end (x = 4.95, y = 2.65)!
+    fs::MaterialParams hp{};
+    hp.color = fs::Color(0xfacc15u);  // German Haltestelle bright yellow
+    hp.specular = fs::Color(0xfef9c3u);
+    hp.shininess = 90.0;
+    auto h_drum = fs::make<fs::Mesh>(fs::cylinderGeometry(0.32, 0.32, 0.14, 20), fs::phong(hp));
+    h_drum->rotation.x = 1.5707963267948966;
+    h_drum->position.set(4.95, py + 2.65, -0.45);
+    out.scene->add(h_drum);
+    fs::MaterialParams hgp{};
+    hgp.color = fs::Color(0x15803du);  // Green ring & H bar
+    auto hg_mat = fs::phong(hgp);
+    auto h_bar = fs::make<fs::Mesh>(fs::boxGeometry(0.22, 0.28, 0.16), hg_mat);
+    h_bar->position.set(4.95, py + 2.65, -0.45);
+    out.scene->add(h_bar);
+
+    // Authentic Compact Royal-Blue ZOB Pedestrian Crossing Sign right beside chicane (x = +3.95, z = +0.58)!
+    auto sign_post = fs::make<fs::Mesh>(fs::cylinderGeometry(0.026, 0.026, 1.95, 10), galv_mat);
+    sign_post->position.set(3.95, py + 0.975, 0.58);
+    sign_post->castShadow = true;
+    out.scene->add(sign_post);
+    fs::MaterialParams blup{};
+    blup.color = fs::Color(0x1d4ed8u);
+    blup.specular = fs::Color(0x93c5fdu);
+    blup.shininess = 76.0;
+    auto blue_sign = fs::make<fs::Mesh>(fs::boxGeometry(0.28, 0.36, 0.024), fs::phong(blup));
+    blue_sign->position.set(3.95, py + 1.78, 0.58);
+    out.scene->add(blue_sign);
+  }
+
+  // 2. Real DriveSim Vehicle GLB Container (Passat 3BG / Bus Citaro / Golf IV with live bumper crumple!)
+  out.vehicle_group = fs::make<fs::Group>();
+  out.vehicle_glb_holder = fs::make<fs::Group>();
+  out.vehicle_group->add(out.vehicle_glb_holder);
+  out.scene->add(out.vehicle_group);
+  populateDriveSimVehicleHolder(out, sim);
+
+  // 3. Individual 3D Tubular Steel Umlaufsperre Segments (RAL 9016 White / RAL 3020 Red / Galvanized Bike Hoops)
+  {
+    auto cyl_geo = fs::cylinderGeometry(1.0, 1.0, 1.0, 12);
+    const auto& tubes = sim.tubes();
+    out.tube_meshes.reserve(tubes.size());
+    for (const auto& seg : tubes) {
+      fs::MaterialParams mp{};
+      const std::uint32_t hex = (seg.color_band == 1) ? 0xc81414u
+                              : (seg.color_band == 2) ? 0x94a3b8u
+                                                      : 0xebedf0u;
+      mp.color = fs::Color(hex);
+      mp.specular = fs::Color(0xf8fafcu);
+      mp.shininess = (seg.color_band == 2) ? 115.0 : 84.0;
+      auto m = fs::make<fs::Mesh>(cyl_geo, fs::phong(mp));
+      m->castShadow = true;
+      m->receiveShadow = true;
+      out.scene->add(m);
+      out.tube_meshes.push_back(std::move(m));
+    }
+
+    // Dark charcoal concrete foundation base collars seated on the ZOB platform at every anchor post!
+    auto collar_geo = fs::cylinderGeometry(0.046, 0.052, 0.042, 12);
+    for (const auto& nd : sim.nodes()) {
+      if (!nd.is_anchor) continue;
+      fs::MaterialParams cp{};
+      cp.color = fs::Color(0x1f2937u);
+      cp.shininess = 48.0;
+      auto cm = fs::make<fs::Mesh>(collar_geo, fs::phong(cp));
+      cm->position.set(nd.x0, nd.y0 + 0.018, nd.z0);
+      out.scene->add(cm);
+      out.collar_meshes.push_back(std::move(cm));
+    }
+  }
+
+  // 4. Pooled Concrete Spall Chunks & Sheared M12 Anchor Bolts (110 rigid meshes)
+  {
+    auto box_geo = fs::boxGeometry(1.0, 1.0, 1.0);
+    for (int i = 0; i < 110; ++i) {
+      fs::MaterialParams dp{};
+      dp.color = fs::Color(0x9ca3afu);
+      dp.shininess = 26.0;
+      auto dm = fs::make<fs::Mesh>(box_geo, fs::phong(dp));
+      dm->visible = false;
+      dm->castShadow = true;
+      out.scene->add(dm);
+      out.debris_meshes.push_back(std::move(dm));
+    }
+  }
+
+  // 5. Incandescent Steel-on-Steel Scraping & Weld-Snap Sparks (180 glowing particles)
+  {
+    auto sg = fs::make<fs::BufferGeometry>();
+    sg->setAttribute("position", fs::attr(std::vector<float>{0.0f, -10.0f, 0.0f}, 3));
+    sg->setAttribute("color", fs::attr(std::vector<float>{1.0f, 0.85f, 0.30f}, 3));
+    out.spark_cloud = fs::make<fs::Points>(sg, createLitSphereParticlesMaterial(8.2, 1.9, "zob_railing_sparks"));
+    out.spark_cloud->visible = false;
+    out.scene->add(out.spark_cloud);
+  }
+
+  syncZobBaunatalRailing3DPEScene(out, sim);
+  return out;
+}
+
+void syncZobBaunatalRailing3DPEScene(ZobBaunatalRailingPeScene& pe_scene, const ZobBaunatalRailing3DSolver& sim) {
+  const auto& sum = sim.summary();
+  const int cur_mask = driveSimVehicleGlbLoadedMask();
+  const int cur_vk = static_cast<int>(sim.config().vehicle);
+  if (cur_mask != pe_scene.built_veh_glb_mask || cur_vk != pe_scene.built_veh_kind) {
+    populateDriveSimVehicleHolder(pe_scene, sim);
+  }
+
+  // 1. Sync Real DriveSim GLB Vehicle Transform & Live Bumper/Hood Plastic Crumple!
+  if (pe_scene.vehicle_group) {
+    pe_scene.vehicle_group->position.set(sum.veh_x, sum.veh_y + sum.veh_heave_m, sum.veh_z);
+    // DriveSim GLB forward is -Z -> yaw = -pi/2 - heading aligns -Z cleanly onto (cos(heading), sin(heading))!
+    const double yaw = -1.5707963267948966 - sum.veh_heading_rad;
+    pe_scene.vehicle_group->rotation.set(sum.veh_pitch_rad, yaw, sum.veh_roll_rad);
+  }
+
+  // Apply live bumper/fender/hood plastic vertex crumple directly onto genuine DriveSim GLB vertices!
+  const auto& dents = sim.vehicleDents();
+  const std::size_t dent_sig = dents.size() * 1000u + static_cast<std::size_t>(std::round(sum.max_veh_dent_mm));
+  for (auto& cm : pe_scene.vehicle_crumple_meshes) {
+    if (!cm.mesh || !cm.mesh->geometry || cm.rest_pos.empty()) continue;
+    if (dent_sig == cm.applied_dents) continue;
+    cm.applied_dents = dent_sig;
+
+    std::vector<float> cur = cm.rest_pos;
+    if (!dents.empty()) {
+      const std::size_t nv = cur.size() / 3;
+      for (std::size_t i = 0; i < nv; ++i) {
+        float& vx = cur[i * 3 + 0];
+        float& vy = cur[i * 3 + 1];
+        float& vz = cur[i * 3 + 2];
+        // Only crumple exterior front bumper/hood/fender vertices (preserve rear & wheels below 0.22 m!)
+        if (vy < 0.22f) continue;
+        for (const auto& d : dents) {
+          const double dx = static_cast<double>(vx) - d.local_x;
+          const double dy = static_cast<double>(vy) - d.local_y;
+          const double dz = static_cast<double>(vz) - d.local_z;
+          const double r2 = dx * dx + dy * dy + dz * dz;
+          const double rad2 = d.radius_m * d.radius_m;
+          if (r2 < rad2 * 2.2) {
+            const double w = std::exp(-r2 / std::max(0.02, rad2));
+            // Push front bumper/hood inward along +Z (toward rear) & slightly upward (hood V-tent crease!)
+            vz += static_cast<float>(d.depth_m * w);
+            if (vy > 0.72f) vy += static_cast<float>(d.depth_m * 0.28 * w);
+          }
+        }
+      }
+    }
+    cm.mesh->geometry->setAttribute("position", fs::attr(std::move(cur), 3));
+    cm.mesh->geometry->computeVertexNormals();
+  }
+
+  // 2. Sync Deforming 3D ZOB Umlaufsperre Tubular Steel Segments (with Brazier Ovalization & Paint Scrape!)
+  const auto& nodes = sim.nodes();
+  const auto& tubes = sim.tubes();
+  for (std::size_t i = 0; i < tubes.size() && i < pe_scene.tube_meshes.size(); ++i) {
+    auto& m = pe_scene.tube_meshes[i];
+    if (!m) continue;
+    const auto& seg = tubes[i];
+    if (seg.broken) {
+      m->visible = false;
+      continue;
+    }
+    const auto& na = nodes[static_cast<std::size_t>(seg.a)];
+    const auto& nb = nodes[static_cast<std::size_t>(seg.b)];
+    const double dx = nb.x - na.x;
+    const double dy = nb.y - na.y;
+    const double dz = nb.z - na.z;
+    const double len = std::hypot(dx, std::hypot(dy, dz));
+    if (len < 1e-4) {
+      m->visible = false;
+      continue;
+    }
+    m->visible = true;
+    m->position.set(0.5 * (na.x + nb.x), 0.5 * (na.y + nb.y), 0.5 * (na.z + nb.z));
+    orientCylinderYToDir(*m, dx / len, dy / len, dz / len);
+    // True visual Brazier ovalization: flattens circular cross-section at plastic kink hinges!
+    const double ov = std::clamp(seg.ovalization_01, 0.0, 1.0);
+    const double rx = seg.radius_m * (1.0 + 0.44 * ov);
+    const double rz = seg.radius_m * (1.0 - 0.38 * ov);
+    m->scale.set(rx, len * 1.03, rz);
+
+    if (m->material) {
+      const std::uint32_t base_hex = (seg.color_band == 1) ? 0xc81414u
+                                   : (seg.color_band == 2) ? 0x94a3b8u
+                                                           : 0xebedf0u;
+      // Blend toward bright scratched bare galvanized steel where bumper scrapes paint off!
+      const double sc = std::clamp(seg.paint_scrape_01 * 0.72 + ov * 0.25, 0.0, 0.85);
+      m->material->color = fs::Color(base_hex).lerp(fs::Color(0x8b95a5u), sc);
+    }
+  }
+
+  // 3. Sync Concrete Foundation Base Collars (turn chipped grey when concrete spalls!)
+  std::size_t ci = 0;
+  for (const auto& nd : nodes) {
+    if (!nd.is_anchor) continue;
+    if (ci < pe_scene.collar_meshes.size() && pe_scene.collar_meshes[ci]) {
+      auto& cm = pe_scene.collar_meshes[ci];
+      if (nd.anchor_broken) {
+        cm->position.set(nd.x, nd.y, nd.z);
+        if (cm->material) cm->material->color = fs::Color(0x64748bu);
+      } else {
+        cm->position.set(nd.x0, nd.y0 + 0.018, nd.z0);
+        if (cm->material) {
+          cm->material->color = fs::Color(nd.concrete_spall_01 > 0.1 ? 0x6b7280u : 0x1f2937u);
+        }
+      }
+    }
+    ++ci;
+  }
+
+  // 4. Sync Concrete Spall Chunks & Sheared M12 Anchor Bolts
+  const auto& deb = sim.debris();
+  for (std::size_t i = 0; i < pe_scene.debris_meshes.size(); ++i) {
+    auto& dm = pe_scene.debris_meshes[i];
+    if (!dm) continue;
+    if (i < deb.size() && deb[i].active) {
+      const auto& d = deb[i];
+      dm->visible = true;
+      dm->position.set(d.x, d.y, d.z);
+      dm->rotation.set(d.rx, d.ry, d.rz);
+      dm->scale.set(d.sx, d.sy, d.sz);
+      if (dm->material) dm->material->color = fs::Color(d.color_hex);
+    } else {
+      dm->visible = false;
+    }
+  }
+
+  // 5. Sync Steel-on-Steel Scraping & Weld-Snap Sparks
+  if (pe_scene.spark_cloud && pe_scene.spark_cloud->geometry) {
+    std::vector<float> sp_pos, sp_col;
+    for (const auto& sp : sim.sparks()) {
+      if (!sp.active) continue;
+      sp_pos.push_back(static_cast<float>(sp.x));
+      sp_pos.push_back(static_cast<float>(sp.y));
+      sp_pos.push_back(static_cast<float>(sp.z));
+      const float fade = static_cast<float>(std::clamp(1.0 - sp.age_s / std::max(0.05, sp.max_age_s), 0.18, 1.0));
+      sp_col.push_back(1.0f * fade);
+      sp_col.push_back(0.76f * fade);
+      sp_col.push_back(0.22f * fade);
+    }
+    if (!sp_pos.empty()) {
+      pe_scene.spark_cloud->geometry->setAttribute("position", fs::attr(std::move(sp_pos), 3));
+      pe_scene.spark_cloud->geometry->setAttribute("color", fs::attr(std::move(sp_col), 3));
+      pe_scene.spark_cloud->geometry->computeBoundingSphere();
+      pe_scene.spark_cloud->visible = true;
+    } else {
+      pe_scene.spark_cloud->visible = false;
+    }
+  }
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

@@ -94,6 +94,7 @@
 #include "physics/underground_blast_3d_solver.h"
 #include "physics/kilometer_rift_3d_solver.h"
 #include "physics/deep_armor_penetration_3d_solver.h"
+#include "physics/zob_baunatal_railing_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
 #include "physics/thermochem_cea_solver.h"
@@ -1249,6 +1250,37 @@ struct DeepArmorPenetrationPeScene {
 [[nodiscard]] DeepArmorPenetrationPeScene buildDeepArmorPenetration3DPEScene(const DeepArmorPenetration3DSolver& sim);
 void syncDeepArmorPenetration3DPEScene(DeepArmorPenetrationPeScene& pe_scene, const DeepArmorPenetration3DSolver& sim);
 void setDeepArmorPenetrationCameraView(DeepArmorPenetrationPeScene& pe_scene, int view_idx);
+
+/// Register a real DriveSim GLB vehicle model (`0=passat3bg_lod2.glb`, `1=bus_citaro_lod2.glb`, `2=golf4_lod2.glb`).
+bool registerDriveSimVehicleGlb(int vehicle_kind, const std::uint8_t* bytes, std::size_t size);
+[[nodiscard]] int driveSimVehicleGlbLoadedMask() noexcept;
+
+/// Deformable clone of a DriveSim vehicle GLB mesh supporting live bumper/hood plastic crumple!
+struct DriveSimGlbCrumpleMesh {
+  std::shared_ptr<fs::Mesh> mesh;
+  std::vector<float> rest_pos;
+  std::size_t applied_dents = 0;
+};
+
+/// Scene 98 (DriveSim 3.2.0 Core): ZOB Baunatal Umlaufsperre Tubular Railing Destruction + Real DriveSim Vehicle GLB.
+struct ZobBaunatalRailingPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Group> vehicle_group;
+  std::shared_ptr<fs::Group> vehicle_glb_holder;
+  std::vector<DriveSimGlbCrumpleMesh> vehicle_crumple_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> tube_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> collar_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> debris_meshes;
+  std::shared_ptr<fs::Points> spark_cloud;
+  int built_veh_glb_mask = 0;
+  int built_veh_kind = -1;
+  int view_mode = 0;  // 0=3/4 ZOB Platform Hero, 1=Close-Up Kink & Weld Fracture, 2=Top-Down Plan, 3=Curbside Low-Angle
+};
+
+[[nodiscard]] ZobBaunatalRailingPeScene buildZobBaunatalRailing3DPEScene(const ZobBaunatalRailing3DSolver& sim);
+void syncZobBaunatalRailing3DPEScene(ZobBaunatalRailingPeScene& pe_scene, const ZobBaunatalRailing3DSolver& sim);
+void setZobBaunatalRailingCameraView(ZobBaunatalRailingPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

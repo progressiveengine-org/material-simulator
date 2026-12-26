@@ -512,5 +512,16 @@
   "ui.m53_speed": "超慢动作回放速度 (微秒/秒，140 ≈ 10,000 fps)",
   "ui.m53_fire": "发射测试弹 (慢放)",
   "ui.m53_step": "单步 +15 微秒",
-  "ui.m53_reset": "重置完好装甲"
+  "ui.m53_reset": "重置完好装甲",
+  "ui.quick_zob_railing16": "包纳塔尔 ZOB 站台护栏撞击破坏 (DriveSim 3.2.0 + 真实 Passat/Citaro GLB)",
+  "showcase.zob_railing_16": "ZOB Baunatal 红白钢管护栏撞击破坏 (DriveSim 3.2.0 巴西尔屈曲 / 焊缝撕裂 / 真实 GLB 车辆)",
+  "ui.m54_layout": "ZOB Baunatal 站台护栏布局",
+  "ui.m54_veh": "DriveSim 3D 撞击车辆 (真实 .glb)",
+  "ui.m54_scen": "撞击轨迹场景",
+  "ui.m54_anchor": "立柱混凝土锚固方式",
+  "ui.m54_view": "3D 相机视角",
+  "ui.m54_speed": "撞击速度 (km/h)",
+  "ui.m54_steel": "EN 10219 钢材屈服强度 f_y (MPa: 235 = S235JR, 355 = S355J2H)",
+  "ui.m54_launch": "启动车辆撞击",
+  "ui.m54_reset": "修复 ZOB 护栏与车辆"
 }
