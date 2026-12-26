@@ -2555,7 +2555,7 @@ struct Pe3DViewportApp {
     air35_sim = std::make_unique<ms::AirFluid3DSolver>(c);
     // Warm up so rolling Kelvin-Helmholtz billows / full-width Karman street / hollow colliding rings are live immediately!
     const int warm = (c.scenario == ms::AirFluidScenario::VortexRingCannon)
-                         ? 14
+                         ? 10
                          : (c.scenario == ms::AirFluidScenario::KarmanWindTunnel ? 68 : 42);
     for (int k = 0; k < warm; ++k) (void)air35_sim->step(0.02);
     air35_pe = ms::buildAirFluid3DPEScene(*air35_sim);
@@ -2567,8 +2567,8 @@ struct Pe3DViewportApp {
     } else if (air35_view == 3) {
       orbit.target_yaw = 0.0; orbit.target_pitch = 1.28;
     } else if (c.scenario == ms::AirFluidScenario::VortexRingCannon) {
-      // Oblique 3/4 view so both hollow 3D smoke torus cores are cleanly visible straight through their centers!
-      orbit.target_yaw = 0.62; orbit.target_pitch = 0.16;
+      // Oblique 50-deg angle so the hollow centers of BOTH colliding 3D smoke rings shine cleanly through!
+      orbit.target_yaw = 0.88; orbit.target_pitch = 0.14;
     } else {
       orbit.target_yaw = 0.30; orbit.target_pitch = 0.22;
     }
@@ -8944,7 +8944,7 @@ PE3D_EXPORT void pe3d_air35_set_view(int view_idx) {
   if (g_app.air35_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.06; }
   else if (g_app.air35_view == 2) { g_app.orbit.target_yaw = 0.22; g_app.orbit.target_pitch = 0.14; }
   else if (g_app.air35_view == 3) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.28; }
-  else if (g_app.air35_scen == "vortex_ring_cannon") { g_app.orbit.target_yaw = 0.62; g_app.orbit.target_pitch = 0.16; }
+  else if (g_app.air35_scen == "vortex_ring_cannon") { g_app.orbit.target_yaw = 0.88; g_app.orbit.target_pitch = 0.14; }
   else { g_app.orbit.target_yaw = 0.30; g_app.orbit.target_pitch = 0.22; }
   g_app.orbit.target_zoom = 1.0;
 }

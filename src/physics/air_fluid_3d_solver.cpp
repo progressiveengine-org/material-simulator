@@ -200,12 +200,12 @@ void AirFluid3DSolver::injectThermalSmokeSource(
 }
 
 void AirFluid3DSolver::fireVortexRingPair() {
-  // Inject two opposing coaxial HOLLOW toroidal smoke vortex rings along X axis (x = -0.64 -> +X, x = +0.64 -> -X)!
-  const double ring_R = 0.44;
-  const double core_r = 0.088;
-  const double cy = 1.42;
+  // Inject two opposing coaxial HOLLOW toroidal smoke vortex rings along X axis (x = -0.72 -> +X, x = +0.72 -> -X)!
+  const double ring_R = 0.50;
+  const double core_r = 0.092;
+  const double cy = 1.44;
   for (int side = -1; side <= 1; side += 2) {
-    const double cx = side * 0.64;
+    const double cx = side * 0.72;
     const double dir = -static_cast<double>(side);
     for (int k = 1; k < nz_ - 1; ++k) {
       const double z = cellZ(k);
@@ -215,20 +215,20 @@ void AirFluid3DSolver::fireVortexRingPair() {
         for (int i = 1; i < nx_ - 1; ++i) {
           const double x = cellX(i) - cx;
           const double d_torus = std::hypot(x, rad - ring_R);
-          if (d_torus > core_r * 2.5) continue;
+          if (d_torus > core_r * 2.3) continue;
           const std::size_t id = idx(i, j, k);
           if (solid_[id]) continue;
           const double w = std::exp(-(d_torus * d_torus) / (core_r * core_r));
           // True Biot-Savart toroidal swirl velocity (forward jet through core + outward roll around rim!)
-          const double v_jet = dir * 2.45 * w * (rad < ring_R ? 1.25 : -0.46);
-          const double v_rad = (rad > 1e-4) ? (dir * (x / std::max(0.04, core_r)) * 1.15 * w) : 0.0;
+          const double v_jet = dir * 2.35 * w * (rad < ring_R ? 1.25 : -0.45);
+          const double v_rad = (rad > 1e-4) ? (dir * (x / std::max(0.04, core_r)) * 1.12 * w) : 0.0;
           u_[id] += static_cast<float>(v_jet);
           if (rad > 1e-4) {
             v_[id] += static_cast<float>(v_rad * (y / rad));
             w_[id] += static_cast<float>(v_rad * (z / rad));
           }
-          dens_[id] = clampF(dens_[id] + static_cast<float>(2.35 * w), 0.0f, 3.0f);
-          temp_[id] = clampF(temp_[id] + static_cast<float>((side < 0 ? 220.0 : 25.0) * w), 22.0f, 600.0f);
+          dens_[id] = clampF(dens_[id] + static_cast<float>(2.55 * w), 0.0f, 3.0f);
+          temp_[id] = clampF(temp_[id] + static_cast<float>((side < 0 ? 245.0 : 18.0) * w), 22.0f, 600.0f);
         }
       }
     }

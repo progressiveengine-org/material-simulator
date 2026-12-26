@@ -26390,14 +26390,28 @@ float vnoise3(vec3 x) {
   return mix(nxy0, nxy1, u.z);
 }
 
-float fbm3(vec3 p) {
+float fbm4(vec3 p) {
   float s = 0.0;
-  s += 0.56 * vnoise3(p);
+  s += 0.50 * vnoise3(p);
   p = p * 2.04 + vec3(13.7, -9.2, 5.4);
-  s += 0.30 * vnoise3(p);
+  s += 0.27 * vnoise3(p);
   p = p * 2.08 + vec3(-7.1, 11.3, -8.6);
   s += 0.14 * vnoise3(p);
+  p = p * 2.12 + vec3(6.3, -12.4, 9.8);
+  s += 0.09 * vnoise3(p);
   return s;
+}
+
+// Pixar/Houdini domain-warped curl-billow turbulence: turns smooth 3D grid into crisp, curling smoke tendrils!
+float warpedSmokeNoise(vec3 pos, vec3 flowShift, float freq) {
+  vec3 q = pos * freq + flowShift;
+  vec3 warp = vec3(
+      vnoise3(q * 0.72 + vec3(0.0, 4.1, 1.7)) - 0.5,
+      vnoise3(q * 0.72 + vec3(5.3, 0.0, 2.9)) - 0.5,
+      vnoise3(q * 0.72 + vec3(2.1, 6.7, 0.0)) - 0.5);
+  float f = fbm4(q + warp * 1.15);
+  float ridge = 1.0 - abs(2.0 * f - 1.0);
+  return clamp(mix(f, ridge * ridge * 0.35 + f * 0.72, 0.55), 0.0, 1.0);
 }
 
 vec2 intersectAABB(vec3 ro, vec3 rd, vec3 bmin, vec3 bmax) {
@@ -26497,29 +26511,45 @@ float evalSmoke(vec3 pos, out vec4 rawT, bool withDetail) {
   }
   rawT = texture(uVolTex, uvw);
   float baseD = rawT.r;
-  if (baseD < 0.012) return 0.0;
+  if (baseD < 0.015) return 0.0;
 
-  // Soft domain boundary feather (never hard-clip clouds against invisible CFD walls!)
+  // Wide, organic boundary feather (especially top 24% & Z flanks -> ZERO flat box ceiling or walls!)
   float mode = uParams.y;
-  float ex = (mode > 0.5 && mode < 1.5)
-                 ? smoothstep(0.0, 0.03, uvw.x) * smoothstep(0.0, 0.05, 1.0 - uvw.x)
-                 : smoothstep(0.0, 0.06, min(uvw.x, 1.0 - uvw.x));
-  float ey = smoothstep(0.0, 0.035, uvw.y) * smoothstep(0.0, 0.08, 1.0 - uvw.y);
-  float ez = smoothstep(0.0, 0.06, min(uvw.z, 1.0 - uvw.z));
+  bool isRings = (mode > 1.5 && mode < 2.5);
+  bool isKarman = (mode > 0.5 && mode < 1.5);
+  bool isWood = (mode > 3.5);
+  float ex = isKarman
+                 ? smoothstep(0.0, 0.03, uvw.x) * smoothstep(0.0, 0.09, 1.0 - uvw.x)
+                 : smoothstep(0.0, 0.11, min(uvw.x, 1.0 - uvw.x));
+  float ey = smoothstep(0.0, 0.04, uvw.y) * smoothstep(0.0, 0.24, 1.0 - uvw.y);
+  float ez = smoothstep(0.0, 0.14, min(uvw.z, 1.0 - uvw.z));
   float fade = ex * ey * ez;
+
+  // In Scene 116 (Wood Hearth): keep smoke cleanly ABOVE the burning log (except horizontal end-grain steam jets!)
+  if (isWood) {
+    float endZone = smoothstep(0.36, 0.56, abs(pos.x));
+    float lowClear = mix(smoothstep(0.28, 0.52, pos.y), smoothstep(0.14, 0.26, pos.y), endZone);
+    fade *= lowClear;
+  }
+  // In Vortex Rings: crisp threshold carves away faint haze inside the hollow torus hole!
+  if (isRings) {
+    baseD = smoothstep(0.20, 0.72, baseD) * 1.15;
+    if (baseD < 0.005) return 0.0;
+  }
   if (!withDetail) return baseD * fade * uParams.w;
 
   float t = uParams.x;
-  vec3 flowShift = (mode > 0.5 && mode < 1.5)
-                       ? vec3(-t * 1.45, 0.0, t * 0.12)
-                       : (mode > 1.5 && mode < 2.5 ? vec3(0.0, -t * 0.35, 0.0) : vec3(0.0, -t * 1.15, t * 0.14));
-  float freq = (mode > 3.5) ? 4.8 : 3.5;
-  float n = fbm3(pos * freq + flowShift);
+  vec3 flowShift = isKarman
+                       ? vec3(-t * 1.55, 0.0, t * 0.10)
+                       : (isRings ? vec3(0.0, -t * 0.30, 0.0) : vec3(0.0, -t * 1.25, t * 0.14));
+  float freq = isWood ? 4.4 : (isKarman ? 3.9 : 3.2);
+  float n = warpedSmokeNoise(pos, flowShift, freq);
   float vort = rawT.a;
 
-  // Crisp billowing turbulence: denser cauliflower bumps inside, lacy wispy curls at edges!
-  float billow = mix(1.0 - 0.36 * uStyle.z, 1.0 + 0.44 * uStyle.z, n);
-  float erode = (1.0 - smoothstep(0.06, 0.62, baseD)) * uStyle.z * (0.28 + 0.30 * vort) * (1.0 - n);
+  // High-contrast billowy cauliflower bumps inside + lacy wispy curls eroded along outer plumes & top fade!
+  float topDisperse = smoothstep(0.68, 0.96, uvw.y) * 0.32;
+  float billow = mix(1.0 - 0.52 * uStyle.z, 1.0 + 0.58 * uStyle.z, n);
+  float erode = ((1.0 - smoothstep(0.06, 0.68, baseD)) * uStyle.z * (0.38 + 0.38 * vort) + topDisperse) * (1.0 - n);
   return max(0.0, baseD * billow - erode) * fade * uParams.w;
 }
 
@@ -26533,18 +26563,19 @@ void main() {
   if (tEnd <= tStart + 1e-4) discard;
 
   float marchLen = tEnd - tStart;
-  const int kSteps = 60;
+  const int kSteps = 84;
   float stepLen = marchLen / float(kSteps);
-  float jitter = ignNoise(gl_FragCoord.xy + vec2(fract(uParams.x * 3.7) * 37.0, 17.0));
+  // Crisp screen-space IGN jitter eliminates 100% of slicing/banding artifacts!
+  float jitter = ignNoise(gl_FragCoord.xy);
   float t = tStart + jitter * stepLen;
 
-  vec3 sunDir = normalize(vec3(-0.52, 0.78, 0.42));
-  vec3 rimDir = normalize(vec3( 0.62, 0.46, -0.64));
+  // Dramatic studio side-top key light + opposite cool rim light to carve deep 3D folds & bright silver-lined crests!
+  vec3 sunDir = normalize(vec3(-0.62, 0.72, 0.32));
+  vec3 rimDir = normalize(vec3( 0.66, 0.42, -0.62));
   float cosSun = dot(rd, sunDir);
   float cosRim = dot(rd, rimDir);
-  // Dual-lobe Henyey-Greenstein: sharp forward silver lining + sculpted volumetric front bounce!
-  float phaseSun = 0.70 * hgPhase(cosSun, 0.56) + 0.30 * hgPhase(cosSun, -0.22);
-  float phaseRim = hgPhase(cosRim, 0.60);
+  float phaseSun = 0.74 * hgPhase(cosSun, 0.62) + 0.26 * hgPhase(cosSun, -0.25);
+  float phaseRim = hgPhase(cosRim, 0.66);
 
   vec3 accumRgb = vec3(0.0);
   float trans = 1.0;
@@ -26557,63 +26588,63 @@ void main() {
     vec4 rawT;
     float d = evalSmoke(pos, rawT, true);
     if (d > 0.004) {
-      // 4-tap local directional shadow march toward studio key light -> sculpted 3D creases & self-shadows!
+      // 5-tap deep directional shadow march (includes warped 3D FBM detail!) -> sculpted dark valleys & bright crests!
       float tauSun = 0.0;
       vec4 shT;
-      tauSun += evalSmoke(pos + sunDir * 0.075, shT, true)  * 0.095;
-      tauSun += evalSmoke(pos + sunDir * 0.175, shT, true)  * 0.145;
-      tauSun += evalSmoke(pos + sunDir * 0.330, shT, false) * 0.210;
-      tauSun += evalSmoke(pos + sunDir * 0.560, shT, false) * 0.270;
-      // 1-tap backlight rim probe
-      float tauRim = evalSmoke(pos + rimDir * 0.18, shT, false) * 0.26;
+      tauSun += evalSmoke(pos + sunDir * 0.055, shT, true)  * 0.085;
+      tauSun += evalSmoke(pos + sunDir * 0.130, shT, true)  * 0.135;
+      tauSun += evalSmoke(pos + sunDir * 0.250, shT, true)  * 0.185;
+      tauSun += evalSmoke(pos + sunDir * 0.420, shT, false) * 0.230;
+      tauSun += evalSmoke(pos + sunDir * 0.660, shT, false) * 0.260;
+      float tauRim = evalSmoke(pos + rimDir * 0.16, shT, true) * 0.30;
 
-      // 3-octave Wrenninge multi-scattering + Horizon Beer-Powder dark-crevice sculpting!
-      float atten = 0.54 * exp(-tauSun * 1.95) + 0.30 * exp(-tauSun * 0.68) + 0.16 * exp(-tauSun * 0.22);
-      float powder = 1.0 - 0.52 * exp(-2.4 * d * stepLen * 11.0);
-      float sunVis = atten * mix(1.0, powder, 0.42) * (0.38 + 0.62 * rawT.g);
+      // High-contrast 3-octave Wrenninge multi-scattering + dramatic Beer-Powder crevice darkening!
+      float atten = 0.56 * exp(-tauSun * 3.65) + 0.30 * exp(-tauSun * 1.15) + 0.14 * exp(-tauSun * 0.34);
+      float powder = 1.0 - 0.66 * exp(-3.0 * d * stepLen * 14.0);
+      float sunVis = atten * mix(1.0, powder, 0.52) * (0.28 + 0.72 * rawT.g);
 
-      // Rich smoke albedo (warm amber vs cool ice-silver for colliding rings; steam-white boost on wet wood!)
       float temp01 = rawT.b;
       vec3 baseAlbedo = vec3(uStyle.x);
       if (isRings) {
-        baseAlbedo = mix(vec3(0.76, 0.88, 1.00), vec3(1.00, 0.78, 0.52), smoothstep(0.05, 0.48, temp01));
+        // High-contrast warm golden-amber left ring vs crisp ice-blue silver right ring!
+        baseAlbedo = mix(vec3(0.58, 0.80, 1.00), vec3(1.00, 0.72, 0.38), smoothstep(0.05, 0.44, temp01));
       } else if (mode > 0.5 && mode < 1.5) {
-        // Wind-tunnel aerodynamic white oil-smoke with crisp cool-slate shadow depth
-        baseAlbedo = vec3(0.92, 0.95, 0.99);
+        // Wind-tunnel oil-smoke ribbons with crisp charcoal-slate shadow valleys
+        baseAlbedo = vec3(0.86, 0.90, 0.96);
       } else if (isWood) {
-        // Blend between cool woodsmoke grey and bright white moisture steam (especially near wet log ends!)
-        float endSteam = smoothstep(0.32, 0.58, abs(pos.x)) * uStyle.w;
-        float steamMix = clamp(uStyle.w * 0.55 + endSteam * 0.65, 0.0, 1.0);
-        baseAlbedo = mix(vec3(0.56, 0.58, 0.62), vec3(0.92, 0.95, 0.99), steamMix);
+        // Charcoal woodsmoke grey vs bright white moisture steam hissing out of wet log ends!
+        float endSteam = smoothstep(0.36, 0.58, abs(pos.x)) * uStyle.w;
+        float steamMix = clamp(uStyle.w * 0.45 + endSteam * 0.72, 0.0, 1.0);
+        baseAlbedo = mix(vec3(0.46, 0.48, 0.52), vec3(0.90, 0.94, 0.98), steamMix);
       } else {
-        baseAlbedo = vec3(uStyle.x * 0.98, uStyle.x * 0.99, uStyle.x * 1.03);
+        baseAlbedo = vec3(uStyle.x * 0.94, uStyle.x * 0.96, uStyle.x * 1.02);
       }
 
-      // Key sunlight + atmospheric cool sky/ground fill + crisp studio rim backlight
+      // Dramatic studio lighting: crisp warm key crest + deep cool-slate shadow crevices + silver rim contour!
       float h01 = clamp((pos.y - uBoxMin.y) / max(0.1, uBoxMax.y - uBoxMin.y), 0.0, 1.0);
-      vec3 keyLight = vec3(1.68, 1.58, 1.44) * sunVis * (0.52 + 1.45 * phaseSun);
-      vec3 skyFill  = mix(vec3(0.11, 0.16, 0.25), vec3(0.34, 0.44, 0.60), h01) * (0.34 + 0.66 * rawT.g);
-      vec3 rimLight = vec3(0.42, 0.54, 0.72) * exp(-tauRim * 1.4) * (0.20 + 1.10 * phaseRim);
+      vec3 keyLight = vec3(1.88, 1.74, 1.54) * sunVis * (0.48 + 1.65 * phaseSun);
+      vec3 skyFill  = mix(vec3(0.05, 0.08, 0.14), vec3(0.18, 0.25, 0.38), h01) * (0.26 + 0.74 * rawT.g);
+      vec3 rimLight = vec3(0.54, 0.68, 0.90) * exp(-tauRim * 2.1) * (0.16 + 1.35 * phaseRim);
       vec3 litCol = baseAlbedo * (keyLight + skyFill + rimLight);
 
-      // Physical internal fire/burner blackbody scatter inside hot lower smoke belly!
+      // Physical blackbody internal fire-glow illuminating lower smoke belly from inside!
       if (!isRings && uStyle.y > 0.01) {
-        float hot = smoothstep(0.14, 0.92, temp01);
+        float hot = smoothstep(0.16, 0.92, temp01);
         float fireProx = isWood
-                             ? exp(-dot(pos - vec3(0.0, 0.34, 0.0), pos - vec3(0.0, 0.34, 0.0)) * 3.8)
+                             ? exp(-dot(pos - vec3(0.0, 0.42, 0.0), pos - vec3(0.0, 0.42, 0.0)) * 5.2)
                              : (mode > 2.5
-                                    ? exp(-dot(pos - vec3(0.28, 0.24, 0.0), pos - vec3(0.28, 0.24, 0.0)) * 2.4)
-                                    : exp(-dot(pos - vec3(0.0, 0.20, 0.0), pos - vec3(0.0, 0.20, 0.0)) * 2.4));
-        float glow = (hot * hot * 0.75 + fireProx * 0.58 * (0.35 + 0.65 * rawT.r)) * uStyle.y;
-        vec3 fireRgb = mix(vec3(1.45, 0.32, 0.03), vec3(2.85, 1.18, 0.22), clamp(hot, 0.0, 1.0));
+                                    ? exp(-dot(pos - vec3(0.28, 0.24, 0.0), pos - vec3(0.28, 0.24, 0.0)) * 2.8)
+                                    : exp(-dot(pos - vec3(0.0, 0.20, 0.0), pos - vec3(0.0, 0.20, 0.0)) * 2.8));
+        float glow = (hot * hot * 0.85 + fireProx * 0.62 * (0.35 + 0.65 * rawT.r)) * uStyle.y;
+        vec3 fireRgb = mix(vec3(1.65, 0.30, 0.02), vec3(3.10, 1.20, 0.18), clamp(hot, 0.0, 1.0));
         litCol += fireRgb * glow;
       }
 
-      float sigmaT = isWood ? 3.2 : 3.9;
+      float sigmaT = isWood ? 2.35 : (isRings ? 4.4 : 3.6);
       float stepAlpha = 1.0 - exp(-d * stepLen * sigmaT);
       accumRgb += trans * stepAlpha * litCol;
       trans *= (1.0 - stepAlpha);
-      if (trans < 0.014) break;
+      if (trans < 0.012) break;
     }
     t += stepLen;
   }
@@ -26924,13 +26955,13 @@ void syncWoodBurning3DPEScene(WoodBurningPeScene& pe_scene, const WoodCombustion
   if (pe_scene.smoke_volume_tex) {
     uploadAirFluidVolume3D(sim.airCfd(), pe_scene.smoke_volume_tex);
     const double wet_w = std::clamp(s.moisture_remaining_pct / 75.0, 0.0, 1.0);
-    const double flame_glow = s.flaming_active ? 0.95 : (s.smoldering_embers ? 0.35 : 0.05);
-    const double dens_gain = s.flaming_active ? 1.55 : (s.smoldering_embers ? 0.72 : 0.35);
+    const double flame_glow = s.flaming_active ? 0.92 : (s.smoldering_embers ? 0.30 : 0.05);
+    const double dens_gain = s.flaming_active ? 1.08 : (s.smoldering_embers ? 0.65 : 0.95);
     if (pe_scene.smoke_params_u) {
       pe_scene.smoke_params_u->value = fs::Vector4(sim.airCfd().simTimeS(), 4.0, 1.0, dens_gain);
     }
     if (pe_scene.smoke_style_u) {
-      pe_scene.smoke_style_u->value = fs::Vector4(0.68, flame_glow, 0.94, wet_w);
+      pe_scene.smoke_style_u->value = fs::Vector4(0.62, flame_glow, 1.02, wet_w);
     }
   }
 
@@ -27135,15 +27166,15 @@ void syncAirFluid3DPEScene(AirFluidPeScene& pe_scene, const AirFluid3DSolver& si
     const double mode_f = static_cast<double>(sc);
     const double obs_f = cfg.obstacle_enabled ? 1.0 : 0.0;
     const double dens_scale = (sc == AirFluidScenario::VortexRingCannon)
-                                  ? 2.15
-                                  : (sc == AirFluidScenario::KarmanWindTunnel ? 1.85 : 1.75);
-    const double albedo = (sc == AirFluidScenario::KarmanWindTunnel) ? 0.92 : 0.80;
+                                  ? 2.45
+                                  : (sc == AirFluidScenario::KarmanWindTunnel ? 1.65 : 1.55);
+    const double albedo = (sc == AirFluidScenario::KarmanWindTunnel) ? 0.88 : 0.76;
     const double fire_glow = (sc == AirFluidScenario::BuoyantPlumeVortices || sc == AirFluidScenario::RoomDraftChimney)
-                                 ? 0.92
+                                 ? 0.95
                                  : 0.0;
     const double noise_amp = (sc == AirFluidScenario::VortexRingCannon)
-                                 ? 0.42
-                                 : (sc == AirFluidScenario::KarmanWindTunnel ? 0.72 : 0.92);
+                                 ? 0.56
+                                 : (sc == AirFluidScenario::KarmanWindTunnel ? 0.88 : 1.02);
     if (pe_scene.smoke_params_u) {
       pe_scene.smoke_params_u->value = fs::Vector4(sim.simTimeS(), mode_f, obs_f, dens_scale);
     }

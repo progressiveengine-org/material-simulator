@@ -230,17 +230,17 @@ void WoodCombustionLongterm3DSolver::stepParticles(double dt_real_s) {
   AirFluidConfig ac = air_cfd_.config();
   ac.crosswind_ms = clampD((air - 0.55) * 0.55, 0.0, 2.2);
   air_cfd_.updateLiveControls(ac);
-  const double heat_in = clampD(summary_.heat_release_kw * 8.5 + 95.0, 70.0, 440.0);
-  const double smoke_in = clampD(volatile_flux_gs_ * 0.65 + steam_w * 1.15 + 0.55, 0.35, 2.6);
-  // Inject central campfire thermal buoyancy plume + wet end-grain steam jets directly into 3D Navier-Stokes grid!
-  air_cfd_.injectThermalSmokeSource(0.0, 0.28, 0.0, 0.24, heat_in * dt_real_s * 5.2,
-                                    smoke_in * dt_real_s * 7.5, ac.crosswind_ms * dt_real_s,
-                                    (0.85 + 1.1 * flame_h) * dt_real_s, 0.0);
+  const double heat_in = clampD(summary_.heat_release_kw * 8.0 + 85.0, 65.0, 420.0);
+  const double smoke_in = clampD(volatile_flux_gs_ * 0.55 + steam_w * 0.95 + 0.42, 0.25, 2.1);
+  // Inject central campfire plume ABOVE the burning log (y = 0.44 m) so foreground log & hearth stay crystal clear!
+  air_cfd_.injectThermalSmokeSource(0.0, 0.44, 0.0, 0.20, heat_in * dt_real_s * 5.0,
+                                    smoke_in * dt_real_s * 6.8, ac.crosswind_ms * dt_real_s,
+                                    (0.95 + 1.15 * flame_h) * dt_real_s, 0.0);
   if (steam_w > 0.14) {
-    air_cfd_.injectThermalSmokeSource(-0.58, 0.27, 0.0, 0.14, 75.0 * dt_real_s * 3.5,
-                                      1.8 * steam_w * dt_real_s * 7.5, -0.85 * dt_real_s, 0.55 * dt_real_s, 0.0);
-    air_cfd_.injectThermalSmokeSource(+0.58, 0.27, 0.0, 0.14, 75.0 * dt_real_s * 3.5,
-                                      1.8 * steam_w * dt_real_s * 7.5, +0.85 * dt_real_s, 0.55 * dt_real_s, 0.0);
+    air_cfd_.injectThermalSmokeSource(-0.62, 0.28, 0.0, 0.12, 65.0 * dt_real_s * 3.0,
+                                      1.85 * steam_w * dt_real_s * 7.5, -0.95 * dt_real_s, 0.55 * dt_real_s, 0.0);
+    air_cfd_.injectThermalSmokeSource(+0.62, 0.28, 0.0, 0.12, 65.0 * dt_real_s * 3.0,
+                                      1.85 * steam_w * dt_real_s * 7.5, +0.95 * dt_real_s, 0.55 * dt_real_s, 0.0);
   }
   (void)air_cfd_.step(dt_real_s, false);
 
