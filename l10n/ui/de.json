@@ -662,7 +662,7 @@
   "ui.m64_btn_graze": "Streifschuss 5.2 mm",
   "ui.m64_fire": "Beide Projektile abfeuern",
   "ui.m64_reset": "Makro-Stand zurücksetzen",
-  "showcase.chladni_cymatics_27": "3D Akustische Chladni-Sandplatte & Kymatik (60 FPS: 26.000 physische Sandkörner + Live-Ton)",
+  "showcase.chladni_cymatics_27": "3D Akustische Chladni-Sandplatte & Kymatik (60 FPS: 40.000 physische Sandkörner + Live-Ton)",
   "ui.m65_plate": "Schwingende Akustikplatte",
   "ui.m65_view": "3D-Kameraperspektive",
   "ui.m65_freq": "Antriebsfrequenz (Hz)",
@@ -675,6 +675,7 @@
   "ui.m65_btn_m2": "Blume 540 Hz",
   "ui.m65_btn_m3": "Labyrinth 1040 Hz",
   "ui.m65_btn_m4": "Messing-Stern 780 Hz",
-  "ui.m65_scatter": "26k Sand neu streuen",
-  "ui.m65_audio": "Live-Ton: AUS"
+  "ui.m65_scatter": "40k Sand neu streuen",
+  "ui.m65_audio": "Live-Ton: AUS",
+  "ui.cad_snapshot_4k": "4K Foto (3840x2160)"
 }

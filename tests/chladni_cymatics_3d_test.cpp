@@ -49,7 +49,7 @@ int main() {
         s_end.total_grains, s0.nodal_concentration_pct, s_end.nodal_concentration_pct,
         s0.mean_grain_amp_norm, s_end.mean_grain_amp_norm, s_end.max_ridge_height_mm,
         s_end.dominant_mode_label.c_str());
-  const std::string tag_check = "26,000 physical sand grains must bounce off antinodes & concentrate strongly on Chladni nodal lines";
+  const std::string tag_check = "40,000 physical sand grains must bounce off antinodes & concentrate strongly on Chladni nodal lines";
     check(s_end.total_grains == ChladniCymatics3DSolver::kGrainCount &&
               s_end.nodal_concentration_pct > s0.nodal_concentration_pct + 25.0 &&
               s_end.nodal_concentration_pct >= 62.0 && s_end.mean_grain_amp_norm < s0.mean_grain_amp_norm * 0.60,
@@ -91,8 +91,8 @@ int main() {
     for (int i = 0; i < 140; ++i) sb = sim_b.step(0.016);
     std::printf("  [Brass Circle 780Hz] grains=%d nodal=%.1f%% mode=%s\n",
                 sb.total_grains, sb.nodal_concentration_pct, sb.dominant_mode_label.c_str());
-    check(sb.total_grains >= 20000 && sb.nodal_concentration_pct >= 58.0,
-          "Circular brass Bessel plate must organize >=20,000 grains onto radial/ring nodal lines");
+    check(sb.total_grains >= 30000 && sb.nodal_concentration_pct >= 58.0,
+          "Circular brass Bessel plate must organize >=30,000 grains onto radial/ring nodal lines");
     verifyMesh(sim_b.buildPlateMesh(), "Smooth polar circular brass Chladni disc mesh must be valid");
     verifyMesh(sim_b.buildAcousticAirWaveMesh(), "Smooth polar circular air-wave mesh must be valid");
 
@@ -106,11 +106,11 @@ int main() {
     for (int i = 0; i < 120; ++i) sv = sim_v.step(0.016);
     std::printf("  [Violin Soundboard] grains=%d nodal=%.1f%% D=%.2fNm\n",
                 sv.total_grains, sv.nodal_concentration_pct, sv.flexural_rigidity_nm);
-    check(sv.total_grains >= 15000 && sv.nodal_concentration_pct >= 55.0,
+    check(sv.total_grains >= 22000 && sv.nodal_concentration_pct >= 55.0,
           "Violin spruce soundboard must form authentic luthier tap-tuning Chladni nodes");
     verifyMesh(sim_v.buildPlateMesh(), "Smooth contour violin soundboard Chladni plate mesh must be valid");
   }
 
-  std::printf("[PASS] chladni_cymatics_3d_test: Kirchhoff-Love eigenmodes, 26,000 multi-mineral 3D sand grains, smooth polar brass & violin meshes verified!\n");
+  std::printf("[PASS] chladni_cymatics_3d_test: Kirchhoff-Love eigenmodes, 40,000 multi-mineral 3D sand grains (10k instanced polyhedra + 30k micro-sand), smooth polar brass & violin meshes verified!\n");
   return 0;
 }

@@ -282,6 +282,8 @@ void ChladniCymatics3DSolver::scatterSand() {
     g.z = static_cast<float>(nz * half_s);
     g.y = static_cast<float>(kPlateY + 0.008 + 0.018 * nextRand());
     g.vx = g.vy = g.vz = 0.0f;
+    g.rot_x = static_cast<float>(6.2831853 * nextRand());
+    g.rot_y = static_cast<float>(6.2831853 * nextRand());
     g.shade = static_cast<float>(0.84 + 0.16 * nextRand());
     const double mroll = nextRand();
     g.mineral = (mroll < 0.80) ? 0u : (mroll < 0.94 ? 1u : 2u);
@@ -351,16 +353,20 @@ ChladniSummary ChladniCymatics3DSolver::step(double dt_s) {
       const int hz = std::clamp(static_cast<int>((nz + 1.0f) * 0.5f * static_cast<float>(kHashN - 1)), 0, kHashN - 1);
       const int pcnt = static_cast<int>(pile_count_[static_cast<std::size_t>(hx * kHashN + hz)]);
       // Distribute grains through the physical 3D depth of each nodal sand ridge so sunlit crests & shaded flanks appear!
-      const float ridge_top = std::min(0.026f, static_cast<float>(pcnt) * 0.00088f);
+      const float ridge_top = std::min(0.025f, static_cast<float>(pcnt) * 0.00056f);
       const float layer_frac = std::clamp(g.dune_height_norm, 0.0f, 1.0f);
-      const float pile_h = ridge_top * (0.15f + 0.85f * layer_frac);
+      const float pile_h = ridge_top * (0.14f + 0.86f * layer_frac);
       const float surf_y = static_cast<float>(kPlateY) + 0.008f + vis_plate_amp_m * phi * sin_ph + pile_h;
 
-      // Gravity in 3D ballistic flight
+      // Gravity + physical 3D tumbling while hopping through air
       g.vy -= 9.81f * sub_dt;
       g.x += g.vx * sub_dt;
       g.y += g.vy * sub_dt;
       g.z += g.vz * sub_dt;
+      if (!g.settled) {
+        g.rot_x += sub_dt * (5.5f + 14.0f * g.hop_energy);
+        g.rot_y += sub_dt * (4.2f + 11.0f * g.hop_energy);
+      }
 
       // Keep grains cleanly bounded inside the plate edge lip (raised micro-bezel)
       const float nx2 = g.x * inv_half;
@@ -395,11 +401,11 @@ ChladniSummary ChladniCymatics3DSolver::step(double dt_s) {
           g.vy = 0.0f;
           g.vx *= 0.48f;
           g.vz *= 0.48f;
-          if (pcnt > 17) {
+          if (pcnt > 26) {
             g.vx += (fastRand() - 0.5f) * 0.12f;
             g.vz += (fastRand() - 0.5f) * 0.12f;
           }
-          g.dune_height_norm = std::clamp(0.15f + 0.85f * std::min(1.0f, static_cast<float>(pcnt) / 18.0f) *
+          g.dune_height_norm = std::clamp(0.15f + 0.85f * std::min(1.0f, static_cast<float>(pcnt) / 28.0f) *
                                               (0.30f + 0.70f * g.shade), 0.10f, 1.0f);
           g.hop_energy *= 0.72f;
           g.settled = 1u;
@@ -429,14 +435,14 @@ ChladniSummary ChladniCymatics3DSolver::step(double dt_s) {
   summary_.grains_airborne = n_air;
   summary_.nodal_concentration_pct = 100.0 * static_cast<double>(n_in_node) / static_cast<double>(tot);
   summary_.mean_grain_amp_norm = amp_sum / static_cast<double>(tot);
-  summary_.max_ridge_height_mm = std::min(12.0, static_cast<double>(max_pile) * 0.42);
+  summary_.max_ridge_height_mm = std::min(12.0, static_cast<double>(max_pile) * 0.28);
 
   if (summary_.nodal_concentration_pct >= 74.0) {
-    summary_.outcome = "CRISP CHLADNI EIGENMODE LOCKED! 26,000 SAND GRAINS PILED ALONG NODAL LINES";
+    summary_.outcome = "CRISP CHLADNI EIGENMODE LOCKED! 40,000 SAND GRAINS PILED ALONG NODAL LINES";
   } else if (summary_.nodal_concentration_pct >= 52.0) {
     summary_.outcome = "SAND GRAINS BOUNCING OFF ANTINODES & ORGANIZING INTO CHLADNI GEOMETRY...";
   } else {
-    summary_.outcome = "ACOUSTIC STANDING WAVE EXCITING 26,000 PHYSICAL SAND GRAINS IN 3D!";
+    summary_.outcome = "ACOUSTIC STANDING WAVE EXCITING 40,000 PHYSICAL SAND GRAINS IN 3D!";
   }
   return summary_;
 }
@@ -474,7 +480,7 @@ float ChladniCymatics3DSolver::sampleSandContactAo(double nx, double nz) const n
     }
   }
   const float avg_pile = (wsum > 0.0f) ? (sum / wsum) : 0.0f;
-  return 1.0f - 0.56f * std::clamp(avg_pile / 13.0f, 0.0f, 1.0f);
+  return 1.0f - 0.58f * std::clamp(avg_pile / 21.0f, 0.0f, 1.0f);
 }
 
 ChladniMeshData ChladniCymatics3DSolver::buildPlateMesh() const {

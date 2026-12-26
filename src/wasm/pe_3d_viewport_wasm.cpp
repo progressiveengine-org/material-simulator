@@ -3775,6 +3775,10 @@ struct Pe3DViewportApp {
         // Atmospheric aerial-perspective urban horizon haze (sky dome has fog=false so sunlit clouds shine cleanly!)
         const bool is_wbs = (rebar10_sim->config().preset == ms::CollapseStructurePreset::PlattenbauWbs70);
         sc->fog = std::make_shared<fs::Fog>(fs::Color(0xcadbecu), is_wbs ? 105.0 : 24.0, is_wbs ? 290.0 : 82.0);
+      } else if (active_scene == 109 && eff_theme == ms::PeStudioTheme::DarkroomLab) {
+        // Pure obsidian black-curtain macro photography studio (ZERO fog haze over the optical breadboard!)
+        sc->background = fs::Color(0x04060au);
+        sc->fog.reset();
       }
       positionOrbitCamera(*cam, tx, ty, tz, dist);
       if (visual.cad_quad_view) {
@@ -3808,10 +3812,11 @@ struct Pe3DViewportApp {
                                               : (visual.debug_mode != 0)
                                   ? "Diagnostic"
                                   : (visual.gi_ultra_enabled ? "PE0.2 GI+FXAA" : (visual.bloom_enabled ? "HDR Bloom" : "Direct"));
-      char sbuf[180];
+      char sbuf[196];
       std::snprintf(
           sbuf, sizeof(sbuf),
-          "Draw: %d | Tris: %d | Pts: %d | %s%s%s",
+          "%dx%d | Draw: %d | Tris: %d | Pts: %d | %s%s%s",
+          width, height,
           renderer.info.calls,
           renderer.info.triangles,
           renderer.info.points,
@@ -4515,6 +4520,7 @@ PE3D_EXPORT int pe3d_init(const char* canvas_id, int width, int height) {
   if (!fs::plat::gl::createContext(canvas_id, width, height)) return 0;
   if (!g_app.renderer.init()) return 0;
   g_app.renderer.setSize(width, height);
+  ms::updateViewportPixelScale(height);
   g_app.gpu_renderer = fs::plat::gl::rendererName();
   g_app.rebuildAllScenes();
   g_app.ready = true;
@@ -4527,6 +4533,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
   g_app.height = height;
   fs::plat::gl::resizeDrawingBuffer(width, height);
   g_app.renderer.setSize(width, height);
+  ms::updateViewportPixelScale(height);
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {

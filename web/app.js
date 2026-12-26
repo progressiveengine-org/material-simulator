@@ -118,14 +118,17 @@
   let pe3dLastW = 900;
   let pe3dLastH = 560;
 
-  function syncPe3DCanvasSize() {
+  function syncPe3DCanvasSize(forceResize = false) {
     if (!pe3dReady || !pe3dMod || !usePe3D) return;
     const rect = peCanvas.getBoundingClientRect();
     if (rect.width < 120 || rect.height < 80) return;
+    const ssaaEl = document.getElementById("inp-pe-res");
+    const ssaa = ssaaEl ? Math.max(1.0, Math.min(2.5, parseFloat(ssaaEl.value) || 2.0)) : 2.0;
     const dpr = Math.min(2.0, window.devicePixelRatio || 1.0);
-    const w = Math.max(320, Math.min(1440, Math.round(rect.width * dpr)));
-    const h = Math.max(200, Math.min(900, Math.round(rect.height * dpr)));
-    if (Math.abs(w - pe3dLastW) > 6 || Math.abs(h - pe3dLastH) > 6) {
+    const scale = Math.min(2.5, Math.max(ssaa, dpr));
+    const w = Math.max(320, Math.min(2560, Math.round(rect.width * scale)));
+    const h = Math.max(200, Math.min(1600, Math.round(rect.height * scale)));
+    if (forceResize || Math.abs(w - pe3dLastW) > 6 || Math.abs(h - pe3dLastH) > 6) {
       pe3dLastW = w;
       pe3dLastH = h;
       peCanvas.width = w;
@@ -1276,7 +1279,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=94";
+  const WASM_VER = "v=95";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4701,6 +4704,37 @@
   });
   document.getElementById("inp-clip-pos").addEventListener("input", () => pushRenderQualityToPe3D());
 
+  document.getElementById("inp-pe-res").addEventListener("change", () => {
+    syncPe3DCanvasSize(true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_tick", null, ["number"], [0.0]);
+  });
+
+  // Render an on-demand lossless 4K UHD (3840x2160) Progressive Engine studio photograph!
+  window.capturePe3DAtResolution = function capturePe3DAtResolution(targetW, targetH, downloadFile = true) {
+    if (!pe3dReady || !pe3dMod) return null;
+    const prevW = peCanvas.width, prevH = peCanvas.height;
+    const w = Math.max(640, Math.min(3840, Math.round(targetW || 3840)));
+    const h = Math.max(360, Math.min(2160, Math.round(targetH || 2160)));
+    peCanvas.width = w;
+    peCanvas.height = h;
+    pe3dMod.ccall("pe3d_resize", null, ["number", "number"], [w, h]);
+    pe3dMod.ccall("pe3d_tick", null, ["number"], [0.0]);
+    const dataUrl = peCanvas.toDataURL("image/png");
+    peCanvas.width = prevW;
+    peCanvas.height = prevH;
+    pe3dMod.ccall("pe3d_resize", null, ["number", "number"], [prevW, prevH]);
+    pe3dMod.ccall("pe3d_tick", null, ["number"], [0.0]);
+    if (downloadFile) {
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = `material_simulator_4k_${activeTab}_${w}x${h}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+    return dataUrl;
+  };
+
   document.getElementById("btn-pe-snapshot").addEventListener("click", () => {
     if (!pe3dReady || !pe3dMod) return;
     pe3dMod.ccall("pe3d_tick", null, ["number"], [0.0]);
@@ -4711,6 +4745,10 @@
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
+  });
+  document.getElementById("btn-pe-4k").addEventListener("click", () => {
+    window.capturePe3DAtResolution(3840, 2160, true);
+    showPe3DInspector("Rendered & exported lossless 4K UHD (3840x2160) Progressive Engine studio photograph!");
   });
 
   document.getElementById("btn-pe-vtk").addEventListener("click", () => {
@@ -9148,7 +9186,7 @@
     forceTelemetryRefresh = true;
   });
 
-  // Scene 109 (Tab #65): 3D Acoustic Chladni Sand Plate & Cymatics (26,000 Physical Sand Grains + Live Web Audio!)
+  // Scene 109 (Tab #65): 3D Acoustic Chladni Sand Plate & Cymatics (40,000 Physical Sand Grains + Live Web Audio!)
   let chladniAudioCtx = null, chladniOsc = null, chladniGain = null, chladniToneOn = false;
   function stopChladniTone() {
     chladniToneOn = false;
@@ -9296,25 +9334,25 @@
   });
   document.getElementById("btn-m65-m1").addEventListener("click", () => {
     applyChladniPreset("anodized_al", 260, 4.0, 1.6, 1,
-      "MODE (2,0)+ CROSS (260 Hz): 26,000 physical quartz grains leap off vibrating antinodes onto iconic Chladni cross!");
+      "MODE (2,0)+ CROSS (260 Hz): 40,000 quartz grains (10k 3D crystals + 30k micro-sand) lock onto iconic Chladni cross!");
   });
   document.getElementById("btn-m65-m2").addEventListener("click", () => {
     applyChladniPreset("anodized_al", 540, 4.2, 1.6, 1,
-      "MODE (3,1)+ FLOWER ROSETTE (540 Hz): 26,000 individual 3D sand grains sculpt symmetrical Chladni flower dunes!");
+      "MODE (3,1)+ FLOWER ROSETTE (540 Hz): 40,000 physical grains sculpt symmetrical Chladni dunes with 2048px soft PCF shadows!");
   });
   document.getElementById("btn-m65-m3").addEventListener("click", () => {
     applyChladniPreset("anodized_al", 1040, 4.5, 1.6, 0,
-      "MODE (4,2)- CRYSTAL LABYRINTH (1,040 Hz): High-order standing bending waves lock sand into complex crystal geometry!");
+      "MODE (4,2)- CRYSTAL LABYRINTH (1,040 Hz): High-order standing bending waves lock 40,000 quartz grains into crystal geometry!");
   });
   document.getElementById("btn-m65-m4").addEventListener("click", () => {
     applyChladniPreset("brass_circle", 780, 4.4, 1.5, 1,
-      "CIRCULAR BRASS BESSEL J_4 STAR (780 Hz): Real cylindrical Bessel eigenmode creates 8-ray floral nodal symmetry on spun brass!");
+      "CIRCULAR BRASS BESSEL J_4 STAR (780 Hz): Anisotropic lathe-spun brass disc + 40,000 grains in 8-ray Bessel symmetry!");
   });
   document.getElementById("btn-m65-scatter").addEventListener("click", () => {
     if (pe3dReady && pe3dMod) {
       simClockS = 0;
       pe3dMod.ccall("pe3d_chladni27_scatter", null, [], []);
-      showPe3DInspector("26,000 fresh quartz sand grains scattered uniformly -- watch them self-organize in real time!");
+      showPe3DInspector("40,000 fresh quartz grains (10k 3D crystals + 30k micro-sand) scattered -- watch them self-organize live!");
     }
     forceTelemetryRefresh = true;
   });
@@ -10550,14 +10588,14 @@
 
     ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
-    ctx.fillText("Scene 109: 3D Acoustic Chladni Sand Plate (26,000 Physical Bouncing Quartz Grains at 60 FPS)", 22, 30);
+    ctx.fillText("Scene 109: 3D Acoustic Chladni Sand Plate (40,000 Physical Bouncing Quartz Grains at 60 FPS)", 22, 30);
 
     const items = [
       ["Acoustic Plate & Mode", `${s.plate_name || "Al Square"} | ${s.dominant_mode_label || "Mode (3,1)+"} | t = ${Number(s.sim_time_s ?? 0).toFixed(2)} s`],
       ["Kirchhoff Flexural Physics", `f = ${Number(s.frequency_hz ?? 540).toFixed(0)} Hz (Eigen ${Number(s.nearest_eigen_hz ?? 540).toFixed(0)} Hz, Q-Gain ${Number(s.resonance_q_gain ?? 1).toFixed(2)}x) | D = ${Number(s.flexural_rigidity_nm ?? 25).toFixed(1)} N*m`],
-      ["26,000 Physical Sand Grains", `Settled on Nodes: ${s.grains_settled ?? 0} | Hopping in 3D Air: ${s.grains_airborne ?? 0} / ${s.total_grains ?? 26000}`],
+      ["40,000 Physical Sand Grains", `Settled on Nodes: ${s.grains_settled ?? 0} | Hopping in 3D Air: ${s.grains_airborne ?? 0} / ${s.total_grains ?? 40000}`],
       ["Cymatics Pattern Order", `Nodal Concentration ${Number(s.nodal_concentration_pct ?? 0).toFixed(1)}% | Mean Grain Vib ${Number(s.mean_grain_amp_norm ?? 0.5).toFixed(3)} | Dune Height ${Number(s.max_ridge_height_mm ?? 0).toFixed(1)} mm`],
-      ["Real-Time Performance", `Plate Flex ${Number(s.peak_plate_disp_mm ?? 0).toFixed(1)} mm | 60 FPS Live WASM + 1-Draw-Call Faceted 3D Quartz Sand (vs Hours Offline!)`],
+      ["Studio 4K / 2x SSAA Render", `Plate Flex ${Number(s.peak_plate_disp_mm ?? 0).toFixed(1)} mm | 10k Instanced 3D Polyhedra + 30k Micro-Sand + 2048px Soft PCF Shadows`],
     ];
     const kind = Number(s.nodal_concentration_pct ?? 0) >= 65 ? "safe" : "warn";
     updateTelemetry(items, kind, s.outcome || "CHLADNI ACOUSTIC PLATE ACTIVE");

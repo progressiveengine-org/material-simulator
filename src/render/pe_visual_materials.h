@@ -113,6 +113,9 @@ struct PeVisualSettings {
 /// Procedural 256x256 Lathe-Spun & Fine Satin-Brushed Metal Plate Texture (for Chladni acoustic plates).
 [[nodiscard]] fs::TexturePtr proceduralSpunMetalPlateTexture();
 
+/// Procedural 256x256 Helical Wound Enameled Magnet-Wire Copper Coil Texture (for acoustic voice-coil drivers).
+[[nodiscard]] fs::TexturePtr proceduralHelicalCopperCoilTexture();
+
 /// DriveSim High+ Tree Blast-Wave GPU Vertex Bending + Outer-Limb Flagging + Mid-Trunk Snap Clip
 /// + Progressive Branch Shearing + Leaf-Card Defoliation + Thermal Flash Scorch + DriveSim FOLIAGE_WRAP!
 struct DriveSimBlastTreePatchHandles {
@@ -161,6 +164,20 @@ struct DriveSimBlastTreePatchHandles {
     bool fiery = false,
     const char* name = "pbr4_volumetric_plume");
 
+/// Global shared viewport vertical pixel-scale uniform (`buffer_height / 560.0`) so `GL_POINTS`
+/// keep identical physical millimeter diameter across 1x, 2x SSAA, and 4K UHD (3840x2160) renders!
+[[nodiscard]] fs::UniformPtr sharedViewportPixelScaleUniform();
+void updateViewportPixelScale(int buffer_height) noexcept;
+
+/// True Black-Curtain Macro Studio Anisotropic Metal ShaderPatch:
+/// - Pitch-black overhead studio ceiling (eliminates white glare hotspots in overhead zenithal views!)
+/// - Crisp low-elevation side photography softbox strip reflectors (carves CNC bevels & ribbed fins)
+/// - Optional world-space radial lathe-spun anisotropic GGX sheen (rotating butterfly reflection on spun brass!)
+[[nodiscard]] fs::ShaderPatchPtr createStudioAnisoMetalPatch(
+    double metalness = 0.72,
+    double roughness = 0.28,
+    double radial_aniso = 0.0,
+    double bump_scale = 0.16);
 /// Global shared 3D CAD clipping-plane uniform (`vec4(nx, ny, nz, d)` where `dot(p, n) + d > 0` discards).
 /// Set to `(0,0,0,0)` when clipping is disabled.
 [[nodiscard]] fs::UniformPtr sharedClipPlaneUniform();

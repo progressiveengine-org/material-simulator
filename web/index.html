@@ -133,7 +133,7 @@
     <button class="tab" data-tab="thermal_ablation_shock_24" data-cat="thermal" data-i18n="showcase.thermal_ablation_shock_24">3D Thermodynamics, TPS Heat Shield Ablation, Aerogel, Laser Burn-Through &amp; Thermal Shock</button>
     <button class="tab" data-tab="granular_sandbags_25" data-cat="structures" data-i18n="showcase.granular_sandbags_25">3D Granular Media (Drucker-Prager Dry Sand, 32-Bag Sandbag Wall, Wet Clay &amp; Gravel Berm)</button>
     <button class="tab" data-tab="bullet_collision_26" data-cat="ballistics" data-i18n="showcase.bullet_collision_26">3D Mid-Air Bullet-on-Bullet Collision (1M FPS Taylor Mushrooming, Lead Fusion Weld &amp; 360 deg Splash Corona)</button>
-    <button class="tab" data-tab="chladni_cymatics_27" data-cat="structures" data-i18n="showcase.chladni_cymatics_27">3D Acoustic Chladni Sand Plate &amp; Cymatics (60 FPS: 26,000 Physical Bouncing Sand Grains + Live Audio)</button>
+    <button class="tab" data-tab="chladni_cymatics_27" data-cat="structures" data-i18n="showcase.chladni_cymatics_27">3D Acoustic Chladni Sand Plate &amp; Cymatics (60 FPS: 40,000 Physical Bouncing Sand Grains + Live Audio)</button>
   </nav>
 
   <main class="workspace">
@@ -198,6 +198,11 @@
           <input id="inp-pe-quad" type="checkbox" />
           <span data-i18n="ui.cad_quad_view">4-View CAD</span>
         </label>
+        <select id="inp-pe-res" aria-label="Render Resolution Super-Sampling (SSAA)">
+          <option value="1.0">1x Native</option>
+          <option value="1.5">1.5x HiDPI</option>
+          <option value="2.0" selected>2x Ultra SSAA</option>
+        </select>
         <span id="pe3d-stats" class="engine-badge">PE0.2 GI+PCF</span>
       </div>
       <div id="pe3d-cad-bar" class="render-bar cad-bar hidden">
@@ -223,6 +228,7 @@
         </select>
         <button id="btn-pe-probe-clear" type="button" data-i18n="ui.probe_clear">Clear Probes</button>
         <button id="btn-pe-snapshot" type="button" data-i18n="ui.cad_snapshot">PNG Snapshot</button>
+        <button id="btn-pe-4k" type="button" data-i18n="ui.cad_snapshot_4k">4K Photo (3840x2160)</button>
         <button id="btn-pe-vtk" type="button" data-i18n="ui.cad_vtk">Export 3D VTK</button>
       </div>
       <div class="render-bar cine-bar">
@@ -3016,7 +3022,7 @@ G01 X-110 Y20 Z-24</textarea>
         </label>
         <label class="field"><span data-i18n="ui.m65_view">3D Camera Framing</span>
           <select id="inp-m65-view">
-            <option value="0">3/4 Acoustic Lab Bench Hero (Driver Coil + 26,000 Sand Grains)</option>
+            <option value="0">3/4 Acoustic Lab Bench Hero (Driver Coil + 40,000 Sand Grains)</option>
             <option value="1">Overhead Zenithal Cymatics View (Pure Top-Down Symmetry!)</option>
             <option value="2">Low Grazing Macro (Watch Sand Grains Hopping in 3D Mid-Air!)</option>
             <option value="3">Side Flexural Wave Profile (Plate Bending &amp; Sound Waves)</option>
@@ -3046,7 +3052,7 @@ G01 X-110 Y20 Z-24</textarea>
           <button id="btn-m65-m4" type="button" data-i18n="ui.m65_btn_m4">Brass Star 780 Hz</button>
         </div>
         <div class="action-row builder-actions">
-          <button id="btn-m65-scatter" type="button" class="primary" data-i18n="ui.m65_scatter">Scatter 26k Fresh Sand</button>
+          <button id="btn-m65-scatter" type="button" class="primary" data-i18n="ui.m65_scatter">Scatter 40k Fresh Sand</button>
           <button id="btn-m65-audio" type="button" data-i18n="ui.m65_audio">Audio Tone: OFF</button>
         </div>
       </div>
@@ -3157,6 +3163,6 @@ G01 X-110 Y20 Z-24</textarea>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=94"></script>
+  <script src="app.js?v=95"></script>
 </body>
 </html>

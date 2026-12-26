@@ -662,7 +662,7 @@
   "ui.m64_btn_graze": "Roce 5.2 mm (Giro)",
   "ui.m64_fire": "Disparar ambas balas",
   "ui.m64_reset": "Reiniciar banco macro",
-  "showcase.chladni_cymatics_27": "3D Placa Acústica de Chladni y Cimática (60 FPS: 26 000 Granos Físicos de Arena + Audio en Vivo)",
+  "showcase.chladni_cymatics_27": "3D Placa Acústica de Chladni y Cimática (60 FPS: 40 000 Granos Físicos de Arena + Audio en Vivo)",
   "ui.m65_plate": "Placa acústica vibrante",
   "ui.m65_view": "Encuadre de cámara 3D",
   "ui.m65_freq": "Frecuencia acústica (Hz)",
@@ -675,6 +675,7 @@
   "ui.m65_btn_m2": "Flor 540 Hz",
   "ui.m65_btn_m3": "Laberinto 1040 Hz",
   "ui.m65_btn_m4": "Estrella Latón 780 Hz",
-  "ui.m65_scatter": "Esparcir 26k granos",
-  "ui.m65_audio": "Tono audio: OFF"
+  "ui.m65_scatter": "Esparcir 40k granos",
+  "ui.m65_audio": "Tono audio: OFF",
+  "ui.cad_snapshot_4k": "Foto 4K (3840x2160)"
 }

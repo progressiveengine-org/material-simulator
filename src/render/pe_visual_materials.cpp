@@ -54,6 +54,16 @@ fs::UniformPtr sharedClipPlaneUniform() {
   return u;
 }
 
+fs::UniformPtr sharedViewportPixelScaleUniform() {
+  static fs::UniformPtr u = fs::uniform(1.0);
+  return u;
+}
+
+void updateViewportPixelScale(int buffer_height) noexcept {
+  const double scale = std::clamp(static_cast<double>(std::max(120, buffer_height)) / 560.0, 0.5, 4.5);
+  sharedViewportPixelScaleUniform()->value = scale;
+}
+
 void updateGlobalClipPlane(
     double cx,
     double cy,
@@ -168,6 +178,33 @@ fs::TexturePtr proceduralSpunMetalPlateTexture() {
       }
     }
     return makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_spun_metal_plate");
+  }();
+  return cached;
+}
+
+fs::TexturePtr proceduralHelicalCopperCoilTexture() {
+  static fs::TexturePtr cached = []() {
+    constexpr int kS = 256;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kS * kS * 4), 255);
+    constexpr double kTurns = 44.0;
+    for (int y = 0; y < kS; ++y) {
+      const double fy = static_cast<double>(y) / static_cast<double>(kS);
+      for (int x = 0; x < kS; ++x) {
+        const double fx = static_cast<double>(x) / static_cast<double>(kS);
+        // Tightly wound helical 22 AWG enameled copper magnet wire strands with specular crest & dark groove
+        const double phase = std::fmod((fy + fx * (1.0 / kTurns)) * kTurns, 1.0);
+        const double strand = std::sin(3.141592653589793 * phase);
+        const double highlight = std::pow(std::max(0.0, strand), 4.0);
+        const double micro = 0.94 + 0.06 * hash01(x / 2, static_cast<int>(fy * kTurns), 0xC091u);
+        const double v = std::clamp((0.28 + 0.60 * strand + 0.26 * highlight) * micro, 0.14, 1.0);
+        const std::size_t o = static_cast<std::size_t>((y * kS + x) * 4);
+        px[o + 0] = toU8(std::min(1.0, v * 1.04));
+        px[o + 1] = toU8(v * 0.72);
+        px[o + 2] = toU8(v * 0.42);
+        px[o + 3] = 255;
+      }
+    }
+    return makeRepeatSrgbTexture(std::move(px), kS, kS, "proc_helical_copper_coil");
   }();
   return cached;
 }
@@ -2691,6 +2728,119 @@ fs::ShaderPatchPtr createMetallicIblBumpPatch(
   return patch;
 }
 
+fs::ShaderPatchPtr createStudioAnisoMetalPatch(
+    double metalness,
+    double roughness,
+    double radial_aniso,
+    double bump_scale) {
+  auto patch = std::make_shared<fs::ShaderPatch>();
+  patch->key = "ms_studio_aniso_blackcurtain_v1";
+  patch->uniform("uMsClipPlane", sharedClipPlaneUniform());
+  patch->uniform(
+      "uMsStudioParams",
+      fs::uniform(fs::Vector4(
+          std::clamp(metalness, 0.0, 1.0),
+          std::clamp(roughness, 0.06, 0.92),
+          std::clamp(radial_aniso, 0.0, 1.0),
+          std::clamp(bump_scale, 0.0, 1.0))));
+
+  patch->after(fs::ShaderPatch::Vertex, "common", "varying vec3 vMsWorldPos;\n");
+  patch->after(
+      fs::ShaderPatch::Vertex,
+      "project_vertex",
+      "vec4 msWp4 = vec4(transformed, 1.0);\n"
+      "#ifdef USE_INSTANCING\n"
+      "  msWp4 = instanceMatrix * msWp4;\n"
+      "#endif\n"
+      "msWp4 = modelMatrix * msWp4;\n"
+      "vMsWorldPos = msWp4.xyz;\n");
+
+  patch->after(
+      fs::ShaderPatch::Fragment,
+      "common",
+      "uniform vec4 uMsClipPlane;\n"
+      "uniform vec4 uMsStudioParams;\n"
+      "varying vec3 vMsWorldPos;\n"
+      "vec3 msEvalBlackCurtainStudio(vec3 R, float rough) {\n"
+      "  // Real photography darkroom: pitch-black overhead ceiling (ZERO overhead flat-plate washout!)\n"
+      "  // + two crisp low-elevation rectangular softbox light panels sculpting bevels, fins & waves!\n"
+      "  float hor = exp(-abs(R.y) * 5.2);\n"
+      "  vec3 baseEnv = vec3(0.014, 0.018, 0.024) + vec3(0.045, 0.058, 0.078) * hor;\n"
+      "  vec3 sb1Dir = normalize(vec3(0.76, 0.42, 0.49));\n"
+      "  vec3 sb2Dir = normalize(vec3(-0.74, 0.34, -0.58));\n"
+      "  float p1 = mix(56.0, 7.0, rough);\n"
+      "  float p2 = mix(36.0, 6.0, rough);\n"
+      "  float sb1 = pow(max(0.0, dot(R, sb1Dir)), p1);\n"
+      "  float sb2 = pow(max(0.0, dot(R, sb2Dir)), p2);\n"
+      "  // Keep overhead zenith reflection ultra-dark so top-down shots keep velvet obsidian contrast\n"
+      "  float antiZenith = 1.0 - smoothstep(0.68, 0.96, R.y);\n"
+      "  vec3 env = baseEnv + vec3(1.55, 1.44, 1.26) * sb1 * (1.0 - 0.55 * rough) * (0.25 + 0.75 * antiZenith)\n"
+      "                     + vec3(0.48, 0.76, 1.18) * sb2 * (1.0 - 0.45 * rough) * (0.25 + 0.75 * antiZenith);\n"
+      "  return env;\n"
+      "}\n");
+
+  patch->after(
+      fs::ShaderPatch::Fragment,
+      "clipping_planes_fragment",
+      "if (dot(vMsWorldPos, uMsClipPlane.xyz) + uMsClipPlane.w > 0.0) discard;\n");
+
+  patch->after(
+      fs::ShaderPatch::Fragment,
+      "normal_fragment_maps",
+      "if (uMsStudioParams.w > 0.01) {\n"
+      "  float rad = length(vMsWorldPos.xz);\n"
+      "  float groove = (uMsStudioParams.z > 0.25)\n"
+      "      ? sin(rad * 420.0) * 0.65 + cos(rad * 890.0) * 0.35\n"
+      "      : sin(vMsWorldPos.x * 240.0 + sin(vMsWorldPos.z * 85.0)) * cos(vMsWorldPos.y * 180.0 - vMsWorldPos.z * 130.0);\n"
+      "  vec3 dpdx = dFdx(vMsWorldPos);\n"
+      "  vec3 dpdy = dFdy(vMsWorldPos);\n"
+      "  vec3 bump = (dpdx * dFdx(groove) + dpdy * dFdy(groove)) * (uMsStudioParams.w * 3.6);\n"
+      "  normal = normalize(normal - clamp(bump, vec3(-0.14), vec3(0.14)));\n"
+      "}\n");
+
+  patch->before(
+      fs::ShaderPatch::Fragment,
+      "opaque_fragment",
+      "{\n"
+      "  vec3 V = normalize(vViewPosition);\n"
+      "  vec3 N = normalize(normal);\n"
+      "  float ndotv = max(0.001, dot(N, V));\n"
+      "  vec3 rView = reflect(-V, N);\n"
+      "  vec3 rWorld = normalize(transpose(mat3(viewMatrix)) * rView);\n"
+      "  float metal = uMsStudioParams.x;\n"
+      "  float rough = uMsStudioParams.y;\n"
+      "  float radAniso = uMsStudioParams.z;\n"
+      "  vec3 f0 = mix(vec3(0.04), diffuseColor.rgb, metal);\n"
+      "  vec3 fresnel = f0 + (1.0 - f0) * pow(1.0 - ndotv, 5.0);\n"
+      "  vec3 ibl = msEvalBlackCurtainStudio(rWorld, rough);\n"
+      "  outgoingLight += ibl * fresnel * (0.24 + 0.56 * metal);\n"
+      "  // Radial lathe-spun anisotropic butterfly sheen on circular brass & spun aluminum!\n"
+      "  if (radAniso > 0.05) {\n"
+      "    vec3 tWorld = normalize(vec3(-vMsWorldPos.z, 0.0001, vMsWorldPos.x));\n"
+      "    vec3 T = normalize(mat3(viewMatrix) * tWorld);\n"
+      "    T = normalize(T - N * dot(T, N));\n"
+      "    vec3 B = normalize(cross(N, T));\n"
+      "    vec3 Lkey = normalize(mat3(viewMatrix) * normalize(vec3(2.6, 2.45, 1.95)));\n"
+      "    vec3 H = normalize(V + Lkey);\n"
+      "    float ndoth = max(0.0, dot(N, H));\n"
+      "    float ndotl = max(0.0, dot(N, Lkey));\n"
+      "    float ax = max(0.08, rough * 2.15);\n"
+      "    float ay = max(0.05, rough * 0.34);\n"
+      "    float td = dot(T, H) / ax;\n"
+      "    float bd = dot(B, H) / ay;\n"
+      "    float den = td * td + bd * bd + ndoth * ndoth;\n"
+      "    float dAniso = 1.0 / max(0.004, 3.14159265 * ax * ay * den * den);\n"
+      "    vec3 anisoCol = mix(vec3(1.0, 0.96, 0.88), diffuseColor.rgb * 1.45, metal);\n"
+      "    outgoingLight += anisoCol * min(1.35, dAniso * 0.14) * radAniso * ndotl;\n"
+      "  }\n"
+      "  if (!gl_FrontFacing && dot(uMsClipPlane.xyz, uMsClipPlane.xyz) > 0.01) {\n"
+      "    float hatch = step(0.5, fract((vMsWorldPos.x + vMsWorldPos.y + vMsWorldPos.z) * 28.0));\n"
+      "    outgoingLight = mix(outgoingLight, vec3(0.95, 0.52, 0.14) * (0.55 + 0.35 * hatch), 0.42);\n"
+      "  }\n"
+      "}\n");
+  return patch;
+}
+
 fs::ShaderPatchPtr createPbrClearcoatSssPatch(
     double clearcoat,
     double anisotropy,
@@ -3259,6 +3409,7 @@ fs::MaterialPtr createQuartzSandGrainMaterial(
     const char* name) {
   static const char* kQuartzVs = R"GLSL(
 uniform float uPointSize;
+uniform float uPixelScale;
 varying vec3 vColor;
 varying vec3 vWorldPos;
 varying float vSeed;
@@ -3276,8 +3427,9 @@ void main() {
   // Temporally stable deterministic per-grain crystal orientation seed (zero shimmer while hopping!)
   vSeed = fract(sin(dot(vColor, vec3(127.1, 311.7, 74.7))) * 43758.5453);
   float dist = max(0.32, -mvPos.z);
-  float sizeVar = 0.80 + 0.40 * fract(vSeed * 19.37);
-  gl_PointSize = clamp((uPointSize * sizeVar) / dist, 1.8, 7.6);
+  float sizeVar = 0.78 + 0.44 * fract(vSeed * 19.37);
+  float pScale = max(0.5, uPixelScale);
+  gl_PointSize = clamp((uPointSize * sizeVar * pScale) / dist, 1.45 * pScale, 5.4 * pScale);
 }
 )GLSL";
 
@@ -3341,6 +3493,7 @@ void main() {
 
   std::map<std::string, fs::UniformPtr> uniforms;
   uniforms["uPointSize"] = fs::uniform(point_size_px);
+  uniforms["uPixelScale"] = sharedViewportPixelScaleUniform();
   uniforms["uMsClipPlane"] = sharedClipPlaneUniform();
 
   fs::MaterialParams mp{};
@@ -3925,8 +4078,8 @@ void main() {
 }
 
 void PePostProcessPipeline::ensureSize(int width, int height) {
-  const int w = std::clamp(width, 64, 2048);
-  const int h = std::clamp(height, 64, 2048);
+  const int w = std::clamp(width, 64, 4096);
+  const int h = std::clamp(height, 64, 4096);
   if (!initialized_) initMaterials();
   if (w == width_ && h == height_ && scene_rt_ && bloom_a_ && bloom_b_) return;
 
@@ -3993,9 +4146,25 @@ void PePostProcessPipeline::render(
     renderer.setRenderTarget(nullptr);
 
     fs::Vector3 sunDir(0.49, 0.73, 0.48);
+    fs::Color sunCol(0xfff7ebu);
+    double sunInt = 1.30;
+    for (const auto& ch : scene.children) {
+      if (!ch || ch->type != fs::ObjectType::Light) continue;
+      const auto* lgt = static_cast<const fs::Light*>(ch.get());
+      if (lgt->lightType == fs::LightType::Directional && lgt->castShadow) {
+        fs::Vector3 d = lgt->position;
+        if (lgt->target) d.sub(lgt->target->position);
+        if (d.lengthSq() > 1e-8) {
+          d.normalize();
+          sunDir = d;
+          sunCol = lgt->color;
+          sunInt = std::clamp(lgt->intensity, 0.5, 1.8);
+          break;
+        }
+      }
+    }
     sunDir.normalize();
-    const fs::Color sunCol(0xfff7ebu);
-    gi_pipeline_.render(renderer, scene, camera, sunDir, sunCol, 1.30);
+    gi_pipeline_.render(renderer, scene, camera, sunDir, sunCol, sunInt);
     return;
   }
 

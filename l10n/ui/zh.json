@@ -662,7 +662,7 @@
   "ui.m64_btn_graze": "5.2mm 擦边偏转",
   "ui.m64_fire": "对射两枚子弹",
   "ui.m64_reset": "重置微距实验台",
-  "showcase.chladni_cymatics_27": "3D 克拉尼声波沙盘与声景（60 FPS 实时：26,000 颗独立物理沙粒 + 真实音频合成）",
+  "showcase.chladni_cymatics_27": "3D 克拉尼声波沙盘与声景（60 FPS 实时：40,000 颗独立物理沙粒 + 真实音频合成）",
   "ui.m65_plate": "振动声学金属板",
   "ui.m65_view": "3D 相机视角",
   "ui.m65_freq": "驱动声波频率 (Hz)",
@@ -675,6 +675,7 @@
   "ui.m65_btn_m2": "花朵 540 Hz",
   "ui.m65_btn_m3": "迷宫 1040 Hz",
   "ui.m65_btn_m4": "黄铜星 780 Hz",
-  "ui.m65_scatter": "重撒 26,000 粒沙",
-  "ui.m65_audio": "实时音频：关"
+  "ui.m65_scatter": "重撒 40,000 粒沙",
+  "ui.m65_audio": "实时音频：关",
+  "ui.cad_snapshot_4k": "4K 照片 (3840x2160)"
 }

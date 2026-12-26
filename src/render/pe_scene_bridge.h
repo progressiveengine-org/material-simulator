@@ -1558,15 +1558,20 @@ void syncBulletCollision3DPEScene(BulletCollisionPeScene& pe_scene, const Bullet
 void setBulletCollisionCameraView(BulletCollisionPeScene& pe_scene, int view_idx);
 
 /// Scene 109 (Tab #65): 3D Acoustic Chladni Sand Plate & Cymatics (60 FPS Real-Time) --
-/// Smooth Polar/Square Flexing Kirchhoff-Love Plate + 18,000 Physical Photorealistic Crystalline Quartz Grains
-/// + Optical Breadboard Bench, Ribbed Mechanical Wave Driver, Digital Function Generator & Optional Air Wave!
+/// Smooth Polar/Square Flexing Kirchhoff-Love Plate + 10,000 Hardware-Instanced 3D Polyhedral Quartz Crystals
+/// + 30,000 Ultra-Fine Silica Micro-Grains (40,000 Total!) + 2048px Soft PCF Shadows + Live 7-Segment OLED!
 struct ChladniCymaticsPeScene {
+  static constexpr int kHeroCrystalCount = 10000;
   std::shared_ptr<fs::Scene> scene;
   std::shared_ptr<fs::Camera> camera;
   std::shared_ptr<fs::Mesh> plate_mesh;
   std::shared_ptr<fs::Mesh> air_wave_mesh;
   std::shared_ptr<fs::Mesh> center_nut_mesh;
-  std::shared_ptr<fs::Points> sand_points;  // 18,000 individual 3D faceted crystalline quartz grains in 1 GPU draw call!
+  std::shared_ptr<fs::InstancedMesh> hero_quartz_crystals;  // 10,000 real 3D faceted tumbling quartz crystals casting shadows!
+  std::shared_ptr<fs::Points> sand_points;                  // 30,000 DPI-scaled fine silica micro-grains in 1 GPU draw call!
+  fs::TexturePtr oled_tex;                                  // Dynamic 256x96 7-segment cyan OLED frequency + sine-wave screen!
+  double last_oled_freq_hz = -1.0;
+  double last_oled_accel_g = -1.0;
   int built_plate_kind = -1;
   int view_mode = 0;  // 0=3/4 Acoustic Bench Hero, 1=Top-Down Overhead Cymatics, 2=Low Grazing Grain-Hop Macro, 3=Side Flex Profile
 };

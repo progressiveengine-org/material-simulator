@@ -23772,8 +23772,9 @@ void syncBulletCollision3DPEScene(BulletCollisionPeScene& pe_scene, const Bullet
 
 // ============================================================================
 // Scene 109 (Tab #65): 3D Acoustic Chladni Sand Plate & Cymatics (60 FPS) --
-// Photorealistic Macro Studio PBR: Smooth Polar/Square Flexing Plate + 18,000
-// Crystalline Multi-Mineral Quartz Grains + Thorlabs Optical Breadboard Bench!
+// Next-Gen Studio Photorealism: 10,000 Hardware-Instanced 3D Polyhedral Quartz
+// Crystals + 30,000 Micro-Grains (40,000 Total!) + 2048px Soft PCF Shadows +
+// Black-Curtain Anisotropic Spun-Metal PBR + Live 7-Segment OLED Generator!
 // ============================================================================
 
 namespace {
@@ -23785,18 +23786,19 @@ fs::MaterialPtr buildChladniPlatePbrMaterial(ChladniPlateKind kind) {
   mp.side = fs::Side::Double;
   if (kind == ChladniPlateKind::BrassCircular) {
     mp.map = proceduralSpunMetalPlateTexture();
-    mp.specular = fs::Color(0xd9a036u);
-    mp.shininess = 56.0;
+    mp.specular = fs::Color(0xe5b44cu);
+    mp.shininess = 62.0;
     auto mat = fs::phong(mp);
-    mat->patch = createMetallicIblBumpPatch(0.46, 0.34, 0.16);
+    // True radial lathe-spun anisotropic butterfly reflection on circular C260 brass disc!
+    mat->patch = createStudioAnisoMetalPatch(0.76, 0.28, 0.95, 0.20);
     return mat;
   }
   if (kind == ChladniPlateKind::SpringSteelSquare) {
     mp.map = proceduralBrushedMetalTexture();
-    mp.specular = fs::Color(0x64748bu);
-    mp.shininess = 52.0;
+    mp.specular = fs::Color(0x7c8fa6u);
+    mp.shininess = 56.0;
     auto mat = fs::phong(mp);
-    mat->patch = createMetallicIblBumpPatch(0.45, 0.36, 0.18);
+    mat->patch = createStudioAnisoMetalPatch(0.68, 0.30, 0.25, 0.18);
     return mat;
   }
   if (kind == ChladniPlateKind::ViolinSpruceBody) {
@@ -23807,13 +23809,142 @@ fs::MaterialPtr buildChladniPlatePbrMaterial(ChladniPlateKind kind) {
     mat->patch = createPbrClearcoatSssPatch(0.55, 0.22, 0.10, 0.28);
     return mat;
   }
-  // Velvet Satin Black-Anodized Al 6061 Square: anti-glare obsidian surface for maximum snow-white sand contrast!
+  // Velvet Satin Black-Anodized Al 6061 Square: pitch-black studio ceiling keeps obsidian contrast razor-sharp!
   mp.map = proceduralSpunMetalPlateTexture();
-  mp.specular = fs::Color(0x3b4859u);
-  mp.shininess = 30.0;
+  mp.specular = fs::Color(0x475569u);
+  mp.shininess = 36.0;
   auto mat = fs::phong(mp);
-  mat->patch = createMetallicIblBumpPatch(0.24, 0.46, 0.14);
+  mat->patch = createStudioAnisoMetalPatch(0.42, 0.38, 0.35, 0.16);
   return mat;
+}
+
+fs::GeometryPtr buildQuartzCrystalGeometry() {
+  // Asymmetric natural tumbled hexagonal/octahedral silica crystal (10 vertices -> 16 flat-shaded crystal facets!)
+  // Non-indexed so every triangular face gets razor-sharp crystalline facet normals catching studio softbox glints!
+  const float pts[10][3] = {
+      { 0.05f,  0.92f,  0.03f},  // 0: apex
+      {-0.04f, -0.84f, -0.02f},  // 1: base apex
+      { 0.92f,  0.18f,  0.10f},  // 2: ring 0
+      { 0.42f,  0.26f,  0.86f},  // 3: ring 1
+      {-0.58f,  0.12f,  0.76f},  // 4: ring 2
+      {-0.96f,  0.22f, -0.14f},  // 5: ring 3
+      {-0.38f,  0.08f, -0.88f},  // 6: ring 4
+      { 0.56f,  0.24f, -0.78f},  // 7: ring 5
+      { 0.72f, -0.34f,  0.44f},  // 8: lower facet shoulder A
+      {-0.68f, -0.38f, -0.46f},  // 9: lower facet shoulder B
+  };
+  const int tris[16][3] = {
+      // Top pyramidal crystal facets
+      {0, 3, 2}, {0, 4, 3}, {0, 5, 4}, {0, 6, 5}, {0, 7, 6}, {0, 2, 7},
+      // Girdle & beveled lower facets
+      {2, 3, 8}, {3, 4, 8}, {4, 5, 9}, {5, 6, 9}, {6, 7, 9}, {7, 2, 8},
+      // Lower crystal closure
+      {1, 2, 8}, {1, 8, 4}, {1, 4, 9}, {1, 9, 7},
+  };
+  std::vector<float> pos;
+  std::vector<float> nrm;
+  pos.reserve(16u * 9u);
+  nrm.reserve(16u * 9u);
+  for (int t = 0; t < 16; ++t) {
+    const float* a = pts[tris[t][0]];
+    const float* b = pts[tris[t][1]];
+    const float* c = pts[tris[t][2]];
+    const float ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const float vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    float nx = uy * vz - uz * vy;
+    float ny = uz * vx - ux * vz;
+    float nz = ux * vy - uy * vx;
+    const float nl = std::max(1e-5f, std::sqrt(nx * nx + ny * ny + nz * nz));
+    nx /= nl; ny /= nl; nz /= nl;
+    for (int k = 0; k < 3; ++k) {
+      const float* p = pts[tris[t][k]];
+      pos.push_back(p[0]); pos.push_back(p[1]); pos.push_back(p[2]);
+      nrm.push_back(nx);   nrm.push_back(ny);   nrm.push_back(nz);
+    }
+  }
+  auto geo = fs::make<fs::BufferGeometry>();
+  geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  geo->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo->computeBoundingSphere();
+  return geo;
+}
+
+void updateFunctionGenOledTexture(const fs::TexturePtr& tex, double freq_hz, double accel_g) {
+  if (!tex || !tex->data) return;
+  constexpr int kW = 256;
+  constexpr int kH = 96;
+  auto& px = *tex->data;
+  if (px.size() != static_cast<std::size_t>(kW * kH * 4)) return;
+
+  // Deep matte OLED instrument background + subtle oscilloscope graticule grid
+  for (int y = 0; y < kH; ++y) {
+    for (int x = 0; x < kW; ++x) {
+      const bool grid = ((x % 32 == 0) || (y % 24 == 0));
+      const bool border = (x < 3 || x >= kW - 3 || y < 3 || y >= kH - 3);
+      const std::size_t o = static_cast<std::size_t>((y * kW + x) * 4);
+      px[o + 0] = border ? 24u : (grid ? 12u : 5u);
+      px[o + 1] = border ? 82u : (grid ? 32u : 14u);
+      px[o + 2] = border ? 118u : (grid ? 46u : 22u);
+      px[o + 3] = 255u;
+    }
+  }
+
+  auto fillRect = [&](int x0, int y0, int rw, int rh, std::uint8_t r, std::uint8_t g, std::uint8_t b) {
+    for (int y = std::max(0, y0); y < std::min(kH, y0 + rh); ++y) {
+      const int y_gl = (kH - 1) - y;  // WebGL dataTexture has v=0 at bottom -> map top-down y cleanly!
+      for (int x = std::max(0, x0); x < std::min(kW, x0 + rw); ++x) {
+        const std::size_t o = static_cast<std::size_t>((y_gl * kW + x) * 4);
+        px[o + 0] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = 255u;
+      }
+    }
+  };
+
+  // Crisp glowing cyan-emerald 7-segment LED digits (bitmask: 0=top, 1=tr, 2=br, 3=bot, 4=bl, 5=tl, 6=mid)
+  static constexpr std::uint8_t kSegMask[10] = {
+      0x3Fu, 0x06u, 0x5Bu, 0x4Fu, 0x66u, 0x6Du, 0x7Du, 0x07u, 0x7Fu, 0x6Fu
+  };
+  auto drawDigit = [&](int ox, int oy, int d) {
+    if (d < 0 || d > 9) return;
+    const std::uint8_t m = kSegMask[d];
+    const std::uint8_t r = 128u, g = 242u, b = 255u;
+    if (m & 0x01u) fillRect(ox + 3, oy + 0, 16, 4, r, g, b);   // top
+    if (m & 0x02u) fillRect(ox + 19, oy + 3, 4, 15, r, g, b);  // top-right
+    if (m & 0x04u) fillRect(ox + 19, oy + 21, 4, 15, r, g, b); // bot-right
+    if (m & 0x08u) fillRect(ox + 3, oy + 36, 16, 4, r, g, b);  // bottom
+    if (m & 0x10u) fillRect(ox + 0, oy + 21, 4, 15, r, g, b);  // bot-left
+    if (m & 0x20u) fillRect(ox + 0, oy + 3, 4, 15, r, g, b);   // top-left
+    if (m & 0x40u) fillRect(ox + 3, oy + 18, 16, 4, r, g, b);  // middle
+  };
+
+  const int hz_i = std::clamp(static_cast<int>(std::round(freq_hz)), 100, 9999);
+  char buf[16];
+  std::snprintf(buf, sizeof(buf), "%4d", hz_i);
+  int cx = 14;
+  for (int i = 0; buf[i] != '\0'; ++i) {
+    if (buf[i] >= '0' && buf[i] <= '9') drawDigit(cx, 12, buf[i] - '0');
+    cx += 28;
+  }
+  // Crisp "Hz" glyph right of digits
+  fillRect(130, 28, 3, 24, 56u, 198u, 232u);
+  fillRect(142, 28, 3, 24, 56u, 198u, 232u);
+  fillRect(133, 38, 9, 3, 56u, 198u, 232u);
+  fillRect(150, 36, 12, 3, 56u, 198u, 232u);
+  fillRect(150, 49, 12, 3, 56u, 198u, 232u);
+  for (int k = 0; k < 11; ++k) fillRect(159 - k, 39 + k, 3, 2, 56u, 198u, 232u);
+
+  // Live amber drive-gain meter bar on top-right
+  const int bar_w = std::clamp(static_cast<int>(accel_g / 8.0 * 64.0), 8, 64);
+  fillRect(178, 16, 66, 12, 16u, 32u, 44u);
+  fillRect(179, 18, bar_w, 8, 250u, 192u, 64u);
+
+  // Live glowing sine-wave oscilloscope trace across bottom strip (cycles scale with frequency!)
+  const double cycles = std::clamp(1.5 + (freq_hz - 120.0) / 420.0, 1.5, 6.5);
+  for (int x = 12; x < kW - 12; ++x) {
+    const double u = static_cast<double>(x - 12) / static_cast<double>(kW - 24);
+    const int sy = 74 + static_cast<int>(std::round(13.0 * std::sin(u * cycles * 6.283185307179586)));
+    fillRect(x, sy - 1, 2, 3, 72u, 244u, 212u);
+  }
+  tex->needsUpdate();
 }
 
 }  // namespace
@@ -23826,22 +23957,39 @@ ChladniCymaticsPeScene buildChladniCymatics3DPEScene(const ChladniCymatics3DSolv
   ChladniCymaticsPeScene out{};
   out.scene = fs::make<fs::Scene>();
   out.scene->name = "ms_chladni_cymatics_109";
-  out.scene->background = fs::Color(0x06090fu);
-  setupStudioLightingRig(*out.scene, 0.0, 1.15, 0.0, 7.5, false);
+  out.scene->background = fs::Color(0x04060au);
 
-  // Sculptural acoustic-photography 3-point lighting:
-  // Low 30 deg warm raking softbox key (carves crisp 3D shadows along every quartz sand dune ridge!)
-  // + Cool cyan-white rim strip (gleams off machined brass/aluminum plate bevels & stainless hardware!)
+  // Dedicated Leica/Sony Black-Curtain Macro Studio 3-Point Softbox Rig + 2048x2048 Soft PCF Shadows!
+  // (No setupStudioLightingRig 5-light stack -> ZERO blown-out corner hotspots in Overhead View!)
   {
-    auto key = fs::directionalLight(fs::Color(0xfff1d8u), 1.12);
-    key->position.set(2.4, 2.5, 2.0);
+    auto hemi = fs::hemisphereLight(fs::Color(0x485c78u), fs::Color(0x090c12u), 0.36);
+    hemi->name = "chladni_studio_hemi";
+    out.scene->add(hemi);
+
+    auto target = fs::make<fs::Object3D>();
+    target->position.set(0.0, ChladniCymatics3DSolver::kPlateY * 0.72, 0.0);
+    out.scene->add(target);
+
+    // Low raking warm studio softbox key light casting crisp 2048x2048 soft PCF shadows (1.8 mm/texel!)
+    auto key = fs::directionalLight(fs::Color(0xfff2dcu), 1.48);
+    key->name = "chladni_raking_key_softbox";
+    key->position.set(2.6, 2.45, 1.95);
+    key->target = target;
+    key->castShadow = true;
+    key->shadow.mapSize.set(2048, 2048);
+    key->shadow.bias = -0.00035;
+    key->shadow.normalBias = 0.006;
+    key->shadow.radius = 2.6;
+    key->shadow.intensity = 0.90;
+    key->shadow.camera = fs::orthographicCamera(-1.85, 1.85, 1.85, -1.85, 0.4, 9.5);
     out.scene->add(key);
-    auto rim = fs::directionalLight(fs::Color(0xa5d8ffu), 0.56);
-    rim->position.set(-2.6, 2.3, -2.2);
+
+    // Cool opposing grazing rim softbox sculpting machined bevels, heatsink fins & chrome spindle
+    auto rim = fs::directionalLight(fs::Color(0x9ad0ffu), 0.56);
+    rim->name = "chladni_cool_rim_softbox";
+    rim->position.set(-2.5, 1.65, -2.05);
+    rim->target = target;
     out.scene->add(rim);
-    auto fill = fs::directionalLight(fs::Color(0xe2e8f0u), 0.26);
-    fill->position.set(-0.4, 4.6, 0.5);
-    out.scene->add(fill);
   }
 
   out.camera = fs::perspectiveCamera(40.0, 16.0 / 9.0, 0.02, 100.0);
@@ -23852,71 +24000,75 @@ ChladniCymaticsPeScene buildChladniCymatics3DPEScene(const ChladniCymatics3DSolv
 
   auto metal_tex = proceduralBrushedMetalTexture();
   auto board_tex = proceduralOpticalBreadboardTexture();
+  auto coil_tex = proceduralHelicalCopperCoilTexture();
 
-  // Shared photorealistic studio hardware PBR materials
-  auto makeMetalMat = [&](std::uint32_t hex, double shininess, double metalness, double rough, double bump,
-                          const fs::TexturePtr& tex) {
+  // Shared photorealistic black-curtain studio hardware PBR materials
+  auto makeStudioMetal = [&](std::uint32_t hex, double shininess, double metalness, double rough,
+                             double radial_aniso, double bump, const fs::TexturePtr& tex) {
     fs::MaterialParams p{};
     p.color = fs::Color(hex);
     p.map = tex;
     p.specular = fs::Color(0xcbd5e1u);
     p.shininess = shininess;
     auto m = fs::phong(p);
-    m->patch = createMetallicIblBumpPatch(metalness, rough, bump);
+    m->patch = createStudioAnisoMetalPatch(metalness, rough, radial_aniso, bump);
     return m;
   };
-  auto dark_anod_mat = makeMetalMat(0x1e2530u, 52.0, 0.72, 0.30, 0.20, metal_tex);
-  auto brushed_al_mat = makeMetalMat(0x9aa6b4u, 92.0, 0.86, 0.22, 0.16, metal_tex);
-  auto chrome_mat = makeMetalMat(0xdbe4eeu, 132.0, 0.94, 0.14, 0.08, metal_tex);
-  auto copper_coil_mat = makeMetalMat(0xb85c18u, 108.0, 0.88, 0.22, 0.28, metal_tex);
-  auto brass_nut_mat = makeMetalMat(0xd4a438u, 118.0, 0.88, 0.18, 0.12, metal_tex);
+  auto dark_anod_mat = makeStudioMetal(0x1b222cu, 46.0, 0.62, 0.34, 0.0, 0.18, metal_tex);
+  auto brushed_al_mat = makeStudioMetal(0x9aa6b4u, 88.0, 0.84, 0.24, 0.0, 0.16, metal_tex);
+  auto chrome_mat = makeStudioMetal(0xdbe4eeu, 136.0, 0.94, 0.14, 0.0, 0.08, metal_tex);
+  auto copper_coil_mat = makeStudioMetal(0xd47a2au, 108.0, 0.86, 0.22, 0.0, 0.32, coil_tex);
+  auto brass_nut_mat = makeStudioMetal(0xd8a638u, 118.0, 0.88, 0.18, 0.4, 0.12, metal_tex);
 
   fs::MaterialParams rubp{};
-  rubp.color = fs::Color(0x101318u);
-  rubp.shininess = 10.0;
+  rubp.color = fs::Color(0x0d1015u);
+  rubp.shininess = 8.0;
   auto rubber_mat = fs::phong(rubp);
 
-  // 1. Matte Anti-Glare Thorlabs MB-Series Optical Breadboard Table (1:1 Circular M6 Grid!) + Aluminum Rails!
+  // 1. Matte Anti-Glare Thorlabs MB-Series Optical Breadboard Table (512x512 1:1 Circular M6 Grid!) + Rails!
   {
-    auto breadboard_mat = makeMetalMat(0x11161eu, 16.0, 0.16, 0.66, 0.10, board_tex);
+    auto breadboard_mat = makeStudioMetal(0x11161eu, 14.0, 0.12, 0.72, 0.0, 0.08, board_tex);
     auto table = fs::make<fs::Mesh>(fs::boxGeometry(5.6, 0.14, 5.6), breadboard_mat);
     table->position.set(0.0, -0.07, 0.0);
+    table->receiveShadow = true;
     out.scene->add(table);
 
-    // Brushed aluminum optical-table edge extrusion rails
-    auto rail_f = fs::make<fs::Mesh>(fs::boxGeometry(5.64, 0.15, 0.055), brushed_al_mat);
-    rail_f->position.set(0.0, -0.07, 2.81);
-    out.scene->add(rail_f);
-    auto rail_b = fs::make<fs::Mesh>(fs::boxGeometry(5.64, 0.15, 0.055), brushed_al_mat);
-    rail_b->position.set(0.0, -0.07, -2.81);
-    out.scene->add(rail_b);
-    auto rail_l = fs::make<fs::Mesh>(fs::boxGeometry(0.055, 0.15, 5.64), brushed_al_mat);
-    rail_l->position.set(-2.81, -0.07, 0.0);
-    out.scene->add(rail_l);
-    auto rail_r = fs::make<fs::Mesh>(fs::boxGeometry(0.055, 0.15, 5.64), brushed_al_mat);
-    rail_r->position.set(+2.81, -0.07, 0.0);
-    out.scene->add(rail_r);
+    auto addRail = [&](double w, double h, double d, double px, double py, double pz) {
+      auto rail = fs::make<fs::Mesh>(fs::boxGeometry(w, h, d), brushed_al_mat);
+      rail->position.set(px, py, pz);
+      rail->receiveShadow = true;
+      out.scene->add(rail);
+    };
+    addRail(5.64, 0.15, 0.055, 0.0, -0.07, 2.81);
+    addRail(5.64, 0.15, 0.055, 0.0, -0.07, -2.81);
+    addRail(0.055, 0.15, 5.64, -2.81, -0.07, 0.0);
+    addRail(0.055, 0.15, 5.64, +2.81, -0.07, 0.0);
 
-    // Matte neoprene acoustic vibration isolation pad beneath the wave driver
     auto iso_pad = fs::make<fs::Mesh>(fs::cylinderGeometry(0.36, 0.38, 0.026, 32), rubber_mat);
     iso_pad->position.set(0.0, 0.013, 0.0);
+    iso_pad->castShadow = true;
+    iso_pad->receiveShadow = true;
     out.scene->add(iso_pad);
   }
 
-  // 2. Precision Pasco-Style Mechanical Wave Driver (Ribbed Heatsink + Recessed Copper Voice Coil + Chuck + Brass Nut!)
+  // 2. Precision Pasco-Style Mechanical Wave Driver (Ribbed Heatsink + Wound Helical Copper Voice Coil + Chuck!)
   {
-    // Stepped die-cast black anodized base plinth + top cap flange
+    auto addShadowed = [&](const std::shared_ptr<fs::Mesh>& m) {
+      m->castShadow = true;
+      m->receiveShadow = true;
+      out.scene->add(m);
+    };
     auto plinth = fs::make<fs::Mesh>(fs::cylinderGeometry(0.30, 0.34, 0.16, 32), dark_anod_mat);
     plinth->position.set(0.0, 0.10, 0.0);
-    out.scene->add(plinth);
+    addShadowed(plinth);
     auto mid_hub = fs::make<fs::Mesh>(fs::cylinderGeometry(0.24, 0.27, 0.12, 32), dark_anod_mat);
     mid_hub->position.set(0.0, 0.24, 0.0);
-    out.scene->add(mid_hub);
+    addShadowed(mid_hub);
 
-    // Recessed wound enameled-copper voice coil peeking richly between aluminum cooling fins!
-    auto coil = fs::make<fs::Mesh>(fs::cylinderGeometry(0.185, 0.185, 0.24, 28), copper_coil_mat);
+    // Recessed helical wound enameled-copper magnet-wire voice coil peeking between cooling fins!
+    auto coil = fs::make<fs::Mesh>(fs::cylinderGeometry(0.185, 0.185, 0.24, 32), copper_coil_mat);
     coil->position.set(0.0, 0.42, 0.0);
-    out.scene->add(coil);
+    addShadowed(coil);
 
     // 10 radial CNC-machined black-anodized heatsink fins surrounding the copper voice coil
     auto fin_geo = fs::boxGeometry(0.022, 0.25, 0.45);
@@ -23924,81 +24076,91 @@ ChladniCymaticsPeScene buildChladniCymatics3DPEScene(const ChladniCymatics3DSolv
       auto fin = fs::make<fs::Mesh>(fin_geo, dark_anod_mat);
       fin->position.set(0.0, 0.42, 0.0);
       fin->rotation.y = static_cast<double>(i) * (3.141592653589793 / 5.0);
-      out.scene->add(fin);
+      addShadowed(fin);
     }
 
-    // Upper stepped housing crown + chrome collet chuck + black elastomer damping boot
     auto crown = fs::make<fs::Mesh>(fs::cylinderGeometry(0.21, 0.23, 0.075, 32), dark_anod_mat);
     crown->position.set(0.0, 0.58, 0.0);
-    out.scene->add(crown);
+    addShadowed(crown);
     auto chuck = fs::make<fs::Mesh>(fs::cylinderGeometry(0.075, 0.095, 0.075, 24), chrome_mat);
     chuck->position.set(0.0, 0.655, 0.0);
-    out.scene->add(chuck);
+    addShadowed(chuck);
     auto boot = fs::make<fs::Mesh>(fs::cylinderGeometry(0.052, 0.068, 0.055, 20), rubber_mat);
     boot->position.set(0.0, 0.715, 0.0);
-    out.scene->add(boot);
+    addShadowed(boot);
 
-    // Grounded stainless drive spindle reaching the underside of the Chladni plate
     auto shaft = fs::make<fs::Mesh>(fs::cylinderGeometry(0.028, 0.032, 0.34, 20), chrome_mat);
     shaft->position.set(0.0, 0.88, 0.0);
-    out.scene->add(shaft);
+    addShadowed(shaft);
 
-    // Underside plate support collar
     auto under_collar = fs::make<fs::Mesh>(fs::cylinderGeometry(0.065, 0.055, 0.028, 24), brushed_al_mat);
     under_collar->position.set(0.0, ChladniCymatics3DSolver::kPlateY - 0.022, 0.0);
-    out.scene->add(under_collar);
+    addShadowed(under_collar);
 
-    // Top center elastomer O-ring washer + precision machined hexagonal brass clamping nut!
     auto o_ring = fs::make<fs::Mesh>(fs::cylinderGeometry(0.044, 0.046, 0.008, 24), rubber_mat);
     o_ring->position.set(0.0, ChladniCymatics3DSolver::kPlateY + 0.011, 0.0);
-    out.scene->add(o_ring);
+    addShadowed(o_ring);
     out.center_nut_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.030, 0.032, 0.022, 6), brass_nut_mat);
     out.center_nut_mesh->position.set(0.0, ChladniCymatics3DSolver::kPlateY + 0.023, 0.0);
-    out.scene->add(out.center_nut_mesh);
+    addShadowed(out.center_nut_mesh);
   }
 
-  // 3. Benchtop Digital Sine-Wave Function Generator & Red/Black Braided Banana Speaker Leads!
-  // Positioned cleanly in back-left studio depth (outside Overhead plate footprint, framed richly in 3/4 & Grazing!)
+  // 3. Benchtop Digital Sine-Wave Function Generator (Live 7-Segment OLED Display!) & Speaker Leads!
   {
     auto gen_grp = fs::make<fs::Group>();
     gen_grp->position.set(-1.32, 0.0, -0.96);
     gen_grp->rotation.y = 0.42;
 
-    // 4 rubber instrument feet
     auto foot_geo = fs::cylinderGeometry(0.028, 0.032, 0.024, 12);
     for (double fx : {-0.28, +0.28}) {
       for (double fz : {-0.16, +0.16}) {
         auto ft = fs::make<fs::Mesh>(foot_geo, rubber_mat);
         ft->position.set(fx, 0.012, fz);
+        ft->castShadow = true;
         gen_grp->add(ft);
       }
     }
-    // Dark anodized aluminum enclosure + satin silver front faceplate
     auto body = fs::make<fs::Mesh>(fs::boxGeometry(0.68, 0.24, 0.42), dark_anod_mat);
     body->position.set(0.0, 0.145, 0.0);
+    body->castShadow = true; body->receiveShadow = true;
     gen_grp->add(body);
     auto face = fs::make<fs::Mesh>(fs::boxGeometry(0.65, 0.21, 0.018), brushed_al_mat);
     face->position.set(0.0, 0.145, 0.212);
+    face->castShadow = true; face->receiveShadow = true;
     gen_grp->add(face);
 
-    // Inset dark glass OLED bezel + crisp glowing cyan digital frequency readout bar
-    auto bezel = fs::make<fs::Mesh>(fs::boxGeometry(0.28, 0.095, 0.012), rubber_mat);
-    bezel->position.set(-0.14, 0.175, 0.222);
+    // Inset matte glass bezel + dynamic 256x96 7-segment OLED readout showing actual live frequency + sine trace!
+    auto bezel = fs::make<fs::Mesh>(fs::boxGeometry(0.30, 0.105, 0.012), rubber_mat);
+    bezel->position.set(-0.135, 0.172, 0.222);
     gen_grp->add(bezel);
+
+    std::vector<std::uint8_t> oled_px(static_cast<std::size_t>(256 * 96 * 4), 255u);
+    out.oled_tex = fs::dataTexture(std::move(oled_px), 256, 96, fs::PixelFormat::RGBA);
+    out.oled_tex->name = "chladni_funcgen_oled_256x96";
+    out.oled_tex->srgb = true;
+    out.oled_tex->minFilter = fs::Filter::Linear;
+    out.oled_tex->magFilter = fs::Filter::Linear;
+    out.oled_tex->generateMipmaps = false;
+    updateFunctionGenOledTexture(out.oled_tex, sim.config().frequency_hz, sim.config().drive_accel_g);
+    out.last_oled_freq_hz = sim.config().frequency_hz;
+    out.last_oled_accel_g = sim.config().drive_accel_g;
+
     fs::MaterialParams oledp{};
-    oledp.color = fs::Color(0x0ea5e9u);
-    oledp.emissive = fs::Color(0x38bdf8u);
-    oledp.emissiveIntensity = 0.85;
+    oledp.color = fs::Color(0xffffffu);
+    oledp.map = out.oled_tex;
+    oledp.emissive = fs::Color(0xffffffu);
+    oledp.emissiveMap = out.oled_tex;
+    oledp.emissiveIntensity = 0.92;
     oledp.shininess = 90.0;
-    auto oled = fs::make<fs::Mesh>(fs::boxGeometry(0.24, 0.062, 0.008), fs::phong(oledp));
-    oled->position.set(-0.14, 0.175, 0.228);
+    auto oled = fs::make<fs::Mesh>(fs::planeGeometry(0.275, 0.092), fs::phong(oledp));
+    oled->position.set(-0.135, 0.172, 0.229);
     gen_grp->add(oled);
 
     // Green power LED + tactile range buttons
     fs::MaterialParams ledp{};
     ledp.color = fs::Color(0x10b981u);
     ledp.emissive = fs::Color(0x34d399u);
-    ledp.emissiveIntensity = 1.10;
+    ledp.emissiveIntensity = 1.15;
     auto led = fs::make<fs::Mesh>(fs::cylinderGeometry(0.009, 0.009, 0.012, 12), fs::phong(ledp));
     led->rotation.x = 1.5707963267948966;
     led->position.set(-0.27, 0.088, 0.225);
@@ -24008,13 +24170,13 @@ ChladniCymaticsPeScene buildChladniCymatics3DPEScene(const ChladniCymatics3DSolv
     auto knob = fs::make<fs::Mesh>(fs::cylinderGeometry(0.044, 0.048, 0.042, 24), chrome_mat);
     knob->rotation.x = 1.5707963267948966;
     knob->position.set(+0.11, 0.155, 0.238);
+    knob->castShadow = true;
     gen_grp->add(knob);
     auto knob_cap = fs::make<fs::Mesh>(fs::cylinderGeometry(0.036, 0.036, 0.010, 24), dark_anod_mat);
     knob_cap->rotation.x = 1.5707963267948966;
     knob_cap->position.set(+0.11, 0.155, 0.260);
     gen_grp->add(knob_cap);
 
-    // Red & Black 4 mm banana binding posts
     fs::MaterialParams redp{}; redp.color = fs::Color(0xdc2626u); redp.shininess = 60.0;
     auto red_mat = fs::phong(redp);
     auto post_r = fs::make<fs::Mesh>(fs::cylinderGeometry(0.014, 0.014, 0.030, 14), red_mat);
@@ -24027,7 +24189,7 @@ ChladniCymaticsPeScene buildChladniCymatics3DPEScene(const ChladniCymatics3DSolv
     gen_grp->add(post_b);
     out.scene->add(gen_grp);
 
-    // Smooth resting red & black speaker leads arcing across the optical breadboard from generator to driver plinth!
+    // Smooth resting red & black speaker leads arcing across the optical breadboard from generator to driver!
     auto emitLead = [&](double sx, double sy, double sz, double ex, double ey, double ez, double bow,
                         const fs::MaterialPtr& mat) {
       constexpr int kSeg = 14;
@@ -24046,6 +24208,8 @@ ChladniCymaticsPeScene buildChladniCymatics3DPEScene(const ChladniCymatics3DSolv
         auto seg = fs::make<fs::Mesh>(fs::cylinderGeometry(0.0085, 0.0085, len * 1.06, 8), mat);
         seg->position.set(0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * (z0 + z1));
         orientCylinderYToDir(*seg, dx / len, dy / len, dz / len);
+        seg->castShadow = true;
+        seg->receiveShadow = true;
         out.scene->add(seg);
       }
     };
@@ -24053,7 +24217,7 @@ ChladniCymaticsPeScene buildChladniCymatics3DPEScene(const ChladniCymatics3DSolv
     emitLead(-0.97, 0.095, -0.87, -0.22, 0.085, -0.19, 0.09, rubber_mat);
   }
 
-  // 4. Live Smooth Flexing Kirchhoff-Love Chladni Plate Mesh with Material-Matched Studio PBR!
+  // 4. Live Smooth Flexing Kirchhoff-Love Chladni Plate Mesh (Casts & Receives 2048px Soft PCF Shadows!)
   {
     auto geo = fs::make<fs::BufferGeometry>();
     const auto pm = sim.buildPlateMesh();
@@ -24065,19 +24229,42 @@ ChladniCymaticsPeScene buildChladniCymatics3DPEScene(const ChladniCymatics3DSolv
     geo->computeVertexNormals();
     out.built_plate_kind = static_cast<int>(sim.config().plate);
     out.plate_mesh = fs::make<fs::Mesh>(geo, buildChladniPlatePbrMaterial(sim.config().plate));
+    out.plate_mesh->castShadow = true;
+    out.plate_mesh->receiveShadow = true;
     out.scene->add(out.plate_mesh);
   }
 
-  // 5. 26,000 Individual Photorealistic Fine Crystalline Multi-Mineral Quartz Micro-Grains (1 GPU Draw Call!)
+  // 5A. 10,000 REAL Hardware-Instanced 3D Polyhedral Faceted Quartz Crystals (Casting Real 3D PCF Shadows!)
+  {
+    auto c_geo = buildQuartzCrystalGeometry();
+    fs::MaterialParams cp{};
+    cp.color = fs::Color(0xffffffu);
+    cp.specular = fs::Color(0xfff7e6u);
+    cp.shininess = 86.0;
+    auto c_mat = fs::phong(cp);
+    c_mat->patch = createPbrClearcoatSssPatch(0.68, 0.14, 0.28, 0.18);
+    out.hero_quartz_crystals = fs::make<fs::InstancedMesh>(
+        c_geo, c_mat, ChladniCymaticsPeScene::kHeroCrystalCount);
+    out.hero_quartz_crystals->name = "chladni_10k_3d_polyhedral_quartz";
+    out.hero_quartz_crystals->setColorAt(0, fs::Color(1.0, 1.0, 1.0));
+    if (out.hero_quartz_crystals->instanceMatrix) out.hero_quartz_crystals->instanceMatrix->setDynamic();
+    if (out.hero_quartz_crystals->instanceColor) out.hero_quartz_crystals->instanceColor->setDynamic();
+    out.hero_quartz_crystals->castShadow = true;
+    out.hero_quartz_crystals->receiveShadow = true;
+    out.hero_quartz_crystals->frustumCulled = false;
+    out.scene->add(out.hero_quartz_crystals);
+  }
+
+  // 5B. 30,000 Ultra-Fine DPI-Scaled Silica Micro-Grains Filling Dune Skirts & Powdery Interstices!
   {
     auto p_geo = fs::make<fs::BufferGeometry>();
-    auto p_mat = createQuartzSandGrainMaterial(7.4, "chladni_photoreal_quartz_26k");
+    auto p_mat = createQuartzSandGrainMaterial(5.4, "chladni_photoreal_micro_quartz_30k");
     out.sand_points = fs::make<fs::Points>(p_geo, p_mat);
-    out.sand_points->name = "chladni_26k_quartz_grains";
+    out.sand_points->name = "chladni_30k_micro_quartz";
     out.scene->add(out.sand_points);
   }
 
-  // 6. Optional Ultra-Delicate Schlieren 3D Standing Acoustic Air-Pressure Wave (Off by Default for Pure Studio Look!)
+  // 6. Optional Ultra-Delicate Schlieren 3D Standing Acoustic Air-Pressure Wave (Off by Default!)
   {
     auto w_geo = fs::make<fs::BufferGeometry>();
     fs::MaterialParams wp{};
@@ -24099,6 +24286,15 @@ ChladniCymaticsPeScene buildChladniCymatics3DPEScene(const ChladniCymatics3DSolv
 }
 
 void syncChladniCymatics3DPEScene(ChladniCymaticsPeScene& pe_scene, const ChladniCymatics3DSolver& sim) {
+  // 0. Update live 7-segment cyan OLED display on benchtop function generator when frequency/gain changes!
+  if (pe_scene.oled_tex &&
+      (std::abs(sim.config().frequency_hz - pe_scene.last_oled_freq_hz) > 0.5 ||
+       std::abs(sim.config().drive_accel_g - pe_scene.last_oled_accel_g) > 0.05)) {
+    updateFunctionGenOledTexture(pe_scene.oled_tex, sim.config().frequency_hz, sim.config().drive_accel_g);
+    pe_scene.last_oled_freq_hz = sim.config().frequency_hz;
+    pe_scene.last_oled_accel_g = sim.config().drive_accel_g;
+  }
+
   // 1. Sync live smooth flexing plate mesh + swap PBR shader/texture if plate material changed
   if (pe_scene.plate_mesh && pe_scene.plate_mesh->geometry) {
     const int cur_pk = static_cast<int>(sim.config().plate);
@@ -24116,39 +24312,85 @@ void syncChladniCymatics3DPEScene(ChladniCymaticsPeScene& pe_scene, const Chladn
     pe_scene.plate_mesh->geometry->computeBoundingSphere();
   }
 
-  // 2. Sync all 18,000 individual 3D physical multi-mineral quartz sand grains into single GPU VBO!
-  if (pe_scene.sand_points && pe_scene.sand_points->geometry) {
+  // 2. Sync ALL 40,000 Physical 3D Sand Grains:
+  //    - 10,000 evenly strided grains -> Hardware-Instanced 3D Polyhedral Quartz Crystals (casting real PCF shadows!)
+  //    - 30,000 remaining grains      -> DPI-scaled Fine Silica Micro-Grain Cloud!
+  {
     const auto& grains = sim.grains();
+    const bool has_inst = (pe_scene.hero_quartz_crystals &&
+                           pe_scene.hero_quartz_crystals->instanceMatrix &&
+                           pe_scene.hero_quartz_crystals->instanceColor);
+    float* imat = has_inst ? pe_scene.hero_quartz_crystals->instanceMatrix->f32.data() : nullptr;
+    float* icol = has_inst ? pe_scene.hero_quartz_crystals->instanceColor->f32.data() : nullptr;
+    const int cap_inst = has_inst ? pe_scene.hero_quartz_crystals->capacity() : 0;
+    int inst_n = 0;
+
     std::vector<float> pos;
     std::vector<float> col;
     pos.reserve(grains.size() * 3u);
     col.reserve(grains.size() * 3u);
-    for (const auto& g : grains) {
+
+    for (std::size_t gi = 0; gi < grains.size(); ++gi) {
+      const auto& g = grains[gi];
       if (!g.active) continue;
-      pos.push_back(g.x);
-      pos.push_back(g.y);
-      pos.push_back(g.z);
 
       // Authentic multi-mineral natural silica sand palette:
-      // 80% alabaster/ivory quartz, 14% warm amber silica, 6% dark smoky-quartz/mica flecks!
+      // 80% alabaster/ivory quartz, 14% warm golden amber silica, 6% dark smoky-quartz / biotite mica flecks!
       float mr = 0.94f, mg = 0.89f, mb = 0.79f;
       if (g.mineral == 1u) {
-        mr = 0.86f; mg = 0.73f; mb = 0.52f;  // Golden amber silica crystal
+        mr = 0.86f; mg = 0.72f; mb = 0.50f;
       } else if (g.mineral == 2u) {
-        mr = 0.46f; mg = 0.42f; mb = 0.37f;  // Dark smoky-quartz / biotite fleck
+        mr = 0.44f; mg = 0.40f; mb = 0.35f;
       }
-      // 3D Dune Height Self-Occlusion Relief: base grains resting on metal are softly shaded;
-      // top nodal dune crests and airborne hopping grains catch full warm studio softbox light!
       const float hop = std::clamp(g.hop_energy, 0.0f, 1.0f);
-      const float relief = (0.60f + 0.40f * std::clamp(g.dune_height_norm, 0.0f, 1.0f)) * g.shade;
-      const float lit = std::min(1.06f, relief + 0.14f * hop);
-      col.push_back(std::min(1.0f, mr * lit));
-      col.push_back(std::min(1.0f, mg * lit));
-      col.push_back(std::min(1.0f, mb * lit));
+      const float relief = (0.62f + 0.38f * std::clamp(g.dune_height_norm, 0.0f, 1.0f)) * g.shade;
+      const float lit = std::min(1.04f, relief + 0.14f * hop);
+      const float cr = std::min(1.0f, mr * lit);
+      const float cg = std::min(1.0f, mg * lit);
+      const float cb = std::min(1.0f, mb * lit);
+
+      if (has_inst && (gi & 3u) == 0u && inst_n < cap_inst) {
+        // Real 3D tumbling crystal transform directly into column-major mat4 buffer (zero heap allocs!)
+        const float cx = std::cos(g.rot_x), sx = std::sin(g.rot_x);
+        const float cy = std::cos(g.rot_y), sy = std::sin(g.rot_y);
+        const float base_r = 0.0046f + 0.0024f * (g.shade - 0.84f) * 6.25f;
+        const float rx = base_r * 1.15f;
+        const float ry = base_r * 0.78f;
+        const float rz = base_r * 1.02f;
+
+        // R = Ry(rot_y) * Rx(rot_x), scaled by (rx, ry, rz)
+        float* m = imat + static_cast<std::size_t>(inst_n) * 16u;
+        m[0]  = cy * rx;          m[1]  = 0.0f;         m[2]  = -sy * rx;         m[3]  = 0.0f;
+        m[4]  = sy * sx * ry;     m[5]  = cx * ry;      m[6]  = cy * sx * ry;     m[7]  = 0.0f;
+        m[8]  = sy * cx * rz;     m[9]  = -sx * rz;     m[10] = cy * cx * rz;     m[11] = 0.0f;
+        m[12] = g.x;              m[13] = g.y + 0.002f; m[14] = g.z;              m[15] = 1.0f;
+
+        // Convert sRGB-like mineral tint to linear for physically based Phong/ACES rendering
+        float* c = icol + static_cast<std::size_t>(inst_n) * 3u;
+        c[0] = cr * cr;
+        c[1] = cg * cg;
+        c[2] = cb * cb;
+        ++inst_n;
+      } else {
+        pos.push_back(g.x);
+        pos.push_back(g.y);
+        pos.push_back(g.z);
+        col.push_back(cr);
+        col.push_back(cg);
+        col.push_back(cb);
+      }
     }
-    pe_scene.sand_points->geometry->setAttribute("position", fs::attr(std::move(pos), 3));
-    pe_scene.sand_points->geometry->setAttribute("color", fs::attr(std::move(col), 3));
-    pe_scene.sand_points->geometry->computeBoundingSphere();
+
+    if (has_inst) {
+      pe_scene.hero_quartz_crystals->count = inst_n;
+      pe_scene.hero_quartz_crystals->instanceMatrix->needsUpdate();
+      pe_scene.hero_quartz_crystals->instanceColor->needsUpdate();
+    }
+    if (pe_scene.sand_points && pe_scene.sand_points->geometry) {
+      pe_scene.sand_points->geometry->setAttribute("position", fs::attr(std::move(pos), 3));
+      pe_scene.sand_points->geometry->setAttribute("color", fs::attr(std::move(col), 3));
+      pe_scene.sand_points->geometry->computeBoundingSphere();
+    }
   }
 
   // 3. Sync optional smooth translucent 3D standing acoustic air-pressure wave above plate
