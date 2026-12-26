@@ -1434,10 +1434,12 @@ struct ShapedChargeEraPeScene {
   std::shared_ptr<fs::Mesh> era_he_layer;
   std::shared_ptr<fs::Mesh> era_rear_flyer;
   std::shared_ptr<fs::Group> chobham_group;
+  std::shared_ptr<fs::Mesh> chobham_bore_mesh;
   std::shared_ptr<fs::Group> nera_group;
   std::vector<std::shared_ptr<fs::Mesh>> nera_front_plates;
   std::vector<std::shared_ptr<fs::Mesh>> nera_rear_plates;
   std::shared_ptr<fs::Group> spaced_group;
+  std::shared_ptr<fs::Mesh> spaced_bore_mesh;
 
   // Live 3D jet segments (up to 40: 32 HEAT + 6 tandem precursor + EFP body), slow copper slug & axis laser
   std::vector<std::shared_ptr<fs::Mesh>> segment_meshes;

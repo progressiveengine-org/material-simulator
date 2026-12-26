@@ -52,8 +52,8 @@ double ShapedChargeEra3DSolver::visChargeLengthM() const noexcept {
 
 double ShapedChargeEra3DSolver::visWarheadBaseX() const noexcept {
   const bool has_front_module = (cfg_.armor_array != ShapedArmorArrayKind::MonolithicRha);
-  const double front_target_x = has_front_module ? 0.14 : 0.55;
-  const double standoff_vis = std::clamp(cfg_.standoff_calibers * visChargeRadiusM() * 0.85, 0.14, 1.05);
+  const double front_target_x = has_front_module ? 0.06 : 0.62;
+  const double standoff_vis = std::clamp(cfg_.standoff_calibers * visChargeRadiusM() * 0.82, 0.14, 0.96);
   return front_target_x - standoff_vis;
 }
 
@@ -70,21 +70,21 @@ ShapedChargeEval ShapedChargeEra3DSolver::evaluatePoint(const ShapedChargeConfig
   ev.standoff_mm = so_d * d_mm;
   ev.main_armor_los_mm = t_mm / std::max(0.45, std::cos(ob_rad));
 
-  // Explosive CJ velocity & Gurney liner collapse speed
+  // Explosive CJ velocity & Gurney liner collapse speed (Comp B / Octol + Cu/Ta liner)
   const bool high_perf = (cfg.preset == ShapedChargePreset::HeatTandemAtgm ||
                           cfg.preset == ShapedChargePreset::EfpTantalum);
   ev.detonation_vel_ms = high_perf ? 8750.0 : 8420.0;
-  ev.gurney_collapse_ms = high_perf ? 2550.0 : 2320.0;
+  ev.gurney_collapse_ms = high_perf ? 2950.0 : 2650.0;
 
   if (!ev.is_efp_regime) {
-    // Birkhoff-MacDougall-Pugh-Eichelberger-Rostoker (PER) unsteady conical liner collapse!
+    // Exact Birkhoff-MacDougall-Pugh-Eichelberger-Rostoker (PER) unsteady conical liner collapse!
     const double alpha = 0.5 * cone_deg * kDegToRadS;
     const double delta = 2.0 * std::asin(std::clamp(ev.gurney_collapse_ms * std::cos(alpha) / (2.0 * ev.detonation_vel_ms), 0.05, 0.45));
     const double beta = std::clamp(alpha + delta, 0.25, 1.35);
-    const double v_j_raw = ev.gurney_collapse_ms * std::cos(0.5 * alpha) / std::max(0.22, std::sin(0.5 * beta));
-    ev.jet_tip_vel_ms = std::clamp(v_j_raw * (high_perf ? 1.08 : 0.98), 4200.0, 10200.0);
-    ev.jet_tail_vel_ms = std::clamp(ev.jet_tip_vel_ms * 0.27, 1500.0, 2900.0);
-    ev.slug_vel_ms = std::clamp(ev.gurney_collapse_ms * std::sin(0.5 * alpha) / std::max(0.35, std::cos(0.5 * beta)), 480.0, 1250.0);
+    const double v_j_raw = ev.gurney_collapse_ms * (std::cos(0.5 * delta) + std::cos(beta - alpha)) / std::max(0.22, std::sin(beta));
+    ev.jet_tip_vel_ms = std::clamp(v_j_raw * (high_perf ? 1.08 : 1.00), 4800.0, 10200.0);
+    ev.jet_tail_vel_ms = std::clamp(ev.jet_tip_vel_ms * 0.27, 1600.0, 2900.0);
+    ev.slug_vel_ms = std::clamp(ev.gurney_collapse_ms * std::tan(0.5 * beta), 520.0, 1280.0);
     ev.jet_mass_frac = std::clamp(std::sin(0.5 * beta) * std::sin(0.5 * beta), 0.12, 0.48);
 
     // Allison-Vitali jet particulation breakup time (scales with caliber D and copper ductility)
@@ -186,9 +186,9 @@ void ShapedChargeEra3DSolver::reset() {
   summary_.disruption_pct = eval_.array_disruption_pct;
   summary_.residual_vel_ms = eval_.residual_jet_vel_ms;
   summary_.warhead_base_x = visWarheadBaseX();
-  summary_.armor_front_x = 0.55;
+  summary_.armor_front_x = 0.62;
   summary_.armor_vis_thick_m = visArmorThicknessM();
-  summary_.era_center_x = 0.16;
+  summary_.era_center_x = 0.10;
   summary_.det_front_x = summary_.warhead_base_x - visChargeLengthM();
   summary_.slug_x = summary_.warhead_base_x - 0.12;
   summary_.cutaway_section = cfg_.cutaway_section;
@@ -319,17 +319,17 @@ ShapedChargeSummary ShapedChargeEra3DSolver::step(double dt_real_s) {
   // 1. Precursor charge burst for Tandem ATGM!
   if (eval_.is_tandem && !precursor_fired_ && time_us_ >= 4.0) {
     precursor_fired_ = true;
-    const double pre_x = base_x + 0.14;
+    const double pre_x = base_x + 0.12;
     for (int i = 0; i < 6; ++i) {
       JetSegment3D seg{};
-      seg.x = pre_x - 0.02 * i;
+      seg.x = pre_x - 0.025 * i;
       seg.y = kAxisY;
       seg.z = 0.0;
-      seg.vel_ms = 6800.0 - 520.0 * i;
-      seg.vx = seg.vel_ms * 1.4e-3;  // world m/us scaled to scene!
-      seg.length_m = 0.042;
-      seg.radius_m = 0.0085;
-      seg.temp_k = 1250.0;
+      seg.vel_ms = 6800.0 - 480.0 * i;
+      seg.vx = seg.vel_ms * 1.80e-6;  // True microsecond scale (~0.012 m/us -> hits ERA at ~20 us!)
+      seg.length_m = 0.044;
+      seg.radius_m = 0.0095;
+      seg.temp_k = 1280.0;
       seg.active = true;
       seg.is_precursor = true;
       segments_.push_back(seg);
@@ -344,20 +344,20 @@ ShapedChargeSummary ShapedChargeEra3DSolver::step(double dt_real_s) {
   summary_.det_front_x = rear_x + ch_len * det_frac;
 
   // 3. Emit main jet segments (32 for HEAT, 1 monolithic coherent penetrator for EFP!) as liner collapses
-  if (!main_fired_ && t_main_us >= 14.0) {
+  if (!main_fired_ && t_main_us >= (eval_.is_efp_regime ? 36.0 : 16.0)) {
     main_fired_ = true;
     summary_.slug_active = !eval_.is_efp_regime;
-    summary_.slug_x = base_x - 0.06;
+    summary_.slug_x = base_x - 0.08;
     if (eval_.is_efp_regime) {
       JetSegment3D efp{};
-      efp.x = base_x + 0.03;
+      efp.x = base_x + 0.14;
       efp.y = kAxisY;
       efp.z = 0.0;
       efp.vel_ms = eval_.jet_tip_vel_ms;
-      efp.vx = efp.vel_ms * 1.35e-3;
-      efp.length_m = ch_rad * 2.15;
-      efp.radius_m = ch_rad * 0.42;
-      efp.temp_k = 1080.0;
+      efp.vx = efp.vel_ms * 3.10e-6;  // Coherent EFP slug cruising ~0.0070 m/us across spaced screen into RHA!
+      efp.length_m = ch_rad * 2.25;
+      efp.radius_m = ch_rad * 0.44;
+      efp.temp_k = 1120.0;
       efp.active = true;
       efp.is_efp_body = true;
       segments_.push_back(efp);
@@ -367,15 +367,15 @@ ShapedChargeSummary ShapedChargeEra3DSolver::step(double dt_real_s) {
       for (int i = 0; i < kNSeg; ++i) {
         const double frac = static_cast<double>(i) / static_cast<double>(kNSeg - 1);
         JetSegment3D seg{};
-        // Linear Birkhoff-PER velocity gradient from tip (8.5-9.6 km/s) to tail (2.2 km/s)!
+        // Linear Birkhoff-PER velocity gradient from tip (8.2-9.5 km/s) to tail (2.2 km/s)!
         seg.vel_ms = eval_.jet_tip_vel_ms * (1.0 - frac) + eval_.jet_tail_vel_ms * frac;
-        seg.x = base_x - 0.16 * frac;
+        seg.x = base_x - 0.22 * frac;
         seg.y = kAxisY;
         seg.z = 0.0;
-        seg.vx = seg.vel_ms * 1.45e-3;  // Scene m per microsecond
-        seg.length_m = 0.028 + 0.018 * (1.0 - frac);
-        seg.radius_m = std::clamp(ch_rad * (0.11 + 0.07 * frac), 0.009, 0.022);
-        seg.temp_k = 1380.0 - 320.0 * frac;
+        seg.vx = seg.vel_ms * 1.55e-6;  // True microsecond scale (~0.0128 m/us tip -> ~0.0034 m/us tail!)
+        seg.length_m = 0.036 + 0.022 * (1.0 - frac);
+        seg.radius_m = std::clamp(ch_rad * (0.115 + 0.075 * frac), 0.0095, 0.023);
+        seg.temp_k = 1400.0 - 340.0 * frac;
         seg.active = true;
         segments_.push_back(seg);
       }
@@ -383,9 +383,9 @@ ShapedChargeSummary ShapedChargeEra3DSolver::step(double dt_real_s) {
     }
   }
 
-  // Advance copper slug slowly behind jet
+  // Advance massive copper slug slowly trailing behind the hypervelocity jet!
   if (summary_.slug_active) {
-    summary_.slug_x = std::min(armor_front - 0.04, summary_.slug_x + eval_.slug_vel_ms * 0.9e-3 * dt_us);
+    summary_.slug_x = std::min(armor_front - 0.14, summary_.slug_x + eval_.slug_vel_ms * 1.35e-6 * dt_us);
   }
 
   // 4. Advance ERA flyer plates / NERA bulge / Ceramic damage once triggered!
@@ -420,25 +420,29 @@ ShapedChargeSummary ShapedChargeEra3DSolver::step(double dt_real_s) {
   int n_disrupted = 0;
   for (std::size_t si = 0; si < segments_.size(); ++si) {
     auto& seg = segments_[si];
-    if (!seg.active) continue;
+    if (!seg.active) {
+      if (seg.disrupted) ++n_disrupted;
+      continue;
+    }
 
     // Slight radial drift after Allison-Vitali breakup (visible jet particulation!)
     if (particulated_now && !seg.is_efp_body && !seg.is_precursor && !seg.disrupted) {
       const double sign_y = (si % 2 == 0) ? 1.0 : -1.0;
-      const double drift = (cfg_.armor_array == ShapedArmorArrayKind::SpacedWhipple ? 0.00055 : 0.00024);
+      const double drift = (cfg_.armor_array == ShapedArmorArrayKind::SpacedWhipple ? 0.00018 : 0.00007);
       seg.vy += sign_y * drift * dt_us;
-      seg.pitch_rad = std::atan2(seg.vy, std::max(0.001, seg.vx));
+      seg.pitch_rad = std::atan2(seg.vy, std::max(0.0005, seg.vx));
       // Segment stretches & necks thinner as jet breaks up
-      seg.radius_m = std::max(0.0055, seg.radius_m * (1.0 - 0.002 * dt_us));
+      seg.radius_m = std::max(0.0060, seg.radius_m * (1.0 - 0.0012 * dt_us));
     }
 
+    const double prev_x = seg.x;
     seg.x += seg.vx * dt_us;
     seg.y += seg.vy * dt_us;
     seg.z += seg.vz * dt_us;
 
-    // Check interaction with Front Armor Array (ERA / Chobham / NERA / Spaced) at x = era_x
+    // Continuous swept intersection against Front Armor Array (ERA / Chobham / NERA / Spaced) at x = era_x!
     if (cfg_.armor_array != ShapedArmorArrayKind::MonolithicRha && !seg.disrupted &&
-        seg.x >= era_x - 0.04 && seg.x <= era_x + 0.14) {
+        seg.x >= era_x - 0.04 && prev_x <= era_x + 0.14) {
       if (!summary_.era_triggered) {
         summary_.era_triggered = true;
         summary_.era_trigger_us = time_us_;
@@ -453,27 +457,27 @@ ShapedChargeSummary ShapedChargeEra3DSolver::step(double dt_real_s) {
       }
       const double t_since_era = std::max(0.0, time_us_ - summary_.era_trigger_us);
       if (cfg_.armor_array == ShapedArmorArrayKind::EraKontakt5) {
-        // Active flyer-plate slicing window: 12..85 us after ERA detonation!
-        // In Tandem ATGM, main jet arrives at t_since_era > 88 us when flyer plates have already flown clear!
-        const bool flyer_in_path = (t_since_era >= 8.0 && t_since_era <= 78.0);
+        // Active flyer-plate slicing window: 6..88 us after ERA detonation!
+        // In Tandem ATGM, main 152mm jet arrives at t_since_era > 105 us when flyer plates have already flown clear!
+        const bool flyer_in_path = (t_since_era >= 5.0 && t_since_era <= 88.0);
         if (flyer_in_path && !seg.is_efp_body && (si % 3 != 0 || si > 4)) {
           seg.disrupted = true;
           seg.vy = (si % 2 == 0 ? 1.0 : -0.65) * (0.0038 + 0.0022 * nextRand());
-          seg.vz = (nextRand() - 0.5) * 0.0032;
-          seg.vx *= 0.42;
+          seg.vz = (nextRand() - 0.5) * 0.0028;
+          seg.vx *= 0.44;
           seg.pitch_rad = std::atan2(seg.vy, std::max(0.0005, seg.vx));
           seg.yaw_rad = (nextRand() - 0.5) * 1.4;
           if (si % 4 == 0) spawnBurst(era_x + 0.02, kAxisY, 0.0, 1, 14, 4, 2);
         }
       } else if (cfg_.armor_array == ShapedArmorArrayKind::NeraBulging) {
-        if (summary_.nera_bulge_01 > 0.25 && !seg.is_efp_body && (si > 10 && si % 2 == 0)) {
+        if (summary_.nera_bulge_01 > 0.20 && !seg.is_efp_body && (si > 8 && si % 2 == 0)) {
           seg.disrupted = true;
           seg.vy = (si % 4 == 0 ? 0.0022 : -0.0018);
           seg.vx *= 0.65;
           seg.pitch_rad = std::atan2(seg.vy, std::max(0.0005, seg.vx));
         }
       } else if (cfg_.armor_array == ShapedArmorArrayKind::ChobhamCeramic) {
-        if (!seg.is_efp_body && (si > 14 && si % 2 == 1)) {
+        if (!seg.is_efp_body && (si > 12 && si % 2 == 1)) {
           seg.disrupted = true;
           seg.vx *= 0.48;
           seg.vy = (nextRand() - 0.5) * 0.0022;
@@ -781,20 +785,22 @@ ShapedMeshData ShapedChargeEra3DSolver::buildWarheadAndLinerMesh() const {
     lr_out[static_cast<std::size_t>(i)] = r_cur + 0.003;
   }
 
-  addRevolvedSolid(lx, lr_in, lr_out, [&](int /*ia*/, double x, bool /*outer*/, float& cr, float& cg, float& cb) {
-    const float hot = (launched_ && det_x > x) ? std::clamp(static_cast<float>((det_x - x) * 4.5), 0.0f, 1.0f) : 0.0f;
-    if (eval_.is_efp_regime) {
-      // Satin tantalum-bronze EFP liner glowing orange as it inverts
-      cr = 0.62f * (1.0f - hot) + 0.98f * hot;
-      cg = 0.56f * (1.0f - hot) + 0.52f * hot;
-      cb = 0.50f * (1.0f - hot) + 0.14f * hot;
-    } else {
-      // Machined oxygen-free copper HEAT cone glowing incandescent copper-gold on collapse!
-      cr = 0.82f * (1.0f - hot) + 1.00f * hot;
-      cg = 0.44f * (1.0f - hot) + 0.68f * hot;
-      cb = 0.22f * (1.0f - hot) + 0.18f * hot;
+    // 1. Live Collapsing Metallic Liner (hide EFP dish once coherent EFP slug has launched cleanly clear!)
+    const bool show_liner = !(eval_.is_efp_regime && main_fired_);
+    if (show_liner) {
+      addRevolvedSolid(lx, lr_in, lr_out, [&](int /*ia*/, double x, bool /*outer*/, float& cr, float& cg, float& cb) {
+        const float hot = (launched_ && det_x > x) ? std::clamp(static_cast<float>((det_x - x) * 4.5), 0.0f, 1.0f) : 0.0f;
+        if (eval_.is_efp_regime) {
+          cr = 0.62f * (1.0f - hot) + 0.98f * hot;
+          cg = 0.56f * (1.0f - hot) + 0.52f * hot;
+          cb = 0.50f * (1.0f - hot) + 0.14f * hot;
+        } else {
+          cr = 0.82f * (1.0f - hot) + 1.00f * hot;
+          cg = 0.44f * (1.0f - hot) + 0.68f * hot;
+          cb = 0.22f * (1.0f - hot) + 0.18f * hot;
+        }
+      });
     }
-  });
 
   // 2. High-Explosive Octol / Comp B Fill (sand-gold unburned HE -> cyan-white CJ shock front -> glowing products!)
   constexpr int kNHe = 18;

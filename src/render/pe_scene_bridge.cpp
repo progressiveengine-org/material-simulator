@@ -22137,23 +22137,34 @@ ShapedChargeEraPeScene buildShapedChargeEra3DPEScene(const ShapedChargeEra3DSolv
     out.scene->add(out.era_group);
 
     // 3b. Chobham Composite (Outer Steel + Thick White-Cream SiC/Al2O3 Brittle Armor Ceramic + Gold Kevlar Backing!)
+    // Shifted cleanly to x = 0.04..0.28 m so sloped main RHA at x = 0.62 m NEVER overlaps bottom corner!
     out.chobham_group = fs::make<fs::Group>();
-    auto ch_outer = fs::make<fs::Mesh>(fs::boxGeometry(0.035, 1.15, 1.15), era_steel);
-    ch_outer->position.set(0.14, ShapedChargeEra3DSolver::kAxisY, 0.0);
+    auto ch_outer = fs::make<fs::Mesh>(fs::boxGeometry(0.032, 1.08, 1.08), era_steel);
+    ch_outer->position.set(0.05, ShapedChargeEra3DSolver::kAxisY, 0.0);
     out.chobham_group->add(ch_outer);
     fs::MaterialParams cerp{};
     cerp.color = fs::Color(0xe2e8f0u);
     cerp.specular = fs::Color(0xffffffu);
     cerp.shininess = 68.0;
-    auto ch_cer = fs::make<fs::Mesh>(fs::boxGeometry(0.16, 1.12, 1.12), fs::phong(cerp));
-    ch_cer->position.set(0.245, ShapedChargeEra3DSolver::kAxisY, 0.0);
+    auto ch_cer = fs::make<fs::Mesh>(fs::boxGeometry(0.15, 1.06, 1.06), fs::phong(cerp));
+    ch_cer->position.set(0.145, ShapedChargeEra3DSolver::kAxisY, 0.0);
     out.chobham_group->add(ch_cer);
     fs::MaterialParams kevp{};
     kevp.color = fs::Color(0xca8a04u);
     kevp.shininess = 18.0;
-    auto ch_kev = fs::make<fs::Mesh>(fs::boxGeometry(0.06, 1.12, 1.12), fs::phong(kevp));
-    ch_kev->position.set(0.365, ShapedChargeEra3DSolver::kAxisY, 0.0);
+    auto ch_kev = fs::make<fs::Mesh>(fs::boxGeometry(0.055, 1.06, 1.06), fs::phong(kevp));
+    ch_kev->position.set(0.25, ShapedChargeEra3DSolver::kAxisY, 0.0);
     out.chobham_group->add(ch_kev);
+    // Visible copper-scorched Hertzian penetration channel across Chobham cutaway face once struck!
+    fs::MaterialParams bcp{};
+    bcp.color = fs::Color(0x9a3412u);
+    bcp.emissive = fs::Color(0xea580cu);
+    bcp.emissiveIntensity = 0.55;
+    out.chobham_bore_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.026, 0.044, 0.25, 14), fs::phong(bcp));
+    out.chobham_bore_mesh->rotation.z = -1.5707963267948966;
+    out.chobham_bore_mesh->position.set(0.155, ShapedChargeEra3DSolver::kAxisY, 0.004);
+    out.chobham_bore_mesh->visible = false;
+    out.scene->add(out.chobham_bore_mesh);
     out.scene->add(out.chobham_group);
 
     // 3c. NERA Bulging Sandwich Array (3 slanted steel-elastomer-steel pairs that bulge inward into jet!)
@@ -22163,19 +22174,19 @@ ShapedChargeEraPeScene buildShapedChargeEra3DPEScene(const ShapedChargeEra3DSolv
     rubp.shininess = 10.0;
     auto rub_mat = fs::phong(rubp);
     for (int i = 0; i < 3; ++i) {
-      const double nx = 0.08 + 0.14 * static_cast<double>(i);
-      auto fp = fs::make<fs::Mesh>(fs::boxGeometry(0.018, 0.88, 0.88), era_steel);
+      const double nx = 0.02 + 0.13 * static_cast<double>(i);
+      auto fp = fs::make<fs::Mesh>(fs::boxGeometry(0.018, 0.84, 0.84), era_steel);
       fp->position.set(nx - 0.022, ShapedChargeEra3DSolver::kAxisY, 0.0);
       fp->rotation.z = -0.82;
       out.nera_group->add(fp);
       out.nera_front_plates.push_back(std::move(fp));
 
-      auto rub = fs::make<fs::Mesh>(fs::boxGeometry(0.026, 0.86, 0.86), rub_mat);
+      auto rub = fs::make<fs::Mesh>(fs::boxGeometry(0.026, 0.82, 0.82), rub_mat);
       rub->position.set(nx, ShapedChargeEra3DSolver::kAxisY, 0.0);
       rub->rotation.z = -0.82;
       out.nera_group->add(rub);
 
-      auto rp = fs::make<fs::Mesh>(fs::boxGeometry(0.018, 0.88, 0.88), era_steel);
+      auto rp = fs::make<fs::Mesh>(fs::boxGeometry(0.018, 0.84, 0.84), era_steel);
       rp->position.set(nx + 0.022, ShapedChargeEra3DSolver::kAxisY, 0.0);
       rp->rotation.z = -0.82;
       out.nera_group->add(rp);
@@ -22183,11 +22194,16 @@ ShapedChargeEraPeScene buildShapedChargeEra3DPEScene(const ShapedChargeEra3DSolv
     }
     out.scene->add(out.nera_group);
 
-    // 3d. Spaced Whipple Outer Steel Screen (x = 0.02 m -> 53 cm wide air gap before main RHA at 0.55 m!)
+    // 3d. Spaced Whipple Outer Steel Screen (x = 0.02 m -> wide 60 cm air gap before main RHA at 0.62 m!)
     out.spaced_group = fs::make<fs::Group>();
-    auto scr = fs::make<fs::Mesh>(fs::boxGeometry(0.028, 1.18, 1.18), era_steel);
+    auto scr = fs::make<fs::Mesh>(fs::boxGeometry(0.028, 1.12, 1.12), era_steel);
     scr->position.set(0.02, ShapedChargeEra3DSolver::kAxisY, 0.0);
     out.spaced_group->add(scr);
+    out.spaced_bore_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.036, 0.044, 0.042, 14), fs::phong(bcp));
+    out.spaced_bore_mesh->rotation.z = -1.5707963267948966;
+    out.spaced_bore_mesh->position.set(0.02, ShapedChargeEra3DSolver::kAxisY, 0.004);
+    out.spaced_bore_mesh->visible = false;
+    out.scene->add(out.spaced_bore_mesh);
     out.scene->add(out.spaced_group);
   }
 
@@ -22371,19 +22387,23 @@ void syncShapedChargeEra3DPEScene(ShapedChargeEraPeScene& pe_scene, const Shaped
     }
   }
   if (pe_scene.chobham_group) {
-    pe_scene.chobham_group->visible = (cfg.armor_array == ShapedArmorArrayKind::ChobhamCeramic);
+    const bool is_ch = (cfg.armor_array == ShapedArmorArrayKind::ChobhamCeramic);
+    pe_scene.chobham_group->visible = is_ch;
     pe_scene.chobham_group->scale.set(1.0, 1.0, z_sc);
-    pe_scene.chobham_group->position.z = cut ? -0.28 : 0.0;
+    pe_scene.chobham_group->position.z = cut ? -0.27 : 0.0;
+    if (pe_scene.chobham_bore_mesh) {
+      pe_scene.chobham_bore_mesh->visible = is_ch && s.era_triggered;
+    }
   }
   if (pe_scene.nera_group) {
     const bool is_nera = (cfg.armor_array == ShapedArmorArrayKind::NeraBulging);
     pe_scene.nera_group->visible = is_nera;
     pe_scene.nera_group->scale.set(1.0, 1.0, z_sc);
-    pe_scene.nera_group->position.z = cut ? -0.22 : 0.0;
+    pe_scene.nera_group->position.z = cut ? -0.21 : 0.0;
     if (is_nera) {
       const double b = s.nera_bulge_01 * 0.048;
       for (std::size_t i = 0; i < pe_scene.nera_front_plates.size(); ++i) {
-        const double nx = 0.08 + 0.14 * static_cast<double>(i);
+        const double nx = 0.02 + 0.13 * static_cast<double>(i);
         if (pe_scene.nera_front_plates[i]) {
           pe_scene.nera_front_plates[i]->position.set(nx - 0.022 - b * 0.68, ShapedChargeEra3DSolver::kAxisY + b * 0.72, 0.0);
         }
@@ -22394,9 +22414,13 @@ void syncShapedChargeEra3DPEScene(ShapedChargeEraPeScene& pe_scene, const Shaped
     }
   }
   if (pe_scene.spaced_group) {
-    pe_scene.spaced_group->visible = (cfg.armor_array == ShapedArmorArrayKind::SpacedWhipple);
+    const bool is_sp = (cfg.armor_array == ShapedArmorArrayKind::SpacedWhipple);
+    pe_scene.spaced_group->visible = is_sp;
     pe_scene.spaced_group->scale.set(1.0, 1.0, z_sc);
-    pe_scene.spaced_group->position.z = cut ? -0.295 : 0.0;
+    pe_scene.spaced_group->position.z = cut ? -0.28 : 0.0;
+    if (pe_scene.spaced_bore_mesh) {
+      pe_scene.spaced_bore_mesh->visible = is_sp && s.era_triggered;
+    }
   }
 
   // 4. Sync 32+ Live Jet Segments / Monolithic EFP Body + Copper Slug + ERA Flash!
