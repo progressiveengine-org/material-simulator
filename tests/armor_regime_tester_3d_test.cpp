@@ -175,6 +175,43 @@ int main() {
     sim_bulge.fire();
     for (int i = 0; i < 80; ++i) (void)sim_bulge.step(0.016);
     verifyMesh(sim_bulge.buildDeformedArmorPlateMesh(), "Bulge/Spall cutaway half-plate mesh must be valid");
+
+    // 7. Verify Exact Trajectory-to-Bore Coaxial Alignment on Sloped Armor (obliquity = 40 deg, 100 mm RHA)!
+    {
+      ArmorRegimeConfig obl{};
+      obl.projectile = BallisticProjectileKind::ApcbcSteel;
+      obl.armor = ArmorAlloyKind::Rha300Hb;
+      obl.impact_speed_ms = 1450.0;
+      obl.obliquity_deg = 40.0;
+      obl.thickness_mm = 100.0;
+      obl.proj_diameter_mm = 75.0;
+      ArmorRegimeTester3DSolver sim_obl(obl);
+      const auto g = sim_obl.ballisticGeometry();
+      const double th = 40.0 * (3.14159265358979323846 / 180.0);
+      // Entry and exit world points MUST lie exactly on horizontal flight ray y == kPlateCenterY!
+      check(std::abs(g.y_entry_world - ArmorRegimeTester3DSolver::kPlateCenterY) < 1e-6 &&
+                std::abs(g.y_exit_world - ArmorRegimeTester3DSolver::kPlateCenterY) < 1e-6,
+            "Oblique front-entry and rear-exit world impact points must lie strictly on horizontal projectile ray");
+      check(g.y_entry_local < -0.035 && g.y_exit_local > +0.035 &&
+                std::abs((g.x_exit_world - g.x_entry_world) - (g.t_vis / std::cos(th))) < 1e-6,
+            "Oblique entry->exit span must equal exact LOS thickness T / cos(theta)");
+      sim_obl.fire();
+      for (int i = 0; i < 80; ++i) (void)sim_obl.step(0.016);
+      const auto m_obl = sim_obl.buildDeformedArmorPlateMesh();
+      verifyMesh(m_obl, "Oblique 40 deg perforated armor mesh must be valid");
+      // Verify front ring (ir=0) centroid is centered at y_entry_local and rear ring centroid at y_exit_local!
+      const std::size_t stride = static_cast<std::size_t>(ArmorRegimeTester3DSolver::kNTheta + 1);
+      const std::size_t rear_off = static_cast<std::size_t>(ArmorRegimeTester3DSolver::kNRad + 1) * stride;
+      double fy_sum = 0.0, ry_sum = 0.0;
+      for (int it = 0; it < ArmorRegimeTester3DSolver::kNTheta; ++it) {
+        fy_sum += m_obl.positions[static_cast<std::size_t>(it) * 3u + 1u];
+        ry_sum += m_obl.positions[(rear_off + static_cast<std::size_t>(it)) * 3u + 1u];
+      }
+      const double fy_avg = fy_sum / static_cast<double>(ArmorRegimeTester3DSolver::kNTheta);
+      const double ry_avg = ry_sum / static_cast<double>(ArmorRegimeTester3DSolver::kNTheta);
+      check(std::abs(fy_avg - g.y_entry_local) < 0.005 && std::abs(ry_avg - g.y_exit_local) < 0.005,
+            "Front & rear bore rings must be strictly coaxial with sloped projectile trajectory");
+    }
     sim.setCutawaySection(false);
 
 #if MS_HAS_PROGRESSIVE_ENGINE

@@ -3295,14 +3295,20 @@ struct Pe3DViewportApp {
             ms::syncArmorRegimeTester3DPEScene(at20_pe, *at20_sim);
           }
           sc = at20_pe.scene.get(); cam = at20_pe.camera.get();
+          const auto bg = at20_sim->ballisticGeometry();
+          const bool steep_plate = (at20_sim->config().obliquity_deg > 58.0);
           if (at20_view == 1) {
-            tx = 0.08; ty = 1.65; tz = 0.0; dist = 1.48;
+            tx = bg.x_exit_world + 0.04; ty = bg.y_exit_world; tz = 0.0; dist = steep_plate ? 2.15 : 1.48;
           } else if (at20_view == 2) {
             tx = 0.35; ty = 1.72; tz = 0.0; dist = 5.4;
           } else if (at20_view == 3) {
-            tx = -0.06; ty = 1.66; tz = 0.0; dist = 1.42;
+            const bool is_ric = (at20_sim->evaluation().regime == ms::ArmorImpactRegime::Ricochet);
+            tx = is_ric ? (0.5 * (bg.x_entry_world + bg.x_ric_liftoff_world)) : bg.x_entry_world;
+            ty = is_ric ? (0.5 * (bg.y_entry_world + bg.y_ric_liftoff_world)) : bg.y_entry_world;
+            tz = 0.0;
+            dist = is_ric ? 1.52 : 1.42;
           } else if (at20_view == 4) {
-            tx = 0.04; ty = 1.65; tz = 0.0; dist = 1.42;
+            tx = 0.5 * (bg.x_entry_world + bg.x_exit_world); ty = 1.65; tz = 0.0; dist = 1.40;
           } else {
             tx = 0.30; ty = 1.65; tz = 0.0; dist = 5.0;
           }

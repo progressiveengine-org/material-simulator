@@ -21560,28 +21560,28 @@ ArmorRegimeTesterPeScene buildArmorRegimeTester3DPEScene(const ArmorRegimeTester
       }
     }
 
-    // Incoming Cyan Laser Bore-Sight Trajectory Line (-3.6 m -> 0.0 m)
+    // Incoming Cyan Laser Bore-Sight Trajectory Line (dynamically terminates strictly at exact front-face entry point!)
     fs::MaterialParams bmp{};
     bmp.color = fs::Color(0x38bdf8u);
     bmp.emissive = fs::Color(0x38bdf8u);
     bmp.emissiveIntensity = 1.2;
     bmp.transparent = true;
     bmp.opacity = 0.55;
-    auto in_beam = fs::make<fs::Mesh>(fs::cylinderGeometry(0.012, 0.012, 3.6, 8), fs::phong(bmp));
-    in_beam->position.set(-1.85, ArmorRegimeTester3DSolver::kPlateCenterY, 0.0);
-    in_beam->rotation.z = 1.570796;
-    out.scene->add(in_beam);
+    out.in_beam_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.011, 0.011, 1.0, 8), fs::phong(bmp));
+    out.in_beam_mesh->position.set(-1.85, ArmorRegimeTester3DSolver::kPlateCenterY, 0.0);
+    out.in_beam_mesh->rotation.z = -1.5707963267948966;
+    out.scene->add(out.in_beam_mesh);
 
-    // Live Predicted Exit / Ricochet Trajectory Vector Beam (color-coded by regime!)
+    // Live Predicted Exit / Ricochet Trajectory Vector Beam (dynamically anchored to exact rear bore exit / ricochet prow!)
     fs::MaterialParams ebmp{};
     ebmp.color = fs::Color(0xf97316u);
     ebmp.emissive = fs::Color(0xf97316u);
     ebmp.emissiveIntensity = 1.3;
     ebmp.transparent = true;
     ebmp.opacity = 0.52;
-    out.exit_beam_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.011, 0.011, 2.6, 8), fs::phong(ebmp));
+    out.exit_beam_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.011, 0.011, 1.0, 8), fs::phong(ebmp));
     out.exit_beam_mesh->position.set(1.3, ArmorRegimeTester3DSolver::kPlateCenterY, 0.0);
-    out.exit_beam_mesh->rotation.z = 1.570796;
+    out.exit_beam_mesh->rotation.z = -1.5707963267948966;
     out.scene->add(out.exit_beam_mesh);
 
     // Heavy Armored Bullet-Catcher Sand/Steel Backstop Box at x = +4.4 m
@@ -21829,31 +21829,48 @@ void syncArmorRegimeTester3DPEScene(ArmorRegimeTesterPeScene& pe_scene, const Ar
       pe_scene.plug_mesh->rotation.set(s.plug_rx, s.plug_ry, s.plug_rz + 1.570796);
     }
   }
+  const auto g = sim.ballisticGeometry();
+  // Anchor incoming laser strictly from muzzle (-3.65 m) to exact sloped front-face entry point (x_entry_world, y_entry_world)!
+  if (pe_scene.in_beam_mesh) {
+    const double x0 = -3.65;
+    const double len = std::max(0.25, g.x_entry_world - x0);
+    pe_scene.in_beam_mesh->position.set(x0 + 0.5 * len, g.y_entry_world, 0.0);
+    pe_scene.in_beam_mesh->rotation.z = -1.5707963267948966;
+    pe_scene.in_beam_mesh->scale.set(1.0, len, 1.0);
+  }
   if (pe_scene.exit_beam_mesh) {
     if (ev.regime == ArmorImpactRegime::Ricochet) {
-      const double exit_rad = std::clamp(0.5 * 3.1415926535 - th_rad * 0.84, 0.14, 1.05);
+      // Anchor deflected ricochet beam strictly at front-face gouge prow liftoff point!
+      const double exit_rad = g.ric_exit_rad;
+      const double len = 2.6;
       pe_scene.exit_beam_mesh->visible = true;
-      pe_scene.exit_beam_mesh->position.set(1.2 * std::cos(exit_rad),
-                                            ArmorRegimeTester3DSolver::kPlateCenterY + 1.2 * std::sin(exit_rad), 0.0);
-      pe_scene.exit_beam_mesh->rotation.z = exit_rad - 1.570796;
+      pe_scene.exit_beam_mesh->position.set(g.x_ric_liftoff_world + 0.5 * len * std::cos(exit_rad),
+                                            g.y_ric_liftoff_world + 0.5 * len * std::sin(exit_rad), 0.0);
+      pe_scene.exit_beam_mesh->rotation.z = exit_rad - 1.5707963267948966;
+      pe_scene.exit_beam_mesh->scale.set(1.0, len, 1.0);
       if (pe_scene.exit_beam_mesh->material) {
         pe_scene.exit_beam_mesh->material->color = fs::Color(0x38bdf8u);
         pe_scene.exit_beam_mesh->material->emissive = fs::Color(0x0ea5e9u);
       }
     } else if (ev.regime == ArmorImpactRegime::OvermatchTear) {
       const double defl = ev.ricochet_exit_deg * (3.1415926535 / 180.0);
+      const double len = 2.8;
       pe_scene.exit_beam_mesh->visible = true;
-      pe_scene.exit_beam_mesh->position.set(1.45 * std::cos(defl),
-                                            ArmorRegimeTester3DSolver::kPlateCenterY + 1.45 * std::sin(defl), 0.0);
-      pe_scene.exit_beam_mesh->rotation.z = defl - 1.570796;
+      pe_scene.exit_beam_mesh->position.set(g.x_exit_world + 0.5 * len * std::cos(defl),
+                                            g.y_exit_world + 0.5 * len * std::sin(defl), 0.0);
+      pe_scene.exit_beam_mesh->rotation.z = defl - 1.5707963267948966;
+      pe_scene.exit_beam_mesh->scale.set(1.0, len, 1.0);
       if (pe_scene.exit_beam_mesh->material) {
         pe_scene.exit_beam_mesh->material->color = fs::Color(0x10b981u);
         pe_scene.exit_beam_mesh->material->emissive = fs::Color(0x059669u);
       }
     } else if (ev.regime == ArmorImpactRegime::DirectPenetration) {
+      // Anchor exit trajectory strictly at exact rear-face bore exit (x_exit_world, y_exit_world)!
+      const double len = 3.2;
       pe_scene.exit_beam_mesh->visible = true;
-      pe_scene.exit_beam_mesh->position.set(1.45, ArmorRegimeTester3DSolver::kPlateCenterY, 0.0);
-      pe_scene.exit_beam_mesh->rotation.z = 1.570796;
+      pe_scene.exit_beam_mesh->position.set(g.x_exit_world + 0.5 * len, g.y_exit_world, 0.0);
+      pe_scene.exit_beam_mesh->rotation.z = -1.5707963267948966;
+      pe_scene.exit_beam_mesh->scale.set(1.0, len, 1.0);
       if (pe_scene.exit_beam_mesh->material) {
         pe_scene.exit_beam_mesh->material->color = fs::Color(0xef4444u);
         pe_scene.exit_beam_mesh->material->emissive = fs::Color(0xdc2626u);
@@ -21872,7 +21889,7 @@ void syncArmorRegimeTester3DPEScene(ArmorRegimeTesterPeScene& pe_scene, const Ar
     pe_scene.impact_flash_mesh->visible = show_f;
     if (show_f) {
       const double sc = std::clamp(0.45 + 0.65 * s.flash_intensity, 0.35, 1.35);
-      pe_scene.impact_flash_mesh->position.set(-0.14, ArmorRegimeTester3DSolver::kPlateCenterY, 0.0);
+      pe_scene.impact_flash_mesh->position.set(g.x_entry_world - 0.06, g.y_entry_world, 0.0);
       pe_scene.impact_flash_mesh->scale.set(sc, sc, sc);
       if (pe_scene.impact_flash_mesh->material) {
         pe_scene.impact_flash_mesh->material->opacity = std::clamp(0.38 * s.flash_intensity, 0.05, 0.62);

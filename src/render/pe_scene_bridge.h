@@ -1401,6 +1401,7 @@ struct ArmorRegimeTesterPeScene {
   std::vector<std::shared_ptr<fs::Mesh>> clamp_meshes;
   std::shared_ptr<fs::Group> proj_group;
   std::shared_ptr<fs::Mesh> plug_mesh;
+  std::shared_ptr<fs::Mesh> in_beam_mesh;
   std::shared_ptr<fs::Mesh> exit_beam_mesh;
   std::shared_ptr<fs::Mesh> impact_flash_mesh;
   std::vector<std::shared_ptr<fs::Mesh>> witness_hole_meshes;

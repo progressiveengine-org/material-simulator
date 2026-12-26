@@ -383,6 +383,40 @@ void ArmorRegimeTester3DSolver::fire() {
   summary_.outcome = "PROJECTILE IN FLIGHT TO SLOPED ARMOR";
 }
 
+ArmorBallisticGeometry ArmorRegimeTester3DSolver::ballisticGeometry() const noexcept {
+  ArmorBallisticGeometry g{};
+  const double th = cfg_.obliquity_deg * (kPiA / 180.0);
+  const double ct = std::cos(th);
+  const double st = std::sin(th);
+  g.t_vis = std::clamp(cfg_.thickness_mm * 1e-3, 0.014, 0.24);
+  g.half_t = 0.5 * g.t_vis;
+
+  // Plate rotates by -th around Z: world_x = lx*cos(th) + ly*sin(th), world_y = y0 - lx*sin(th) + ly*cos(th).
+  // Exact horizontal ray world_y == kPlateCenterY intersects front face (lx = -half_t) at ly = -half_t * tan(th)
+  // and rear face (lx = +half_t) at ly = +half_t * tan(th)!
+  const double y_raw = g.half_t * std::tan(th);
+  const double y_off = std::clamp(y_raw, 0.0, 0.44);
+  g.y_entry_local = -y_off;
+  g.y_exit_local = +y_off;
+
+  g.x_entry_world = (-g.half_t) * ct + g.y_entry_local * st;
+  g.y_entry_world = kPlateCenterY - (-g.half_t) * st + g.y_entry_local * ct;
+  g.x_exit_world = (+g.half_t) * ct + g.y_exit_local * st;
+  g.y_exit_world = kPlateCenterY - (+g.half_t) * st + g.y_exit_local * ct;
+
+  // Ricochet sliding gouge begins strictly at y_entry_local and ploughs upward (+local_Y) along front face!
+  const double max_len = std::max(0.18, 0.66 - g.y_entry_local);
+  g.ric_gouge_len = std::clamp(eval_.gouge_length_mm * 1e-3 * 1.45, 0.20, std::min(0.54, max_len));
+  const double ly_lift = g.y_entry_local + g.ric_gouge_len * 0.88;
+  g.x_ric_liftoff_world = (-g.half_t) * ct + ly_lift * st;
+  g.y_ric_liftoff_world = kPlateCenterY - (-g.half_t) * st + ly_lift * ct;
+
+  // Plate upward tangent angle above +X is (pi/2 - th); deflected shell always lifts cleanly ABOVE plate face!
+  const double plate_slope_rad = std::max(0.04, 0.5 * kPiA - th);
+  g.ric_exit_rad = std::clamp(plate_slope_rad + 0.14 + 0.12 * ct, plate_slope_rad + 0.09, 1.12);
+  return g;
+}
+
 void ArmorRegimeTester3DSolver::spawnImpactBurst(bool rear_side, int n_sparks, int n_chunks, int n_smoke) {
   auto allocSlot = [&]() -> BallisticDebris3D* {
     if (particles_.size() < 640u) {
@@ -395,9 +429,9 @@ void ArmorRegimeTester3DSolver::spawnImpactBurst(bool rear_side, int n_sparks, i
     return nullptr;
   };
   const double th = cfg_.obliquity_deg * (kPiA / 180.0);
-  const double t_m = cfg_.thickness_mm * 1e-3;
-  const double bx = rear_side ? (0.5 * t_m / std::max(0.22, std::cos(th)) + 0.08) : (-0.06);
-  const double by = kPlateCenterY + (rear_side ? 0.0 : (0.04 * std::sin(th)));
+  const auto g = ballisticGeometry();
+  const double bx = rear_side ? (g.x_exit_world + 0.06) : (g.x_entry_world - 0.03);
+  const double by = rear_side ? g.y_exit_world : g.y_entry_world;
 
   for (int i = 0; i < n_sparks; ++i) {
     auto* slot = allocSlot();
@@ -493,12 +527,12 @@ ArmorRegimeSummary ArmorRegimeTester3DSolver::step(double dt_s) {
   summary_.flash_intensity *= std::exp(-24.0 * dt);
 
   const double th = cfg_.obliquity_deg * (kPiA / 180.0);
-  const double t_m = cfg_.thickness_mm * 1e-3;
-  const double half_los_m = std::min(0.45, 0.5 * t_m / std::max(0.18, std::cos(th)));
+  const auto g = ballisticGeometry();
 
   if (!summary_.impacted) {
     summary_.proj_x += summary_.proj_vx * dt;
-    if (summary_.proj_x + 0.5 * summary_.proj_len_m >= -half_los_m) {
+    summary_.proj_y = g.y_entry_world;
+    if (summary_.proj_x + 0.5 * summary_.proj_len_m >= g.x_entry_world) {
       summary_.impacted = true;
       impact_time_s_ = time_s_;
       summary_.flash_intensity = 1.65;
@@ -506,10 +540,12 @@ ArmorRegimeSummary ArmorRegimeTester3DSolver::step(double dt_s) {
 
       if (eval_.regime == ArmorImpactRegime::Ricochet) {
         const double v_exit_vis = std::max(2.6, eval_.residual_speed_ms * vis_speed_scale_);
-        const double exit_rad = std::clamp(0.5 * kPiA - th * 0.84, 0.14, 1.05);
+        const double exit_rad = g.ric_exit_rad;
+        summary_.proj_x = g.x_ric_liftoff_world;
+        summary_.proj_y = g.y_ric_liftoff_world;
         summary_.proj_vx = v_exit_vis * std::cos(exit_rad);
         summary_.proj_vy = v_exit_vis * std::sin(exit_rad);
-        summary_.proj_vz = 0.22;
+        summary_.proj_vz = 0.08;
         summary_.proj_pitch_rad = exit_rad;
         summary_.current_speed_ms = eval_.residual_speed_ms;
         summary_.outcome = "RICOCHET! OBLIQUE GOUGE SCAR & UPWARD DEFLECTION";
@@ -529,8 +565,8 @@ ArmorRegimeSummary ArmorRegimeTester3DSolver::step(double dt_s) {
         summary_.proj_pitch_rad = defl_rad * 0.7;
         summary_.current_speed_ms = eval_.residual_speed_ms;
         summary_.plug_active = true;
-        summary_.plug_x = half_los_m + 0.14;
-        summary_.plug_y = kPlateCenterY + 0.08;
+        summary_.plug_x = g.x_exit_world + 0.12;
+        summary_.plug_y = g.y_exit_world + 0.04;
         summary_.plug_z = 0.0;
         plug_vx_ = v_res_vis * 1.10 + 1.2;
         plug_vy_ = 0.85;
@@ -541,13 +577,13 @@ ArmorRegimeSummary ArmorRegimeTester3DSolver::step(double dt_s) {
       } else if (eval_.regime == ArmorImpactRegime::DirectPenetration) {
         const double v_res_vis = std::max(2.6, eval_.residual_speed_ms * vis_speed_scale_);
         summary_.proj_vx = v_res_vis;
-        summary_.proj_vy = -0.06 * v_res_vis * std::sin(th);
+        summary_.proj_vy = 0.0;
         summary_.proj_len_m *= 0.66;
         summary_.current_speed_ms = eval_.residual_speed_ms;
 
         summary_.plug_active = true;
-        summary_.plug_x = half_los_m + 0.12;
-        summary_.plug_y = kPlateCenterY;
+        summary_.plug_x = g.x_exit_world + 0.10;
+        summary_.plug_y = g.y_exit_world;
         summary_.plug_z = 0.0;
         plug_vx_ = v_res_vis * 1.15 + 1.4;
         plug_vy_ = 0.45;
@@ -561,8 +597,8 @@ ArmorRegimeSummary ArmorRegimeTester3DSolver::step(double dt_s) {
         summary_.proj_len_m *= 0.74;
         summary_.current_speed_ms = 0.0;
         summary_.plug_active = true;
-        summary_.plug_x = half_los_m + 0.12;
-        summary_.plug_y = kPlateCenterY;
+        summary_.plug_x = g.x_exit_world + 0.10;
+        summary_.plug_y = g.y_exit_world;
         summary_.plug_z = 0.0;
         plug_vx_ = 4.8;
         plug_vy_ = 0.35;
@@ -587,7 +623,7 @@ ArmorRegimeSummary ArmorRegimeTester3DSolver::step(double dt_s) {
       summary_.proj_x += summary_.proj_vx * dt;
       summary_.proj_y += summary_.proj_vy * dt;
       summary_.proj_z += summary_.proj_vz * dt;
-      summary_.proj_pitch_rad += 3.2 * dt;
+      summary_.proj_pitch_rad += 2.6 * dt;
       if (post_t < 0.18) spawnImpactBurst(false, 8, 1, 1);
     } else if (eval_.regime == ArmorImpactRegime::DirectPenetration ||
                eval_.regime == ArmorImpactRegime::OvermatchTear) {
@@ -614,7 +650,7 @@ ArmorRegimeSummary ArmorRegimeTester3DSolver::step(double dt_s) {
     } else {
       summary_.proj_vx *= std::exp(-12.0 * dt);
       summary_.proj_x = std::min(summary_.proj_x + summary_.proj_vx * dt,
-                                 -half_los_m + (eval_.max_penetration_mm * 1e-3) * 0.45);
+                                 g.x_entry_world - 0.5 * summary_.proj_len_m + (eval_.max_penetration_mm * 1e-3) * 0.45);
       if (eval_.regime == ArmorImpactRegime::BulgeWithSpall && summary_.plug_x >= 2.2 &&
           summary_.witness_plates_pierced < 1) {
         summary_.witness_plates_pierced = 1;
@@ -678,10 +714,11 @@ ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() cons
   //   - Physically authentic steel metallurgy: weathered RHA/AR500 + black carbon soot halo +
   //     iridescent blue-violet 300 C temper HAZ + gleaming bare sheared steel + cooling cherry-orange shear glow!
   ArmorPlateMeshData out{};
+  const auto g = ballisticGeometry();
   const double half_w = 0.5 * kPlateWidthM;
   const double half_h = 0.5 * kPlateHeightM;
-  const double t_vis = std::clamp(cfg_.thickness_mm * 1e-3, 0.014, 0.24);
-  const double half_t = 0.5 * t_vis;
+  const double t_vis = g.t_vis;
+  const double half_t = g.half_t;
   const double prog = summary_.impacted ? summary_.progress_01 : 0.0;
   const double post_t = summary_.impacted ? std::max(0.0, time_s_ - impact_time_s_) : 0.0;
   // Incandescent adiabatic shear glow cools realistically from cherry-orange -> deep red -> tempered/bare steel!
@@ -693,9 +730,25 @@ ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() cons
   const bool perforated = ((eval_.regime == ArmorImpactRegime::DirectPenetration) ||
                            (eval_.regime == ArmorImpactRegime::OvermatchTear)) && (prog > 0.25);
   const bool is_slot_rip = (eval_.regime == ArmorImpactRegime::OvermatchTear);
-  const double slot_stretch = is_slot_rip ? std::clamp(1.75 + 1.45 * std::sin(th_rad), 1.9, 3.2)
-                                          : std::clamp(1.0 / std::max(0.42, std::cos(th_rad * 0.72)), 1.0, 1.75);
+  // Exact oblique cylinder-plane intersection ellipse semi-major stretch = 1 / cos(theta) along plate +Y!
+  const double slot_stretch = is_slot_rip
+                                  ? std::clamp(1.65 + 1.50 * std::sin(th_rad), 1.9, 3.2)
+                                  : std::clamp(1.0 / std::max(0.36, std::cos(th_rad)), 1.0, 2.75);
   const double r_in = perforated ? (r_hole * std::clamp(prog * 1.15, 0.18, 1.0)) : 0.002;
+
+  // Exact ray-aligned deformation centers in plate-local Y:
+  //   Front face entry crater / ricochet gouge start = g.y_entry_local (-half_t * tan(theta))
+  //   Rear face bore exit = g.y_exit_local (+half_t * tan(theta)), bulge/spall dome = 0.80 * g.y_exit_local
+  const double y_front_hit = g.y_entry_local;
+  const double y_rear_hit = (eval_.regime == ArmorImpactRegime::DirectPenetration ||
+                             eval_.regime == ArmorImpactRegime::OvermatchTear)
+                                ? g.y_exit_local
+                                : (g.y_exit_local * 0.80);
+  // Cluster polar mesh rings tightly around the impact center (or midpoint of ricochet gouge trench!)
+  const double y_front_polar = (eval_.regime == ArmorImpactRegime::Ricochet)
+                                   ? std::clamp(y_front_hit + 0.45 * g.ric_gouge_len, -0.45, +0.45)
+                                   : y_front_hit;
+  const double y_rear_polar = y_rear_hit;
 
   // Base armor alloy RGB (dark weathered matte mill-scale steel so sheared edges, cracks & HAZ pop naturally!)
   float base_r = 0.19f, base_g = 0.22f, base_b = 0.20f;  // Dark olive-graphite mill-scale RHA 300 HB
@@ -718,28 +771,23 @@ ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() cons
   const double phi_start = cut ? kPiA : 0.0;
   const double phi_span = cut ? kPiA : (2.0 * kPiA);
 
-  // Maps polar (s in [0..1], phi) -> plate-local (ly, lz) with cubic clustering near impact center & exact square perimeter!
-  auto polarToYZ = [&](double s, double phi, double& ly, double& lz) {
+  // Convex polar-to-square map centered at exact ray-intersection y_center (y_front_polar / y_rear_polar),
+  // converging identically to the exact outer square perimeter at s = 1 so Section 2 perimeter & Section 5 cutaway are 100% seamless!
+  auto polarToYZ = [&](double s, double phi, double y_center, double& ly, double& lz) {
     const double cp = std::cos(phi);
     const double sp = std::sin(phi);
-    const double r_sq = half_w / std::max(0.001, std::max(std::abs(cp), std::abs(sp)));
-    const double ws = 0.20 * s + 0.80 * std::pow(s, 2.25);
-    // Elliptical inner bore (elongated along +Y slope during oblique penetration / overmatch slot rip!)
+    const double r_edge0 = half_w / std::max(0.001, std::max(std::abs(cp), std::abs(sp)));
+    const double y_edge = r_edge0 * cp;
+    const double z_edge = r_edge0 * sp;
+    // Inner oblique ellipse at s = 0 centered exactly at (y_center, 0)
     const double a_in = r_in * slot_stretch;
     const double b_in = r_in;
-    const double y_in = a_in * cp + (is_slot_rip && prog > 0.1 ? (0.08 * prog * (1.0 - s)) : 0.0);
+    const double y_in = y_center + a_in * cp;
     const double z_in = b_in * sp;
-    // Smooth concentric rings around bore morphing smoothly into exact square plate boundary at s = 1!
-    const double r_circ = std::min(r_sq, r_in + ws * (half_w * 0.92 - r_in));
-    const double blend_sq = std::clamp((s - 0.52) / 0.48, 0.0, 1.0);
-    const double bsq = blend_sq * blend_sq * (3.0 - 2.0 * blend_sq);
-    const double r_out = r_circ * (1.0 - bsq) + (r_in + ws * (r_sq - r_in)) * bsq;
-    const double y_out = r_out * cp;
-    const double z_out = r_out * sp;
-    // Blend inner ellipse to outer radial coordinate cleanly
-    const double e_mix = std::exp(-s * 4.5);
-    ly = y_in * e_mix + y_out * (1.0 - e_mix);
-    lz = z_in * e_mix + z_out * (1.0 - e_mix);
+    // Cubic radial clustering packs rings tightly (4-6 mm) right around the entry/exit bore & crater lip!
+    const double ws = 0.16 * s + 0.84 * std::pow(s, 2.35);
+    ly = y_in * (1.0 - ws) + y_edge * ws;
+    lz = z_in * (1.0 - ws) + z_edge * ws;
     ly = std::clamp(ly, -half_h, +half_h);
     lz = std::clamp(lz, -half_w, +half_w);
     if (cut && std::abs(lz) < 1e-4) lz = 0.0;
@@ -779,8 +827,11 @@ ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() cons
 
   auto evalFace = [&](bool is_rear, double ly, double lz, double& out_x,
                       float& cr, float& cg, float& cb) {
-    const double r = std::hypot(ly, lz);
-    const double phi = std::atan2(lz, ly);
+    // Evaluate all craters, lips, bulges & gouges relative to exact ray-plane intersection y_hit!
+    const double y_hit = is_rear ? y_rear_hit : y_front_hit;
+    const double ly_rel = ly - y_hit;
+    const double r = std::hypot(ly_rel, lz);
+    const double phi = std::atan2(lz, ly_rel);
     // Clamped-edge global membrane bowing + thin-plate radial buckle creases!
     const double bow_mode = std::cos(kPiA * std::clamp(ly / kPlateHeightM, -0.5, 0.5)) *
                             std::cos(kPiA * std::clamp(lz / kPlateWidthM, -0.5, 0.5));
@@ -792,21 +843,26 @@ ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() cons
     float soot_w = 0.0f, temper_w = 0.0f, bare_w = 0.0f, glow_w = 0.0f;
 
     if (prog > 1e-3) {
-      const double r_ell = std::hypot(ly / slot_stretch, lz);
+      const double r_ell = std::hypot(ly_rel / slot_stretch, lz);
       const double r_norm = r_ell / std::max(0.022, r_hole);
+      // Oblique impact pushes more forged coronet metal uphill (+local_Y, cos(phi) > 0) along sliding path!
+      const double oblique_asym = 1.0 + 0.34 * std::sin(th_rad) * std::cos(phi);
 
       if (eval_.regime == ArmorImpactRegime::Ricochet) {
-        const double gouge_l = std::clamp(eval_.gouge_length_mm * 1e-3 * 1.45, 0.20, 0.62);
-        const double w_g = std::max(0.032, r_hole * 1.08);
-        const double along = std::clamp((ly + 0.06) / gouge_l, 0.0, 1.0);
-        const double in_len = (ly >= -0.06 && ly <= gouge_l) ? std::pow(std::sin(kPiA * along), 0.75) : 0.0;
+        // Gouge starts strictly at ly == y_front_hit (exact incoming ray touch point!) and ploughs uphill to +ric_gouge_len!
+        const double gouge_l = g.ric_gouge_len;
+        const double w_g = std::max(0.032, r_hole * 1.05);
+        const double u_along = ly_rel / std::max(0.10, gouge_l);
+        const double in_len = (u_along >= -0.06 && u_along <= 1.02)
+                                  ? std::pow(std::sin(kPiA * std::clamp((u_along + 0.06) / 1.08, 0.0, 1.0)), 0.72)
+                                  : 0.0;
         if (!is_rear) {
           // Deep U-shaped machined sliding scoop furrow + rolled-over metallic prow & side ridges!
           const double trench = in_len * std::exp(-(lz * lz) / (w_g * w_g * 0.72));
           const double ridge = in_len * std::exp(-std::pow((std::abs(lz) - w_g * 1.25) / (w_g * 0.42), 2.0));
-          const double prow = std::exp(-std::pow((ly - gouge_l * 0.88) / (w_g * 0.75), 2.0)) *
-                              std::exp(-(lz * lz) / (w_g * w_g * 1.8));
-          const double depth = std::clamp(eval_.max_penetration_mm * 1e-3 * 1.6, 0.024, t_vis * 0.60);
+          const double prow = std::exp(-std::pow((ly_rel - gouge_l * 0.90) / (w_g * 0.72), 2.0)) *
+                              std::exp(-(lz * lz) / (w_g * w_g * 1.75));
+          const double depth = std::clamp(eval_.max_penetration_mm * 1e-3 * 1.6, 0.024, t_vis * 0.58);
           dx += prog * (depth * trench - 0.036 * ridge - 0.048 * prow);
           bare_w = static_cast<float>(prog * (0.94 * trench + 0.72 * ridge + 0.65 * prow));
           glow_w = static_cast<float>(prog * (0.85 * trench + 0.45 * prow));
@@ -814,14 +870,14 @@ ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() cons
           soot_w = static_cast<float>(prog * 0.85 * in_len *
                                       std::exp(-std::pow((std::abs(lz) - w_g * 1.95) / (w_g * 0.85), 2.0)));
         } else {
-          // Subtle back-face plastic ripple under deep grazing gouge
+          // Subtle back-face plastic ripple directly beneath grazing gouge
           dx += prog * 0.012 * in_len * std::exp(-(lz * lz) / (w_g * w_g * 2.5));
           temper_w = static_cast<float>(prog * 0.35 * in_len * std::exp(-(lz * lz) / (w_g * w_g * 2.0)));
         }
       } else if (eval_.regime == ArmorImpactRegime::OvermatchTear) {
         // Giant shell vs thin sheet: deep folded entry rim + violent outward-curling torn slot lips!
         const double rim = std::exp(-std::pow((r_norm - 1.18) / 0.38, 2.0));
-        const double lip_mod = 0.75 + 0.38 * std::cos(4.0 * phi + 0.3);
+        const double lip_mod = (0.75 + 0.38 * std::cos(4.0 * phi + 0.3)) * oblique_asym;
         const double soot_ring = std::exp(-std::pow((r_norm - 2.15) / 0.72, 2.0));
         const double haz_ring = std::exp(-std::pow((r_norm - 1.62) / 0.35, 2.0));
         if (!is_rear) {
@@ -839,7 +895,7 @@ ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() cons
         const double pits = 1.0 + 0.24 * std::cos(7.0 * phi + 0.5) * std::sin(r_sp * 4.2);
         if (!is_rear) {
           const double crater = std::exp(-(r_sp * r_sp) / 1.15) * pits;
-          const double rim = std::exp(-std::pow((r_sp - 1.25) / 0.34, 2.0));
+          const double rim = std::exp(-std::pow((r_sp - 1.25) / 0.34, 2.0)) * oblique_asym;
           const double soot = std::exp(-std::pow((r_sp - 1.95) / 0.65, 2.0));
           dx += prog * (0.036 * crater - 0.026 * rim);
           bare_w = static_cast<float>(prog * (0.85 * crater + 0.72 * rim));
@@ -852,25 +908,25 @@ ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() cons
           temper_w = static_cast<float>(prog * 0.55 * dome);
         }
       } else if (eval_.regime == ArmorImpactRegime::DirectPenetration) {
-        // Forged upturned front coronet lip (rolled-back steel!) + stepped rear exit shoulder + soot/temper rings!
+        // Forged upturned front coronet lip (asymmetric uphill along oblique entry!) + stepped rear exit shoulder!
         const double rim = std::exp(-std::pow((r_norm - 1.16) / 0.34, 2.0));
-        const double crown_ruffle = 0.82 + 0.28 * std::cos(6.0 * phi + 0.4) + 0.14 * std::sin(11.0 * phi);
+        const double crown_ruffle = (0.82 + 0.26 * std::cos(6.0 * phi + 0.4) + 0.12 * std::sin(11.0 * phi)) * oblique_asym;
         const double haz = std::exp(-std::pow((r_norm - 1.60) / 0.36, 2.0));
         const double soot = std::exp(-std::pow((r_norm - 2.25) / 0.78, 2.0));
         if (!is_rear) {
           // Rolled-back upturned forged entry lip (-X) + subtle inward shear bevel right at bore mouth
           const double bevel = std::exp(-std::pow((r_norm - 0.96) / 0.16, 2.0));
-          dx += prog * (-0.072 * rim * crown_ruffle + 0.028 * bevel);
+          dx += prog * (-0.064 * rim * crown_ruffle + 0.024 * bevel);
           bare_w = static_cast<float>(prog * (0.90 * rim + 0.94 * bevel));
           glow_w = static_cast<float>(prog * (0.82 * bevel + 0.48 * rim));
           temper_w = static_cast<float>(prog * 0.88 * haz);
           soot_w = static_cast<float>(prog * 0.88 * soot);
         } else {
-          // Rear plastic dome shoulder + radial stress cracks around the punched exit bore!
+          // Rear plastic dome shoulder + radial stress cracks around the ray-aligned exit bore!
           const double shoulder = std::exp(-std::pow((r_norm - 1.30) / 0.65, 2.0));
           const double rad_crack = std::pow(std::max(0.0, std::cos(6.0 * phi)), 12.0) *
                                    std::exp(-std::pow((r_norm - 1.45) / 0.55, 2.0));
-          dx += prog * (+0.088 * shoulder * crown_ruffle - 0.010 * rad_crack);
+          dx += prog * (+0.078 * shoulder * crown_ruffle - 0.010 * rad_crack);
           bare_w = static_cast<float>(prog * 0.85 * rim);
           glow_w = static_cast<float>(prog * 0.72 * rim);
           temper_w = static_cast<float>(prog * 0.85 * haz);
@@ -878,8 +934,8 @@ ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() cons
         }
       } else {
         // BULGE_DENT or BULGE_SPALL:
-        // Front: deep smooth forged cavity + dramatic rolled-back coronet lip!
-        // Rear: wide hemispherical plastic dome bulge + star-pattern radial tensile cracks + stepped Hopkinson spall!
+        // Front: deep smooth forged cavity at y_front_hit + asymmetric rolled-back coronet lip!
+        // Rear: wide hemispherical plastic dome bulge at y_rear_hit + star radial tensile cracks + stepped Hopkinson spall!
         const double r_c = r / std::max(0.036, r_hole * 1.18);
         const double bulge_m = std::clamp(eval_.rear_bulge_mm * 1e-3 * 2.15, 0.048, 0.215);
         const double depth_m = std::clamp(eval_.max_penetration_mm * 1e-3 * 0.88, 0.040, t_vis * 0.88);
@@ -887,9 +943,9 @@ ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() cons
         const double soot = std::exp(-std::pow((r_c - 2.55) / 0.82, 2.0));
         if (!is_rear) {
           const double cavity = std::exp(-(r_c * r_c) / 1.05);
-          const double coronet = (0.82 + 0.28 * std::cos(5.0 * phi)) *
+          const double coronet = (0.82 + 0.24 * std::cos(5.0 * phi)) * oblique_asym *
                                  std::exp(-std::pow((r_c - 1.38) / 0.36, 2.0));
-          dx += prog * (+depth_m * cavity - 0.068 * coronet);
+          dx += prog * (+depth_m * cavity - 0.064 * coronet);
           bare_w = static_cast<float>(prog * (0.94 * cavity + 0.86 * coronet));
           glow_w = static_cast<float>(prog * (0.84 * cavity + 0.42 * coronet));
           temper_w = static_cast<float>(prog * 0.88 * haz);
@@ -902,7 +958,6 @@ ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() cons
           double spall_step = 0.0;
           float spall_bare = 0.0f;
           if (eval_.regime == ArmorImpactRegime::BulgeWithSpall) {
-            // Sharp jagged stepped Hopkinson scab crater torn right off the dome apex + crystalline fracture roughness!
             const double scab_r = 1.48 * (1.0 + 0.20 * std::cos(5.0 * phi + 0.7) + 0.11 * std::sin(9.0 * phi));
             const double in_scab = 1.0 / (1.0 + std::exp((r_c - scab_r) * 9.5));
             const double cryst_rough = 0.007 * (std::sin(13.0 * phi + r_c * 14.0) * std::cos(7.0 * phi - r_c * 9.0));
@@ -934,12 +989,13 @@ ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() cons
 
   auto emitFace = [&](bool is_rear) {
     const std::uint32_t base = static_cast<std::uint32_t>(out.positions.size() / 3u);
+    const double y_polar = is_rear ? y_rear_polar : y_front_polar;
     for (int ir = 0; ir <= kNRad; ++ir) {
       const double s = static_cast<double>(ir) / static_cast<double>(kNRad);
       for (int it = 0; it <= n_th; ++it) {
         const double phi = phi_start + phi_span * (static_cast<double>(it) / static_cast<double>(n_th));
         double ly = 0.0, lz = 0.0, lx = 0.0;
-        polarToYZ(s, phi, ly, lz);
+        polarToYZ(s, phi, y_polar, ly, lz);
         float cr = 0.3f, cg = 0.3f, cb = 0.3f;
         evalFace(is_rear, ly, lz, lx, cr, cg, cb);
         out.positions.push_back(static_cast<float>(lx));
@@ -1000,21 +1056,23 @@ ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() cons
     }
   }
 
-  // 3. Solid Grooved Interior Through-Bore Tunnel Wall (when perforated -- connects front crater to rear exit!)
+  // 3. Solid Grooved Interior Through-Bore Tunnel Wall (strictly coaxial with oblique projectile trajectory!)
   if (perforated) {
     constexpr int kNTun = 8;
     const std::uint32_t tun_base = static_cast<std::uint32_t>(out.positions.size() / 3u);
     for (int ia = 0; ia <= kNTun; ++ia) {
       const double u = static_cast<double>(ia) / static_cast<double>(kNTun);
-      // Slight hourglass adiabatic shear choke in mid-thickness!
-      const double pinch = 1.0 - 0.14 * std::sin(kPiA * u);
+      // Slight hourglass adiabatic shear choke centered strictly around the oblique bore centerline yc_u!
+      const double pinch = 1.0 - 0.12 * std::sin(kPiA * u);
+      const double yc_u = y_front_hit + (y_rear_hit - y_front_hit) * u;
       for (int it = 0; it <= n_th; ++it) {
         const std::uint32_t fi = front_base + static_cast<std::uint32_t>(it);
         const std::uint32_t ri = rear_base + static_cast<std::uint32_t>(it);
         const double fx = out.positions[fi * 3u + 0u], fy = out.positions[fi * 3u + 1u], fz = out.positions[fi * 3u + 2u];
         const double rx = out.positions[ri * 3u + 0u], ry = out.positions[ri * 3u + 1u], rz = out.positions[ri * 3u + 2u];
         const double px = fx + (rx - fx) * u;
-        const double py = (fy + (ry - fy) * u) * pinch;
+        const double py_rel = (fy - y_front_hit) * (1.0 - u) + (ry - y_rear_hit) * u;
+        const double py = yc_u + py_rel * pinch;
         const double pz = (fz + (rz - fz) * u) * pinch;
         out.positions.push_back(static_cast<float>(px));
         out.positions.push_back(static_cast<float>(py));
@@ -1054,16 +1112,22 @@ ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() cons
       constexpr int kPW = 4;
       const double curl_max = (is_slot_rip ? 1.85 : 1.48) * prog;  // Curled outward 85-106 deg!
 
-      // Evaluate solid petal surface vertex (side = 0 inner torn face, side = 1 outer rolled steel skin)
+      // Evaluate solid petal surface vertex aligned with oblique projectile exit trajectory!
+      // In plate-local frame, exiting shell travels along axis = (cos(th_eff), sin(th_eff), 0).
+      const double th_eff = th_rad * 0.85;
+      const double ax_x = std::cos(th_eff);
+      const double ax_y = std::sin(th_eff);
       auto evalPetalPos = [&](int side, int il, int iw, double& px, double& py, double& pz,
                               double& out_v, double& out_uw) {
         const double v = static_cast<double>(il) / static_cast<double>(kPL);
         const double uw = (static_cast<double>(iw) / static_cast<double>(kPW)) * 2.0 - 1.0;
         const double w_taper = 1.0 - 0.36 * v * v;
         const double phi = phi_c + uw * half_ang * w_taper;
-        // Anchor petal root seamlessly onto the deformed rear bore lip at angle phi!
-        const double ry0 = r_in * slot_stretch * std::cos(phi);
-        const double rz0 = r_in * std::sin(phi);
+        const double cp = std::cos(phi);
+        const double sp = std::sin(phi);
+        // Anchor petal root seamlessly onto the ray-aligned rear exit bore ellipse (centered at y_rear_hit)!
+        const double ry0 = y_rear_hit + r_in * slot_stretch * cp;
+        const double rz0 = r_in * sp;
         double rx0 = +half_t;
         float rcr = 0.5f, rcg = 0.5f, rcb = 0.5f;
         evalFace(true, ry0, rz0, rx0, rcr, rcg, rcb);
@@ -1072,11 +1136,12 @@ ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() cons
         const double cur_len = petal_len * v + tip_jag;
         const double ang_curl = curl_max * v * v;
         const double thick_off = (side == 0) ? 0.0 : -petal_thick * (1.0 - 0.42 * v);
-        const double dx_p = cur_len * std::cos(ang_curl) + thick_off * std::sin(ang_curl);
-        const double dr_p = cur_len * std::sin(ang_curl) - thick_off * std::cos(ang_curl);
-        px = rx0 + dx_p;
-        py = (r_in * slot_stretch + dr_p) * std::cos(phi);
-        pz = (r_in + dr_p) * std::sin(phi);
+        // Orthonormal basis around projectile flight axis: axial = (ax_x, ax_y, 0), radial(phi) = (-ax_y*cp, ax_x*cp, sp)
+        const double axial_d = cur_len * std::cos(ang_curl) + thick_off * std::sin(ang_curl);
+        const double radial_d = cur_len * std::sin(ang_curl) - thick_off * std::cos(ang_curl);
+        px = rx0 + axial_d * ax_x + radial_d * (-ax_y * cp);
+        py = ry0 + axial_d * ax_y + radial_d * (ax_x * cp);
+        pz = rz0 + radial_d * sp;
         if (cut && pz > -0.001) pz = -0.001;
         out_v = v;
         out_uw = uw;

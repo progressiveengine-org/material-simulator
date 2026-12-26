@@ -110,6 +110,23 @@ struct ArmorPlateMeshData {
   std::vector<std::uint32_t> indices;
 };
 
+/// Exact shared ballistic ray-vs-sloped-plate intersection geometry (single source of truth for
+/// projectile impact, 3D deformed mesh entry/exit/tunnel/petals, ricochet gouge & laser beams!).
+struct ArmorBallisticGeometry {
+  double t_vis = 0.10;
+  double half_t = 0.05;
+  double y_entry_local = 0.0;        // Plate-local Y where incoming world ray hits front face (-half_t)
+  double y_exit_local = 0.0;         // Plate-local Y where through-ray exits rear face (+half_t)
+  double x_entry_world = -0.05;      // World X where incoming horizontal ray meets front face
+  double y_entry_world = 1.65;       // World Y of entry impact point (= kPlateCenterY)
+  double x_exit_world = +0.05;       // World X where through-ray leaves rear face
+  double y_exit_world = 1.65;        // World Y of exit point (= kPlateCenterY)
+  double ric_gouge_len = 0.32;       // Plate-local sliding gouge length along +Y on front face
+  double x_ric_liftoff_world = 0.0;  // World X where ricocheting shell lifts off end of gouge prow
+  double y_ric_liftoff_world = 1.65; // World Y where ricocheting shell lifts off end of gouge prow
+  double ric_exit_rad = 0.35;        // World deflection angle above +X (strictly above plate slope!)
+};
+
 struct ArmorRegimeSummary {
   double sim_time_s = 0.0;
   ArmorImpactRegime predicted_regime = ArmorImpactRegime::BulgeDent;
@@ -174,6 +191,7 @@ class ArmorRegimeTester3DSolver {
   [[nodiscard]] ArmorRegimeSummary step(double dt_s);
 
   [[nodiscard]] static RegimePointEval evaluatePoint(const ArmorRegimeConfig& cfg) noexcept;
+  [[nodiscard]] ArmorBallisticGeometry ballisticGeometry() const noexcept;
   [[nodiscard]] RegimeSweepResult computeRegimeSweep() const;
   [[nodiscard]] ArmorPlateMeshData buildDeformedArmorPlateMesh() const;
 
