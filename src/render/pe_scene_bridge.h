@@ -1396,7 +1396,9 @@ struct ArmorRegimeTesterPeScene {
   std::shared_ptr<fs::Scene> scene;
   std::shared_ptr<fs::Camera> camera;
   std::shared_ptr<fs::Group> plate_pivot_group;
+  std::shared_ptr<fs::Group> front_trunnion_group;
   std::shared_ptr<fs::Mesh> armor_plate_mesh;
+  std::vector<std::shared_ptr<fs::Mesh>> clamp_meshes;
   std::shared_ptr<fs::Group> proj_group;
   std::shared_ptr<fs::Mesh> plug_mesh;
   std::shared_ptr<fs::Mesh> exit_beam_mesh;
@@ -1405,7 +1407,7 @@ struct ArmorRegimeTesterPeScene {
   std::vector<std::shared_ptr<fs::Mesh>> chunk_meshes;
   std::shared_ptr<fs::Points> spark_cloud;
   std::shared_ptr<fs::Points> smoke_cloud;
-  int view_mode = 0;  // 0=3/4 Proving-Ground Hero, 1=Rear Bulge/Exit Petals & Witness Stack, 2=Pure Side Profile (Obliquity & Ricochet), 3=Front Crater/Gouge Close-Up
+  int view_mode = 0;  // 0=3/4 Proving-Ground Hero, 1=Rear Bulge/Exit Petals, 2=Pure Side Profile, 3=Front Crater/Gouge Close-Up, 4=Metallurgical Cross-Section Cutaway Macro
 };
 
 [[nodiscard]] ArmorRegimeTesterPeScene buildArmorRegimeTester3DPEScene(const ArmorRegimeTester3DSolver& sim);

@@ -48,6 +48,7 @@ struct ArmorRegimeConfig {
   double obliquity_deg = 42.0;       // Impact obliquity from plate normal [0 .. 86 deg]
   double thickness_mm = 100.0;       // Normal armor plate thickness T [4 .. 220 mm]
   double proj_diameter_mm = 75.0;    // Projectile diameter D [20 .. 155 mm]
+  bool cutaway_section = false;      // Live half-plate metallurgical cross-section cutaway (z <= 0)!
 };
 
 struct RegimePointEval {
@@ -161,11 +162,13 @@ class ArmorRegimeTester3DSolver {
   static constexpr double kPlateCenterY = 1.65;
   static constexpr double kPlateWidthM = 1.60;
   static constexpr double kPlateHeightM = 1.60;
-  static constexpr int kGridN = 32;
+  static constexpr int kNTheta = 48;  // High-res circumferential polar sectors (7.5 deg)
+  static constexpr int kNRad = 22;    // Cubic-clustered radial rings (4-6 mm around crater/bore!)
 
   explicit ArmorRegimeTester3DSolver(const ArmorRegimeConfig& cfg = {});
 
   void configure(const ArmorRegimeConfig& cfg);
+  void setCutawaySection(bool enabled) noexcept { cfg_.cutaway_section = enabled; }
   void reset();
   void fire();
   [[nodiscard]] ArmorRegimeSummary step(double dt_s);

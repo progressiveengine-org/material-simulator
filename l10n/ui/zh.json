@@ -569,5 +569,6 @@
   "ui.m58_edge_overmatch": "极限：152mm 击 10mm @78°（撕裂！）",
   "ui.m58_edge_slowplug": "极限：152mm 280m/s（大凹陷+冲塞）",
   "ui.m58_edge_shatter": "极限：40mm APCR 破片带（AR500）",
-  "ui.m58_edge_graze": "对比：152mm 击 140mm @78°（跳弹）"
+  "ui.m58_edge_graze": "对比：152mm 击 140mm @78°（跳弹）",
+  "ui.m58_cutaway": "半板金相剖面视图 (z <= 0)"
 }

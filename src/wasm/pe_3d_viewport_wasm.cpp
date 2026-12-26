@@ -788,6 +788,7 @@ struct Pe3DViewportApp {
   std::string at20_armor = "rha_300hb";
   double at20_speed_ms = 920.0, at20_obliq_deg = 42.0, at20_thick_mm = 100.0, at20_caliber_mm = 75.0;
   int at20_view = 0;
+  bool at20_cutaway = false;
   bool at20_user_interacted = false;
   std::unique_ptr<ms::ArmorRegimeTester3DSolver> at20_sim;
   ms::ArmorRegimeTesterPeScene at20_pe{};
@@ -1932,16 +1933,19 @@ struct Pe3DViewportApp {
     c.obliquity_deg = std::clamp(at20_obliq_deg, 0.0, 86.0);
     c.thickness_mm = std::clamp(at20_thick_mm, 4.0, 220.0);
     c.proj_diameter_mm = std::clamp(at20_caliber_mm, 20.0, 155.0);
+    c.cutaway_section = at20_cutaway;
     at20_sim = std::make_unique<ms::ArmorRegimeTester3DSolver>(c);
     at20_sim->fire();
     at20_pe = ms::buildArmorRegimeTester3DPEScene(*at20_sim);
     ms::setArmorRegimeTesterCameraView(at20_pe, at20_view);
     if (at20_view == 1) {
-      orbit.target_yaw = 0.62; orbit.target_pitch = 0.14;   // Unobstructed Rear-3/4 straight onto bulge dome & exit petals!
+      orbit.target_yaw = 0.66; orbit.target_pitch = 0.15;   // Unobstructed Rear-3/4 macro onto bulge dome & exit petals!
     } else if (at20_view == 2) {
       orbit.target_yaw = 0.02; orbit.target_pitch = 0.06;   // Pure Side Profile (obliquity slope + ricochet arc!)
     } else if (at20_view == 3) {
-      orbit.target_yaw = -0.95; orbit.target_pitch = 0.16;  // Front-3/4 crater / ricochet gouge close-up!
+      orbit.target_yaw = -0.92; orbit.target_pitch = 0.15;  // Front-3/4 macro onto crater coronet / ricochet gouge!
+    } else if (at20_view == 4) {
+      orbit.target_yaw = 0.10; orbit.target_pitch = 0.07;   // Metallurgical Cross-Section Cutaway Macro (z = 0)!
     } else {
       orbit.target_yaw = -0.42; orbit.target_pitch = 0.16;  // Proving-ground 3/4 hero!
     }
@@ -3292,13 +3296,15 @@ struct Pe3DViewportApp {
           }
           sc = at20_pe.scene.get(); cam = at20_pe.camera.get();
           if (at20_view == 1) {
-            tx = 0.25; ty = 1.65; tz = 0.0; dist = 3.1;
+            tx = 0.16; ty = 1.65; tz = 0.0; dist = 2.45;
           } else if (at20_view == 2) {
-            tx = 0.35; ty = 1.72; tz = 0.0; dist = 5.6;
+            tx = 0.35; ty = 1.72; tz = 0.0; dist = 5.4;
           } else if (at20_view == 3) {
-            tx = -0.15; ty = 1.68; tz = 0.0; dist = 3.2;
+            tx = -0.10; ty = 1.68; tz = 0.0; dist = 2.35;
+          } else if (at20_view == 4) {
+            tx = 0.05; ty = 1.65; tz = 0.0; dist = 2.05;
           } else {
-            tx = 0.30; ty = 1.65; tz = 0.0; dist = 5.2;
+            tx = 0.30; ty = 1.65; tz = 0.0; dist = 5.0;
           }
         }
         break;
@@ -6775,19 +6781,32 @@ PE3D_EXPORT void pe3d_armor_tester20_reset() {
   }
 }
 PE3D_EXPORT void pe3d_armor_tester20_set_view(int view_idx) {
-  g_app.at20_view = std::clamp(view_idx, 0, 3);
+  g_app.at20_view = std::clamp(view_idx, 0, 4);
   if (g_app.at20_pe.scene) {
     ms::setArmorRegimeTesterCameraView(g_app.at20_pe, g_app.at20_view);
     if (g_app.at20_sim) ms::syncArmorRegimeTester3DPEScene(g_app.at20_pe, *g_app.at20_sim);
   }
   if (g_app.at20_view == 1) {
-    g_app.orbit.target_yaw = 0.62; g_app.orbit.target_pitch = 0.14; g_app.orbit.target_zoom = 1.0;
+    g_app.orbit.target_yaw = 0.66; g_app.orbit.target_pitch = 0.15; g_app.orbit.target_zoom = 1.0;
   } else if (g_app.at20_view == 2) {
     g_app.orbit.target_yaw = 0.02; g_app.orbit.target_pitch = 0.06; g_app.orbit.target_zoom = 1.0;
   } else if (g_app.at20_view == 3) {
-    g_app.orbit.target_yaw = -0.95; g_app.orbit.target_pitch = 0.16; g_app.orbit.target_zoom = 1.0;
+    g_app.orbit.target_yaw = -0.92; g_app.orbit.target_pitch = 0.15; g_app.orbit.target_zoom = 1.0;
+  } else if (g_app.at20_view == 4) {
+    g_app.orbit.target_yaw = 0.10; g_app.orbit.target_pitch = 0.07; g_app.orbit.target_zoom = 1.0;
   } else {
     g_app.orbit.target_yaw = -0.42; g_app.orbit.target_pitch = 0.16; g_app.orbit.target_zoom = 1.0;
+  }
+}
+PE3D_EXPORT void pe3d_armor_tester20_set_cutaway(int enabled) {
+  g_app.at20_cutaway = (enabled != 0);
+  if (!g_app.at20_sim) {
+    if (g_app.ready) g_app.rebuildArmorTester20();
+    return;
+  }
+  g_app.at20_sim->setCutawaySection(g_app.at20_cutaway);
+  if (g_app.at20_pe.scene) {
+    ms::syncArmorRegimeTester3DPEScene(g_app.at20_pe, *g_app.at20_sim);
   }
 }
 PE3D_EXPORT const char* pe3d_armor_tester20_status_json() {

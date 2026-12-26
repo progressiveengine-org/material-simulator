@@ -1142,6 +1142,8 @@
         const ob = parseFloat(document.getElementById("inp-m58-obliq").value) || 42.0;
         const th = parseFloat(document.getElementById("inp-m58-thick").value) || 100.0;
         const ca = parseFloat(document.getElementById("inp-m58-cal").value) || 75.0;
+        const cut = document.getElementById("inp-m58-cutaway").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_armor_tester20_set_cutaway", null, ["number"], [cut]);
         pe3dMod.ccall("pe3d_set_armor_tester20_params", null, ["string", "string", "number", "number", "number", "number"],
           [pr, ar, sp, ob, th, ca]);
       }
@@ -8234,7 +8236,17 @@
   });
   document.getElementById("inp-m58-view").addEventListener("change", () => {
     const v = parseInt(document.getElementById("inp-m58-view").value, 10) || 0;
+    const cutEl = document.getElementById("inp-m58-cutaway");
+    if (v === 4 && !cutEl.checked) {
+      cutEl.checked = true;
+      if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_armor_tester20_set_cutaway", null, ["number"], [1]);
+    }
     if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_armor_tester20_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m58-cutaway").addEventListener("change", () => {
+    const cut = document.getElementById("inp-m58-cutaway").checked ? 1 : 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_armor_tester20_set_cutaway", null, ["number"], [cut]);
     forceTelemetryRefresh = true;
   });
   ["inp-m58-speed", "inp-m58-obliq", "inp-m58-thick", "inp-m58-cal"].forEach((id) => {

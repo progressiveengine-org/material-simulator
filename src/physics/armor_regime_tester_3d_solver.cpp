@@ -669,151 +669,292 @@ ArmorRegimeSummary ArmorRegimeTester3DSolver::step(double dt_s) {
 }
 
 ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() const {
+  // High-resolution Watertight Concentric Polar-to-Square 3D Solid Armor Plate Mesh:
+  //   - 48 circumferential sectors x 22 cubic-clustered radial rings (~4-6 mm detail around crater/bore!)
+  //   - Smooth solid cylindrical/elliptical through-bore tunnel wall with adiabatic shear striations
+  //   - 6 separate fractured thick 3D rear exit petals curling outward with real radial V-cracks
+  //   - Thin-plate global membrane buckling + 2 torn can-opener side flaps + rolled steel tongue (OvermatchTear)
+  //   - Optional live half-plate metallurgical cross-section cutaway (z <= 0) with solid machined cut-plane!
+  //   - Physically authentic steel metallurgy: weathered RHA/AR500 + black carbon soot halo +
+  //     iridescent blue-violet 300 C temper HAZ + gleaming bare sheared steel + cooling cherry-orange shear glow!
   ArmorPlateMeshData out{};
   const double half_w = 0.5 * kPlateWidthM;
   const double half_h = 0.5 * kPlateHeightM;
-  // True thin-plate visual thickness down to 14 mm so 152mm vs 8mm visibly showcases giant-shell overmatch!
   const double t_vis = std::clamp(cfg_.thickness_mm * 1e-3, 0.014, 0.24);
   const double half_t = 0.5 * t_vis;
   const double prog = summary_.impacted ? summary_.progress_01 : 0.0;
-  const double d_hole = std::clamp(cfg_.proj_diameter_mm * 1e-3 * 1.18, 0.055, 0.21);
-  const double r_hole = 0.5 * d_hole;
-  const bool perforated = ((eval_.regime == ArmorImpactRegime::DirectPenetration) ||
-                           (eval_.regime == ArmorImpactRegime::OvermatchTear)) && (prog > 0.32);
-  const bool is_slot_rip = (eval_.regime == ArmorImpactRegime::OvermatchTear);
-  const double slot_len = std::clamp(eval_.gouge_length_mm * 1e-3 * 1.15, 0.24, 0.62);
+  const double post_t = summary_.impacted ? std::max(0.0, time_s_ - impact_time_s_) : 0.0;
+  // Incandescent adiabatic shear glow cools realistically from bright orange -> cherry-red -> bare/tempered steel!
+  const double cool_glow = std::clamp(std::exp(-post_t * 0.52), 0.18, 1.0);
 
-  float base_r = 0.34f, base_g = 0.39f, base_b = 0.35f;
+  const double d_hole = std::clamp(cfg_.proj_diameter_mm * 1e-3 * 1.12, 0.044, 0.205);
+  const double r_hole = 0.5 * d_hole;
+  const double th_rad = cfg_.obliquity_deg * (kPiA / 180.0);
+  const bool perforated = ((eval_.regime == ArmorImpactRegime::DirectPenetration) ||
+                           (eval_.regime == ArmorImpactRegime::OvermatchTear)) && (prog > 0.25);
+  const bool is_slot_rip = (eval_.regime == ArmorImpactRegime::OvermatchTear);
+  const double slot_stretch = is_slot_rip ? std::clamp(1.65 + 1.45 * std::sin(th_rad), 1.8, 3.1)
+                                          : std::clamp(1.0 / std::max(0.42, std::cos(th_rad * 0.72)), 1.0, 1.75);
+  const double r_in = perforated ? (r_hole * std::clamp(prog * 1.15, 0.15, 1.0)) : 0.002;
+
+  // Base armor alloy RGB (authentic dark weathered ballistic metallurgy)
+  float base_r = 0.31f, base_g = 0.35f, base_b = 0.32f;  // Olive-grey mill-scale RHA 300 HB
   if (cfg_.armor == ArmorAlloyKind::Ar500HighHard) {
-    base_r = 0.28f; base_g = 0.31f; base_b = 0.36f;
+    base_r = 0.25f; base_g = 0.28f; base_b = 0.33f;      // Dark quenched steel AR500 500 HB
   } else if (cfg_.armor == ArmorAlloyKind::Ti6Al4V) {
-    base_r = 0.54f; base_g = 0.55f; base_b = 0.59f;
+    base_r = 0.52f; base_g = 0.53f; base_b = 0.57f;      // Satin titanium
   } else if (cfg_.armor == ArmorAlloyKind::Al7075T6) {
-    base_r = 0.72f; base_g = 0.76f; base_b = 0.80f;
+    base_r = 0.68f; base_g = 0.72f; base_b = 0.76f;      // Machined aluminum 7075-T6
   }
 
-  // Global thin-plate membrane dishing amplitude [m] (huge bowing when heavy shell hits thin sheet!)
-  const double dish_m = prog * std::clamp(eval_.global_dish_mm * 1e-3 * 1.35, 0.0, 0.18);
+  // Global thin-plate membrane dishing + structural wrinkle ripples when D/T >= 3
+  const double dish_m = prog * std::clamp(eval_.global_dish_mm * 1e-3 * 1.40, 0.0, 0.18);
+  const bool cut = cfg_.cutaway_section;
+  // In cutaway mode, expose the z <= 0 half-plate (angle phi in [pi/2 .. 3*pi/2] where z = sin(phi)*r <= 0!)
+  // Wait: let's define ly = r * cos(phi), lz = r * sin(phi):
+  //   phi = 0 -> +Y (top), phi = pi/2 -> +Z (near viewer), phi = pi -> -Y (bottom), phi = 3*pi/2 -> -Z (far)!
+  // So z <= 0 corresponds cleanly to phi in [pi .. 2*pi] (or [-pi .. 0]), slicing straight along z = 0 from -Y to +Y!
+  const int n_th = cut ? (kNTheta / 2) : kNTheta;
+  const double phi_start = cut ? kPiA : 0.0;
+  const double phi_span = cut ? kPiA : (2.0 * kPiA);
 
-  auto evalFace = [&](bool is_rear, double ly, double lz, double& out_x, float& heat) {
+  // Maps polar (s in [0..1], phi) -> plate-local (ly, lz) with cubic clustering near impact center & exact square perimeter!
+  auto polarToYZ = [&](double s, double phi, double& ly, double& lz) {
+    const double cp = std::cos(phi);
+    const double sp = std::sin(phi);
+    const double r_sq = half_w / std::max(0.001, std::max(std::abs(cp), std::abs(sp)));
+    const double ws = 0.20 * s + 0.80 * std::pow(s, 2.25);
+    // Elliptical inner bore (elongated along +Y slope during oblique penetration / overmatch slot rip!)
+    const double a_in = r_in * slot_stretch;
+    const double b_in = r_in;
+    const double y_in = a_in * cp + (is_slot_rip && prog > 0.1 ? (0.08 * prog * (1.0 - s)) : 0.0);
+    const double z_in = b_in * sp;
+    // Smooth concentric rings around bore morphing smoothly into exact square plate boundary at s = 1!
+    const double r_circ = std::min(r_sq, r_in + ws * (half_w * 0.92 - r_in));
+    const double blend_sq = std::clamp((s - 0.52) / 0.48, 0.0, 1.0);
+    const double bsq = blend_sq * blend_sq * (3.0 - 2.0 * blend_sq);
+    const double r_out = r_circ * (1.0 - bsq) + (r_in + ws * (r_sq - r_in)) * bsq;
+    const double y_out = r_out * cp;
+    const double z_out = r_out * sp;
+    // Blend inner ellipse to outer radial coordinate cleanly
+    const double e_mix = std::exp(-s * 4.5);
+    ly = y_in * e_mix + y_out * (1.0 - e_mix);
+    lz = z_in * e_mix + z_out * (1.0 - e_mix);
+    ly = std::clamp(ly, -half_h, +half_h);
+    lz = std::clamp(lz, -half_w, +half_w);
+    if (cut && std::abs(lz) < 1e-4) lz = 0.0;
+  };
+
+  // Authentic metallurgical surface color mapper:
+  //   soot_w   -> matte dark carbonized blast/friction scorch ring
+  //   temper_w -> iridescent blue-violet / straw 300 C heat-affected zone ring
+  //   bare_w   -> gleaming bright freshly-sheared bare silver steel
+  //   glow_w   -> hot cherry-red / molten orange adiabatic shear glow (cools with time!)
+  auto evalMetallurgyColor = [&](float soot_w, float temper_w, float bare_w, float glow_w,
+                                 float& cr, float& cg, float& cb) {
+    cr = base_r; cg = base_g; cb = base_b;
+    // 1. Matte black impact soot halo
+    const float sw = std::clamp(soot_w, 0.0f, 0.85f);
+    cr = cr * (1.0f - sw) + 0.06f * sw;
+    cg = cg * (1.0f - sw) + 0.06f * sw;
+    cb = cb * (1.0f - sw) + 0.07f * sw;
+    // 2. Iridescent steel temper-color ring (straw-bronze -> steel blue-violet ~290-330 C!)
+    const float tw = std::clamp(temper_w, 0.0f, 0.78f);
+    cr = cr * (1.0f - tw) + 0.32f * tw;
+    cg = cg * (1.0f - tw) + 0.34f * tw;
+    cb = cb * (1.0f - tw) + 0.58f * tw;
+    // 3. Freshly sheared gleaming bare silver steel fracture lip / gouge trough
+    const float bw = std::clamp(bare_w, 0.0f, 0.92f);
+    cr = cr * (1.0f - bw) + 0.82f * bw;
+    cg = cg * (1.0f - bw) + 0.85f * bw;
+    cb = cb * (1.0f - bw) + 0.89f * bw;
+    // 4. Adiabatic shear cherry-red -> incandescent orange glow (cools naturally after impact!)
+    const float gw = std::clamp(glow_w * static_cast<float>(cool_glow), 0.0f, 1.0f);
+    if (gw > 0.02f) {
+      cr = cr * (1.0f - gw) + 1.00f * gw;
+      cg = cg * (1.0f - gw) + (0.24f + 0.42f * gw) * gw;
+      cb = cb * (1.0f - gw) + (0.04f + 0.10f * gw) * gw;
+    }
+  };
+
+  auto evalFace = [&](bool is_rear, double ly, double lz, double& out_x,
+                      float& cr, float& cg, float& cb) {
     const double r = std::hypot(ly, lz);
-    // Clamped-edge membrane bowing mode across the full thin armor sheet!
+    const double phi = std::atan2(lz, ly);
+    // Clamped-edge global membrane bowing + thin-plate radial buckle creases!
     const double bow_mode = std::cos(kPiA * std::clamp(ly / kPlateHeightM, -0.5, 0.5)) *
                             std::cos(kPiA * std::clamp(lz / kPlateWidthM, -0.5, 0.5));
-    double dx = dish_m * bow_mode * bow_mode;
-    heat = 0.0f;
+    const double buckle_wrinkle =
+        (eval_.overmatch_dt_ratio > 3.5 && prog > 0.1)
+            ? (0.026 * prog * (std::sin(6.0 * phi) + 0.45 * std::cos(10.0 * phi + 0.5)) * bow_mode * (1.0 - bow_mode))
+            : 0.0;
+    double dx = dish_m * bow_mode * bow_mode + buckle_wrinkle;
+    float soot_w = 0.0f, temper_w = 0.0f, bare_w = 0.0f, glow_w = 0.0f;
 
     if (prog > 1e-3) {
+      const double r_ell = std::hypot(ly / slot_stretch, lz);
+      const double r_norm = r_ell / std::max(0.022, r_hole);
+
       if (eval_.regime == ArmorImpactRegime::Ricochet) {
-        const double gouge_l = std::clamp(eval_.gouge_length_mm * 1e-3 * 1.35, 0.18, 0.58);
+        const double gouge_l = std::clamp(eval_.gouge_length_mm * 1e-3 * 1.45, 0.20, 0.62);
+        const double w_g = std::max(0.032, r_hole * 1.08);
+        const double along = std::clamp((ly + 0.06) / gouge_l, 0.0, 1.0);
+        const double in_len = (ly >= -0.06 && ly <= gouge_l) ? std::pow(std::sin(kPiA * along), 0.75) : 0.0;
         if (!is_rear) {
-          const double along = std::clamp((ly + 0.08) / gouge_l, 0.0, 1.0);
-          const double in_len = (ly >= -0.08 && ly <= gouge_l) ? std::sin(kPiA * along) : 0.0;
-          const double w_g = r_hole * 1.25;
-          const double trench = in_len * std::exp(-(lz * lz) / (w_g * w_g));
-          const double ridge = in_len * std::exp(-std::pow((std::abs(lz) - w_g * 1.45) / (w_g * 0.6), 2.0));
-          dx += prog * (0.048 * trench - 0.022 * ridge);
-          heat = static_cast<float>(std::clamp(prog * (1.15 * trench + 0.55 * ridge), 0.0, 1.0));
+          // Deep U-shaped machined sliding scoop furrow + rolled-over metallic prow & side ridges!
+          const double trench = in_len * std::exp(-(lz * lz) / (w_g * w_g * 0.72));
+          const double ridge = in_len * std::exp(-std::pow((std::abs(lz) - w_g * 1.25) / (w_g * 0.42), 2.0));
+          const double prow = std::exp(-std::pow((ly - gouge_l * 0.88) / (w_g * 0.75), 2.0)) *
+                              std::exp(-(lz * lz) / (w_g * w_g * 1.8));
+          const double depth = std::clamp(eval_.max_penetration_mm * 1e-3 * 1.4, 0.018, t_vis * 0.55);
+          dx += prog * (depth * trench - 0.026 * ridge - 0.032 * prow);
+          bare_w = static_cast<float>(prog * (0.92 * trench + 0.68 * ridge + 0.55 * prow));
+          glow_w = static_cast<float>(prog * (0.88 * trench + 0.45 * prow));
+          temper_w = static_cast<float>(prog * 0.80 * ridge);
+          soot_w = static_cast<float>(prog * 0.70 * in_len *
+                                      std::exp(-std::pow((std::abs(lz) - w_g * 1.95) / (w_g * 0.85), 2.0)));
         } else {
-          dx += prog * 0.012 * std::exp(-(r * r) / (r_hole * r_hole * 3.0));
+          // Subtle back-face plastic ripple under deep grazing gouge
+          dx += prog * 0.012 * in_len * std::exp(-(lz * lz) / (w_g * w_g * 2.5));
+          temper_w = static_cast<float>(prog * 0.35 * in_len * std::exp(-(lz * lz) / (w_g * w_g * 2.0)));
         }
       } else if (eval_.regime == ArmorImpactRegime::OvermatchTear) {
-        // Dramatic "Can-Opener" elongated slot rip along +Y with curling torn steel flaps on BOTH sides!
-        const double along = std::clamp((ly + 0.10) / slot_len, 0.0, 1.0);
-        const double in_len = (ly >= -0.10 && ly <= slot_len) ? std::sin(kPiA * along) : 0.0;
-        const double w_s = r_hole * 1.15;
-        const double flap = in_len * std::exp(-std::pow((std::abs(lz) - w_s * 1.35) / (w_s * 0.65), 2.0));
-        dx += prog * (is_rear ? (+0.165 * flap) : (+0.095 * flap));
-        heat = static_cast<float>(std::clamp(prog * (1.25 * flap + 0.45 * bow_mode * bow_mode), 0.0, 1.0));
-      } else if (eval_.regime == ArmorImpactRegime::ShatterGap) {
-        // Wide shallow splash crater on front AR500 face from shattered core + moderate rear bulge!
-        const double r_norm = r / std::max(0.035, r_hole * 1.55);
+        // Giant shell vs thin sheet: deep folded entry rim + violent outward-curling torn slot lips!
+        const double rim = std::exp(-std::pow((r_norm - 1.18) / 0.38, 2.0));
+        const double lip_mod = 0.75 + 0.38 * std::cos(4.0 * phi + 0.3);
+        const double soot_ring = std::exp(-std::pow((r_norm - 2.15) / 0.72, 2.0));
+        const double haz_ring = std::exp(-std::pow((r_norm - 1.62) / 0.35, 2.0));
         if (!is_rear) {
-          const double splash = std::exp(-(r_norm * r_norm) / 1.45);
-          const double rim = std::exp(-std::pow((r_norm - 1.45) / 0.45, 2.0));
-          dx += prog * (0.032 * splash - 0.025 * rim);
-          heat = static_cast<float>(std::clamp(prog * (1.15 * splash + 0.70 * rim), 0.0, 1.0));
+          dx += prog * (+0.075 * rim * lip_mod);
         } else {
-          const double dome = std::exp(-(r_norm * r_norm) / 3.5);
-          dx += prog * (0.048 * dome);
-          heat = static_cast<float>(std::clamp(prog * (0.65 * dome), 0.0, 1.0));
+          dx += prog * (+0.115 * rim * lip_mod);
+        }
+        bare_w = static_cast<float>(prog * 0.90 * rim);
+        glow_w = static_cast<float>(prog * 0.85 * rim);
+        temper_w = static_cast<float>(prog * 0.82 * haz_ring);
+        soot_w = static_cast<float>(prog * 0.75 * soot_ring);
+      } else if (eval_.regime == ArmorImpactRegime::ShatterGap) {
+        // Wide multi-pit front splash crater from shattered brittle APCR core + blackened scorch halo!
+        const double r_sp = r / std::max(0.032, r_hole * 1.65);
+        const double pits = 1.0 + 0.24 * std::cos(7.0 * phi + 0.5) * std::sin(r_sp * 4.2);
+        if (!is_rear) {
+          const double crater = std::exp(-(r_sp * r_sp) / 1.15) * pits;
+          const double rim = std::exp(-std::pow((r_sp - 1.25) / 0.34, 2.0));
+          const double soot = std::exp(-std::pow((r_sp - 1.95) / 0.65, 2.0));
+          dx += prog * (0.036 * crater - 0.026 * rim);
+          bare_w = static_cast<float>(prog * (0.85 * crater + 0.72 * rim));
+          glow_w = static_cast<float>(prog * 0.75 * crater);
+          temper_w = static_cast<float>(prog * 0.75 * rim);
+          soot_w = static_cast<float>(prog * 0.82 * soot);
+        } else {
+          const double dome = std::exp(-(r_sp * r_sp) / 3.0);
+          dx += prog * (0.042 * dome);
+          temper_w = static_cast<float>(prog * 0.55 * dome);
         }
       } else if (eval_.regime == ArmorImpactRegime::DirectPenetration) {
-        const double r_norm = r / std::max(0.03, r_hole);
+        // Forged upturned front coronet lip (rolled-back steel!) + stepped rear exit shoulder + soot/temper rings!
+        const double rim = std::exp(-std::pow((r_norm - 1.16) / 0.34, 2.0));
+        const double crown_ruffle = 0.82 + 0.28 * std::cos(6.0 * phi + 0.4) + 0.14 * std::sin(11.0 * phi);
+        const double haz = std::exp(-std::pow((r_norm - 1.60) / 0.36, 2.0));
+        const double soot = std::exp(-std::pow((r_norm - 2.25) / 0.78, 2.0));
         if (!is_rear) {
-          const double lip = std::exp(-std::pow((r_norm - 1.32) / 0.52, 2.0));
-          const double bore_dip = std::exp(-(r_norm * r_norm) / 0.72);
-          dx += prog * (-0.068 * lip + 0.09 * bore_dip);
-          heat = static_cast<float>(std::clamp(prog * (1.25 * lip + bore_dip), 0.0, 1.0));
+          // Rolled-back upturned forged entry lip (-X) + subtle inward shear bevel right at bore mouth
+          const double bevel = std::exp(-std::pow((r_norm - 0.96) / 0.16, 2.0));
+          dx += prog * (-0.056 * rim * crown_ruffle + 0.024 * bevel);
+          bare_w = static_cast<float>(prog * (0.88 * rim + 0.95 * bevel));
+          glow_w = static_cast<float>(prog * (0.82 * bevel + 0.52 * rim));
+          temper_w = static_cast<float>(prog * 0.80 * haz);
+          soot_w = static_cast<float>(prog * 0.82 * soot);
         } else {
-          const double az = std::atan2(lz, ly);
-          const double petal_mod = 0.78 + 0.36 * std::cos(5.0 * az + 0.4);
-          const double petal = petal_mod * std::exp(-std::pow((r_norm - 1.38) / 0.62, 2.0));
-          dx += prog * (+0.145 * petal);
-          heat = static_cast<float>(std::clamp(prog * (1.20 * petal), 0.0, 1.0));
+          // Rear plastic dome shoulder around the punched exit bore (distinct separate 3D petals attach right here!)
+          const double shoulder = std::exp(-std::pow((r_norm - 1.24) / 0.52, 2.0));
+          dx += prog * (+0.072 * shoulder * crown_ruffle);
+          bare_w = static_cast<float>(prog * 0.82 * rim);
+          glow_w = static_cast<float>(prog * 0.78 * rim);
+          temper_w = static_cast<float>(prog * 0.76 * haz);
+          soot_w = static_cast<float>(prog * 0.55 * soot);
         }
       } else {
-        const double r_norm = r / std::max(0.03, r_hole);
-        const double bulge_m = std::clamp(eval_.rear_bulge_mm * 1e-3 * 1.95, 0.035, 0.19);
+        // BULGE_DENT or BULGE_SPALL:
+        // Front: deep smooth forged cavity + dramatic rolled-back coronet lip!
+        // Rear: silky smooth hemispherical plastic dome bulge (plus sharp stepped Hopkinson spall scabbing pocket!)
+        const double r_c = r / std::max(0.028, r_hole);
+        const double bulge_m = std::clamp(eval_.rear_bulge_mm * 1e-3 * 1.85, 0.032, 0.175);
+        const double depth_m = std::clamp(eval_.max_penetration_mm * 1e-3 * 0.82, 0.032, t_vis * 0.86);
+        const double haz = std::exp(-std::pow((r_c - 1.75) / 0.42, 2.0));
+        const double soot = std::exp(-std::pow((r_c - 2.35) / 0.75, 2.0));
         if (!is_rear) {
-          const double depth_m = std::clamp(eval_.max_penetration_mm * 1e-3 * 0.75, 0.03, t_vis * 0.85);
-          const double crater = std::exp(-(r_norm * r_norm) / 1.15);
-          const double lip = std::exp(-std::pow((r_norm - 1.55) / 0.55, 2.0));
-          dx += prog * (+depth_m * crater - 0.055 * lip);
-          heat = static_cast<float>(std::clamp(prog * (1.15 * crater + 0.75 * lip), 0.0, 1.0));
+          const double cavity = std::exp(-(r_c * r_c) / 0.92);
+          const double coronet = (0.84 + 0.24 * std::cos(5.0 * phi)) *
+                                 std::exp(-std::pow((r_c - 1.32) / 0.34, 2.0));
+          dx += prog * (+depth_m * cavity - 0.052 * coronet);
+          bare_w = static_cast<float>(prog * (0.94 * cavity + 0.82 * coronet));
+          glow_w = static_cast<float>(prog * (0.86 * cavity + 0.42 * coronet));
+          temper_w = static_cast<float>(prog * 0.82 * haz);
+          soot_w = static_cast<float>(prog * 0.84 * soot);
         } else {
-          const double dome = std::exp(-(r_norm * r_norm) / 4.2);
-          const double spall_crater = (eval_.regime == ArmorImpactRegime::BulgeWithSpall)
-                                          ? (-0.032 * std::exp(-(r_norm * r_norm) / 1.1))
-                                          : 0.0;
-          dx += prog * (bulge_m * dome + spall_crater);
-          heat = static_cast<float>(std::clamp(prog * (0.95 * dome), 0.0, 1.0));
+          // Smooth ductile rear plastic dome bulge + subtle radial stress-stretch banding
+          const double dome = std::exp(-(r_c * r_c) / 3.6);
+          double spall_step = 0.0;
+          float spall_bare = 0.0f;
+          if (eval_.regime == ArmorImpactRegime::BulgeWithSpall) {
+            // Sharp jagged stepped Hopkinson scab crater torn right off the dome apex + crystalline fracture roughness!
+            const double scab_r = 1.25 * (1.0 + 0.18 * std::cos(5.0 * phi + 0.7) + 0.10 * std::sin(9.0 * phi));
+            const double in_scab = 1.0 / (1.0 + std::exp((r_c - scab_r) * 9.5));
+            const double cryst_rough = 0.005 * (std::sin(13.0 * phi + r_c * 14.0) * std::cos(7.0 * phi - r_c * 9.0));
+            spall_step = (-std::min(t_vis * 0.30, 0.032) + cryst_rough) * in_scab;
+            spall_bare = static_cast<float>(0.94 * in_scab);
+          }
+          dx += prog * (bulge_m * dome + spall_step);
+          bare_w = std::max(spall_bare, static_cast<float>(prog * 0.32 * dome));
+          glow_w = static_cast<float>(prog * (0.45 * dome + 0.45 * spall_bare));
+          temper_w = static_cast<float>(prog * 0.85 * dome * (1.0 - 0.6 * spall_bare));
         }
       }
     }
+
     out_x = (is_rear ? +half_t : -half_t) + dx;
+    evalMetallurgyColor(soot_w, temper_w, bare_w, glow_w, cr, cg, cb);
   };
 
-  auto addSurface = [&](bool is_rear) {
+  // 1. Build Front & Rear Polar-to-Square Skins (preserving exact vertex grid for stitching tunnel & cutaway!)
+  const std::uint32_t front_base = 0u;
+  const std::uint32_t stride_th = static_cast<std::uint32_t>(n_th + 1);
+  const std::uint32_t verts_per_face = static_cast<std::uint32_t>((kNRad + 1) * (n_th + 1));
+  const std::uint32_t rear_base = verts_per_face;
+  out.positions.reserve(static_cast<std::size_t>(verts_per_face * 2u + 2400u) * 3u);
+  out.normals.reserve(out.positions.capacity());
+  out.uvs.reserve(static_cast<std::size_t>(verts_per_face * 2u + 2400u) * 2u);
+  out.colors.reserve(out.positions.capacity());
+
+  auto emitFace = [&](bool is_rear) {
     const std::uint32_t base = static_cast<std::uint32_t>(out.positions.size() / 3u);
-    for (int iy = 0; iy <= kGridN; ++iy) {
-      const double ly = -half_h + kPlateHeightM * (static_cast<double>(iy) / static_cast<double>(kGridN));
-      for (int iz = 0; iz <= kGridN; ++iz) {
-        const double lz = -half_w + kPlateWidthM * (static_cast<double>(iz) / static_cast<double>(kGridN));
-        double lx = 0.0;
-        float heat = 0.0f;
-        evalFace(is_rear, ly, lz, lx, heat);
+    for (int ir = 0; ir <= kNRad; ++ir) {
+      const double s = static_cast<double>(ir) / static_cast<double>(kNRad);
+      for (int it = 0; it <= n_th; ++it) {
+        const double phi = phi_start + phi_span * (static_cast<double>(it) / static_cast<double>(n_th));
+        double ly = 0.0, lz = 0.0, lx = 0.0;
+        polarToYZ(s, phi, ly, lz);
+        float cr = 0.3f, cg = 0.3f, cb = 0.3f;
+        evalFace(is_rear, ly, lz, lx, cr, cg, cb);
         out.positions.push_back(static_cast<float>(lx));
         out.positions.push_back(static_cast<float>(ly));
         out.positions.push_back(static_cast<float>(lz));
         out.normals.push_back(is_rear ? +1.0f : -1.0f);
         out.normals.push_back(0.0f);
         out.normals.push_back(0.0f);
-        out.uvs.push_back(static_cast<float>(iz) / static_cast<float>(kGridN));
-        out.uvs.push_back(static_cast<float>(iy) / static_cast<float>(kGridN));
-        const float cr = base_r * (1.0f - heat) + 1.00f * heat;
-        const float cg = base_g * (1.0f - heat) + (0.42f + 0.30f * heat) * heat;
-        const float cb = base_b * (1.0f - heat) + 0.08f * heat;
+        out.uvs.push_back(static_cast<float>((lz + half_w) / kPlateWidthM));
+        out.uvs.push_back(static_cast<float>((ly + half_h) / kPlateHeightM));
         out.colors.push_back(cr);
         out.colors.push_back(cg);
         out.colors.push_back(cb);
       }
     }
-    for (int iy = 0; iy < kGridN; ++iy) {
-      for (int iz = 0; iz < kGridN; ++iz) {
-        if (perforated) {
-          const double cy = -half_h + kPlateHeightM * ((static_cast<double>(iy) + 0.5) / static_cast<double>(kGridN));
-          const double cz = -half_w + kPlateWidthM * ((static_cast<double>(iz) + 0.5) / static_cast<double>(kGridN));
-          if (is_slot_rip) {
-            // Elongated "can-opener" daylight tear slot along plate slope!
-            if (cy >= -0.06 && cy <= slot_len * 0.92 && std::abs(cz) < r_hole * 1.12) continue;
-          } else {
-            if (std::hypot(cy, cz) < r_hole * 1.05) continue;
-          }
-        }
-        const std::uint32_t a = base + static_cast<std::uint32_t>(iy * (kGridN + 1) + iz);
+    for (int ir = 0; ir < kNRad; ++ir) {
+      for (int it = 0; it < n_th; ++it) {
+        const std::uint32_t a = base + static_cast<std::uint32_t>(ir) * stride_th + static_cast<std::uint32_t>(it);
         const std::uint32_t b = a + 1u;
-        const std::uint32_t c = a + static_cast<std::uint32_t>(kGridN + 1);
+        const std::uint32_t c = a + stride_th;
         const std::uint32_t d = c + 1u;
         if (is_rear) {
           out.indices.push_back(a); out.indices.push_back(c); out.indices.push_back(d);
@@ -826,33 +967,258 @@ ArmorPlateMeshData ArmorRegimeTester3DSolver::buildDeformedArmorPlateMesh() cons
     }
   };
 
-  addSurface(false);
-  addSurface(true);
+  emitFace(false);
+  emitFace(true);
 
-  auto addEdgeQuad = [&](double y0, double z0, double y1, double z1, float ny, float nz) {
-    const std::uint32_t base = static_cast<std::uint32_t>(out.positions.size() / 3u);
-    const double pts[4][3] = {
-        {-half_t, y0, z0}, {+half_t, y0, z0},
-        {+half_t, y1, z1}, {-half_t, y1, z1},
-    };
-    for (int k = 0; k < 4; ++k) {
-      out.positions.push_back(static_cast<float>(pts[k][0]));
-      out.positions.push_back(static_cast<float>(pts[k][1]));
-      out.positions.push_back(static_cast<float>(pts[k][2]));
-      out.normals.push_back(0.0f); out.normals.push_back(ny); out.normals.push_back(nz);
-      out.uvs.push_back((k == 1 || k == 2) ? 0.15f : 0.0f);
-      out.uvs.push_back((k >= 2) ? 1.0f : 0.0f);
-      out.colors.push_back(base_r * 1.12f);
-      out.colors.push_back(base_g * 1.12f);
-      out.colors.push_back(base_b * 1.12f);
+  // 2. Stitch Outer Perimeter Solid Thickness Wall (ir = kNRad connecting front face to rear face!)
+  {
+    const std::uint32_t edge_base = static_cast<std::uint32_t>(out.positions.size() / 3u);
+    for (int it = 0; it <= n_th; ++it) {
+      const std::uint32_t fi = front_base + static_cast<std::uint32_t>(kNRad) * stride_th + static_cast<std::uint32_t>(it);
+      const std::uint32_t ri = rear_base + static_cast<std::uint32_t>(kNRad) * stride_th + static_cast<std::uint32_t>(it);
+      for (std::uint32_t src : {fi, ri}) {
+        out.positions.push_back(out.positions[src * 3u + 0u]);
+        out.positions.push_back(out.positions[src * 3u + 1u]);
+        out.positions.push_back(out.positions[src * 3u + 2u]);
+        out.normals.push_back(0.0f); out.normals.push_back(1.0f); out.normals.push_back(0.0f);
+        out.uvs.push_back(static_cast<float>(it) / static_cast<float>(n_th));
+        out.uvs.push_back(src == fi ? 0.0f : 0.2f);
+        out.colors.push_back(base_r * 1.15f);
+        out.colors.push_back(base_g * 1.15f);
+        out.colors.push_back(base_b * 1.15f);
+      }
     }
-    out.indices.push_back(base); out.indices.push_back(base + 1u); out.indices.push_back(base + 2u);
-    out.indices.push_back(base); out.indices.push_back(base + 2u); out.indices.push_back(base + 3u);
-  };
-  addEdgeQuad(+half_h, -half_w, +half_h, +half_w, +1.0f, 0.0f);
-  addEdgeQuad(-half_h, +half_w, -half_h, -half_w, -1.0f, 0.0f);
-  addEdgeQuad(-half_h, +half_w, +half_h, +half_w, 0.0f, +1.0f);
-  addEdgeQuad(+half_h, -half_w, -half_h, -half_w, 0.0f, -1.0f);
+    for (int it = 0; it < n_th; ++it) {
+      const std::uint32_t a = edge_base + static_cast<std::uint32_t>(it * 2);
+      out.indices.push_back(a); out.indices.push_back(a + 2u); out.indices.push_back(a + 3u);
+      out.indices.push_back(a); out.indices.push_back(a + 3u); out.indices.push_back(a + 1u);
+    }
+  }
+
+  // 3. Solid Grooved Interior Through-Bore Tunnel Wall (when perforated -- connects front crater to rear exit!)
+  if (perforated) {
+    constexpr int kNTun = 8;
+    const std::uint32_t tun_base = static_cast<std::uint32_t>(out.positions.size() / 3u);
+    for (int ia = 0; ia <= kNTun; ++ia) {
+      const double u = static_cast<double>(ia) / static_cast<double>(kNTun);
+      // Slight hourglass adiabatic shear choke in mid-thickness!
+      const double pinch = 1.0 - 0.14 * std::sin(kPiA * u);
+      for (int it = 0; it <= n_th; ++it) {
+        const std::uint32_t fi = front_base + static_cast<std::uint32_t>(it);
+        const std::uint32_t ri = rear_base + static_cast<std::uint32_t>(it);
+        const double fx = out.positions[fi * 3u + 0u], fy = out.positions[fi * 3u + 1u], fz = out.positions[fi * 3u + 2u];
+        const double rx = out.positions[ri * 3u + 0u], ry = out.positions[ri * 3u + 1u], rz = out.positions[ri * 3u + 2u];
+        const double px = fx + (rx - fx) * u;
+        const double py = (fy + (ry - fy) * u) * pinch;
+        const double pz = (fz + (rz - fz) * u) * pinch;
+        out.positions.push_back(static_cast<float>(px));
+        out.positions.push_back(static_cast<float>(py));
+        out.positions.push_back(static_cast<float>(pz));
+        out.normals.push_back(0.0f); out.normals.push_back(-1.0f); out.normals.push_back(0.0f);
+        out.uvs.push_back(static_cast<float>(it) / static_cast<float>(n_th));
+        out.uvs.push_back(static_cast<float>(u));
+        // Grooved bright sheared steel + incandescent glowing throat inside the punched bore!
+        float cr = 0.0f, cg = 0.0f, cb = 0.0f;
+        const float groove = 0.72f + 0.25f * static_cast<float>(std::sin(u * 25.0));
+        evalMetallurgyColor(0.0f, 0.25f, groove, 0.92f * static_cast<float>(std::sin(kPiA * u) + 0.25), cr, cg, cb);
+        out.colors.push_back(cr); out.colors.push_back(cg); out.colors.push_back(cb);
+      }
+    }
+    for (int ia = 0; ia < kNTun; ++ia) {
+      for (int it = 0; it < n_th; ++it) {
+        const std::uint32_t a = tun_base + static_cast<std::uint32_t>(ia) * stride_th + static_cast<std::uint32_t>(it);
+        const std::uint32_t b = a + 1u;
+        const std::uint32_t c = a + stride_th;
+        const std::uint32_t d = c + 1u;
+        out.indices.push_back(a); out.indices.push_back(c); out.indices.push_back(d);
+        out.indices.push_back(a); out.indices.push_back(d); out.indices.push_back(b);
+      }
+    }
+
+    // 4. Separate Watertight Thick Curled 3D Torn Steel Exit Petals with Real Open Radial V-Cracks!
+    //    (6 starburst petals in DirectPenetration; 4 wide curled-back torn flaps in OvermatchTear!)
+    const int n_petals = is_slot_rip ? 4 : 6;
+    const double petal_thick = std::clamp(t_vis * 0.44, 0.010, 0.034);
+    const double petal_len = std::clamp(r_hole * (is_slot_rip ? 2.25 : 1.62) * prog, 0.040, 0.23);
+    for (int pi = 0; pi < n_petals; ++pi) {
+      const double phi_c = (static_cast<double>(pi) + 0.5) * (2.0 * kPiA / static_cast<double>(n_petals));
+      // Symmetry guarantees cut plane z = 0 passes cleanly through the radial V-crack between petals!
+      if (cut && std::sin(phi_c) > 0.0) continue;
+      const double half_ang = (kPiA / static_cast<double>(n_petals)) * (is_slot_rip ? 0.78 : 0.74);
+      constexpr int kPL = 6;
+      constexpr int kPW = 4;
+      const double curl_max = (is_slot_rip ? 1.85 : 1.48) * prog;  // Curled outward 85-106 deg!
+
+      // Evaluate solid petal surface vertex (side = 0 inner torn face, side = 1 outer rolled steel skin)
+      auto evalPetalPos = [&](int side, int il, int iw, double& px, double& py, double& pz,
+                              double& out_v, double& out_uw) {
+        const double v = static_cast<double>(il) / static_cast<double>(kPL);
+        const double uw = (static_cast<double>(iw) / static_cast<double>(kPW)) * 2.0 - 1.0;
+        const double w_taper = 1.0 - 0.36 * v * v;
+        const double phi = phi_c + uw * half_ang * w_taper;
+        // Anchor petal root seamlessly onto the deformed rear bore lip at angle phi!
+        const double ry0 = r_in * slot_stretch * std::cos(phi);
+        const double rz0 = r_in * std::sin(phi);
+        double rx0 = +half_t;
+        float rcr = 0.5f, rcg = 0.5f, rcb = 0.5f;
+        evalFace(true, ry0, rz0, rx0, rcr, rcg, rcb);
+        // Ragged torn tip undulation
+        const double tip_jag = (il == kPL) ? (0.010 * std::cos(uw * 4.5 + static_cast<double>(pi))) : 0.0;
+        const double cur_len = petal_len * v + tip_jag;
+        const double ang_curl = curl_max * v * v;
+        const double thick_off = (side == 0) ? 0.0 : -petal_thick * (1.0 - 0.42 * v);
+        const double dx_p = cur_len * std::cos(ang_curl) + thick_off * std::sin(ang_curl);
+        const double dr_p = cur_len * std::sin(ang_curl) - thick_off * std::cos(ang_curl);
+        px = rx0 + dx_p;
+        py = (r_in * slot_stretch + dr_p) * std::cos(phi);
+        pz = (r_in + dr_p) * std::sin(phi);
+        if (cut && pz > -0.001) pz = -0.001;
+        out_v = v;
+        out_uw = uw;
+      };
+
+      std::uint32_t side_base[2] = {0u, 0u};
+      const std::uint32_t pw_s = static_cast<std::uint32_t>(kPW + 1);
+      for (int side = 0; side < 2; ++side) {
+        side_base[side] = static_cast<std::uint32_t>(out.positions.size() / 3u);
+        for (int il = 0; il <= kPL; ++il) {
+          for (int iw = 0; iw <= kPW; ++iw) {
+            double px = 0.0, py = 0.0, pz = 0.0, v = 0.0, uw = 0.0;
+            evalPetalPos(side, il, iw, px, py, pz, v, uw);
+            out.positions.push_back(static_cast<float>(px));
+            out.positions.push_back(static_cast<float>(py));
+            out.positions.push_back(static_cast<float>(pz));
+            out.normals.push_back(1.0f); out.normals.push_back(0.0f); out.normals.push_back(0.0f);
+            out.uvs.push_back(static_cast<float>(iw) / static_cast<float>(kPW));
+            out.uvs.push_back(static_cast<float>(v));
+            float cr = 0.0f, cg = 0.0f, cb = 0.0f;
+            const float edge_bare = static_cast<float>(std::max(v * 0.85, std::abs(uw) * 0.90));
+            const float skin_bare = (side == 0) ? (0.85f * edge_bare + 0.18f) : (0.55f * edge_bare);
+            evalMetallurgyColor(side == 1 ? 0.25f * static_cast<float>(1.0 - v) : 0.0f,
+                                0.42f * static_cast<float>(1.0 - 0.6 * v), skin_bare,
+                                (side == 0 ? 0.82f : 0.48f) * static_cast<float>(1.0 - 0.65 * v), cr, cg, cb);
+            out.colors.push_back(cr); out.colors.push_back(cg); out.colors.push_back(cb);
+          }
+        }
+        for (int il = 0; il < kPL; ++il) {
+          for (int iw = 0; iw < kPW; ++iw) {
+            const std::uint32_t a = side_base[side] + static_cast<std::uint32_t>(il) * pw_s + static_cast<std::uint32_t>(iw);
+            const std::uint32_t b = a + 1u;
+            const std::uint32_t c = a + pw_s;
+            const std::uint32_t d = c + 1u;
+            if (side == 0) {
+              out.indices.push_back(a); out.indices.push_back(c); out.indices.push_back(d);
+              out.indices.push_back(a); out.indices.push_back(d); out.indices.push_back(b);
+            } else {
+              out.indices.push_back(a); out.indices.push_back(d); out.indices.push_back(c);
+              out.indices.push_back(a); out.indices.push_back(b); out.indices.push_back(d);
+            }
+          }
+        }
+      }
+
+      // Stitch gleaming bare freshly-fractured thickness walls on left tear edge, right tear edge & ragged tip!
+      auto emitTearWallStrip = [&](int count, auto getPair, bool flip_winding) {
+        const std::uint32_t wb = static_cast<std::uint32_t>(out.positions.size() / 3u);
+        for (int k = 0; k <= count; ++k) {
+          std::uint32_t i0 = 0u, i1 = 0u;
+          getPair(k, i0, i1);
+          const float frac = static_cast<float>(k) / static_cast<float>(count);
+          for (std::uint32_t src : {i0, i1}) {
+            out.positions.push_back(out.positions[src * 3u + 0u]);
+            out.positions.push_back(out.positions[src * 3u + 1u]);
+            out.positions.push_back(out.positions[src * 3u + 2u]);
+            out.normals.push_back(0.0f); out.normals.push_back(1.0f); out.normals.push_back(0.0f);
+            out.uvs.push_back(frac);
+            out.uvs.push_back(src == i0 ? 0.0f : 0.15f);
+            float cr = 0.0f, cg = 0.0f, cb = 0.0f;
+            evalMetallurgyColor(0.0f, 0.15f, 0.94f, 0.55f * (1.0f - 0.5f * frac), cr, cg, cb);
+            out.colors.push_back(cr); out.colors.push_back(cg); out.colors.push_back(cb);
+          }
+        }
+        for (int k = 0; k < count; ++k) {
+          const std::uint32_t a = wb + static_cast<std::uint32_t>(k * 2);
+          if (!flip_winding) {
+            out.indices.push_back(a); out.indices.push_back(a + 2u); out.indices.push_back(a + 3u);
+            out.indices.push_back(a); out.indices.push_back(a + 3u); out.indices.push_back(a + 1u);
+          } else {
+            out.indices.push_back(a); out.indices.push_back(a + 3u); out.indices.push_back(a + 2u);
+            out.indices.push_back(a); out.indices.push_back(a + 1u); out.indices.push_back(a + 3u);
+          }
+        }
+      };
+      emitTearWallStrip(kPL, [&](int il, std::uint32_t& i0, std::uint32_t& i1) {
+        i0 = side_base[0] + static_cast<std::uint32_t>(il) * pw_s;
+        i1 = side_base[1] + static_cast<std::uint32_t>(il) * pw_s;
+      }, false);
+      emitTearWallStrip(kPL, [&](int il, std::uint32_t& i0, std::uint32_t& i1) {
+        i0 = side_base[0] + static_cast<std::uint32_t>(il) * pw_s + static_cast<std::uint32_t>(kPW);
+        i1 = side_base[1] + static_cast<std::uint32_t>(il) * pw_s + static_cast<std::uint32_t>(kPW);
+      }, true);
+      emitTearWallStrip(kPW, [&](int iw, std::uint32_t& i0, std::uint32_t& i1) {
+        i0 = side_base[0] + static_cast<std::uint32_t>(kPL) * pw_s + static_cast<std::uint32_t>(iw);
+        i1 = side_base[1] + static_cast<std::uint32_t>(kPL) * pw_s + static_cast<std::uint32_t>(iw);
+      }, true);
+    }
+  }
+
+  // 5. Solid Machined Half-Plate Cross-Section Cut-Plane Wall (z = 0, facing +Z camera when cutaway_section == true!)
+  if (cut) {
+    // Two radial cut rays: ray 0 = it == 0 (phi = pi, -Y half) and ray 1 = it == n_th (phi = 2*pi, +Y half)
+    for (int ray = 0; ray < 2; ++ray) {
+      const std::uint32_t it_col = (ray == 0) ? 0u : static_cast<std::uint32_t>(n_th);
+      const std::uint32_t cbase = static_cast<std::uint32_t>(out.positions.size() / 3u);
+      for (int ir = 0; ir <= kNRad; ++ir) {
+        const std::uint32_t fi = front_base + static_cast<std::uint32_t>(ir) * stride_th + it_col;
+        const std::uint32_t ri = rear_base + static_cast<std::uint32_t>(ir) * stride_th + it_col;
+        const double s = static_cast<double>(ir) / static_cast<double>(kNRad);
+        const float shear_heat = static_cast<float>(prog * std::exp(-s * 4.8));
+        for (std::uint32_t src : {fi, ri}) {
+          out.positions.push_back(out.positions[src * 3u + 0u]);
+          out.positions.push_back(out.positions[src * 3u + 1u]);
+          out.positions.push_back(0.0f);
+          out.normals.push_back(0.0f); out.normals.push_back(0.0f); out.normals.push_back(+1.0f);
+          out.uvs.push_back(static_cast<float>(s));
+          out.uvs.push_back(src == fi ? 0.0f : 0.25f);
+          // Bright freshly-sectioned silver steel interior revealing wall thinning + glowing plastic shear zone!
+          float cr = 0.0f, cg = 0.0f, cb = 0.0f;
+          evalMetallurgyColor(0.0f, 0.30f * shear_heat, 0.78f, 0.92f * shear_heat, cr, cg, cb);
+          out.colors.push_back(cr); out.colors.push_back(cg); out.colors.push_back(cb);
+        }
+      }
+      for (int ir = 0; ir < kNRad; ++ir) {
+        const std::uint32_t a = cbase + static_cast<std::uint32_t>(ir * 2);
+        // Winding strictly ensures +Z outward normal facing the cross-section camera!
+        if (ray == 0) {
+          out.indices.push_back(a); out.indices.push_back(a + 2u); out.indices.push_back(a + 3u);
+          out.indices.push_back(a); out.indices.push_back(a + 3u); out.indices.push_back(a + 1u);
+        } else {
+          out.indices.push_back(a); out.indices.push_back(a + 1u); out.indices.push_back(a + 3u);
+          out.indices.push_back(a); out.indices.push_back(a + 3u); out.indices.push_back(a + 2u);
+        }
+      }
+    }
+    // Bridge the 4 mm center strip at r = r_in seamlessly when not perforated (solid bulge / dent / ricochet slice!)
+    if (!perforated) {
+      const std::uint32_t mbase = static_cast<std::uint32_t>(out.positions.size() / 3u);
+      const std::uint32_t f0 = front_base;
+      const std::uint32_t r0 = rear_base;
+      const std::uint32_t f1 = front_base + static_cast<std::uint32_t>(n_th);
+      const std::uint32_t r1 = rear_base + static_cast<std::uint32_t>(n_th);
+      for (std::uint32_t src : {f0, r0, f1, r1}) {
+        out.positions.push_back(out.positions[src * 3u + 0u]);
+        out.positions.push_back(out.positions[src * 3u + 1u]);
+        out.positions.push_back(0.0f);
+        out.normals.push_back(0.0f); out.normals.push_back(0.0f); out.normals.push_back(+1.0f);
+        out.uvs.push_back(0.0f); out.uvs.push_back((src == f0 || src == f1) ? 0.0f : 0.25f);
+        float cr = 0.0f, cg = 0.0f, cb = 0.0f;
+        evalMetallurgyColor(0.0f, 0.28f * static_cast<float>(prog), 0.80f, 0.94f * static_cast<float>(prog), cr, cg, cb);
+        out.colors.push_back(cr); out.colors.push_back(cg); out.colors.push_back(cb);
+      }
+      out.indices.push_back(mbase + 0u); out.indices.push_back(mbase + 1u); out.indices.push_back(mbase + 3u);
+      out.indices.push_back(mbase + 0u); out.indices.push_back(mbase + 3u); out.indices.push_back(mbase + 2u);
+    }
+  }
 
   return out;
 }
@@ -882,6 +1248,7 @@ std::string ArmorRegimeTester3DSolver::statusJson() const {
      << "\"witness_plates_pierced\":" << summary_.witness_plates_pierced << ","
      << "\"active_particles\":" << summary_.active_particles << ","
      << "\"impacted\":" << (summary_.impacted ? "true" : "false") << ","
+     << "\"cutaway_section\":" << (cfg_.cutaway_section ? "true" : "false") << ","
      << "\"outcome\":\"" << summary_.outcome << "\""
      << "}";
   return os.str();

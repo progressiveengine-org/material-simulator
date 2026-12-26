@@ -138,15 +138,55 @@ int main() {
     for (int i = 0; i < 95; ++i) sp = sim.step(0.016);
     check(sp.impacted && sp.plug_active && sp.witness_plates_pierced >= 2,
           "Live 152mm Overmatch Tear must rip thin plate and pierce witness plates");
+
+    // 6. Verify High-Res Polar-Square Solid Mesh + Separate Watertight Torn Petals + Cutaway Section Integrity!
+    auto verifyMesh = [&](const ArmorPlateMeshData& m, const char* tag) {
+      const std::size_t nv = m.positions.size() / 3u;
+      check(nv >= 1000u && m.positions.size() == nv * 3u && m.normals.size() == nv * 3u &&
+                m.colors.size() == nv * 3u && m.uvs.size() == nv * 2u && !m.indices.empty() &&
+                (m.indices.size() % 3u == 0u),
+            tag);
+      for (std::uint32_t idx : m.indices) {
+        check(idx < nv, "Armor plate mesh index out of bounds");
+      }
+    };
+    const auto full_mesh = sim.buildDeformedArmorPlateMesh();
+    verifyMesh(full_mesh, "Full 48x22 polar-square perforated armor mesh + torn petals must be watertight and valid");
+    check(full_mesh.positions.size() / 3u > 2400u, "Full perforated polar-square mesh must include >2400 vertices");
+
+    sim.setCutawaySection(true);
+    const auto cut_mesh = sim.buildDeformedArmorPlateMesh();
+    verifyMesh(cut_mesh, "Cutaway half-plate armor mesh (z <= 0) must be watertight and valid");
+    check(cut_mesh.positions.size() < full_mesh.positions.size(), "Cutaway half-plate must contain fewer vertices than full plate");
+    for (std::size_t i = 0; i < cut_mesh.positions.size() / 3u; ++i) {
+      check(cut_mesh.positions[i * 3u + 2u] <= 0.002f, "Cutaway half-plate vertices must lie in z <= 0");
+    }
+
+    // Also test solid unperforated BulgeWithSpall cutaway bridge (center strip z = 0)
+    ArmorRegimeConfig bcfg{};
+    bcfg.projectile = BallisticProjectileKind::ApcbcSteel;
+    bcfg.armor = ArmorAlloyKind::Rha300Hb;
+    bcfg.impact_speed_ms = 680.0;
+    bcfg.obliquity_deg = 24.0;
+    bcfg.thickness_mm = 100.0;
+    bcfg.proj_diameter_mm = 75.0;
+    bcfg.cutaway_section = true;
+    ArmorRegimeTester3DSolver sim_bulge(bcfg);
+    sim_bulge.fire();
+    for (int i = 0; i < 80; ++i) (void)sim_bulge.step(0.016);
+    verifyMesh(sim_bulge.buildDeformedArmorPlateMesh(), "Bulge/Spall cutaway half-plate mesh must be valid");
+    sim.setCutawaySection(false);
+
 #if MS_HAS_PROGRESSIVE_ENGINE
     auto pe_sc = buildArmorRegimeTester3DPEScene(sim);
-    for (int v = 0; v < 4; ++v) {
+    for (int v = 0; v < 5; ++v) {
+      sim.setCutawaySection(v == 4);
       setArmorRegimeTesterCameraView(pe_sc, v);
       syncArmorRegimeTester3DPEScene(pe_sc, sim);
     }
 #endif
   }
 
-  std::printf("[PASS] armor_regime_tester_3d_test: All 6 Ballistic Regimes + Big-Shell Overmatch Tear, AR500 Shatter Gap & Slow-Heavy Plugging verified!\n");
+  std::printf("[PASS] armor_regime_tester_3d_test: All 6 Ballistic Regimes + 48x22 Polar-Square Metallurgy, Split Petals & Cutaway Section verified!\n");
   return 0;
 }

@@ -2615,10 +2615,15 @@ G01 X-110 Y20 Z-24</textarea>
         <label class="field"><span data-i18n="ui.m58_view">3D Camera Framing</span>
           <select id="inp-m58-view">
             <option value="0">Proving-Ground 3/4 Hero (Fixture + Sloped Plate + Witness Stack)</option>
-            <option value="1">Rear-3/4 Inspection (Plastic Bulge Dome / Exit Petals &amp; Witness Plates)</option>
+            <option value="1">Rear-3/4 Macro (Plastic Bulge Dome / Split 3D Exit Petals)</option>
             <option value="2">Pure Side Profile (Obliquity Angle, Ricochet Arc &amp; Through-Bore)</option>
-            <option value="3">Front Impact Close-Up (Gouge Trench / Crater Coronet Lip)</option>
+            <option value="3">Front Impact Macro (Gouge Trench / Forged Crater Coronet Lip)</option>
+            <option value="4">Metallurgical Cross-Section Cutaway (Wall Thinning, Bore &amp; Bulge Slice!)</option>
           </select>
+        </label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:8px;cursor:pointer;">
+          <input id="inp-m58-cutaway" type="checkbox" style="width:auto;" />
+          <span data-i18n="ui.m58_cutaway">Half-Plate Cross-Section Cutaway (z &lt;= 0)</span>
         </label>
         <label class="field"><span><span data-i18n="ui.m58_speed">Impact Velocity v0 (m/s)</span>: <strong id="val-m58-speed">920</strong></span>
           <input id="inp-m58-speed" type="range" min="180" max="2000" step="10" value="920" />
@@ -2767,6 +2772,6 @@ G01 X-110 Y20 Z-24</textarea>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=80"></script>
+  <script src="app.js?v=81"></script>
 </body>
 </html>

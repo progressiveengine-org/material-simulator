@@ -21409,15 +21409,28 @@ void syncRailDerailment3DPEScene(RailDerailmentPeScene& pe_scene, const RailDera
 // ============================================================================
 
 void setArmorRegimeTesterCameraView(ArmorRegimeTesterPeScene& pe_scene, int view_idx) {
-  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+  pe_scene.view_mode = std::clamp(view_idx, 0, 4);
 }
 
 ArmorRegimeTesterPeScene buildArmorRegimeTester3DPEScene(const ArmorRegimeTester3DSolver& sim) {
   ArmorRegimeTesterPeScene out{};
   out.scene = fs::make<fs::Scene>();
   out.scene->name = "ms_armor_regime_tester_102";
-  out.scene->background = fs::Color(0x0d1522u);
+  out.scene->background = fs::Color(0x162030u);
   setupStudioLightingRig(*out.scene, 0.2, 1.8, 0.0, 12.0, false);
+
+  // Raking metallurgical studio lights: highlight forged crater lips, gouge trenches, rear bulge domes, torn petals & cutaway slice!
+  {
+    auto rake_front = fs::directionalLight(fs::Color(0xfff1dcu), 1.32);
+    rake_front->position.set(-4.6, 4.1, 3.6);
+    out.scene->add(rake_front);
+    auto rake_rear = fs::directionalLight(fs::Color(0xcde4ffu), 1.28);
+    rake_rear->position.set(+4.8, 3.5, 3.5);
+    out.scene->add(rake_rear);
+    auto cut_key = fs::directionalLight(fs::Color(0xe6f0fau), 0.72);
+    cut_key->position.set(0.2, 2.3, +6.5);
+    out.scene->add(cut_key);
+  }
 
   out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.04, 160.0);
   out.camera->position.set(-2.4, 2.35, 4.4);
@@ -21450,31 +21463,67 @@ ArmorRegimeTesterPeScene buildArmorRegimeTester3DPEScene(const ArmorRegimeTester
       out.scene->add(stripe);
     }
 
+    // Indoor ballistic test bay backdrop wall (z = -4.6 m, out of all camera orbits) with calibrated range elevation stripes!
+    {
+      fs::MaterialParams bwp{};
+      bwp.color = fs::Color(0x283241u);
+      bwp.map = conc_tex;
+      bwp.shininess = 12.0;
+      auto back_wall = fs::make<fs::Mesh>(fs::boxGeometry(18.0, 6.4, 0.24), fs::phong(bwp));
+      back_wall->position.set(0.5, 3.1, -4.65);
+      back_wall->receiveShadow = true;
+      out.scene->add(back_wall);
+      fs::MaterialParams rlp{};
+      rlp.color = fs::Color(0x64748bu);
+      rlp.shininess = 18.0;
+      auto rule_mat = fs::phong(rlp);
+      for (double hy : {0.85, 1.65, 2.45}) {
+        auto hline = fs::make<fs::Mesh>(fs::boxGeometry(10.0, 0.018, 0.02), rule_mat);
+        hline->position.set(0.5, hy, -4.51);
+        out.scene->add(hline);
+      }
+      for (double vx : {-2.0, -1.0, 0.0, 1.0, 2.0, 3.0}) {
+        auto vline = fs::make<fs::Mesh>(fs::boxGeometry(0.018, 3.2, 0.02), rule_mat);
+        vline->position.set(vx, 1.6, -4.51);
+        out.scene->add(vline);
+      }
+    }
+
     // Calibrated steel A-frame trunnion pedestal bolted to concrete floor at x = 0
+    // (Front +Z A-frame is grouped so Cutaway Section mode hides it cleanly for an unobstructed z = 0 macro slice!)
     fs::MaterialParams stp{};
     stp.color = fs::Color(0x2d3540u);
     stp.map = metal_tex;
     stp.shininess = 56.0;
     auto frame_mat = fs::phong(stp);
+    out.front_trunnion_group = fs::make<fs::Group>();
+    out.scene->add(out.front_trunnion_group);
     for (double tz : {-0.96, +0.96}) {
+      auto addPart = [&](const std::shared_ptr<fs::Mesh>& m) {
+        if (tz > 0.0) {
+          out.front_trunnion_group->add(m);
+        } else {
+          out.scene->add(m);
+        }
+      };
       auto plinth = fs::make<fs::Mesh>(fs::boxGeometry(1.15, 0.22, 0.36), frame_mat);
       plinth->position.set(0.0, 0.11, tz);
       plinth->castShadow = true;
-      out.scene->add(plinth);
+      addPart(plinth);
       auto leg_f = fs::make<fs::Mesh>(fs::boxGeometry(0.14, 1.65, 0.16), frame_mat);
       leg_f->position.set(-0.28, 0.92, tz);
       leg_f->rotation.z = -0.19;
       leg_f->castShadow = true;
-      out.scene->add(leg_f);
+      addPart(leg_f);
       auto leg_r = fs::make<fs::Mesh>(fs::boxGeometry(0.14, 1.65, 0.16), frame_mat);
       leg_r->position.set(+0.28, 0.92, tz);
       leg_r->rotation.z = +0.19;
       leg_r->castShadow = true;
-      out.scene->add(leg_r);
+      addPart(leg_r);
       auto hub = fs::make<fs::Mesh>(fs::cylinderGeometry(0.15, 0.15, 0.22, 16), yel_mat);
       hub->position.set(0.0, ArmorRegimeTester3DSolver::kPlateCenterY, tz);
       hub->rotation.x = 1.570796;
-      out.scene->add(hub);
+      addPart(hub);
     }
 
     // 2 Optical High-Speed Chronograph Velocity Sky-Screens (open frame + crisp thin laser curtains — unobstructed rear inspection!)
@@ -21600,9 +21649,10 @@ ArmorRegimeTesterPeScene buildArmorRegimeTester3DPEScene(const ArmorRegimeTester
     p_geo->computeVertexNormals();
     fs::MaterialParams amp{};
     amp.color = fs::Color(0xffffffu);
+    amp.specular = fs::Color(0xb8cde2u);
     amp.vertexColors = true;
     amp.map = metal_tex;
-    amp.shininess = 96.0;
+    amp.shininess = 124.0;
     amp.side = fs::Side::Double;
     out.armor_plate_mesh = fs::make<fs::Mesh>(p_geo, fs::phong(amp));
     out.armor_plate_mesh->castShadow = true;
@@ -21612,14 +21662,16 @@ ArmorRegimeTesterPeScene buildArmorRegimeTester3DPEScene(const ArmorRegimeTester
     // Top & bottom bolted heavy steel clamping jaws rotating together with the sloped armor plate
     fs::MaterialParams clp{};
     clp.color = fs::Color(0x1f2937u);
+    clp.specular = fs::Color(0x64748bu);
     clp.map = metal_tex;
-    clp.shininess = 52.0;
+    clp.shininess = 62.0;
     auto clamp_mat = fs::phong(clp);
     for (double cy : {-0.86, +0.86}) {
       auto clamp = fs::make<fs::Mesh>(fs::boxGeometry(0.32, 0.14, 1.88), clamp_mat);
       clamp->position.set(0.0, cy, 0.0);
       clamp->castShadow = true;
       out.plate_pivot_group->add(clamp);
+      out.clamp_meshes.push_back(std::move(clamp));
     }
   }
 
@@ -21740,17 +21792,31 @@ void syncArmorRegimeTester3DPEScene(ArmorRegimeTesterPeScene& pe_scene, const Ar
   const auto& ev = sim.evaluation();
   const double th_rad = s.obliquity_deg * (3.14159265358979323846 / 180.0);
 
-  // 1. Tilt Sloped Armor Fixture to Exact Obliquity Angle & Sync Live Deformed Dual-Face Armor Plate!
+  // 1. Tilt Sloped Armor Fixture to Exact Obliquity Angle & Sync High-Res Polar-Square Solid Armor Mesh!
   // Negative Z-rotation leans top edge (+Y) toward +X so incoming +X rounds ricochet cleanly UPWARD (+Y)!
+  const bool is_cut = sim.config().cutaway_section;
   if (pe_scene.plate_pivot_group) {
     pe_scene.plate_pivot_group->rotation.z = -th_rad;
   }
+  if (pe_scene.front_trunnion_group) {
+    pe_scene.front_trunnion_group->visible = !is_cut;
+  }
+  for (auto& clamp : pe_scene.clamp_meshes) {
+    if (!clamp) continue;
+    clamp->scale.set(1.0, 1.0, is_cut ? 0.5 : 1.0);
+    clamp->position.z = is_cut ? -0.47 : 0.0;
+  }
   if (pe_scene.armor_plate_mesh && pe_scene.armor_plate_mesh->geometry) {
     const auto pm = sim.buildDeformedArmorPlateMesh();
+    // Upload ALL attributes (position, normal, uv, color, index) because vertex count changes dynamically
+    // when through-bore tunnel + 6 separate torn petals spawn or when half-plate cutaway mode toggles!
     pe_scene.armor_plate_mesh->geometry->setAttribute("position", fs::attr(pm.positions, 3));
+    pe_scene.armor_plate_mesh->geometry->setAttribute("normal", fs::attr(pm.normals, 3));
+    pe_scene.armor_plate_mesh->geometry->setAttribute("uv", fs::attr(pm.uvs, 2));
     pe_scene.armor_plate_mesh->geometry->setAttribute("color", fs::attr(pm.colors, 3));
     pe_scene.armor_plate_mesh->geometry->setIndex(pm.indices);
     pe_scene.armor_plate_mesh->geometry->computeVertexNormals();
+    pe_scene.armor_plate_mesh->geometry->computeBoundingSphere();
   }
 
   // 2. Sync Projectile, Sheared Armor Plug, Predicted Exit Vector Beam & Witness Plate Holes!
