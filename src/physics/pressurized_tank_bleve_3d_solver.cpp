@@ -77,11 +77,11 @@ void PressurizedTankBleve3DSolver::armIntact() {
   emit_accum_ = 0.0;
   rng_ = 0xB1E7E100u + static_cast<std::uint32_t>(cfg_.scenario) * 7919u;
   particles_.clear();
-  particles_.reserve(420);
+  particles_.reserve(640);
 
-  // 4 trackside steel catenary masts lining the rail yard (x = -10, -2, +7, +15; z = -3.8 & +4.2)
+  // 4 trackside steel catenary masts lining the rail yard
   poles_.clear();
-  const double px_list[4] = {-9.5, -2.5, +6.5, +13.5};
+  const double px_list[4] = {-9.5, -2.0, +6.5, +14.5};
   const double pz_list[4] = {-3.9, -3.9, -3.9, +3.9};
   for (int i = 0; i < 4; ++i) {
     TracksidePoleState p{};
@@ -92,11 +92,13 @@ void PressurizedTankBleve3DSolver::armIntact() {
   }
 
   breach_x_ = (cfg_.scenario == TankBleveScenario::LpgBleveFireball) ? 0.65 : 0.20;
-  // pi/2 = top crown (+Y), 0.22 rad = right flank facing +Z viewer!
-  breach_theta_ = (cfg_.scenario == TankBleveScenario::LpgBleveFireball ||
-                   cfg_.scenario == TankBleveScenario::CryoLn2Boiloff)
-                      ? (0.5 * kPiT - 0.16)
-                      : 0.22;
+  // Angle around tank axis (0 = +Z front flank facing viewer, pi/2 = top crown +Y):
+  // LPG 0.72 rad (upper front shoulder exposing glowing fish-mouth lips beneath rising fireball),
+  // Cryo LN2 0.48 rad (front-upper flank shooting dense cold vapor out & down onto tracks),
+  // Hydro / Crude 0.24 rad (front side projecting coherent parabolic liquid jet onto apron).
+  breach_theta_ = (cfg_.scenario == TankBleveScenario::LpgBleveFireball) ? 0.72
+                : (cfg_.scenario == TankBleveScenario::CryoLn2Boiloff)   ? 0.48
+                                                                         : 0.24;
   breach_dent_m_ = 0.0;
   crack_half_len_m_ = 0.0;
   petal_open_rad_ = 0.0;
@@ -141,40 +143,40 @@ void PressurizedTankBleve3DSolver::triggerRupture() {
 }
 
 void PressurizedTankBleve3DSolver::spawnBleveFireballBurst(int count) {
-  for (int i = 0; i < count && particles_.size() < 420u; ++i) {
+  for (int i = 0; i < count && particles_.size() < 640u; ++i) {
     const double u = nextRand() * 2.0 * kPiT;
-    const double v = (nextRand() - 0.35) * kPiT;
-    const double r = 0.35 + 1.65 * nextRand();
-    const bool is_soot = (i % 5 == 0);
+    const double v = (nextRand() - 0.25) * kPiT;
+    const double r = 0.6 + 2.2 * nextRand();
+    const bool is_soot = (i % 3 != 0);  // Dense billowing soot skirt + bright core embers
     TankFluidParticle3D p{};
     p.x = summary_.tank_x + breach_x_ + std::cos(u) * std::cos(v) * r;
-    p.y = summary_.fireball_center_y_m + std::sin(v) * r * 0.85;
+    p.y = summary_.fireball_center_y_m + (is_soot ? 1.4 : 0.4) + std::sin(v) * r * 0.9;
     p.z = summary_.tank_z + std::sin(u) * std::cos(v) * r;
-    const double spd = is_soot ? (5.0 + 9.0 * nextRand()) : (6.5 + 14.0 * nextRand());
+    const double spd = is_soot ? (4.5 + 8.5 * nextRand()) : (6.5 + 13.0 * nextRand());
     p.vx = std::cos(u) * std::cos(v) * spd;
-    p.vy = (is_soot ? 6.5 : 5.2) + std::abs(std::sin(v)) * spd * 0.75;
+    p.vy = (is_soot ? 6.2 : 5.4) + std::abs(std::sin(v)) * spd * 0.75;
     p.vz = std::sin(u) * std::cos(v) * spd;
-    p.radius_m = is_soot ? (0.65 + 0.75 * nextRand()) : (0.55 + 0.85 * nextRand());
-    p.temp_k = is_soot ? 620.0 : (1450.0 + 380.0 * nextRand());
-    p.max_age_s = is_soot ? 3.8 : 2.6;
+    p.radius_m = is_soot ? (0.85 + 0.85 * nextRand()) : (0.28 + 0.35 * nextRand());
+    p.temp_k = is_soot ? 580.0 : (1520.0 + 340.0 * nextRand());
+    p.max_age_s = is_soot ? 4.2 : 2.8;
     p.kind = is_soot ? 3 : 2;
-    p.color_hex = is_soot ? 0x1f2937u : ((i % 3 == 0) ? 0xfef08au : ((i % 2 == 0) ? 0xf97316u : 0xef4444u));
+    p.color_hex = is_soot ? 0x1f2937u : ((i % 2 == 0) ? 0xfef08au : 0xf97316u);
     p.active = true;
     particles_.push_back(p);
   }
 }
 
 void PressurizedTankBleve3DSolver::spawnSignalGlassShards() {
-  for (int i = 0; i < 28 && particles_.size() < 420u; ++i) {
+  for (int i = 0; i < 28 && particles_.size() < 640u; ++i) {
     TankFluidParticle3D p{};
-    // Signal cabin sits at x = -8.5, y = 2.0, z = +5.2
-    p.x = -8.5 + (nextRand() - 0.5) * 2.2;
-    p.y = 1.6 + nextRand() * 1.4;
-    p.z = 5.2 + (nextRand() - 0.5) * 0.5;
-    p.vx = -4.0 - 4.0 * nextRand();
-    p.vy = 0.8 + 2.5 * nextRand();
-    p.vz = 3.5 + 4.5 * nextRand();
-    p.radius_m = 0.08 + 0.07 * nextRand();
+    // Signal cabin (Stellwerk) sits at x = +9.2, y = 2.2, z = -5.6 (glass facade at z = -4.35 facing tracks)
+    p.x = 9.2 + (nextRand() - 0.5) * 3.0;
+    p.y = 2.2 + (nextRand() - 0.35) * 1.3;
+    p.z = -4.35 + (nextRand() - 0.5) * 0.3;
+    p.vx = 3.2 + 4.8 * nextRand();
+    p.vy = 1.4 + 3.2 * nextRand();
+    p.vz = -4.5 - 5.0 * nextRand();
+    p.radius_m = 0.11 + 0.08 * nextRand();
     p.temp_k = 293.0;
     p.max_age_s = 4.5;
     p.kind = 4;
@@ -185,10 +187,12 @@ void PressurizedTankBleve3DSolver::spawnSignalGlassShards() {
 }
 
 void PressurizedTankBleve3DSolver::spawnFluidPlume(double dt_s) {
-  if (!summary_.ruptured || summary_.pressure_mpa < 0.08) return;
-  const double rate = (cfg_.scenario == TankBleveScenario::LpgBleveFireball) ? 140.0 : 185.0;
+  if (!summary_.ruptured || summary_.pressure_mpa < 0.06) return;
+  const double rate = (cfg_.scenario == TankBleveScenario::CryoLn2Boiloff) ? 260.0
+                    : (cfg_.scenario == TankBleveScenario::LpgBleveFireball) ? 160.0
+                                                                             : 220.0;
   emit_accum_ += rate * dt_s;
-  const int n_spawn = std::min(16, static_cast<int>(emit_accum_));
+  const int n_spawn = std::min(22, static_cast<int>(emit_accum_));
   emit_accum_ -= static_cast<double>(n_spawn);
 
   // Breach outward normal in tank frame (rotated by tank roll)
@@ -201,7 +205,7 @@ void PressurizedTankBleve3DSolver::spawnFluidPlume(double dt_s) {
 
   for (int i = 0; i < n_spawn; ++i) {
     TankFluidParticle3D* slot = nullptr;
-    if (particles_.size() < 420u) {
+    if (particles_.size() < 640u) {
       particles_.push_back(TankFluidParticle3D{});
       slot = &particles_.back();
     } else {
@@ -212,70 +216,90 @@ void PressurizedTankBleve3DSolver::spawnFluidPlume(double dt_s) {
     if (!slot) break;
 
     TankFluidParticle3D p{};
-    const double ax_off = (nextRand() - 0.5) * std::min(4.2, 2.0 * crack_half_len_m_);
+    const double ax_off = (nextRand() - 0.5) * std::min(4.6, 1.8 * crack_half_len_m_);
     p.x = bx + ax_off;
-    p.y = by + (nextRand() - 0.5) * 0.35;
-    p.z = bz + (nextRand() - 0.5) * 0.35;
-
-    const double v_base = std::clamp(summary_.jet_velocity_ms * 0.42, 4.5, 34.0);
-    const double spread = (cfg_.scenario == TankBleveScenario::HydroWaterHammer) ? 0.16
-                        : (cfg_.scenario == TankBleveScenario::CrudeOilPuncture) ? 0.22
-                                                                                 : 0.58;
-    p.vx = (nextRand() - 0.5) * v_base * spread * 1.3;
-    p.vy = ny * v_base + (nextRand() - 0.5) * v_base * spread;
-    p.vz = nz * v_base + (nextRand() - 0.5) * v_base * spread;
+    p.y = by + (nextRand() - 0.5) * 0.25;
+    p.z = bz + (nextRand() - 0.5) * 0.25;
 
     if (cfg_.scenario == TankBleveScenario::HydroWaterHammer) {
-      p.kind = 0;
-      p.radius_m = 0.13 + 0.10 * nextRand();
-      p.color_hex = (i % 3 == 0) ? 0xe0f2feu : ((i % 2 == 0) ? 0x38bdf8u : 0x0284c7u);
-      p.max_age_s = 2.6;
+      // High-speed aerated water droplets + fine impact spray mist
+      const bool is_mist = (i % 3 == 0);
+      const double v_base = std::clamp(summary_.jet_velocity_ms * (is_mist ? 0.30 : 0.44), 5.0, 22.0);
+      const double spread = is_mist ? 0.38 : 0.14;
+      p.vx = (nextRand() - 0.5) * v_base * spread * 1.4;
+      p.vy = (ny * 0.65 + 0.12) * v_base + (nextRand() - 0.5) * v_base * spread;
+      p.vz = std::max(0.45, nz) * v_base + (nextRand() - 0.5) * v_base * spread;
+      p.kind = is_mist ? 1 : 0;
+      p.radius_m = is_mist ? (0.35 + 0.30 * nextRand()) : (0.04 + 0.03 * nextRand());
+      p.color_hex = is_mist ? 0xe0f2feu : ((i % 2 == 0) ? 0x7dd3fcu : 0x0284c7u);
+      p.max_age_s = is_mist ? 1.8 : 2.2;
     } else if (cfg_.scenario == TankBleveScenario::CrudeOilPuncture) {
+      const double v_base = std::clamp(summary_.jet_velocity_ms * 0.36, 4.0, 16.0);
+      p.vx = (nextRand() - 0.5) * v_base * 0.35;
+      p.vy = (ny * 0.55 + 0.10) * v_base + (nextRand() - 0.5) * v_base * 0.24;
+      p.vz = std::max(0.45, nz) * v_base + (nextRand() - 0.5) * v_base * 0.24;
       p.kind = 0;
-      p.radius_m = 0.14 + 0.11 * nextRand();
-      p.color_hex = (i % 3 == 0) ? 0x292524u : 0x18181bu;
-      p.max_age_s = 3.2;
+      p.radius_m = 0.045 + 0.035 * nextRand();
+      p.color_hex = (i % 3 == 0) ? 0x292524u : 0x111113u;
+      p.max_age_s = 2.6;
     } else if (cfg_.scenario == TankBleveScenario::CryoLn2Boiloff) {
+      // Dense -196 C LN2 cold vapor (3.8x denser than air): flashes out sideways/downward & hugs ground!
+      const double v_base = std::clamp(summary_.jet_velocity_ms * 0.26, 4.0, 12.5);
+      p.vx = (nextRand() - 0.5) * v_base * 1.15;
+      p.vy = (nextRand() - 0.62) * v_base * 0.55;  // Rapid downward plunge
+      p.vz = (0.55 + 0.65 * nextRand()) * v_base * ((i % 4 == 0) ? -0.6 : 1.0);
       p.kind = 1;
-      p.radius_m = 0.34 + 0.32 * nextRand();
-      p.temp_k = 82.0;
+      p.radius_m = 0.42 + 0.38 * nextRand();
+      p.temp_k = 80.0;
       p.color_hex = (i % 2 == 0) ? 0xf0f9ffu : 0xdbeafeu;
-      p.max_age_s = 4.2;
+      p.max_age_s = 4.6;
     } else {
-      // LPG BLEVE: early flashing white vapor -> ignited glowing fireball & soot!
+      // LPG BLEVE: early flashing white vapor -> rising soot & glowing embers ABOVE breach (leaving breach clear!)
       if (!summary_.bleve_ignited) {
+        const double v_base = std::clamp(summary_.jet_velocity_ms * 0.36, 5.0, 18.0);
+        p.vx = (nextRand() - 0.5) * v_base * 0.7;
+        p.vy = (0.6 + 0.4 * nextRand()) * v_base;
+        p.vz = (nextRand() - 0.5) * v_base * 0.7;
         p.kind = 1;
-        p.radius_m = 0.36 + 0.30 * nextRand();
+        p.radius_m = 0.40 + 0.35 * nextRand();
         p.color_hex = 0xf8fafcu;
-        p.max_age_s = 2.4;
+        p.max_age_s = 1.8;
       } else {
-        const bool soot = (i % 4 == 0);
+        const bool soot = (i % 2 == 0);
+        p.x = summary_.tank_x + breach_x_ + (nextRand() - 0.5) * 3.8;
+        p.y = summary_.fireball_center_y_m + (soot ? 1.2 : -0.8) + (nextRand() - 0.5) * 2.2;
+        p.z = summary_.tank_z + (nextRand() - 0.5) * 3.8;
+        p.vx = (nextRand() - 0.5) * 7.0;
+        p.vy = (soot ? 5.2 : 6.8) + 3.5 * nextRand();
+        p.vz = (nextRand() - 0.5) * 7.0;
         p.kind = soot ? 3 : 2;
-        p.radius_m = soot ? (0.55 + 0.60 * nextRand()) : (0.50 + 0.65 * nextRand());
-        p.temp_k = soot ? 580.0 : (1480.0 + 340.0 * nextRand());
+        p.radius_m = soot ? (0.75 + 0.65 * nextRand()) : (0.24 + 0.25 * nextRand());
+        p.temp_k = soot ? 560.0 : (1480.0 + 340.0 * nextRand());
         p.color_hex = soot ? 0x1f2937u : ((i % 3 == 0) ? 0xfef08au : 0xf97316u);
-        p.max_age_s = soot ? 3.5 : 2.2;
+        p.max_age_s = soot ? 3.8 : 2.0;
       }
     }
     p.active = true;
     *slot = p;
   }
 
-  // Also emit white vapor trail from rocketing torispherical steel end-cap dome!
-  if (summary_.dome_detached && summary_.dome_speed_ms > 4.0 && particles_.size() < 420u) {
-    TankFluidParticle3D vp{};
-    vp.x = summary_.dome_x - 0.5;
-    vp.y = summary_.dome_y + (nextRand() - 0.5) * 0.4;
-    vp.z = summary_.dome_z + (nextRand() - 0.5) * 0.4;
-    vp.vx = -2.5 + (nextRand() - 0.5) * 3.0;
-    vp.vy = 1.2 + 2.0 * nextRand();
-    vp.vz = (nextRand() - 0.5) * 3.0;
-    vp.radius_m = 0.42 + 0.25 * nextRand();
-    vp.kind = 1;
-    vp.color_hex = 0xf1f5f9u;
-    vp.max_age_s = 2.2;
-    vp.active = true;
-    particles_.push_back(vp);
+  // Emit dense white flashing vapor wake streaming behind the rocketing torispherical steel end-cap dome!
+  if (summary_.dome_detached && summary_.dome_speed_ms > 3.5) {
+    for (int k = 0; k < 2 && particles_.size() < 640u; ++k) {
+      TankFluidParticle3D vp{};
+      vp.x = summary_.dome_x - 0.45 - 0.3 * k;
+      vp.y = summary_.dome_y + (nextRand() - 0.5) * 0.55;
+      vp.z = summary_.dome_z + (nextRand() - 0.5) * 0.55;
+      vp.vx = -2.2 + (nextRand() - 0.5) * 2.5;
+      vp.vy = 1.0 + 1.8 * nextRand();
+      vp.vz = (nextRand() - 0.5) * 2.4;
+      vp.radius_m = 0.45 + 0.30 * nextRand();
+      vp.kind = 1;
+      vp.color_hex = 0xf1f5f9u;
+      vp.max_age_s = 2.4;
+      vp.active = true;
+      particles_.push_back(vp);
+    }
   }
 }
 
@@ -388,30 +412,32 @@ TankBleveSummary PressurizedTankBleve3DSolver::step(double dt_s) {
     if (cfg_.scenario == TankBleveScenario::LpgBleveFireball) {
       if (!summary_.dome_detached && time_s_ >= 0.28 && cfg_.pressure_mpa >= 1.6) {
         summary_.dome_detached = true;
-        dome_vx_ = 28.0 + 6.0 * (cfg_.pressure_mpa - 2.0);
-        dome_vy_ = 7.2;
-        dome_vz_ = -1.4;
-        dome_wx_ = 3.5; dome_wy_ = -5.2; dome_wz_ = -8.5;
-        tank_vx_ -= 4.2;  // Axial rocket recoil kicking the tanker backward along the rails!
-        tank_vpitch_ += 0.35;
+        dome_vx_ = 16.5 + 4.2 * (cfg_.pressure_mpa - 2.0);
+        dome_vy_ = 6.2;
+        dome_vz_ = -0.8;
+        dome_wx_ = 3.2; dome_wy_ = -4.8; dome_wz_ = -7.6;
+        tank_vx_ -= 3.8;  // Axial rocket recoil kicking the tanker backward along the rails!
+        tank_vpitch_ += 0.30;
       }
       if (!summary_.bleve_ignited && time_s_ >= 0.34) {
         summary_.bleve_ignited = true;
         summary_.peak_temp_k = 1720.0;
         summary_.peak_overpressure_kpa = 68.0 * (cfg_.pressure_mpa / 2.8);
-        spawnBleveFireballBurst(95);
+        summary_.fireball_center_y_m = 5.4;
+        spawnBleveFireballBurst(110);
         summary_.outcome = "BLEVE FIREBALL IGNITED + END-CAP ROCKETED!";
       }
       if (summary_.bleve_ignited) {
         fireball_age_s_ += dt;
-        const double d_max = 8.4 * std::cbrt(std::max(0.25, cfg_.fill_level_01));
-        const double growth = 1.0 - std::exp(-fireball_age_s_ * 2.6);
-        const double fade = std::exp(-std::max(0.0, fireball_age_s_ - 2.4) * 0.55);
-        summary_.fireball_radius_m = std::max(0.5, 0.5 * d_max * growth * (0.45 + 0.55 * fade));
-        summary_.fireball_center_y_m = 3.2 + fireball_age_s_ * 3.8;
+        const double d_max = 9.2 * std::cbrt(std::max(0.25, cfg_.fill_level_01));
+        const double growth = 1.0 - std::exp(-fireball_age_s_ * 2.8);
+        const double fade = std::exp(-std::max(0.0, fireball_age_s_ - 2.8) * 0.48);
+        summary_.fireball_radius_m = std::max(0.6, 0.5 * d_max * growth * (0.50 + 0.50 * fade));
+        // Buoyant mushroom cap rises cleanly above the tanker, leaving the glowing fish-mouth tear unobstructed!
+        summary_.fireball_center_y_m = 5.4 + fireball_age_s_ * 4.4;
         summary_.thermal_flux_kw_m2 = 295.0 * growth * fade;
-        summary_.shock_radius_m += 46.0 * dt;  // Fast expanding condensation blast sphere
-        if (summary_.shock_radius_m > 9.5 && !summary_.signal_glass_shattered) {
+        summary_.shock_radius_m += 42.0 * dt;  // Fast expanding Fresnel atmospheric condensation shell
+        if (summary_.shock_radius_m > 10.2 && !summary_.signal_glass_shattered) {
           summary_.signal_glass_shattered = true;
           spawnSignalGlassShards();
         }
@@ -428,7 +454,7 @@ TankBleveSummary PressurizedTankBleve3DSolver::step(double dt_s) {
     spawnFluidPlume(dt);
   }
 
-  // 5. Integrate 6-DOF Tank Car Bogie Suspension & Overturning Roll
+  // 5. Integrate 6-DOF Tank Car Bogie Suspension & Rail-Edge Overturning Roll
   {
     const double damp_lin = std::exp(-2.4 * dt);
     tank_vx_ *= damp_lin;
@@ -436,18 +462,20 @@ TankBleveSummary PressurizedTankBleve3DSolver::step(double dt_s) {
     summary_.tank_x = std::clamp(summary_.tank_x + tank_vx_ * dt, -3.5, 2.5);
     summary_.tank_z = std::clamp(summary_.tank_z + tank_vz_ * dt, -2.6, 2.6);
 
-    tank_vy_ += (-38.0 * summary_.tank_y - 7.5 * tank_vy_) * dt;
-    summary_.tank_y = std::clamp(summary_.tank_y + tank_vy_ * dt, -0.16, 0.45);
-
-    // If lateral roll exceeds tipping threshold (0.34 rad), tank leans hard onto side ballast; else damped spring!
-    if (std::abs(summary_.tank_roll_rad) < 0.34) {
+    // If lateral roll exceeds tipping threshold (0.30 rad), tank pivots onto far rail/ballast; else spring!
+    if (std::abs(summary_.tank_roll_rad) < 0.30) {
       tank_vroll_ += (-16.0 * summary_.tank_roll_rad - 4.2 * tank_vroll_) * dt;
     } else {
-      tank_vroll_ *= std::exp(-3.0 * dt);
+      tank_vroll_ *= std::exp(-3.2 * dt);
     }
-    summary_.tank_roll_rad = std::clamp(summary_.tank_roll_rad + tank_vroll_ * dt, -0.78, 0.78);
+    summary_.tank_roll_rad = std::clamp(summary_.tank_roll_rad + tank_vroll_ * dt, -0.58, 0.58);
     tank_vpitch_ += (-24.0 * summary_.tank_pitch_rad - 6.0 * tank_vpitch_) * dt;
     summary_.tank_pitch_rad = std::clamp(summary_.tank_pitch_rad + tank_vpitch_ * dt, -0.22, 0.22);
+
+    // Geometric rail-edge overturning lift (0.72 m half-gauge) so far wheels stay on rail & near wheels lift visibly!
+    const double rail_lift_y = 0.72 * std::sin(std::abs(summary_.tank_roll_rad));
+    tank_vy_ += (-38.0 * (summary_.tank_y - rail_lift_y) - 7.5 * tank_vy_) * dt;
+    summary_.tank_y = std::clamp(summary_.tank_y + tank_vy_ * dt, rail_lift_y - 0.10, rail_lift_y + 0.38);
   }
 
   // 6. Integrate Rocketing Torispherical Steel End-Cap Dome (ballistic flight + ground bounce!)
@@ -474,29 +502,38 @@ TankBleveSummary PressurizedTankBleve3DSolver::step(double dt_s) {
     summary_.dome_z = summary_.tank_z;
   }
 
-  // 7. Trackside Steel Catenary Pole Blast Wave & Dome Impact Bending
+  // 7. Trackside Steel Catenary Pole Blast Wave & Permanent Plastic Hinge Bending
   double max_pb = 0.0;
   for (auto& pole : poles_) {
     const double dx = pole.x - (summary_.tank_x + breach_x_);
     const double dz = pole.z - summary_.tank_z;
     const double dist = std::hypot(dx, dz);
-    if (summary_.shock_radius_m > dist && summary_.shock_radius_m < dist + 2.8 && summary_.peak_overpressure_kpa > 15.0) {
-      const double imp = (summary_.peak_overpressure_kpa / std::max(3.5, dist)) * 0.42 * dt;
+    if (summary_.shock_radius_m > dist && summary_.shock_radius_m < dist + 4.5 && summary_.peak_overpressure_kpa > 15.0) {
+      const double imp = (summary_.peak_overpressure_kpa / std::max(3.2, dist)) * 1.65 * dt;
       pole.vbx += (dx / std::max(0.5, dist)) * imp;
       pole.vbz += (dz / std::max(0.5, dist)) * imp;
     }
-    if (summary_.dome_detached && std::hypot(summary_.dome_x - pole.x, summary_.dome_z - pole.z) < 2.2) {
-      pole.vbx += 4.5 * dt;
+    if (summary_.dome_detached && std::hypot(summary_.dome_x - pole.x, summary_.dome_z - pole.z) < 2.8) {
+      pole.vbx += 7.5 * dt;
     }
-    pole.vbx += (-14.0 * pole.bend_x_rad - 3.6 * pole.vbx) * dt;
-    pole.vbz += (-14.0 * pole.bend_z_rad - 3.6 * pole.vbz) * dt;
-    pole.bend_x_rad = std::clamp(pole.bend_x_rad + pole.vbx * dt, -0.75, 0.75);
-    pole.bend_z_rad = std::clamp(pole.bend_z_rad + pole.vbz * dt, -0.75, 0.75);
+    // Elastic-plastic steel H-beam base hinge: yields permanently above 0.08 rad!
+    const double ex = pole.bend_x_rad - pole.plastic_bend_x_rad;
+    const double ez = pole.bend_z_rad - pole.plastic_bend_z_rad;
+    pole.vbx += (-16.0 * ex - 4.4 * pole.vbx) * dt;
+    pole.vbz += (-16.0 * ez - 4.4 * pole.vbz) * dt;
+    pole.bend_x_rad = std::clamp(pole.bend_x_rad + pole.vbx * dt, -0.68, 0.68);
+    pole.bend_z_rad = std::clamp(pole.bend_z_rad + pole.vbz * dt, -0.68, 0.68);
+    if (std::abs(pole.bend_x_rad - pole.plastic_bend_x_rad) > 0.08) {
+      pole.plastic_bend_x_rad += (pole.bend_x_rad - pole.plastic_bend_x_rad) * 0.48;
+    }
+    if (std::abs(pole.bend_z_rad - pole.plastic_bend_z_rad) > 0.08) {
+      pole.plastic_bend_z_rad += (pole.bend_z_rad - pole.plastic_bend_z_rad) * 0.48;
+    }
     max_pb = std::max(max_pb, std::hypot(pole.bend_x_rad, pole.bend_z_rad) * (180.0 / kPiT));
   }
   summary_.max_pole_bend_deg = max_pb;
 
-  // 8. Integrate 3D FSI Liquid Jet, Cryo Heavy Fog, Rising BLEVE Fireball & Shattered Glass
+  // 8. Integrate 3D FSI Liquid Jet, Heavy Ground-Hugging Cryo Fog, Rising BLEVE Smoke & Shattered Glass
   int n_act = 0;
   for (auto& p : particles_) {
     if (!p.active) continue;
@@ -511,33 +548,51 @@ TankBleveSummary PressurizedTankBleve3DSolver::step(double dt_s) {
       p.vy = p.vy * damp - kGravT * dt;
       p.vz *= damp;
     } else if (p.kind == 1) {
-      // Flashing vapor: cryogenic LN2 (-196 C) is DENSER than air -> sinks and rolls across ground!
+      if (cfg_.scenario == TankBleveScenario::CryoLn2Boiloff) {
+        // Cryogenic LN2 (-196 C, 4.6 kg/m^3 = 3.8x heavier than air): plunges rapidly & hugs the rail yard!
+        const double damp = std::exp(-2.8 * dt);
+        p.vx *= damp; p.vz *= damp;
+        p.vy = p.vy * damp - 11.2 * dt;
+        p.radius_m = std::min(1.45, p.radius_m + 0.35 * dt);
+      } else if (cfg_.scenario == TankBleveScenario::HydroWaterHammer) {
+        // Aerated water spray mist settles gently toward apron
+        const double damp = std::exp(-2.0 * dt);
+        p.vx *= damp; p.vz *= damp;
+        p.vy = p.vy * damp - 4.8 * dt;
+      } else {
+        // Flashing LPG vapor & rocketing dome contrail
+        const double damp = std::exp(-1.4 * dt);
+        p.vx *= damp; p.vz *= damp;
+        p.vy = p.vy * damp + 1.6 * dt;
+        p.radius_m = std::min(1.35, p.radius_m + 0.35 * dt);
+      }
+    } else {
+      // BLEVE fireball embers & rolling soot mushroom: strong thermal buoyancy lift!
       const double damp = std::exp(-1.15 * dt);
       p.vx *= damp; p.vz *= damp;
-      const double g_fog = (cfg_.scenario == TankBleveScenario::CryoLn2Boiloff) ? -4.2 : +1.8;
-      p.vy = p.vy * damp + g_fog * dt;
-      p.radius_m = std::min(1.65, p.radius_m + 0.42 * dt);
-    } else {
-      // BLEVE fireball core & rolling soot mushroom: strong thermal buoyancy lift + radial entrainment!
-      const double damp = std::exp(-1.05 * dt);
-      p.vx *= damp; p.vz *= damp;
-      const double buoy = (p.kind == 2) ? 6.8 : 4.2;
+      const double buoy = (p.kind == 2) ? 7.2 : 4.8;
       p.vy = p.vy * damp + buoy * dt;
-      p.radius_m = std::min(2.15, p.radius_m + 0.55 * dt);
+      p.radius_m = std::min(1.85, p.radius_m + 0.45 * dt);
       p.temp_k = std::max(380.0, p.temp_k - 320.0 * dt);
     }
 
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     p.z += p.vz * dt;
-    const double gy = (p.kind == 1) ? 0.35 : 0.06;
+    const double gy = (p.kind == 1 && cfg_.scenario == TankBleveScenario::CryoLn2Boiloff) ? 0.38 : 0.08;
     if (p.y < gy) {
       p.y = gy;
-      if (p.kind == 1) {
-        // Dense cryogenic fog spreads horizontally across rail ballast when it hits ground!
+      if (p.kind == 1 && cfg_.scenario == TankBleveScenario::CryoLn2Boiloff) {
+        // Heavy cryogenic nitrogen blanket slumps horizontally outward across ballast & concrete apron!
         p.vy = 0.0;
-        p.vx += (p.x >= 0.0 ? 1.2 : -1.2) * dt;
-        p.vz += (p.z >= 0.0 ? 2.4 : -2.4) * dt;
+        const double dx = p.x - (summary_.tank_x + breach_x_);
+        const double dz = p.z - summary_.tank_z;
+        const double r = std::max(0.4, std::hypot(dx, dz));
+        p.vx += (dx / r) * 5.2 * dt;
+        p.vz += (dz / r) * 5.8 * dt;
+      } else if (p.kind == 1) {
+        p.vy = 0.0;
+        p.vx *= 0.85; p.vz *= 0.85;
       } else {
         p.vy = std::abs(p.vy) * 0.18;
         p.vx *= 0.55; p.vz *= 0.55;

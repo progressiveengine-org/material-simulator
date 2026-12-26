@@ -52,6 +52,8 @@ struct TracksidePoleState {
   double height_m = 6.2;
   double bend_x_rad = 0.0;
   double bend_z_rad = 0.0;
+  double plastic_bend_x_rad = 0.0;
+  double plastic_bend_z_rad = 0.0;
   double vbx = 0.0, vbz = 0.0;
 };
 
@@ -125,6 +127,11 @@ class PressurizedTankBleve3DSolver {
   [[nodiscard]] const TankBleveSummary& summary() const noexcept { return summary_; }
   [[nodiscard]] const std::vector<TankFluidParticle3D>& particles() const noexcept { return particles_; }
   [[nodiscard]] const std::vector<TracksidePoleState>& poles() const noexcept { return poles_; }
+  [[nodiscard]] double breachX() const noexcept { return breach_x_; }
+  [[nodiscard]] double breachTheta() const noexcept { return breach_theta_; }
+  [[nodiscard]] double crackHalfLenM() const noexcept { return crack_half_len_m_; }
+  [[nodiscard]] double petalOpenRad() const noexcept { return petal_open_rad_; }
+  [[nodiscard]] double fireballAgeS() const noexcept { return fireball_age_s_; }
   [[nodiscard]] std::string statusJson() const;
 
   // Analytical pressure-vessel fracture references

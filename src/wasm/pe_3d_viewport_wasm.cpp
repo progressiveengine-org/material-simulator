@@ -1872,13 +1872,13 @@ struct Pe3DViewportApp {
     tb18_pe = ms::buildTankBleve3DPEScene(*tb18_sim);
     ms::setTankBleveCameraView(tb18_pe, tb18_view);
     if (tb18_view == 0) {
-      orbit.target_yaw = -0.58; orbit.target_pitch = 0.22;
+      orbit.target_yaw = -0.42; orbit.target_pitch = 0.19;
     } else if (tb18_view == 1) {
-      orbit.target_yaw = -0.22; orbit.target_pitch = 0.28;
+      orbit.target_yaw = -0.20; orbit.target_pitch = 0.25;
     } else if (tb18_view == 2) {
-      orbit.target_yaw = -0.45; orbit.target_pitch = 0.48;
+      orbit.target_yaw = -0.45; orbit.target_pitch = 0.44;
     } else {
-      orbit.target_yaw = 0.52; orbit.target_pitch = 0.10;
+      orbit.target_yaw = 0.42; orbit.target_pitch = 0.12;
     }
   }
 
@@ -3178,13 +3178,13 @@ struct Pe3DViewportApp {
           sc = tb18_pe.scene.get(); cam = tb18_pe.camera.get();
           const auto& s100 = tb18_sim->summary();
           if (tb18_view == 1) {
-            tx = s100.tank_x + 0.5; ty = 2.65; tz = s100.tank_z + 0.25; dist = 7.4;
+            tx = s100.tank_x + tb18_sim->breachX(); ty = 2.65; tz = s100.tank_z + 0.35; dist = 6.6;
           } else if (tb18_view == 2) {
-            tx = 4.0; ty = 3.2; tz = 0.5; dist = 26.5;
+            tx = 5.5; ty = 4.5; tz = -0.5; dist = 29.0;
           } else if (tb18_view == 3) {
-            tx = s100.tank_x + 1.2; ty = 2.8; tz = s100.tank_z; dist = 13.5;
+            tx = s100.tank_x + 1.4; ty = 2.2; tz = s100.tank_z + 0.6; dist = 12.2;
           } else {
-            tx = 1.2; ty = 3.1; tz = 0.3; dist = 16.5;
+            tx = 2.6; ty = 3.8; tz = -0.2; dist = 21.0;
           }
         }
         break;
@@ -6533,13 +6533,13 @@ PE3D_EXPORT void pe3d_tank_bleve18_set_view(int view_idx) {
     if (g_app.tb18_sim) ms::syncTankBleve3DPEScene(g_app.tb18_pe, *g_app.tb18_sim);
   }
   if (g_app.tb18_view == 1) {
-    g_app.orbit.target_yaw = -0.22; g_app.orbit.target_pitch = 0.28; g_app.orbit.target_zoom = 1.0;
+    g_app.orbit.target_yaw = -0.20; g_app.orbit.target_pitch = 0.25; g_app.orbit.target_zoom = 1.0;
   } else if (g_app.tb18_view == 2) {
-    g_app.orbit.target_yaw = -0.45; g_app.orbit.target_pitch = 0.48; g_app.orbit.target_zoom = 1.0;
+    g_app.orbit.target_yaw = -0.45; g_app.orbit.target_pitch = 0.44; g_app.orbit.target_zoom = 1.0;
   } else if (g_app.tb18_view == 3) {
-    g_app.orbit.target_yaw = 0.52; g_app.orbit.target_pitch = 0.10; g_app.orbit.target_zoom = 1.0;
+    g_app.orbit.target_yaw = 0.42; g_app.orbit.target_pitch = 0.12; g_app.orbit.target_zoom = 1.0;
   } else {
-    g_app.orbit.target_yaw = -0.58; g_app.orbit.target_pitch = 0.22; g_app.orbit.target_zoom = 1.0;
+    g_app.orbit.target_yaw = -0.42; g_app.orbit.target_pitch = 0.19; g_app.orbit.target_zoom = 1.0;
   }
 }
 PE3D_EXPORT const char* pe3d_tank_bleve18_status_json() {

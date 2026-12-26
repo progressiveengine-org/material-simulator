@@ -1329,12 +1329,24 @@ struct TankBlevePeScene {
   std::shared_ptr<fs::Mesh> shell_mesh;
   std::shared_ptr<fs::Group> right_dome_group;
   std::shared_ptr<fs::Group> ram_group;
-  std::shared_ptr<fs::Group> fireball_group;
+  std::shared_ptr<fs::Mesh> fireball_core_mesh;
+  fs::UniformPtr fireball_time;
+  fs::UniformPtr fireball_heat;
+  std::shared_ptr<fs::Mesh> fireball_stem_mesh;
+  fs::UniformPtr stem_time;
+  fs::UniformPtr stem_heat;
   std::shared_ptr<fs::Mesh> shock_mesh;
+  fs::UniformPtr shockwave_intensity;
+  std::shared_ptr<fs::Mesh> jet_stream_mesh;
   std::shared_ptr<fs::Mesh> spill_pool_mesh;
   std::shared_ptr<fs::Mesh> signal_glass_mesh;
   std::vector<std::shared_ptr<fs::Group>> pole_groups;
-  std::vector<std::shared_ptr<fs::Mesh>> particle_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> droplet_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> glass_shard_meshes;
+  std::shared_ptr<fs::Points> vapor_fog_cloud;
+  std::shared_ptr<fs::Points> soot_smoke_cloud;
+  std::shared_ptr<fs::Points> fire_ember_cloud;
+  std::shared_ptr<fs::Points> water_spray_cloud;
   int view_mode = 0;  // 0=3/4 Rail Yard Hero, 1=Close-Up Breach & Petals, 2=Wide Blast Corridor, 3=Low Trackside Dramatic
 };
 
