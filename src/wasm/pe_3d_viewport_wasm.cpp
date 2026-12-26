@@ -1928,10 +1928,10 @@ struct Pe3DViewportApp {
     ms::ArmorRegimeConfig c{};
     c.projectile = ms::parseBallisticProjectileKind(at20_proj);
     c.armor = ms::parseArmorAlloyKind(at20_armor);
-    c.impact_speed_ms = std::clamp(at20_speed_ms, 200.0, 2000.0);
-    c.obliquity_deg = std::clamp(at20_obliq_deg, 0.0, 82.0);
-    c.thickness_mm = std::clamp(at20_thick_mm, 15.0, 220.0);
-    c.proj_diameter_mm = std::clamp(at20_caliber_mm, 20.0, 125.0);
+    c.impact_speed_ms = std::clamp(at20_speed_ms, 180.0, 2000.0);
+    c.obliquity_deg = std::clamp(at20_obliq_deg, 0.0, 86.0);
+    c.thickness_mm = std::clamp(at20_thick_mm, 4.0, 220.0);
+    c.proj_diameter_mm = std::clamp(at20_caliber_mm, 20.0, 155.0);
     at20_sim = std::make_unique<ms::ArmorRegimeTester3DSolver>(c);
     at20_sim->fire();
     at20_pe = ms::buildArmorRegimeTester3DPEScene(*at20_sim);
@@ -6748,10 +6748,10 @@ PE3D_EXPORT void pe3d_set_armor_tester20_params(
                        (std::abs(cal_mm - g_app.at20_caliber_mm) > 0.5);
   g_app.at20_proj = np;
   g_app.at20_armor = na;
-  g_app.at20_speed_ms = std::clamp(speed_ms, 200.0, 2000.0);
-  g_app.at20_obliq_deg = std::clamp(obliq_deg, 0.0, 82.0);
-  g_app.at20_thick_mm = std::clamp(thick_mm, 15.0, 220.0);
-  g_app.at20_caliber_mm = std::clamp(cal_mm, 20.0, 125.0);
+  g_app.at20_speed_ms = std::clamp(speed_ms, 180.0, 2000.0);
+  g_app.at20_obliq_deg = std::clamp(obliq_deg, 0.0, 86.0);
+  g_app.at20_thick_mm = std::clamp(thick_mm, 4.0, 220.0);
+  g_app.at20_caliber_mm = std::clamp(cal_mm, 20.0, 155.0);
   if (g_app.ready && (!g_app.at20_sim || changed)) {
     g_app.rebuildArmorTester20();
   }

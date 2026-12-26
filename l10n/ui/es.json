@@ -565,5 +565,9 @@
   "ui.m58_auto_bulge": "Auto: Abombamiento",
   "ui.m58_auto_pen": "Auto: Penetración",
   "ui.m58_fire": "Disparar prueba",
-  "ui.m58_reset": "Cargar placa nueva"
+  "ui.m58_reset": "Cargar placa nueva",
+  "ui.m58_edge_overmatch": "Límite: 152mm vs 10mm @78° (Desgarro)",
+  "ui.m58_edge_slowplug": "Límite: 152mm 280m/s (Tapón gigante)",
+  "ui.m58_edge_shatter": "Límite: Shatter Gap APCR (AR500)",
+  "ui.m58_edge_graze": "Contraste: 152mm vs 140mm @78° (Rebote)"
 }

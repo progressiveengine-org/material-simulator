@@ -1164,7 +1164,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=79";
+  const WASM_VER = "v=80";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -8149,7 +8149,7 @@
 
     const nv = sw.nv || 24, na = sw.na || 18;
     const cw = pw / nv, ch = ph / na;
-    const cmap = { R: "#0284c7", B: "#d97706", S: "#9333ea", P: "#dc2626" };
+    const cmap = { R: "#0284c7", B: "#d97706", S: "#9333ea", H: "#ec4899", O: "#10b981", P: "#dc2626" };
     for (let ia = 0; ia < na; ia++) {
       for (let iv = 0; iv < nv; iv++) {
         const code = sw.grid[ia * nv + iv] || "B";
@@ -8164,10 +8164,10 @@
     g.strokeRect(padL, padT, pw, ph);
     g.fillStyle = "#cbd5e1";
     g.font = "10px system-ui, sans-serif";
-    g.fillText("82 deg", 2, padT + 9);
-    g.fillText("40 deg", 2, padT + ph * 0.52);
+    g.fillText("86 deg", 2, padT + 9);
+    g.fillText("43 deg", 2, padT + ph * 0.52);
     g.fillText("0 deg", 5, padT + ph);
-    g.fillText("200", padL, H - 6);
+    g.fillText("180", padL, H - 6);
     g.fillText("1100 m/s", padL + pw * 0.42, H - 6);
     g.fillText("2000", W - 30, H - 6);
 
@@ -8185,8 +8185,8 @@
   }
 
   function applyArmorTesterValuesAndFire(speedMs, obliqDeg, viewIdx) {
-    const sp = Math.round(Math.max(200, Math.min(2000, speedMs)) / 10) * 10;
-    const ob = Math.round(Math.max(0, Math.min(82, obliqDeg)));
+    const sp = Math.round(Math.max(180, Math.min(2000, speedMs)) / 10) * 10;
+    const ob = Math.round(Math.max(0, Math.min(86, obliqDeg)));
     document.getElementById("inp-m58-speed").value = String(sp);
     document.getElementById("val-m58-speed").textContent = String(sp);
     document.getElementById("inp-m58-obliq").value = String(ob);
@@ -8201,12 +8201,24 @@
     forceTelemetryRefresh = true;
   }
 
+  function applyArmorEdgePreset(proj, armor, speedMs, obliqDeg, thickMm, calMm, viewIdx, msg) {
+    document.getElementById("inp-m58-proj").value = proj;
+    document.getElementById("inp-m58-armor").value = armor;
+    document.getElementById("inp-m58-thick").value = String(thickMm);
+    document.getElementById("val-m58-thick").textContent = String(thickMm);
+    document.getElementById("inp-m58-cal").value = String(calMm);
+    document.getElementById("val-m58-cal").textContent = String(calMm);
+    applyArmorTesterValuesAndFire(speedMs, obliqDeg, viewIdx);
+    showPe3DInspector(msg);
+  }
+
   document.getElementById("inp-m58-proj").addEventListener("change", () => {
     const pr = document.getElementById("inp-m58-proj").value;
-    const def = (pr === "apfsds_tungsten") ? ["1620", "45", "160", "26"]
-              : (pr === "apcr_subcaliber") ? ["1180", "38", "100", "40"]
-              : (pr === "autocannon_30mm") ? ["1120", "35", "55", "30"]
-                                           : ["920", "42", "100", "75"];
+    const def = (pr === "apfsds_tungsten")  ? ["1620", "45", "160", "26"]
+              : (pr === "heavy_152mm_aphe") ? ["740", "78", "10", "152"]
+              : (pr === "apcr_subcaliber")  ? ["1120", "30", "45", "40"]
+              : (pr === "autocannon_30mm")  ? ["1120", "35", "55", "30"]
+                                            : ["920", "42", "100", "75"];
     document.getElementById("inp-m58-speed").value = def[0];
     document.getElementById("val-m58-speed").textContent = def[0];
     document.getElementById("inp-m58-obliq").value = def[1];
@@ -8240,12 +8252,12 @@
     const pw = cv.width - padL - padR, ph = cv.height - padT - padB;
     const u = Math.max(0, Math.min(1, (rx - padL) / pw));
     const v = Math.max(0, Math.min(1, 1.0 - (ry - padT) / ph));
-    applyArmorTesterValuesAndFire(200 + u * 1800, v * 82);
+    applyArmorTesterValuesAndFire(180 + u * 1820, v * 86);
   });
   document.getElementById("btn-m58-auto-ric").addEventListener("click", () => {
     const ricCrit = (lastArmorSweepData && lastArmorSweepData.ric_deg) ? lastArmorSweepData.ric_deg : 66;
     const curSp = parseFloat(document.getElementById("inp-m58-speed").value) || 920;
-    applyArmorTesterValuesAndFire(Math.min(curSp, 960), Math.min(80, ricCrit + 7), 2);
+    applyArmorTesterValuesAndFire(Math.min(curSp, 960), Math.min(85, ricCrit + 6), 2);
     showPe3DInspector("Auto-Test RICOCHET: supercritical obliquity set above theta_ric -> oblique molten gouge & upward deflection!");
   });
   document.getElementById("btn-m58-auto-bulge").addEventListener("click", () => {
@@ -8269,6 +8281,22 @@
     } catch (_e) {}
     applyArmorTesterValuesAndFire(Math.min(1950, Math.max(1150, v50 * 1.32)), 28, 0);
     showPe3DInspector("Auto-Test DIRECT PENETRATION: over-v50 overmatch -> through-bore hole, curled rear petals, plug & witness perforation!");
+  });
+  document.getElementById("btn-m58-edge-overmatch").addEventListener("click", () => {
+    applyArmorEdgePreset("heavy_152mm_aphe", "rha_300hb", 740, 78, 10, 152, 1,
+      "EDGE CASE: 152mm Heavy Shell vs Thin 10mm RHA @ 78 deg (D/T = 15.2!) -> thin sheet buckles & rips open in a jagged can-opener slot instead of ricocheting!");
+  });
+  document.getElementById("btn-m58-edge-slowplug").addEventListener("click", () => {
+    applyArmorEdgePreset("heavy_152mm_aphe", "rha_300hb", 280, 12, 14, 152, 1,
+      "EDGE CASE: Slow 280 m/s 43kg 152mm Shell vs Thin 14mm RHA (D/T = 10.9) -> massive global plate dishing (>100 mm) & giant 152mm manhole plug!");
+  });
+  document.getElementById("btn-m58-edge-shatter").addEventListener("click", () => {
+    applyArmorEdgePreset("apcr_subcaliber", "ar500_high_hard", 1120, 30, 45, 40, 3,
+      "EDGE CASE SHATTER GAP: 40mm WC APCR @ 1120 m/s SHATTERS against 500 HB AR500 (pink band on phase map!), even though 760 m/s penetrates cleanly!");
+  });
+  document.getElementById("btn-m58-edge-graze").addEventListener("click", () => {
+    applyArmorEdgePreset("heavy_152mm_aphe", "rha_300hb", 740, 78, 140, 152, 2,
+      "CONTRAST CASE: Same 152mm shell @ 78 deg against THICK 140mm RHA (D/T = 1.09, no overmatch!) -> clean upward RICOCHET!");
   });
   document.getElementById("btn-m58-fire").addEventListener("click", () => {
     if (pe3dReady && pe3dMod) {
@@ -9230,7 +9258,7 @@
       const pw = W - pL - pR, ph = H - pT - pB;
       const nv = sw.nv || 24, na = sw.na || 18;
       const cw = pw / nv, ch = ph / na;
-      const cmap = { R: "#0284c7", B: "#d97706", S: "#9333ea", P: "#dc2626" };
+      const cmap = { R: "#0284c7", B: "#d97706", S: "#9333ea", H: "#ec4899", O: "#10b981", P: "#dc2626" };
       for (let ia = 0; ia < na; ia++) {
         for (let iv = 0; iv < nv; iv++) {
           ctx.fillStyle = cmap[sw.grid[ia * nv + iv]] || "#d97706";
@@ -9244,16 +9272,16 @@
       ctx.beginPath(); ctx.arc(vx, ay, 8, 0, Math.PI * 2); ctx.stroke();
     }
 
-    const totalPts = sw ? Math.max(1, (sw.c_ric + sw.c_bul + sw.c_spl + sw.c_pen)) : 432;
+    const totalPts = sw ? Math.max(1, (sw.c_ric + sw.c_bul + sw.c_spl + (sw.c_sht || 0) + (sw.c_ovm || 0) + sw.c_pen)) : 432;
     const items = [
-      ["Predicted Terminal Regime", `${s.regime_code || "BULGE_DENT"} | v0 ${Number(s.impact_speed_ms ?? 920).toFixed(0)} m/s @ ${Number(s.obliquity_deg ?? 42).toFixed(0)} deg (LOS ${Number(s.effective_los_mm ?? 135).toFixed(0)} mm)`],
+      ["Predicted Terminal Regime", `${s.regime_code || "BULGE_DENT"} | D/T = ${Number(s.overmatch_dt_ratio ?? 0.75).toFixed(1)}x | v0 ${Number(s.impact_speed_ms ?? 920).toFixed(0)} m/s @ ${Number(s.obliquity_deg ?? 42).toFixed(0)} deg (LOS ${Number(s.effective_los_mm ?? 135).toFixed(0)} mm)`],
       ["Exact Critical Thresholds", `Ricochet >= ${Number(s.ricochet_crit_deg ?? 66).toFixed(1)} deg | Ballistic Limit v50 ${Number(s.v50_ms ?? 960).toFixed(0)} m/s | Spall >= ${Number(s.v_spall_ms ?? 760).toFixed(0)} m/s`],
-      ["Armor Deformation & Residual", `Pen Depth ${Number(s.max_penetration_mm ?? 0).toFixed(0)} mm | Rear Bulge ${Number(s.rear_bulge_mm ?? 0).toFixed(1)} mm | Residual v_r ${Number(s.residual_speed_ms ?? 0).toFixed(0)} m/s`],
-      ["Kinetic Energy & Witness Stack", `KE ${Number(s.kinetic_energy_mj ?? 0).toFixed(2)} MJ | Al-2024 Witness Pierced ${s.witness_plates_pierced ?? 0}/3 | Debris ${s.active_particles ?? 0}`],
-      ["432-Point Phase Map Distribution", sw ? `Ricochet ${(100 * sw.c_ric / totalPts).toFixed(0)}% | Bulge ${(100 * sw.c_bul / totalPts).toFixed(0)}% | Spall ${(100 * sw.c_spl / totalPts).toFixed(0)}% | Penetrate ${(100 * sw.c_pen / totalPts).toFixed(0)}%` : "Computing..."],
+      ["Deformation, Dish & Residual", `Pen ${Number(s.max_penetration_mm ?? 0).toFixed(0)} mm | Bulge ${Number(s.rear_bulge_mm ?? 0).toFixed(1)} mm | Global Dish ${Number(s.global_dish_mm ?? 0).toFixed(0)} mm | v_r ${Number(s.residual_speed_ms ?? 0).toFixed(0)} m/s`],
+      ["Kinetic Energy & Witness Stack", `KE ${Number(s.kinetic_energy_mj ?? 0).toFixed(2)} MJ | Core ${s.proj_shattered ? "SHATTERED" : "Intact"} | Witness ${s.witness_plates_pierced ?? 0}/3 | Debris ${s.active_particles ?? 0}`],
+      ["432-Pt 6-Regime Distribution", sw ? `Ric ${(100 * sw.c_ric / totalPts).toFixed(0)}% | Bul/Spl ${(100 * (sw.c_bul + sw.c_spl) / totalPts).toFixed(0)}% | Shatter ${(100 * (sw.c_sht || 0) / totalPts).toFixed(0)}% | Overmatch ${(100 * (sw.c_ovm || 0) / totalPts).toFixed(0)}% | Pen ${(100 * sw.c_pen / totalPts).toFixed(0)}%` : "Computing..."],
     ];
     const rc = s.regime_code || "BULGE_DENT";
-    const kind = (rc === "DIRECT_PENETRATION") ? "danger" : ((rc === "BULGE_SPALL" || rc === "BULGE_DENT") ? "warn" : "safe");
+    const kind = (rc === "DIRECT_PENETRATION" || rc === "OVERMATCH_TEAR") ? "danger" : ((rc === "BULGE_SPALL" || rc === "BULGE_DENT" || rc === "SHATTER_GAP") ? "warn" : "safe");
     updateTelemetry(items, kind, s.outcome || "ARMOR REGIME TESTER ARMED");
   }
 

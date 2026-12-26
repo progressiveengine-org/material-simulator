@@ -2598,8 +2598,9 @@ G01 X-110 Y20 Z-24</textarea>
         <label class="field"><span data-i18n="ui.m58_proj">Ballistic Projectile Type</span>
           <select id="inp-m58-proj">
             <option value="apcbc_steel">75 mm APCBC Hardened Steel Shell (De Marre / Recht-Ipson)</option>
+            <option value="heavy_152mm_aphe">152 mm Heavy Naval/Howitzer Shell (43 kg -&gt; Extreme D/T Overmatch!)</option>
             <option value="apfsds_tungsten">26 mm WHA APFSDS Long-Rod Dart (Lanz-Odermatt, L/D = 18)</option>
-            <option value="apcr_subcaliber">40 mm Tungsten-Carbide APCR Subcaliber Core</option>
+            <option value="apcr_subcaliber">40 mm Tungsten-Carbide APCR Core (Shatter-Gap Prone on AR500!)</option>
             <option value="autocannon_30mm">30 mm APDS-T Autocannon Penetrator</option>
           </select>
         </label>
@@ -2620,31 +2621,39 @@ G01 X-110 Y20 Z-24</textarea>
           </select>
         </label>
         <label class="field"><span><span data-i18n="ui.m58_speed">Impact Velocity v0 (m/s)</span>: <strong id="val-m58-speed">920</strong></span>
-          <input id="inp-m58-speed" type="range" min="200" max="2000" step="10" value="920" />
+          <input id="inp-m58-speed" type="range" min="180" max="2000" step="10" value="920" />
         </label>
         <label class="field"><span><span data-i18n="ui.m58_obliq">Obliquity Angle from Normal (deg)</span>: <strong id="val-m58-obliq">42</strong></span>
-          <input id="inp-m58-obliq" type="range" min="0" max="82" step="1" value="42" />
+          <input id="inp-m58-obliq" type="range" min="0" max="86" step="1" value="42" />
         </label>
         <label class="field"><span><span data-i18n="ui.m58_thick">Normal Armor Thickness T (mm)</span>: <strong id="val-m58-thick">100</strong></span>
-          <input id="inp-m58-thick" type="range" min="15" max="220" step="5" value="100" />
+          <input id="inp-m58-thick" type="range" min="4" max="220" step="2" value="100" />
         </label>
         <label class="field"><span><span data-i18n="ui.m58_cal">Projectile Caliber D (mm)</span>: <strong id="val-m58-cal">75</strong></span>
-          <input id="inp-m58-cal" type="range" min="20" max="125" step="1" value="75" />
+          <input id="inp-m58-cal" type="range" min="20" max="155" step="1" value="75" />
         </label>
         <div class="field">
           <span data-i18n="ui.m58_phasemap">Interactive 432-Pt Regime Map (Click to Test v0 x Angle!)</span>
           <canvas id="canvas-m58-phasemap" width="320" height="172" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;cursor:crosshair;margin-top:4px;background:#0b1120;"></canvas>
-          <div id="m58-phase-legend" style="display:flex;gap:8px;flex-wrap:wrap;font-size:11px;margin-top:4px;color:#cbd5e1;">
-            <span><i style="display:inline-block;width:9px;height:9px;background:#0284c7;border-radius:2px;margin-right:3px;"></i>Ricochet</span>
-            <span><i style="display:inline-block;width:9px;height:9px;background:#d97706;border-radius:2px;margin-right:3px;"></i>Bulge/Dent</span>
-            <span><i style="display:inline-block;width:9px;height:9px;background:#9333ea;border-radius:2px;margin-right:3px;"></i>Bulge+Spall</span>
-            <span><i style="display:inline-block;width:9px;height:9px;background:#dc2626;border-radius:2px;margin-right:3px;"></i>Penetration</span>
+          <div id="m58-phase-legend" style="display:flex;gap:7px;flex-wrap:wrap;font-size:10.5px;margin-top:4px;color:#cbd5e1;">
+            <span><i style="display:inline-block;width:8px;height:8px;background:#0284c7;border-radius:2px;margin-right:3px;"></i>Ricochet</span>
+            <span><i style="display:inline-block;width:8px;height:8px;background:#d97706;border-radius:2px;margin-right:3px;"></i>Bulge</span>
+            <span><i style="display:inline-block;width:8px;height:8px;background:#9333ea;border-radius:2px;margin-right:3px;"></i>Spall</span>
+            <span><i style="display:inline-block;width:8px;height:8px;background:#ec4899;border-radius:2px;margin-right:3px;"></i>Shatter Gap</span>
+            <span><i style="display:inline-block;width:8px;height:8px;background:#10b981;border-radius:2px;margin-right:3px;"></i>Overmatch Rip</span>
+            <span><i style="display:inline-block;width:8px;height:8px;background:#dc2626;border-radius:2px;margin-right:3px;"></i>Penetration</span>
           </div>
         </div>
-        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:6px;">
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
           <button id="btn-m58-auto-ric" type="button" data-i18n="ui.m58_auto_ric">Auto: Ricochet</button>
           <button id="btn-m58-auto-bulge" type="button" data-i18n="ui.m58_auto_bulge">Auto: Bulge / Spall</button>
           <button id="btn-m58-auto-pen" type="button" data-i18n="ui.m58_auto_pen">Auto: Penetrate</button>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m58-edge-overmatch" type="button" data-i18n="ui.m58_edge_overmatch">Edge: 152mm vs 10mm @78 deg (Rip!)</button>
+          <button id="btn-m58-edge-slowplug" type="button" data-i18n="ui.m58_edge_slowplug">Edge: 152mm Slow 280m/s (Dish+Plug)</button>
+          <button id="btn-m58-edge-shatter" type="button" data-i18n="ui.m58_edge_shatter">Edge: 40mm APCR Shatter Gap (AR500)</button>
+          <button id="btn-m58-edge-graze" type="button" data-i18n="ui.m58_edge_graze">Edge: 152mm vs 140mm @78 deg (Ricochet)</button>
         </div>
         <div class="action-row builder-actions">
           <button id="btn-m58-fire" type="button" class="primary" data-i18n="ui.m58_fire">Fire Ballistic Test</button>
@@ -2758,6 +2767,6 @@ G01 X-110 Y20 Z-24</textarea>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=79"></script>
+  <script src="app.js?v=80"></script>
 </body>
 </html>

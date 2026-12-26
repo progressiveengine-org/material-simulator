@@ -565,5 +565,9 @@
   "ui.m58_auto_bulge": "Auto: Beule / Spall",
   "ui.m58_auto_pen": "Auto: Durchschlag",
   "ui.m58_fire": "Testschuss auslösen",
-  "ui.m58_reset": "Neue Platte laden"
+  "ui.m58_reset": "Neue Platte laden",
+  "ui.m58_edge_overmatch": "Grenzfall: 152mm vs 10mm @78° (Riss!)",
+  "ui.m58_edge_slowplug": "Grenzfall: 152mm 280m/s (Beule+Pfropf)",
+  "ui.m58_edge_shatter": "Grenzfall: APCR Shatter Gap (AR500)",
+  "ui.m58_edge_graze": "Kontrast: 152mm vs 140mm @78° (Abpraller)"
 }

@@ -21777,6 +21777,16 @@ void syncArmorRegimeTester3DPEScene(ArmorRegimeTesterPeScene& pe_scene, const Ar
         pe_scene.exit_beam_mesh->material->color = fs::Color(0x38bdf8u);
         pe_scene.exit_beam_mesh->material->emissive = fs::Color(0x0ea5e9u);
       }
+    } else if (ev.regime == ArmorImpactRegime::OvermatchTear) {
+      const double defl = ev.ricochet_exit_deg * (3.1415926535 / 180.0);
+      pe_scene.exit_beam_mesh->visible = true;
+      pe_scene.exit_beam_mesh->position.set(1.45 * std::cos(defl),
+                                            ArmorRegimeTester3DSolver::kPlateCenterY + 1.45 * std::sin(defl), 0.0);
+      pe_scene.exit_beam_mesh->rotation.z = defl - 1.570796;
+      if (pe_scene.exit_beam_mesh->material) {
+        pe_scene.exit_beam_mesh->material->color = fs::Color(0x10b981u);
+        pe_scene.exit_beam_mesh->material->emissive = fs::Color(0x059669u);
+      }
     } else if (ev.regime == ArmorImpactRegime::DirectPenetration) {
       pe_scene.exit_beam_mesh->visible = true;
       pe_scene.exit_beam_mesh->position.set(1.45, ArmorRegimeTester3DSolver::kPlateCenterY, 0.0);
@@ -21786,7 +21796,7 @@ void syncArmorRegimeTester3DPEScene(ArmorRegimeTesterPeScene& pe_scene, const Ar
         pe_scene.exit_beam_mesh->material->emissive = fs::Color(0xdc2626u);
       }
     } else {
-      pe_scene.exit_beam_mesh->visible = false;  // Stopped inside armor (Bulge/Dent)!
+      pe_scene.exit_beam_mesh->visible = false;  // Stopped inside armor (Bulge / Dent / Shatter Gap)!
     }
   }
   for (std::size_t wi = 0; wi < pe_scene.witness_hole_meshes.size(); ++wi) {

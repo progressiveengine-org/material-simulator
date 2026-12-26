@@ -565,5 +565,9 @@
   "ui.m58_auto_bulge": "Auto: Bulge / Spall",
   "ui.m58_auto_pen": "Auto: Penetrate",
   "ui.m58_fire": "Fire Ballistic Test",
-  "ui.m58_reset": "Reload Fresh Plate"
+  "ui.m58_reset": "Reload Fresh Plate",
+  "ui.m58_edge_overmatch": "Edge: 152mm vs 10mm @78 deg (Rip!)",
+  "ui.m58_edge_slowplug": "Edge: 152mm Slow 280m/s (Dish+Plug)",
+  "ui.m58_edge_shatter": "Edge: 40mm APCR Shatter Gap (AR500)",
+  "ui.m58_edge_graze": "Edge: 152mm vs 140mm @78 deg (Ricochet)"
 }
