@@ -620,15 +620,7 @@ void AirFluid3DSolver::stepVolumetricPuffs(double dt, bool spawn_scenario) {
         pf.y = 0.95f + static_cast<float>(nextRand01(rng_) * 1.00);
         pf.z = static_cast<float>((nextRand01(rng_) - 0.5) * 0.26);
         pf.is_steam = true;
-      } else if (cfg_.scenario == AirFluidScenario::VortexRingCannon) {
-      // Seed coaxial rings around the colliding vortex cores (y = 1.38 m) to trace toroidal air swirl!
-      const int side = (s < kStreamlineCount / 2) ? -1 : 1;
-      const double ang = (static_cast<double>(s % (kStreamlineCount / 2)) / (kStreamlineCount / 2)) * 2.0 * kPi;
-      const double rad = (s % 2 == 0) ? 0.18 : 0.34;
-      x = side * 0.48;
-      y = 1.38 + std::cos(ang) * rad;
-      z = std::sin(ang) * rad;
-    } else if (cfg_.scenario == AirFluidScenario::RoomDraftChimney) {
+      } else if (cfg_.scenario == AirFluidScenario::RoomDraftChimney) {
         pf.x = 0.28f + static_cast<float>((nextRand01(rng_) - 0.5) * 0.30);
         pf.y = 0.28f + static_cast<float>(nextRand01(rng_) * 0.14);
         pf.z = static_cast<float>((nextRand01(rng_) - 0.5) * 0.28);
