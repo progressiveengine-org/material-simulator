@@ -116,6 +116,8 @@ class AirFluid3DSolver {
   [[nodiscard]] const std::vector<float>& tempGrid() const noexcept { return temp_; }
   [[nodiscard]] const std::vector<float>& lightGrid() const noexcept { return light_; }
   [[nodiscard]] const std::vector<float>& vortMagGrid() const noexcept { return vort_mag_; }
+  [[nodiscard]] const std::vector<std::uint8_t>& solidGrid() const noexcept { return solid_; }
+  [[nodiscard]] double simTimeS() const noexcept { return sim_time_s_; }
   [[nodiscard]] std::string statusJson() const;
   [[nodiscard]] std::string profileJson() const;
 

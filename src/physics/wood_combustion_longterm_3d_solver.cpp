@@ -167,9 +167,10 @@ void WoodCombustionLongterm3DSolver::reset(const WoodBurningConfig& cfg) {
   acfg.scenario = AirFluidScenario::BuoyantPlumeVortices;
   acfg.nx = 20; acfg.ny = 24; acfg.nz = 16;
   acfg.domain_w = 2.2; acfg.domain_h = 2.1; acfg.domain_d = 1.6;
-  acfg.buoyancy_strength = 3.4;
-  acfg.vorticity_eps = 3.1;
+  acfg.buoyancy_strength = 3.2;
+  acfg.vorticity_eps = 3.4;
   acfg.crosswind_ms = cfg_.airflow_ms * 0.45;
+  acfg.smoke_dissipation = 0.988;
   acfg.use_maccormack = true;
   acfg.obstacle_enabled = false;
   air_cfd_.reset(acfg);
@@ -229,17 +230,17 @@ void WoodCombustionLongterm3DSolver::stepParticles(double dt_real_s) {
   AirFluidConfig ac = air_cfd_.config();
   ac.crosswind_ms = clampD((air - 0.55) * 0.55, 0.0, 2.2);
   air_cfd_.updateLiveControls(ac);
-  const double heat_in = clampD(summary_.heat_release_kw * 9.5 + 85.0, 60.0, 420.0);
-  const double smoke_in = clampD(volatile_flux_gs_ * 0.45 + steam_w * 0.9 + 0.35, 0.2, 2.2);
+  const double heat_in = clampD(summary_.heat_release_kw * 8.5 + 95.0, 70.0, 440.0);
+  const double smoke_in = clampD(volatile_flux_gs_ * 0.65 + steam_w * 1.15 + 0.55, 0.35, 2.6);
   // Inject central campfire thermal buoyancy plume + wet end-grain steam jets directly into 3D Navier-Stokes grid!
-  air_cfd_.injectThermalSmokeSource(0.0, 0.24, 0.0, 0.26, heat_in * dt_real_s * 5.0,
-                                    smoke_in * dt_real_s * 6.0, ac.crosswind_ms * dt_real_s,
-                                    (0.85 + 1.2 * flame_h) * dt_real_s, 0.0);
-  if (steam_w > 0.18) {
-    air_cfd_.injectThermalSmokeSource(-0.58, 0.27, 0.0, 0.14, 95.0 * dt_real_s * 4.0,
-                                      1.4 * steam_w * dt_real_s * 6.0, -0.85 * dt_real_s, 0.55 * dt_real_s, 0.0);
-    air_cfd_.injectThermalSmokeSource(+0.58, 0.27, 0.0, 0.14, 95.0 * dt_real_s * 4.0,
-                                      1.4 * steam_w * dt_real_s * 6.0, +0.85 * dt_real_s, 0.55 * dt_real_s, 0.0);
+  air_cfd_.injectThermalSmokeSource(0.0, 0.28, 0.0, 0.24, heat_in * dt_real_s * 5.2,
+                                    smoke_in * dt_real_s * 7.5, ac.crosswind_ms * dt_real_s,
+                                    (0.85 + 1.1 * flame_h) * dt_real_s, 0.0);
+  if (steam_w > 0.14) {
+    air_cfd_.injectThermalSmokeSource(-0.58, 0.27, 0.0, 0.14, 75.0 * dt_real_s * 3.5,
+                                      1.8 * steam_w * dt_real_s * 7.5, -0.85 * dt_real_s, 0.55 * dt_real_s, 0.0);
+    air_cfd_.injectThermalSmokeSource(+0.58, 0.27, 0.0, 0.14, 75.0 * dt_real_s * 3.5,
+                                      1.8 * steam_w * dt_real_s * 7.5, +0.85 * dt_real_s, 0.55 * dt_real_s, 0.0);
   }
   (void)air_cfd_.step(dt_real_s, false);
 

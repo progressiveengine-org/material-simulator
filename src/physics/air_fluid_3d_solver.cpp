@@ -200,12 +200,12 @@ void AirFluid3DSolver::injectThermalSmokeSource(
 }
 
 void AirFluid3DSolver::fireVortexRingPair() {
-  // Inject two opposing coaxial HOLLOW toroidal smoke vortex rings along X axis (x = -0.66 -> +X, x = +0.66 -> -X)!
-  const double ring_R = 0.38;
-  const double core_r = 0.072;
-  const double cy = 1.40;
+  // Inject two opposing coaxial HOLLOW toroidal smoke vortex rings along X axis (x = -0.64 -> +X, x = +0.64 -> -X)!
+  const double ring_R = 0.44;
+  const double core_r = 0.088;
+  const double cy = 1.42;
   for (int side = -1; side <= 1; side += 2) {
-    const double cx = side * 0.66;
+    const double cx = side * 0.64;
     const double dir = -static_cast<double>(side);
     for (int k = 1; k < nz_ - 1; ++k) {
       const double z = cellZ(k);
@@ -215,20 +215,20 @@ void AirFluid3DSolver::fireVortexRingPair() {
         for (int i = 1; i < nx_ - 1; ++i) {
           const double x = cellX(i) - cx;
           const double d_torus = std::hypot(x, rad - ring_R);
-          if (d_torus > core_r * 2.4) continue;
+          if (d_torus > core_r * 2.5) continue;
           const std::size_t id = idx(i, j, k);
           if (solid_[id]) continue;
           const double w = std::exp(-(d_torus * d_torus) / (core_r * core_r));
           // True Biot-Savart toroidal swirl velocity (forward jet through core + outward roll around rim!)
-          const double v_jet = dir * 2.55 * w * (rad < ring_R ? 1.28 : -0.48);
-          const double v_rad = (rad > 1e-4) ? (dir * (x / std::max(0.04, core_r)) * 1.20 * w) : 0.0;
+          const double v_jet = dir * 2.45 * w * (rad < ring_R ? 1.25 : -0.46);
+          const double v_rad = (rad > 1e-4) ? (dir * (x / std::max(0.04, core_r)) * 1.15 * w) : 0.0;
           u_[id] += static_cast<float>(v_jet);
           if (rad > 1e-4) {
             v_[id] += static_cast<float>(v_rad * (y / rad));
             w_[id] += static_cast<float>(v_rad * (z / rad));
           }
-          dens_[id] = clampF(dens_[id] + static_cast<float>(1.75 * w), 0.0f, 3.0f);
-          temp_[id] = clampF(temp_[id] + static_cast<float>((side < 0 ? 195.0 : 35.0) * w), 22.0f, 600.0f);
+          dens_[id] = clampF(dens_[id] + static_cast<float>(2.35 * w), 0.0f, 3.0f);
+          temp_[id] = clampF(temp_[id] + static_cast<float>((side < 0 ? 220.0 : 25.0) * w), 22.0f, 600.0f);
         }
       }
     }
@@ -574,16 +574,16 @@ void AirFluid3DSolver::applyScenarioSources(double dt) {
     injectThermalSmokeSource(jitter_x, 0.22, jitter_z, 0.24, 240.0 * pulse * dt * 8.0,
                              1.85 * dt * 8.0, cfg_.crosswind_ms * 0.2 * dt, 1.65 * pulse * dt, 0.0);
   } else if (cfg_.scenario == AirFluidScenario::KarmanWindTunnel) {
-    // Steady wind-tunnel smoke rake at x = -1.16 m feeding 5 crisp smoke ribbons past the horizontal copper cylinder!
-    const double u_in = std::max(1.85, cfg_.crosswind_ms + 0.65);
-    const double shed_osc = 1.35 * std::sin(sim_time_s_ * 8.2);  // Periodic Kutta-like wake shedding trigger!
-    for (double y_s : {1.12, 1.28, 1.44, 1.60, 1.76}) {
-      injectThermalSmokeSource(-1.14, y_s, 0.0, 0.09, 12.0 * dt * 4.0,
-                               1.55 * dt * 8.0, (u_in - 0.5) * dt * 2.5, 0.0, 0.0);
+    // Crisp aerodynamic smoke-rake ribbons at x = -1.16 m flowing around the horizontal copper cylinder -> von Karman street!
+    const double u_in = std::max(1.90, cfg_.crosswind_ms + 0.65);
+    const double shed_osc = 1.65 * std::sin(sim_time_s_ * 7.8);  // Periodic alternating vortex shedding trigger!
+    for (double y_s : {1.22, 1.44, 1.66}) {
+      injectThermalSmokeSource(-1.14, y_s, 0.0, 0.095, 10.0 * dt * 4.0,
+                               2.25 * dt * 8.5, (u_in - 0.45) * dt * 2.6, 0.0, 0.0);
     }
-    // Alternating upper/lower lee-side vortex shedding impulse right behind cylinder (x = -0.34, y = 1.44)!
-    injectThermalSmokeSource(-0.34, 1.44 + (shed_osc >= 0.0 ? 0.14 : -0.14), 0.0, 0.14,
-                             75.0 * dt * 4.0, 0.55 * dt * 5.0, 0.25 * dt, shed_osc * dt * 3.8, 0.0);
+    // Alternating upper/lower lee-side vortex shedding impulse right behind cylinder (x = -0.32, y = 1.44)!
+    injectThermalSmokeSource(-0.32, 1.44 + (shed_osc >= 0.0 ? 0.15 : -0.15), 0.0, 0.14,
+                             65.0 * dt * 4.0, 0.75 * dt * 5.0, 0.30 * dt, shed_osc * dt * 4.2, 0.0);
   } else if (cfg_.scenario == AirFluidScenario::VortexRingCannon) {
     ring_timer_s_ += dt;
     if (ring_timer_s_ >= 4.2) {
@@ -592,10 +592,10 @@ void AirFluid3DSolver::applyScenarioSources(double dt) {
     }
   } else {
     // Room Draft & Chimney: cool outside air sweeps in via lower-left window -> stove heats -> chimney exhaust!
-    injectThermalSmokeSource(-0.92, 0.68, 0.0, 0.24, -4.0 * dt, 0.12 * dt * 4.0,
-                             (1.25 + cfg_.crosswind_ms) * dt * 4.0, -0.25 * dt, 0.0);
-    injectThermalSmokeSource(0.28, 0.34, 0.0, 0.24, 260.0 * dt * 8.0, 1.90 * dt * 8.0,
-                             0.10 * dt, 1.75 * dt, 0.0);
+    injectThermalSmokeSource(-0.94, 0.68, 0.0, 0.20, -4.0 * dt, 0.32 * dt * 5.0,
+                             (1.30 + cfg_.crosswind_ms) * dt * 4.2, -0.22 * dt, 0.0);
+    injectThermalSmokeSource(0.28, 0.34, 0.0, 0.23, 285.0 * dt * 8.5, 2.25 * dt * 8.5,
+                             0.10 * dt, 1.80 * dt, 0.0);
   }
 }
 
@@ -777,7 +777,11 @@ AirFluidSummary AirFluid3DSolver::step(double dt_s, bool auto_scenario_sources) 
   u_.swap(u_tmp_); v_.swap(v_tmp_); w_.swap(w_tmp_);
 
   advectField(temp_, temp_tmp_, dt, 0.994, false);
-  advectField(dens_, dens_tmp_, dt, cfg_.smoke_dissipation, true);
+  const double dens_diss = (cfg_.scenario == AirFluidScenario::KarmanWindTunnel ||
+                            cfg_.scenario == AirFluidScenario::VortexRingCannon)
+                               ? 0.996
+                               : cfg_.smoke_dissipation;
+  advectField(dens_, dens_tmp_, dt, dens_diss, true);
   temp_.swap(temp_tmp_); dens_.swap(dens_tmp_);
 
   // 5. Final Incompressible Projection + 3D Beer-Lambert Self-Shadowing!

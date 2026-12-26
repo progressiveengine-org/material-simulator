@@ -2566,6 +2566,9 @@ struct Pe3DViewportApp {
       orbit.target_yaw = 0.22; orbit.target_pitch = 0.14;
     } else if (air35_view == 3) {
       orbit.target_yaw = 0.0; orbit.target_pitch = 1.28;
+    } else if (c.scenario == ms::AirFluidScenario::VortexRingCannon) {
+      // Oblique 3/4 view so both hollow 3D smoke torus cores are cleanly visible straight through their centers!
+      orbit.target_yaw = 0.62; orbit.target_pitch = 0.16;
     } else {
       orbit.target_yaw = 0.30; orbit.target_pitch = 0.22;
     }
@@ -8941,6 +8944,7 @@ PE3D_EXPORT void pe3d_air35_set_view(int view_idx) {
   if (g_app.air35_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.06; }
   else if (g_app.air35_view == 2) { g_app.orbit.target_yaw = 0.22; g_app.orbit.target_pitch = 0.14; }
   else if (g_app.air35_view == 3) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.28; }
+  else if (g_app.air35_scen == "vortex_ring_cannon") { g_app.orbit.target_yaw = 0.62; g_app.orbit.target_pitch = 0.16; }
   else { g_app.orbit.target_yaw = 0.30; g_app.orbit.target_pitch = 0.22; }
   g_app.orbit.target_zoom = 1.0;
 }

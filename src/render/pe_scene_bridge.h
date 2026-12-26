@@ -1730,6 +1730,10 @@ struct WoodBurningPeScene {
   std::shared_ptr<fs::Points> flame_points;
   std::shared_ptr<fs::Points> smoke_points;
   std::shared_ptr<fs::Points> spark_points;
+  std::shared_ptr<fs::Mesh> smoke_volume_mesh;
+  fs::TexturePtr smoke_volume_tex;
+  fs::UniformPtr smoke_params_u;
+  fs::UniformPtr smoke_style_u;
   int view_mode = 0;  // 0=3/4 Campfire Hearth Hero, 1=Alligator Char Macro, 2=Radial Cross-Section End-Grain, 3=Overhead Pit
 };
 
@@ -1748,6 +1752,10 @@ struct AirFluidPeScene {
   std::shared_ptr<fs::Group> chimney_room_group;
   std::shared_ptr<fs::Mesh> burner_pad_mesh;
   std::shared_ptr<fs::Mesh> slice_mesh;
+  std::shared_ptr<fs::Mesh> smoke_volume_mesh;
+  fs::TexturePtr smoke_volume_tex;
+  fs::UniformPtr smoke_params_u;
+  fs::UniformPtr smoke_style_u;
   std::shared_ptr<fs::Points> smoke_volume_points;
   std::shared_ptr<fs::LineSegments> streamline_lines;
   int view_mode = 0;  // 0=3/4 Wind-Lab Hero, 1=Side Cutaway Vortices, 2=Close-Up Eddies, 3=Top-Down Entrainment
