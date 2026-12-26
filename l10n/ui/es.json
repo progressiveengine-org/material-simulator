@@ -762,5 +762,21 @@
   "ui.m70_btn_p3": "Hormigón Spall",
   "ui.m70_btn_p4": "Madera CLT",
   "ui.m70_flash": "Disparar Flashover",
-  "ui.m70_reset": "Reiniciar Pabellón"
+  "ui.m70_reset": "Reiniciar Pabellón",
+  "showcase.ferrofluid_lenz_33": "3D Ferrofluido Picos Rosensweig MHD y Frenado por Corrientes de Lenz (Acrílico / Al / Cu / 77K Crio)",
+  "ui.m71_scen": "Modo Ferrofluido MHD y Freno de Lenz",
+  "ui.m71_view": "Encuadre de Cámara 3D",
+  "ui.m71_b": "Campo Magnético de Bobina B_0 (mT, B_c ~ 11 mT)",
+  "ui.m71_sigma": "Tensión Superficial sigma (mN/m, EFH1 = 29)",
+  "ui.m71_chi": "Susceptibilidad Magnética Inicial chi_0",
+  "ui.m71_tempk": "Temperatura del Tubo Conductor (K, 77 K = LN2)",
+  "ui.m71_br": "Remanencia Imán Neodimio N52 B_r (Tesla)",
+  "ui.m71_orbit": "Orbitar Imán Sonda N52 sobre el Plato",
+  "ui.m71_plot": "Curva de Bifurcación Rosensweig h(B) y Umbral Crítico B_c",
+  "ui.m71_btn_p1": "Picos Rosensweig",
+  "ui.m71_btn_p2": "Carrera Lenz",
+  "ui.m71_btn_p3": "Erizo Magnético",
+  "ui.m71_btn_p4": "Cobre 77K",
+  "ui.m71_drop": "Soltar 3 Imanes",
+  "ui.m71_pulse": "Pulso Magnético"
 }

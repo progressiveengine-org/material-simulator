@@ -26043,6 +26043,280 @@ void syncFireCollapse3DPEScene(FireCollapsePeScene& pe_scene, const FirePyrolysi
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 115 (Tab #71): 3D Ferrofluid Rosensweig MHD Spikes &
+// Faraday-Lenz Eddy-Current Braking Lab (Acrylic vs Al vs Copper vs 77K Cryo)
+// ============================================================================
+
+void setFerroLenzCameraView(FerroLenzPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+}
+
+FerroLenzPeScene buildFerroLenz3DPEScene(const FerrofluidLenz3DSolver& sim) {
+  FerroLenzPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_ferrofluid_lenz_115";
+  out.scene->background = fs::Color(0x060a12u);
+
+  // Studio optical lab lighting + crisp grazing Rim SpotLight to ignite glossy black Rosensweig spikes!
+  setupStudioLightingRig(*out.scene, 0.05, 0.35, 0.0, 4.0, true);
+
+  auto rim_t = fs::make<fs::Object3D>();
+  rim_t->position.set(-0.34, 0.14, 0.0);
+  out.scene->add(rim_t);
+  auto rim_spot = fs::spotLight(fs::Color(0xe0f2feu), 1.9, 6.5, 0.58, 0.55, 1.4);
+  rim_spot->position.set(-1.35, 1.85, 1.15);
+  rim_spot->target = rim_t;
+  out.scene->add(rim_spot);
+
+  auto cu_pt = fs::pointLight(fs::Color(0x38bdf8u), 1.25, 2.8, 1.8);
+  cu_pt->position.set(0.62, 0.52, 0.45);
+  out.scene->add(cu_pt);
+
+  auto bench_tex = proceduralOpticalBreadboardTexture();
+  auto metal_tex = proceduralBrushedMetalTexture();
+  auto coil_tex = proceduralHelicalCopperCoilTexture();
+
+  // Matte obsidian optical breadboard bench (y <= 0)
+  {
+    fs::MaterialParams bp{};
+    bp.color = fs::Color(0x1b2230u); bp.specular = fs::Color(0x18202cu); bp.shininess = 28.0; bp.map = bench_tex;
+    auto bmat = fs::phong(bp);
+    bmat->patch = createStudioAnisoMetalPatch(0.14, 0.72, 0.0, 0.06);
+    auto bench = fs::make<fs::Mesh>(fs::boxGeometry(4.4, 0.12, 3.6), bmat);
+    bench->position.set(0.0, -0.06, 0.0);
+    bench->receiveShadow = true;
+    out.scene->add(bench);
+  }
+
+  // ---- LEFT RIG (x = -0.34): Copper Solenoid Coil Pedestal + Glass Petri Dish + 52x52 Glossy Ferrofluid! ----
+  constexpr double kDishX = -0.34;
+  {
+    fs::MaterialParams cp{};
+    cp.color = fs::Color(0xd97745u); cp.specular = fs::Color(0xffedd5u); cp.shininess = 110.0; cp.map = coil_tex;
+    auto coil_mat = fs::phong(cp);
+    coil_mat->patch = createMetallicIblBumpPatch(0.88, 0.22, 0.14);
+    auto coil = fs::make<fs::Mesh>(fs::cylinderGeometry(0.46, 0.48, 0.055, 40), coil_mat);
+    coil->position.set(kDishX, 0.028, 0.0);
+    coil->castShadow = true; coil->receiveShadow = true;
+    out.scene->add(coil);
+
+    fs::MaterialParams gr{};
+    gr.color = fs::Color(0x38bdf8u); gr.emissive = fs::Color(0x0284c7u); gr.emissiveIntensity = 1.2;
+    out.coil_glow_ring = fs::make<fs::Mesh>(fs::cylinderGeometry(0.49, 0.49, 0.012, 40, 1, true), fs::phong(gr));
+    out.coil_glow_ring->position.set(kDishX, 0.052, 0.0);
+    out.scene->add(out.coil_glow_ring);
+
+    // Refractive Borosilicate Glass Petri Dish Rim
+    auto dish_glass = createRefractiveGlassWaterMaterial(false, 1.52, 0.72, 0.94, 0.98, "ferro_petri_glass");
+    auto rim = fs::make<fs::Mesh>(fs::cylinderGeometry(0.435, 0.435, 0.13, 44, 1, true), dish_glass);
+    rim->position.set(kDishX, 0.115, 0.0);
+    rim->renderOrder = 10;
+    out.scene->add(rim);
+
+    // Live 52x52 Glossy Liquid-Black Wet-Chrome Ferrofluid Rosensweig Surface!
+    fs::MaterialParams fm{};
+    fm.color = fs::Color(0x0b0f18u);
+    fm.specular = fs::Color(0xf8fafcu);
+    fm.shininess = 290.0;
+    fm.side = fs::Side::Double;
+    auto ferro_mat = fs::phong(fm);
+    ferro_mat->patch = createPbrClearcoatSssPatch(1.0, 0.35, 0.06, 0.04);
+    out.ferro_surface_mesh = fs::make<fs::Mesh>(fs::make<fs::BufferGeometry>(), ferro_mat);
+    out.ferro_surface_mesh->position.set(kDishX, 0.0, 0.0);
+    out.ferro_surface_mesh->castShadow = true;
+    out.ferro_surface_mesh->receiveShadow = true;
+    out.scene->add(out.ferro_surface_mesh);
+
+    // Central Chrome Steel Bolt (shown in FerroBoltHedgehog mode!)
+    fs::MaterialParams bm{};
+    bm.color = fs::Color(0xdbe4eeu); bm.specular = fs::Color(0xffffffu); bm.shininess = 180.0; bm.map = metal_tex;
+    auto b_mat = fs::phong(bm);
+    b_mat->patch = createMetallicIblBumpPatch(0.95, 0.12, 0.08);
+    out.central_bolt_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.055, 0.065, 0.38, 16), b_mat);
+    out.central_bolt_mesh->position.set(kDishX, 0.24, 0.0);
+    out.central_bolt_mesh->castShadow = true;
+    out.scene->add(out.central_bolt_mesh);
+
+    // Orbiting Red/Blue N52 Cylindrical Dipole Probe Magnet
+    out.probe_magnet_group = fs::make<fs::Group>();
+    fs::MaterialParams np{}; np.color = fs::Color(0xdc2626u); np.specular = fs::Color(0xffffffu); np.shininess = 140.0;
+    fs::MaterialParams sp{}; sp.color = fs::Color(0x2563ebu); sp.specular = fs::Color(0xffffffu); sp.shininess = 140.0;
+    auto n_mat = fs::phong(np);
+    auto s_mat = fs::phong(sp);
+    auto n_half = fs::make<fs::Mesh>(fs::cylinderGeometry(0.042, 0.042, 0.05, 20), n_mat);
+    n_half->position.set(0.0, 0.025, 0.0);
+    auto s_half = fs::make<fs::Mesh>(fs::cylinderGeometry(0.042, 0.042, 0.05, 20), s_mat);
+    s_half->position.set(0.0, -0.025, 0.0);
+    out.probe_magnet_group->add(n_half);
+    out.probe_magnet_group->add(s_half);
+    out.scene->add(out.probe_magnet_group);
+  }
+
+  // ---- RIGHT RIG (x = +0.42, +0.62, +0.82): Triple-Tube Lenz Eddy-Current Braking Race! ----
+  static constexpr double kTubeX[3] = {0.42, 0.62, 0.82};
+  {
+    fs::MaterialParams fr{};
+    fr.color = fs::Color(0x334155u); fr.specular = fs::Color(0x94a3b8u); fr.shininess = 72.0; fr.map = metal_tex;
+    auto frame_mat = fs::phong(fr);
+    frame_mat->patch = createMetallicIblBumpPatch(0.82, 0.28, 0.10);
+
+    // Gantry base plate, top bridge bar & side vertical posts
+    auto base = fs::make<fs::Mesh>(fs::boxGeometry(0.62, 0.036, 0.24), frame_mat);
+    base->position.set(0.62, 0.018, 0.0);
+    base->receiveShadow = true; base->castShadow = true;
+    out.scene->add(base);
+    auto top_bar = fs::make<fs::Mesh>(fs::boxGeometry(0.62, 0.032, 0.16), frame_mat);
+    top_bar->position.set(0.62, 0.965, 0.0);
+    top_bar->castShadow = true;
+    out.scene->add(top_bar);
+    for (double px : {0.33, 0.91}) {
+      auto post = fs::make<fs::Mesh>(fs::cylinderGeometry(0.014, 0.014, 0.96, 12), frame_mat);
+      post->position.set(px, 0.49, -0.06);
+      post->castShadow = true;
+      out.scene->add(post);
+    }
+
+    // Tube 0: Transparent Acrylic Control Tube
+    auto acr_mat = createRefractiveGlassWaterMaterial(false, 1.49, 0.65, 0.92, 0.98, "lenz_acrylic_tube");
+    auto t0 = fs::make<fs::Mesh>(fs::cylinderGeometry(0.056, 0.056, 0.92, 24, 1, true), acr_mat);
+    t0->position.set(kTubeX[0], 0.49, 0.0);
+    t0->renderOrder = 11;
+    out.scene->add(t0);
+
+    // Tube 1: Semi-translucent / Cutaway Brushed Aluminum 6061-T6 Pipe
+    fs::MaterialParams al{};
+    al.color = fs::Color(0xcbd5e1u); al.specular = fs::Color(0xffffffu); al.shininess = 140.0;
+    al.transparent = true; al.opacity = 0.42; al.depthWrite = false; al.map = metal_tex;
+    auto al_mat = fs::phong(al);
+    auto t1 = fs::make<fs::Mesh>(fs::cylinderGeometry(0.056, 0.056, 0.92, 24, 1, true), al_mat);
+    t1->position.set(kTubeX[1], 0.49, 0.0);
+    t1->renderOrder = 11;
+    out.scene->add(t1);
+
+    // Tube 2: Polished Pure OFHC Copper Pipe (shifts icy-cyan at 77K Cryo LN2!)
+    fs::MaterialParams cu{};
+    cu.color = fs::Color(0xe07a47u); cu.specular = fs::Color(0xffedd5u); cu.shininess = 160.0;
+    cu.transparent = true; cu.opacity = 0.48; cu.depthWrite = false; cu.map = metal_tex;
+    auto cu_mat = fs::phong(cu);
+    out.copper_pipe_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.058, 0.058, 0.92, 24, 1, true), cu_mat);
+    out.copper_pipe_mesh->position.set(kTubeX[2], 0.49, 0.0);
+    out.copper_pipe_mesh->renderOrder = 11;
+    out.scene->add(out.copper_pipe_mesh);
+
+    // 3 Falling Red/Blue N52 Cylindrical Slugs + Glowing Induced Eddy-Current Halo Rings!
+    fs::MaterialParams np2{}; np2.color = fs::Color(0xef4444u); np2.specular = fs::Color(0xffffffu); np2.shininess = 140.0;
+    fs::MaterialParams sp2{}; sp2.color = fs::Color(0x3b82f6u); sp2.specular = fs::Color(0xffffffu); sp2.shininess = 140.0;
+    auto n_mat = fs::phong(np2);
+    auto s_mat = fs::phong(sp2);
+    for (int i = 0; i < 3; ++i) {
+      auto grp = fs::make<fs::Group>();
+      auto nh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.036, 0.036, 0.038, 18), n_mat);
+      nh->position.set(0.0, 0.019, 0.0);
+      auto sh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.036, 0.036, 0.038, 18), s_mat);
+      sh->position.set(0.0, -0.019, 0.0);
+      grp->add(nh);
+      grp->add(sh);
+      grp->position.set(kTubeX[i], 0.88, 0.0);
+      out.scene->add(grp);
+      out.tube_magnet_groups[static_cast<std::size_t>(i)] = grp;
+
+      fs::MaterialParams et{};
+      et.color = fs::Color(0x38bdf8u); et.emissive = fs::Color(0x0ea5e9u); et.emissiveIntensity = 1.6;
+      et.transparent = true; et.opacity = 0.85;
+      auto rt = fs::make<fs::Mesh>(fs::cylinderGeometry(0.068, 0.068, 0.014, 24, 1, true), fs::phong(et));
+      rt->position.set(kTubeX[i], 0.88, 0.0);
+      rt->visible = false;
+      rt->renderOrder = 13;
+      out.scene->add(rt);
+      out.eddy_ring_top[static_cast<std::size_t>(i)] = rt;
+
+      fs::MaterialParams eb{};
+      eb.color = fs::Color(0xf59e0bu); eb.emissive = fs::Color(0xd97706u); eb.emissiveIntensity = 1.6;
+      eb.transparent = true; eb.opacity = 0.85;
+      auto rb = fs::make<fs::Mesh>(fs::cylinderGeometry(0.068, 0.068, 0.014, 24, 1, true), fs::phong(eb));
+      rb->position.set(kTubeX[i], 0.82, 0.0);
+      rb->visible = false;
+      rb->renderOrder = 13;
+      out.scene->add(rb);
+      out.eddy_ring_bot[static_cast<std::size_t>(i)] = rb;
+    }
+  }
+
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 10.0, 0.03, 40.0);
+  out.camera->position.set(0.25, 0.92, 1.85);
+  out.camera->lookAt(0.10, 0.34, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+  syncFerroLenz3DPEScene(out, sim);
+  return out;
+}
+
+void syncFerroLenz3DPEScene(FerroLenzPeScene& pe_scene, const FerrofluidLenz3DSolver& sim) {
+  const auto& cfg = sim.config();
+  const auto& s = sim.summary();
+
+  // Update dynamic 52x52 ferrofluid Rosensweig spike mesh vertices & analytical normals!
+  if (pe_scene.ferro_surface_mesh && pe_scene.ferro_surface_mesh->geometry) {
+    auto md = sim.buildFerrofluidSurfaceMesh();
+    pe_scene.ferro_surface_mesh->geometry->setAttribute("position", fs::attr(std::move(md.positions), 3));
+    pe_scene.ferro_surface_mesh->geometry->setAttribute("normal", fs::attr(std::move(md.normals), 3));
+    pe_scene.ferro_surface_mesh->geometry->setIndex(std::move(md.indices));
+    pe_scene.ferro_surface_mesh->geometry->computeBoundingSphere();
+  }
+
+  // Update orbiting N52 probe magnet & central hedgehog bolt visibility
+  if (pe_scene.probe_magnet_group) {
+    const auto pp = sim.probeMagnetPos();
+    pe_scene.probe_magnet_group->position.set(-0.34 + pp[0], pp[1], pp[2]);
+    pe_scene.probe_magnet_group->visible = (cfg.scenario == FerroLenzScenario::RosensweigDish);
+  }
+  if (pe_scene.central_bolt_mesh) {
+    pe_scene.central_bolt_mesh->visible = (cfg.scenario == FerroLenzScenario::FerroBoltHedgehog);
+  }
+  if (pe_scene.coil_glow_ring && pe_scene.coil_glow_ring->material) {
+    const double b01 = std::clamp(sim.effectiveFieldMt() / 160.0, 0.05, 1.8);
+    pe_scene.coil_glow_ring->material->emissiveIntensity = b01 * 1.45;
+  }
+
+  // Shift copper pipe tint to frosty liquid-nitrogen cyan below 130 K!
+  if (pe_scene.copper_pipe_mesh && pe_scene.copper_pipe_mesh->material) {
+    const double cryo = std::clamp((180.0 - cfg.tube_temp_k) / 103.0, 0.0, 1.0);
+    pe_scene.copper_pipe_mesh->material->color =
+        fs::Color(0.88 - 0.35 * cryo, 0.48 + 0.36 * cryo, 0.28 + 0.68 * cryo);
+  }
+
+  // Sync falling N52 magnets & twin counter-rotating glowing eddy-current halos in Acrylic, Al & Copper tubes!
+  static constexpr double kTubeX[3] = {0.42, 0.62, 0.82};
+  const auto& mags = sim.tubeMagnets();
+  for (std::size_t i = 0; i < 3u; ++i) {
+    const double y_world = 0.036 + mags[i].y_m;
+    if (pe_scene.tube_magnet_groups[i]) {
+      pe_scene.tube_magnet_groups[i]->position.set(kTubeX[i], y_world, 0.0);
+    }
+    const bool eddy_on = (mags[i].sigma_s_m > 1.0 && !mags[i].landed && mags[i].lenz_force_n > 0.02);
+    const double glow = std::clamp(mags[i].lenz_force_n / 0.38, 0.2, 2.0);
+    if (pe_scene.eddy_ring_top[i]) {
+      pe_scene.eddy_ring_top[i]->visible = eddy_on;
+      pe_scene.eddy_ring_top[i]->position.set(kTubeX[i], y_world + 0.048, 0.0);
+      pe_scene.eddy_ring_top[i]->rotation.y = s.sim_time_s * 6.0;
+      if (pe_scene.eddy_ring_top[i]->material) {
+        pe_scene.eddy_ring_top[i]->material->emissiveIntensity = 1.6 * glow;
+      }
+    }
+    if (pe_scene.eddy_ring_bot[i]) {
+      pe_scene.eddy_ring_bot[i]->visible = eddy_on;
+      pe_scene.eddy_ring_bot[i]->position.set(kTubeX[i], y_world - 0.048, 0.0);
+      pe_scene.eddy_ring_bot[i]->rotation.y = -s.sim_time_s * 6.0;
+      if (pe_scene.eddy_ring_bot[i]->material) {
+        pe_scene.eddy_ring_bot[i]->material->emissiveIntensity = 1.6 * glow;
+      }
+    }
+  }
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

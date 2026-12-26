@@ -89,7 +89,7 @@ void FirePyrolysisCollapse3DSolver::buildStructure() {
   // 6 Main Vertical Columns (height 4.2 m)
   for (int ix = 0; ix < 3; ++ix) {
     for (int iz = 0; iz < 2; ++iz) {
-      StructuralMember3D col{};
+      FireStructuralMember3D col{};
       col.id = next_id++;
       col.is_column = true;
       col.bay_index = (ix <= 1) ? 0 : 1;
@@ -109,7 +109,7 @@ void FirePyrolysisCollapse3DSolver::buildStructure() {
     const float seg_len = 4.8f / 5.0f;
     for (int iz = 0; iz < 2; ++iz) {
       for (int s = 0; s < 5; ++s) {
-        StructuralMember3D bm{};
+        FireStructuralMember3D bm{};
         bm.id = next_id++;
         bm.bay_index = bay;
         bm.seg_index = s;
@@ -128,7 +128,7 @@ void FirePyrolysisCollapse3DSolver::buildStructure() {
   static constexpr float kCrossX[3] = {-2.4f, 0.0f, +2.4f};
   for (int cx = 0; cx < 3; ++cx) {
     for (int s = 0; s < 3; ++s) {
-      StructuralMember3D cb{};
+      FireStructuralMember3D cb{};
       cb.id = next_id++;
       cb.bay_index = (cx == 2) ? 1 : 0;
       cb.seg_index = s + 1;
@@ -145,7 +145,7 @@ void FirePyrolysisCollapse3DSolver::buildStructure() {
   // 4 Overhead Roof/Floor Deck Slabs (2 in West Fire Bay, 2 in East Bay -> tilt and plunge on collapse!)
   static constexpr float kSlabX[4] = {-3.6f, -1.2f, +1.2f, +3.6f};
   for (int i = 0; i < 4; ++i) {
-    StructuralMember3D sl{};
+    FireStructuralMember3D sl{};
     sl.id = next_id++;
     sl.is_slab = true;
     sl.bay_index = (i < 2) ? 0 : 1;

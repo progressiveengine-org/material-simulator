@@ -66,6 +66,7 @@
 #include "physics/pc_airflow_cooling_3d_solver.h"
 #include "physics/salt_crystal_growth_3d_solver.h"
 #include "physics/fire_pyrolysis_collapse_3d_solver.h"
+#include "physics/ferrofluid_lenz_3d_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
@@ -935,6 +936,16 @@ struct Pe3DViewportApp {
   ms::FireCollapsePeScene fire32_pe{};
   std::string last_fire32_json = "{}";
   std::string last_fire32_hist_json = "{}";
+
+  // Scene 115 (Tab #71): 3D Ferrofluid Rosensweig MHD Spikes & Lenz Eddy-Current Braking Lab
+  std::string ferro33_scen = "rosensweig_dish";
+  double ferro33_b = 85.0, ferro33_sigma = 29.0, ferro33_chi = 2.6, ferro33_temp_k = 293.0, ferro33_br = 1.42;
+  bool ferro33_orbit = true;
+  int ferro33_view = 0;
+  std::unique_ptr<ms::FerrofluidLenz3DSolver> ferro33_sim;
+  ms::FerroLenzPeScene ferro33_pe{};
+  std::string last_ferro33_json = "{}";
+  std::string last_ferro33_curve_json = "{}";
 
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
@@ -2451,6 +2462,34 @@ struct Pe3DViewportApp {
       orbit.target_yaw = 0.52; orbit.target_pitch = 0.62;
     } else {
       orbit.target_yaw = 0.36; orbit.target_pitch = 0.24;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
+  void rebuildFerro33() {
+    ms::FerroLenzConfig c{};
+    c.scenario = ms::parseFerroLenzScenario(ferro33_scen);
+    c.coil_field_mt = std::clamp(ferro33_b, 0.0, 280.0);
+    c.surface_tension_mnm = std::clamp(ferro33_sigma, 15.0, 72.0);
+    c.susceptibility = std::clamp(ferro33_chi, 0.6, 6.0);
+    c.tube_temp_k = std::clamp(ferro33_temp_k, 77.0, 400.0);
+    c.magnet_br_t = std::clamp(ferro33_br, 0.40, 1.48);
+    c.orbit_probe_magnet = ferro33_orbit;
+    ferro33_sim = std::make_unique<ms::FerrofluidLenz3DSolver>(c);
+    // Warm up ferrofluid spikes immediately while keeping Lenz magnets freshly released near top!
+    for (int k = 0; k < 28; ++k) (void)ferro33_sim->step(0.016);
+    ferro33_sim->releaseMagnets();
+    (void)ferro33_sim->step(0.016);
+    ferro33_pe = ms::buildFerroLenz3DPEScene(*ferro33_sim);
+    ms::setFerroLenzCameraView(ferro33_pe, ferro33_view);
+    if (ferro33_view == 1) {
+      orbit.target_yaw = 0.25; orbit.target_pitch = 0.36;
+    } else if (ferro33_view == 2) {
+      orbit.target_yaw = -0.10; orbit.target_pitch = 0.14;
+    } else if (ferro33_view == 3) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 1.38;
+    } else {
+      orbit.target_yaw = 0.14; orbit.target_pitch = 0.32;
     }
     orbit.target_zoom = 1.0;
   }
@@ -4054,7 +4093,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 114:  // Scene 114 (Tab #70): 2-Way Coupled Fire, Pyrolysis & Eurocode 3 Structural Collapse Lab!
-      default:
         if (!fire32_sim) rebuildFire32();
         if (fire32_sim && fire32_pe.scene) {
           if (!paused) {
@@ -4070,6 +4108,26 @@ struct Pe3DViewportApp {
             tx = -0.4; ty = 2.2; tz = 0.0; dist = 15.2;
           } else {
             tx = -0.5; ty = 2.3; tz = 0.0; dist = 13.2;
+          }
+        }
+        break;
+      case 115:  // Scene 115 (Tab #71): 3D Ferrofluid Rosensweig MHD Spikes & Lenz Eddy-Current Braking Lab!
+      default:
+        if (!ferro33_sim) rebuildFerro33();
+        if (ferro33_sim && ferro33_pe.scene) {
+          if (!paused) {
+            (void)ferro33_sim->step(dt);
+            ms::syncFerroLenz3DPEScene(ferro33_pe, *ferro33_sim);
+          }
+          sc = ferro33_pe.scene.get(); cam = ferro33_pe.camera.get();
+          if (ferro33_view == 1) {
+            tx = -0.34; ty = 0.14; tz = 0.0; dist = 1.12;
+          } else if (ferro33_view == 2) {
+            tx = 0.62; ty = 0.48; tz = 0.0; dist = 1.42;
+          } else if (ferro33_view == 3) {
+            tx = -0.34; ty = 0.12; tz = 0.0; dist = 1.25;
+          } else {
+            tx = 0.12; ty = 0.36; tz = 0.0; dist = 1.98;
           }
         }
         break;
@@ -4857,6 +4915,10 @@ struct Pe3DViewportApp {
         title = "Structural Member Blackbody Temperature & Eurocode 3 Criticality"; unit = "C"; lo = 20.0; mid = 550.0; hi = 1050.0;
         grad = "linear-gradient(90deg,#334155,#b91c1c,#f97316,#fef08a)";
         break;
+      case 115:
+        title = "Magnetic Flux Density B (mT) & Lenz Eddy-Current Braking Force"; unit = "mT"; lo = 0.0; mid = 110.0; hi = 280.0;
+        grad = "linear-gradient(90deg,#0f172a,#0284c7,#38bdf8,#f59e0b)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -4904,7 +4966,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 114);
+  const int next = std::clamp(scene_index, 0, 115);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -5019,6 +5081,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Wide 3/4 industrial pavilion framing for 2-Way Fire & Eurocode 3 Collapse!
     g_app.orbit.target_yaw = 0.36;
     g_app.orbit.target_pitch = 0.24;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 115 && g_app.active_scene != 115) {
+    // Studio dual-rig framing for Ferrofluid Rosensweig Spikes + Lenz Triple-Tube Race!
+    g_app.orbit.target_yaw = 0.14;
+    g_app.orbit.target_pitch = 0.32;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -8575,6 +8642,67 @@ PE3D_EXPORT const char* pe3d_fire32_history_json() {
   if (!g_app.fire32_sim) g_app.rebuildFire32();
   g_app.last_fire32_hist_json = g_app.fire32_sim ? g_app.fire32_sim->historyJson() : "{}";
   return g_app.last_fire32_hist_json.c_str();
+}
+
+// Scene 115 (Tab #71): 3D Ferrofluid Rosensweig MHD Spikes & Lenz Eddy-Current Braking Exports
+PE3D_EXPORT void pe3d_set_ferro33_params(
+    const char* scen, double b_mt, double sigma_mnm, double chi, double temp_k,
+    double br_t, int orbit_probe, int force_reset) {
+  const std::string ns = scen ? std::string(scen) : "rosensweig_dish";
+  const bool need_rebuild = (force_reset != 0) || !g_app.ferro33_sim || (ns != g_app.ferro33_scen);
+  g_app.ferro33_scen = ns;
+  g_app.ferro33_b = std::clamp(b_mt, 0.0, 280.0);
+  g_app.ferro33_sigma = std::clamp(sigma_mnm, 15.0, 72.0);
+  g_app.ferro33_chi = std::clamp(chi, 0.6, 6.0);
+  g_app.ferro33_temp_k = std::clamp(temp_k, 77.0, 400.0);
+  g_app.ferro33_br = std::clamp(br_t, 0.40, 1.48);
+  g_app.ferro33_orbit = (orbit_probe != 0);
+  if (!g_app.ready) return;
+  if (need_rebuild) {
+    g_app.rebuildFerro33();
+  } else {
+    ms::FerroLenzConfig c{};
+    c.scenario = ms::parseFerroLenzScenario(g_app.ferro33_scen);
+    c.coil_field_mt = g_app.ferro33_b;
+    c.surface_tension_mnm = g_app.ferro33_sigma;
+    c.susceptibility = g_app.ferro33_chi;
+    c.tube_temp_k = g_app.ferro33_temp_k;
+    c.magnet_br_t = g_app.ferro33_br;
+    c.orbit_probe_magnet = g_app.ferro33_orbit;
+    g_app.ferro33_sim->updateLiveControls(c);
+    if (g_app.ferro33_pe.scene) ms::syncFerroLenz3DPEScene(g_app.ferro33_pe, *g_app.ferro33_sim);
+  }
+}
+PE3D_EXPORT void pe3d_ferro33_release() {
+  if (!g_app.ferro33_sim) g_app.rebuildFerro33();
+  if (!g_app.ferro33_sim) return;
+  g_app.ferro33_sim->releaseMagnets();
+  if (g_app.ferro33_pe.scene) ms::syncFerroLenz3DPEScene(g_app.ferro33_pe, *g_app.ferro33_sim);
+}
+PE3D_EXPORT void pe3d_ferro33_pulse() {
+  if (!g_app.ferro33_sim) g_app.rebuildFerro33();
+  if (!g_app.ferro33_sim) return;
+  g_app.ferro33_sim->pulseMagneticField();
+  if (g_app.ferro33_pe.scene) ms::syncFerroLenz3DPEScene(g_app.ferro33_pe, *g_app.ferro33_sim);
+}
+PE3D_EXPORT void pe3d_ferro33_set_view(int view_idx) {
+  g_app.ferro33_view = std::clamp(view_idx, 0, 3);
+  if (g_app.ferro33_pe.scene) ms::setFerroLenzCameraView(g_app.ferro33_pe, g_app.ferro33_view);
+  if (g_app.ferro33_view == 1) { g_app.orbit.target_yaw = 0.25; g_app.orbit.target_pitch = 0.36; }
+  else if (g_app.ferro33_view == 2) { g_app.orbit.target_yaw = -0.10; g_app.orbit.target_pitch = 0.14; }
+  else if (g_app.ferro33_view == 3) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.38; }
+  else { g_app.orbit.target_yaw = 0.14; g_app.orbit.target_pitch = 0.32; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_ferro33_status_json() {
+  if (!g_app.ferro33_sim) g_app.rebuildFerro33();
+  g_app.last_ferro33_json = g_app.ferro33_sim ? g_app.ferro33_sim->statusJson() : "{}";
+  return g_app.last_ferro33_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_ferro33_curve_json() {
+  if (!g_app.ferro33_sim) g_app.rebuildFerro33();
+  g_app.last_ferro33_curve_json = g_app.ferro33_sim ? g_app.ferro33_sim->curveJson() : "{}";
+  return g_app.last_ferro33_curve_json.c_str();
 }
 
 }  // extern "C"

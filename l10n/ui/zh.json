@@ -762,5 +762,21 @@
   "ui.m70_btn_p3": "混凝土爆裂",
   "ui.m70_btn_p4": "CLT 木炭化",
   "ui.m70_flash": "触发轰燃 Flashover",
-  "ui.m70_reset": "重置火灾试验馆"
+  "ui.m70_reset": "重置火灾试验馆",
+  "showcase.ferrofluid_lenz_33": "3D 铁磁流体罗森茨威格 MHD 尖刺与法拉第-楞次涡流制动（亚克力 / 铝 / 铜 / 77K 液氮低温）",
+  "ui.m71_scen": "铁磁流体 MHD 与楞次制动模式",
+  "ui.m71_view": "3D 相机视角",
+  "ui.m71_b": "电磁线圈磁场强度 B_0 (mT，临界值 B_c ~ 11 mT)",
+  "ui.m71_sigma": "铁磁流体表面张力 sigma (mN/m，EFH1 = 29)",
+  "ui.m71_chi": "初始磁化率 chi_0",
+  "ui.m71_tempk": "导电管温度 (K，77 K = 液氮低温超制动！)",
+  "ui.m71_br": "N52 钕铁硼磁铁剩磁 B_r (特斯拉)",
+  "ui.m71_orbit": "顶部 N52 磁探针绕皿旋转",
+  "ui.m71_plot": "罗森茨威格尖刺分岔曲线 h(B) 与临界磁场 B_c",
+  "ui.m71_btn_p1": "罗森茨威格尖刺",
+  "ui.m71_btn_p2": "三管楞次竞速",
+  "ui.m71_btn_p3": "磁化螺栓刺猬",
+  "ui.m71_btn_p4": "77K 低温铜管",
+  "ui.m71_drop": "释放 3 枚 N52 磁铁",
+  "ui.m71_pulse": "磁场脉冲"
 }

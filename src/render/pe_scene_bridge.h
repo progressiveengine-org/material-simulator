@@ -98,6 +98,7 @@
 #include "physics/pc_airflow_cooling_3d_solver.h"
 #include "physics/salt_crystal_growth_3d_solver.h"
 #include "physics/fire_pyrolysis_collapse_3d_solver.h"
+#include "physics/ferrofluid_lenz_3d_solver.h"
 #include "physics/tree_blast_wave_3d_solver.h"
 #include "physics/urban_blast_wave_3d_solver.h"
 #include "physics/underground_blast_3d_solver.h"
@@ -1691,6 +1692,27 @@ struct FireCollapsePeScene {
 [[nodiscard]] FireCollapsePeScene buildFireCollapse3DPEScene(const FirePyrolysisCollapse3DSolver& sim);
 void syncFireCollapse3DPEScene(FireCollapsePeScene& pe_scene, const FirePyrolysisCollapse3DSolver& sim);
 void setFireCollapseCameraView(FireCollapsePeScene& pe_scene, int view_idx);
+
+/// Scene 115 (Tab #71): 3D Ferrofluid Rosensweig MHD Spikes & Faraday-Lenz Eddy-Current Braking Lab --
+/// Live 52x52 Glossy Obsidian Ferrofluid Spike Mesh over Copper Solenoid + Orbiting N52 Probe Magnet +
+/// Side-by-Side Acrylic / Aluminum / Copper (and 77K Cryo) Triple-Tube Lenz Drop Rig with Glowing Eddy Rings!
+struct FerroLenzPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> ferro_surface_mesh;
+  std::shared_ptr<fs::Group> probe_magnet_group;
+  std::shared_ptr<fs::Mesh> central_bolt_mesh;
+  std::shared_ptr<fs::Mesh> coil_glow_ring;
+  std::shared_ptr<fs::Mesh> copper_pipe_mesh;
+  std::array<std::shared_ptr<fs::Group>, 3> tube_magnet_groups{};
+  std::array<std::shared_ptr<fs::Mesh>, 3> eddy_ring_top{};
+  std::array<std::shared_ptr<fs::Mesh>, 3> eddy_ring_bot{};
+  int view_mode = 0;  // 0=Dual Lab Hero, 1=Ferrofluid Spikes Macro, 2=Lenz Triple-Tube Race, 3=Top-Down Hex Lattice
+};
+
+[[nodiscard]] FerroLenzPeScene buildFerroLenz3DPEScene(const FerrofluidLenz3DSolver& sim);
+void syncFerroLenz3DPEScene(FerroLenzPeScene& pe_scene, const FerrofluidLenz3DSolver& sim);
+void setFerroLenzCameraView(FerroLenzPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

@@ -117,6 +117,7 @@
     pc_airflow_30: 112,
     salt_crystal_31: 113,
     fire_collapse_32: 114,
+    ferrofluid_lenz_33: 115,
   };
 
   let pe3dDebounceTimer = 0;
@@ -365,6 +366,9 @@
     }
     if (activeTab === "fire_collapse_32") {
       sc = 114;
+    }
+    if (activeTab === "ferrofluid_lenz_33") {
+      sc = 115;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1345,6 +1349,18 @@
           ["string", "number", "number", "number", "number", "number", "number", "number"],
           [sc70, hr70, sf70, ld70, vn70, tl70, sp70, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "ferrofluid_lenz_33") {
+        const sc71 = document.getElementById("inp-m71-scen").value;
+        const b71 = parseFloat(document.getElementById("inp-m71-b").value) || 85.0;
+        const sg71 = parseFloat(document.getElementById("inp-m71-sigma").value) || 29.0;
+        const ch71 = parseFloat(document.getElementById("inp-m71-chi").value) || 2.6;
+        const tk71 = parseFloat(document.getElementById("inp-m71-tempk").value) || 293.0;
+        const br71 = parseFloat(document.getElementById("inp-m71-br").value) || 1.42;
+        const ob71 = document.getElementById("inp-m71-orbit").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_ferro33_params", null,
+          ["string", "number", "number", "number", "number", "number", "number", "number"],
+          [sc71, b71, sg71, ch71, tk71, br71, ob71, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1355,7 +1371,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -4649,6 +4665,7 @@
       document.getElementById("panel-m68").classList.toggle("hidden", activeTab !== "pc_airflow_30");
       document.getElementById("panel-m69").classList.toggle("hidden", activeTab !== "salt_crystal_31");
       document.getElementById("panel-m70").classList.toggle("hidden", activeTab !== "fire_collapse_32");
+      document.getElementById("panel-m71").classList.toggle("hidden", activeTab !== "ferrofluid_lenz_33");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -10066,6 +10083,123 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 115 (Tab #71): 3D Ferrofluid Rosensweig MHD Spikes & Lenz Eddy-Current Braking UI
+  function drawFerro33CurveCanvas(cd) {
+    const cv = document.getElementById("canvas-m71-curve");
+    if (!cv || !cd || !cd.b_grid || !cd.h_mm || cd.b_grid.length < 2) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#080d16"; c.fillRect(0, 0, W, H);
+    const pL = 22, pR = 10, pT = 18, pB = 18;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    const sx = (b) => pL + Math.max(0, Math.min(1, b / 280)) * pw;
+    const sy = (h) => pT + ph - Math.max(0, Math.min(1, h / 28)) * ph;
+
+    c.strokeStyle = "rgba(148,163,184,0.14)"; c.lineWidth = 1;
+    for (let k = 0; k <= 3; k++) {
+      const y = pT + (k / 3) * ph;
+      c.beginPath(); c.moveTo(pL, y); c.lineTo(W - pR, y); c.stroke();
+    }
+
+    // Critical Rosensweig bifurcation threshold vertical dashed line B_c
+    const xBc = sx(Number(cd.bc || 11.1));
+    c.strokeStyle = "#f59e0b"; c.lineWidth = 1.5; c.setLineDash([4, 3]);
+    c.beginPath(); c.moveTo(xBc, pT); c.lineTo(xBc, pT + ph); c.stroke();
+    c.setLineDash([]);
+
+    // Bifurcation curve h(B)
+    c.strokeStyle = "#38bdf8"; c.lineWidth = 2.2;
+    c.beginPath();
+    cd.b_grid.forEach((b, i) => {
+      const x = sx(b), y = sy(cd.h_mm[i]);
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    });
+    c.stroke();
+
+    // Live operating point (B, h)
+    const cx = sx(Number(cd.cur_b || 85));
+    const cy = sy(Number(cd.cur_h || 10));
+    c.fillStyle = "rgba(52,211,153,0.32)";
+    c.beginPath(); c.arc(cx, cy, 8, 0, Math.PI * 2); c.fill();
+    c.fillStyle = "#34d399";
+    c.beginPath(); c.arc(cx, cy, 4, 0, Math.PI * 2); c.fill();
+
+    c.font = "10px system-ui, sans-serif";
+    c.fillStyle = "#fbbf24"; c.fillText(`B_c=${Number(cd.bc || 11.1).toFixed(1)}mT`, pL, 12);
+    c.fillStyle = "#38bdf8"; c.fillText(`B=${Number(cd.cur_b || 85).toFixed(0)}mT`, pL + 86, 12);
+    c.fillStyle = "#34d399"; c.fillText(`Cu v_t=${Number(cd.v_cu || 0.16).toFixed(3)}m/s`, pL + 165, 12);
+    c.fillStyle = "#94a3b8";
+    c.fillText("0 mT", pL, H - 4);
+    c.fillText("280 mT", W - 44, H - 4);
+  }
+
+  function applyFerro33Preset(scen, bMt, sigma, chi, tempK, brT, orb, viewIdx, msg) {
+    document.getElementById("inp-m71-scen").value = scen;
+    document.getElementById("inp-m71-b").value = String(bMt);
+    document.getElementById("val-m71-b").textContent = String(bMt);
+    document.getElementById("inp-m71-sigma").value = String(sigma);
+    document.getElementById("val-m71-sigma").textContent = String(sigma);
+    document.getElementById("inp-m71-chi").value = String(chi);
+    document.getElementById("val-m71-chi").textContent = String(chi);
+    document.getElementById("inp-m71-tempk").value = String(tempK);
+    document.getElementById("val-m71-tempk").textContent = String(tempK);
+    document.getElementById("inp-m71-br").value = String(brT);
+    document.getElementById("val-m71-br").textContent = String(brT);
+    document.getElementById("inp-m71-orbit").checked = !!orb;
+    document.getElementById("inp-m71-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("ferrofluid_lenz_33", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_ferro33_set_view", null, ["number"], [viewIdx]);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m71-scen").addEventListener("change", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("ferrofluid_lenz_33", true);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m71-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m71-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_ferro33_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m71-orbit").addEventListener("change", () => {
+    pushSlidersToPe3D("ferrofluid_lenz_33", false);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m71-b", "inp-m71-sigma", "inp-m71-chi", "inp-m71-tempk", "inp-m71-br"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("ferrofluid_lenz_33", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m71-p1").addEventListener("click", () => {
+    applyFerro33Preset("rosensweig_dish", 120, 29, 2.6, 293, 1.42, true, 1,
+      "FERROFLUID ROSENSWEIG SPIKES: B = 120 mT >> B_c (11.1 mT) locks glossy black EFH1 into a razor-sharp hexagonal spike lattice!");
+  });
+  document.getElementById("btn-m71-p2").addEventListener("click", () => {
+    applyFerro33Preset("lenz_triple_tube", 85, 29, 2.6, 293, 1.42, true, 2,
+      "FARADAY-LENZ PIPE RACE: Acrylic drops in 0.41 s, Aluminum glides in ~2.2 s, Pure Copper levitates down in ~5.1 s with glowing eddy halos!");
+  });
+  document.getElementById("btn-m71-p3").addEventListener("click", () => {
+    applyFerro33Preset("ferro_bolt_hedgehog", 165, 26, 3.2, 293, 1.42, false, 1,
+      "MAGNETIC BOLT HEDGEHOG: Ferrofluid climbs the magnetized steel core into a 3D crowned spire of radial magnetic spikes!");
+  });
+  document.getElementById("btn-m71-p4").addEventListener("click", () => {
+    applyFerro33Preset("cryo_copper_lenz", 95, 29, 2.6, 77, 1.46, true, 2,
+      "77 K LN2 CRYO-COPPER SUPER-BRAKE: Cooling Copper to 77 K boosts conductivity 7.8x -> N52 magnet crawls down at 0.021 m/s!");
+  });
+  document.getElementById("btn-m71-drop").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_ferro33_release", null, [], []);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m71-pulse").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_ferro33_pulse", null, [], []);
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -11443,6 +11577,31 @@
     updateTelemetry(items, kind, s.outcome || "FIRE TESTING PAVILION ACTIVE");
   }
 
+  function renderTab71Ferro33() {
+    let s = {};
+    let cd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_ferro33_status_json", "string", [], []) || "{}");
+        cd = JSON.parse(pe3dMod.ccall("pe3d_ferro33_curve_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (cd && cd.b_grid) drawFerro33CurveCanvas(cd);
+
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 115: 3D Ferrofluid Rosensweig MHD Spikes & Faraday-Lenz Eddy-Current Braking Lab", 22, 30);
+
+    const items = [
+      ["MHD / Lenz Mode", `${s.scenario_name || "Rosensweig Dish"} | ${s.regime_label || "SUPERCRITICAL"} | t = ${Number(s.sim_time_s ?? 0).toFixed(2)} s`],
+      ["Cowley-Rosensweig MHD", `B = ${Number(s.applied_b_mt ?? 85).toFixed(1)} mT (B_c = ${Number(s.critical_bc_mt ?? 11.1).toFixed(1)} mT) | M = ${Number(s.magnetization_ka_m ?? 0).toFixed(1)} kA/m`],
+      ["Hexagonal Spike Lattice", `Peak Spike: ${Number(s.peak_spike_mm ?? 0).toFixed(1)} mm | lambda_c: ${Number(s.wavelength_mm ?? 9.8).toFixed(1)} mm | Active Spikes: ${s.active_spikes ?? 0}`],
+      ["Lenz Triple-Tube Drop Race", `Acrylic: ${Number(s.acrylic_fall_s ?? 0).toFixed(2)} s | Al 6061: ${Number(s.aluminum_fall_s ?? 0).toFixed(2)} s | Copper: ${Number(s.copper_fall_s ?? 0).toFixed(2)} s`],
+      ["Eddy Drag & Conductivity", `Cu sigma: ${Number(s.copper_sigma_ms_m ?? 59.6).toFixed(1)} MS/m | v_term: ${Number(s.copper_vterm_ms ?? 0.16).toFixed(3)} m/s | F_Lenz: ${Number(s.peak_lenz_force_n ?? 0).toFixed(2)} N (${Number(s.peak_eddy_power_w ?? 0).toFixed(2)} W)`],
+    ];
+    updateTelemetry(items, s.supercritical ? "safe" : "warn", s.outcome || "FERROFLUID & LENZ LAB ACTIVE");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -11553,6 +11712,7 @@
     else if (activeTab === "pc_airflow_30") renderTab68PcAirflow30();
     else if (activeTab === "salt_crystal_31") renderTab69Salt31();
     else if (activeTab === "fire_collapse_32") renderTab70Fire32();
+    else if (activeTab === "ferrofluid_lenz_33") renderTab71Ferro33();
     else renderMillingEmMultiscale();
   }
 

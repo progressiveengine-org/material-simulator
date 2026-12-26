@@ -762,5 +762,21 @@
   "ui.m70_btn_p3": "Betonabplatzung",
   "ui.m70_btn_p4": "CLT-Holz",
   "ui.m70_flash": "Flashover auslösen",
-  "ui.m70_reset": "Brandhalle zurücksetzen"
+  "ui.m70_reset": "Brandhalle zurücksetzen",
+  "showcase.ferrofluid_lenz_33": "3D Ferrofluid Rosensweig-MHD-Spikes & Faraday-Lenz-Wirbelstrombremse (Acryl / Al / Cu / 77K Kryo)",
+  "ui.m71_scen": "MHD-Ferrofluid & Lenz-Bremsmodus",
+  "ui.m71_view": "3D-Kameraperspektive",
+  "ui.m71_b": "Magnetfeldstärke Spule B_0 (mT, B_c ~ 11 mT)",
+  "ui.m71_sigma": "Oberflächenspannung sigma (mN/m, EFH1 = 29)",
+  "ui.m71_chi": "Anfangssuszeptibilität chi_0",
+  "ui.m71_tempk": "Rohrtemperatur (K, 77 K = Flüssigstickstoff!)",
+  "ui.m71_br": "N52 Neodym-Remanenz B_r (Tesla)",
+  "ui.m71_orbit": "N52-Sondenmagnet über Schale kreisen lassen",
+  "ui.m71_plot": "Rosensweig-Bifurkationskurve h(B) & Schwellwert B_c",
+  "ui.m71_btn_p1": "Rosensweig-Spikes",
+  "ui.m71_btn_p2": "Lenz-Fallrohre",
+  "ui.m71_btn_p3": "Bolzen-Igel",
+  "ui.m71_btn_p4": "77K Kryo-Cu",
+  "ui.m71_drop": "3 Magnete fallen lassen",
+  "ui.m71_pulse": "Magnetpuls"
 }

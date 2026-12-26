@@ -139,6 +139,7 @@
     <button class="tab" data-tab="pc_airflow_30" data-cat="fluids" data-i18n="showcase.pc_airflow_30">3D PC Case Airflow &amp; Thermal Cooling CFD (Navier-Stokes, CPU/GPU/VRM, Positive vs Negative Pressure &amp; Dust)</button>
     <button class="tab" data-tab="salt_crystal_31" data-cat="quantum" data-i18n="showcase.salt_crystal_31">3D Salt Crystal Growth &amp; Supersaturation Lab (NaCl Hopper, CuSO4 Sapphire, Alum Octahedra &amp; NH4Cl Dendrites)</button>
     <button class="tab" data-tab="fire_collapse_32" data-cat="structures" data-i18n="showcase.fire_collapse_32">3D 2-Way Fire, Pyrolysis &amp; Eurocode 3 Structural Collapse (Bare Steel vs 25mm SFRM, RC Spalling &amp; CLT Timber)</button>
+    <button class="tab" data-tab="ferrofluid_lenz_33" data-cat="quantum" data-i18n="showcase.ferrofluid_lenz_33">3D Ferrofluid Rosensweig MHD Spikes &amp; Faraday-Lenz Eddy-Current Braking (Acrylic / Al / Cu / 77K Cryo)</button>
   </nav>
 
   <main class="workspace">
@@ -3342,6 +3343,58 @@ G01 X-110 Y20 Z-24</textarea>
         <div class="action-row builder-actions">
           <button id="btn-m70-flash" type="button" data-i18n="ui.m70_flash">Trigger Flashover</button>
           <button id="btn-m70-reset" type="button" class="primary" data-i18n="ui.m70_reset">Reset Fire Pavilion</button>
+        </div>
+      </div>
+
+      <div id="panel-m71" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m71_scen">MHD Ferrofluid &amp; Lenz Braking Mode</span>
+          <select id="inp-m71-scen">
+            <option value="rosensweig_dish">Ferrofluid Rosensweig Hexagonal Spikes Dish (EFH1 + Orbiting N52 Probe)</option>
+            <option value="lenz_triple_tube">Faraday-Lenz Triple-Tube Drop Race (Acrylic vs Aluminum vs Pure Copper)</option>
+            <option value="ferro_bolt_hedgehog">Magnetized Steel Bolt Ferrofluid Hedgehog Spire Sculpture</option>
+            <option value="cryo_copper_lenz">Liquid-Nitrogen 77 K Cryo-Copper Lenz Super-Braking (7.8x sigma_Cu!)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m71_view">3D Camera Framing</span>
+          <select id="inp-m71-view">
+            <option value="0">Dual Optical Bench Hero (Ferrofluid Dish + Triple Lenz Tubes)</option>
+            <option value="1">Macro Close-Up: Glossy Black Rosensweig Hexagonal Spikes</option>
+            <option value="2">Close-Up: Lenz Eddy-Current Drop Pipes &amp; Induced Current Halos</option>
+            <option value="3">Top-Down Hexagonal Rosensweig Lattice Geometry</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m71_b">Electromagnet Solenoid Field B_0 (mT, B_c ~ 11 mT)</span>: <strong id="val-m71-b">85</strong></span>
+          <input id="inp-m71-b" type="range" min="0" max="280" step="5" value="85" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m71_sigma">Ferrofluid Surface Tension sigma (mN/m, EFH1 = 29)</span>: <strong id="val-m71-sigma">29</strong></span>
+          <input id="inp-m71-sigma" type="range" min="15" max="72" step="1" value="29" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m71_chi">Initial Magnetic Susceptibility chi_0</span>: <strong id="val-m71-chi">2.6</strong></span>
+          <input id="inp-m71-chi" type="range" min="0.6" max="6.0" step="0.2" value="2.6" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m71_tempk">Conducting Tube Temperature (K, 77 K = LN2 Cryo!)</span>: <strong id="val-m71-tempk">293</strong></span>
+          <input id="inp-m71-tempk" type="range" min="77" max="400" step="1" value="293" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m71_br">N52 Neodymium Magnet Remanence B_r (Tesla)</span>: <strong id="val-m71-br">1.42</strong></span>
+          <input id="inp-m71-br" type="range" min="0.40" max="1.48" step="0.02" value="1.42" />
+        </label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:10px;cursor:pointer;">
+          <input id="inp-m71-orbit" type="checkbox" checked style="width:auto;" />
+          <span data-i18n="ui.m71_orbit">Orbit Overhead N52 Dipole Probe Magnet</span>
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m71_plot">Rosensweig Bifurcation Curve h(B) &amp; Critical Threshold B_c</span>
+          <canvas id="canvas-m71-curve" width="320" height="134" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#0b1120;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m71-p1" type="button" data-i18n="ui.m71_btn_p1">Rosensweig Dish</button>
+          <button id="btn-m71-p2" type="button" data-i18n="ui.m71_btn_p2">Lenz Pipe Race</button>
+          <button id="btn-m71-p3" type="button" data-i18n="ui.m71_btn_p3">Bolt Hedgehog</button>
+          <button id="btn-m71-p4" type="button" data-i18n="ui.m71_btn_p4">77K Cryo Cu</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m71-drop" type="button" class="primary" data-i18n="ui.m71_drop">Drop 3 N52 Magnets</button>
+          <button id="btn-m71-pulse" type="button" data-i18n="ui.m71_pulse">Magnetic Pulse</button>
         </div>
       </div>
 

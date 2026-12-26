@@ -762,5 +762,21 @@
   "ui.m70_btn_p3": "RC Spalling",
   "ui.m70_btn_p4": "CLT Timber",
   "ui.m70_flash": "Trigger Flashover",
-  "ui.m70_reset": "Reset Fire Pavilion"
+  "ui.m70_reset": "Reset Fire Pavilion",
+  "showcase.ferrofluid_lenz_33": "3D Ferrofluid Rosensweig MHD Spikes & Faraday-Lenz Eddy-Current Braking (Acrylic / Al / Cu / 77K Cryo)",
+  "ui.m71_scen": "MHD Ferrofluid & Lenz Braking Mode",
+  "ui.m71_view": "3D Camera Framing",
+  "ui.m71_b": "Electromagnet Solenoid Field B_0 (mT, B_c ~ 11 mT)",
+  "ui.m71_sigma": "Ferrofluid Surface Tension sigma (mN/m, EFH1 = 29)",
+  "ui.m71_chi": "Initial Magnetic Susceptibility chi_0",
+  "ui.m71_tempk": "Conducting Tube Temperature (K, 77 K = LN2 Cryo!)",
+  "ui.m71_br": "N52 Neodymium Magnet Remanence B_r (Tesla)",
+  "ui.m71_orbit": "Orbit Overhead N52 Dipole Probe Magnet",
+  "ui.m71_plot": "Rosensweig Bifurcation Curve h(B) & Critical Threshold B_c",
+  "ui.m71_btn_p1": "Rosensweig Dish",
+  "ui.m71_btn_p2": "Lenz Pipe Race",
+  "ui.m71_btn_p3": "Bolt Hedgehog",
+  "ui.m71_btn_p4": "77K Cryo Cu",
+  "ui.m71_drop": "Drop 3 N52 Magnets",
+  "ui.m71_pulse": "Magnetic Pulse"
 }

@@ -43,7 +43,7 @@ struct FireCollapseConfig {
   bool sprinklers_active = false;       // Overhead water deluge suppression system
 };
 
-struct StructuralMember3D {
+struct FireStructuralMember3D {
   int id = 0;
   bool is_column = false;
   bool is_slab = false;
@@ -137,7 +137,7 @@ class FirePyrolysisCollapse3DSolver {
 
   [[nodiscard]] const FireCollapseConfig& config() const noexcept { return cfg_; }
   [[nodiscard]] const FireCollapseSummary& summary() const noexcept { return summary_; }
-  [[nodiscard]] const std::vector<StructuralMember3D>& members() const noexcept { return members_; }
+  [[nodiscard]] const std::vector<FireStructuralMember3D>& members() const noexcept { return members_; }
   [[nodiscard]] const std::vector<FirePlumeParticle3D>& flames() const noexcept { return flames_; }
   [[nodiscard]] const std::vector<FirePlumeParticle3D>& smoke() const noexcept { return smoke_; }
   [[nodiscard]] const std::vector<FirePlumeParticle3D>& mist() const noexcept { return mist_; }
@@ -155,7 +155,7 @@ class FirePyrolysisCollapse3DSolver {
 
   FireCollapseConfig cfg_{};
   FireCollapseSummary summary_{};
-  std::vector<StructuralMember3D> members_;
+  std::vector<FireStructuralMember3D> members_;
   std::vector<FirePlumeParticle3D> flames_;
   std::vector<FirePlumeParticle3D> smoke_;
   std::vector<FirePlumeParticle3D> mist_;
