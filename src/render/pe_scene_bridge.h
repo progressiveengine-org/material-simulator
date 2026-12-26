@@ -1367,7 +1367,7 @@ struct RailDerailmentPeScene {
   std::vector<std::shared_ptr<fs::Group>> car_side_windows;
   std::vector<std::shared_ptr<fs::Mesh>> bellows_meshes;
   std::shared_ptr<fs::Mesh> lead_ws_mesh;
-  std::shared_ptr<fs::DataTexture> lead_ws_tex;
+  fs::TexturePtr lead_ws_tex;
   pe::physics::GlassFractureMesh lead_ws_fracture;
   bool lead_ws_struck = false;
   std::vector<std::shared_ptr<fs::Mesh>> sleeper_meshes;

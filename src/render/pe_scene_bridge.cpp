@@ -20923,13 +20923,13 @@ RailDerailmentPeScene buildRailDerailment3DPEScene(const RailDerailment3DSolver&
 
         // Live PE 0.3.0 LaminatedPVB Panoramic Cab Windshield on Lead Car 0 (512x256 RGBA8 spiderweb + 3D bow!)
         if (ci == 0) {
-          pe::physics::GlassPaneSpec spec{};
-          spec.kind = pe::physics::GlassKind::LaminatedPVB;
+          pe::physics::GlassPaneConfig spec{};
+          spec.regime = pe::physics::GlassRegime::LaminatedPVB;
           spec.width_m = 2.34;
           spec.height_m = 1.24;
           spec.thickness_mm = 6.2;
-          spec.tex_w = 512;
-          spec.tex_h = 256;
+          spec.tex_width = 512;
+          spec.tex_height = 256;
           out.lead_ws_fracture.configure(spec);
           std::vector<std::uint8_t> init_rgba(512u * 256u * 4u, 0u);
           for (std::size_t k = 0; k < init_rgba.size(); k += 4u) {
@@ -21162,10 +21162,10 @@ void syncRailDerailment3DPEScene(RailDerailmentPeScene& pe_scene, const RailDera
   if (!cars.empty() && pe_scene.lead_ws_mesh && pe_scene.lead_ws_tex) {
     if (s.sim_time_s < 0.04 && pe_scene.lead_ws_struck) {
       pe_scene.lead_ws_struck = false;
-      pe::physics::GlassPaneSpec spec{};
-      spec.kind = pe::physics::GlassKind::LaminatedPVB;
+      pe::physics::GlassPaneConfig spec{};
+      spec.regime = pe::physics::GlassRegime::LaminatedPVB;
       spec.width_m = 2.34; spec.height_m = 1.24; spec.thickness_mm = 6.2;
-      spec.tex_w = 512; spec.tex_h = 256;
+      spec.tex_width = 512; spec.tex_height = 256;
       pe_scene.lead_ws_fracture.configure(spec);
       if (pe_scene.lead_ws_tex->data) {
         auto& dst = *pe_scene.lead_ws_tex->data;
