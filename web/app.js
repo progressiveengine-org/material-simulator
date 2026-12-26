@@ -108,6 +108,8 @@
     shaped_charge_era_21: 103,
     spall_liner_rubber_22: 104,
     hydrodynamic_ram_23: 105,
+    thermal_ablation_shock_24: 106,
+    granular_sandbags_25: 107,
   };
 
   let pe3dDebounceTimer = 0;
@@ -326,6 +328,12 @@
     }
     if (activeTab === "hydrodynamic_ram_23") {
       sc = 105;
+    }
+    if (activeTab === "thermal_ablation_shock_24") {
+      sc = 106;
+    }
+    if (activeTab === "granular_sandbags_25") {
+      sc = 107;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1198,6 +1206,28 @@
           ["string", "string", "number", "number", "number", "number"],
           [tk, fl, sp, ca, fi, th]);
       }
+      if (scope === "all" || scope === "thermal_ablation_shock_24") {
+        const mt = document.getElementById("inp-m62-mat").value;
+        const fl = parseFloat(document.getElementById("inp-m62-flux").value) || 6.5;
+        const th = parseFloat(document.getElementById("inp-m62-thick").value) || 32.0;
+        const sp = parseFloat(document.getElementById("inp-m62-spot").value) || 95.0;
+        const qk = parseFloat(document.getElementById("inp-m62-quench").value) || 640.0;
+        const cut = document.getElementById("inp-m62-cutaway").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_thermal24_set_cutaway", null, ["number"], [cut]);
+        pe3dMod.ccall("pe3d_set_thermal24_params", null,
+          ["string", "number", "number", "number", "number"],
+          [mt, fl, th, sp, qk]);
+      }
+      if (scope === "all" || scope === "granular_sandbags_25") {
+        const sc_g = document.getElementById("inp-m63-scenario").value;
+        const sp = parseFloat(document.getElementById("inp-m63-speed").value) || 620.0;
+        const ms = parseFloat(document.getElementById("inp-m63-mass").value) || 2.5;
+        const ph = parseFloat(document.getElementById("inp-m63-phi").value) || 33.0;
+        const co = parseFloat(document.getElementById("inp-m63-coh").value) || 0.0;
+        pe3dMod.ccall("pe3d_set_granular25_params", null,
+          ["string", "number", "number", "number", "number"],
+          [sc_g, sp, ms, ph, co]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1208,7 +1238,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1217,7 +1247,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=89";
+  const WASM_VER = "v=90";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4490,6 +4520,8 @@
       document.getElementById("panel-m59").classList.toggle("hidden", activeTab !== "shaped_charge_era_21");
       document.getElementById("panel-m60").classList.toggle("hidden", activeTab !== "spall_liner_rubber_22");
       document.getElementById("panel-m61").classList.toggle("hidden", activeTab !== "hydrodynamic_ram_23");
+      document.getElementById("panel-m62").classList.toggle("hidden", activeTab !== "thermal_ablation_shock_24");
+      document.getElementById("panel-m63").classList.toggle("hidden", activeTab !== "granular_sandbags_25");
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
       syncPe3DScene();
@@ -8779,6 +8811,217 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 106 (Tab #62): 3D Thermodynamics, TPS Ablation / Aerogel / Steel Burn-Through & Thermal Shock!
+  function drawThermalTempCanvas(hd) {
+    const cv = document.getElementById("canvas-m62-temp");
+    if (!cv || !hd || !hd.pts) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#0b1120"; c.fillRect(0, 0, W, H);
+    const pL = 36, pR = 10, pT = 12, pB = 22;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    let maxT = 1600;
+    for (const pt of hd.pts) maxT = Math.max(maxT, pt[1], pt[2]);
+    maxT = Math.ceil(maxT / 500) * 500;
+    const sx = (t) => pL + Math.min(1.0, t / 14.0) * pw;
+    const sy = (tk) => pT + (1.0 - Math.min(1.0, Math.max(0.0, (tk - 250) / (maxT - 250)))) * ph;
+
+    if (hd.pts.length > 1) {
+      c.strokeStyle = "#f97316"; c.lineWidth = 2.2;
+      c.beginPath();
+      hd.pts.forEach((pt, i) => { const x = sx(pt[0]), y = sy(pt[1]); if (i === 0) c.moveTo(x, y); else c.lineTo(x, y); });
+      c.stroke();
+
+      c.strokeStyle = "#38bdf8"; c.lineWidth = 2.2;
+      c.beginPath();
+      hd.pts.forEach((pt, i) => { const x = sx(pt[0]), y = sy(pt[2]); if (i === 0) c.moveTo(x, y); else c.lineTo(x, y); });
+      c.stroke();
+    }
+    c.strokeStyle = "#475569"; c.lineWidth = 1; c.strokeRect(pL, pT, pw, ph);
+    c.fillStyle = "#cbd5e1"; c.font = "10px system-ui, sans-serif";
+    c.fillText(`${maxT}K`, 2, pT + 9);
+    c.fillText("290K", 2, pT + ph);
+    c.fillText("0 s", pL, H - 6);
+    c.fillText("Soak Time (s)", pL + pw * 0.36, H - 6);
+    c.fillText("14s", pL + pw - 20, H - 6);
+  }
+
+  function applyThermalPreset(mat, flux, thick, spot, quench, cutaway, viewIdx, msg) {
+    document.getElementById("inp-m62-mat").value = mat;
+    document.getElementById("inp-m62-flux").value = String(flux);
+    document.getElementById("val-m62-flux").textContent = String(flux);
+    document.getElementById("inp-m62-thick").value = String(thick);
+    document.getElementById("val-m62-thick").textContent = String(thick);
+    document.getElementById("inp-m62-spot").value = String(spot);
+    document.getElementById("val-m62-spot").textContent = String(spot);
+    document.getElementById("inp-m62-quench").value = String(quench);
+    document.getElementById("val-m62-quench").textContent = String(quench);
+    document.getElementById("inp-m62-cutaway").checked = !!cutaway;
+    if (typeof viewIdx === "number") {
+      document.getElementById("inp-m62-view").value = String(viewIdx);
+      if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_thermal24_set_view", null, ["number"], [viewIdx]);
+    }
+    simClockS = 0;
+    pushSlidersToPe3D("thermal_ablation_shock_24", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_thermal24_ignite", null, [], []);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m62-mat").addEventListener("change", () => {
+    simClockS = 0; pushSlidersToPe3D("thermal_ablation_shock_24", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m62-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m62-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_thermal24_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m62-cutaway").addEventListener("change", () => {
+    const cut = document.getElementById("inp-m62-cutaway").checked ? 1 : 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_thermal24_set_cutaway", null, ["number"], [cut]);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m62-flux", "inp-m62-thick", "inp-m62-spot", "inp-m62-quench"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("thermal_ablation_shock_24", false); forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m62-pica").addEventListener("click", () => {
+    applyThermalPreset("pica_tps", 6.5, 32, 95, 640, true, 0,
+      "NASA PICA TPS HEAT SHIELD: Endothermic pyrolysis ablates >2000 K surface crater while aluminum hull backface stays cool!");
+  });
+  document.getElementById("btn-m62-aerogel").addEventListener("click", () => {
+    applyThermalPreset("silica_aerogel", 6.5, 32, 95, 640, true, 0,
+      "SILICA AEROGEL LI-900: Ultra-low k = 0.032 W/m*K -- front glows white-hot >2000 K while backface stays ~300 K!");
+  });
+  document.getElementById("btn-m62-steel").addEventListener("click", () => {
+    applyThermalPreset("steel_burnthrough", 11.0, 12, 85, 640, true, 0,
+      "12 mm STRUCTURAL STEEL LASER BURN-THROUGH: Rapid heat conduction melts a glowing hole straight through the steel plate!");
+  });
+  document.getElementById("btn-m62-shock").addEventListener("click", () => {
+    applyThermalPreset("glass_thermal_shock", 6.5, 24, 110, 640, false, 3,
+      "HASSELMAN THERMAL SHOCK: Cold 285 K water jet quenches red-hot 935 K ceramic/glass -> instant 3D fracture network!");
+  });
+  document.getElementById("btn-m62-ignite").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) { simClockS = 0; pe3dMod.ccall("pe3d_thermal24_ignite", null, [], []); }
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m62-reset").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_thermal24_reset", null, [], []);
+    forceTelemetryRefresh = true;
+  });
+
+  // Scene 107 (Tab #63): 3D Granular Media (Drucker-Prager Sand, 32 Sandbags, Wet Clay & Gravel Berm)!
+  function drawGranularProfileCanvas(pd) {
+    const cv = document.getElementById("canvas-m63-profile");
+    if (!cv || !pd || !pd.h || !pd.h0) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#0b1120"; c.fillRect(0, 0, W, H);
+    const pL = 28, pR = 10, pT = 14, pB = 22;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    const n = pd.h.length;
+    const sx = (i) => pL + (i / Math.max(1, n - 1)) * pw;
+    const sy = (hv) => pT + (1.0 - Math.min(1.0, Math.max(0.0, hv / 1.65))) * ph;
+
+    // Dashed original bed h0(x)
+    c.strokeStyle = "#64748b"; c.lineWidth = 1.2; c.setLineDash([4, 3]);
+    c.beginPath();
+    pd.h0.forEach((v, i) => { const x = sx(i), y = sy(v); if (i === 0) c.moveTo(x, y); else c.lineTo(x, y); });
+    c.stroke();
+    c.setLineDash([]);
+
+    // Filled live crater profile h(x)
+    c.fillStyle = "rgba(217, 190, 136, 0.25)";
+    c.beginPath();
+    c.moveTo(sx(0), pT + ph);
+    pd.h.forEach((v, i) => c.lineTo(sx(i), sy(v)));
+    c.lineTo(sx(n - 1), pT + ph);
+    c.closePath();
+    c.fill();
+
+    c.strokeStyle = "#d9be88"; c.lineWidth = 2.2;
+    c.beginPath();
+    pd.h.forEach((v, i) => { const x = sx(i), y = sy(v); if (i === 0) c.moveTo(x, y); else c.lineTo(x, y); });
+    c.stroke();
+
+    c.strokeStyle = "#475569"; c.lineWidth = 1; c.strokeRect(pL, pT, pw, ph);
+    c.fillStyle = "#cbd5e1"; c.font = "10px system-ui, sans-serif";
+    c.fillText(`phi=${Number(pd.phi ?? 33).toFixed(0)}d | max=${Number(pd.slope ?? 0).toFixed(0)}d`, pL + 6, pT + 11);
+    c.fillText("-2.2m", pL, H - 6);
+    c.fillText("Crater Cross-Section", pL + pw * 0.30, H - 6);
+    c.fillText("+2.2m", pL + pw - 28, H - 6);
+  }
+
+  function applyGranularPreset(scn, spd, mass, phi, coh, viewIdx, msg) {
+    document.getElementById("inp-m63-scenario").value = scn;
+    document.getElementById("inp-m63-speed").value = String(spd);
+    document.getElementById("val-m63-speed").textContent = String(spd);
+    document.getElementById("inp-m63-mass").value = String(mass);
+    document.getElementById("val-m63-mass").textContent = String(mass);
+    document.getElementById("inp-m63-phi").value = String(phi);
+    document.getElementById("val-m63-phi").textContent = String(phi);
+    document.getElementById("inp-m63-coh").value = String(coh);
+    document.getElementById("val-m63-coh").textContent = String(coh);
+    if (typeof viewIdx === "number") {
+      document.getElementById("inp-m63-view").value = String(viewIdx);
+      if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_granular25_set_view", null, ["number"], [viewIdx]);
+    }
+    simClockS = 0;
+    pushSlidersToPe3D("granular_sandbags_25", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_granular25_launch", null, [], []);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m63-scenario").addEventListener("change", () => {
+    const sc_g = document.getElementById("inp-m63-scenario").value;
+    const def = (sc_g === "wet_clay")     ? [18, 28]
+              : (sc_g === "gravel_berm")  ? [42, 2]
+              : (sc_g === "sandbag_wall") ? [34, 1] : [33, 0];
+    document.getElementById("inp-m63-phi").value = String(def[0]);
+    document.getElementById("val-m63-phi").textContent = String(def[0]);
+    document.getElementById("inp-m63-coh").value = String(def[1]);
+    document.getElementById("val-m63-coh").textContent = String(def[1]);
+    simClockS = 0; pushSlidersToPe3D("granular_sandbags_25", true); forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m63-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m63-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_granular25_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m63-speed", "inp-m63-mass", "inp-m63-phi", "inp-m63-coh"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("granular_sandbags_25", false); forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m63-sand").addEventListener("click", () => {
+    applyGranularPreset("dry_sand", 620, 2.5, 33, 0, 0,
+      "DRY SILICA SAND (phi = 33 deg): High-speed impact excavates crater + ejecta curtain & walls avalanche to 33 deg repose!");
+  });
+  document.getElementById("btn-m63-bags").addEventListener("click", () => {
+    applyGranularPreset("sandbag_wall", 620, 2.5, 34, 1, 2,
+      "32 MILITARY SANDBAGS FORTIFICATION: Burlap bags indent & burst sand plumes, dissipating >85% KE & protecting witness panel!");
+  });
+  document.getElementById("btn-m63-clay").addEventListener("click", () => {
+    applyGranularPreset("wet_clay", 620, 2.5, 18, 28, 0,
+      "WET COHESIVE CLAY (c = 28 kPa): High cohesion holds steep >50 deg pit walls without collapsing!");
+  });
+  document.getElementById("btn-m63-gravel").addEventListener("click", () => {
+    applyGranularPreset("gravel_berm", 620, 2.5, 42, 2, 0,
+      "ANGULAR GRANITE GRAVEL BERM (phi = 42 deg): Strong grain interlocking resists shear & scatters shock!");
+  });
+  document.getElementById("btn-m63-launch").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) { simClockS = 0; pe3dMod.ccall("pe3d_granular25_launch", null, [], []); }
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m63-reset").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_granular25_reset", null, [], []);
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -9915,6 +10158,58 @@
     updateTelemetry(items, kind, s.outcome || "HRAM BALLISTIC FUEL TANK RIG ARMED");
   }
 
+  function renderTab62Thermal24() {
+    let s = {};
+    let hd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_thermal24_status_json", "string", [], []) || "{}");
+        hd = JSON.parse(pe3dMod.ccall("pe3d_thermal24_history_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (hd && hd.pts) drawThermalTempCanvas(hd);
+
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 106: 3D Thermodynamics, TPS Heat Shield Ablation & Thermal Shock Temperature Curves", 22, 30);
+
+    const items = [
+      ["Thermal Material & Regime", `${s.material_name || "PICA TPS"} (${Number(s.thickness_mm ?? 32).toFixed(0)} mm) | ${s.regime_label || "ARMED"} | t = ${Number(s.sim_time_s ?? 0).toFixed(1)} s`],
+      ["3D Slab Temperature Field", `Front ${Number(s.front_temp_k ?? 295).toFixed(0)} K | Protected Backface ${Number(s.back_temp_k ?? 295).toFixed(0)} K | Grad ${Number(s.max_grad_k_mm ?? 0).toFixed(1)} K/mm`],
+      ["Pyrolysis / Stefan Ablation", `Recession ${Number(s.recession_mm ?? 0).toFixed(1)} / ${Number(s.thickness_mm ?? 32).toFixed(0)} mm | Mass Ablated ${Number(s.mass_ablated_pct ?? 0).toFixed(1)}% | ${s.burned_through ? "BURNED THROUGH!" : "INTACT BARRIER"}`],
+      ["Hasselman Thermal Shock", `Stress ${Number(s.thermal_stress_mpa ?? 0).toFixed(0)} / ${Number(s.fracture_strength_mpa ?? 75).toFixed(0)} MPa (R = ${Number(s.hasselman_ratio ?? 0).toFixed(2)}) | 3D Cracks: ${s.crack_count ?? 0}`],
+      ["Incident Thermal Load", `Heat Flux ${Number(s.heat_flux_mw_m2 ?? 6.5).toFixed(1)} MW/m2 | Hull Backface Status: ${Number(s.back_temp_k ?? 295) < 460 ? "COOL & SAFE" : (Number(s.back_temp_k ?? 295) < 850 ? "HEATING" : "CRITICAL OVERHEAT")}`],
+    ];
+    const kind = (s.burned_through || s.thermal_shock_cracked) ? "danger" : (Number(s.back_temp_k ?? 295) < 460 ? "safe" : "warn");
+    updateTelemetry(items, kind, s.outcome || "THERMAL TEST CHAMBER ARMED");
+  }
+
+  function renderTab63Granular25() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_granular25_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_granular25_profile_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.h) drawGranularProfileCanvas(pd);
+
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 107: 3D Granular Media (Drucker-Prager Sand, Sandbags, Wet Clay & Gravel Berm)", 22, 30);
+
+    const items = [
+      ["Granular Medium", `${s.scenario_name || "Dry Sand"} | phi = ${Number(s.friction_angle_deg ?? 33).toFixed(0)} deg | Cohesion c = ${Number(s.cohesion_kpa ?? 0).toFixed(0)} kPa`],
+      ["Impact Energy & Arrest", `Impact KE ${Number(s.impact_ke_kj ?? 0).toFixed(0)} kJ | Dissipated ${Number(s.ke_dissipated_pct ?? 0).toFixed(1)}% | Penetration ${Number(s.penetration_depth_m ?? 0).toFixed(2)} m`],
+      ["Drucker-Prager Crater", `Depth ${Number(s.crater_depth_m ?? 0).toFixed(2)} m | Diam ${Number(s.crater_diameter_m ?? 0).toFixed(2)} m | Rim +${Number(s.rim_height_m ?? 0).toFixed(2)} m`],
+      ["Repose Slope & Avalanche", `Max Wall Slope ${Number(s.max_wall_slope_deg ?? 0).toFixed(1)} deg | Avalanche Passes: ${s.avalanche_steps ?? 0} | Ejecta: ${s.ejecta_airborne ?? 0} air / ${s.ejecta_landed ?? 0} landed`],
+      ["Sandbag Fortification", `Bags Ruptured ${s.sandbags_ruptured ?? 0}/${s.sandbags_total ?? 0} | Witness Panel: ${s.witness_protected ? "PROTECTED (SAFE)" : "BREACHED"} | t = ${Number(s.sim_time_s ?? 0).toFixed(2)} s`],
+    ];
+    const kind = !s.witness_protected ? "danger" : (Number(s.ke_dissipated_pct ?? 0) >= 85 ? "safe" : "warn");
+    updateTelemetry(items, kind, s.outcome || "GRANULAR TEST BED ARMED");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -10016,6 +10311,8 @@
     else if (activeTab === "shaped_charge_era_21") renderTab59ShapedCharge21();
     else if (activeTab === "spall_liner_rubber_22") renderTab60SpallLiner22();
     else if (activeTab === "hydrodynamic_ram_23") renderTab61HydroRam23();
+    else if (activeTab === "thermal_ablation_shock_24") renderTab62Thermal24();
+    else if (activeTab === "granular_sandbags_25") renderTab63Granular25();
     else renderMillingEmMultiscale();
   }
 

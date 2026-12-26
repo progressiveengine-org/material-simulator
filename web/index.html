@@ -130,6 +130,8 @@
     <button class="tab" data-tab="shaped_charge_era_21" data-cat="ballistics" data-i18n="showcase.shaped_charge_era_21">3D Shaped-Charge HEAT / EFP Liner Collapse, ERA Slicing &amp; Chobham/NERA Armor</button>
     <button class="tab" data-tab="spall_liner_rubber_22" data-cat="ballistics" data-i18n="showcase.spall_liner_rubber_22">3D Ballistic Rubber &amp; Composite Spall Liner (40x40 Mooney-Rivlin Catch Pockets &amp; Crew Protection)</button>
     <button class="tab" data-tab="hydrodynamic_ram_23" data-cat="fluids" data-i18n="showcase.hydrodynamic_ram_23">3D Hydrodynamic Ram (HRAM), Rayleigh-Plesset Cavitation &amp; Self-Sealing Rubber Fuel Tank</button>
+    <button class="tab" data-tab="thermal_ablation_shock_24" data-cat="thermal" data-i18n="showcase.thermal_ablation_shock_24">3D Thermodynamics, TPS Heat Shield Ablation, Aerogel, Laser Burn-Through &amp; Thermal Shock</button>
+    <button class="tab" data-tab="granular_sandbags_25" data-cat="structures" data-i18n="showcase.granular_sandbags_25">3D Granular Media (Drucker-Prager Dry Sand, 32-Bag Sandbag Wall, Wet Clay &amp; Gravel Berm)</button>
   </nav>
 
   <main class="workspace">
@@ -2854,6 +2856,108 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m62" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m62_mat">Thermal Material &amp; Regime</span>
+          <select id="inp-m62-mat">
+            <option value="pica_tps">NASA PICA Carbon-Phenolic TPS Ablator (Re-entry Heat Shield!)</option>
+            <option value="silica_aerogel">Silica Aerogel LI-900 Super-Insulator (2000 K Front / 300 K Back!)</option>
+            <option value="steel_burnthrough">Structural Steel Plate (Fiber Laser / Thermite Burn-Through!)</option>
+            <option value="glass_thermal_shock">Glass / Alumina Ceramic Thermal Shock (Red-Hot Cold Water Quench!)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m62_view">3D Camera Framing</span>
+          <select id="inp-m62-view">
+            <option value="0">3/4 Thermal Cutaway Hero (Arc-Jet + Crater + 3D Isotherms)</option>
+            <option value="1">Ablation Crater &amp; Burn-Through Macro</option>
+            <option value="2">Pure Side Cross-Section Profile (Front-to-Back Temperature Gradient)</option>
+            <option value="3">Top Thermal-Shock Crack Network View</option>
+          </select>
+        </label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:8px;cursor:pointer;">
+          <input id="inp-m62-cutaway" type="checkbox" checked style="width:auto;" />
+          <span data-i18n="ui.m62_cutaway">3D Thermal Cross-Section Cutaway (z &lt;= 0)</span>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m62_flux">Incident Heat Flux (MW/m2)</span>: <strong id="val-m62-flux">6.5</strong></span>
+          <input id="inp-m62-flux" type="range" min="1.0" max="15.0" step="0.5" value="6.5" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m62_thick">Slab Thickness (mm)</span>: <strong id="val-m62-thick">32</strong></span>
+          <input id="inp-m62-thick" type="range" min="8" max="60" step="2" value="32" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m62_spot">Thermal Jet Spot Radius (mm)</span>: <strong id="val-m62-spot">95</strong></span>
+          <input id="inp-m62-spot" type="range" min="40" max="180" step="5" value="95" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m62_quench">Quench Preheat Delta-T (K, Thermal Shock)</span>: <strong id="val-m62-quench">640</strong></span>
+          <input id="inp-m62-quench" type="range" min="200" max="900" step="20" value="640" />
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m62_chart">Front Face T_front(t) vs Protected Backface T_back(t)</span>
+          <canvas id="canvas-m62-temp" width="320" height="145" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#0b1120;"></canvas>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:10.5px;margin-top:4px;color:#cbd5e1;">
+            <span><i style="display:inline-block;width:8px;height:8px;background:#f97316;border-radius:2px;margin-right:3px;"></i>Front Face (K)</span>
+            <span><i style="display:inline-block;width:8px;height:8px;background:#38bdf8;border-radius:2px;margin-right:3px;"></i>Backface Hull (K)</span>
+          </div>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m62-pica" type="button" data-i18n="ui.m62_btn_pica">PICA Heat Shield (TPS)</button>
+          <button id="btn-m62-aerogel" type="button" data-i18n="ui.m62_btn_aerogel">Aerogel Super-Insulator</button>
+          <button id="btn-m62-steel" type="button" data-i18n="ui.m62_btn_steel">Steel Laser Burn-Through</button>
+          <button id="btn-m62-shock" type="button" data-i18n="ui.m62_btn_shock">Glass Thermal Shock!</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m62-ignite" type="button" class="primary" data-i18n="ui.m62_ignite">Ignite / Quench</button>
+          <button id="btn-m62-reset" type="button" data-i18n="ui.m62_reset">Load Fresh Tile</button>
+        </div>
+      </div>
+
+      <div id="panel-m63" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m63_scenario">Granular Medium &amp; Fortification</span>
+          <select id="inp-m63-scenario">
+            <option value="dry_sand">Dry Silica Sand Bed (phi = 33 deg, c = 0 -- Repose Avalanche!)</option>
+            <option value="sandbag_wall">Military Sandbag Wall (32 Stacked Bags Arresting Impact!)</option>
+            <option value="wet_clay">Saturated Wet Cohesive Clay (c = 28 kPa -- Steep Uncollapsed Pit!)</option>
+            <option value="gravel_berm">Angular Crushed Granite Gravel Berm (phi = 42 deg Interlocking)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m63_view">3D Camera Framing</span>
+          <select id="inp-m63-view">
+            <option value="0">3/4 Granular Proving Pit Hero (Crater + Ejecta + Bags)</option>
+            <option value="1">Crater Rim &amp; Drucker-Prager Avalanche Macro</option>
+            <option value="2">Sandbag Fortification &amp; Witness Panel Front-3/4</option>
+            <option value="3">Top Crater Plan View</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m63_speed">Impactor Velocity (m/s)</span>: <strong id="val-m63-speed">620</strong></span>
+          <input id="inp-m63-speed" type="range" min="150" max="1200" step="25" value="620" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m63_mass">Impactor Mass (kg)</span>: <strong id="val-m63-mass">2.5</strong></span>
+          <input id="inp-m63-mass" type="range" min="0.5" max="15.0" step="0.5" value="2.5" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m63_phi">Internal Friction Angle phi (deg)</span>: <strong id="val-m63-phi">33</strong></span>
+          <input id="inp-m63-phi" type="range" min="15" max="46" step="1" value="33" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m63_coh">Granular Cohesion c (kPa, 0=Dry / 28=Wet Clay)</span>: <strong id="val-m63-coh">0</strong></span>
+          <input id="inp-m63-coh" type="range" min="0" max="45" step="1" value="0" />
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m63_profile">Centerline Crater Profile h(x) &amp; Angle-of-Repose Relaxation</span>
+          <canvas id="canvas-m63-profile" width="320" height="145" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#0b1120;"></canvas>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:10.5px;margin-top:4px;color:#cbd5e1;">
+            <span><i style="display:inline-block;width:8px;height:8px;background:#d9be88;border-radius:2px;margin-right:3px;"></i>Live Crater h(x)</span>
+            <span><i style="display:inline-block;width:8px;height:8px;background:#64748b;border-radius:2px;margin-right:3px;"></i>Original Bed h0(x)</span>
+          </div>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m63-sand" type="button" data-i18n="ui.m63_btn_sand">Dry Sand (33 deg)</button>
+          <button id="btn-m63-bags" type="button" data-i18n="ui.m63_btn_bags">32 Sandbags Wall</button>
+          <button id="btn-m63-clay" type="button" data-i18n="ui.m63_btn_clay">Wet Cohesive Clay</button>
+          <button id="btn-m63-gravel" type="button" data-i18n="ui.m63_btn_gravel">Granite Gravel Berm</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m63-launch" type="button" class="primary" data-i18n="ui.m63_launch">Launch Impact</button>
+          <button id="btn-m63-reset" type="button" data-i18n="ui.m63_reset">Rake Fresh Bed</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -2960,6 +3064,6 @@ G01 X-110 Y20 Z-24</textarea>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=89"></script>
+  <script src="app.js?v=90"></script>
 </body>
 </html>

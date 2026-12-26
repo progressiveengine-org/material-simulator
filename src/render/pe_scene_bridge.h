@@ -51,6 +51,7 @@
 #include "physics/forming_forging_studio_solver.h"
 #include "physics/fsi_leidenfrost_flutter_solver.h"
 #include "physics/glass_fracture_3d_solver.h"
+#include "physics/granular_sandbags_3d_solver.h"
 #include "physics/generative_design_vv2_solver.h"
 #include "physics/hpdc_solidification_solver.h"
 #include "physics/hydraulic_press_crash_3d_solver.h"
@@ -105,6 +106,7 @@
 #include "physics/zob_baunatal_railing_3d_solver.h"
 #include "physics/tank_xray_ballistics_3d_solver.h"
 #include "physics/tet10_contact_fem_solver.h"
+#include "physics/thermal_ablation_shock_3d_solver.h"
 #include "physics/thermochem_cea_solver.h"
 #include "physics/unified_destruction_sandbox_3d_solver.h"
 #include "physics/unified_sandbox_sensors_solver.h"
@@ -1498,6 +1500,41 @@ struct HydrodynamicRamPeScene {
 [[nodiscard]] HydrodynamicRamPeScene buildHydrodynamicRam3DPEScene(const HydrodynamicRam3DSolver& sim);
 void syncHydrodynamicRam3DPEScene(HydrodynamicRamPeScene& pe_scene, const HydrodynamicRam3DSolver& sim);
 void setHydrodynamicRamCameraView(HydrodynamicRamPeScene& pe_scene, int view_idx);
+
+/// Scene 106 (Tab #62): 3D Thermodynamics, Thermal Protection Materials (TPS Ablation /
+/// Aerogel / Steel Burn-Through) & Brittle Thermal Shock Fracture!
+struct ThermalAblationShockPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> slab_mesh;
+  std::shared_ptr<fs::Mesh> jet_cone_mesh;
+  std::shared_ptr<fs::Mesh> nozzle_mesh;
+  std::shared_ptr<fs::Mesh> hull_backplate_mesh;
+  std::shared_ptr<fs::LineSegments> crack_lines;
+  std::vector<std::shared_ptr<fs::Mesh>> particle_meshes;
+  int view_mode = 0;  // 0=3/4 Thermal Cutaway Hero, 1=Crater & Plasma Macro, 2=Pure Side Isotherm Profile, 3=Top Thermal-Shock View
+};
+
+[[nodiscard]] ThermalAblationShockPeScene buildThermalAblationShock3DPEScene(const ThermalAblationShock3DSolver& sim);
+void syncThermalAblationShock3DPEScene(ThermalAblationShockPeScene& pe_scene, const ThermalAblationShock3DSolver& sim);
+void setThermalAblationShockCameraView(ThermalAblationShockPeScene& pe_scene, int view_idx);
+
+/// Scene 107 (Tab #63): 3D Granular Media (Drucker-Prager Dry Sand, Military Sandbags,
+/// Wet Cohesive Clay & Gravel Berm) -- Cratering, Avalanche & Ballistic Arrest!
+struct GranularSandbagsPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> bed_mesh;
+  std::shared_ptr<fs::Mesh> impactor_mesh;
+  std::shared_ptr<fs::Mesh> witness_panel_mesh;
+  std::vector<std::shared_ptr<fs::Mesh>> sandbag_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> grain_meshes;
+  int view_mode = 0;  // 0=3/4 Granular Pit Hero, 1=Crater Rim & Avalanche Macro, 2=Sandbag Wall Front-3/4, 3=Top Crater Plan View
+};
+
+[[nodiscard]] GranularSandbagsPeScene buildGranularSandbags3DPEScene(const GranularSandbags3DSolver& sim);
+void syncGranularSandbags3DPEScene(GranularSandbagsPeScene& pe_scene, const GranularSandbags3DSolver& sim);
+void setGranularSandbagsCameraView(GranularSandbagsPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

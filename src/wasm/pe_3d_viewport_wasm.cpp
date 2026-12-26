@@ -57,6 +57,8 @@
 #include "physics/hydraulic_press_crash_3d_solver.h"
 #include "physics/hydraulic_press_sota_9_solver.h"
 #include "physics/hydrodynamic_ram_3d_solver.h"
+#include "physics/thermal_ablation_shock_3d_solver.h"
+#include "physics/granular_sandbags_3d_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
@@ -834,6 +836,27 @@ struct Pe3DViewportApp {
   ms::HydrodynamicRamPeScene hr23_pe{};
   std::string last_hr23_json = "{}";
   std::string last_hr23_pressure_json = "{}";
+
+  // Scene 106 (Tab #62): 3D Thermodynamics, TPS Ablation / Aerogel / Steel Burn-Through & Thermal Shock!
+  std::string th24_mat = "pica_tps";
+  double th24_flux_mw = 6.5, th24_thick_mm = 32.0, th24_spot_mm = 95.0, th24_quench_k = 640.0;
+  int th24_view = 0;
+  bool th24_cutaway = true;
+  bool th24_user_interacted = false;
+  std::unique_ptr<ms::ThermalAblationShock3DSolver> th24_sim;
+  ms::ThermalAblationShockPeScene th24_pe{};
+  std::string last_th24_json = "{}";
+  std::string last_th24_hist_json = "{}";
+
+  // Scene 107 (Tab #63): 3D Granular Media (Drucker-Prager Dry Sand, Sandbags, Wet Clay & Gravel Berm)!
+  std::string gr25_scenario = "dry_sand";
+  double gr25_speed_ms = 620.0, gr25_mass_kg = 2.5, gr25_phi_deg = 33.0, gr25_cohesion_kpa = 0.0;
+  int gr25_view = 0;
+  bool gr25_user_interacted = false;
+  std::unique_ptr<ms::GranularSandbags3DSolver> gr25_sim;
+  ms::GranularSandbagsPeScene gr25_pe{};
+  std::string last_gr25_json = "{}";
+  std::string last_gr25_prof_json = "{}";
 
   static std::vector<ms::ArmorLayerSpec> armorPresetById(const std::string& armor_id) {
     if (armor_id == "tank_rha_400") {
@@ -2062,6 +2085,51 @@ struct Pe3DViewportApp {
       orbit.target_yaw = 0.02; orbit.target_pitch = 0.05;
     } else {
       orbit.target_yaw = 0.30; orbit.target_pitch = 0.15;
+    }
+  }
+  void rebuildThermal24() {
+    th24_user_interacted = false;
+    ms::ThermConfig c{};
+    c.material = ms::parseThermMaterialKind(th24_mat);
+    c.heat_flux_mw_m2 = std::clamp(th24_flux_mw, 1.0, 15.0);
+    c.thickness_mm = std::clamp(th24_thick_mm, 8.0, 60.0);
+    c.spot_radius_mm = std::clamp(th24_spot_mm, 40.0, 180.0);
+    c.quench_delta_k = std::clamp(th24_quench_k, 200.0, 900.0);
+    c.cutaway_mode = th24_cutaway;
+    th24_sim = std::make_unique<ms::ThermalAblationShock3DSolver>(c);
+    th24_sim->ignite();
+    th24_pe = ms::buildThermalAblationShock3DPEScene(*th24_sim);
+    ms::setThermalAblationShockCameraView(th24_pe, th24_view);
+    if (th24_view == 1) {
+      orbit.target_yaw = 0.35; orbit.target_pitch = 0.24;
+    } else if (th24_view == 2) {
+      orbit.target_yaw = 0.02; orbit.target_pitch = 0.06;
+    } else if (th24_view == 3) {
+      orbit.target_yaw = 0.20; orbit.target_pitch = 0.72;
+    } else {
+      orbit.target_yaw = 0.34; orbit.target_pitch = 0.28;
+    }
+  }
+  void rebuildGranular25() {
+    gr25_user_interacted = false;
+    ms::GranConfig c{};
+    c.scenario = ms::parseGranScenarioKind(gr25_scenario);
+    c.impact_speed_ms = std::clamp(gr25_speed_ms, 150.0, 1200.0);
+    c.impactor_mass_kg = std::clamp(gr25_mass_kg, 0.5, 15.0);
+    c.friction_angle_deg = std::clamp(gr25_phi_deg, 15.0, 46.0);
+    c.cohesion_kpa = std::clamp(gr25_cohesion_kpa, 0.0, 45.0);
+    gr25_sim = std::make_unique<ms::GranularSandbags3DSolver>(c);
+    gr25_sim->launch();
+    gr25_pe = ms::buildGranularSandbags3DPEScene(*gr25_sim);
+    ms::setGranularSandbagsCameraView(gr25_pe, gr25_view);
+    if (gr25_view == 1) {
+      orbit.target_yaw = 0.45; orbit.target_pitch = 0.38;
+    } else if (gr25_view == 2) {
+      orbit.target_yaw = -0.62; orbit.target_pitch = 0.22;
+    } else if (gr25_view == 3) {
+      orbit.target_yaw = 0.15; orbit.target_pitch = 0.92;
+    } else {
+      orbit.target_yaw = 0.52; orbit.target_pitch = 0.42;
     }
   }
 
@@ -3477,7 +3545,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 105:  // Scene 105 (Tab #61): 3D Hydrodynamic Ram (HRAM), Cavitation Collapse & Self-Sealing Rubber Fuel Tank!
-      default:
         if (!hr23_sim) rebuildHydroRam23();
         if (hr23_sim && hr23_pe.scene) {
           if (!paused) {
@@ -3497,6 +3564,53 @@ struct Pe3DViewportApp {
             tx = 0.10; ty = 1.60; tz = 0.0; dist = 2.60;
           } else {
             tx = 0.12; ty = 1.60; tz = 0.0; dist = 2.55;
+          }
+        }
+        break;
+      case 106:  // Scene 106 (Tab #62): 3D Thermodynamics, TPS Ablation / Aerogel / Steel Burn-Through & Thermal Shock!
+        if (!th24_sim) rebuildThermal24();
+        if (th24_sim && th24_pe.scene) {
+          if (!paused) {
+            if (th24_sim->summary().sim_time_s >= ms::ThermalAblationShock3DSolver::kMaxSimS - 0.2 && !th24_user_interacted) {
+              th24_sim->reset();
+              th24_sim->ignite();
+            }
+            (void)th24_sim->step(dt);
+            ms::syncThermalAblationShock3DPEScene(th24_pe, *th24_sim);
+          }
+          sc = th24_pe.scene.get(); cam = th24_pe.camera.get();
+          if (th24_view == 1) {
+            tx = 0.0; ty = 1.38; tz = 0.0; dist = 1.25;
+          } else if (th24_view == 2) {
+            tx = 0.0; ty = 1.34; tz = 0.0; dist = 1.65;
+          } else if (th24_view == 3) {
+            tx = 0.0; ty = 1.32; tz = -0.05; dist = 1.68;
+          } else {
+            tx = 0.0; ty = 1.40; tz = -0.04; dist = 1.92;
+          }
+        }
+        break;
+      case 107:  // Scene 107 (Tab #63): 3D Granular Media (Drucker-Prager Dry Sand, Sandbags, Wet Clay & Gravel Berm)!
+      default:
+        if (!gr25_sim) rebuildGranular25();
+        if (gr25_sim && gr25_pe.scene) {
+          if (!paused) {
+            if (gr25_sim->summary().sim_time_s >= 3.8 && !gr25_user_interacted) {
+              gr25_sim->reset();
+              gr25_sim->launch();
+            }
+            (void)gr25_sim->step(dt);
+            ms::syncGranularSandbags3DPEScene(gr25_pe, *gr25_sim);
+          }
+          sc = gr25_pe.scene.get(); cam = gr25_pe.camera.get();
+          if (gr25_view == 1) {
+            tx = 0.0; ty = 0.95; tz = 0.0; dist = 2.65;
+          } else if (gr25_view == 2) {
+            tx = 0.10; ty = 1.25; tz = 0.0; dist = 3.25;
+          } else if (gr25_view == 3) {
+            tx = 0.0; ty = 0.92; tz = 0.0; dist = 4.10;
+          } else {
+            tx = 0.0; ty = 1.05; tz = 0.0; dist = 4.35;
           }
         }
         break;
@@ -4243,6 +4357,14 @@ struct Pe3DViewportApp {
         title = "Hydrodynamic Ram Wall Overpressure & Cavitation Pulse"; unit = "MPa"; lo = 0.0; mid = 15.0; hi = 35.0;
         grad = "linear-gradient(90deg,#0284c7,#38bdf8,#f59e0b,#ef4444,#fef08a)";
         break;
+      case 106:
+        title = "3D Slab Temperature Field (Blackbody & Thermal Gradient)"; unit = "K"; lo = 290.0; mid = 1400.0; hi = 2800.0;
+        grad = "linear-gradient(90deg,#1d4ed8,#7e22ce,#dc2626,#f59e0b,#fef9c3)";
+        break;
+      case 107:
+        title = "Drucker-Prager Granular Shear & Crater Elevation"; unit = "deg"; lo = 0.0; mid = 33.0; hi = 65.0;
+        grad = "linear-gradient(90deg,#5c4033,#a87c4f,#d9be88,#f59e0b)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -4288,7 +4410,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 105);
+  const int next = std::clamp(scene_index, 0, 107);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -4358,6 +4480,16 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Aquarium 3/4 Cutaway framing: translucent fuel tank, water-hammer shock, cavitation bubble & rear wall blowout!
     g_app.orbit.target_yaw = 0.30;
     g_app.orbit.target_pitch = 0.15;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 106 && g_app.active_scene != 106) {
+    // 3/4 Thermal Cutaway framing: arc-jet plasma cone, incandescent ablation crater & internal isotherm gradient!
+    g_app.orbit.target_yaw = 0.34;
+    g_app.orbit.target_pitch = 0.28;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 107 && g_app.active_scene != 107) {
+    // 3/4 Granular Sandbox framing: 44x44 Drucker-Prager crater, ejecta curtain & military sandbag fortification!
+    g_app.orbit.target_yaw = 0.52;
+    g_app.orbit.target_pitch = 0.42;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -7263,6 +7395,126 @@ PE3D_EXPORT const char* pe3d_hram23_pressure_json() {
   if (!g_app.hr23_sim) g_app.rebuildHydroRam23();
   g_app.last_hr23_pressure_json = g_app.hr23_sim ? g_app.hr23_sim->pressureJson() : "{}";
   return g_app.last_hr23_pressure_json.c_str();
+}
+
+// Scene 106 (Tab #62): 3D Thermodynamics, TPS Ablation & Thermal Shock Exports
+PE3D_EXPORT void pe3d_set_thermal24_params(
+    const char* mat, double flux_mw, double thick_mm, double spot_mm, double quench_k) {
+  const std::string nm = mat ? std::string(mat) : "pica_tps";
+  const bool changed = (nm != g_app.th24_mat) ||
+                       (std::abs(flux_mw - g_app.th24_flux_mw) > 0.1) ||
+                       (std::abs(thick_mm - g_app.th24_thick_mm) > 0.5) ||
+                       (std::abs(spot_mm - g_app.th24_spot_mm) > 2.0) ||
+                       (std::abs(quench_k - g_app.th24_quench_k) > 5.0);
+  g_app.th24_mat = nm;
+  g_app.th24_flux_mw = std::clamp(flux_mw, 1.0, 15.0);
+  g_app.th24_thick_mm = std::clamp(thick_mm, 8.0, 60.0);
+  g_app.th24_spot_mm = std::clamp(spot_mm, 40.0, 180.0);
+  g_app.th24_quench_k = std::clamp(quench_k, 200.0, 900.0);
+  if (g_app.ready && (!g_app.th24_sim || changed)) g_app.rebuildThermal24();
+}
+PE3D_EXPORT void pe3d_thermal24_ignite() {
+  if (!g_app.th24_sim) g_app.rebuildThermal24();
+  if (!g_app.th24_sim) return;
+  g_app.th24_user_interacted = true;
+  g_app.th24_sim->reset();
+  g_app.th24_sim->ignite();
+  (void)g_app.th24_sim->step(0.016);
+  if (g_app.th24_pe.scene) ms::syncThermalAblationShock3DPEScene(g_app.th24_pe, *g_app.th24_sim);
+}
+PE3D_EXPORT void pe3d_thermal24_reset() {
+  if (!g_app.ready) return;
+  if (!g_app.th24_sim) g_app.rebuildThermal24();
+  if (g_app.th24_sim) {
+    g_app.th24_user_interacted = true;
+    g_app.th24_sim->reset();
+    if (g_app.th24_pe.scene) ms::syncThermalAblationShock3DPEScene(g_app.th24_pe, *g_app.th24_sim);
+  }
+}
+PE3D_EXPORT void pe3d_thermal24_set_view(int view_idx) {
+  g_app.th24_view = std::clamp(view_idx, 0, 3);
+  if (g_app.th24_pe.scene) {
+    ms::setThermalAblationShockCameraView(g_app.th24_pe, g_app.th24_view);
+    if (g_app.th24_sim) ms::syncThermalAblationShock3DPEScene(g_app.th24_pe, *g_app.th24_sim);
+  }
+  if (g_app.th24_view == 1) { g_app.orbit.target_yaw = 0.35; g_app.orbit.target_pitch = 0.24; }
+  else if (g_app.th24_view == 2) { g_app.orbit.target_yaw = 0.02; g_app.orbit.target_pitch = 0.06; }
+  else if (g_app.th24_view == 3) { g_app.orbit.target_yaw = 0.20; g_app.orbit.target_pitch = 0.72; }
+  else { g_app.orbit.target_yaw = 0.34; g_app.orbit.target_pitch = 0.28; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT void pe3d_thermal24_set_cutaway(int enabled) {
+  g_app.th24_cutaway = (enabled != 0);
+  if (!g_app.th24_sim) { if (g_app.ready) g_app.rebuildThermal24(); return; }
+  g_app.th24_sim->setCutawayMode(g_app.th24_cutaway);
+  if (g_app.th24_pe.scene) ms::syncThermalAblationShock3DPEScene(g_app.th24_pe, *g_app.th24_sim);
+}
+PE3D_EXPORT const char* pe3d_thermal24_status_json() {
+  if (!g_app.th24_sim) g_app.rebuildThermal24();
+  g_app.last_th24_json = g_app.th24_sim ? g_app.th24_sim->statusJson() : "{}";
+  return g_app.last_th24_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_thermal24_history_json() {
+  if (!g_app.th24_sim) g_app.rebuildThermal24();
+  g_app.last_th24_hist_json = g_app.th24_sim ? g_app.th24_sim->tempHistoryJson() : "{}";
+  return g_app.last_th24_hist_json.c_str();
+}
+
+// Scene 107 (Tab #63): 3D Granular Media (Drucker-Prager Sand, Sandbags, Clay & Gravel) Exports
+PE3D_EXPORT void pe3d_set_granular25_params(
+    const char* scenario, double speed_ms, double mass_kg, double phi_deg, double cohesion_kpa) {
+  const std::string ns = scenario ? std::string(scenario) : "dry_sand";
+  const bool changed = (ns != g_app.gr25_scenario) ||
+                       (std::abs(speed_ms - g_app.gr25_speed_ms) > 5.0) ||
+                       (std::abs(mass_kg - g_app.gr25_mass_kg) > 0.1) ||
+                       (std::abs(phi_deg - g_app.gr25_phi_deg) > 0.5) ||
+                       (std::abs(cohesion_kpa - g_app.gr25_cohesion_kpa) > 0.5);
+  g_app.gr25_scenario = ns;
+  g_app.gr25_speed_ms = std::clamp(speed_ms, 150.0, 1200.0);
+  g_app.gr25_mass_kg = std::clamp(mass_kg, 0.5, 15.0);
+  g_app.gr25_phi_deg = std::clamp(phi_deg, 15.0, 46.0);
+  g_app.gr25_cohesion_kpa = std::clamp(cohesion_kpa, 0.0, 45.0);
+  if (g_app.ready && (!g_app.gr25_sim || changed)) g_app.rebuildGranular25();
+}
+PE3D_EXPORT void pe3d_granular25_launch() {
+  if (!g_app.gr25_sim) g_app.rebuildGranular25();
+  if (!g_app.gr25_sim) return;
+  g_app.gr25_user_interacted = true;
+  g_app.gr25_sim->reset();
+  g_app.gr25_sim->launch();
+  (void)g_app.gr25_sim->step(0.016);
+  if (g_app.gr25_pe.scene) ms::syncGranularSandbags3DPEScene(g_app.gr25_pe, *g_app.gr25_sim);
+}
+PE3D_EXPORT void pe3d_granular25_reset() {
+  if (!g_app.ready) return;
+  if (!g_app.gr25_sim) g_app.rebuildGranular25();
+  if (g_app.gr25_sim) {
+    g_app.gr25_user_interacted = true;
+    g_app.gr25_sim->reset();
+    if (g_app.gr25_pe.scene) ms::syncGranularSandbags3DPEScene(g_app.gr25_pe, *g_app.gr25_sim);
+  }
+}
+PE3D_EXPORT void pe3d_granular25_set_view(int view_idx) {
+  g_app.gr25_view = std::clamp(view_idx, 0, 3);
+  if (g_app.gr25_pe.scene) {
+    ms::setGranularSandbagsCameraView(g_app.gr25_pe, g_app.gr25_view);
+    if (g_app.gr25_sim) ms::syncGranularSandbags3DPEScene(g_app.gr25_pe, *g_app.gr25_sim);
+  }
+  if (g_app.gr25_view == 1) { g_app.orbit.target_yaw = 0.45; g_app.orbit.target_pitch = 0.38; }
+  else if (g_app.gr25_view == 2) { g_app.orbit.target_yaw = -0.62; g_app.orbit.target_pitch = 0.22; }
+  else if (g_app.gr25_view == 3) { g_app.orbit.target_yaw = 0.15; g_app.orbit.target_pitch = 0.92; }
+  else { g_app.orbit.target_yaw = 0.52; g_app.orbit.target_pitch = 0.42; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_granular25_status_json() {
+  if (!g_app.gr25_sim) g_app.rebuildGranular25();
+  g_app.last_gr25_json = g_app.gr25_sim ? g_app.gr25_sim->statusJson() : "{}";
+  return g_app.last_gr25_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_granular25_profile_json() {
+  if (!g_app.gr25_sim) g_app.rebuildGranular25();
+  g_app.last_gr25_prof_json = g_app.gr25_sim ? g_app.gr25_sim->profileJson() : "{}";
+  return g_app.last_gr25_prof_json.c_str();
 }
 
 }  // extern "C"

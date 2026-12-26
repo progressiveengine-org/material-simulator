@@ -23132,6 +23132,414 @@ void syncHydrodynamicRam3DPEScene(HydrodynamicRamPeScene& pe_scene, const Hydrod
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 106 (Tab #62): 3D Thermodynamics, Thermal Protection Materials (TPS
+// Ablation / Aerogel / Steel Burn-Through) & Brittle Thermal Shock Fracture!
+// ============================================================================
+
+void setThermalAblationShockCameraView(ThermalAblationShockPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+}
+
+ThermalAblationShockPeScene buildThermalAblationShock3DPEScene(const ThermalAblationShock3DSolver& sim) {
+  ThermalAblationShockPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_thermal_ablation_106";
+  out.scene->background = fs::Color(0x0e1420u);
+  setupStudioLightingRig(*out.scene, 0.0, 1.45, 0.0, 8.0, false);
+
+  {
+    auto key = fs::directionalLight(fs::Color(0xeef6ffu), 0.72);
+    key->position.set(1.8, 4.0, 3.8);
+    out.scene->add(key);
+    auto warm = fs::directionalLight(fs::Color(0xffd2a1u), 0.48);
+    warm->position.set(-2.0, 3.2, 2.2);
+    out.scene->add(warm);
+  }
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.03, 120.0);
+  out.camera->position.set(0.55, 1.85, 1.95);
+  out.camera->lookAt(0.0, 1.32, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  auto metal_tex = proceduralBrushedMetalTexture();
+  auto conc_tex = proceduralConcreteMasonryTexture();
+
+  // 1. Arc-Jet Plasma / Thermal Chamber Pedestal, Aluminum Hull Backplate & Overhead Nozzle
+  {
+    fs::MaterialParams flp{};
+    flp.color = fs::Color(0x222a36u);
+    flp.map = conc_tex;
+    auto floor = fs::make<fs::Mesh>(fs::boxGeometry(10.0, 0.20, 8.0), fs::phong(flp));
+    floor->position.set(0.0, -0.10, 0.0);
+    out.scene->add(floor);
+
+    fs::MaterialParams stp{};
+    stp.color = fs::Color(0x2e3947u);
+    stp.map = metal_tex;
+    stp.shininess = 62.0;
+    auto st_mat = fs::phong(stp);
+
+    // Pedestal columns supporting the thermal slab with clear gap under center for burn-through glow!
+    for (double sx : {-0.46, +0.46}) {
+      auto leg = fs::make<fs::Mesh>(fs::boxGeometry(0.14, 1.14, 0.62), st_mat);
+      leg->position.set(sx, 0.57, -0.18);
+      out.scene->add(leg);
+    }
+
+    // Protected aerospace aluminum hull backplate sensor strip right beneath slab
+    fs::MaterialParams bp{};
+    bp.color = fs::Color(0x38bdf8u);
+    bp.emissive = fs::Color(0x0284c7u);
+    bp.emissiveIntensity = 0.25;
+    bp.shininess = 90.0;
+    out.hull_backplate_mesh = fs::make<fs::Mesh>(fs::boxGeometry(0.98, 0.025, 0.49), fs::phong(bp));
+    out.hull_backplate_mesh->position.set(0.0, ThermalAblationShock3DSolver::kSlabBaseY - 0.018, -0.24);
+    out.scene->add(out.hull_backplate_mesh);
+
+    // Overhead plasma arc-jet / laser / quench nozzle
+    out.nozzle_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.11, 0.075, 0.34, 18), st_mat);
+    out.nozzle_mesh->position.set(0.0, 2.28, 0.0);
+    out.scene->add(out.nozzle_mesh);
+
+    // Translucent plasma / laser / cold-water quench jet cone hitting center of slab!
+    fs::MaterialParams jp{};
+    jp.color = fs::Color(0xfde047u);
+    jp.emissive = fs::Color(0xf97316u);
+    jp.emissiveIntensity = 1.35;
+    jp.transparent = true;
+    jp.opacity = 0.58;
+    jp.depthWrite = false;
+    jp.side = fs::Side::Double;
+    out.jet_cone_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.055, 0.14, 0.72, 18), fs::phong(jp));
+    out.jet_cone_mesh->position.set(0.0, 1.76, 0.0);
+    out.scene->add(out.jet_cone_mesh);
+  }
+
+  // 2. Live 3D Cutaway Thermal Slab Mesh (Vertex-colored by true 3D temperature field + ablation crater!)
+  {
+    auto geo = fs::make<fs::BufferGeometry>();
+    const auto sm = sim.buildThermalSlabMesh();
+    geo->setAttribute("position", fs::attr(sm.positions, 3));
+    geo->setAttribute("normal", fs::attr(sm.normals, 3));
+    geo->setAttribute("uv", fs::attr(sm.uvs, 2));
+    geo->setAttribute("color", fs::attr(sm.colors, 3));
+    geo->setIndex(sm.indices);
+    geo->computeVertexNormals();
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(0xffffffu);
+    mp.specular = fs::Color(0x64748bu);
+    mp.vertexColors = true;
+    mp.shininess = 44.0;
+    mp.side = fs::Side::Double;
+    out.slab_mesh = fs::make<fs::Mesh>(geo, fs::phong(mp));
+    out.scene->add(out.slab_mesh);
+  }
+
+  // 3. 3D Brittle Thermal Shock Crack Network (Hasselman Radial + Concentric Craze Lines!)
+  {
+    auto c_geo = fs::make<fs::BufferGeometry>();
+    std::vector<float> dummy(6, 0.0f);
+    c_geo->setAttribute("position", fs::attr(dummy, 3));
+    fs::MaterialParams clp{};
+    clp.color = fs::Color(0xe0f2feu);
+    out.crack_lines = fs::make<fs::LineSegments>(c_geo, fs::lineBasic(clp));
+    out.crack_lines->visible = false;
+    out.scene->add(out.crack_lines);
+  }
+
+  // 4. Pool of 110 Glowing Pyrolysis / Molten Slag / Quench Steam Particles
+  {
+    auto p_geo = fs::sphereGeometry(1.0, 8, 6);
+    fs::MaterialParams pp{};
+    pp.color = fs::Color(0xfef08au);
+    pp.emissive = fs::Color(0xf97316u);
+    pp.emissiveIntensity = 1.25;
+    auto p_mat = fs::phong(pp);
+    for (int i = 0; i < 110; ++i) {
+      auto pm = fs::make<fs::Mesh>(p_geo, p_mat);
+      pm->visible = false;
+      out.scene->add(pm);
+      out.particle_meshes.push_back(std::move(pm));
+    }
+  }
+
+  syncThermalAblationShock3DPEScene(out, sim);
+  return out;
+}
+
+void syncThermalAblationShock3DPEScene(ThermalAblationShockPeScene& pe_scene, const ThermalAblationShock3DSolver& sim) {
+  const auto& s = sim.summary();
+  const auto& cfg = sim.config();
+  const bool is_quench = (cfg.material == ThermMaterialKind::GlassThermalShock);
+
+  if (pe_scene.slab_mesh && pe_scene.slab_mesh->geometry) {
+    const auto sm = sim.buildThermalSlabMesh();
+    pe_scene.slab_mesh->geometry->setAttribute("position", fs::attr(sm.positions, 3));
+    pe_scene.slab_mesh->geometry->setAttribute("normal", fs::attr(sm.normals, 3));
+    pe_scene.slab_mesh->geometry->setAttribute("uv", fs::attr(sm.uvs, 2));
+    pe_scene.slab_mesh->geometry->setAttribute("color", fs::attr(sm.colors, 3));
+    pe_scene.slab_mesh->geometry->setIndex(sm.indices);
+    pe_scene.slab_mesh->geometry->computeVertexNormals();
+    pe_scene.slab_mesh->geometry->computeBoundingSphere();
+  }
+
+  // Color & scale thermal jet cone (icy blue water quench vs white-orange plasma / laser beam!)
+  if (pe_scene.jet_cone_mesh && pe_scene.jet_cone_mesh->material) {
+    const double top_y = ThermalAblationShock3DSolver::kSlabBaseY + sim.slabVisualThicknessM();
+    const double jet_h = std::max(0.25, 2.12 - top_y + (s.burned_through ? 0.35 : 0.0));
+    const double spot_sc = std::clamp(cfg.spot_radius_mm / 95.0, 0.5, 1.8);
+    pe_scene.jet_cone_mesh->scale.set(spot_sc, jet_h / 0.72, spot_sc);
+    pe_scene.jet_cone_mesh->position.set(0.0, 2.12 - 0.5 * jet_h, 0.0);
+    if (is_quench) {
+      pe_scene.jet_cone_mesh->material->color = fs::Color(0x7dd3fcu);
+      pe_scene.jet_cone_mesh->material->emissive = fs::Color(0x0284c7u);
+      pe_scene.jet_cone_mesh->material->opacity = 0.52;
+    } else if (cfg.material == ThermMaterialKind::SteelBurnthrough) {
+      pe_scene.jet_cone_mesh->material->color = fs::Color(0xfef08au);
+      pe_scene.jet_cone_mesh->material->emissive = fs::Color(0xef4444u);
+      pe_scene.jet_cone_mesh->material->opacity = 0.68;
+    } else {
+      pe_scene.jet_cone_mesh->material->color = fs::Color(0xfde68au);
+      pe_scene.jet_cone_mesh->material->emissive = fs::Color(0xf97316u);
+      pe_scene.jet_cone_mesh->material->opacity = 0.58;
+    }
+  }
+
+  // Backplate thermal indicator turns from cool cyan (<380 K) to amber (600 K) to crimson (>950 K)
+  if (pe_scene.hull_backplate_mesh && pe_scene.hull_backplate_mesh->material) {
+    const double tb = s.back_temp_k;
+    const std::uint32_t col = (tb < 400.0) ? 0x38bdf8u : ((tb < 750.0) ? 0xf59e0bu : 0xef4444u);
+    pe_scene.hull_backplate_mesh->material->color = fs::Color(col);
+    pe_scene.hull_backplate_mesh->material->emissive = fs::Color(col);
+    pe_scene.hull_backplate_mesh->position.z = cfg.cutaway_mode ? -0.24 : 0.0;
+    pe_scene.hull_backplate_mesh->scale.z = cfg.cutaway_mode ? 1.0 : 2.0;
+  }
+
+  // Sync brittle thermal shock cracks
+  if (pe_scene.crack_lines && pe_scene.crack_lines->geometry) {
+    const auto& cr = sim.cracks();
+    if (cr.empty()) {
+      pe_scene.crack_lines->visible = false;
+    } else {
+      std::vector<float> pts;
+      pts.reserve(cr.size() * 6u);
+      for (const auto& seg : cr) {
+        if (cfg.cutaway_mode && seg.z0 > 0.02f && seg.z1 > 0.02f) continue;
+        pts.push_back(seg.x0); pts.push_back(seg.y0); pts.push_back(std::min(seg.z0, cfg.cutaway_mode ? 0.01f : 1.0f));
+        pts.push_back(seg.x1); pts.push_back(seg.y1); pts.push_back(std::min(seg.z1, cfg.cutaway_mode ? 0.01f : 1.0f));
+      }
+      pe_scene.crack_lines->visible = !pts.empty();
+      if (!pts.empty()) {
+        pe_scene.crack_lines->geometry->setAttribute("position", fs::attr(pts, 3));
+        pe_scene.crack_lines->geometry->computeBoundingSphere();
+      }
+    }
+  }
+
+  // Sync thermal pyrolysis / molten slag / steam particles
+  if (!pe_scene.particle_meshes.empty() && pe_scene.particle_meshes[0]->material) {
+    pe_scene.particle_meshes[0]->material->color = fs::Color(is_quench ? 0xbae6fdu : 0xfef08au);
+    pe_scene.particle_meshes[0]->material->emissive = fs::Color(is_quench ? 0x38bdf8u : 0xf97316u);
+  }
+  const auto& pts = sim.particles();
+  std::size_t pi = 0;
+  for (const auto& p : pts) {
+    if (!p.active || pi >= pe_scene.particle_meshes.size()) continue;
+    auto& pm = pe_scene.particle_meshes[pi++];
+    pm->visible = true;
+    pm->position.set(p.x, p.y, p.z);
+    pm->scale.set(p.radius_m, p.radius_m, p.radius_m);
+  }
+  for (; pi < pe_scene.particle_meshes.size(); ++pi) pe_scene.particle_meshes[pi]->visible = false;
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 107 (Tab #63): 3D Granular Media (Drucker-Prager Dry Sand, Military
+// Sandbags, Wet Cohesive Clay & Crushed Granite Gravel Berm)!
+// ============================================================================
+
+void setGranularSandbagsCameraView(GranularSandbagsPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+}
+
+GranularSandbagsPeScene buildGranularSandbags3DPEScene(const GranularSandbags3DSolver& sim) {
+  GranularSandbagsPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_granular_sandbags_107";
+  out.scene->background = fs::Color(0x162232u);
+  setupStudioLightingRig(*out.scene, 0.0, 1.35, 0.0, 14.0, true);
+
+  {
+    auto sun = fs::directionalLight(fs::Color(0xfff4dcu), 0.92);
+    sun->position.set(5.5, 9.0, 4.5);
+    out.scene->add(sun);
+    auto fill = fs::directionalLight(fs::Color(0xc8e0ffu), 0.42);
+    fill->position.set(-5.0, 4.5, -3.0);
+    out.scene->add(fill);
+  }
+
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 9.0, 0.05, 160.0);
+  out.camera->position.set(2.4, 2.8, 3.6);
+  out.camera->lookAt(0.0, 0.95, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+
+  auto conc_tex = proceduralConcreteMasonryTexture();
+  auto metal_tex = proceduralBrushedMetalTexture();
+
+  // 1. Proving-Ground Concrete Pad Surrounding the 4.4 m x 4.4 m Granular Sandbox Pit
+  {
+    fs::MaterialParams fp{};
+    fp.color = fs::Color(0x3a434fu);
+    fp.map = conc_tex;
+    auto pad = fs::make<fs::Mesh>(fs::boxGeometry(18.0, 0.20, 16.0), fs::phong(fp));
+    pad->position.set(0.0, -0.10, 0.0);
+    pad->receiveShadow = true;
+    out.scene->add(pad);
+
+    // Witness panel behind sandbag wall (Green SAFE when sandbags arrest impact!)
+    fs::MaterialParams wp{};
+    wp.color = fs::Color(0x10b981u);
+    wp.emissive = fs::Color(0x059669u);
+    wp.emissiveIntensity = 0.25;
+    wp.map = metal_tex;
+    out.witness_panel_mesh = fs::make<fs::Mesh>(fs::boxGeometry(0.06, 0.95, 1.75), fs::phong(wp));
+    out.witness_panel_mesh->position.set(1.15, GranularSandbags3DSolver::kBaseHeightM + 0.48, 0.0);
+    out.witness_panel_mesh->visible = (sim.config().scenario == GranScenarioKind::SandbagWallArrest);
+    out.scene->add(out.witness_panel_mesh);
+  }
+
+  // 2. Live 44x44 Drucker-Prager Granular Terrain Bed Mesh!
+  {
+    auto geo = fs::make<fs::BufferGeometry>();
+    const auto bm = sim.buildGranularBedMesh();
+    geo->setAttribute("position", fs::attr(bm.positions, 3));
+    geo->setAttribute("normal", fs::attr(bm.normals, 3));
+    geo->setAttribute("uv", fs::attr(bm.uvs, 2));
+    geo->setAttribute("color", fs::attr(bm.colors, 3));
+    geo->setIndex(bm.indices);
+    geo->computeVertexNormals();
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(0xffffffu);
+    mp.vertexColors = true;
+    mp.shininess = 12.0;  // Matte granular sand/clay/gravel surface
+    mp.side = fs::Side::Double;
+    out.bed_mesh = fs::make<fs::Mesh>(geo, fs::phong(mp));
+    out.bed_mesh->receiveShadow = true;
+    out.scene->add(out.bed_mesh);
+  }
+
+  // 3. 32 Individual Woven Burlap Sandbags (Rounded Box Profile, Darkening & Flattening When Ruptured!)
+  {
+    auto bag_geo = fs::boxGeometry(1.0, 1.0, 1.0);
+    for (int i = 0; i < 32; ++i) {
+      fs::MaterialParams bp{};
+      bp.color = fs::Color(0xc2a878u);  // Olive-tan burlap weave
+      bp.map = conc_tex;
+      bp.shininess = 8.0;
+      auto bm = fs::make<fs::Mesh>(bag_geo, fs::phong(bp));
+      bm->visible = false;
+      bm->castShadow = true;
+      out.scene->add(bm);
+      out.sandbag_meshes.push_back(std::move(bm));
+    }
+  }
+
+  // 4. Steel Impactor Sphere + 165 Ballistic Granular Ejecta Grains / Clods!
+  {
+    fs::MaterialParams ip{};
+    ip.color = fs::Color(0xfef08au);
+    ip.emissive = fs::Color(0xf97316u);
+    ip.emissiveIntensity = 0.95;
+    ip.shininess = 110.0;
+    out.impactor_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(0.11, 16, 12), fs::phong(ip));
+    out.scene->add(out.impactor_mesh);
+
+    auto g_geo = fs::boxGeometry(1.0, 0.85, 0.90);
+    fs::MaterialParams gp{};
+    gp.color = fs::Color(0xd9be88u);
+    gp.shininess = 10.0;
+    auto g_mat = fs::phong(gp);
+    for (int i = 0; i < 165; ++i) {
+      auto gm = fs::make<fs::Mesh>(g_geo, g_mat);
+      gm->visible = false;
+      out.scene->add(gm);
+      out.grain_meshes.push_back(std::move(gm));
+    }
+  }
+
+  syncGranularSandbags3DPEScene(out, sim);
+  return out;
+}
+
+void syncGranularSandbags3DPEScene(GranularSandbagsPeScene& pe_scene, const GranularSandbags3DSolver& sim) {
+  const auto& s = sim.summary();
+  const auto& cfg = sim.config();
+
+  if (pe_scene.bed_mesh && pe_scene.bed_mesh->geometry) {
+    const auto bm = sim.buildGranularBedMesh();
+    pe_scene.bed_mesh->geometry->setAttribute("position", fs::attr(bm.positions, 3));
+    pe_scene.bed_mesh->geometry->setAttribute("normal", fs::attr(bm.normals, 3));
+    pe_scene.bed_mesh->geometry->setAttribute("uv", fs::attr(bm.uvs, 2));
+    pe_scene.bed_mesh->geometry->setAttribute("color", fs::attr(bm.colors, 3));
+    pe_scene.bed_mesh->geometry->setIndex(bm.indices);
+    pe_scene.bed_mesh->geometry->computeVertexNormals();
+    pe_scene.bed_mesh->geometry->computeBoundingSphere();
+  }
+
+  if (pe_scene.impactor_mesh) {
+    pe_scene.impactor_mesh->visible = sim.impactorVisible();
+    pe_scene.impactor_mesh->position.set(sim.impactorX(), sim.impactorY(), sim.impactorZ());
+  }
+
+  if (pe_scene.witness_panel_mesh) {
+    pe_scene.witness_panel_mesh->visible = (cfg.scenario == GranScenarioKind::SandbagWallArrest);
+    if (pe_scene.witness_panel_mesh->material) {
+      const std::uint32_t col = s.witness_protected ? 0x10b981u : 0xef4444u;
+      pe_scene.witness_panel_mesh->material->color = fs::Color(col);
+      pe_scene.witness_panel_mesh->material->emissive = fs::Color(col);
+    }
+  }
+
+  // Sync 32 sandbags
+  const auto& bags = sim.sandbags();
+  for (std::size_t i = 0; i < pe_scene.sandbag_meshes.size(); ++i) {
+    auto& bm = pe_scene.sandbag_meshes[i];
+    if (i >= bags.size()) { bm->visible = false; continue; }
+    const auto& b = bags[i];
+    bm->visible = true;
+    bm->position.set(b.x, b.y, b.z);
+    bm->scale.set(b.sx * (1.0 - 0.55 * b.indent), b.sy * (1.0 + 0.30 * b.indent), b.sz * (1.0 + 0.15 * b.indent));
+    if (bm->material) {
+      bm->material->color = fs::Color(b.ruptured ? 0x7c5b34u : (b.displaced ? 0xaa8e5eu : 0xc2a878u));
+    }
+  }
+
+  // Sync 165 ballistic granular ejecta grains/clods
+  const std::uint32_t g_col = (cfg.scenario == GranScenarioKind::WetCohesiveClay)   ? 0x6b472eu
+                            : (cfg.scenario == GranScenarioKind::GravelBallastBerm) ? 0x8a929eu : 0xe0c488u;
+  if (!pe_scene.grain_meshes.empty() && pe_scene.grain_meshes[0]->material) {
+    pe_scene.grain_meshes[0]->material->color = fs::Color(g_col);
+  }
+  const auto& grs = sim.grains();
+  std::size_t gi = 0;
+  for (const auto& g : grs) {
+    if (!g.active || gi >= pe_scene.grain_meshes.size()) continue;
+    auto& gm = pe_scene.grain_meshes[gi++];
+    gm->visible = true;
+    gm->position.set(g.x, g.y, g.z);
+    gm->rotation.set(g.rx, g.ry, g.rz);
+    gm->scale.set(g.radius_m * 1.9, g.radius_m * 1.9, g.radius_m * 1.9);
+  }
+  for (; gi < pe_scene.grain_meshes.size(); ++gi) pe_scene.grain_meshes[gi]->visible = false;
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

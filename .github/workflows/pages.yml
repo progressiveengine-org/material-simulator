@@ -159,6 +159,8 @@ jobs:
             src/physics/shaped_charge_era_3d_solver.cpp \
             src/physics/spall_liner_rubber_3d_solver.cpp \
             src/physics/hydrodynamic_ram_3d_solver.cpp \
+            src/physics/thermal_ablation_shock_3d_solver.cpp \
+            src/physics/granular_sandbags_3d_solver.cpp \
             external/progressive-engine/src/physics/pe_destructible_world.cpp \
             external/progressive-engine/src/physics/pe_glass_fracture.cpp \
             src/physics/vv_benchmark_suite.cpp \

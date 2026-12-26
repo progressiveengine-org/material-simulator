@@ -45,7 +45,7 @@ HydrodynamicRam3DSolver::TankProps HydrodynamicRam3DSolver::tankProps() const no
   const double th_ratio = std::clamp(cfg_.wall_thick_mm / 3.5, 0.45, 3.4);
   if (cfg_.tank == HramTankKind::AlWingTank) {
     p.yield_mpa = 325.0;
-    p.burst_pressure_mpa = 15.5 * std::pow(th_ratio, 0.72);
+    p.burst_pressure_mpa = 14.2 * std::pow(th_ratio, 0.72);
     p.compliance_factor = 1.00;
     p.shock_atten = 1.00;
     p.cavity_damp = 1.00;
@@ -217,7 +217,7 @@ HramSummary HydrodynamicRam3DSolver::step(double dt_s) {
   } else if (proj_x_ <= +kTankHalfX && proj_v_ms_ > 45.0) {
     // Inside fluid: steep quadratic drag transfers kinetic energy into radial cavitation wake!
     const double cd = (cfg_.tank == HramTankKind::FoamBaffledTank) ? 1.55 : 0.92;
-    const double proj_mass_kg = 0.032 * std::pow(cfg_.proj_caliber_mm / 20.0, 3.0);
+    const double proj_mass_kg = 0.115 * std::pow(cfg_.proj_caliber_mm / 20.0, 3.0);
     const double area_m2 = 0.25 * kPiH * cal_m * cal_m;
     const double drag_dec = (0.5 * cd * fp.rho * area_m2 * proj_v_ms_ * proj_v_ms_) / std::max(0.005, proj_mass_kg);
     proj_v_ms_ = std::max(25.0, proj_v_ms_ - drag_dec * (dt_ms * 1e-3));
@@ -306,7 +306,7 @@ HramSummary HydrodynamicRam3DSolver::step(double dt_s) {
   // 4. Phase 3: Bulk Hydraulic Overpressure P_hyd(t) & Live 28x28 Front/Rear Wall Deformation!
   const double v_tank_m3 = (2.0 * kTankHalfX) * (2.0 * kTankHalfY) * (2.0 * kTankHalfZ);
   const double vol_strain = cav_vol_m3 / std::max(0.2, v_tank_m3);
-  const double p_hyd_mpa = (vol_strain * fp.bulk_gpa * 1000.0 * 0.285) * ullage_factor * tp.compliance_factor;
+  const double p_hyd_mpa = (vol_strain * fp.bulk_gpa * 1000.0 * 0.385) * ullage_factor * tp.compliance_factor;
   // Venting relieves hydraulic pressure slightly once rear wall ruptures open
   const double vent_relief = summary_.rear_wall_ruptured ? 0.58 : 1.0;
   const double wall_p_mpa = (shock_wall_load_mpa + p_hyd_mpa + collapse_pulse_mpa_) * vent_relief;
