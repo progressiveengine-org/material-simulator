@@ -17560,12 +17560,12 @@ DeepArmorPenetrationPeScene buildDeepArmorPenetration3DPEScene(const DeepArmorPe
 
     fs::MaterialParams ap{};
     ap.color = fs::Color(0xfef9c3u);
-    ap.emissive = fs::Color(0xef4444u);
-    ap.emissiveIntensity = 2.6;
+    ap.emissive = fs::Color(0xf97316u);
+    ap.emissiveIntensity = 2.2;
     ap.transparent = true;
-    ap.opacity = 0.85;
+    ap.opacity = 0.42;
     ap.depthWrite = false;
-    out.aphe_flash_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(0.11, 16, 12), fs::phong(ap));
+    out.aphe_flash_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(0.068, 16, 12), fs::phong(ap));
     out.aphe_flash_mesh->visible = false;
     out.scene->add(out.aphe_flash_mesh);
 
@@ -17582,16 +17582,16 @@ DeepArmorPenetrationPeScene buildDeepArmorPenetration3DPEScene(const DeepArmorPe
     out.shock_ring_mesh->visible = false;
     out.scene->add(out.shock_ring_mesh);
 
-    // Luminous incandescent behind-armor spall plume cone bridging exit face to witness bulkhead!
+    // Luminous incandescent behind-armor spall plume cone bridging exit bore to witness bulkhead!
     fs::MaterialParams scp{};
     scp.color = fs::Color(0xf97316u);
     scp.emissive = fs::Color(0xfef08au);
-    scp.emissiveIntensity = 1.45;
+    scp.emissiveIntensity = 1.25;
     scp.transparent = true;
-    scp.opacity = 0.24;
+    scp.opacity = 0.14;
     scp.depthWrite = false;
     scp.side = fs::Side::Double;
-    out.spall_cone_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.015, 0.14, 1.0, 20), fs::phong(scp));
+    out.spall_cone_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.014, 0.125, 1.0, 20), fs::phong(scp));
     out.spall_cone_mesh->rotation.z = 1.5707963267948966;
     out.spall_cone_mesh->visible = false;
     out.scene->add(out.spall_cone_mesh);
@@ -17718,14 +17718,14 @@ void syncDeepArmorPenetration3DPEScene(DeepArmorPenetrationPeScene& pe_scene, co
     }
   }
   if (pe_scene.aphe_flash_mesh) {
-    const bool vis = sum.aphe_flash_01 > 0.05;
+    const bool vis = sum.aphe_flash_01 > 0.08;
     pe_scene.aphe_flash_mesh->visible = vis;
     if (vis) {
-      const double s = 0.6 + 1.85 * (1.0 - sum.aphe_flash_01 * 0.5);
+      const double s = 0.55 + 1.15 * (1.0 - sum.aphe_flash_01 * 0.45);
       pe_scene.aphe_flash_mesh->position.set(sum.aphe_burst_x_m, sum.aphe_burst_y_m, is_cut ? -0.02 : 0.0);
       pe_scene.aphe_flash_mesh->scale.set(s, s, s);
       if (pe_scene.aphe_flash_mesh->material) {
-        pe_scene.aphe_flash_mesh->material->opacity = std::clamp(sum.aphe_flash_01 * 0.88, 0.0, 0.92);
+        pe_scene.aphe_flash_mesh->material->opacity = std::clamp(sum.aphe_flash_01 * 0.44, 0.0, 0.46);
       }
     }
   }
@@ -17749,14 +17749,18 @@ void syncDeepArmorPenetration3DPEScene(DeepArmorPenetrationPeScene& pe_scene, co
     const bool show_cone = (sum.perforated || sum.hesh_spall_triggered) && (sum.spall_fragments > 10);
     pe_scene.spall_cone_mesh->visible = show_cone;
     if (show_cone) {
+      double exit_v = 0.0;
+      if (!layers.empty() && !layers.back().slices.empty()) {
+        exit_v = layers.back().slices.back().center_v_m;
+      }
       double bx = 0.0, by = 0.0, bz = 0.0;
-      sim.plateLocalToWorld(sum.total_stack_thickness_mm * 1e-3, 0.0, is_cut ? -0.02 : 0.0, bx, by, bz);
-      const double gap = std::max(0.08, sum.witness_x_m - bx - 0.02);
-      const double cone_len = std::clamp(gap * 0.85, 0.08, 0.36);
+      sim.plateLocalToWorld(sum.total_stack_thickness_mm * 1e-3, exit_v, is_cut ? -0.015 : 0.0, bx, by, bz);
+      const double gap = std::max(0.08, sum.witness_x_m - bx - 0.015);
+      const double cone_len = std::clamp(gap * 0.92, 0.08, 0.34);
       pe_scene.spall_cone_mesh->position.set(bx + 0.5 * cone_len, by, bz);
-      pe_scene.spall_cone_mesh->scale.set(1.0, cone_len, is_cut ? 0.55 : 1.0);
+      pe_scene.spall_cone_mesh->scale.set(1.0, cone_len, is_cut ? 0.52 : 1.0);
       if (pe_scene.spall_cone_mesh->material) {
-        pe_scene.spall_cone_mesh->material->opacity = std::clamp(0.26 * std::exp(-std::max(0.0, sum.sim_time_us - 240.0) / 520.0), 0.05, 0.26);
+        pe_scene.spall_cone_mesh->material->opacity = std::clamp(0.15 * std::exp(-std::max(0.0, sum.sim_time_us - 240.0) / 520.0), 0.04, 0.15);
       }
     }
   }

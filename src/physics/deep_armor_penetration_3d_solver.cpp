@@ -917,7 +917,7 @@ void DeepArmorPenetration3DSolver::substepMicro(double dt_us) {
   time_us_ += dt_us;
 
   summary_.flash_intensity_01 *= std::exp(-dt_us / 38.0);
-  summary_.aphe_flash_01 *= std::exp(-dt_us / 52.0);
+  summary_.aphe_flash_01 *= std::exp(-dt_us / 30.0);
 
   if (!summary_.fired) return;
 
