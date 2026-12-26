@@ -44,7 +44,7 @@ struct SpallLinerConfig {
   bool cutaway_mode = false;         // Optional half-cutaway (z <= 0) for side-profile pocket inspection
 };
 
-struct SpallFragment3D {
+struct SpallLinerFragment3D {
   double x = 0.0, y = 1.65, z = 0.0;
   double vx = 0.0, vy = 0.0, vz = 0.0;
   double rx = 0.0, ry = 0.0, rz = 0.0;
@@ -129,7 +129,7 @@ class SpallLinerRubber3DSolver {
 
   [[nodiscard]] const SpallLinerConfig& config() const noexcept { return cfg_; }
   [[nodiscard]] const SpallLinerSummary& summary() const noexcept { return summary_; }
-  [[nodiscard]] const std::vector<SpallFragment3D>& fragments() const noexcept { return frags_; }
+  [[nodiscard]] const std::vector<SpallLinerFragment3D>& fragments() const noexcept { return frags_; }
   [[nodiscard]] double linerRestX() const noexcept { return kArmorBackX + 0.04 + cfg_.liner_gap_mm * 1e-3 * 1.4; }
   [[nodiscard]] std::string statusJson() const;
   [[nodiscard]] std::string coneJson() const;
@@ -153,7 +153,7 @@ class SpallLinerRubber3DSolver {
 
   SpallLinerConfig cfg_{};
   SpallLinerSummary summary_{};
-  std::vector<SpallFragment3D> frags_;
+  std::vector<SpallLinerFragment3D> frags_;
 
   // 40x40 dynamic hyperelastic membrane state (deflection u_x along +X, velocity v_x, peak strain, torn mask)
   std::vector<double> u_;

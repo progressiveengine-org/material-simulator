@@ -124,7 +124,7 @@ void SpallLinerRubber3DSolver::spawnSpallCloud() {
   double total_ke_kj = 0.0;
 
   for (int i = 0; i < n_frags; ++i) {
-    SpallFragment3D f{};
+    SpallLinerFragment3D f{};
     const bool has_core = (cfg_.threat != SpallThreatScenario::HeshHopkinsonScab);
     f.is_main_core = (has_core && i == 0);
     if (f.is_main_core) {
