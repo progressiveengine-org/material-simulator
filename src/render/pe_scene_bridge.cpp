@@ -24465,144 +24465,94 @@ IpcContactPeScene buildIpcContact3DPEScene(const IpcContactBarrier3DSolver& sim)
   // Full v97 Studio Lighting Stack: 2048px Vogel-disk Softbox Key + Overhead SpotLight + Cyan/Amber Metrology PointLights!
   setupStudioLightingRig(*out.scene, 0.0, 0.72, 0.0, 5.4, true);
 
-  auto overhead_spot = fs::make<fs::SpotLight>(0xfff5e4u, 2.35, 9.5, 0.62, 0.60, 1.4);
+  auto spot_target = fs::make<fs::Object3D>();
+  spot_target->position.set(0.0, 0.55, 0.0);
+  out.scene->add(spot_target);
+  auto overhead_spot = fs::spotLight(fs::Color(0xfff5e4u), 1.35, 9.5, 0.62, 0.65, 1.4);
   overhead_spot->position.set(0.35, 4.10, 0.90);
-  overhead_spot->target = fs::make<fs::Object3D>();
-  overhead_spot->target->position.set(0.0, 0.55, 0.0);
+  overhead_spot->target = spot_target;
   overhead_spot->castShadow = false;
-  out.scene->add(overhead_spot->target);
   out.scene->add(overhead_spot);
 
-  // Localized Cyan Metrology Laser-Gap PointLight + Warm Amber Load Cell PointLight
-  auto cyan_metro = fs::make<fs::PointLight>(0x38bdf8u, 1.55, 3.8, 1.7);
+  auto cyan_metro = fs::pointLight(fs::Color(0x38bdf8u), 1.15, 3.8, 1.7);
   cyan_metro->position.set(-1.35, 0.95, 1.10);
-  cyan_metro->castShadow = false;
   out.scene->add(cyan_metro);
 
-  auto amber_load = fs::make<fs::PointLight>(0xf59e0bu, 1.25, 3.6, 1.8);
+  auto amber_load = fs::pointLight(fs::Color(0xf59e0bu), 0.95, 3.6, 1.8);
   amber_load->position.set(1.45, 0.85, 0.95);
-  amber_load->castShadow = false;
   out.scene->add(amber_load);
 
+  auto metal_tex = proceduralBrushedMetalTexture();
+  auto milled_tex = proceduralMilledMetalTexture();
+  auto stone_tex = proceduralConcreteMasonryTexture();
+  auto rock_tex = proceduralCanyonCliffRockTexture();
+
+  auto makeMetalMat = [&](std::uint32_t hex, std::uint32_t spec, double shin,
+                          double metalness, double rough, double bump, const fs::TexturePtr& tex) {
+    fs::MaterialParams p{};
+    p.color = fs::Color(hex);
+    p.specular = fs::Color(spec);
+    p.shininess = shin;
+    p.map = tex;
+    auto m = fs::phong(p);
+    m->patch = createMetallicIblBumpPatch(metalness, rough, bump);
+    return m;
+  };
+  auto makeStoneMat = [&](std::uint32_t hex, std::uint32_t spec, double shin,
+                          double rough, const fs::TexturePtr& tex) {
+    fs::MaterialParams p{};
+    p.color = fs::Color(hex);
+    p.specular = fs::Color(spec);
+    p.shininess = shin;
+    p.map = tex;
+    auto m = fs::phong(p);
+    m->patch = createPbrClearcoatSssPatch(0.06, 0.05, 0.0, rough);
+    return m;
+  };
+
   // Precision Black-Granite Optical Metrology Bed (y <= 0) with CNC Steel T-Slot Rails
-  auto bed_mat = fs::make<fs::Material>(fs::MaterialType::Phong);
-  bed_mat->color = fs::Color(0x1e2530u);
-  bed_mat->specular = fs::Color(0x3a4658u);
-  bed_mat->shininess = 28.0;
-  bed_mat->map = proceduralMetalTexture(0x202733u, 0x2c3648u, 0.35);
-  bed_mat->bumpMap = bed_mat->map;
-  bed_mat->bumpScale = 0.008;
-  bed_mat->onBeforeCompile = createMetallicIblBumpPatch(0.18f, 0.66f, 0.24f, 0x1e2530u, 0.16f);
-  auto bed = fs::make<fs::Mesh>(fs::makeBoxGeometry(5.6, 0.18, 3.6), bed_mat);
+  auto bed_mat = makeMetalMat(0x1e2530u, 0x3a4658u, 28.0, 0.18, 0.68, 0.18, milled_tex);
+  auto bed = fs::make<fs::Mesh>(fs::boxGeometry(5.6, 0.18, 3.6), bed_mat);
   bed->position.set(0.0, -0.09, 0.0);
   bed->receiveShadow = true;
   out.scene->add(bed);
 
-  auto rail_mat = fs::make<fs::Material>(fs::MaterialType::Phong);
-  rail_mat->color = fs::Color(0x9aa6b5u);
-  rail_mat->specular = fs::Color(0xe2e8f0u);
-  rail_mat->shininess = 96.0;
-  rail_mat->onBeforeCompile = createMetallicIblBumpPatch(0.88f, 0.22f, 0.08f, 0x9aa6b5u, 0.45f);
+  auto rail_mat = makeMetalMat(0x9aa6b5u, 0xe2e8f0u, 96.0, 0.88, 0.22, 0.12, metal_tex);
   for (int r = -2; r <= 2; ++r) {
-    auto rail = fs::make<fs::Mesh>(fs::makeBoxGeometry(5.4, 0.010, 0.032), rail_mat);
+    auto rail = fs::make<fs::Mesh>(fs::boxGeometry(5.4, 0.010, 0.032), rail_mat);
     rail->position.set(0.0, -0.002, static_cast<double>(r) * 0.68);
     rail->receiveShadow = true;
     out.scene->add(rail);
   }
 
   // Rear dark brushed metrology calibration wall + glowing laser scale strip
-  auto wall_mat = fs::make<fs::Material>(fs::MaterialType::Phong);
-  wall_mat->color = fs::Color(0x111722u);
-  wall_mat->shininess = 18.0;
-  auto wall = fs::make<fs::Mesh>(fs::makeBoxGeometry(6.0, 2.8, 0.12), wall_mat);
+  fs::MaterialParams wp{};
+  wp.color = fs::Color(0x111722u);
+  wp.shininess = 18.0;
+  auto wall_mat = fs::phong(wp);
+  auto wall = fs::make<fs::Mesh>(fs::boxGeometry(6.0, 2.8, 0.12), wall_mat);
   wall->position.set(0.0, 1.32, -1.78);
   wall->receiveShadow = true;
   out.scene->add(wall);
 
-  auto laser_mat = fs::make<fs::Material>(fs::MaterialType::Basic);
-  laser_mat->color = fs::Color(0x38bdf8u);
-  auto laser_bar = fs::make<fs::Mesh>(fs::makeBoxGeometry(4.4, 0.014, 0.014), laser_mat);
+  auto laser_mat = fs::basic({.color = fs::Color(0x38bdf8u), .name = "ipc_metrology_laser_strip"});
+  auto laser_bar = fs::make<fs::Mesh>(fs::boxGeometry(4.4, 0.014, 0.014), laser_mat);
   laser_bar->position.set(0.0, 0.025, -1.68);
   out.scene->add(laser_bar);
 
-  // Build dedicated photorealistic PBR materials for each rigid body class
-  auto makeBodyMat = [](IpcBodyMaterial m) {
-    auto mat = fs::make<fs::Material>(fs::MaterialType::Phong);
-    switch (m) {
-      case IpcBodyMaterial::CastIronAnvil:
-        mat->color = fs::Color(0x303846u);
-        mat->specular = fs::Color(0x94a3b8u);
-        mat->shininess = 72.0;
-        mat->map = proceduralMetalTexture(0x28303cu, 0x475569u, 0.45);
-        mat->bumpMap = mat->map; mat->bumpScale = 0.016;
-        mat->onBeforeCompile = createMetallicIblBumpPatch(0.84f, 0.30f, 0.20f, 0x334155u, 0.42f);
-        break;
-      case IpcBodyMaterial::BrushedAluminum:
-        mat->color = fs::Color(0xd2dce8u);
-        mat->specular = fs::Color(0xffffffu);
-        mat->shininess = 120.0;
-        mat->map = proceduralMetalTexture(0xcbd5e1u, 0xf1f5f9u, 0.25);
-        mat->bumpMap = mat->map; mat->bumpScale = 0.008;
-        mat->onBeforeCompile = createMetallicIblBumpPatch(0.92f, 0.18f, 0.08f, 0xd8e2eeu, 0.56f);
-        break;
-      case IpcBodyMaterial::SandstoneVoussoir:
-        mat->color = fs::Color(0xd4b483u);
-        mat->specular = fs::Color(0x473a28u);
-        mat->shininess = 14.0;
-        mat->map = proceduralConcreteTexture(0xc9a673u, 0xe2c799u, 0.52);
-        mat->bumpMap = mat->map; mat->bumpScale = 0.028;
-        mat->onBeforeCompile = createPbrClearcoatSssPatch(0.05f, 0.06f, 0.0f, 0xd4b483u);
-        break;
-      case IpcBodyMaterial::MachinedSteelJaw:
-        mat->color = fs::Color(0x4f647cu);
-        mat->specular = fs::Color(0xcbd5e1u);
-        mat->shininess = 88.0;
-        mat->map = proceduralMetalTexture(0x42556bu, 0x64748bu, 0.32);
-        mat->bumpMap = mat->map; mat->bumpScale = 0.012;
-        mat->onBeforeCompile = createMetallicIblBumpPatch(0.86f, 0.26f, 0.14f, 0x566c84u, 0.46f);
-        break;
-      case IpcBodyMaterial::AnnealedCopperSheet:
-        mat->color = fs::Color(0xd97736u);
-        mat->specular = fs::Color(0xffcfa6u);
-        mat->shininess = 112.0;
-        mat->map = proceduralMetalTexture(0xc26128u, 0xea8c4au, 0.30);
-        mat->bumpMap = mat->map; mat->bumpScale = 0.010;
-        mat->onBeforeCompile = createMetallicIblBumpPatch(0.92f, 0.20f, 0.10f, 0xe07d3cu, 0.58f);
-        break;
-      case IpcBodyMaterial::BronzeSlider:
-        mat->color = fs::Color(0xc8963eu);
-        mat->specular = fs::Color(0xfef0c7u);
-        mat->shininess = 98.0;
-        mat->map = proceduralMetalTexture(0xb4802cu, 0xdca950u, 0.32);
-        mat->bumpMap = mat->map; mat->bumpScale = 0.012;
-        mat->onBeforeCompile = createMetallicIblBumpPatch(0.90f, 0.22f, 0.10f, 0xd09d44u, 0.54f);
-        break;
-      case IpcBodyMaterial::GraniteRubble:
-        mat->color = fs::Color(0x7c8591u);
-        mat->specular = fs::Color(0x475569u);
-        mat->shininess = 20.0;
-        mat->map = proceduralConcreteTexture(0x64707eu, 0x94a3b8u, 0.62);
-        mat->bumpMap = mat->map; mat->bumpScale = 0.030;
-        mat->onBeforeCompile = createPbrClearcoatSssPatch(0.04f, 0.08f, 0.0f, 0x7c8591u);
-        break;
-      case IpcBodyMaterial::ConcreteBlock:
-      default:
-        mat->color = fs::Color(0xa6a39au);
-        mat->specular = fs::Color(0x52524eu);
-        mat->shininess = 16.0;
-        mat->map = proceduralConcreteTexture(0x8e8b82u, 0xbdb9aeu, 0.55);
-        mat->bumpMap = mat->map; mat->bumpScale = 0.026;
-        mat->onBeforeCompile = createPbrClearcoatSssPatch(0.04f, 0.06f, 0.0f, 0xa6a39au);
-        break;
-    }
-    return mat;
+  // Cache one shared photorealistic PBR material per body material enum
+  std::array<fs::MaterialPtr, 8> mat_cache = {
+      makeMetalMat(0x303846u, 0x94a3b8u, 72.0, 0.84, 0.30, 0.22, milled_tex),   // 0: CastIronAnvil
+      makeMetalMat(0xd2dce8u, 0xffffffu, 120.0, 0.92, 0.18, 0.10, metal_tex),   // 1: BrushedAluminum
+      makeStoneMat(0xd4b483u, 0x473a28u, 14.0, 0.72, stone_tex),                // 2: SandstoneVoussoir
+      makeMetalMat(0x4f647cu, 0xcbd5e1u, 88.0, 0.86, 0.26, 0.16, milled_tex),   // 3: MachinedSteelJaw
+      makeMetalMat(0xd97736u, 0xffcfa6u, 112.0, 0.92, 0.20, 0.12, metal_tex),   // 4: AnnealedCopperSheet
+      makeMetalMat(0xc8963eu, 0xfef0c7u, 98.0, 0.90, 0.22, 0.14, metal_tex),    // 5: BronzeSlider
+      makeStoneMat(0x7c8591u, 0x475569u, 20.0, 0.76, rock_tex),                 // 6: GraniteRubble
+      makeStoneMat(0xa6a39au, 0x52524eu, 16.0, 0.78, stone_tex),                // 7: ConcreteBlock
   };
 
-  // Cache one shared material per enum value for zero redundant shader compiles!
-  std::array<std::shared_ptr<fs::Material>, 8> mat_cache{};
-  for (int m = 0; m < 8; ++m) mat_cache[m] = makeBodyMat(static_cast<IpcBodyMaterial>(m));
-
-  auto unit_box = fs::makeBoxGeometry(1.0, 1.0, 1.0);
+  auto unit_box = fs::boxGeometry(1.0, 1.0, 1.0);
   out.body_meshes.reserve(sim.bodies().size());
   for (const auto& b : sim.bodies()) {
     const int mi = std::clamp(static_cast<int>(b.material), 0, 7);
@@ -24614,7 +24564,7 @@ IpcContactPeScene buildIpcContact3DPEScene(const IpcContactBarrier3DSolver& sim)
   }
 
   // Chrome Hydraulic Vise Leadscrew Cylinder (visible only in ViseSelfFoldSheet scenario!)
-  auto screw_geo = fs::makeCylinderGeometry(0.042, 0.042, 2.35, 16);
+  auto screw_geo = fs::cylinderGeometry(0.042, 0.042, 2.35, 16);
   auto screw = fs::make<fs::Mesh>(screw_geo, rail_mat);
   screw->rotation.set(0.0, 0.0, 1.5707963);
   screw->position.set(0.0, 0.22, -0.34);
@@ -24627,15 +24577,16 @@ IpcContactPeScene buildIpcContact3DPEScene(const IpcContactBarrier3DSolver& sim)
   auto line_geo = fs::make<fs::BufferGeometry>();
   line_geo->setAttribute("position", fs::attr(std::vector<float>{0, 0, 0, 0, 0.01f, 0}, 3));
   line_geo->setAttribute("color", fs::attr(std::vector<float>{0.1f, 0.9f, 1.0f, 0.1f, 0.9f, 1.0f}, 3));
-  auto line_mat = fs::make<fs::Material>(fs::MaterialType::LineBasic);
-  line_mat->vertexColors = true;
-  line_mat->depthTest = false;
+  auto line_mat = fs::lineBasic({.vertexColors = true, .depthTest = false, .name = "ipc_contact_barrier_vectors"});
   out.contact_force_lines = fs::make<fs::LineSegments>(line_geo, line_mat);
   out.contact_force_lines->renderOrder = 20;
   out.scene->add(out.contact_force_lines);
 
-  out.camera = fs::make<fs::Camera>(40.0, 16.0 / 10.0, 0.05, 60.0);
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 10.0, 0.05, 60.0);
   out.camera->position.set(1.25, 1.55, 3.05);
+  out.camera->lookAt(0.0, 0.72, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
   syncIpcContact3DPEScene(out, sim);
   return out;
 }
