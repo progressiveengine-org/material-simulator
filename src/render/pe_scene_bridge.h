@@ -82,6 +82,7 @@
 #include "physics/lhc_higgs_calorimeter_3d_solver.h"
 #include "physics/origami_auxetic_3d_solver.h"
 #include "physics/seismic_tmd_3d_solver.h"
+#include "physics/double_pendulum_chaos_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -2259,6 +2260,22 @@ struct SeismicTmdPeScene {
 [[nodiscard]] SeismicTmdPeScene buildSeismicTmd3DPEScene(const SeismicTmdSkyscraper3DSolver& sim);
 void syncSeismicTmd3DPEScene(SeismicTmdPeScene& pe_scene, const SeismicTmdSkyscraper3DSolver& sim);
 void setSeismicTmdCameraView(SeismicTmdPeScene& pe_scene, int view_idx);
+
+/// Scene 140 (Tab #96): 3D Chaotic Double-Pendulum Ensemble (24 Twin Spectral Pendulums),
+/// Butterfly Effect, Live Maximum Lyapunov Exponent & Glowing 3D Phase-Space Ribbon Trails Lab!
+struct DoublePendulumChaosPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> rods_mesh;
+  std::shared_ptr<fs::Mesh> trails_mesh;
+  std::vector<std::shared_ptr<fs::Mesh>> joint_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> bob_meshes;
+  int view_mode = 0;  // 0=3/4 Spectral Chaos Gallery Hero, 1=Front Phase-Plane (X-Y), 2=Side Ribbon Cascade (Z-Y)
+};
+
+[[nodiscard]] DoublePendulumChaosPeScene buildDoublePendulumChaos3DPEScene(const DoublePendulumChaos3DSolver& sim);
+void syncDoublePendulumChaos3DPEScene(DoublePendulumChaosPeScene& pe_scene, const DoublePendulumChaos3DSolver& sim);
+void setDoublePendulumChaosCameraView(DoublePendulumChaosPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

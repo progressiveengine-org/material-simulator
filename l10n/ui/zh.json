@@ -1143,5 +1143,19 @@
   "ui.m95_btn_p2": "LRB基底隔震",
   "ui.m95_btn_p3": "9级隔震+TMD",
   "ui.m95_btn_p4": "失谐TMD警示",
-  "ui.m95_shock": "触发 8.2 级强余震!"
+  "ui.m95_shock": "触发 8.2 级强余震!",
+  "showcase.double_pendulum_chaos_58": "3D 24连发混沌双摆阵列、蝴蝶效应指数发散与李雅普诺夫指数实验室",
+  "ui.m96_scen": "非线性混沌与 KAM 环面动力学模式",
+  "ui.m96_view": "3D 混沌展厅相机视角",
+  "ui.m96_th1": "初始上摆角 theta_1 (度)",
+  "ui.m96_th2": "初始下摆角 theta_2 (度)",
+  "ui.m96_exp": "蝴蝶效应微扰 log10(delta_theta_0 弧度)",
+  "ui.m96_mr": "上下质量比 m1 / m2",
+  "ui.m96_trails": "发光 3D 光谱相空间彩带轨迹",
+  "ui.m96_plot": "李雅普诺夫指数发散曲线 log10(|delta q(t)|)",
+  "ui.m96_btn_p1": "24双摆蝴蝶",
+  "ui.m96_btn_p2": "高能翻转",
+  "ui.m96_btn_p3": "规则 KAM 环",
+  "ui.m96_btn_p4": "重锤鞭梢",
+  "ui.m96_relaunch": "重新释放 24 组双摆!"
 }

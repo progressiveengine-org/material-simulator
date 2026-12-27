@@ -1191,6 +1191,16 @@ struct Pe3DViewportApp {
   std::string last_seis_json = "{}";
   std::string last_seis_plot_json = "{}";
 
+  // Scene 140 (Tab #96): 3D Chaotic Double-Pendulum Ensemble (24 Twin Pendulums) & Lyapunov Butterfly Lab
+  std::string dp_scen = "butterfly_ensemble_24";
+  double dp_th1 = 135.0, dp_th2 = 135.0, dp_exp = -4.0, dp_mr = 1.0, dp_g = 9.81;
+  bool dp_trails = true;
+  int dp_view = 0;
+  std::unique_ptr<ms::DoublePendulumChaos3DSolver> dp_sim;
+  ms::DoublePendulumChaosPeScene dp_pe{};
+  std::string last_dp_json = "{}";
+  std::string last_dp_plot_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -3347,6 +3357,28 @@ struct Pe3DViewportApp {
     orbit.target_zoom = 1.0;
   }
 
+  void rebuildDoublePendulum58() {
+    ms::DoublePendulumConfig c{};
+    c.scenario = ms::parseDoublePendulumScenario(dp_scen);
+    c.init_theta1_deg = std::clamp(dp_th1, 10.0, 175.0);
+    c.init_theta2_deg = std::clamp(dp_th2, 10.0, 175.0);
+    c.perturb_exp = std::clamp(dp_exp, -6.0, -2.0);
+    c.mass_ratio_m1_m2 = std::clamp(dp_mr, 0.4, 4.5);
+    c.gravity_g = std::clamp(dp_g, 2.0, 18.0);
+    c.show_trails = dp_trails;
+    dp_sim = std::make_unique<ms::DoublePendulumChaos3DSolver>(c);
+    dp_pe = ms::buildDoublePendulumChaos3DPEScene(*dp_sim);
+    ms::setDoublePendulumChaosCameraView(dp_pe, dp_view);
+    if (dp_view == 1) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 0.04;
+    } else if (dp_view == 2) {
+      orbit.target_yaw = 1.45; orbit.target_pitch = 0.08;
+    } else {
+      orbit.target_yaw = 0.68; orbit.target_pitch = 0.18;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
   void rebuildMpmTaylor() {
     if (const auto* al = ms::findSeedMaterial("al_6061_t6")) {
       ms::MlsMpm2DConfig cfg;
@@ -5397,7 +5429,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 139:  // Scene 139 (Tab #95): 3D Earthquake Seismic Waves & Taipei-101 660-Ton TMD Skyscraper Lab!
-      default:
         if (!seis_sim) rebuildSeismic57();
         if (seis_sim && seis_pe.scene) {
           if (!paused) {
@@ -5411,6 +5442,19 @@ struct Pe3DViewportApp {
             tx = 0.0; ty = 1.80; tz = 0.0;
             dist = (seis_view == 1) ? 6.85 : 6.95;
           }
+        }
+        break;
+      case 140:  // Scene 140 (Tab #96): 3D Chaotic Double-Pendulum Ensemble & Lyapunov Butterfly Lab!
+      default:
+        if (!dp_sim) rebuildDoublePendulum58();
+        if (dp_sim && dp_pe.scene) {
+          if (!paused) {
+            dp_sim->step(dt);
+            ms::syncDoublePendulumChaos3DPEScene(dp_pe, *dp_sim);
+          }
+          sc = dp_pe.scene.get(); cam = dp_pe.camera.get();
+          tx = 0.0; ty = 1.15; tz = 0.0;
+          dist = (dp_view == 1) ? 5.45 : ((dp_view == 2) ? 5.35 : 5.45);
         }
         break;
     }
@@ -6300,6 +6344,10 @@ struct Pe3DViewportApp {
         title = "Seismic Interstory Drift Ratio & Crust Wavefield (LRB Emerald / Calm Cyan <-> Resonance Amber <-> Structural Yield Crimson)"; unit = "% IDR"; lo = 0.0; mid = 1.6; hi = 3.2;
         grad = "linear-gradient(90deg,#10b981,#38bdf8,#fbbf24,#f97316,#ef4444)";
         break;
+      case 140:
+        title = "24-Pendulum Initial Perturbation Index k * delta_theta_0 (Violet Pendulum #1 <-> Cyan <-> Gold <-> Crimson Pendulum #24)"; unit = "idx"; lo = 1.0; mid = 12.0; hi = 24.0;
+        grad = "linear-gradient(90deg,#a855f7,#3b82f6,#06b6d4,#10b981,#facc15,#f43f5e)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -6347,7 +6395,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 139);
+  const int next = std::clamp(scene_index, 0, 140);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -6586,6 +6634,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
   } else if (next == 139 && g_app.active_scene != 139) {
     // 3/4 Twin 12-Story Seismic Skyscraper Hero (Bare vs Taipei-101 660-Ton Golden TMD)!
     g_app.orbit.target_yaw = 0.42;
+    g_app.orbit.target_pitch = 0.18;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 140 && g_app.active_scene != 140) {
+    // 3/4 24-Pendulum Chaotic Butterfly Spectral Sculpture Hero!
+    g_app.orbit.target_yaw = 0.68;
     g_app.orbit.target_pitch = 0.18;
     g_app.orbit.target_zoom = 1.0;
   }
@@ -11467,6 +11520,58 @@ PE3D_EXPORT const char* pe3d_seismic_plot_json() {
   if (!g_app.seis_sim) g_app.rebuildSeismic57();
   g_app.last_seis_plot_json = g_app.seis_sim ? g_app.seis_sim->frfPlotJson() : "{}";
   return g_app.last_seis_plot_json.c_str();
+}
+
+// Scene 140 (Tab #96): 3D Chaotic Double-Pendulum Ensemble & Lyapunov Butterfly exports!
+PE3D_EXPORT void pe3d_set_dp_params(
+    const char* scenario, double th1_deg, double th2_deg, double pert_exp, double mass_ratio, double grav_g, int trails, int rebuild) {
+  const std::string next_scen = (scenario && scenario[0]) ? std::string(scenario) : g_app.dp_scen;
+  const bool scen_changed = (next_scen != g_app.dp_scen);
+  g_app.dp_scen = next_scen;
+  g_app.dp_th1 = std::clamp(th1_deg, 10.0, 175.0);
+  g_app.dp_th2 = std::clamp(th2_deg, 10.0, 175.0);
+  g_app.dp_exp = std::clamp(pert_exp, -6.0, -2.0);
+  g_app.dp_mr = std::clamp(mass_ratio, 0.4, 4.5);
+  g_app.dp_g = std::clamp(grav_g, 2.0, 18.0);
+  g_app.dp_trails = (trails != 0);
+  if (!g_app.dp_sim || rebuild != 0 || scen_changed) {
+    g_app.rebuildDoublePendulum58();
+  } else {
+    ms::DoublePendulumConfig c = g_app.dp_sim->config();
+    c.init_theta1_deg = g_app.dp_th1;
+    c.init_theta2_deg = g_app.dp_th2;
+    c.perturb_exp = g_app.dp_exp;
+    c.mass_ratio_m1_m2 = g_app.dp_mr;
+    c.gravity_g = g_app.dp_g;
+    c.show_trails = g_app.dp_trails;
+    g_app.dp_sim->updateLiveControls(c);
+    if (g_app.dp_pe.scene) ms::syncDoublePendulumChaos3DPEScene(g_app.dp_pe, *g_app.dp_sim);
+  }
+}
+PE3D_EXPORT void pe3d_dp_set_view(int view_idx) {
+  g_app.dp_view = std::clamp(view_idx, 0, 2);
+  if (g_app.dp_pe.scene) ms::setDoublePendulumChaosCameraView(g_app.dp_pe, g_app.dp_view);
+  if (g_app.dp_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.04; }
+  else if (g_app.dp_view == 2) { g_app.orbit.target_yaw = 1.45; g_app.orbit.target_pitch = 0.08; }
+  else { g_app.orbit.target_yaw = 0.68; g_app.orbit.target_pitch = 0.18; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT void pe3d_dp_relaunch() {
+  if (!g_app.dp_sim) g_app.rebuildDoublePendulum58();
+  if (g_app.dp_sim) {
+    g_app.dp_sim->relaunchEnsemble();
+    if (g_app.dp_pe.scene) ms::syncDoublePendulumChaos3DPEScene(g_app.dp_pe, *g_app.dp_sim);
+  }
+}
+PE3D_EXPORT const char* pe3d_dp_status_json() {
+  if (!g_app.dp_sim) g_app.rebuildDoublePendulum58();
+  g_app.last_dp_json = g_app.dp_sim ? g_app.dp_sim->statusJson() : "{}";
+  return g_app.last_dp_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_dp_plot_json() {
+  if (!g_app.dp_sim) g_app.rebuildDoublePendulum58();
+  g_app.last_dp_plot_json = g_app.dp_sim ? g_app.dp_sim->lyapunovPlotJson() : "{}";
+  return g_app.last_dp_plot_json.c_str();
 }
 
 }  // extern "C"

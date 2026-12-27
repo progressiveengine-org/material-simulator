@@ -38769,8 +38769,11 @@ SeismicTmdPeScene buildSeismicTmd3DPEScene(const SeismicTmdSkyscraper3DSolver& s
   // 3. Build 12 Story Floorplates + Glazed Facades for BOTH Twin Skyscrapers!
   auto buildFloorGroup = [&](bool is_prot, int f) {
     auto grp = fs::make<fs::Group>();
-    auto slab = fs::make<fs::Mesh>(fs::boxGeometry(kSeisTowerW, 0.048, kSeisTowerW), is_prot ? slab_prot_mat : slab_bare_mat);
-    grp->add(slab);
+    const bool open_atrium_mid = (is_prot && (f == 9 || f == 10) && sim.config().tmd_enabled);
+    if (!open_atrium_mid) {
+      auto slab = fs::make<fs::Mesh>(fs::boxGeometry(kSeisTowerW, 0.048, kSeisTowerW), is_prot ? slab_prot_mat : slab_bare_mat);
+      grp->add(slab);
+    }
     const bool is_atrium = (is_prot && f >= 8 && sim.config().tmd_enabled);
     // Skip solid inner curtain core inside the upper glass TMD atrium so the gleaming 660-ton golden ball is 100% unobstructed!
     auto facade = fs::make<fs::Mesh>(
@@ -38898,6 +38901,252 @@ void syncSeismicTmd3DPEScene(SeismicTmdPeScene& pe_scene, const SeismicTmdSkyscr
     const double pend_len = 0.72;
     const double pend_y = roof_y - std::sqrt(std::max(0.16, pend_len * pend_len - stroke_vis * stroke_vis));
     pe_scene.tmd_sphere->position.set(roof_x + stroke_vis, pend_y, 0.0);
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 140 (Tab #96): 3D Chaotic Double-Pendulum Ensemble (24 Twin Pendulums),
+// Butterfly Effect, Live Maximum Lyapunov Exponent & Spectral Ribbon Trails!
+// ============================================================================
+namespace {
+
+void uploadDoublePendulumRods(fs::BufferGeometry& geo, const DoublePendulumChaos3DSolver& sim) {
+  const auto& members = sim.members();
+  constexpr int kSides = 6;
+  std::vector<float> pos, nrm, col;
+  std::vector<std::uint32_t> idx;
+  pos.reserve(members.size() * 2 * kSides * 6);
+  nrm.reserve(members.size() * 2 * kSides * 6);
+  col.reserve(members.size() * 2 * kSides * 6);
+  idx.reserve(members.size() * 2 * kSides * 6);
+
+  auto pushRod = [&](const std::array<float, 3>& a, const std::array<float, 3>& b,
+                     float rad, float cr, float cg, float cb) {
+    float dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+    const float len = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (len < 1.0e-5f) return;
+    dx /= len; dy /= len; dz /= len;
+    // All pendulum rods lie in XY plane (dz ~ 0), so u = (0,0,1), v = (dy, -dx, 0)!
+    const float ux = 0.0f, uy = 0.0f, uz = 1.0f;
+    const float vx = dy, vy = -dx, vz = 0.0f;
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+    for (int end = 0; end < 2; ++end) {
+      const auto& p = (end == 0) ? a : b;
+      for (int k = 0; k < kSides; ++k) {
+        const float ang = static_cast<float>(k) * (6.2831853f / kSides);
+        const float ca = std::cos(ang), sa = std::sin(ang);
+        const float nx = ca * ux + sa * vx;
+        const float ny = ca * uy + sa * vy;
+        const float nz = ca * uz + sa * vz;
+        pos.insert(pos.end(), {p[0] + rad * nx, p[1] + rad * ny, p[2] + rad * nz});
+        nrm.insert(nrm.end(), {nx, ny, nz});
+        col.insert(col.end(), {cr, cg, cb});
+      }
+    }
+    for (int k = 0; k < kSides; ++k) {
+      const std::uint32_t kn = static_cast<std::uint32_t>((k + 1) % kSides);
+      const std::uint32_t a0 = base + static_cast<std::uint32_t>(k);
+      const std::uint32_t a1 = base + kn;
+      const std::uint32_t b0 = base + kSides + static_cast<std::uint32_t>(k);
+      const std::uint32_t b1 = base + kSides + kn;
+      idx.insert(idx.end(), {a0, b0, b1, a0, b1, a1});
+    }
+  };
+
+  for (const auto& m : members) {
+    // Upper arm: sleek satin-titanium tinted with pendulum's spectral rainbow hue
+    pushRod(m.pivot, m.joint1, 0.017f,
+            0.48f + 0.44f * m.rgb[0], 0.48f + 0.44f * m.rgb[1], 0.52f + 0.42f * m.rgb[2]);
+    // Lower arm: vivid full-saturation spectral rainbow rod!
+    pushRod(m.joint1, m.bob2, 0.015f, m.rgb[0], m.rgb[1], m.rgb[2]);
+  }
+  geo.setAttribute("position", fs::attr(std::move(pos), 3));
+  geo.setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo.setAttribute("color", fs::attr(std::move(col), 3));
+  geo.setIndex(idx);
+  geo.computeBoundingSphere();
+}
+
+void uploadDoublePendulumTrails(fs::BufferGeometry& geo, const DoublePendulumChaos3DSolver& sim) {
+  std::vector<float> pos, col;
+  std::vector<std::uint32_t> idx;
+  for (const auto& m : sim.members()) {
+    const std::size_t n = m.trail.size();
+    if (n < 2) continue;
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+    for (std::size_t i = 0; i < n; ++i) {
+      const float t01 = static_cast<float>(i) / static_cast<float>(n - 1);
+      const float fade = t01 * t01;  // Crisp luminous leading edge fading smoothly to tail!
+      const float hw = 0.005f + 0.028f * t01;
+      const auto& p = m.trail[i];
+      const auto& p_prev = (i > 0) ? m.trail[i - 1] : m.trail[i];
+      const auto& p_next = (i + 1 < n) ? m.trail[i + 1] : m.trail[i];
+      float tx = p_next[0] - p_prev[0], ty = p_next[1] - p_prev[1];
+      const float tl = std::max(1.0e-5f, std::sqrt(tx * tx + ty * ty));
+      // Perpendicular normal in XY plane + tiny Z offset so ribbon gleams from EVERY angle!
+      const float nx = -ty / tl;
+      const float ny =  tx / tl;
+      const float r = m.rgb[0] * fade;
+      const float g = m.rgb[1] * fade;
+      const float b = m.rgb[2] * fade;
+      pos.insert(pos.end(), {p[0] - hw * nx, p[1] - hw * ny, p[2] - 0.014f * t01});
+      pos.insert(pos.end(), {p[0] + hw * nx, p[1] + hw * ny, p[2] + 0.014f * t01});
+      col.insert(col.end(), {r, g, b, r, g, b});
+    }
+    for (std::size_t i = 0; i + 1 < n; ++i) {
+      const std::uint32_t a0 = base + static_cast<std::uint32_t>(2 * i);
+      const std::uint32_t a1 = a0 + 1;
+      const std::uint32_t b0 = a0 + 2;
+      const std::uint32_t b1 = a0 + 3;
+      idx.insert(idx.end(), {a0, b0, b1, a0, b1, a1});
+    }
+  }
+  if (pos.empty()) {
+    pos = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+    col = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+    idx = {0, 1, 2};
+  }
+  geo.setAttribute("position", fs::attr(std::move(pos), 3));
+  geo.setAttribute("color", fs::attr(std::move(col), 3));
+  geo.setIndex(idx);
+  geo.computeBoundingSphere();
+}
+
+}  // namespace
+
+void setDoublePendulumChaosCameraView(DoublePendulumChaosPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 2);
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // Pure Front X-Y Phase Plane (24 stacked chaotic pendulums fanning out like rainbow wings!)
+    pe_scene.camera->position.set(0.0, 1.35, 5.45);
+    pe_scene.camera->lookAt(0.0, 1.15, 0.0);
+  } else if (pe_scene.view_mode == 2) {
+    // Side Z-Y Spectral Cascade along the 24-pendulum gantry rail!
+    pe_scene.camera->position.set(5.35, 1.55, 0.65);
+    pe_scene.camera->lookAt(0.0, 1.15, 0.0);
+  } else {
+    // 0: 3/4 Museum Chaos Sculpture Hero!
+    pe_scene.camera->position.set(3.45, 2.05, 4.15);
+    pe_scene.camera->lookAt(0.0, 1.15, 0.0);
+  }
+  pe_scene.camera->updateProjectionMatrix();
+}
+
+DoublePendulumChaosPeScene buildDoublePendulumChaos3DPEScene(const DoublePendulumChaos3DSolver& sim) {
+  DoublePendulumChaosPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->background = fs::Color(0x03060eu);
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 10.0, 0.05, 80.0);
+
+  out.scene->add(fs::ambientLight(fs::Color(0x94a3b8u), 0.55));
+  auto key = fs::directionalLight(fs::Color(0xf8fafcu), 1.45);
+  key->position.set(4.5, 6.0, 5.0);
+  out.scene->add(key);
+  auto rim = fs::directionalLight(fs::Color(0x38bdf8u), 0.90);
+  rim->position.set(-4.5, 3.0, -4.0);
+  out.scene->add(rim);
+
+  // 1. Sleek Brushed-Steel Precision Pendulum Gantry & Dark Museum Pedestal Floor
+  fs::MaterialParams steel_p{};
+  steel_p.color = fs::Color(0x64748bu); steel_p.specular = fs::Color(0xffffffu); steel_p.shininess = 140.0;
+  auto steel_mat = fs::phong(steel_p);
+
+  auto axle = fs::make<fs::Mesh>(fs::cylinderGeometry(0.042, 0.042, 3.36, 20), steel_mat);
+  axle->rotation.set(1.5707963, 0.0, 0.0);
+  axle->position.set(0.0, 1.65, 0.0);
+  out.scene->add(axle);
+
+  for (double zs : {-1.68, 1.68}) {
+    auto hub = fs::make<fs::Mesh>(fs::cylinderGeometry(0.08, 0.08, 0.10, 18), steel_mat);
+    hub->rotation.set(1.5707963, 0.0, 0.0);
+    hub->position.set(0.0, 1.65, zs);
+    out.scene->add(hub);
+    for (double xs : {-0.52, 0.52}) {
+      auto leg = fs::make<fs::Mesh>(fs::cylinderGeometry(0.032, 0.046, 2.38, 12), steel_mat);
+      leg->position.set(xs * 0.52, 0.50, zs);
+      leg->rotation.set(0.0, 0.0, (xs > 0 ? 0.22 : -0.22));
+      out.scene->add(leg);
+    }
+  }
+
+  fs::MaterialParams floor_p{};
+  floor_p.color = fs::Color(0x0b1222u); floor_p.specular = fs::Color(0x334155u); floor_p.shininess = 45.0;
+  auto floor_m = fs::make<fs::Mesh>(fs::cylinderGeometry(3.4, 3.4, 0.06, 48), fs::phong(floor_p));
+  floor_m->position.set(0.0, -0.68, 0.0);
+  out.scene->add(floor_m);
+
+  // 2. Dynamic Merged Articulated Pendulum Rods (1 draw call for all 48 rods!)
+  {
+    auto rgeo = fs::make<fs::BufferGeometry>();
+    fs::MaterialParams rp{};
+    rp.vertexColors = true; rp.specular = fs::Color(0xffffffu); rp.shininess = 125.0;
+    out.rods_mesh = fs::make<fs::Mesh>(rgeo, fs::phong(rp));
+    out.scene->add(out.rods_mesh);
+  }
+
+  // 3. Dynamic Additive-Blended 3D Spectral Phase-Space Ribbon Trails (1 draw call for all 24 glowing trails!)
+  {
+    auto tgeo = fs::make<fs::BufferGeometry>();
+    fs::MaterialParams tp{};
+    tp.vertexColors = true;
+    tp.transparent = true;
+    tp.opacity = 0.88;
+    tp.blending = fs::Blending::Additive;
+    tp.depthWrite = false;
+    tp.side = fs::Side::Double;
+    out.trails_mesh = fs::make<fs::Mesh>(tgeo, fs::basic(tp));
+    out.scene->add(out.trails_mesh);
+  }
+
+  // 4. 24 Gleaming Spectral Rainbow Lower Bobs + 24 Precision Titanium Mid-Joints
+  auto joint_geo = fs::sphereGeometry(0.036, 10, 8);
+  auto bob_geo = fs::sphereGeometry(0.068, 16, 12);
+  for (const auto& m : sim.members()) {
+    const std::uint32_t r8 = static_cast<std::uint32_t>(std::clamp(m.rgb[0] * 255.0f, 0.0f, 255.0f));
+    const std::uint32_t g8 = static_cast<std::uint32_t>(std::clamp(m.rgb[1] * 255.0f, 0.0f, 255.0f));
+    const std::uint32_t b8 = static_cast<std::uint32_t>(std::clamp(m.rgb[2] * 255.0f, 0.0f, 255.0f));
+    const std::uint32_t hex = (r8 << 16) | (g8 << 8) | b8;
+
+    auto jmesh = fs::make<fs::Mesh>(joint_geo, steel_mat);
+    out.scene->add(jmesh);
+    out.joint_meshes.push_back(std::move(jmesh));
+
+    fs::MaterialParams bp{};
+    bp.color = fs::Color(hex);
+    bp.emissive = fs::Color(hex);
+    bp.emissiveIntensity = 0.45;
+    bp.specular = fs::Color(0xffffffu);
+    bp.shininess = 160.0;
+    auto bmesh = fs::make<fs::Mesh>(bob_geo, fs::phong(bp));
+    out.scene->add(bmesh);
+    out.bob_meshes.push_back(std::move(bmesh));
+  }
+
+  setDoublePendulumChaosCameraView(out, 0);
+  syncDoublePendulumChaos3DPEScene(out, sim);
+  return out;
+}
+
+void syncDoublePendulumChaos3DPEScene(DoublePendulumChaosPeScene& pe_scene, const DoublePendulumChaos3DSolver& sim) {
+  if (pe_scene.rods_mesh && pe_scene.rods_mesh->geometry) {
+    uploadDoublePendulumRods(*pe_scene.rods_mesh->geometry, sim);
+  }
+  if (pe_scene.trails_mesh && pe_scene.trails_mesh->geometry) {
+    pe_scene.trails_mesh->visible = sim.config().show_trails;
+    if (sim.config().show_trails) {
+      uploadDoublePendulumTrails(*pe_scene.trails_mesh->geometry, sim);
+    }
+  }
+  const auto& members = sim.members();
+  for (std::size_t i = 0; i < members.size(); ++i) {
+    if (i < pe_scene.joint_meshes.size() && pe_scene.joint_meshes[i]) {
+      pe_scene.joint_meshes[i]->position.set(members[i].joint1[0], members[i].joint1[1], members[i].joint1[2]);
+    }
+    if (i < pe_scene.bob_meshes.size() && pe_scene.bob_meshes[i]) {
+      pe_scene.bob_meshes[i]->position.set(members[i].bob2[0], members[i].bob2[1], members[i].bob2[2]);
+    }
   }
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }

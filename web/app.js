@@ -142,6 +142,7 @@
     lhc_higgs_calorimeter_55: 137,
     origami_auxetic_metamaterial_56: 138,
     seismic_tmd_skyscraper_57: 139,
+    double_pendulum_chaos_58: 140,
   };
 
   let pe3dDebounceTimer = 0;
@@ -465,6 +466,9 @@
     }
     if (activeTab === "seismic_tmd_skyscraper_57") {
       sc = 139;
+    }
+    if (activeTab === "double_pendulum_chaos_58") {
+      sc = 140;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1755,6 +1759,18 @@
           ["string", "number", "number", "number", "number", "number", "number", "number"],
           [sc95, pg, fr, mu, tn, io, tm, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "double_pendulum_chaos_58") {
+        const sc96 = document.getElementById("inp-m96-scen").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const t1 = pNum("inp-m96-th1", 135);
+        const t2 = pNum("inp-m96-th2", 135);
+        const ex = pNum("inp-m96-exp", -4.0);
+        const mr = pNum("inp-m96-mr", 1.0);
+        const tr = document.getElementById("inp-m96-trails").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_dp_params", null,
+          ["string", "number", "number", "number", "number", "number", "number", "number"],
+          [sc96, t1, t2, ex, mr, 9.81, tr, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1765,7 +1781,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52" || scope === "acoustic_levitation_hologram_53" || scope === "belousov_zhabotinsky_3d_54" || scope === "lhc_higgs_calorimeter_55" || scope === "origami_auxetic_metamaterial_56" || scope === "seismic_tmd_skyscraper_57");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52" || scope === "acoustic_levitation_hologram_53" || scope === "belousov_zhabotinsky_3d_54" || scope === "lhc_higgs_calorimeter_55" || scope === "origami_auxetic_metamaterial_56" || scope === "seismic_tmd_skyscraper_57" || scope === "double_pendulum_chaos_58");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1774,7 +1790,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=144";
+  const WASM_VER = "v=145";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -5084,6 +5100,7 @@
       document.getElementById("panel-m93").classList.toggle("hidden", activeTab !== "lhc_higgs_calorimeter_55");
       document.getElementById("panel-m94").classList.toggle("hidden", activeTab !== "origami_auxetic_metamaterial_56");
       document.getElementById("panel-m95").classList.toggle("hidden", activeTab !== "seismic_tmd_skyscraper_57");
+      document.getElementById("panel-m96").classList.toggle("hidden", activeTab !== "double_pendulum_chaos_58");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -13312,6 +13329,105 @@
     forceTelemetryRefresh = true;
   });
 
+  // Tab #96 (Scene 140): 3D Chaotic Double-Pendulum Ensemble & Lyapunov Butterfly Lab
+  function drawDoublePendulumLyapunovPlot(pd) {
+    const cv = document.getElementById("canvas-m96-plot");
+    if (!cv || !pd || !pd.pts || pd.pts.length < 2) return;
+    const c2 = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c2.fillStyle = "#03060e"; c2.fillRect(0, 0, W, H);
+
+    const pts = pd.pts;
+    const tmin = pts[0].t, tmax = Math.max(tmin + 1.0, pts[pts.length - 1].t);
+    const ymin = -6.2, ymax = 1.2;
+    const toX = (t) => 10 + ((t - tmin) / (tmax - tmin)) * (W - 20);
+    const toY = (v) => (H - 14) - ((Math.max(ymin, Math.min(ymax, v)) - ymin) / (ymax - ymin)) * (H - 28);
+
+    // Macroscopic chaos threshold (log10(0.1 rad) = -1)
+    c2.strokeStyle = "#334155"; c2.lineWidth = 1;
+    c2.beginPath(); c2.moveTo(10, toY(-1.0)); c2.lineTo(W - 10, toY(-1.0)); c2.stroke();
+
+    // Live ensemble log-spread curve!
+    const lam = Number(pd.lyapunov ?? 0);
+    c2.strokeStyle = lam > 0.25 ? "#f43f5e" : "#22d3ee";
+    c2.lineWidth = 2.2;
+    c2.beginPath();
+    pts.forEach((p, i) => {
+      const px = toX(p.t), py = toY(p.logd);
+      if (i === 0) c2.moveTo(px, py); else c2.lineTo(px, py);
+    });
+    c2.stroke();
+
+    c2.fillStyle = "#cbd5e1"; c2.font = "10px monospace";
+    c2.fillText(`Lyapunov log10(|dq|) | lambda_1 = ${lam.toFixed(2)} /s`, 8, 11);
+    c2.fillText("10^-6", 8, H - 2);
+    c2.fillText("1 rad (Chaos)", W - 78, H - 2);
+  }
+
+  function applyDpPreset(scen, th1, th2, exp, mr, trails, viewIdx, msg) {
+    document.getElementById("inp-m96-scen").value = scen;
+    document.getElementById("inp-m96-th1").value = String(th1);
+    document.getElementById("val-m96-th1").textContent = String(Math.round(th1));
+    document.getElementById("inp-m96-th2").value = String(th2);
+    document.getElementById("val-m96-th2").textContent = String(Math.round(th2));
+    document.getElementById("inp-m96-exp").value = String(exp);
+    document.getElementById("val-m96-exp").textContent = Number(exp).toFixed(1);
+    document.getElementById("inp-m96-mr").value = String(mr);
+    document.getElementById("val-m96-mr").textContent = Number(mr).toFixed(1);
+    document.getElementById("inp-m96-trails").checked = !!trails;
+    document.getElementById("inp-m96-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("double_pendulum_chaos_58", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_dp_set_view", null, ["number"], [viewIdx]);
+    if (msg) showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m96-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m96-scen").value;
+    if (s === "high_energy_flip") applyDpPreset(s, 166, 158, -4.0, 1.0, true, 0, "ULTRA-HIGH-ENERGY CHAOTIC FLIPS: 24 twin pendulums somersaulting over the top with rapid Lyapunov divergence!");
+    else if (s === "regular_kam_torus") applyDpPreset(s, 32, 28, -4.0, 1.0, true, 0, "REGULAR INTEGRABLE KAM TORUS (32°/28°): Zero chaos — all 24 spectral pendulums stay laser-synchronized!");
+    else if (s === "asymmetric_mass_whip") applyDpPreset(s, 142, 138, -4.0, 3.5, true, 0, "ASYMMETRIC MASS WHIP (m1/m2 = 3.5): Heavy upper bob whips the lightweight lower tip into furious 3D spirals!");
+    else applyDpPreset(s, 135, 135, -4.0, 1.0, true, 0, "24-PENDULUM BUTTERFLY EFFECT: 0.006° initial spread explodes into an iridescent 3D chaotic rainbow fan!");
+  });
+  document.getElementById("inp-m96-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m96-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_dp_set_view", null, ["number"], [v]);
+  });
+  document.getElementById("inp-m96-trails").addEventListener("change", () => {
+    pushSlidersToPe3D("double_pendulum_chaos_58", false);
+  });
+  ["inp-m96-th1", "inp-m96-th2", "inp-m96-exp", "inp-m96-mr"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const v = parseFloat(document.getElementById(id).value);
+      document.getElementById(id.replace("inp-", "val-")).textContent =
+        (id === "inp-m96-th1" || id === "inp-m96-th2") ? String(Math.round(v)) : v.toFixed(1);
+      pushSlidersToPe3D("double_pendulum_chaos_58", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m96-p1").addEventListener("click", () => {
+    applyDpPreset("butterfly_ensemble_24", 135, 135, -4.0, 1.0, true, 0,
+      "BUTTERFLY EFFECT ENSEMBLE: 24 identical double pendulums separated by 10^-4 rad explode into 3D rainbow chaos!");
+  });
+  document.getElementById("btn-m96-p2").addEventListener("click", () => {
+    applyDpPreset("high_energy_flip", 166, 158, -4.0, 1.0, true, 0,
+      "HIGH-ENERGY SOMERSAULT CHAOS: Full 360° chaotic inversions with luminous additive phase-space ribbons!");
+  });
+  document.getElementById("btn-m96-p3").addEventListener("click", () => {
+    applyDpPreset("regular_kam_torus", 32, 28, -4.0, 1.0, true, 0,
+      "INTEGRABLE KAM TORUS: Low-energy regular motion — lambda_1 ~ 0.00 /s, all 24 pendulums move as one solid sheet!");
+  });
+  document.getElementById("btn-m96-p4").addEventListener("click", () => {
+    applyDpPreset("asymmetric_mass_whip", 142, 138, -4.0, 3.5, true, 0,
+      "ASYMMETRIC MASS WHIP (m1/m2 = 3.5): Kinetic energy transfers into blistering lower-bob whip velocities!");
+  });
+  document.getElementById("btn-m96-relaunch").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_dp_relaunch", null, [], []);
+    showPe3DInspector("24 TWIN PENDULUMS RELAUNCHED FROM IDENTICAL INITIAL CONDITIONS (+10^-4 rad BUTTERFLY SPREAD)!");
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -15461,6 +15577,33 @@
     updateTelemetry(items, red < 35.0 ? "warn" : "safe", banner);
   }
 
+  function renderTab96DoublePendulum58() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_dp_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_dp_plot_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.pts) drawDoublePendulumLyapunovPlot(pd);
+
+    ctx.fillStyle = "#03060e"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#f43f5e"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 140: 3D Chaotic Double-Pendulum Ensemble (24 Twin Pendulums) & Lyapunov Butterfly Lab", 22, 30);
+
+    const items = [
+      ["Lyapunov Exponent", `lambda_1: ${Number(s.lyapunov ?? 1.1).toFixed(3)} /s | Horizon T_L: ${Number(s.t_lyap ?? 0.9).toFixed(2)} s`],
+      ["Butterfly Divergence", `RMS Spread: ${Number(s.spread_rad ?? 1.5).toFixed(3)} rad | Init: 10^${Number(s.d0_exp ?? -4).toFixed(1)} rad`],
+      ["RK4 Energy Conservation", `Total E: ${Number(s.energy_j ?? 18).toFixed(3)} J | Max |dE|: ${Number(s.energy_drift ?? 1e-5).toExponential(1)} J`],
+      ["Chaotic Kinematics", `Ensemble: ${s.ensemble ?? 24} | Peak Tip v: ${Number(s.peak_v ?? 7.5).toFixed(2)} m/s | 360° Flips: ${s.flips ?? 12}`],
+    ];
+    const banner = s.chaotic
+      ? `DETERMINISTIC CHAOS ACTIVE: 10^${Number(s.d0_exp ?? -4).toFixed(1)} rad SPREAD GREW TO ${Number(s.spread_rad ?? 1.5).toFixed(2)} rad (lambda_1 = ${Number(s.lyapunov ?? 1.1).toFixed(2)} /s)!`
+      : `REGULAR INTEGRABLE KAM TORUS: ZERO DIVERGENCE (SPREAD ${Number(s.spread_rad ?? 0.0001).toFixed(4)} rad) | ALL 24 PENDULUMS SYNCHRONIZED!`;
+    updateTelemetry(items, s.chaotic ? "warn" : "safe", banner);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -15596,6 +15739,7 @@
     else if (activeTab === "lhc_higgs_calorimeter_55") renderTab93LhcHiggs55();
     else if (activeTab === "origami_auxetic_metamaterial_56") renderTab94OrigamiAuxetic56();
     else if (activeTab === "seismic_tmd_skyscraper_57") renderTab95SeismicTmd57();
+    else if (activeTab === "double_pendulum_chaos_58") renderTab96DoublePendulum58();
     else renderMillingEmMultiscale();
   }
 

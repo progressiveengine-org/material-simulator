@@ -1143,5 +1143,19 @@
   "ui.m95_btn_p2": "Aislamiento LRB",
   "ui.m95_btn_p3": "Mw 9.0 Iso+TMD",
   "ui.m95_btn_p4": "TMD Desajustado",
-  "ui.m95_shock": "Activar Replica Mw 8.2!"
+  "ui.m95_shock": "Activar Replica Mw 8.2!",
+  "showcase.double_pendulum_chaos_58": "Conjunto de 24 Pendulos Dobles Caoticos 3D, Efecto Mariposa y Exponente de Lyapunov",
+  "ui.m96_scen": "Regimen de Caos No Lineal y Dinamica KAM",
+  "ui.m96_view": "Camara 3D de Galeria del Caos",
+  "ui.m96_th1": "Angulo Inicial Brazo Superior theta_1 (deg)",
+  "ui.m96_th2": "Angulo Inicial Brazo Inferior theta_2 (deg)",
+  "ui.m96_exp": "Perturbacion Mariposa log10(delta_theta_0 rad)",
+  "ui.m96_mr": "Relacion de Masas m1 / m2",
+  "ui.m96_trails": "Estelas 3D Espectrales del Espacio de Fases",
+  "ui.m96_plot": "Divergencia Exponencial de Lyapunov log10(|delta q(t)|)",
+  "ui.m96_btn_p1": "Mariposa 24",
+  "ui.m96_btn_p2": "Giros 360°",
+  "ui.m96_btn_p3": "Toro KAM",
+  "ui.m96_btn_p4": "Latigo Masas",
+  "ui.m96_relaunch": "Relanzar 24 Pendulos Gemelos!"
 }

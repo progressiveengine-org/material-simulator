@@ -1143,5 +1143,19 @@
   "ui.m95_btn_p2": "LRB Isolation",
   "ui.m95_btn_p3": "Mw 9.0 Iso+TMD",
   "ui.m95_btn_p4": "Detuned TMD",
-  "ui.m95_shock": "Trigger Mw 8.2 Aftershock!"
+  "ui.m95_shock": "Trigger Mw 8.2 Aftershock!",
+  "showcase.double_pendulum_chaos_58": "3D Chaotic Double-Pendulum Ensemble (24 Twin Pendulums), Butterfly Effect & Lyapunov Exponent Lab",
+  "ui.m96_scen": "Nonlinear Chaos & KAM Dynamics Regime",
+  "ui.m96_view": "3D Chaos Gallery Camera",
+  "ui.m96_th1": "Initial Upper Arm Angle theta_1 (deg)",
+  "ui.m96_th2": "Initial Lower Arm Angle theta_2 (deg)",
+  "ui.m96_exp": "Butterfly Perturbation log10(delta_theta_0 rad)",
+  "ui.m96_mr": "Upper/Lower Mass Ratio m1 / m2",
+  "ui.m96_trails": "Glowing 3D Spectral Phase-Space Ribbon Trails",
+  "ui.m96_plot": "Lyapunov Exponential Divergence log10(|delta q(t)|) vs Time",
+  "ui.m96_btn_p1": "Butterfly 24",
+  "ui.m96_btn_p2": "High-E Flips",
+  "ui.m96_btn_p3": "Regular KAM",
+  "ui.m96_btn_p4": "Mass Whip",
+  "ui.m96_relaunch": "Relaunch 24 Twin Pendulums!"
 }

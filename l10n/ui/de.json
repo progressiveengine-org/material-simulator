@@ -1143,5 +1143,19 @@
   "ui.m95_btn_p2": "LRB Isolation",
   "ui.m95_btn_p3": "Mw 9.0 Iso+TMD",
   "ui.m95_btn_p4": "Verstimmter TMD",
-  "ui.m95_shock": "Mw 8.2 Nachbeben ausloesen!"
+  "ui.m95_shock": "Mw 8.2 Nachbeben ausloesen!",
+  "showcase.double_pendulum_chaos_58": "3D Chaotisches Doppelpendel-Ensemble (24 Pendel), Schmetterlingseffekt & Lyapunov-Exponent",
+  "ui.m96_scen": "Chaos- & KAM-Dynamikmodus",
+  "ui.m96_view": "3D-Chaos-Kamera",
+  "ui.m96_th1": "Startwinkel Oberarm theta_1 (Grad)",
+  "ui.m96_th2": "Startwinkel Unterarm theta_2 (Grad)",
+  "ui.m96_exp": "Stoerung log10(delta_theta_0 rad)",
+  "ui.m96_mr": "Massenverhaeltnis m1 / m2",
+  "ui.m96_trails": "Leuchtende 3D-Spektral-Phasenraumspuren",
+  "ui.m96_plot": "Lyapunov-Divergenz log10(|delta q(t)|) ueber Zeit",
+  "ui.m96_btn_p1": "Schmetterling 24",
+  "ui.m96_btn_p2": "360°-Ueberschlag",
+  "ui.m96_btn_p3": "Regulaer KAM",
+  "ui.m96_btn_p4": "Massenpeitsche",
+  "ui.m96_relaunch": "24 Zwillingspendel neu starten!"
 }
