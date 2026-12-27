@@ -1013,5 +1013,21 @@
   "ui.m86_btn_p3": "Parhelios 22°",
   "ui.m86_btn_p4": "Corona G5",
   "ui.m86_surge": "Tormenta G5!",
-  "ui.m86_reset": "Reiniciar Cielo"
+  "ui.m86_reset": "Reiniciar Cielo",
+  "showcase.tokamak_plasma_fusion_49": "Reactor de Fusion Tokamak ITER/SPARC 3D (Ignicion D-T Bosch-Hale Q>10, Bobinas D, Divertor de Tungsteno y Disrupcion Kink)",
+  "ui.m87_scen": "Regimen de Confinamiento Magnetico Tokamak",
+  "ui.m87_view": "Camara 3D del Reactor de Fusion",
+  "ui.m87_bt": "Campo Magnetico Toroidal B_t (Tesla)",
+  "ui.m87_ip": "Corriente Toroidal del Plasma I_p (MA)",
+  "ui.m87_ti": "Temperatura Ionica D-T del Nucleo T_i (keV)",
+  "ui.m87_ne": "Densidad Electronica n_e (x 10^20 m^-3)",
+  "ui.m87_aux": "Potencia Auxiliar NBI + ECRH P_aux (MW)",
+  "ui.m87_cut": "Corte de 270° de Camara de Vacio y Bobinas TF",
+  "ui.m87_plot": "Reactividad D-T Bosch-Hale <sigma*v>(T) y Pico de Ignicion Lawson",
+  "ui.m87_btn_p1": "ITER Q=10",
+  "ui.m87_btn_p2": "SPARC 12T",
+  "ui.m87_btn_p3": "Pulso ELM",
+  "ui.m87_btn_p4": "Kink q<2",
+  "ui.m87_elm": "Disparar ELM!",
+  "ui.m87_reset": "Reiniciar Reactor"
 }

@@ -1104,6 +1104,16 @@ struct Pe3DViewportApp {
   std::string last_atmo_json = "{}";
   std::string last_atmo_plot_json = "{}";
 
+  // Scene 131 (Tab #87): 3D ITER/SPARC Tokamak Magnetic Confinement Fusion Plasma Reactor Lab
+  std::string tok_scen = "iter_q10_burning";
+  double tok_bt = 5.3, tok_ip = 15.0, tok_ti = 14.5, tok_ne = 1.05, tok_aux = 50.0;
+  bool tok_cut = true;
+  int tok_view = 0;
+  std::unique_ptr<ms::TokamakPlasmaFusion3DSolver> tok_sim;
+  ms::TokamakFusionPeScene tok_pe{};
+  std::string last_tok_json = "{}";
+  std::string last_tok_plot_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -3055,6 +3065,30 @@ struct Pe3DViewportApp {
     orbit.target_zoom = 1.0;
   }
 
+  void rebuildTokamak49() {
+    ms::TokamakFusionConfig c{};
+    c.scenario = ms::parseTokamakScenario(tok_scen);
+    c.toroidal_field_t = std::clamp(tok_bt, 2.0, 16.0);
+    c.plasma_current_ma = std::clamp(tok_ip, 2.0, 26.0);
+    c.core_temp_kev = std::clamp(tok_ti, 1.5, 40.0);
+    c.density_1e20 = std::clamp(tok_ne, 0.2, 4.5);
+    c.aux_heating_mw = std::clamp(tok_aux, 5.0, 150.0);
+    c.cutaway_vessel = tok_cut;
+    tok_sim = std::make_unique<ms::TokamakPlasmaFusion3DSolver>(c);
+    tok_pe = ms::buildTokamakFusion3DPEScene(*tok_sim);
+    ms::setTokamakFusionCameraView(tok_pe, tok_view);
+    if (tok_view == 1) {
+      orbit.target_yaw = 0.68; orbit.target_pitch = 0.14;
+    } else if (tok_view == 2) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 1.38;
+    } else if (tok_view == 3) {
+      orbit.target_yaw = 0.65; orbit.target_pitch = 0.06;
+    } else {
+      orbit.target_yaw = 0.64; orbit.target_pitch = 0.42;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
   void rebuildMpmTaylor() {
     if (const auto* al = ms::findSeedMaterial("al_6061_t6")) {
       ms::MlsMpm2DConfig cfg;
@@ -4972,7 +5006,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 130:  // Scene 130 (Tab #86): 3D Atmospheric Spectral Optics (Double Rainbow, 22 deg Halo) & Volumetric Aurora!
-      default:
         if (!atmo_sim) rebuildAtmo48();
         if (atmo_sim && atmo_pe.scene) {
           if (!paused) {
@@ -4990,6 +5023,26 @@ struct Pe3DViewportApp {
             tx = 0.0; ty = 1.7; tz = -6.0; dist = 12.0;
           } else {
             tx = 0.0; ty = 3.2; tz = -6.0; dist = 12.0;
+          }
+        }
+        break;
+      case 131:  // Scene 131 (Tab #87): 3D ITER/SPARC Tokamak Magnetic Confinement Fusion Plasma Reactor!
+      default:
+        if (!tok_sim) rebuildTokamak49();
+        if (tok_sim && tok_pe.scene) {
+          if (!paused) {
+            tok_sim->step(dt);
+            ms::syncTokamakFusion3DPEScene(tok_pe, *tok_sim);
+          }
+          sc = tok_pe.scene.get(); cam = tok_pe.camera.get();
+          if (tok_view == 1) {
+            tx = 0.08; ty = 0.48; tz = 0.0; dist = 1.18;
+          } else if (tok_view == 2) {
+            tx = 0.0; ty = 0.46; tz = 0.0; dist = 2.38;
+          } else if (tok_view == 3) {
+            tx = 0.0; ty = 0.18; tz = 0.0; dist = 1.38;
+          } else {
+            tx = 0.0; ty = 0.46; tz = 0.0; dist = 2.15;
           }
         }
         break;
@@ -5844,6 +5897,10 @@ struct Pe3DViewportApp {
         title = "Atmospheric Spectral Optics & Auroral Emission (427.8 nm N2+ Violet -> 557.7 nm O(1S) Emerald -> 630.0 nm O(1D) Crimson)"; unit = "nm"; lo = 380.0; mid = 558.0; hi = 700.0;
         grad = "linear-gradient(90deg,#6d28d9,#3b82f6,#06b6d4,#10b981,#eab308,#f97316,#ef4444)";
         break;
+      case 131:
+        title = "D-T Tokamak Plasma Temperature & Optical Emission (10 MK Edge Balmer-Alpha Magenta -> 150 MK Burning Core -> 3.5 MeV Alphas)"; unit = "MK"; lo = 10.0; mid = 150.0; hi = 350.0;
+        grad = "linear-gradient(90deg,#1e1b4b,#7e22ce,#ec4899,#f472b6,#fde047,#ffffff)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -5891,7 +5948,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 130);
+  const int next = std::clamp(scene_index, 0, 131);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -6086,6 +6143,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Low arctic fjord waterline gazing north (+10 deg upward) at snow peaks, lake reflections & volumetric aurora!
     g_app.orbit.target_yaw = 0.0;
     g_app.orbit.target_pitch = -0.18;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 131 && g_app.active_scene != 131) {
+    // Iconic 3/4 view looking directly into the 270-deg cutaway of the ITER/SPARC Tokamak & burning D-T plasma!
+    g_app.orbit.target_yaw = 0.64;
+    g_app.orbit.target_pitch = 0.42;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -10529,6 +10591,59 @@ PE3D_EXPORT const char* pe3d_atmo_plot_json() {
   if (!g_app.atmo_sim) g_app.rebuildAtmo48();
   g_app.last_atmo_plot_json = g_app.atmo_sim ? g_app.atmo_sim->opticsPlotJson() : "{}";
   return g_app.last_atmo_plot_json.c_str();
+}
+
+// Scene 131 (Tab #87): 3D ITER/SPARC Tokamak Magnetic Confinement Fusion Plasma Reactor
+PE3D_EXPORT void pe3d_set_tokamak_params(
+    const char* scen, double bt, double ip, double ti_kev, double ne20, double paux, int cutaway, int force_reset) {
+  const std::string ns = (scen != nullptr && scen[0] != '\0') ? std::string(scen) : std::string("iter_q10_burning");
+  const bool need_rebuild = (force_reset != 0) || !g_app.tok_sim || (ns != g_app.tok_scen) || ((cutaway != 0) != g_app.tok_cut);
+  g_app.tok_scen = ns;
+  g_app.tok_bt = std::clamp(bt, 2.0, 16.0);
+  g_app.tok_ip = std::clamp(ip, 2.0, 26.0);
+  g_app.tok_ti = std::clamp(ti_kev, 1.5, 40.0);
+  g_app.tok_ne = std::clamp(ne20, 0.2, 4.5);
+  g_app.tok_aux = std::clamp(paux, 5.0, 150.0);
+  g_app.tok_cut = (cutaway != 0);
+  if (!g_app.ready) return;
+  if (need_rebuild) {
+    g_app.rebuildTokamak49();
+  } else {
+    ms::TokamakFusionConfig c{};
+    c.scenario = ms::parseTokamakScenario(g_app.tok_scen);
+    c.toroidal_field_t = g_app.tok_bt;
+    c.plasma_current_ma = g_app.tok_ip;
+    c.core_temp_kev = g_app.tok_ti;
+    c.density_1e20 = g_app.tok_ne;
+    c.aux_heating_mw = g_app.tok_aux;
+    c.cutaway_vessel = g_app.tok_cut;
+    g_app.tok_sim->updateLiveControls(c);
+    if (g_app.tok_pe.scene) ms::syncTokamakFusion3DPEScene(g_app.tok_pe, *g_app.tok_sim);
+  }
+}
+PE3D_EXPORT void pe3d_tokamak_trigger_elm() {
+  if (!g_app.tok_sim) { g_app.rebuildTokamak49(); return; }
+  g_app.tok_sim->triggerElmBurst();
+  if (g_app.tok_pe.scene) ms::syncTokamakFusion3DPEScene(g_app.tok_pe, *g_app.tok_sim);
+}
+PE3D_EXPORT void pe3d_tokamak_set_view(int view_idx) {
+  g_app.tok_view = std::clamp(view_idx, 0, 3);
+  if (g_app.tok_pe.scene) ms::setTokamakFusionCameraView(g_app.tok_pe, g_app.tok_view);
+  if (g_app.tok_view == 1) { g_app.orbit.target_yaw = 0.68; g_app.orbit.target_pitch = 0.14; }
+  else if (g_app.tok_view == 2) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.38; }
+  else if (g_app.tok_view == 3) { g_app.orbit.target_yaw = 0.65; g_app.orbit.target_pitch = 0.06; }
+  else { g_app.orbit.target_yaw = 0.64; g_app.orbit.target_pitch = 0.42; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_tokamak_status_json() {
+  if (!g_app.tok_sim) g_app.rebuildTokamak49();
+  g_app.last_tok_json = g_app.tok_sim ? g_app.tok_sim->statusJson() : "{}";
+  return g_app.last_tok_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_tokamak_plot_json() {
+  if (!g_app.tok_sim) g_app.rebuildTokamak49();
+  g_app.last_tok_plot_json = g_app.tok_sim ? g_app.tok_sim->lawsonPlotJson() : "{}";
+  return g_app.last_tok_plot_json.c_str();
 }
 
 }  // extern "C"

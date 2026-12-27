@@ -133,6 +133,7 @@
     sonoluminescence_cavitation_46: 128,
     superconductor_levitation_47: 129,
     atmospheric_optics_aurora_48: 130,
+    tokamak_plasma_fusion_49: 131,
   };
 
   let pe3dDebounceTimer = 0;
@@ -429,6 +430,9 @@
     }
     if (activeTab === "atmospheric_optics_aurora_48") {
       sc = 130;
+    }
+    if (activeTab === "tokamak_plasma_fusion_49") {
+      sc = 131;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1611,6 +1615,19 @@
           ["string", "number", "number", "number", "number", "number", "number"],
           [sc86, kp86, dr86, sn86, rn86, rp86, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "tokamak_plasma_fusion_49") {
+        const sc87 = document.getElementById("inp-m87-scen").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const bt87 = pNum("inp-m87-bt", 5.3);
+        const ip87 = pNum("inp-m87-ip", 15.0);
+        const ti87 = pNum("inp-m87-ti", 14.5);
+        const ne87 = pNum("inp-m87-ne", 1.05);
+        const ax87 = pNum("inp-m87-aux", 50.0);
+        const ct87 = document.getElementById("inp-m87-cut").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_tokamak_params", null,
+          ["string", "number", "number", "number", "number", "number", "number", "number"],
+          [sc87, bt87, ip87, ti87, ne87, ax87, ct87, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1621,7 +1638,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1630,7 +1647,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=135";
+  const WASM_VER = "v=136";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4931,6 +4948,7 @@
       document.getElementById("panel-m84").classList.toggle("hidden", activeTab !== "sonoluminescence_cavitation_46");
       document.getElementById("panel-m85").classList.toggle("hidden", activeTab !== "superconductor_levitation_47");
       document.getElementById("panel-m86").classList.toggle("hidden", activeTab !== "atmospheric_optics_aurora_48");
+      document.getElementById("panel-m87").classList.toggle("hidden", activeTab !== "tokamak_plasma_fusion_49");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -12153,6 +12171,115 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 131 (Tab #87): 3D ITER/SPARC Tokamak Magnetic Confinement Fusion Plasma UI
+  function drawTokamakLawsonPlot(pd) {
+    const cv = document.getElementById("canvas-m87-plot");
+    if (!cv || !pd || !pd.pts || !pd.pts.length) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#020612"; c.fillRect(0, 0, W, H);
+    const pts = pd.pts;
+    const pL = 12, pR = 10, pT = 18, pB = 16;
+    const pw = W - pL - pR, ph = H - pT - pB;
+
+    const drawC = (idx, col) => {
+      c.beginPath();
+      pts.forEach((row, i) => {
+        const x = pL + (i / (pts.length - 1)) * pw;
+        const y = pT + ph * (1.0 - Math.max(0, Math.min(1.0, Number(row[idx] || 0))));
+        if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+      });
+      c.strokeStyle = col; c.lineWidth = 1.9; c.stroke();
+    };
+    drawC(2, "#ec4899");  // Lawson reactivity-per-T^2 ignition efficiency peak (~14-18 keV!)
+    drawC(1, "#38bdf8");  // Exact Bosch-Hale D-T <sigma*v>(T) reactivity
+
+    // Operating temperature marker
+    const tx = pL + Math.max(0, Math.min(1, (Number(pd.t_cur || 14.5) - 2.0) / 58.0)) * pw;
+    c.strokeStyle = "#fde047"; c.setLineDash([3, 2]);
+    c.beginPath(); c.moveTo(tx, pT); c.lineTo(tx, pT + ph); c.stroke();
+    c.setLineDash([]);
+
+    c.fillStyle = "#e2e8f0"; c.font = "9px system-ui, sans-serif";
+    c.fillText(`T_i=${Number(pd.t_cur || 14.5).toFixed(1)} keV | Q=${Number(pd.q_gain || 10).toFixed(1)} | nTtauE=${Number(pd.triple || 3.5).toFixed(2)}e21`, 8, 12);
+    c.fillStyle = "#38bdf8"; c.fillText("<sigma*v>", pL, H - 3);
+    c.fillStyle = "#ec4899"; c.fillText("Ignition Opt", pL + 58, H - 3);
+    c.fillStyle = "#94a3b8"; c.fillText("T (2..60 keV)", W - 64, H - 3);
+  }
+
+  function applyTokPreset(scen, bt, ip, ti, ne, aux, cut, viewIdx, msg) {
+    document.getElementById("inp-m87-scen").value = scen;
+    document.getElementById("inp-m87-bt").value = String(bt);
+    document.getElementById("val-m87-bt").textContent = Number(bt).toFixed(1);
+    document.getElementById("inp-m87-ip").value = String(ip);
+    document.getElementById("val-m87-ip").textContent = Number(ip).toFixed(1);
+    document.getElementById("inp-m87-ti").value = String(ti);
+    document.getElementById("val-m87-ti").textContent = Number(ti).toFixed(1);
+    document.getElementById("inp-m87-ne").value = String(ne);
+    document.getElementById("val-m87-ne").textContent = Number(ne).toFixed(2);
+    document.getElementById("inp-m87-aux").value = String(Math.round(aux));
+    document.getElementById("val-m87-aux").textContent = String(Math.round(aux));
+    document.getElementById("inp-m87-cut").checked = !!cut;
+    document.getElementById("inp-m87-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("tokamak_plasma_fusion_49", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_tokamak_set_view", null, ["number"], [viewIdx]);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m87-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m87-scen").value;
+    if (s === "sparc_hts_12t") applyTokPreset(s, 12.2, 8.7, 18.0, 3.10, 12, true, 0, "SPARC 12.2 T REBCO HTS TOKAMAK: Extreme 59 MPa magnetic confinement pressure driving compact Q > 12 D-T fusion!");
+    else if (s === "elm_edge_burst") applyTokPreset(s, 5.3, 15.0, 14.5, 1.15, 50, true, 3, "H-MODE TYPE-I ELM PEDESTAL FILAMENT BURST: High-energy plasma filaments erupting onto incandescent tungsten divertor cassettes!");
+    else if (s === "kink_disruption") applyTokPreset(s, 2.6, 22.0, 14.5, 1.05, 50, true, 0, "KRUSKAL-SHAFRANOV KINK DISRUPTION (q_95 < 2.0): m=2, n=1 helical instability tearing confinement & quenching D-T fusion!");
+    else applyTokPreset(s, 5.3, 15.0, 14.5, 1.05, 50, true, 0, "ITER Q > 10 BURNING D-T PLASMA (5.3 T, 15 MA, 168 MK): Exact Bosch-Hale reactivity, 3.5 MeV alpha orbits & glowing tungsten divertor!");
+  });
+  document.getElementById("inp-m87-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m87-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_tokamak_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m87-cut").addEventListener("change", () => {
+    pushSlidersToPe3D("tokamak_plasma_fusion_49", true);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m87-bt", "inp-m87-ip", "inp-m87-ti", "inp-m87-ne", "inp-m87-aux"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const v = parseFloat(document.getElementById(id).value);
+      const fmt = (id === "inp-m87-aux") ? String(Math.round(v)) : (id === "inp-m87-ne" ? v.toFixed(2) : v.toFixed(1));
+      document.getElementById(id.replace("inp-", "val-")).textContent = fmt;
+      pushSlidersToPe3D("tokamak_plasma_fusion_49", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m87-p1").addEventListener("click", () => {
+    applyTokPreset("iter_q10_burning", 5.3, 15.0, 14.5, 1.05, 50, true, 0,
+      "ITER BURNING D-T PLASMA (5.3 T, 15 MA, 168 MK): ~600 MW fusion power, Q ~ 12, self-heating 3.5 MeV alpha particles & q_95 = 3.1!");
+  });
+  document.getElementById("btn-m87-p2").addEventListener("click", () => {
+    applyTokPreset("sparc_hts_12t", 12.2, 8.7, 18.0, 3.10, 12, true, 0,
+      "SPARC COMPACT HTS TOKAMAK (12.2 T REBCO COILS): 59.2 MPa magnetic pressure confining ultra-dense D-T plasma at Q > 15!");
+  });
+  document.getElementById("btn-m87-p3").addEventListener("click", () => {
+    applyTokPreset("elm_edge_burst", 5.3, 15.0, 14.5, 1.15, 50, true, 3,
+      "ELM PEDESTAL ERUPTION & TUNGSTEN DIVERTOR STRIKE: Intense heat flux (>15 MW/m^2) lighting up bottom W-monoblock cassette tiles!");
+  });
+  document.getElementById("btn-m87-p4").addEventListener("click", () => {
+    applyTokPreset("kink_disruption", 2.6, 22.0, 14.5, 1.05, 50, true, 0,
+      "KRUSKAL-SHAFRANOV KINK DISRUPTION (q_95 = 1.03 < 2.0): Violent m=2,n=1 helical twist collapsing plasma temperature & fusion gain!");
+  });
+  document.getElementById("btn-m87-elm").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_tokamak_trigger_elm", null, [], []);
+    showPe3DInspector("TYPE-I ELM FILAMENT BURST TRIGGERED: Pedestal plasma striking tungsten divertor X-point!");
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m87-reset").addEventListener("click", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("tokamak_plasma_fusion_49", true);
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -14025,6 +14152,36 @@
     updateTelemetry(items, sev, banner);
   }
 
+  function renderTab87Tokamak49() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_tokamak_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_tokamak_plot_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.pts) drawTokamakLawsonPlot(pd);
+
+    ctx.fillStyle = "#03060e"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#ec4899"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 131: 3D ITER/SPARC Tokamak Magnetic Confinement Fusion Plasma Reactor", 22, 30);
+
+    const items = [
+      ["D-T Fusion Output", `P_fus: ${Number(s.pfus_mw ?? 590).toFixed(1)} MW | Alpha Heating: ${Number(s.palpha_mw ?? 118).toFixed(1)} MW | Gain Q: ${Number(s.q_gain ?? 11.8).toFixed(2)}`],
+      ["Lawson Ignition", `Core T_i: ${Number(s.temp_mk ?? 168).toFixed(0)} MK (${Number(s.temp_kev ?? 14.5).toFixed(1)} keV) | n*T*tau_E: ${Number(s.triple ?? 3.8).toFixed(2)}e21 | tau_E: ${Number(s.tau_e ?? 2.6).toFixed(2)} s`],
+      ["MHD Equilibrium & Field", `Edge q_95: ${Number(s.q95 ?? 3.08).toFixed(2)} | Mag Pressure: ${Number(s.pmag_mpa ?? 11.2).toFixed(1)} MPa | n/n_GW: ${(Number(s.gw_frac ?? 0.85) * 100).toFixed(0)}%`],
+      ["Tungsten Divertor & MHD", `Strike Flux: ${Number(s.div_mw ?? 9.5).toFixed(1)} MW/m^2 | State: ${s.kink ? "KINK DISRUPTION!" : (s.elm ? "ELM FILAMENT BURST" : (s.ignited ? "BURNING Q>10" : "H-MODE CONFINED"))}`],
+    ];
+    const sev = s.kink ? "danger" : (s.elm ? "warn" : "safe");
+    const banner = s.kink
+      ? `KRUSKAL-SHAFRANOV KINK DISRUPTION (q_95 = ${Number(s.q95 ?? 1.0).toFixed(2)} < 2.0): HELICAL MHD INSTABILITY QUENCHING FUSION POWER!`
+      : (s.elm
+        ? `H-MODE ELM FILAMENT ERUPTION: ${Number(s.div_mw ?? 18).toFixed(1)} MW/m^2 HEAT PULSE STRIKING TUNGSTEN DIVERTOR CASSETTES!`
+        : `BURNING D-T TOKAMAK PLASMA (${Number(s.temp_mk ?? 168).toFixed(0)} MK, Q = ${Number(s.q_gain ?? 11.8).toFixed(1)}, P_fus = ${Number(s.pfus_mw ?? 590).toFixed(0)} MW, q_95 = ${Number(s.q95 ?? 3.08).toFixed(2)})!`);
+    updateTelemetry(items, sev, banner);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -14151,6 +14308,7 @@
     else if (activeTab === "sonoluminescence_cavitation_46") renderTab84Sono46();
     else if (activeTab === "superconductor_levitation_47") renderTab85Supercond47();
     else if (activeTab === "atmospheric_optics_aurora_48") renderTab86Atmo48();
+    else if (activeTab === "tokamak_plasma_fusion_49") renderTab87Tokamak49();
     else renderMillingEmMultiscale();
   }
 

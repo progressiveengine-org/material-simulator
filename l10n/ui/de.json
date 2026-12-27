@@ -1013,5 +1013,21 @@
   "ui.m86_btn_p3": "22°-Halo",
   "ui.m86_btn_p4": "G5-Korona",
   "ui.m86_surge": "G5-Substurm ausloesen!",
-  "ui.m86_reset": "Himmel Reset"
+  "ui.m86_reset": "Himmel Reset",
+  "showcase.tokamak_plasma_fusion_49": "3D ITER/SPARC Tokamak Fusionsplasma-Labor (Bosch-Hale D-T-Zuendung Q>10, D-Spulen, Wolfram-Divertor & Kink-Disruption)",
+  "ui.m87_scen": "Tokamak-Magnetfeldeinschluss-Regime",
+  "ui.m87_view": "3D Fusionsreaktor-Kamera",
+  "ui.m87_bt": "Toroidales Magnetfeld auf Achse B_t (Tesla)",
+  "ui.m87_ip": "Toroidaler Plasmastrom I_p (MA)",
+  "ui.m87_ti": "D-T-Kerntemperatur T_i (keV) [1 keV = 11.6 MK]",
+  "ui.m87_ne": "Kernelektronendichte n_e (x 10^20 m^-3)",
+  "ui.m87_aux": "Externe NBI + ECRH Heizleistung P_aux (MW)",
+  "ui.m87_cut": "270°-Schnitt durch Vakuumgefaess & TF-Spulen",
+  "ui.m87_plot": "Exakte Bosch-Hale D-T-Reaktivitaet <sigma*v>(T) & Lawson-Optimum",
+  "ui.m87_btn_p1": "ITER Q=10",
+  "ui.m87_btn_p2": "SPARC 12T",
+  "ui.m87_btn_p3": "ELM-Ausbruch",
+  "ui.m87_btn_p4": "Kink q<2",
+  "ui.m87_elm": "ELM ausloesen!",
+  "ui.m87_reset": "Reaktor Reset"
 }

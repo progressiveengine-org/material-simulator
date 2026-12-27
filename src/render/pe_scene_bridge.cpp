@@ -35338,16 +35338,19 @@ vec4 sampleRainbowLut(float theta_deg) {
   return mix(c0, c1, fr);
 }
 
-// Crisp triangular-fold curtain noise producing authentic magnetic-field-aligned Aurora Borealis ribbons!
+// Crisp triangular-fold curtain noise producing razor-sharp magnetic-field-aligned Aurora Borealis ribbons!
 float auroraSheet(vec2 p, float t) {
-  vec2 q = p * 0.42;
-  float warp = fbm2(q * 1.15 + vec2(t * 0.06, -t * 0.04));
-  float wave = sin(q.x * 2.4 + warp * 5.2 + t * 0.22) * 0.65 + cos(q.y * 1.9 - warp * 4.4 - t * 0.16) * 0.55;
-  // Folded ribbon ridge + fine magnetic field-aligned ray striations!
-  float ridge = exp(-abs(wave) * 5.4);
-  float rays = 0.55 + 0.45 * sin(q.x * 19.0 + warp * 12.0 + t * 0.9);
-  float band2 = exp(-abs(sin(q.y * 1.65 + q.x * 0.85 + warp * 3.8 - t * 0.18)) * 4.8);
-  return clamp((ridge * 0.85 + band2 * 0.65) * rays, 0.0, 1.5);
+  vec2 q = p * 0.44;
+  float warp = fbm2(q * 1.15 + vec2(t * 0.055, -t * 0.035));
+  float wave1 = sin(q.x * 2.6 + warp * 5.6 + t * 0.20) * 0.68 + cos(q.y * 2.0 - warp * 4.6 - t * 0.14) * 0.52;
+  float wave2 = sin(q.y * 1.85 + q.x * 1.10 + warp * 4.2 - t * 0.17);
+  // Razor-thin vertical draped ribbons separated by deep starry midnight sky!
+  float ridge1 = pow(exp(-abs(wave1) * 11.5), 1.35);
+  float ridge2 = pow(exp(-abs(wave2) * 10.5), 1.45);
+  float patch_mask = smoothstep(0.32, 0.72, fbm2(q * 0.65 + vec2(-t * 0.02, 2.1)));
+  // Fine shimmering vertical field-aligned geomagnetic rays
+  float rays = 0.40 + 0.60 * pow(0.5 + 0.5 * sin(q.x * 24.0 + warp * 14.0 + t * 1.1), 1.6);
+  return clamp((ridge1 * 1.05 + ridge2 * 0.85) * patch_mask * rays, 0.0, 1.4);
 }
 
 vec3 evalStarfield(vec3 rd) {
@@ -35446,48 +35449,47 @@ vec3 evalAtmosphericSky(vec3 rd_in, float is_reflection) {
   }
 
   // === SCENARIOS 0 & 3: VOLUMETRIC 3D MAGNETOSPHERIC AURORA BOREALIS CURTAINS (557.7 / 630.0 / 427.8 nm) ===
-  vec3 night_zen = vec3(0.008, 0.016, 0.042);
-  vec3 night_hor = vec3(0.025, 0.065, 0.105);
-  vec3 col = mix(night_hor, night_zen, pow(clamp(rd.y, 0.0, 1.0), 0.58));
-  col += evalStarfield(rd) * (1.0 - 0.35 * is_reflection);
+  vec3 night_zen = vec3(0.004, 0.009, 0.026);
+  vec3 night_hor = vec3(0.012, 0.036, 0.064);
+  vec3 col = mix(night_hor, night_zen, pow(clamp(rd.y, 0.0, 1.0), 0.55));
+  col += evalStarfield(rd) * (1.0 - 0.30 * is_reflection);
 
   if (rd.y > 0.005) {
     // 40-step volumetric raymarch through thermospheric altitude slab (alt = 90 .. 310 km -> y = 0.85 .. 3.40)!
-    float kp_gain = clamp((kp - 0.5) / 6.5, 0.25, 1.55);
-    const int kSteps = 36;
+    float kp_gain = clamp((kp - 0.5) / 6.8, 0.25, 1.35);
+    const int kSteps = 40;
     vec3 aur_acc = vec3(0.0);
     for (int i = 0; i < kSteps; ++i) {
       float f = (float(i) + 0.5) / float(kSteps);  // 0 = 90 km bottom curtain edge -> 1 = 310 km top crimson crown!
       float alt_h = 0.85 + f * 2.55;
-      float t_hit = alt_h / max(rd.y, 0.065);
-      if (t_hit > 38.0) continue;
+      float t_hit = alt_h / max(rd.y, 0.068);
+      if (t_hit > 36.0) continue;
       vec2 hp = rd.xz * t_hit;
-      // Gently bend curtains along magnetic field lines (slight overhead convergence in zenith corona mode!)
       if (scen == 3) {
-        hp = hp * (1.0 - 0.18 * f) + vec2(0.0, 1.8);
+        hp = hp * (1.0 - 0.22 * f) + vec2(0.0, 1.8);
       }
-      float dens = auroraSheet(hp, tm) * exp(-t_hit * 0.042);
+      float dens = auroraSheet(hp, tm) * exp(-t_hit * 0.048);
 
-      // Authentic thermospheric Chapman-layer emission altitude profiles:
-      // 1. N2+ 427.8 nm electric magenta-violet razor lower border (~95 km, f in 0.00..0.16)
-      float e_vio = exp(-pow((f - 0.06) / 0.075, 2.0)) * clamp(vio_r * 2.2, 0.25, 1.35);
-      // 2. O(1S) 557.7 nm iconic emerald green main curtains (~110..175 km, f in 0.06..0.62)
-      float e_grn = exp(-pow((f - 0.24) / 0.22, 2.0)) * 1.35;
-      // 3. O(1D) 630.0 nm deep crimson high-altitude geomagnetic storm crown (~210..310 km, f in 0.45..1.00)
-      float e_red = exp(-pow((f - 0.72) / 0.26, 2.0)) * clamp(red_r * 2.6, 0.12, 1.85);
+      // Authentic high-contrast thermospheric Chapman-layer emission altitude profiles:
+      // 1. N2+ 427.8 nm electric magenta-violet razor lower border (~95 km, f in 0.00..0.14)
+      float e_vio = exp(-pow((f - 0.055) / 0.058, 2.0)) * clamp(vio_r * 1.55, 0.20, 0.95);
+      // 2. O(1S) 557.7 nm iconic vivid neon emerald-green main curtains (~110..175 km, f in 0.07..0.58)
+      float e_grn = exp(-pow((f - 0.24) / 0.20, 2.0)) * 1.65;
+      // 3. O(1D) 630.0 nm deep ruby-crimson high-altitude geomagnetic storm crown (~210..310 km, f in 0.52..1.00)
+      float e_red = exp(-pow((f - 0.76) / 0.21, 2.0)) * clamp(red_r * 1.25, 0.08, 1.25);
 
-      vec3 c_vio = vec3(0.68, 0.16, 1.00) * e_vio;
-      vec3 c_grn = vec3(0.08, 0.98, 0.48) * e_grn;
-      vec3 c_red = vec3(0.98, 0.12, 0.26) * e_red;
+      vec3 c_vio = vec3(0.62, 0.08, 1.00) * e_vio;
+      vec3 c_grn = vec3(0.03, 1.00, 0.38) * e_grn;
+      vec3 c_red = vec3(0.96, 0.05, 0.16) * e_red;
 
-      float w_step = dens * (1.0 / float(kSteps)) * 3.6 * kp_gain;
+      float w_step = dens * (1.0 / float(kSteps)) * 4.4 * kp_gain;
       aur_acc += (c_vio + c_grn + c_red) * w_step;
     }
-    // Soft horizon atmospheric extinction + graceful HDR highlight rolloff (no tanh!)
-    float hor_fade = smoothstep(0.01, 0.12, rd.y);
+    // Saturation-preserving exponential filmic rolloff -> deep neon emerald & ruby against pitch-black starry sky!
+    float hor_fade = smoothstep(0.015, 0.12, rd.y);
     aur_acc *= hor_fade;
-    aur_acc = aur_acc / (1.0 + 0.35 * aur_acc);
-    col += aur_acc * 1.45;
+    aur_acc = vec3(1.0) - exp(-aur_acc * 1.25);
+    col += aur_acc * 1.18;
   }
   return col;
 }
@@ -35786,6 +35788,434 @@ void syncAtmoOptics3DPEScene(AtmoOpticsPeScene& pe_scene, const AtmosphericOptic
   if (pe_scene.atmo_opt_u) {
     pe_scene.atmo_opt_u->value = fs::Vector4(cfg.rain_density, cfg.lake_ripple, red_ratio, vio_ratio);
   }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 131 (Tab #87): 3D ITER/SPARC Tokamak Magnetic Confinement Fusion Plasma
+// Reactor (Grad-Shafranov D-Shaped Equilibrium, Helical B-Lines & Tungsten Divertor!)
+// ============================================================================
+namespace {
+
+// Authentic D-T Burning Tokamak Plasma Shader (Transparent 150 MK X-Ray Core + Blazing Magenta-Violet Balmer-Alpha Edge!)
+const char* kTokamakPlasmaVS = R"(
+uniform vec4 uTokParams;  // x=time, y=q95, z=fusion_norm, w=kink_amp
+uniform vec4 uTokExtra;   // x=elm_amp, y=div_heat_norm, z=temp_norm, w=scenario_id
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+varying vec2 vUv;
+
+void main() {
+  vUv = uv;  // u = toroidal phi/(2pi), v = poloidal theta/(2pi)
+  vec3 p = position;
+  float tm = uTokParams.x;
+  float kink = uTokParams.w;
+  float elm = uTokExtra.x;
+  float phi = uv.x * 6.283185;
+  float th = uv.y * 6.283185;
+  // Live m=2, n=1 Kruskal-Shafranov helical kink disruption or H-mode ELM filament ripple!
+  if (kink > 0.002) {
+    float disp = kink * sin(2.0 * th - phi + tm * 6.5);
+    p += normal * disp;
+  }
+  if (elm > 0.05) {
+    float fil = elm * 0.032 * pow(0.5 + 0.5 * sin(8.0 * th - 3.0 * phi + tm * 9.0), 3.0);
+    p += normal * fil;
+  }
+  vec4 wp = modelMatrix * vec4(p, 1.0);
+  vWorldPos = wp.xyz;
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kTokamakPlasmaFS = R"(
+precision highp float;
+uniform vec4 uTokParams;  // x=time, y=q95, z=fusion_norm, w=kink_amp
+uniform vec4 uTokExtra;   // x=elm_amp, y=div_heat_norm, z=temp_norm, w=scenario_id
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+varying vec2 vUv;
+
+void main() {
+  vec3 N = normalize(vNormalW);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  float ndv = abs(dot(N, V));
+  float limb = pow(1.0 - ndv, 1.75);  // Authentic real tokamak camera look: blazing glowing limb, transparent hot core!
+
+  float tm = uTokParams.x;
+  float q95 = max(uTokParams.y, 1.15);
+  float fus = clamp(uTokParams.z, 0.15, 1.4);
+  float elm = uTokExtra.x;
+  float kink = uTokParams.w;
+
+  // Helical magnetic field-line plasma striations twisting with exact edge safety factor q_95!
+  float phi = vUv.x * 6.283185;
+  float th = vUv.y * 6.283185;
+  float hel1 = pow(0.5 + 0.5 * sin((phi - q95 * th) * 3.0 + tm * 4.5), 4.0);
+  float hel2 = pow(0.5 + 0.5 * sin((phi - q95 * th) * 7.0 - tm * 6.2), 6.0);
+
+  // Real JET / ITER / WEST optical emission spectrum:
+  // Deep hot core tint = electric sapphire-white; D_alpha (656 nm) edge scrape-off layer = vivid neon magenta-pink!
+  vec3 magenta_edge = vec3(1.00, 0.16, 0.72);
+  vec3 violet_halo  = vec3(0.58, 0.18, 1.00);
+  vec3 hot_white    = vec3(0.96, 0.94, 1.00);
+  vec3 elm_amber    = vec3(1.00, 0.58, 0.18);
+
+  // Lower X-point divertor leg extra brilliance near poloidal bottom (theta ~ 3*pi/2 -> vUv.y ~ 0.75)
+  float xpt = exp(-pow((vUv.y - 0.75) / 0.10, 2.0));
+  vec3 col = mix(violet_halo, magenta_edge, clamp(limb * 1.15 + 0.25, 0.0, 1.0)) * (0.45 + 1.35 * limb);
+  col += hot_white * (hel1 * 0.48 + hel2 * 0.65) * (0.35 + 0.65 * limb) * fus;
+  col += mix(magenta_edge, vec3(1.00, 0.82, 0.55), 0.55) * xpt * (0.65 + 0.95 * uTokExtra.y);
+  if (elm > 0.1) {
+    col += elm_amber * elm * hel2 * 1.15;
+  }
+  if (kink > 0.01) {
+    // Thermal quench disruption turns plasma turbulent orange-red & patchy!
+    col = mix(col, vec3(1.00, 0.30, 0.08) * (0.6 + 0.8 * hel1), 0.58);
+  }
+  float alpha = clamp(0.14 + 0.72 * limb + 0.28 * hel2 + 0.30 * xpt, 0.10, 0.94);
+  gl_FragColor = vec4(col * (0.75 + 0.45 * fus), alpha);
+}
+)";
+
+// Brushed Tungsten W-Monoblock Divertor Cassette Shader with Live Strike-Point Incandescence!
+const char* kDivertorWVS = R"(
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kDivertorWFS = R"(
+precision highp float;
+uniform vec4 uTokExtra;  // x=elm_amp, y=div_heat_norm, z=temp_norm, w=scenario_id
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+varying vec2 vUv;
+
+void main() {
+  vec3 N = normalize(vNormalW);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  vec3 L = normalize(vec3(0.5, 0.9, 0.4));
+  float diff = max(dot(N, L), 0.0);
+  float spec = pow(max(dot(reflect(-L, N), V), 0.0), 48.0);
+  // Segmented tungsten monoblock armor tiles
+  float tile = smoothstep(0.92, 0.98, abs(cos(vUv.x * 180.0)));
+  vec3 w_metal = vec3(0.28, 0.31, 0.35) * (1.0 - 0.35 * tile);
+  // Twin glowing incandescent strike-point bands heated by 10-25 MW/m^2 scrape-off-layer exhaust!
+  float strike = exp(-pow((vUv.y - 0.35) / 0.10, 2.0)) + exp(-pow((vUv.y - 0.65) / 0.10, 2.0));
+  float heat = clamp(uTokExtra.y + uTokExtra.x * 0.55, 0.1, 1.5);
+  vec3 incand = mix(vec3(0.95, 0.22, 0.03), vec3(1.00, 0.85, 0.42), clamp(heat * 0.72, 0.0, 1.0)) * strike * heat * 1.45;
+  vec3 col = w_metal * (0.28 + 0.72 * diff) + vec3(0.85, 0.90, 0.96) * spec * 0.55 + incand;
+  gl_FragColor = vec4(col, 1.0);
+}
+)";
+
+// Build exact Grad-Shafranov Miller D-Shaped Torus (partial sweep phi_max for 270-deg cutaway or full 360-deg!)
+std::shared_ptr<fs::BufferGeometry> buildMillerDTorusGeo(
+    double R0, double a, double kappa, double delta, double phi_start, double phi_end, int n_phi, int n_th) {
+  std::vector<float> pos, nrm, uvs;
+  std::vector<std::uint32_t> idx;
+  pos.reserve(static_cast<std::size_t>((n_phi + 1) * (n_th + 1) * 3));
+  nrm.reserve(static_cast<std::size_t>((n_phi + 1) * (n_th + 1) * 3));
+  uvs.reserve(static_cast<std::size_t>((n_phi + 1) * (n_th + 1) * 2));
+  idx.reserve(static_cast<std::size_t>(n_phi * n_th * 6));
+
+  for (int i = 0; i <= n_phi; ++i) {
+    const double uf = static_cast<double>(i) / static_cast<double>(n_phi);
+    const double phi = phi_start + uf * (phi_end - phi_start);
+    const double cp = std::cos(phi), sp = std::sin(phi);
+    for (int j = 0; j <= n_th; ++j) {
+      const double vf = static_cast<double>(j) / static_cast<double>(n_th);
+      const double th = vf * 2.0 * 3.14159265358979323846;
+      double R = 0.0, Z = 0.0;
+      evalMillerFluxSurface(R0, a, kappa, delta, 1.0, th, R, Z);
+      // Outward normal via finite-difference tangent along poloidal angle theta
+      double Rp = 0.0, Zp = 0.0, Rm = 0.0, Zm = 0.0;
+      evalMillerFluxSurface(R0, a, kappa, delta, 1.0, th + 0.01, Rp, Zp);
+      evalMillerFluxSurface(R0, a, kappa, delta, 1.0, th - 0.01, Rm, Zm);
+      const double dR = Rp - Rm, dZ = Zp - Zm;
+      const double nl = std::max(std::sqrt(dR * dR + dZ * dZ), 1.0e-6);
+      const double nR = dZ / nl;
+      const double nZ = -dR / nl;
+
+      pos.insert(pos.end(), {static_cast<float>(R * cp), static_cast<float>(0.48 + Z), static_cast<float>(R * sp)});
+      nrm.insert(nrm.end(), {static_cast<float>(nR * cp), static_cast<float>(nZ), static_cast<float>(nR * sp)});
+      uvs.insert(uvs.end(), {static_cast<float>(uf), static_cast<float>(vf)});
+    }
+  }
+  const int stride = n_th + 1;
+  for (int i = 0; i < n_phi; ++i) {
+    for (int j = 0; j < n_th; ++j) {
+      const std::uint32_t a0 = static_cast<std::uint32_t>(i * stride + j);
+      const std::uint32_t b0 = a0 + 1;
+      const std::uint32_t c0 = a0 + static_cast<std::uint32_t>(stride);
+      const std::uint32_t d0 = c0 + 1;
+      idx.insert(idx.end(), {a0, b0, c0, b0, d0, c0});
+    }
+  }
+  auto g = fs::make<fs::BufferGeometry>();
+  g->setAttribute("position", fs::attr(std::move(pos), 3));
+  g->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  g->setAttribute("uv", fs::attr(std::move(uvs), 2));
+  g->setIndex(idx);
+  g->computeBoundingSphere();
+  return g;
+}
+
+// Build a single massive D-Shaped Toroidal Field (TF) superconducting magnet coil at toroidal angle phi_coil!
+std::shared_ptr<fs::BufferGeometry> buildSingleDCoilGeo(double R0, double a, double kappa, double delta, double tube_r) {
+  const int n_th = 44;
+  const int n_s = 10;
+  std::vector<float> pos, nrm;
+  std::vector<std::uint32_t> idx;
+  pos.reserve(static_cast<std::size_t>((n_th + 1) * (n_s + 1) * 3));
+  nrm.reserve(static_cast<std::size_t>((n_th + 1) * (n_s + 1) * 3));
+  idx.reserve(static_cast<std::size_t>(n_th * n_s * 6));
+
+  for (int i = 0; i <= n_th; ++i) {
+    const double th = (static_cast<double>(i) / static_cast<double>(n_th)) * 2.0 * 3.14159265358979323846;
+    double R = 0.0, Z = 0.0, Rp = 0.0, Zp = 0.0, Rm = 0.0, Zm = 0.0;
+    evalMillerFluxSurface(R0, a, kappa, delta, 1.0, th, R, Z);
+    evalMillerFluxSurface(R0, a, kappa, delta, 1.0, th + 0.02, Rp, Zp);
+    evalMillerFluxSurface(R0, a, kappa, delta, 1.0, th - 0.02, Rm, Zm);
+    const double dR = Rp - Rm, dZ = Zp - Zm;
+    const double nl = std::max(std::sqrt(dR * dR + dZ * dZ), 1.0e-6);
+    const double nR = dZ / nl, nZ = -dR / nl;
+
+    for (int j = 0; j <= n_s; ++j) {
+      const double s = (static_cast<double>(j) / static_cast<double>(n_s)) * 2.0 * 3.14159265358979323846;
+      const double cs = std::cos(s), ss = std::sin(s);
+      const double rx = R + tube_r * nR * cs;
+      const double ry = 0.48 + Z + tube_r * nZ * cs;
+      const double rz = tube_r * 0.72 * ss;
+      pos.insert(pos.end(), {static_cast<float>(rx), static_cast<float>(ry), static_cast<float>(rz)});
+      nrm.insert(nrm.end(), {static_cast<float>(nR * cs), static_cast<float>(nZ * cs), static_cast<float>(ss)});
+    }
+  }
+  const int stride = n_s + 1;
+  for (int i = 0; i < n_th; ++i) {
+    for (int j = 0; j < n_s; ++j) {
+      const std::uint32_t a0 = static_cast<std::uint32_t>(i * stride + j);
+      const std::uint32_t b0 = a0 + 1;
+      const std::uint32_t c0 = a0 + static_cast<std::uint32_t>(stride);
+      const std::uint32_t d0 = c0 + 1;
+      idx.insert(idx.end(), {a0, b0, c0, b0, d0, c0});
+    }
+  }
+  auto g = fs::make<fs::BufferGeometry>();
+  g->setAttribute("position", fs::attr(std::move(pos), 3));
+  g->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  g->setIndex(idx);
+  g->computeBoundingSphere();
+  return g;
+}
+
+}  // namespace
+
+void setTokamakFusionCameraView(TokamakFusionPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // Inside Cutaway Vacuum Vessel Plasma Core Macro!
+    pe_scene.camera->position.set(0.76, 0.56, 0.86);
+    pe_scene.camera->lookAt(0.05, 0.48, 0.0);
+  } else if (pe_scene.view_mode == 2) {
+    // Top-Down Helical Magnetic Confinement Overview
+    pe_scene.camera->position.set(0.0, 2.38, 0.42);
+    pe_scene.camera->lookAt(0.0, 0.46, 0.0);
+  } else if (pe_scene.view_mode == 3) {
+    // Lower Tungsten Divertor X-Point & Strike-Point Heat Flux Macro
+    pe_scene.camera->position.set(0.85, 0.24, 1.05);
+    pe_scene.camera->lookAt(0.0, 0.18, 0.0);
+  } else {
+    // 0: 3/4 Cutaway ITER/SPARC Tokamak Reactor Hero
+    pe_scene.camera->position.set(1.18, 1.08, 1.56);
+    pe_scene.camera->lookAt(0.0, 0.46, 0.0);
+  }
+  pe_scene.camera->updateProjectionMatrix();
+}
+
+TokamakFusionPeScene buildTokamakFusion3DPEScene(const TokamakPlasmaFusion3DSolver& sim) {
+  TokamakFusionPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->background = fs::Color(0x03060eu);
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 10.0, 0.02, 40.0);
+
+  auto amb = fs::ambientLight(fs::Color(0x94a3b8u), 0.42);
+  out.scene->add(amb);
+  auto key = fs::directionalLight(fs::Color(0xf8fafcu), 1.32);
+  key->position.set(1.8, 2.8, 1.6);
+  out.scene->add(key);
+  auto rim = fs::directionalLight(fs::Color(0xe879f9u), 0.85);
+  rim->position.set(-1.6, 1.0, -1.4);
+  out.scene->add(rim);
+
+  out.tok_params_u = fs::uniform(fs::Vector4(0.0, 3.1, 1.0, 0.0));
+  out.tok_extra_u = fs::uniform(fs::Vector4(0.0, 0.6, 0.7, 0.0));
+
+  const auto& s = sim.summary();
+  const bool cut = sim.config().cutaway_vessel;
+  const double R_vis = 0.62;
+  const double a_vis = 0.22;
+
+  out.vessel_group = fs::make<fs::Group>();
+
+  // 1. Sleek Cryostat Floor Baseplate + Central Solenoid (CS) Superconducting Transformer Column!
+  {
+    fs::MaterialParams floor_p{};
+    floor_p.color = fs::Color(0x0b1220u); floor_p.specular = fs::Color(0x475569u); floor_p.shininess = 72.0;
+    auto floor = fs::make<fs::Mesh>(fs::cylinderGeometry(1.18, 1.24, 0.05, 56), fs::phong(floor_p));
+    floor->position.set(0.0, -0.025, 0.0);
+    out.vessel_group->add(floor);
+
+    // Central Solenoid column (machined titanium + copper winding collars)
+    fs::MaterialParams cs_p{};
+    cs_p.color = fs::Color(0x475569u); cs_p.specular = fs::Color(0xe2e8f0u); cs_p.shininess = 110.0;
+    auto cs = fs::make<fs::Mesh>(fs::cylinderGeometry(0.18, 0.18, 0.96, 36), fs::phong(cs_p));
+    cs->position.set(0.0, 0.48, 0.0);
+    out.vessel_group->add(cs);
+
+    fs::MaterialParams cu_p{};
+    cu_p.color = fs::Color(0xc27828u); cu_p.specular = fs::Color(0xfde68au); cu_p.shininess = 120.0;
+    for (int k = 0; k < 5; ++k) {
+      auto ring = fs::make<fs::Mesh>(fs::torusGeometry(0.19, 0.018, 12, 36), fs::phong(cu_p));
+      ring->rotation.set(1.5707963, 0.0, 0.0);
+      ring->position.set(0.0, 0.16 + k * 0.16, 0.0);
+      out.vessel_group->add(ring);
+    }
+
+    // 270-deg Cutaway Brushed Steel & Beryllium First-Wall Blanket Vacuum Vessel!
+    fs::MaterialParams vv_p{};
+    vv_p.color = fs::Color(0x64748bu); vv_p.specular = fs::Color(0xf8fafcu); vv_p.shininess = 105.0;
+    vv_p.side = fs::Side::Double;
+    const double phi0 = cut ? 1.05 : 0.0;
+    const double phi1 = cut ? (2.0 * 3.14159265 + 0.10) : (2.0 * 3.14159265);
+    auto vv = fs::make<fs::Mesh>(
+        buildMillerDTorusGeo(R_vis, a_vis * 1.24, s.elongation_k, s.triangularity_d, phi0, phi1, 56, 32),
+        fs::phong(vv_p));
+    out.vessel_group->add(vv);
+
+    // 14 Massive D-Shaped Superconducting Toroidal Field (TF) Magnets (leaving front 110-deg cutaway open!)
+    const bool is_sparc = (sim.config().scenario == TokamakScenario::SparcHts12T);
+    fs::MaterialParams tf_p{};
+    tf_p.color = fs::Color(is_sparc ? 0x0ea5e9u : 0xb45309u);  // SPARC REBCO sapphire-blue vs ITER Nb3Sn copper-bronze!
+    tf_p.specular = fs::Color(0xfef3c7u); tf_p.shininess = 115.0;
+    auto coil_geo = buildSingleDCoilGeo(R_vis, a_vis * 1.46, s.elongation_k, s.triangularity_d, 0.030);
+    const int n_coils = 14;
+    for (int k = 0; k < n_coils; ++k) {
+      const double ang = static_cast<double>(k) * (2.0 * 3.14159265 / n_coils);
+      // Skip front viewing wedge (+X/+Z quadrant) when cutaway_vessel is ON so burning plasma shines wide open!
+      if (cut && ang > 0.15 && ang < 1.35) continue;
+      auto coil = fs::make<fs::Mesh>(coil_geo, fs::phong(tf_p));
+      coil->rotation.set(0.0, -ang, 0.0);
+      out.vessel_group->add(coil);
+    }
+
+    // 3 Outer Poloidal Field (PF) Superconducting Equilibrium Ring Coils
+    fs::MaterialParams pf_p{};
+    pf_p.color = fs::Color(0x334155u); pf_p.specular = fs::Color(0x94a3b8u); pf_p.shininess = 95.0;
+    for (double py : {0.14, 0.84}) {
+      auto pf = fs::make<fs::Mesh>(fs::torusGeometry(1.02, 0.026, 12, 64), fs::phong(pf_p));
+      pf->rotation.set(1.5707963, 0.0, 0.0);
+      pf->position.set(0.0, py, 0.0);
+      out.vessel_group->add(pf);
+    }
+  }
+  out.scene->add(out.vessel_group);
+
+  // 2. Glowing Hot Tungsten W-Monoblock Divertor Cassette Ring right beneath lower plasma X-point!
+  {
+    fs::MaterialParams dp{};
+    dp.side = fs::Side::Double;
+    auto dmat = fs::shaderMaterial(kDivertorWVS, kDivertorWFS, {{"uTokExtra", out.tok_extra_u}}, dp);
+    out.divertor_mesh = fs::make<fs::Mesh>(fs::torusGeometry(R_vis - 0.04, 0.052, 16, 64), dmat);
+    out.divertor_mesh->rotation.set(1.5707963, 0.0, 0.0);
+    out.divertor_mesh->position.set(0.0, 0.09, 0.0);
+    out.scene->add(out.divertor_mesh);
+  }
+
+  // 3. Nested Volumetric Glowing D-T Burning Plasma Torus (Outer Magenta Balmer-Alpha Edge + Inner Core Glow)!
+  {
+    fs::MaterialParams pp{};
+    pp.transparent = true;
+    pp.depthWrite = false;
+    pp.side = fs::Side::Double;
+    pp.blending = fs::Blending::Additive;
+    auto pmat = fs::shaderMaterial(
+        kTokamakPlasmaVS, kTokamakPlasmaFS,
+        {{"uTokParams", out.tok_params_u}, {"uTokExtra", out.tok_extra_u}},
+        pp);
+    out.plasma_outer_mesh = fs::make<fs::Mesh>(
+        buildMillerDTorusGeo(R_vis, a_vis * 0.98, s.elongation_k, s.triangularity_d, 0.0, 2.0 * 3.14159265, 72, 36),
+        pmat);
+    out.plasma_core_mesh = fs::make<fs::Mesh>(
+        buildMillerDTorusGeo(R_vis, a_vis * 0.56, s.elongation_k, s.triangularity_d, 0.0, 2.0 * 3.14159265, 56, 24),
+        pmat);
+    out.scene->add(out.plasma_core_mesh);
+    out.scene->add(out.plasma_outer_mesh);
+  }
+
+  // 4. 180 Helical Guiding-Center D-T Ions & 3.5 MeV Fusion Alpha Particles (`fs::Points`)!
+  {
+    out.ion_points = fs::make<fs::Points>(
+        fs::make<fs::BufferGeometry>(), createVolumetricPlumeMaterial(14.0, true, "tok49_fusion_ions"));
+    out.ion_points->renderOrder = 16;
+    out.ion_points->frustumCulled = false;
+    out.scene->add(out.ion_points);
+  }
+
+  setTokamakFusionCameraView(out, 0);
+  syncTokamakFusion3DPEScene(out, sim);
+  return out;
+}
+
+void syncTokamakFusion3DPEScene(TokamakFusionPeScene& pe_scene, const TokamakPlasmaFusion3DSolver& sim) {
+  const auto& cfg = sim.config();
+  const auto& s = sim.summary();
+
+  const double fus_norm = std::clamp(s.fusion_power_mw / 520.0, 0.22, 1.45);
+  const double kink_amp = s.kink_disrupting ? 0.055 : 0.0;
+  const double elm_amp = s.elm_burst_active ? 1.0 : 0.0;
+  const double div_norm = std::clamp(s.divertor_heat_mw_m2 / 14.0, 0.15, 1.5);
+  const double temp_norm = std::clamp(cfg.core_temp_kev / 20.0, 0.1, 1.5);
+
+  if (pe_scene.tok_params_u) {
+    pe_scene.tok_params_u->value = fs::Vector4(s.sim_time, s.q95_safety, fus_norm, kink_amp);
+  }
+  if (pe_scene.tok_extra_u) {
+    pe_scene.tok_extra_u->value = fs::Vector4(elm_amp, div_norm, temp_norm, static_cast<double>(cfg.scenario));
+  }
+
+  if (pe_scene.ion_points && pe_scene.ion_points->geometry) {
+    const auto& pts = sim.particles();
+    std::vector<float> pos, col;
+    pos.reserve(pts.size() * 3u);
+    col.reserve(pts.size() * 3u);
+    for (const auto& p : pts) {
+      pos.push_back(p.x);
+      pos.push_back(p.y);
+      pos.push_back(p.z);
+      if (p.is_alpha) {
+        // Blazing gold-white 3.5 MeV fusion alpha particles!
+        col.push_back(1.00f); col.push_back(0.84f); col.push_back(0.28f);
+      } else {
+        // Electric cyan-magenta D-T fuel ions
+        col.push_back(0.45f); col.push_back(0.85f); col.push_back(1.00f);
+      }
+    }
+    pe_scene.ion_points->geometry->setAttribute("position", fs::attr(std::move(pos), 3));
+    pe_scene.ion_points->geometry->setAttribute("color", fs::attr(std::move(col), 3));
+    pe_scene.ion_points->geometry->computeBoundingSphere();
+  }
+
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 

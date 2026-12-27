@@ -184,6 +184,7 @@ jobs:
             src/physics/sonoluminescence_cavitation_3d_solver.cpp \
             src/physics/superconductor_levitation_3d_solver.cpp \
             src/physics/atmospheric_optics_aurora_3d_solver.cpp \
+            src/physics/tokamak_plasma_fusion_3d_solver.cpp \
             external/progressive-engine/src/physics/pe_destructible_world.cpp \
             external/progressive-engine/src/physics/pe_glass_fracture.cpp \
             src/physics/vv_benchmark_suite.cpp \

@@ -73,6 +73,7 @@
 #include "physics/sonoluminescence_cavitation_3d_solver.h"
 #include "physics/superconductor_levitation_3d_solver.h"
 #include "physics/atmospheric_optics_aurora_3d_solver.h"
+#include "physics/tokamak_plasma_fusion_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -2086,6 +2087,24 @@ struct AtmoOpticsPeScene {
 [[nodiscard]] AtmoOpticsPeScene buildAtmoOptics3DPEScene(const AtmosphericOpticsAurora3DSolver& sim);
 void syncAtmoOptics3DPEScene(AtmoOpticsPeScene& pe_scene, const AtmosphericOpticsAurora3DSolver& sim);
 void setAtmoOpticsCameraView(AtmoOpticsPeScene& pe_scene, int view_idx);
+
+/// Scene 131 (Tab #87): 3D ITER/SPARC Tokamak Magnetic Confinement Fusion Plasma Reactor Lab!
+struct TokamakFusionPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> plasma_outer_mesh;
+  std::shared_ptr<fs::Mesh> plasma_core_mesh;
+  std::shared_ptr<fs::Mesh> divertor_mesh;
+  std::shared_ptr<fs::Group> vessel_group;
+  std::shared_ptr<fs::Points> ion_points;
+  fs::UniformPtr tok_params_u;   // (time, q95, fusion_norm, kink_amp)
+  fs::UniformPtr tok_extra_u;    // (elm_amp, div_heat_norm, temp_norm, scenario_id)
+  int view_mode = 0;  // 0=3/4 Cutaway Reactor Hero, 1=Inside Vacuum Vessel Macro, 2=Top Helical Flux, 3=Divertor X-Point
+};
+
+[[nodiscard]] TokamakFusionPeScene buildTokamakFusion3DPEScene(const TokamakPlasmaFusion3DSolver& sim);
+void syncTokamakFusion3DPEScene(TokamakFusionPeScene& pe_scene, const TokamakPlasmaFusion3DSolver& sim);
+void setTokamakFusionCameraView(TokamakFusionPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

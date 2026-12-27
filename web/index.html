@@ -155,6 +155,7 @@
     <button class="tab" data-tab="sonoluminescence_cavitation_46" data-cat="fluids" data-i18n="showcase.sonoluminescence_cavitation_46">3D Sonoluminescence &amp; Cavitation Micro-Jet Lab (Keller-Miksis Star-in-a-Jar 20,000 K Flash &amp; Bronze Propeller Erosion)</button>
     <button class="tab" data-tab="superconductor_levitation_47" data-cat="quantum" data-i18n="showcase.superconductor_levitation_47">3D Type-II Superconductor Quantum Levitation &amp; Mobius Flux Pinning (YBCO 77 K, Abrikosov Vortices &amp; 92 K Quench)</button>
     <button class="tab" data-tab="atmospheric_optics_aurora_48" data-cat="electromagnetism" data-i18n="showcase.atmospheric_optics_aurora_48">3D Atmospheric Optics &amp; Volumetric Aurora Borealis Lab (42/51 deg Double Rainbow, 22 deg Ice Sundogs &amp; 557.7/630 nm Curtains)</button>
+    <button class="tab" data-tab="tokamak_plasma_fusion_49" data-cat="quantum" data-i18n="showcase.tokamak_plasma_fusion_49">3D ITER/SPARC Tokamak Magnetic Fusion Plasma Lab (Bosch-Hale D-T Ignition Q&gt;10, D-Coils, Tungsten Divertor &amp; Kink Disruption)</button>
   </nav>
 
   <main class="workspace">
@@ -4195,6 +4196,57 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m87" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m87_scen">Tokamak Magnetic Confinement Regime</span>
+          <select id="inp-m87-scen">
+            <option value="iter_q10_burning">ITER 5.3 T / 15 MA Burning D-T Plasma (Q &gt; 10, ~600 MW Fusion Power)</option>
+            <option value="sparc_hts_12t">Compact High-Field 12.2 T REBCO HTS SPARC Tokamak (59 MPa B-Pressure)</option>
+            <option value="elm_edge_burst">H-Mode Type-I ELM Pedestal Filament Eruption &amp; Divertor Heat Spike</option>
+            <option value="kink_disruption">Kruskal-Shafranov Low-q95 (&lt; 2.0) Helical Kink Disruption &amp; Quench</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m87_view">3D Fusion Reactor Camera</span>
+          <select id="inp-m87-view">
+            <option value="0">3/4 Cutaway Tokamak D-Coils &amp; Burning Plasma Hero</option>
+            <option value="1">Inside Vacuum Vessel Plasma Chamber Macro</option>
+            <option value="2">Top-Down Helical Magnetic Confinement View</option>
+            <option value="3">Glowing Tungsten Divertor X-Point Strike Macro</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m87_bt">Toroidal Magnetic Field on Axis B_t (Tesla)</span>: <strong id="val-m87-bt">5.3</strong></span>
+          <input id="inp-m87-bt" type="range" min="2.2" max="14.0" step="0.1" value="5.3" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m87_ip">Toroidal Plasma Current I_p (MA)</span>: <strong id="val-m87-ip">15.0</strong></span>
+          <input id="inp-m87-ip" type="range" min="4.0" max="24.0" step="0.5" value="15.0" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m87_ti">Core D-T Ion Temperature T_i (keV) [1 keV = 11.6 MK]</span>: <strong id="val-m87-ti">14.5</strong></span>
+          <input id="inp-m87-ti" type="range" min="2.5" max="32.0" step="0.5" value="14.5" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m87_ne">Core Electron Density n_e (x 10^20 m^-3)</span>: <strong id="val-m87-ne">1.05</strong></span>
+          <input id="inp-m87-ne" type="range" min="0.30" max="3.50" step="0.05" value="1.05" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m87_aux">Auxiliary NBI + ECRH Heating Power P_aux (MW)</span>: <strong id="val-m87-aux">50</strong></span>
+          <input id="inp-m87-aux" type="range" min="10" max="120" step="2" value="50" />
+        </label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:12px;cursor:pointer;">
+          <span><input id="inp-m87-cut" type="checkbox" checked style="width:auto;" /> <span data-i18n="ui.m87_cut">270° Vessel &amp; TF D-Coil Cutaway (View Burning Plasma)</span></span>
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m87_plot">Exact Bosch-Hale D-T Reactivity &lt;sigma*v&gt;(T) &amp; Lawson Ignition Peak</span>
+          <canvas id="canvas-m87-plot" width="320" height="126" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#020612;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m87-p1" type="button" data-i18n="ui.m87_btn_p1">ITER Q=10</button>
+          <button id="btn-m87-p2" type="button" data-i18n="ui.m87_btn_p2">SPARC 12T</button>
+          <button id="btn-m87-p3" type="button" data-i18n="ui.m87_btn_p3">ELM Burst</button>
+          <button id="btn-m87-p4" type="button" data-i18n="ui.m87_btn_p4">Kink q&lt;2</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m87-elm" type="button" data-i18n="ui.m87_elm">Trigger ELM Burst!</button>
+          <button id="btn-m87-reset" type="button" class="primary" data-i18n="ui.m87_reset">Reset Reactor</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -4300,8 +4352,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=135"></script>
+  <script src="quasiray_webgpu.js?v=136"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=135"></script>
+  <script src="app.js?v=136"></script>
 </body>
 </html>
