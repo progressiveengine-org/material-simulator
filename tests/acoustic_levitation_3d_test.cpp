@@ -42,7 +42,8 @@ int main() {
     if (!(std::abs(depth_2a / depth - 8.0) < 1e-6)) return 6;
   }
 
-  // 3. Radiation-force vs weight: heavy large glass beads fall (margin < 1), light EPS beads levitate (margin > 1).
+  // 3. Radiation force vs weight: the peak force scales with p0^2 but NOT with bead radius (force and weight
+  //    both go as a^3), so levitation depends on pressure vs density: 900 Pa cannot hold a dense glass bead.
   {
     AcousticLevitationConfig light{};
     light.bead_radius_mm = 0.75;
@@ -51,13 +52,13 @@ int main() {
     AcousticLevitation3DSolver s_light(light);
 
     AcousticLevitationConfig heavy = light;
-    heavy.bead_radius_mm = 2.10;
     heavy.bead_density = 2200.0;
+    heavy.pressure_pa = 900.0;
     AcousticLevitation3DSolver s_heavy(heavy);
 
-    std::cout << "[Force vs Weight] EPS margin=" << s_light.summary().levitation_margin
+    std::cout << "[Force vs Weight] EPS 2500Pa margin=" << s_light.summary().levitation_margin
               << " (levitates=" << (s_light.summary().levitates ? "yes" : "no") << ")"
-              << " | heavy margin=" << s_heavy.summary().levitation_margin
+              << " | dense 900Pa margin=" << s_heavy.summary().levitation_margin
               << " (levitates=" << (s_heavy.summary().levitates ? "yes" : "no") << ")\n";
     if (!s_light.summary().all_finite) return 7;
     if (!(s_light.summary().levitates && s_light.summary().levitation_margin > 1.5)) return 8;
