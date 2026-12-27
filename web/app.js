@@ -1445,7 +1445,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=115";
+  const WASM_VER = "v=116";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;

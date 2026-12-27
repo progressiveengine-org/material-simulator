@@ -27980,17 +27980,20 @@ vec3 shadePalmWithOxideFilm(vec3 pos, vec3 N, vec3 V, float plateTempC) {
   float fFresh = fTex.b;
 
   if (fThick > 0.015 || fCrease > 0.015) {
-    // Gallium oxide film settles darker & denser inside palmar creases and skin micro-grooves!
-    float grooveBoost = 0.72 + 0.38 * (1.0 - ridges) + 0.85 * crease;
-    float stainCov = clamp(fThick * grooveBoost + fCrease * crease * 0.82, 0.0, 0.95);
-    float sheen = clamp(fThick * 0.62 + fFresh * 0.55, 0.0, 0.90);
+    // Realistic metallic silvery-graphite Ga2O3 smear film coating skin pores & settling dark into palmar creases!
+    float band = smoothstep(0.04, 0.55, fThick);
+    float stainCov = clamp(band * (0.76 + 0.24 * (1.0 - ridges)) + fCrease * crease * 0.90, 0.0, 0.96);
+    float sheen = clamp(band * 0.75 + fFresh * 0.55, 0.0, 0.95);
 
     vec3 Rfilm = reflect(-V, Nskin);
     vec3 studioRef = sampleChromeStudio(Rfilm, plateTempC);
-    // Oxidized graphite-silver Ga2O3 base + gleaming bluish-silver mirror reflection where fresh!
-    vec3 matteOxide = mix(vec3(0.22, 0.25, 0.30), vec3(0.44, 0.49, 0.56), fFresh) * (0.35 + 0.75 * max(ndl, 0.0));
-    vec3 mirrorOxide = studioRef * vec3(0.76, 0.83, 0.93) * (0.45 + 0.55 * pow(1.0 - max(dot(Nskin, V), 0.0), 3.0));
-    vec3 filmCol = mix(matteOxide, mirrorOxide, sheen * 0.68) * (1.0 - 0.30 * crease);
+    float filmSpec = pow(max(dot(Nskin, Hkey), 0.0), 52.0) * (0.85 + 0.75 * fFresh);
+    // Rubbed graphite-silver metallic gallium oxide base + crisp bluish-silver specular gleam on smeared ribbon!
+    vec3 oxideBase = mix(vec3(0.24, 0.27, 0.32), vec3(0.54, 0.60, 0.68), 0.45 * fFresh + 0.30 * ridges);
+    vec3 matteOxide = oxideBase * (0.42 + 0.85 * max(ndl, 0.0)) + vec3(0.84, 0.91, 1.0) * filmSpec;
+    vec3 mirrorOxide = studioRef * vec3(0.76, 0.84, 0.95) * (0.55 + 0.45 * pow(1.0 - max(dot(Nskin, V), 0.0), 3.0))
+                     + oxideBase * 0.28 + vec3(0.88, 0.94, 1.0) * filmSpec * 0.75;
+    vec3 filmCol = mix(matteOxide, mirrorOxide, sheen * 0.62) * (1.0 - 0.38 * crease);
     skinCol = mix(skinCol, filmCol, stainCov);
   }
 

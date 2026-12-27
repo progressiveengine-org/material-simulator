@@ -4365,14 +4365,15 @@ struct Pe3DViewportApp {
           if (lm37_view == 1) {
             tx = 0.0; ty = 0.06; tz = 0.0; dist = 0.88;
           } else if (lm37_view == 2) {
-            tx = 0.0; ty = 0.04; tz = 0.0; dist = 1.05;
+            tx = 0.0; ty = 0.04; tz = (lm37_scen == "oxide_film_trail") ? 0.02 : 0.0;
+            dist = (lm37_scen == "oxide_film_trail") ? 0.78 : 1.05;
           } else if (lm37_view == 3) {
             tx = 0.0; ty = 0.09; tz = 0.0; dist = 0.62;
           } else {
             tx = 0.0;
-            ty = (lm37_scen == "oxide_film_trail") ? 0.05 : 0.07;
+            ty = (lm37_scen == "oxide_film_trail") ? 0.045 : 0.07;
             tz = (lm37_scen == "oxide_film_trail") ? 0.02 : 0.0;
-            dist = (lm37_scen == "four_metal_melt_race") ? 1.12 : ((lm37_scen == "oxide_film_trail") ? 0.96 : 1.02);
+            dist = (lm37_scen == "four_metal_melt_race") ? 1.12 : ((lm37_scen == "oxide_film_trail") ? 0.74 : 1.02);
           }
         }
         break;
