@@ -1829,7 +1829,7 @@
         const dt2 = pNum("inp-m100-detune", 0.0);
         const t1 = pNum("inp-m100-t1", 120);
         const t2 = pNum("inp-m100-t2", 85);
-        pe3dMod.ccall("pe3d_set_quantum_params", null,
+        pe3dMod.ccall("pe3d_qc_set_params", null,
           ["string", "number", "number", "number", "number", "number"],
           [sc100, rb, dt2, t1, t2, immediate ? 1 : 0]);
       }
@@ -13857,7 +13857,7 @@
     document.getElementById("inp-m100-view").value = String(viewIdx);
     simClockS = 0;
     pushSlidersToPe3D("quantum_computing_bloch_62", true);
-    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_quantum_set_view", null, ["number"], [viewIdx]);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_qc_set_view", null, ["number"], [viewIdx]);
     if (msg) showPe3DInspector(msg);
     forceTelemetryRefresh = true;
   }
@@ -13871,7 +13871,7 @@
   });
   document.getElementById("inp-m100-view").addEventListener("change", () => {
     const v = parseInt(document.getElementById("inp-m100-view").value, 10) || 0;
-    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_quantum_set_view", null, ["number"], [v]);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_qc_set_view", null, ["number"], [v]);
   });
   ["inp-m100-rabi", "inp-m100-detune", "inp-m100-t1", "inp-m100-t2"].forEach((id) => {
     document.getElementById(id).addEventListener("input", () => {
@@ -13899,12 +13899,12 @@
       "GROVER 2-QUBIT: Oracle sign-flip plus diffusion about the mean converges to |11> in ONE iteration!");
   });
   document.getElementById("btn-m100-gate").addEventListener("click", () => {
-    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_quantum_gate", null, [], []);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_qc_gate", null, [], []);
     showPe3DInspector("HADAMARD + CNOT APPLIED: Maximally entangled Bell state |Phi+> prepared!");
     forceTelemetryRefresh = true;
   });
   document.getElementById("btn-m100-pi").addEventListener("click", () => {
-    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_quantum_pi_pulse", null, [], []);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_qc_pi_pulse", null, [], []);
     showPe3DInspector("PI PULSE (X GATE) APPLIED: Qubit A rotated by 180 degrees about the X axis!");
     forceTelemetryRefresh = true;
   });
@@ -16180,8 +16180,8 @@
     let pd = null;
     try {
       if (pe3dReady && pe3dMod) {
-        s = JSON.parse(pe3dMod.ccall("pe3d_quantum_status_json", "string", [], []) || "{}");
-        pd = JSON.parse(pe3dMod.ccall("pe3d_quantum_plot_json", "string", [], []) || "null");
+        s = JSON.parse(pe3dMod.ccall("pe3d_qc_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_qc_plot_json", "string", [], []) || "null");
       }
     } catch (_e) {}
     if (pd && pd.pts) drawQuantumRabiPlot(pd);

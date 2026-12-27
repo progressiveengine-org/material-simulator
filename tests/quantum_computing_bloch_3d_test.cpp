@@ -37,7 +37,7 @@ int main() {
     cfg.scenario = QuantumComputingScenario::BellStateEntanglement;
     cfg.t1_us = 5000.0;
     cfg.t2_us = 5000.0;  // Effectively noiseless for this check
-    QuantumComputingBloch3DSolver sim(cfg, 0);
+    QuantumComputingBloch3DSolver sim(cfg);
     const auto s = sim.summary();
     assert(s.all_finite);
     assert(s.concurrence > 0.95);
@@ -57,7 +57,7 @@ int main() {
     cfg.scenario = QuantumComputingScenario::GroverSearch2Qubit;
     cfg.t1_us = 5000.0;
     cfg.t2_us = 5000.0;
-    QuantumComputingBloch3DSolver sim(cfg, 0);
+    QuantumComputingBloch3DSolver sim(cfg);
     const auto s = sim.summary();
     assert(s.all_finite);
     assert(s.p11 > 0.95);   // Exact 100% in the ideal limit!
@@ -73,7 +73,7 @@ int main() {
     cfg.scenario = QuantumComputingScenario::BellStateEntanglement;
     cfg.t1_us = 60.0;
     cfg.t2_us = 40.0;
-    QuantumComputingBloch3DSolver sim(cfg, 0);
+    QuantumComputingBloch3DSolver sim(cfg);
     // Advance well past T2 (each frame contributes 14 us * 0.02 * ... -> iterate enough frames)
     for (int i = 0; i < 4000; ++i) sim.step(0.05);
     const auto s = sim.summary();
@@ -94,7 +94,7 @@ int main() {
     cfg.detuning_mhz = 6.0;
     cfg.t1_us = 4000.0;
     cfg.t2_us = 4000.0;
-    QuantumComputingBloch3DSolver sim(cfg, 0);
+    QuantumComputingBloch3DSolver sim(cfg);
     double max_abs_y = 0.0;
     for (int i = 0; i < 900; ++i) {
       sim.step(0.02);

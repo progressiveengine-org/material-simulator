@@ -11889,7 +11889,7 @@ PE3D_EXPORT const char* pe3d_galaxy_plot_json() {
 }
 
 // Scene 144 (Tab #100 - 100th LAB!): 3D Multi-Qubit Bloch Sphere Quantum Computing exports!
-PE3D_EXPORT void pe3d_set_quantum_params(
+PE3D_EXPORT void pe3d_qc_set_params(
     const char* scenario, double rabi_mhz, double detune_mhz, double t1_us, double t2_us, int rebuild) {
   const std::string next_scen = (scenario && scenario[0]) ? std::string(scenario) : g_app.qc_scen;
   const bool scen_changed = (next_scen != g_app.qc_scen);
@@ -11910,7 +11910,7 @@ PE3D_EXPORT void pe3d_set_quantum_params(
     if (g_app.qc_pe.scene) ms::syncQuantumComputingBloch3DPEScene(g_app.qc_pe, *g_app.qc_sim);
   }
 }
-PE3D_EXPORT void pe3d_quantum_set_view(int view_idx) {
+PE3D_EXPORT void pe3d_qc_set_view(int view_idx) {
   g_app.qc_view = std::clamp(view_idx, 0, 2);
   if (g_app.qc_pe.scene) ms::setQuantumComputingBlochCameraView(g_app.qc_pe, g_app.qc_view);
   if (g_app.qc_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.03; }
@@ -11918,26 +11918,26 @@ PE3D_EXPORT void pe3d_quantum_set_view(int view_idx) {
   else { g_app.orbit.target_yaw = 0.50; g_app.orbit.target_pitch = 0.36; }
   g_app.orbit.target_zoom = 1.0;
 }
-PE3D_EXPORT void pe3d_quantum_gate() {
+PE3D_EXPORT void pe3d_qc_gate() {
   if (!g_app.qc_sim) g_app.rebuildQuantumComputer62();
   if (g_app.qc_sim) {
     g_app.qc_sim->triggerGateSequence();
     if (g_app.qc_pe.scene) ms::syncQuantumComputingBloch3DPEScene(g_app.qc_pe, *g_app.qc_sim);
   }
 }
-PE3D_EXPORT void pe3d_quantum_pi_pulse() {
+PE3D_EXPORT void pe3d_qc_pi_pulse() {
   if (!g_app.qc_sim) g_app.rebuildQuantumComputer62();
   if (g_app.qc_sim) {
     g_app.qc_sim->applyPiPulse();
     if (g_app.qc_pe.scene) ms::syncQuantumComputingBloch3DPEScene(g_app.qc_pe, *g_app.qc_sim);
   }
 }
-PE3D_EXPORT const char* pe3d_quantum_status_json() {
+PE3D_EXPORT const char* pe3d_qc_status_json() {
   if (!g_app.qc_sim) g_app.rebuildQuantumComputer62();
   g_app.last_qc_json = g_app.qc_sim ? g_app.qc_sim->statusJson() : "{}";
   return g_app.last_qc_json.c_str();
 }
-PE3D_EXPORT const char* pe3d_quantum_plot_json() {
+PE3D_EXPORT const char* pe3d_qc_plot_json() {
   if (!g_app.qc_sim) g_app.rebuildQuantumComputer62();
   g_app.last_qc_plot_json = g_app.qc_sim ? g_app.qc_sim->rabiPlotJson() : "{}";
   return g_app.last_qc_plot_json.c_str();
