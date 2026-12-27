@@ -1074,5 +1074,19 @@
   "ui.m90_btn_p3": "68+12 EMRI",
   "ui.m90_btn_p4": "LIGO-Ring",
   "ui.m90_merge": "Verschmelzung ausloesen!",
-  "ui.m90_reset": "Inspiral zuruecksetzen"
+  "ui.m90_reset": "Inspiral zuruecksetzen",
+  "showcase.acoustic_levitation_hologram_53": "3D Ultraschall-Phased-Array-Akustiklevitation, Gor'kov-Fallen & Phasenholographie",
+  "ui.m91_scen": "Akustiklevitations- & Holographieregime",
+  "ui.m91_view": "3D-Akustikbank-Kamera",
+  "ui.m91_freq": "Ultraschall-Traegerfrequenz f (kHz)",
+  "ui.m91_press": "Wandler-Druckamplitude p0 (Pa)",
+  "ui.m91_bead": "Kugelradius a (mm)",
+  "ui.m91_rho": "Kugeldichte rho (kg/m^3) [EPS ~1050, Glas 2200]",
+  "ui.m91_relief": "Druckrelief-Amplitude",
+  "ui.m91_plot": "Axiales Druck- / Gor'kov-Potentialprofil & Fallenhoehen",
+  "ui.m91_btn_p1": "Traktorstrahl",
+  "ui.m91_btn_p2": "Stehwelle",
+  "ui.m91_btn_p3": "Bessel-Wirbel",
+  "ui.m91_btn_p4": "Hologramm",
+  "ui.m91_levitate": "Maximale Levitation!"
 }

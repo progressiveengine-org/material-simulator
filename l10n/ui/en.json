@@ -1074,5 +1074,19 @@
   "ui.m90_btn_p3": "68+12 EMRI",
   "ui.m90_btn_p4": "LIGO Ring",
   "ui.m90_merge": "Plunge to Merger!",
-  "ui.m90_reset": "Reset Inspiral"
+  "ui.m90_reset": "Reset Inspiral",
+  "showcase.acoustic_levitation_hologram_53": "3D Ultrasonic Phased-Array Acoustic Levitation, Gor'kov Radiation-Force Trapping & Phase Holography Lab",
+  "ui.m91_scen": "Acoustic Levitation & Holography Regime",
+  "ui.m91_view": "3D Acoustic Bench Camera",
+  "ui.m91_freq": "Ultrasonic Carrier Frequency f (kHz)",
+  "ui.m91_press": "Transducer Pressure Amplitude p0 (Pa)",
+  "ui.m91_bead": "Bead Radius a (mm)",
+  "ui.m91_rho": "Bead Density rho (kg/m^3) [EPS ~1050, Glass 2200]",
+  "ui.m91_relief": "Pressure-Relief Sheet Amplitude",
+  "ui.m91_plot": "Axial Pressure / Gor'kov Potential Profile & Trap Heights",
+  "ui.m91_btn_p1": "Tractor Beam",
+  "ui.m91_btn_p2": "Standing Wave",
+  "ui.m91_btn_p3": "Bessel Vortex",
+  "ui.m91_btn_p4": "Hologram",
+  "ui.m91_levitate": "Max Ultrasonic Levitation!"
 }

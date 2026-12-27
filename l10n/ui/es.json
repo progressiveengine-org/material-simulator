@@ -1074,5 +1074,19 @@
   "ui.m90_btn_p3": "68+12 EMRI",
   "ui.m90_btn_p4": "Anillo LIGO",
   "ui.m90_merge": "Iniciar Fusion!",
-  "ui.m90_reset": "Reiniciar Espiral"
+  "ui.m90_reset": "Reiniciar Espiral",
+  "showcase.acoustic_levitation_hologram_53": "3D Levitacion Acustica de Array en Fase, Atrapamiento Gor'kov y Holografia de Fase",
+  "ui.m91_scen": "Regimen de Levitacion Acustica y Holografia",
+  "ui.m91_view": "Camara del Banco Acustico 3D",
+  "ui.m91_freq": "Frecuencia Portadora Ultrasónica f (kHz)",
+  "ui.m91_press": "Amplitud de Presion del Transductor p0 (Pa)",
+  "ui.m91_bead": "Radio de la Esfera a (mm)",
+  "ui.m91_rho": "Densidad de la Esfera rho (kg/m^3) [EPS ~1050, Vidrio 2200]",
+  "ui.m91_relief": "Amplitud del Relieve de Presion",
+  "ui.m91_plot": "Perfil Axial de Presion / Potencial Gor'kov y Alturas de Trampa",
+  "ui.m91_btn_p1": "Rayo Tractor",
+  "ui.m91_btn_p2": "Onda Estacionaria",
+  "ui.m91_btn_p3": "Vortice Bessel",
+  "ui.m91_btn_p4": "Holograma",
+  "ui.m91_levitate": "Levitacion Maxima!"
 }

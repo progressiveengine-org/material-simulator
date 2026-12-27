@@ -37500,6 +37500,250 @@ void syncGravitationalWaves3DPEScene(GravitationalWavesPeScene& pe_scene, const 
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 135 (Tab #91): 3D Ultrasonic Phased-Array Acoustic Levitation,
+// Gor'kov Radiation-Force Trapping & Phase Holography Lab!
+// ============================================================================
+namespace {
+
+const char* kAcFieldVS = R"(
+uniform sampler2D uAcTex;
+uniform vec4 uAcParams;  // x=time, y=scenario_id, z=relief_scale, w=pressure_norm
+varying vec2 vUv;
+varying vec3 vWorldPos;
+
+vec4 sampleAc(vec2 uv) {
+  vec2 c = clamp(uv, vec2(0.0035), vec2(0.9965));
+  return texture2D(uAcTex, c);
+}
+
+void main() {
+  vUv = uv;
+  vec3 pos = position;
+  vec4 f = sampleAc(uv);
+  float relief = uAcParams.z;
+  if (relief > 0.0005) {
+    // Pressure antinodes lift the sheet, Gor'kov troughs pull it down: a true acoustic relief map.
+    float lift = (f.r - 0.5) * 1.35 + (0.5 - f.g) * 0.55;
+    pos.z += lift * relief * 0.028;
+  }
+  vec4 wp = modelMatrix * vec4(pos, 1.0);
+  vWorldPos = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kAcFieldFS = R"(
+precision highp float;
+uniform sampler2D uAcTex;  // R = |P|, G = Gor'kov U, B = |F|, A = 1
+uniform vec4 uAcParams;    // x=time, y=scenario_id, z=relief, w=pressure_norm
+varying vec2 vUv;
+varying vec3 vWorldPos;
+
+vec4 sampleAcBilinear(vec2 uv) {
+  vec2 sz = vec2(160.0, 96.0);
+  vec2 p = clamp(uv, vec2(0.003), vec2(0.997)) * sz - vec2(0.5);
+  vec2 p0 = floor(p);
+  vec2 fr = p - p0;
+  vec2 uv0 = (clamp(p0, vec2(0.0), sz - vec2(1.0)) + vec2(0.5)) / sz;
+  vec2 uv1 = (clamp(p0 + vec2(1.0), vec2(0.0), sz - vec2(1.0)) + vec2(0.5)) / sz;
+  vec4 c00 = texture2D(uAcTex, vec2(uv0.x, uv0.y));
+  vec4 c10 = texture2D(uAcTex, vec2(uv1.x, uv0.y));
+  vec4 c01 = texture2D(uAcTex, vec2(uv0.x, uv1.y));
+  vec4 c11 = texture2D(uAcTex, vec2(uv1.x, uv1.y));
+  return mix(mix(c00, c10, fr.x), mix(c01, c11, fr.x), fr.y);
+}
+
+void main() {
+  vec4 f = sampleAcBilinear(vUv);
+  float press = clamp(f.r, 0.0, 1.0);
+  float u_norm = clamp(f.g, 0.0, 1.0);   // 0 = deepest Gor'kov trough, 1 = pressure antinode
+  float force = clamp(f.b, 0.0, 1.0);
+
+  vec2 eps = vec2(1.0 / 160.0, 1.0 / 96.0);
+  float du_x = sampleAcBilinear(vUv + vec2(eps.x, 0.0)).g - sampleAcBilinear(vUv - vec2(eps.x, 0.0)).g;
+  float du_y = sampleAcBilinear(vUv + vec2(0.0, eps.y)).g - sampleAcBilinear(vUv - vec2(0.0, eps.y)).g;
+  float grad = clamp(length(vec2(du_x, du_y)) * 9.5, 0.0, 1.6);
+
+  vec3 N = normalize(vec3(-du_x * 26.0, -du_y * 26.0, 1.0));
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  vec3 L = normalize(vec3(0.35, 0.85, 0.75));
+  float spec = pow(max(dot(reflect(-L, N), V), 0.0), 56.0);
+  float fres = pow(max(0.0, 1.0 - abs(dot(N, V))), 3.0);
+
+  // Scientific pressure palette: deep cobalt troughs -> teal -> white-hot antinodes.
+  vec3 trough = vec3(0.02, 0.05, 0.30);
+  vec3 mid = vec3(0.05, 0.62, 0.86);
+  vec3 crest = vec3(0.98, 0.99, 1.00);
+  vec3 col = (u_norm < 0.55) ? mix(trough, mid, u_norm / 0.55)
+                            : mix(mid, crest, (u_norm - 0.55) / 0.45);
+  // Acoustic radiation force lit as a magenta-violet edge glow around the traps.
+  col += vec3(0.92, 0.20, 0.86) * pow(force, 2.1) * 0.55;
+  col += vec3(1.00, 0.93, 0.60) * grad * 0.18;
+  // Faint measurement grid so the wavelength is readable.
+  vec2 g = abs(fract(vUv * vec2(38.0, 22.0) + 0.5) - 0.5);
+  float grid = 1.0 - smoothstep(0.02, 0.06, min(g.x, g.y));
+  col = mix(col, vec3(0.55, 0.78, 1.00), grid * 0.10);
+
+  col += vec3(0.85, 0.95, 1.00) * (spec * 0.30 + fres * 0.10);
+  gl_FragColor = vec4(clamp(col, 0.0, 1.5), 1.0);
+}
+)";
+
+}  // namespace
+
+void setAcousticLevitationCameraView(AcousticLevitationPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 2);
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // Straight-on field slice: the vertical pressure sheet seen face-on (node planes clearly visible).
+    pe_scene.camera->position.set(0.0, 0.038, 0.175);
+    pe_scene.camera->lookAt(0.0, 0.036, 0.0);
+  } else if (pe_scene.view_mode == 2) {
+    // Top-down over the transducer pad looking through the trap lattice.
+    pe_scene.camera->position.set(0.0, 0.190, 0.050);
+    pe_scene.camera->lookAt(0.0, 0.020, 0.0);
+  } else {
+    // 3/4 holographic bench hero: array pad, vertical field sheet and levitating beads together.
+    pe_scene.camera->position.set(0.128, 0.086, 0.158);
+    pe_scene.camera->lookAt(0.0, 0.036, 0.0);
+  }
+  pe_scene.camera->updateProjectionMatrix();
+}
+
+AcousticLevitationPeScene buildAcousticLevitation3DPEScene(const AcousticLevitation3DSolver& sim) {
+  AcousticLevitationPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->background = fs::Color(0x03060cu);
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 10.0, 0.002, 6.0);
+
+  out.scene->add(fs::ambientLight(fs::Color(0x94a3b8u), 0.50));
+  auto key = fs::directionalLight(fs::Color(0xf8fafcu), 1.25);
+  key->position.set(0.7, 1.4, 1.1);
+  out.scene->add(key);
+  auto rim = fs::directionalLight(fs::Color(0x38bdf8u), 0.80);
+  rim->position.set(-0.9, 0.8, -0.7);
+  out.scene->add(rim);
+
+  // 160x96 GL_RGBA32F live acoustic field texture.
+  {
+    std::vector<float> rgba = sim.fieldTexRGBA();
+    out.field_tex = fs::dataTextureFloat(
+        std::move(rgba), AcousticLevitation3DSolver::kNx, AcousticLevitation3DSolver::kNy, fs::PixelFormat::RGBA);
+    out.field_tex->wrapS = fs::Wrapping::ClampToEdge;
+    out.field_tex->wrapT = fs::Wrapping::ClampToEdge;
+    out.field_tex->magFilter = fs::Filter::Nearest;
+    out.field_tex->minFilter = fs::Filter::Nearest;
+    out.field_tex->generateMipmaps = false;
+  }
+
+  out.ac_params_u = fs::uniform(fs::Vector4(0.0, 1.0, sim.config().relief_height, 1.0));
+  out.array_group = fs::make<fs::Group>();
+  out.bead_group = fs::make<fs::Group>();
+
+  // Optical breadboard / anodised base plate.
+  fs::MaterialParams base_p{};
+  base_p.color = fs::Color(0x080e18u); base_p.specular = fs::Color(0x475569u); base_p.shininess = 70.0;
+  auto base = fs::make<fs::Mesh>(fs::boxGeometry(0.185, 0.010, 0.120), fs::phong(base_p));
+  base->position.set(0.0, -0.005, 0.0);
+  out.scene->add(base);
+
+  // 16 x 16 ultrasonic transducer array rendered as one InstancedMesh (256 elements in a single draw call!).
+  {
+    auto bezel_geo = fs::torusGeometry(0.0043, 0.0011, 8, 18);
+    fs::MaterialParams bezel_p{};
+    bezel_p.color = fs::Color(0xd99b26u); bezel_p.specular = fs::Color(0xfef3c7u); bezel_p.shininess = 115.0;
+    const auto& txz = sim.transducersXZ();
+    auto inst = fs::make<fs::InstancedMesh>(bezel_geo, fs::phong(bezel_p), static_cast<int>(txz.size()));
+    fs::Matrix4 mtx;
+    for (std::size_t i = 0; i < txz.size(); ++i) {
+      mtx.makeRotationX(1.5707963);
+      mtx.setPosition(txz[i][0], 0.0015, txz[i][1]);
+      inst->setMatrixAt(static_cast<int>(i), mtx);
+    }
+    inst->computeBoundingSphere();
+    out.array_group->add(inst);
+
+    auto face_geo = fs::cylinderGeometry(0.0040, 0.0040, 0.0022, 16);
+    fs::MaterialParams ceramic_p{};
+    ceramic_p.color = fs::Color(0x1e293bu); ceramic_p.emissive = fs::Color(0x1d4ed8u); ceramic_p.shininess = 95.0;
+    auto faces = fs::make<fs::InstancedMesh>(face_geo, fs::phong(ceramic_p), static_cast<int>(txz.size()));
+    for (std::size_t i = 0; i < txz.size(); ++i) {
+      mtx.makeRotationX(0.0);
+      mtx.setPosition(txz[i][0], 0.0012, txz[i][1]);
+      faces->setMatrixAt(static_cast<int>(i), mtx);
+    }
+    faces->computeBoundingSphere();
+    out.array_group->add(faces);
+  }
+
+  // Reflective top plate for the standing-wave cavity preset.
+  fs::MaterialParams plate_p{};
+  plate_p.color = fs::Color(0xcbd5e1u); plate_p.specular = fs::Color(0xffffffu); plate_p.shininess = 150.0;
+  auto plate = fs::make<fs::Mesh>(fs::boxGeometry(0.165, 0.0030, 0.098), fs::phong(plate_p));
+  plate->position.set(0.0, 0.011 + sim.fieldHeightM() + 0.0015, 0.0);
+  out.plate_mesh = plate;
+  out.array_group->add(plate);
+
+  // Subdivided acoustic pressure-relief sheet.
+  fs::MaterialParams field_p{};
+  field_p.side = fs::Side::Double;
+  auto field_mat = fs::shaderMaterial(
+      kAcFieldVS, kAcFieldFS,
+      {{"uAcTex", fs::uniform(out.field_tex)}, {"uAcParams", out.ac_params_u}},
+      field_p);
+  out.field_mesh = fs::make<fs::Mesh>(
+      fs::planeGeometry(sim.fieldWidthM(), sim.fieldHeightM(), 156, 62), field_mat);
+  // Genuine vertical pressure slice standing on the pad: x = span, y = height, ripples bulge in z.
+  out.field_mesh->position.set(0.0, 0.011 + 0.5 * sim.fieldHeightM(), 0.0);
+  out.scene->add(out.field_mesh);
+
+  // Levitating expanded-polystyrene beads with a soft glow.
+  fs::MaterialParams bead_p{};
+  bead_p.color = fs::Color(0xf8fafcu); bead_p.specular = fs::Color(0xffffffu); bead_p.shininess = 78.0;
+  auto bead_geo = fs::sphereGeometry(0.0021, 18, 14);
+  auto bead_mat = fs::phong(bead_p);
+  for (std::size_t i = 0; i < sim.beads().size(); ++i) {
+    auto bead = fs::make<fs::Mesh>(bead_geo, bead_mat);
+    out.bead_meshes.push_back(bead);
+    out.bead_group->add(bead);
+  }
+
+  out.scene->add(out.array_group);
+  out.scene->add(out.bead_group);
+  setAcousticLevitationCameraView(out, 0);
+  syncAcousticLevitation3DPEScene(out, sim);
+  return out;
+}
+
+void syncAcousticLevitation3DPEScene(AcousticLevitationPeScene& pe_scene, const AcousticLevitation3DSolver& sim) {
+  const auto& cfg = sim.config();
+  const auto& s = sim.summary();
+  if (pe_scene.field_tex && pe_scene.field_tex->floatData) {
+    *pe_scene.field_tex->floatData = sim.fieldTexRGBA();
+    pe_scene.field_tex->needsUpdate();
+  }
+  if (pe_scene.ac_params_u) {
+    pe_scene.ac_params_u->value = fs::Vector4(
+        s.sim_time, static_cast<double>(cfg.scenario), cfg.relief_height,
+        std::clamp(s.pressure_max_pa / 4200.0, 0.05, 1.0));
+  }
+  // The rigid reflector plate only belongs to the standing-wave resonant cavity preset.
+  if (pe_scene.plate_mesh) {
+    pe_scene.plate_mesh->visible = (cfg.scenario == AcousticScenario::StandingWaveLevitator);
+  }
+  const auto& beads = sim.beads();
+  for (std::size_t i = 0; i < pe_scene.bead_meshes.size() && i < beads.size(); ++i) {
+    auto& b = pe_scene.bead_meshes[i];
+    if (!b) continue;
+    b->position.set(beads[i].x, 0.011 + beads[i].y, 0.0);
+    const double sc = 0.85 + 0.30 * std::clamp(beads[i].gain - 0.6, 0.0, 0.7);
+    b->scale.set(sc, sc, sc);
+    b->visible = (beads[i].y > 0.002);
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

@@ -77,6 +77,7 @@
 #include "physics/crystal_birefringence_3d_solver.h"
 #include "physics/fluid_instabilities_lif_3d_solver.h"
 #include "physics/gravitational_waves_3d_solver.h"
+#include "physics/acoustic_levitation_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -2166,6 +2167,24 @@ struct GravitationalWavesPeScene {
 [[nodiscard]] GravitationalWavesPeScene buildGravitationalWaves3DPEScene(const GravitationalWaves3DSolver& sim);
 void syncGravitationalWaves3DPEScene(GravitationalWavesPeScene& pe_scene, const GravitationalWaves3DSolver& sim);
 void setGravitationalWavesCameraView(GravitationalWavesPeScene& pe_scene, int view_idx);
+
+/// Scene 135 (Tab #91): 3D Ultrasonic Phased-Array Acoustic Levitation, Gor'kov Trap & Holography Lab!
+struct AcousticLevitationPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> field_mesh;
+  std::shared_ptr<fs::Mesh> plate_mesh;
+  std::shared_ptr<fs::Group> array_group;
+  std::shared_ptr<fs::Group> bead_group;
+  std::vector<std::shared_ptr<fs::Mesh>> bead_meshes;
+  fs::TexturePtr field_tex;
+  fs::UniformPtr ac_params_u;  // (time, scenario_id, relief_scale, pressure_norm)
+  int view_mode = 0;           // 0=3/4 Holographic Bench, 1=Front Field Slice, 2=Top-Down Array & Traps
+};
+
+[[nodiscard]] AcousticLevitationPeScene buildAcousticLevitation3DPEScene(const AcousticLevitation3DSolver& sim);
+void syncAcousticLevitation3DPEScene(AcousticLevitationPeScene& pe_scene, const AcousticLevitation3DSolver& sim);
+void setAcousticLevitationCameraView(AcousticLevitationPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

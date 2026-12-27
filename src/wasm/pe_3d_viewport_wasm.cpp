@@ -1143,6 +1143,15 @@ struct Pe3DViewportApp {
   std::string last_gw_json = "{}";
   std::string last_gw_plot_json = "{}";
 
+  // Scene 135 (Tab #91): 3D Ultrasonic Phased-Array Acoustic Levitation & Gor'kov Holography Lab
+  std::string ac_scen = "single_beam_vortex_trap";
+  double ac_freq = 40000.0, ac_press = 2500.0, ac_bead_r = 0.75, ac_bead_rho = 1050.0, ac_holo = 0.0, ac_relief = 0.055;
+  int ac_view = 0;
+  std::unique_ptr<ms::AcousticLevitation3DSolver> ac_sim;
+  ms::AcousticLevitationPeScene ac_pe{};
+  std::string last_ac_json = "{}";
+  std::string last_ac_plot_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -3189,6 +3198,28 @@ struct Pe3DViewportApp {
     orbit.target_zoom = 1.0;
   }
 
+  void rebuildAcoustic53() {
+    ms::AcousticLevitationConfig c{};
+    c.scenario = ms::parseAcousticScenario(ac_scen);
+    c.freq_hz = std::clamp(ac_freq, 20000.0, 60000.0);
+    c.pressure_pa = std::clamp(ac_press, 150.0, 4200.0);
+    c.bead_radius_mm = std::clamp(ac_bead_r, 0.25, 2.20);
+    c.bead_density = std::clamp(ac_bead_rho, 400.0, 2200.0);
+    c.hologram_phase = ac_holo;
+    c.relief_height = std::clamp(ac_relief, 0.0, 0.12);
+    ac_sim = std::make_unique<ms::AcousticLevitation3DSolver>(c);
+    ac_pe = ms::buildAcousticLevitation3DPEScene(*ac_sim);
+    ms::setAcousticLevitationCameraView(ac_pe, ac_view);
+    if (ac_view == 1) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 0.02;
+    } else if (ac_view == 2) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 1.28;
+    } else {
+      orbit.target_yaw = 0.56; orbit.target_pitch = 0.34;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
   void rebuildMpmTaylor() {
     if (const auto* al = ms::findSeedMaterial("al_6061_t6")) {
       ms::MlsMpm2DConfig cfg;
@@ -5178,7 +5209,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 134:  // Scene 134 (Tab #90): 3D LIGO Gravitational Waves, Quadrupole Spacetime Strain & GW150914 Chirp!
-      default:
         if (!gw_sim) rebuildGravWaves52();
         if (gw_sim && gw_pe.scene) {
           if (!paused) {
@@ -5188,6 +5218,19 @@ struct Pe3DViewportApp {
           sc = gw_pe.scene.get(); cam = gw_pe.camera.get();
           tx = 0.0; ty = -0.10; tz = 0.0;
           dist = (gw_view == 1) ? 4.85 : ((gw_view == 2) ? 3.85 : 4.55);
+        }
+        break;
+      case 135:  // Scene 135 (Tab #91): 3D Ultrasonic Phased-Array Acoustic Levitation & Gor'kov Holography!
+      default:
+        if (!ac_sim) rebuildAcoustic53();
+        if (ac_sim && ac_pe.scene) {
+          if (!paused) {
+            ac_sim->step(dt);
+            ms::syncAcousticLevitation3DPEScene(ac_pe, *ac_sim);
+          }
+          sc = ac_pe.scene.get(); cam = ac_pe.camera.get();
+          tx = 0.0; ty = 0.036; tz = 0.0;
+          dist = (ac_view == 1) ? 0.175 : ((ac_view == 2) ? 0.205 : 0.195);
         }
         break;
     }
@@ -6057,6 +6100,10 @@ struct Pe3DViewportApp {
         title = "LIGO Quadrupole Spacetime Strain h_+ & Curvature Well (-h_+ Violet Trough <-> Flat Spacetime <-> +h_+ Cyan Crest <-> Horizon Gold)"; unit = "10^-21"; lo = -1.5; mid = 0.0; hi = 1.5;
         grad = "linear-gradient(90deg,#c026d3,#4f46e5,#020617,#06b6d4,#38bdf8,#f59e0b)";
         break;
+      case 135:
+        title = "Ultrasonic Acoustic Pressure Field |P| & Gor'kov Trap Potential (Deep Trough Cobalt <-> Antinode White-Hot)"; unit = "Pa"; lo = 0.0; mid = 2100.0; hi = 4200.0;
+        grad = "linear-gradient(90deg,#050f2e,#0b3f8f,#0ea5e9,#67e8f9,#f8fafc,#fde047)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -6104,7 +6151,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 134);
+  const int next = std::clamp(scene_index, 0, 135);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -6319,6 +6366,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // 3/4 Relativistic Spacetime Curvature Hero showing twin black holes & quadrupole spiral waves!
     g_app.orbit.target_yaw = 0.62;
     g_app.orbit.target_pitch = 0.56;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 135 && g_app.active_scene != 135) {
+    // 3/4 Holographic Acoustic Bench: transducer array, pressure relief sheet & levitating beads.
+    g_app.orbit.target_yaw = 0.52;
+    g_app.orbit.target_pitch = 0.40;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -10968,6 +11020,52 @@ PE3D_EXPORT const char* pe3d_gw_plot_json() {
   if (!g_app.gw_sim) g_app.rebuildGravWaves52();
   g_app.last_gw_plot_json = g_app.gw_sim ? g_app.gw_sim->chirpPlotJson() : "{}";
   return g_app.last_gw_plot_json.c_str();
+}
+
+// Scene 135 (Tab #91): 3D Ultrasonic Phased-Array Acoustic Levitation & Gor'kov Holography exports!
+PE3D_EXPORT void pe3d_set_acoustic_params(
+    const char* scenario, double freq_hz, double pressure_pa, double bead_mm, double bead_density,
+    double hologram_phase, double relief, int rebuild) {
+  const std::string next_scen = (scenario && scenario[0]) ? std::string(scenario) : g_app.ac_scen;
+  const bool scen_changed = (next_scen != g_app.ac_scen);
+  g_app.ac_scen = next_scen;
+  g_app.ac_freq = std::clamp(freq_hz, 20000.0, 60000.0);
+  g_app.ac_press = std::clamp(pressure_pa, 150.0, 4200.0);
+  g_app.ac_bead_r = std::clamp(bead_mm, 0.25, 2.20);
+  g_app.ac_bead_rho = std::clamp(bead_density, 400.0, 2200.0);
+  g_app.ac_holo = hologram_phase;
+  g_app.ac_relief = std::clamp(relief, 0.0, 0.12);
+  if (!g_app.ac_sim || rebuild != 0 || scen_changed) {
+    g_app.rebuildAcoustic53();
+  } else {
+    ms::AcousticLevitationConfig c = g_app.ac_sim->config();
+    c.freq_hz = g_app.ac_freq;
+    c.pressure_pa = g_app.ac_press;
+    c.bead_radius_mm = g_app.ac_bead_r;
+    c.bead_density = g_app.ac_bead_rho;
+    c.hologram_phase = g_app.ac_holo;
+    c.relief_height = g_app.ac_relief;
+    g_app.ac_sim->updateLiveControls(c);
+    if (g_app.ac_pe.scene) ms::syncAcousticLevitation3DPEScene(g_app.ac_pe, *g_app.ac_sim);
+  }
+}
+PE3D_EXPORT void pe3d_acoustic_set_view(int view_idx) {
+  g_app.ac_view = std::clamp(view_idx, 0, 2);
+  if (g_app.ac_pe.scene) ms::setAcousticLevitationCameraView(g_app.ac_pe, g_app.ac_view);
+  if (g_app.ac_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.10; }
+  else if (g_app.ac_view == 2) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.28; }
+  else { g_app.orbit.target_yaw = 0.58; g_app.orbit.target_pitch = 0.46; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_acoustic_status_json() {
+  if (!g_app.ac_sim) g_app.rebuildAcoustic53();
+  g_app.last_ac_json = g_app.ac_sim ? g_app.ac_sim->statusJson() : "{}";
+  return g_app.last_ac_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_acoustic_plot_json() {
+  if (!g_app.ac_sim) g_app.rebuildAcoustic53();
+  g_app.last_ac_plot_json = g_app.ac_sim ? g_app.ac_sim->profilePlotJson() : "{}";
+  return g_app.last_ac_plot_json.c_str();
 }
 
 }  // extern "C"

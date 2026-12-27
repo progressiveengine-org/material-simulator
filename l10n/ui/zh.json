@@ -1074,5 +1074,19 @@
   "ui.m90_btn_p3": "68+12 极端质量比",
   "ui.m90_btn_p4": "LIGO 干涉环",
   "ui.m90_merge": "触发并合铃宕!",
-  "ui.m90_reset": "重置旋进"
+  "ui.m90_reset": "重置旋进",
+  "showcase.acoustic_levitation_hologram_53": "3D 超声相控阵声悬浮、Gor'kov 辐射力捕获与相位全息实验室",
+  "ui.m91_scen": "声悬浮与全息模式",
+  "ui.m91_view": "3D 声学实验台相机",
+  "ui.m91_freq": "超声载波频率 f (kHz)",
+  "ui.m91_press": "换能器声压幅值 p0 (Pa)",
+  "ui.m91_bead": "小球半径 a (mm)",
+  "ui.m91_rho": "小球密度 rho (kg/m^3) [EPS ~1050, 玻璃 2200]",
+  "ui.m91_relief": "声压浮雕振幅",
+  "ui.m91_plot": "轴向声压 / Gor'kov 势剖面与悬浮阱高度",
+  "ui.m91_btn_p1": "牵引声束",
+  "ui.m91_btn_p2": "驻波腔",
+  "ui.m91_btn_p3": "贝塞尔涡旋",
+  "ui.m91_btn_p4": "全息阵列",
+  "ui.m91_levitate": "最大声悬浮!"
 }

@@ -137,6 +137,7 @@
     crystal_birefringence_caustics_50: 132,
     fluid_instabilities_lif_51: 133,
     gravitational_waves_chirp_52: 134,
+    acoustic_levitation_hologram_53: 135,
   };
 
   let pe3dDebounceTimer = 0;
@@ -445,6 +446,9 @@
     }
     if (activeTab === "gravitational_waves_chirp_52") {
       sc = 134;
+    }
+    if (activeTab === "acoustic_levitation_hologram_53") {
+      sc = 135;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1677,6 +1681,18 @@
           ["string", "number", "number", "number", "number", "number", "number", "number"],
           [sc90, m1, m2, d90, i90, a90, l90, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "acoustic_levitation_hologram_53") {
+        const sc91 = document.getElementById("inp-m91-scen").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const fq = pNum("inp-m91-freq", 40.0) * 1000.0;
+        const pr = pNum("inp-m91-press", 2500.0);
+        const bd = pNum("inp-m91-bead", 0.75);
+        const rh = pNum("inp-m91-rho", 1050.0);
+        const rl = pNum("inp-m91-relief", 0.055);
+        pe3dMod.ccall("pe3d_set_acoustic_params", null,
+          ["string", "number", "number", "number", "number", "number", "number", "number"],
+          [sc91, fq, pr, bd, rh, 0.0, rl, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1687,7 +1703,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52" || scope === "acoustic_levitation_hologram_53");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1696,7 +1712,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=139";
+  const WASM_VER = "v=140";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -5001,6 +5017,7 @@
       document.getElementById("panel-m88").classList.toggle("hidden", activeTab !== "crystal_birefringence_caustics_50");
       document.getElementById("panel-m89").classList.toggle("hidden", activeTab !== "fluid_instabilities_lif_51");
       document.getElementById("panel-m90").classList.toggle("hidden", activeTab !== "gravitational_waves_chirp_52");
+      document.getElementById("panel-m91").classList.toggle("hidden", activeTab !== "acoustic_levitation_hologram_53");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -12676,6 +12693,116 @@
     forceTelemetryRefresh = true;
   });
 
+  // Tab #91 (Scene 135): 3D Ultrasonic Phased-Array Acoustic Levitation & Gor'kov Holography Lab
+  function drawAcousticProfilePlot(pd) {
+    const cv = document.getElementById("canvas-m91-plot");
+    if (!cv || !pd || !pd.press) return;
+    const c2 = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c2.fillStyle = "#04081a"; c2.fillRect(0, 0, W, H);
+
+    const pr = pd.press || [];
+    if (pr.length > 1) {
+      c2.strokeStyle = "#22d3ee";
+      c2.lineWidth = 1.9;
+      c2.beginPath();
+      for (let i = 0; i < pr.length; ++i) {
+        const x = 8 + (i / (pr.length - 1)) * (W - 16);
+        const y = H - 12 - pr[i] * (H * 0.66);
+        if (i === 0) c2.moveTo(x, y); else c2.lineTo(x, y);
+      }
+      c2.stroke();
+    }
+
+    const gk = pd.gorkov || [];
+    if (gk.length > 1) {
+      c2.strokeStyle = "rgba(244,114,182,0.92)";
+      c2.lineWidth = 1.5;
+      c2.beginPath();
+      for (let i = 0; i < gk.length; ++i) {
+        const x = 8 + (i / (gk.length - 1)) * (W - 16);
+        const y = H - 12 - gk[i] * (H * 0.66);
+        if (i === 0) c2.moveTo(x, y); else c2.lineTo(x, y);
+      }
+      c2.stroke();
+    }
+
+    // Trap heights marked as gold ticks.
+    const traps = pd.trap_y_mm || [];
+    const maxY = 48.0;
+    for (const ty of traps) {
+      const x = 8 + Math.max(0, Math.min(1, ty / maxY)) * (W - 16);
+      c2.strokeStyle = "#fbbf24";
+      c2.lineWidth = 1.5;
+      c2.beginPath(); c2.moveTo(x, H - 8); c2.lineTo(x, H - 20); c2.stroke();
+    }
+
+    c2.fillStyle = "#cbd5e1";
+    c2.font = "10px monospace";
+    c2.fillText(`|P| [cyan] & Gor'kov U [pink] | lambda ${Number(pd.lambda_mm ?? 8.58).toFixed(2)} mm | depth ${Number(pd.depth_nj ?? 107).toFixed(0)} nJ`, 8, 12);
+  }
+
+  function applyAcPreset(scen, freqKhz, press, bead, rho, relief, viewIdx, msg) {
+    document.getElementById("inp-m91-scen").value = scen;
+    document.getElementById("inp-m91-freq").value = String(freqKhz);
+    document.getElementById("val-m91-freq").textContent = Number(freqKhz).toFixed(1);
+    document.getElementById("inp-m91-press").value = String(press);
+    document.getElementById("val-m91-press").textContent = String(Math.round(press));
+    document.getElementById("inp-m91-bead").value = String(bead);
+    document.getElementById("val-m91-bead").textContent = Number(bead).toFixed(2);
+    document.getElementById("inp-m91-rho").value = String(rho);
+    document.getElementById("val-m91-rho").textContent = String(Math.round(rho));
+    document.getElementById("inp-m91-relief").value = String(relief);
+    document.getElementById("val-m91-relief").textContent = Number(relief).toFixed(3);
+    document.getElementById("inp-m91-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("acoustic_levitation_hologram_53", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_acoustic_set_view", null, ["number"], [viewIdx]);
+    if (msg) showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m91-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m91-scen").value;
+    if (s === "standing_wave_nodes") applyAcPreset(s, 40, 3000, 0.80, 1050, 0.075, 1, "RESONANT STANDING-WAVE CAVITY: beads lock onto pressure-node planes at lambda/4 spacing!");
+    else if (s === "bessel_vortex_spinner") applyAcPreset(s, 40, 2800, 0.85, 1050, 0.070, 0, "HELICAL BESSEL VORTEX (m = 1): acoustic orbital angular momentum spins the particles around the dark core!");
+    else if (s === "holographic_multi_trap") applyAcPreset(s, 40, 3200, 0.72, 1050, 0.055, 2, "256-ELEMENT PHASE HOLOGRAM: four independent pressure foci trap eight beads simultaneously!");
+    else applyAcPreset(s, 40, 2500, 0.75, 1050, 0.055, 0, "SINGLE-BEAM ACOUSTIC TRACTOR BEAM: time-reversed vortex trap suspends the bead below the array!");
+  });
+  document.getElementById("inp-m91-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m91-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_acoustic_set_view", null, ["number"], [v]);
+  });
+  ["inp-m91-freq", "inp-m91-press", "inp-m91-bead", "inp-m91-rho", "inp-m91-relief"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const v = parseFloat(document.getElementById(id).value);
+      const fmt = (id === "inp-m91-freq") ? v.toFixed(1) : ((id === "inp-m91-bead") ? v.toFixed(2) : ((id === "inp-m91-relief") ? v.toFixed(3) : String(Math.round(v))));
+      document.getElementById(id.replace("inp-", "val-")).textContent = fmt;
+      pushSlidersToPe3D("acoustic_levitation_hologram_53", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m91-p1").addEventListener("click", () => {
+    applyAcPreset("single_beam_vortex_trap", 40, 2500, 0.75, 1050, 0.055, 0,
+      "ACOUSTIC TRACTOR BEAM: time-reversed 256-element array builds a ring focus around a low-pressure core!");
+  });
+  document.getElementById("btn-m91-p2").addEventListener("click", () => {
+    applyAcPreset("standing_wave_nodes", 40, 3000, 0.80, 1050, 0.075, 1,
+      "STANDING-WAVE CAVITY: 8.575 mm wavelength gives node planes at 2.14 mm spacing, beads lock in place!");
+  });
+  document.getElementById("btn-m91-p3").addEventListener("click", () => {
+    applyAcPreset("bessel_vortex_spinner", 40, 2800, 0.85, 1050, 0.070, 0,
+      "BESSEL VORTEX m = 1: helical phase front carries acoustic OAM, particles orbit the dark vortex core!");
+  });
+  document.getElementById("btn-m91-p4").addEventListener("click", () => {
+    applyAcPreset("holographic_multi_trap", 40, 3200, 0.72, 1050, 0.055, 2,
+      "PHASE HOLOGRAM: four foci trap eight beads at once, fully reconstructing the designed Gor'kov landscape!");
+  });
+  document.getElementById("btn-m91-levitate").addEventListener("click", () => {
+    applyAcPreset("standing_wave_nodes", 40, 4200, 0.70, 1050, 0.090, 1,
+      "MAXIMUM ULTRASONIC LEVITATION: 4200 Pa (165 dB SPL) yields a radiation-force margin far above unity!");
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -14669,6 +14796,34 @@
     updateTelemetry(items, sev, banner);
   }
 
+  function renderTab91Acoustic53() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_acoustic_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_acoustic_plot_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.press) drawAcousticProfilePlot(pd);
+
+    ctx.fillStyle = "#04081a"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#38bdf8"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 135: 3D Ultrasonic Phased-Array Acoustic Levitation & Gor'kov Holography", 22, 30);
+
+    const items = [
+      ["Carrier & Wavelength", `f: ${Number(s.freq_khz ?? 40).toFixed(1)} kHz | lambda: ${Number(s.lambda_mm ?? 8.575).toFixed(3)} mm | k: ${Math.round(Number(s.k ?? 733))} 1/m | pitch: ${Number(s.pitch_mm ?? 4.29).toFixed(2)} mm`],
+      ["Acoustic Field & SPL", `p0: ${Math.round(Number(s.p0_pa ?? 2500))} Pa | SPL: ${Number(s.spl_db ?? 159).toFixed(1)} dB | |P|max: ${Math.round(Number(s.p_max ?? 2500))} Pa | contrast: ${Number(s.contrast_db ?? 15).toFixed(1)} dB`],
+      ["Radiation Force vs Weight", `F_peak: ${Number(s.fmax_un ?? 78.6).toFixed(2)} uN | weight: ${Number(s.weight_un ?? 18.2).toFixed(2)} uN | margin: ${Number(s.margin ?? 4.3).toFixed(2)}x | ${s.levitates ? "LEVITATES" : "FALLS"}`],
+      ["Gor'kov & Traps", `depth: ${Number(s.depth_nj ?? 107).toFixed(1)} nJ | traps: ${s.traps ?? 1} | OAM m: ${Math.round(Number(s.oam ?? 0))} | core: ${Number(s.core_mm ?? 2.2).toFixed(2)} mm`],
+    ];
+    const sev = (s.levitates === false) ? "warn" : "safe";
+    const banner = s.levitates === false
+      ? `LEVITATION FAILURE: F_peak ${Number(s.fmax_un ?? 0).toFixed(1)} uN < weight ${Number(s.weight_un ?? 0).toFixed(1)} uN -- the bead falls!`
+      : `ULTRASONIC LEVITATION STABLE: F/Weight = ${Number(s.margin ?? 4.3).toFixed(2)}x, Gor'kov depth ${Number(s.depth_nj ?? 107).toFixed(1)} nJ, ${s.traps ?? 1} TRAP(S)!`;
+    updateTelemetry(items, sev, banner);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -14799,6 +14954,7 @@
     else if (activeTab === "crystal_birefringence_caustics_50") renderTab88Crystal50();
     else if (activeTab === "fluid_instabilities_lif_51") renderTab89FluidLif51();
     else if (activeTab === "gravitational_waves_chirp_52") renderTab90GravWaves52();
+    else if (activeTab === "acoustic_levitation_hologram_53") renderTab91Acoustic53();
     else renderMillingEmMultiscale();
   }
 

@@ -159,6 +159,7 @@
     <button class="tab" data-tab="crystal_birefringence_caustics_50" data-cat="electromagnetism" data-i18n="showcase.crystal_birefringence_caustics_50">3D Crystal Birefringence, Photoelastic Stress Polariscope &amp; Diamond Spectral Fire (Calcite Double Image, Michel-Levy &amp; TIR)</button>
     <button class="tab" data-tab="fluid_instabilities_lif_51" data-cat="fluids" data-i18n="showcase.fluid_instabilities_lif_51">3D Navier-Stokes Laser-Induced Fluorescence (LIF) Fluid Instabilities (Kelvin-Helmholtz, Rayleigh-Taylor, von Karman &amp; Jet)</button>
     <button class="tab" data-tab="gravitational_waves_chirp_52" data-cat="multiscale" data-i18n="showcase.gravitational_waves_chirp_52">3D LIGO Gravitational Waves, Binary Black Hole Inspiral, GW150914 Chirp &amp; GW170817 Kilonova Lab</button>
+    <button class="tab" data-tab="acoustic_levitation_hologram_53" data-cat="acoustics" data-i18n="showcase.acoustic_levitation_hologram_53">3D Ultrasonic Phased-Array Acoustic Levitation, Gor'kov Trapping &amp; Phase Holography Lab</button>
   </nav>
 
   <main class="workspace">
@@ -4399,6 +4400,52 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m91" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m91_scen">Acoustic Levitation &amp; Holography Regime</span>
+          <select id="inp-m91-scen">
+            <option value="single_beam_vortex_trap">Single-Beam Acoustic Tractor Beam (Time-Reversed Marzo Vortex Trap)</option>
+            <option value="standing_wave_nodes">Resonant Standing-Wave Cavity (Beads Locked On Pressure Nodes)</option>
+            <option value="bessel_vortex_spinner">Helical Bessel Vortex (Acoustic OAM m = 1 Spin Transfer)</option>
+            <option value="holographic_multi_trap">256-Element Phase Hologram (Four Simultaneous Foci)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m91_view">3D Acoustic Bench Camera</span>
+          <select id="inp-m91-view">
+            <option value="0" selected>3/4 Holographic Bench Hero (Array + Relief + Beads)</option>
+            <option value="1">Front Field Slice (Node Planes Edge-On)</option>
+            <option value="2">Top-Down Array &amp; Trap Lattice</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m91_freq">Ultrasonic Carrier Frequency f (kHz)</span>: <strong id="val-m91-freq">40.0</strong></span>
+          <input id="inp-m91-freq" type="range" min="20" max="60" step="1" value="40" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m91_press">Transducer Pressure Amplitude p0 (Pa)</span>: <strong id="val-m91-press">2500</strong></span>
+          <input id="inp-m91-press" type="range" min="200" max="4200" step="50" value="2500" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m91_bead">Bead Radius a (mm)</span>: <strong id="val-m91-bead">0.75</strong></span>
+          <input id="inp-m91-bead" type="range" min="0.30" max="2.00" step="0.05" value="0.75" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m91_rho">Bead Density rho (kg/m^3) [EPS ~1050, Glass 2200]</span>: <strong id="val-m91-rho">1050</strong></span>
+          <input id="inp-m91-rho" type="range" min="400" max="2200" step="25" value="1050" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m91_relief">Pressure-Relief Sheet Amplitude</span>: <strong id="val-m91-relief">0.055</strong></span>
+          <input id="inp-m91-relief" type="range" min="0.00" max="0.12" step="0.005" value="0.055" />
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m91_plot">Axial Pressure / Gor'kov Potential Profile &amp; Trap Heights</span>
+          <canvas id="canvas-m91-plot" width="320" height="106" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#04081a;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m91-p1" type="button" data-i18n="ui.m91_btn_p1">Tractor Beam</button>
+          <button id="btn-m91-p2" type="button" data-i18n="ui.m91_btn_p2">Standing Wave</button>
+          <button id="btn-m91-p3" type="button" data-i18n="ui.m91_btn_p3">Bessel Vortex</button>
+          <button id="btn-m91-p4" type="button" data-i18n="ui.m91_btn_p4">Hologram</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m91-levitate" type="button" class="primary" data-i18n="ui.m91_levitate">Max Ultrasonic Levitation!</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -4504,8 +4551,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=139"></script>
+  <script src="quasiray_webgpu.js?v=140"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=139"></script>
+  <script src="app.js?v=140"></script>
 </body>
 </html>
