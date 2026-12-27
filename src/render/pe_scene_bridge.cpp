@@ -31912,14 +31912,15 @@ SupersonicSchlierenPeScene buildSupersonicSchlieren3DPEScene(const SupersonicSch
   // 2. Main High-Resolution Optical Schlieren Wind-Tunnel Window Plane (1.70 x 0.986 m)
   {
     fs::MaterialParams sp{};
-    sp.vertexShader = kSchlierenQuadVS;
-    sp.fragmentShader = kSchlierenFieldFS;
     sp.side = fs::Side::Double;
-    sp.uniforms["uSchlierenTex"] = fs::uniform(out.schlieren_tex);
-    sp.uniforms["uThermalTex"] = fs::uniform(out.thermal_tex);
-    sp.uniforms["uOpticsParams"] = out.optics_params_u;
-    sp.uniforms["uFlowInfo"] = out.flow_info_u;
-    out.schlieren_plane = fs::make<fs::Mesh>(fs::planeGeometry(2.0 * kS, 1.16 * kS), fs::shaderMaterial(sp));
+    auto sch_mat = fs::shaderMaterial(
+        kSchlierenQuadVS, kSchlierenFieldFS,
+        {{"uSchlierenTex", fs::uniform(out.schlieren_tex)},
+         {"uThermalTex", fs::uniform(out.thermal_tex)},
+         {"uOpticsParams", out.optics_params_u},
+         {"uFlowInfo", out.flow_info_u}},
+        sp);
+    out.schlieren_plane = fs::make<fs::Mesh>(fs::planeGeometry(2.0 * kS, 1.16 * kS), sch_mat);
     out.schlieren_plane->position.set(0.0, kYC, -0.02);
     out.scene->add(out.schlieren_plane);
   }
@@ -32016,11 +32017,11 @@ SupersonicSchlierenPeScene buildSupersonicSchlieren3DPEScene(const SupersonicSch
       const double a = (static_cast<double>(k) / 18.0) * 1.10;  // 0..63 deg spherical cap
       shield_prof.push_back({cx - R * std::cos(a), R * std::sin(a)});
     }
-    fs::MaterialParams hs_p{};
-    hs_p.vertexShader = kCapsuleHeatshieldVS;
-    hs_p.fragmentShader = kCapsuleHeatshieldFS;
-    hs_p.uniforms["uHeatParams"] = out.heat_params_u;
-    auto shield_m = fs::make<fs::Mesh>(buildAxialLatheGeo(shield_prof, 36), fs::shaderMaterial(hs_p));
+    auto hs_mat = fs::shaderMaterial(
+        kCapsuleHeatshieldVS, kCapsuleHeatshieldFS,
+        {{"uHeatParams", out.heat_params_u}},
+        fs::MaterialParams{});
+    auto shield_m = fs::make<fs::Mesh>(buildAxialLatheGeo(shield_prof, 36), hs_mat);
     out.model_group->add(shield_m);
 
     // Aft conical metallic crew cabin + docking port + wind-tunnel sting
@@ -32074,16 +32075,17 @@ SupersonicSchlierenPeScene buildSupersonicSchlieren3DPEScene(const SupersonicSch
       plume_prof.push_back({simX(sx), rad});
     }
     fs::MaterialParams pl_p{};
-    pl_p.vertexShader = kSchlierenPlumeVS;
-    pl_p.fragmentShader = kSchlierenPlumeFS;
     pl_p.transparent = true;
     pl_p.depthWrite = false;
     pl_p.blending = fs::Blending::Additive;
     pl_p.side = fs::Side::Double;
-    pl_p.uniforms["uThermalTex"] = fs::uniform(out.thermal_tex);
-    pl_p.uniforms["uSchlierenTex"] = fs::uniform(out.schlieren_tex);
-    pl_p.uniforms["uOpticsParams"] = out.optics_params_u;
-    out.plume_mesh = fs::make<fs::Mesh>(buildAxialLatheGeo(plume_prof, 32), fs::shaderMaterial(pl_p));
+    auto pl_mat = fs::shaderMaterial(
+        kSchlierenPlumeVS, kSchlierenPlumeFS,
+        {{"uThermalTex", fs::uniform(out.thermal_tex)},
+         {"uSchlierenTex", fs::uniform(out.schlieren_tex)},
+         {"uOpticsParams", out.optics_params_u}},
+        pl_p);
+    out.plume_mesh = fs::make<fs::Mesh>(buildAxialLatheGeo(plume_prof, 32), pl_mat);
     out.model_group->add(out.plume_mesh);
   } else {
     // Machined brushed-titanium 15-deg supersonic double-wedge diamond airfoil
@@ -32114,14 +32116,15 @@ SupersonicSchlierenPeScene buildSupersonicSchlieren3DPEScene(const SupersonicSch
       cprof.push_back({nose_x + dx, std::min(r, 0.48)});
     }
     fs::MaterialParams sc_p{};
-    sc_p.vertexShader = kSchlierenPlumeVS;
-    sc_p.fragmentShader = kShockConeFS;
     sc_p.transparent = true;
     sc_p.depthWrite = false;
     sc_p.blending = fs::Blending::Additive;
     sc_p.side = fs::Side::Double;
-    sc_p.uniforms["uOpticsParams"] = out.optics_params_u;
-    out.shock_cone_mesh = fs::make<fs::Mesh>(buildAxialLatheGeo(cprof, 36), fs::shaderMaterial(sc_p));
+    auto sc_mat = fs::shaderMaterial(
+        kSchlierenPlumeVS, kShockConeFS,
+        {{"uOpticsParams", out.optics_params_u}},
+        sc_p);
+    out.shock_cone_mesh = fs::make<fs::Mesh>(buildAxialLatheGeo(cprof, 36), sc_mat);
     out.model_group->add(out.shock_cone_mesh);
   }
 
