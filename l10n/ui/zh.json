@@ -1195,5 +1195,19 @@
   "ui.m99_btn_p1": "触须潮汐尾",
   "ui.m99_btn_p2": "银河仙女合体",
   "ui.m99_btn_p3": "车轮星爆环",
-  "ui.m99_btn_p4": "维拉·鲁宾曲线"
+  "ui.m99_btn_p4": "维拉·鲁宾曲线",
+  "showcase.quantum_computing_bloch_62": "3D 多量子比特布洛赫球量子计算实验室 (拉比振荡、Bell态CHSH违背与T1/T2退相干)",
+  "ui.m100_scen": "量子计算实验模式",
+  "ui.m100_view": "3D 布洛赫球相机视角",
+  "ui.m100_rabi": "驱动拉比频率 Omega / 2pi (MHz)",
+  "ui.m100_detune": "驱动失谐 Delta / 2pi (MHz)",
+  "ui.m100_t1": "能量弛豫时间 T1 (微秒)",
+  "ui.m100_t2": "相干时间 T2 (微秒)",
+  "ui.m100_plot": "精确拉比激发布居 P1(t) 与 T1 衰减包络",
+  "ui.m100_btn_p1": "拉比振荡",
+  "ui.m100_btn_p2": "Bell态CHSH",
+  "ui.m100_btn_p3": "拉姆齐干涉",
+  "ui.m100_btn_p4": "双量子Grover",
+  "ui.m100_gate": "施加 H + CNOT 纠缠门!",
+  "ui.m100_pi": "Pi 脉冲 (X 门)"
 }

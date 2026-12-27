@@ -1195,5 +1195,19 @@
   "ui.m99_btn_p1": "Colas Antenas",
   "ui.m99_btn_p2": "Milkomeda",
   "ui.m99_btn_p3": "Anillo Carro",
-  "ui.m99_btn_p4": "Vera Rubin"
+  "ui.m99_btn_p4": "Vera Rubin",
+  "showcase.quantum_computing_bloch_62": "Laboratorio 3D de Computacion Cuantica con Esferas de Bloch (Rabi, Entrelazamiento Bell CHSH y Decoherencia T1/T2)",
+  "ui.m100_scen": "Experimento de Computacion Cuantica",
+  "ui.m100_view": "Camara 3D de Esferas de Bloch",
+  "ui.m100_rabi": "Frecuencia Rabi Omega / 2pi (MHz)",
+  "ui.m100_detune": "Desintonizacion Delta / 2pi (MHz)",
+  "ui.m100_t1": "Tiempo de Relajacion T1 (us)",
+  "ui.m100_t2": "Tiempo de Coherencia T2 (us)",
+  "ui.m100_plot": "Poblacion Rabi Exacta P1(t) con Envolvente T1",
+  "ui.m100_btn_p1": "Rabi",
+  "ui.m100_btn_p2": "Bell CHSH",
+  "ui.m100_btn_p3": "Ramsey",
+  "ui.m100_btn_p4": "Grover 2Q",
+  "ui.m100_gate": "Aplicar Compuerta H + CNOT!",
+  "ui.m100_pi": "Pulso Pi (Compuerta X)"
 }

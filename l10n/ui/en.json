@@ -1195,5 +1195,19 @@
   "ui.m99_btn_p1": "Antennae Tails",
   "ui.m99_btn_p2": "Milkomeda",
   "ui.m99_btn_p3": "Cartwheel Ring",
-  "ui.m99_btn_p4": "Vera Rubin"
+  "ui.m99_btn_p4": "Vera Rubin",
+  "showcase.quantum_computing_bloch_62": "3D Multi-Qubit Bloch Sphere Quantum Computing Lab (Rabi Flopping, Bell CHSH Violation & T1/T2 Decoherence)",
+  "ui.m100_scen": "Quantum Computing Experiment",
+  "ui.m100_view": "3D Bloch Sphere Camera",
+  "ui.m100_rabi": "Drive Rabi Frequency Omega / 2pi (MHz)",
+  "ui.m100_detune": "Drive Detuning Delta / 2pi (MHz)",
+  "ui.m100_t1": "Energy Relaxation Time T1 (us)",
+  "ui.m100_t2": "Coherence Time T2 (us)",
+  "ui.m100_plot": "Exact Rabi Population P1(t) with T1 Amplitude Decay Envelope",
+  "ui.m100_btn_p1": "Rabi Flops",
+  "ui.m100_btn_p2": "Bell CHSH",
+  "ui.m100_btn_p3": "Ramsey",
+  "ui.m100_btn_p4": "Grover 2Q",
+  "ui.m100_gate": "Apply H + CNOT Bell Gate!",
+  "ui.m100_pi": "Pi Pulse (X Gate)"
 }

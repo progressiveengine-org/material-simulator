@@ -1230,6 +1230,15 @@ struct Pe3DViewportApp {
   std::string last_gal_json = "{}";
   std::string last_gal_plot_json = "{}";
 
+  // Scene 144 (Tab #100 - THE 100TH LAB!): 3D Multi-Qubit Bloch Sphere Quantum Computing Lab
+  std::string qc_scen = "bell_state_entanglement";
+  double qc_rabi = 12.0, qc_detune = 0.0, qc_t1 = 120.0, qc_t2 = 85.0;
+  int qc_view = 0;
+  std::unique_ptr<ms::QuantumComputingBloch3DSolver> qc_sim;
+  ms::QuantumComputingBlochPeScene qc_pe{};
+  std::string last_qc_json = "{}";
+  std::string last_qc_plot_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -3472,6 +3481,26 @@ struct Pe3DViewportApp {
     orbit.target_zoom = 1.0;
   }
 
+  void rebuildQuantumComputer62() {
+    ms::QuantumComputingConfig c{};
+    c.scenario = ms::parseQuantumComputingScenario(qc_scen);
+    c.rabi_freq_mhz = std::clamp(qc_rabi, 0.5, 60.0);
+    c.detuning_mhz = std::clamp(qc_detune, -40.0, 40.0);
+    c.t1_us = std::clamp(qc_t1, 5.0, 600.0);
+    c.t2_us = std::clamp(qc_t2, 3.0, 600.0);
+    qc_sim = std::make_unique<ms::QuantumComputingBloch3DSolver>(c);
+    qc_pe = ms::buildQuantumComputingBloch3DPEScene(*qc_sim);
+    ms::setQuantumComputingBlochCameraView(qc_pe, qc_view);
+    if (qc_view == 1) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 0.03;
+    } else if (qc_view == 2) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 1.44;
+    } else {
+      orbit.target_yaw = 0.50; orbit.target_pitch = 0.36;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
   void rebuildMpmTaylor() {
     if (const auto* al = ms::findSeedMaterial("al_6061_t6")) {
       ms::MlsMpm2DConfig cfg;
@@ -5574,7 +5603,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 143:  // Scene 143 (Tab #99): 3D Symplectic N-Body Colliding Spiral Galaxies & Dark-Matter!
-      default:
         if (!gal_sim) rebuildGalaxy61();
         if (gal_sim && gal_pe.scene) {
           if (!paused) {
@@ -5584,6 +5612,19 @@ struct Pe3DViewportApp {
           sc = gal_pe.scene.get(); cam = gal_pe.camera.get();
           tx = 0.0; ty = 0.0; tz = 0.0;
           dist = (gal_view == 1) ? 7.95 : ((gal_view == 2) ? 7.55 : 7.55);
+        }
+        break;
+      case 144:  // Scene 144 (Tab #100 - 100th LAB!): 3D Multi-Qubit Bloch Sphere Quantum Computing Lab!
+      default:
+        if (!qc_sim) rebuildQuantumComputer62();
+        if (qc_sim && qc_pe.scene) {
+          if (!paused) {
+            qc_sim->step(dt);
+            ms::syncQuantumComputingBloch3DPEScene(qc_pe, *qc_sim);
+          }
+          sc = qc_pe.scene.get(); cam = qc_pe.camera.get();
+          tx = 0.0; ty = 0.10; tz = 0.0;
+          dist = (qc_view == 1) ? 6.25 : ((qc_view == 2) ? 6.00 : 5.95);
         }
         break;
     }
@@ -6489,6 +6530,10 @@ struct Pe3DViewportApp {
         title = "Galaxy N-Body Stellar Spectral Color & Tidal Shock (Amber Bulge | Sapphire Spiral Arms | Pink H-II Starburst | Cyan O-Stars)"; unit = "kpc"; lo = 0.0; mid = 30.0; hi = 62.0;
         grad = "linear-gradient(90deg,#fbbf24,#f97316,#ec4899,#a855f7,#38bdf8,#f8fafc)";
         break;
+      case 144:
+        title = "Qubit State Purity & Entanglement (Mixed Slate | Ground |0> Emerald | Excited |1> Crimson | Bell Entangled Magenta-Cyan)"; unit = "|r|"; lo = 0.0; mid = 0.5; hi = 1.0;
+        grad = "linear-gradient(90deg,#334155,#10b981,#fde047,#f43f5e,#d946ef,#22d3ee)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -6536,7 +6581,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 143);
+  const int next = std::clamp(scene_index, 0, 144);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -6796,6 +6841,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // 3/4 Cosmic Hero framing both colliding spiral galaxies & sweeping Toomre tidal tails!
     g_app.orbit.target_yaw = 0.66;
     g_app.orbit.target_pitch = 0.58;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 144 && g_app.active_scene != 144) {
+    // 3/4 Twin Bloch Sphere Quantum Computing Hero!
+    g_app.orbit.target_yaw = 0.50;
+    g_app.orbit.target_pitch = 0.36;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -11836,6 +11886,61 @@ PE3D_EXPORT const char* pe3d_galaxy_plot_json() {
   if (!g_app.gal_sim) g_app.rebuildGalaxy61();
   g_app.last_gal_plot_json = g_app.gal_sim ? g_app.gal_sim->rotationCurvePlotJson() : "{}";
   return g_app.last_gal_plot_json.c_str();
+}
+
+// Scene 144 (Tab #100 - 100th LAB!): 3D Multi-Qubit Bloch Sphere Quantum Computing exports!
+PE3D_EXPORT void pe3d_set_quantum_params(
+    const char* scenario, double rabi_mhz, double detune_mhz, double t1_us, double t2_us, int rebuild) {
+  const std::string next_scen = (scenario && scenario[0]) ? std::string(scenario) : g_app.qc_scen;
+  const bool scen_changed = (next_scen != g_app.qc_scen);
+  g_app.qc_scen = next_scen;
+  g_app.qc_rabi = std::clamp(rabi_mhz, 0.5, 60.0);
+  g_app.qc_detune = std::clamp(detune_mhz, -40.0, 40.0);
+  g_app.qc_t1 = std::clamp(t1_us, 5.0, 600.0);
+  g_app.qc_t2 = std::clamp(t2_us, 3.0, 600.0);
+  if (!g_app.qc_sim || rebuild != 0 || scen_changed) {
+    g_app.rebuildQuantumComputer62();
+  } else {
+    ms::QuantumComputingConfig c = g_app.qc_sim->config();
+    c.rabi_freq_mhz = g_app.qc_rabi;
+    c.detuning_mhz = g_app.qc_detune;
+    c.t1_us = g_app.qc_t1;
+    c.t2_us = g_app.qc_t2;
+    g_app.qc_sim->updateLiveControls(c);
+    if (g_app.qc_pe.scene) ms::syncQuantumComputingBloch3DPEScene(g_app.qc_pe, *g_app.qc_sim);
+  }
+}
+PE3D_EXPORT void pe3d_quantum_set_view(int view_idx) {
+  g_app.qc_view = std::clamp(view_idx, 0, 2);
+  if (g_app.qc_pe.scene) ms::setQuantumComputingBlochCameraView(g_app.qc_pe, g_app.qc_view);
+  if (g_app.qc_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.03; }
+  else if (g_app.qc_view == 2) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.44; }
+  else { g_app.orbit.target_yaw = 0.50; g_app.orbit.target_pitch = 0.36; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT void pe3d_quantum_gate() {
+  if (!g_app.qc_sim) g_app.rebuildQuantumComputer62();
+  if (g_app.qc_sim) {
+    g_app.qc_sim->triggerGateSequence();
+    if (g_app.qc_pe.scene) ms::syncQuantumComputingBloch3DPEScene(g_app.qc_pe, *g_app.qc_sim);
+  }
+}
+PE3D_EXPORT void pe3d_quantum_pi_pulse() {
+  if (!g_app.qc_sim) g_app.rebuildQuantumComputer62();
+  if (g_app.qc_sim) {
+    g_app.qc_sim->applyPiPulse();
+    if (g_app.qc_pe.scene) ms::syncQuantumComputingBloch3DPEScene(g_app.qc_pe, *g_app.qc_sim);
+  }
+}
+PE3D_EXPORT const char* pe3d_quantum_status_json() {
+  if (!g_app.qc_sim) g_app.rebuildQuantumComputer62();
+  g_app.last_qc_json = g_app.qc_sim ? g_app.qc_sim->statusJson() : "{}";
+  return g_app.last_qc_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_quantum_plot_json() {
+  if (!g_app.qc_sim) g_app.rebuildQuantumComputer62();
+  g_app.last_qc_plot_json = g_app.qc_sim ? g_app.qc_sim->rabiPlotJson() : "{}";
+  return g_app.last_qc_plot_json.c_str();
 }
 
 }  // extern "C"

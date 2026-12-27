@@ -146,6 +146,7 @@
     metamaterial_cloak_fdtd_59: 141,
     atmospheric_reentry_plasma_60: 142,
     galaxy_merger_nbody_61: 143,
+    quantum_computing_bloch_62: 144,
   };
 
   let pe3dDebounceTimer = 0;
@@ -481,6 +482,9 @@
     }
     if (activeTab === "galaxy_merger_nbody_61") {
       sc = 143;
+    }
+    if (activeTab === "quantum_computing_bloch_62") {
+      sc = 144;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1818,6 +1822,17 @@
           ["string", "number", "number", "number", "number", "number", "number"],
           [sc99, dm, rt, bb, fr, ic, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "quantum_computing_bloch_62") {
+        const sc100 = document.getElementById("inp-m100-scen").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const rb = pNum("inp-m100-rabi", 12.0);
+        const dt2 = pNum("inp-m100-detune", 0.0);
+        const t1 = pNum("inp-m100-t1", 120);
+        const t2 = pNum("inp-m100-t2", 85);
+        pe3dMod.ccall("pe3d_set_quantum_params", null,
+          ["string", "number", "number", "number", "number", "number"],
+          [sc100, rb, dt2, t1, t2, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1828,7 +1843,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52" || scope === "acoustic_levitation_hologram_53" || scope === "belousov_zhabotinsky_3d_54" || scope === "lhc_higgs_calorimeter_55" || scope === "origami_auxetic_metamaterial_56" || scope === "seismic_tmd_skyscraper_57" || scope === "double_pendulum_chaos_58" || scope === "metamaterial_cloak_fdtd_59" || scope === "atmospheric_reentry_plasma_60" || scope === "galaxy_merger_nbody_61");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52" || scope === "acoustic_levitation_hologram_53" || scope === "belousov_zhabotinsky_3d_54" || scope === "lhc_higgs_calorimeter_55" || scope === "origami_auxetic_metamaterial_56" || scope === "seismic_tmd_skyscraper_57" || scope === "double_pendulum_chaos_58" || scope === "metamaterial_cloak_fdtd_59" || scope === "atmospheric_reentry_plasma_60" || scope === "galaxy_merger_nbody_61" || scope === "quantum_computing_bloch_62");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1837,7 +1852,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=148";
+  const WASM_VER = "v=149";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -5151,6 +5166,7 @@
       document.getElementById("panel-m97").classList.toggle("hidden", activeTab !== "metamaterial_cloak_fdtd_59");
       document.getElementById("panel-m98").classList.toggle("hidden", activeTab !== "atmospheric_reentry_plasma_60");
       document.getElementById("panel-m99").classList.toggle("hidden", activeTab !== "galaxy_merger_nbody_61");
+      document.getElementById("panel-m100").classList.toggle("hidden", activeTab !== "quantum_computing_bloch_62");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -13776,6 +13792,123 @@
       "VERA RUBIN ROTATION CURVE: Flat outer velocities demand a massive dark-matter halo — exactly as observed in 1970s!");
   });
 
+  // Tab #100 (Scene 144): 3D Multi-Qubit Bloch Sphere Quantum Computing Lab — THE 100TH LABORATORY!
+  function drawQuantumRabiPlot(pd) {
+    const cv = document.getElementById("canvas-m100-plot");
+    if (!cv || !pd || !pd.pts || pd.pts.length < 2) return;
+    const c2 = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c2.fillStyle = "#02040d"; c2.fillRect(0, 0, W, H);
+
+    const pts = pd.pts;
+    const tmax = Math.max(1.0, pts[pts.length - 1].t);
+    const toX = (t) => 10 + (t / tmax) * (W - 20);
+    const toY = (p) => (H - 14) - Math.max(0.0, Math.min(1.0, p)) * (H - 28);
+
+    // T1 decay envelope (dashed slate)
+    c2.strokeStyle = "#475569"; c2.lineWidth = 1; c2.setLineDash([4, 3]);
+    c2.beginPath();
+    pts.forEach((p, i) => {
+      const px = toX(p.t), py = toY(p.env);
+      if (i === 0) c2.moveTo(px, py); else c2.lineTo(px, py);
+    });
+    c2.stroke();
+    c2.setLineDash([]);
+
+    // Ideal lossless Rabi oscillation (cyan)
+    c2.strokeStyle = "#22d3ee"; c2.lineWidth = 1.6;
+    c2.beginPath();
+    pts.forEach((p, i) => {
+      const px = toX(p.t), py = toY(p.ideal);
+      if (i === 0) c2.moveTo(px, py); else c2.lineTo(px, py);
+    });
+    c2.stroke();
+
+    // T1-decayed envelope of the oscillation (magenta)
+    c2.strokeStyle = "#e879f9"; c2.lineWidth = 2.2;
+    c2.beginPath();
+    pts.forEach((p, i) => {
+      const px = toX(p.t), py = toY(p.decay);
+      if (i === 0) c2.moveTo(px, py); else c2.lineTo(px, py);
+    });
+    c2.stroke();
+
+    // Current simulation time marker
+    const cx = toX(Math.max(0, Math.min(tmax, Number(pd.cur_t ?? 0))));
+    c2.strokeStyle = "#fde047"; c2.lineWidth = 1.4;
+    c2.beginPath(); c2.moveTo(cx, 14); c2.lineTo(cx, H - 14); c2.stroke();
+
+    c2.fillStyle = "#cbd5e1"; c2.font = "10px monospace";
+    c2.fillText(`Rabi P1(t) | peak ${Number(pd.peak ?? 1).toFixed(3)} | Omega/2pi ${Number(pd.rabi ?? 12).toFixed(1)} MHz`, 8, 11);
+    c2.fillText("0 us", 8, H - 2);
+    c2.fillText(`${tmax.toFixed(0)} us`, W - 44, H - 2);
+  }
+
+  function applyQuantumPreset(scen, rabi, detune, t1, t2, viewIdx, msg) {
+    document.getElementById("inp-m100-scen").value = scen;
+    document.getElementById("inp-m100-rabi").value = String(rabi);
+    document.getElementById("val-m100-rabi").textContent = Number(rabi).toFixed(1);
+    document.getElementById("inp-m100-detune").value = String(detune);
+    document.getElementById("val-m100-detune").textContent = Number(detune).toFixed(1);
+    document.getElementById("inp-m100-t1").value = String(t1);
+    document.getElementById("val-m100-t1").textContent = String(Math.round(t1));
+    document.getElementById("inp-m100-t2").value = String(t2);
+    document.getElementById("val-m100-t2").textContent = String(Math.round(t2));
+    document.getElementById("inp-m100-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("quantum_computing_bloch_62", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_quantum_set_view", null, ["number"], [viewIdx]);
+    if (msg) showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m100-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m100-scen").value;
+    if (s === "rabi_oscillation") applyQuantumPreset(s, 12.0, 0.0, 120, 85, 0, "RABI FLOPPING: A resonant microwave drive rotates the transmon Bloch vector cleanly pole-to-pole!");
+    else if (s === "ramsey_interferometry") applyQuantumPreset(s, 12.0, 6.0, 120, 85, 2, "RAMSEY INTERFEROMETRY: Pi/2 - free precession - pi/2 fringes reveal the qubit detuning and T2* dephasing!");
+    else if (s === "grover_search_2q") applyQuantumPreset(s, 12.0, 0.0, 120, 85, 0, "GROVER 2-QUBIT SEARCH: A single oracle + diffusion iteration amplifies |11> from 25% to exactly 100%!");
+    else applyQuantumPreset(s, 12.0, 0.0, 120, 85, 0, "BELL STATE |Phi+>: Hadamard + CNOT creates maximal entanglement — concurrence 1 and CHSH 2.828 > 2!");
+  });
+  document.getElementById("inp-m100-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m100-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_quantum_set_view", null, ["number"], [v]);
+  });
+  ["inp-m100-rabi", "inp-m100-detune", "inp-m100-t1", "inp-m100-t2"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const v = parseFloat(document.getElementById(id).value);
+      const target = document.getElementById(id.replace("inp-", "val-"));
+      target.textContent = (id === "inp-m100-t1" || id === "inp-m100-t2") ? String(Math.round(v)) : v.toFixed(1);
+      pushSlidersToPe3D("quantum_computing_bloch_62", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m100-p1").addEventListener("click", () => {
+    applyQuantumPreset("rabi_oscillation", 12.0, 0.0, 120, 85, 0,
+      "RESONANT RABI FLOPPING: P1(t) = sin^2(Omega t / 2) — a full pi pulse inverts the qubit to |1>!");
+  });
+  document.getElementById("btn-m100-p2").addEventListener("click", () => {
+    applyQuantumPreset("bell_state_entanglement", 12.0, 0.0, 120, 85, 0,
+      "BELL STATE |Phi+>: H + CNOT gives concurrence 1, negativity 0.5 and a CHSH violation of 2.828 (Tsirelson bound)!");
+  });
+  document.getElementById("btn-m100-p3").addEventListener("click", () => {
+    applyQuantumPreset("ramsey_interferometry", 12.0, 6.0, 120, 85, 2,
+      "RAMSEY FRINGES: Detuned free precession rotates the Bloch vector about Z between the two pi/2 pulses!");
+  });
+  document.getElementById("btn-m100-p4").addEventListener("click", () => {
+    applyQuantumPreset("grover_search_2q", 12.0, 0.0, 120, 85, 0,
+      "GROVER 2-QUBIT: Oracle sign-flip plus diffusion about the mean converges to |11> in ONE iteration!");
+  });
+  document.getElementById("btn-m100-gate").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_quantum_gate", null, [], []);
+    showPe3DInspector("HADAMARD + CNOT APPLIED: Maximally entangled Bell state |Phi+> prepared!");
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m100-pi").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_quantum_pi_pulse", null, [], []);
+    showPe3DInspector("PI PULSE (X GATE) APPLIED: Qubit A rotated by 180 degrees about the X axis!");
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -16042,6 +16175,38 @@
     updateTelemetry(items, s.merged ? "warn" : "safe", banner);
   }
 
+  function renderTab100QuantumComputing62() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_quantum_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_quantum_plot_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.pts) drawQuantumRabiPlot(pd);
+
+    ctx.fillStyle = "#02040d"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#a855f7"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 144 (LAB #100): 3D Multi-Qubit Bloch Sphere Quantum Computing Lab", 22, 30);
+
+    const sc = s.scenario || "bell_state_entanglement";
+    const items = [
+      ["Qubit A Bloch Vector", `X: ${Number(s.ax ?? 0).toFixed(3)} | Y: ${Number(s.ay ?? 0).toFixed(3)} | Z: ${Number(s.az ?? 1).toFixed(3)} | P1: ${Number(s.p1 ?? 0).toFixed(4)}`],
+      ["Entanglement Metrics", `Concurrence C: ${Number(s.concurrence ?? 1).toFixed(4)} | Negativity: ${Number(s.negativity ?? 0.5).toFixed(4)} | S_A: ${Number(s.entropy ?? 1).toFixed(4)} bit`],
+      ["CHSH Bell Test", `S = ${Number(s.chsh ?? 2.828).toFixed(4)} ${s.bell_violation ? "(> 2: NON-LOCAL!)" : "(classical)"} | Tsirelson 2.8284`],
+      ["Coherence & Times", `|rho_01|: ${Number(s.coherence ?? 0).toFixed(4)} | T1: ${Number(s.t1 ?? 120).toFixed(0)} us | T2: ${Number(s.t2 ?? 85).toFixed(0)} us | t: ${Number(s.t_us ?? 0).toFixed(1)} us`],
+    ];
+    const banner = sc === "grover_search_2q"
+      ? `GROVER 2-QUBIT SEARCH: P(|11>) = ${(Number(s.p11 ?? 1) * 100).toFixed(1)}% - AMPLITUDE AMPLIFICATION IN ONE ITERATION!`
+      : (sc === "rabi_oscillation"
+        ? `RABI FLOPPING: P1 = ${Number(s.p1 ?? 0).toFixed(4)} (PEAK ${Number(s.peak_p1 ?? 1).toFixed(4)}) | GENERALIZED RABI ${Number(s.gen_rabi ?? 12).toFixed(2)} MHz | T1 ${Number(s.t1 ?? 120).toFixed(0)} us`
+        : (sc === "ramsey_interferometry"
+          ? `RAMSEY INTERFEROMETRY: DETUNING ${Number(s.detune ?? 0).toFixed(1)} MHz ROTATES THE BLOCH VECTOR BETWEEN PI/2 PULSES!`
+          : `BELL STATE |Phi+>: CONCURRENCE ${Number(s.concurrence ?? 1).toFixed(3)} | CHSH S = ${Number(s.chsh ?? 2.828).toFixed(4)} > 2 - BELL VIOLATION CONFIRMED!`));
+    updateTelemetry(items, s.bell_violation ? "warn" : "safe", banner);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -16181,6 +16346,7 @@
     else if (activeTab === "metamaterial_cloak_fdtd_59") renderTab97MetaFdtd59();
     else if (activeTab === "atmospheric_reentry_plasma_60") renderTab98Reentry60();
     else if (activeTab === "galaxy_merger_nbody_61") renderTab99Galaxy61();
+    else if (activeTab === "quantum_computing_bloch_62") renderTab100QuantumComputing62();
     else renderMillingEmMultiscale();
   }
 

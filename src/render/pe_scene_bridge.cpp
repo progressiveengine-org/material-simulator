@@ -39879,6 +39879,284 @@ void syncGalaxyMerger3DPEScene(GalaxyMergerPeScene& pe_scene, const GalaxyMerger
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 144 (Tab #100 - THE 100TH LABORATORY GRAND FINALE!): 3D Multi-Qubit
+// Bloch Sphere Quantum Computing Lab, Rabi / Bell CHSH / T1-T2 Decoherence!
+// ============================================================================
+namespace {
+
+void uploadQuantumTrailsGeometry(fs::BufferGeometry& geo, const QuantumComputingBloch3DSolver& sim,
+                                 double cx_a, double cx_b) {
+  std::vector<float> pos, col;
+  std::vector<std::uint32_t> idx;
+
+  auto pushTrail = [&](const std::vector<std::array<float, 3>>& trail, double cx,
+                       float cr, float cg, float cb) {
+    const std::size_t n = trail.size();
+    if (n < 2) return;
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+    for (std::size_t i = 0; i < n; ++i) {
+      const float t01 = static_cast<float>(i) / static_cast<float>(n - 1);
+      const float fade = t01 * t01;
+      const float hw = 0.003f + 0.011f * t01;
+      const auto& p = trail[i];
+      const auto& p_prev = (i > 0) ? trail[i - 1] : trail[i];
+      const auto& p_next = (i + 1 < n) ? trail[i + 1] : trail[i];
+      // Trail points are (x, z, y) in Bloch space; the Bloch sphere is drawn with Y = up.
+      float tx = p_next[0] - p_prev[0], ty = p_next[1] - p_prev[1];
+      const float tl = std::max(1.0e-5f, std::sqrt(tx * tx + ty * ty));
+      const float nx = -ty / tl, ny = tx / tl;
+      pos.insert(pos.end(), {static_cast<float>(cx) + p[0] - hw * nx, p[1] - hw * ny, p[2] - 0.004f * t01});
+      pos.insert(pos.end(), {static_cast<float>(cx) + p[0] + hw * nx, p[1] + hw * ny, p[2] + 0.004f * t01});
+      col.insert(col.end(), {cr * fade, cg * fade, cb * fade, cr * fade, cg * fade, cb * fade});
+    }
+    for (std::size_t i = 0; i + 1 < n; ++i) {
+      const std::uint32_t a0 = base + static_cast<std::uint32_t>(2 * i);
+      const std::uint32_t a1 = a0 + 1;
+      const std::uint32_t b0 = a0 + 2;
+      const std::uint32_t b1 = a0 + 3;
+      idx.insert(idx.end(), {a0, b0, b1, a0, b1, a1});
+    }
+  };
+
+  pushTrail(sim.trailA(), cx_a, 0.35f, 0.92f, 1.00f);   // Qubit A: electric cyan
+  pushTrail(sim.trailB(), cx_b, 1.00f, 0.42f, 0.85f);   // Qubit B: vivid magenta
+
+  if (pos.empty()) {
+    pos = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+    col = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+    idx = {0, 1, 2};
+  }
+  geo.setAttribute("position", fs::attr(std::move(pos), 3));
+  geo.setAttribute("color", fs::attr(std::move(col), 3));
+  geo.setIndex(idx);
+  geo.computeBoundingSphere();
+}
+
+}  // namespace
+
+void setQuantumComputingBlochCameraView(QuantumComputingBlochPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 2);
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // Front elevation: both Bloch spheres side-by-side with the equator ring dead-on
+    pe_scene.camera->position.set(0.0, 0.15, 6.20);
+    pe_scene.camera->lookAt(0.0, 0.10, 0.0);
+  } else if (pe_scene.view_mode == 2) {
+    // Top-down: equatorial projection, ideal for reading Ramsey phase & Grover populations
+    pe_scene.camera->position.set(0.0, 5.95, 0.55);
+    pe_scene.camera->lookAt(0.0, 0.05, 0.0);
+  } else {
+    // 0: 3/4 twin-sphere hero with the gate rack glowing between them
+    pe_scene.camera->position.set(2.55, 2.05, 4.95);
+    pe_scene.camera->lookAt(0.0, 0.15, 0.0);
+  }
+  pe_scene.camera->updateProjectionMatrix();
+}
+
+QuantumComputingBlochPeScene buildQuantumComputingBloch3DPEScene(const QuantumComputingBloch3DSolver& sim) {
+  QuantumComputingBlochPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->background = fs::Color(0x02040du);
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 10.0, 0.05, 90.0);
+
+  out.scene->add(fs::ambientLight(fs::Color(0x8fa3bfu), 0.58));
+  auto key = fs::directionalLight(fs::Color(0xf8fafcu), 1.42);
+  key->position.set(4.5, 6.5, 5.2);
+  out.scene->add(key);
+  auto rim = fs::directionalLight(fs::Color(0x38bdf8u), 0.88);
+  rim->position.set(-4.6, 3.0, -3.8);
+  out.scene->add(rim);
+  auto accent = fs::directionalLight(fs::Color(0xd946efu), 0.55);
+  accent->position.set(2.5, -2.5, 2.0);
+  out.scene->add(accent);
+
+  out.qc_params_u = fs::uniform(fs::Vector4(
+      0.0, static_cast<double>(sim.config().scenario),
+      sim.summary().concurrence, sim.summary().chsh_s));
+
+  constexpr double kSphereR = 1.06;
+  const double cx_a = -1.62, cx_b = 1.62;
+
+  // Brushed-titanium cryostat optical bench with a soft glowing quartz inlay
+  fs::MaterialParams bench_p{};
+  bench_p.color = fs::Color(0x0c1526u); bench_p.specular = fs::Color(0x64748bu); bench_p.shininess = 78.0;
+  auto bench = fs::make<fs::Mesh>(fs::boxGeometry(6.55, 0.10, 3.05), fs::phong(bench_p));
+  bench->position.set(0.0, -1.30, 0.0);
+  out.scene->add(bench);
+  fs::MaterialParams inlay_p{};
+  inlay_p.color = fs::Color(0x22d3eeu); inlay_p.emissive = fs::Color(0x0e7490u);
+  inlay_p.transparent = true; inlay_p.opacity = 0.42; inlay_p.blending = fs::Blending::Additive; inlay_p.depthWrite = false;
+  auto inlay = fs::make<fs::Mesh>(fs::boxGeometry(6.40, 0.014, 0.075), fs::phong(inlay_p));
+  inlay->position.set(0.0, -1.245, 0.0);
+  out.scene->add(inlay);
+
+  out.rig_group = fs::make<fs::Group>();
+
+  // Twin translucent Bloch spheres with wireframe latitude/longitude rings
+  auto addBlochSphere = [&](double cx, uint32_t shell_hex, uint32_t ring_hex, std::shared_ptr<fs::Mesh>& out_shell) {
+    fs::MaterialParams sh_p{};
+    sh_p.color = fs::Color(shell_hex);
+    sh_p.specular = fs::Color(0xe2e8f0u);
+    sh_p.shininess = 165.0;
+    sh_p.transparent = true;
+    sh_p.opacity = 0.135;
+    sh_p.depthWrite = false;
+    sh_p.side = fs::Side::Double;
+    auto shell = fs::make<fs::Mesh>(fs::sphereGeometry(kSphereR, 40, 28), fs::phong(sh_p));
+    shell->position.set(cx, 0.10, 0.0);
+    out.rig_group->add(shell);
+    out_shell = shell;
+
+    fs::MaterialParams ring_p{};
+    ring_p.color = fs::Color(ring_hex);
+    ring_p.emissive = fs::Color(ring_hex);
+    ring_p.emissiveIntensity = 0.55;
+    ring_p.transparent = true;
+    ring_p.opacity = 0.55;
+    ring_p.depthWrite = false;
+    auto rmat = fs::phong(ring_p);
+
+    // Equator (x-z plane) and two meridian great circles
+    auto eq = fs::make<fs::Mesh>(fs::torusGeometry(kSphereR, 0.0065, 8, 64), rmat);
+    eq->rotation.set(1.5707963, 0.0, 0.0);
+    eq->position.set(cx, 0.10, 0.0);
+    out.rig_group->add(eq);
+    for (int k = 1; k <= 2; ++k) {
+      auto mer = fs::make<fs::Mesh>(fs::torusGeometry(kSphereR, 0.0045, 8, 64), rmat);
+      mer->rotation.set(1.5707963, 0.0, k * 1.0471976);
+      mer->position.set(cx, 0.10, 0.0);
+      out.rig_group->add(mer);
+    }
+    // |0> and |1> pole caps
+    fs::MaterialParams pole0{};
+    pole0.color = fs::Color(0x34d399u); pole0.emissive = fs::Color(0x065f46u);
+    auto p0 = fs::make<fs::Mesh>(fs::sphereGeometry(0.045, 14, 10), fs::phong(pole0));
+    p0->position.set(cx, 0.10 + kSphereR, 0.0);
+    out.rig_group->add(p0);
+    fs::MaterialParams pole1{};
+    pole1.color = fs::Color(0xf43f5eu); pole1.emissive = fs::Color(0x881337u);
+    auto p1 = fs::make<fs::Mesh>(fs::sphereGeometry(0.045, 14, 10), fs::phong(pole1));
+    p1->position.set(cx, 0.10 - kSphereR, 0.0);
+    out.rig_group->add(p1);
+  };
+
+  addBlochSphere(cx_a, 0x67e8f9u, 0x22d3eeu, out.sphere_a);
+  addBlochSphere(cx_b, 0xf0abfcu, 0xd946efu, out.sphere_b);
+
+  // Bloch state arrows (thin cylinders oriented from the sphere centre toward the state vector)
+  auto addArrow = [&](double cx, uint32_t hex, std::shared_ptr<fs::Mesh>& out_arrow) {
+    fs::MaterialParams ap{};
+    ap.color = fs::Color(hex);
+    ap.emissive = fs::Color(hex);
+    ap.emissiveIntensity = 0.85;
+    ap.specular = fs::Color(0xffffffu);
+    ap.shininess = 165.0;
+    // Tapered unit cylinder along +Y of length 1, scaled per frame; origin at the sphere centre.
+    // The radius grows toward +Y so the wide end reads as an arrow head without a separate tip mesh.
+    auto mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.012, 0.052, 1.0, 14), fs::phong(ap));
+    mesh->position.set(cx, 0.10, 0.0);
+    out.rig_group->add(mesh);
+    out_arrow = mesh;
+  };
+
+  addArrow(cx_a, 0x22d3eeu, out.arrow_a);
+  addArrow(cx_b, 0xe879f9u, out.arrow_b);
+
+  // Dynamic 3D Bloch trajectory ribbons (1 draw call for both qubits!)
+  {
+    auto tgeo = fs::make<fs::BufferGeometry>();
+    fs::MaterialParams tp{};
+    tp.vertexColors = true;
+    tp.transparent = true;
+    tp.opacity = 0.90;
+    tp.blending = fs::Blending::Additive;
+    tp.depthWrite = false;
+    tp.side = fs::Side::Double;
+    out.trails_mesh = fs::make<fs::Mesh>(tgeo, fs::basic(tp));
+    out.scene->add(out.trails_mesh);
+  }
+
+  // Central superconducting transmon gate rack with three glowing pumped resonators
+  {
+    fs::MaterialParams rack_p{};
+    rack_p.color = fs::Color(0x1e293bu); rack_p.specular = fs::Color(0x94a3b8u); rack_p.shininess = 120.0;
+    auto rack = fs::make<fs::Mesh>(fs::boxGeometry(0.60, 1.42, 0.52), fs::phong(rack_p));
+    rack->position.set(0.0, -0.52, 0.0);
+    out.rig_group->add(rack);
+    const uint32_t res_hex[3] = {0x38bdf8u, 0xa855f7u, 0xfbbf24u};
+    for (int k = 0; k < 3; ++k) {
+      fs::MaterialParams rp{};
+      rp.color = fs::Color(res_hex[k]);
+      rp.emissive = fs::Color(res_hex[k]);
+      rp.emissiveIntensity = 0.75;
+      rp.transparent = true; rp.opacity = 0.80;
+      auto torus = fs::make<fs::Mesh>(fs::torusGeometry(0.155, 0.019, 10, 40), fs::phong(rp));
+      torus->rotation.set(1.5707963, 0.0, 0.0);
+      torus->position.set(0.0, 0.02 - 0.36 * k, 0.32);
+      out.rig_group->add(torus);
+    }
+    // Diamond-substrate qubit chip in the rack window
+    fs::MaterialParams chip_p{};
+    chip_p.color = fs::Color(0x0ea5e9u); chip_p.emissive = fs::Color(0x0369a1u);
+    chip_p.specular = fs::Color(0xe0f2feu); chip_p.shininess = 185.0;
+    auto chip = fs::make<fs::Mesh>(fs::boxGeometry(0.30, 0.30, 0.020), fs::phong(chip_p));
+    chip->position.set(0.0, 0.26, 0.24);
+    out.rig_group->add(chip);
+  }
+
+  out.scene->add(out.rig_group);
+
+  const int def_view = 0;
+  setQuantumComputingBlochCameraView(out, def_view);
+  syncQuantumComputingBloch3DPEScene(out, sim);
+  return out;
+}
+
+void syncQuantumComputingBloch3DPEScene(QuantumComputingBlochPeScene& pe_scene, const QuantumComputingBloch3DSolver& sim) {
+  constexpr double kSphereR = 1.06;
+  constexpr double kBaseY = 0.10;
+  const double cx_a = -1.62, cx_b = 1.62;
+  const auto& sum = sim.summary();
+
+  // Bloch state arrows: empirical tapered cylinder oriented along +Y by default. Because the lazy
+  // Rotation proxy only stores Euler XYZ angles, build the orientation with an explicit quaternion.
+  auto orientArrow = [&](const std::shared_ptr<fs::Mesh>& arrow, double cx, const BlochVector3D& b) {
+    if (!arrow) return;
+    const double len = std::max(0.08, std::min(kSphereR * 0.98, b.purity));
+    const double vx = b.x, vy = b.z, vz = b.y;  // Bloch z -> world +Y (up)
+    const double nl = std::max(1.0e-9, std::sqrt(vx * vx + vy * vy + vz * vz));
+    const fs::Vector3 dir(vx / nl, vy / nl, vz / nl);
+    const fs::Vector3 up(0.0, 1.0, 0.0);
+    arrow->quaternion.setFromUnitVectors(up, dir);
+    const double half = 0.5 * len;
+    arrow->position.set(cx + dir.x * half, kBaseY + dir.y * half, dir.z * half);
+    arrow->scale.set(1.0, len, 1.0);
+  };
+
+  orientArrow(pe_scene.arrow_a, cx_a, sum.qubit_a);
+  orientArrow(pe_scene.arrow_b, cx_b, sum.qubit_b);
+
+  // Emissive intensity tracks the qubit purity: a fully decohered state dims to a faint glow.
+  auto tint = [](const BlochVector3D& b, double base) { return base * (0.35 + 0.65 * std::clamp(b.purity, 0.0, 1.0)); };
+  if (pe_scene.arrow_a && pe_scene.arrow_a->material) {
+    pe_scene.arrow_a->material->emissiveIntensity = tint(sum.qubit_a, 1.15);
+  }
+  if (pe_scene.arrow_b && pe_scene.arrow_b->material) {
+    pe_scene.arrow_b->material->emissiveIntensity = tint(sum.qubit_b, 1.15);
+  }
+
+  if (pe_scene.trails_mesh && pe_scene.trails_mesh->geometry) {
+    uploadQuantumTrailsGeometry(*pe_scene.trails_mesh->geometry, sim, cx_a, cx_b);
+  }
+  if (pe_scene.qc_params_u) {
+    pe_scene.qc_params_u->value = fs::Vector4(
+        sim.summary().sim_time_us, static_cast<double>(sim.config().scenario),
+        sim.summary().concurrence, sim.summary().chsh_s);
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

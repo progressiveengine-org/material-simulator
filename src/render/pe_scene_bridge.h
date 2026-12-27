@@ -86,6 +86,7 @@
 #include "physics/metamaterial_cloak_fdtd_3d_solver.h"
 #include "physics/atmospheric_reentry_3d_solver.h"
 #include "physics/galaxy_merger_nbody_3d_solver.h"
+#include "physics/quantum_computing_bloch_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -2325,6 +2326,26 @@ struct GalaxyMergerPeScene {
 [[nodiscard]] GalaxyMergerPeScene buildGalaxyMerger3DPEScene(const GalaxyMergerNBody3DSolver& sim);
 void syncGalaxyMerger3DPEScene(GalaxyMergerPeScene& pe_scene, const GalaxyMergerNBody3DSolver& sim);
 void setGalaxyMergerCameraView(GalaxyMergerPeScene& pe_scene, int view_idx);
+
+/// Scene 144 (Tab #100 - 100th LAB GRAND FINALE!): 3D Multi-Qubit Bloch Sphere Quantum Computing Lab
+/// (Rabi flopping, Hadamard/CNOT Bell entanglement, CHSH Tsirelson violation & T1/T2 decoherence)!
+struct QuantumComputingBlochPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Group> rig_group;
+  std::shared_ptr<fs::Mesh> sphere_a;
+  std::shared_ptr<fs::Mesh> sphere_b;
+  std::shared_ptr<fs::Mesh> arrow_a;
+  std::shared_ptr<fs::Mesh> arrow_b;
+  std::shared_ptr<fs::Mesh> trails_mesh;
+  std::shared_ptr<fs::Mesh> gate_panel;
+  fs::UniformPtr qc_params_u;  // (time, scenario_id, concurrence, chsh)
+  int view_mode = 0;  // 0=3/4 Twin Bloch Sphere Hero, 1=Front Elevation, 2=Top-Down Equator Projection
+};
+
+[[nodiscard]] QuantumComputingBlochPeScene buildQuantumComputingBloch3DPEScene(const QuantumComputingBloch3DSolver& sim);
+void syncQuantumComputingBloch3DPEScene(QuantumComputingBlochPeScene& pe_scene, const QuantumComputingBloch3DSolver& sim);
+void setQuantumComputingBlochCameraView(QuantumComputingBlochPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

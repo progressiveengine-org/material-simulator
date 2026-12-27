@@ -1195,5 +1195,19 @@
   "ui.m99_btn_p1": "Antennen-Schweif",
   "ui.m99_btn_p2": "Milkomeda",
   "ui.m99_btn_p3": "Wagenrad-Ring",
-  "ui.m99_btn_p4": "Vera Rubin"
+  "ui.m99_btn_p4": "Vera Rubin",
+  "showcase.quantum_computing_bloch_62": "3D Multi-Qubit Bloch-Kugel Quantencomputer (Rabi-Oszillationen, Bell-CHSH-Verletzung & T1/T2-Dekohaerenz)",
+  "ui.m100_scen": "Quantencomputer-Experiment",
+  "ui.m100_view": "3D-Bloch-Kugel-Kamera",
+  "ui.m100_rabi": "Rabi-Frequenz Omega / 2pi (MHz)",
+  "ui.m100_detune": "Verstimmung Delta / 2pi (MHz)",
+  "ui.m100_t1": "Relaxationszeit T1 (us)",
+  "ui.m100_t2": "Kohaerenzzeit T2 (us)",
+  "ui.m100_plot": "Exakte Rabi-Besetzung P1(t) mit T1-Huellkurve",
+  "ui.m100_btn_p1": "Rabi",
+  "ui.m100_btn_p2": "Bell CHSH",
+  "ui.m100_btn_p3": "Ramsey",
+  "ui.m100_btn_p4": "Grover 2Q",
+  "ui.m100_gate": "H + CNOT Bell-Gate anwenden!",
+  "ui.m100_pi": "Pi-Puls (X-Gate)"
 }

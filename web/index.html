@@ -168,6 +168,7 @@
     <button class="tab" data-tab="metamaterial_cloak_fdtd_59" data-cat="electromagnetism" data-i18n="showcase.metamaterial_cloak_fdtd_59">3D Transformation-Optics Invisibility Cloak, Negative-Index (n = -1) Veselago Superlens &amp; Photonic Crystal FDTD Lab</button>
     <button class="tab" data-tab="atmospheric_reentry_plasma_60" data-cat="thermal" data-i18n="showcase.atmospheric_reentry_plasma_60">3D Hypersonic Space-Capsule Atmospheric Reentry (Mach 36), Billig Bow Shock &amp; Radio-Blackout Plasma Lab</button>
     <button class="tab" data-tab="galaxy_merger_nbody_61" data-cat="multiscale" data-i18n="showcase.galaxy_merger_nbody_61">3D Symplectic N-Body Colliding Spiral Galaxies (Toomre Antennae Tidal Tails, Cartwheel Ring &amp; Vera Rubin Dark Matter)</button>
+    <button class="tab" data-tab="quantum_computing_bloch_62" data-cat="quantum" data-i18n="showcase.quantum_computing_bloch_62">3D Multi-Qubit Bloch Sphere Quantum Computing Lab (Rabi Flopping, Bell CHSH Violation &amp; T1/T2 Decoherence)</button>
   </nav>
 
   <main class="workspace">
@@ -4803,6 +4804,50 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m100" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m100_scen">Quantum Computing Experiment</span>
+          <select id="inp-m100-scen">
+            <option value="bell_state_entanglement">Hadamard + CNOT Bell State |Phi+> (CHSH 2.828 Tsirelson Violation)</option>
+            <option value="rabi_oscillation">Resonant / Detuned Rabi Flopping of a Transmon Qubit</option>
+            <option value="ramsey_interferometry">Ramsey Interferometry (Pi/2 - Free Precession - Pi/2 Fringes)</option>
+            <option value="grover_search_2q">2-Qubit Grover Amplitude Amplification (Exact 100% |11>)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m100_view">3D Bloch Sphere Camera</span>
+          <select id="inp-m100-view">
+            <option value="0" selected>3/4 Twin Bloch Sphere Hero</option>
+            <option value="1">Front Elevation (Equator Ring Dead-On)</option>
+            <option value="2">Top-Down Equator Projection (Ramsey Phase)</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m100_rabi">Drive Rabi Frequency Omega / 2pi (MHz)</span>: <strong id="val-m100-rabi">12.0</strong></span>
+          <input id="inp-m100-rabi" type="range" min="1.0" max="40.0" step="0.5" value="12.0" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m100_detune">Drive Detuning Delta / 2pi (MHz)</span>: <strong id="val-m100-detune">0.0</strong></span>
+          <input id="inp-m100-detune" type="range" min="-30.0" max="30.0" step="0.5" value="0.0" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m100_t1">Energy Relaxation Time T1 (us)</span>: <strong id="val-m100-t1">120</strong></span>
+          <input id="inp-m100-t1" type="range" min="20" max="400" step="10" value="120" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m100_t2">Coherence Time T2 (us)</span>: <strong id="val-m100-t2">85</strong></span>
+          <input id="inp-m100-t2" type="range" min="10" max="300" step="5" value="85" />
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m100_plot">Exact Rabi Population P1(t) with T1 Amplitude Decay Envelope</span>
+          <canvas id="canvas-m100-plot" width="320" height="106" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#02040d;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m100-p1" type="button" data-i18n="ui.m100_btn_p1">Rabi Flops</button>
+          <button id="btn-m100-p2" type="button" data-i18n="ui.m100_btn_p2">Bell CHSH</button>
+          <button id="btn-m100-p3" type="button" data-i18n="ui.m100_btn_p3">Ramsey</button>
+          <button id="btn-m100-p4" type="button" data-i18n="ui.m100_btn_p4">Grover 2Q</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m100-gate" type="button" class="primary" data-i18n="ui.m100_gate">Apply H + CNOT Bell Gate!</button>
+          <button id="btn-m100-pi" type="button" data-i18n="ui.m100_pi">Pi Pulse (X Gate)</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -4908,8 +4953,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=148"></script>
+  <script src="quasiray_webgpu.js?v=149"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=148"></script>
+  <script src="app.js?v=149"></script>
 </body>
 </html>
