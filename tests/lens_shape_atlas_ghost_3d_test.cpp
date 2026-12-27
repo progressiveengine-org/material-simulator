@@ -165,10 +165,13 @@ int main() {
     LensShapeAtlasGhost3DSolver sim_coated(coated);
 
     assert(sim_bare.summary().transmission_pct < sim_coated.summary().transmission_pct);
-    // Uncoated plastic-air interfaces reflect ~4% each, so throughput stays near 92%.
-    assert(sim_bare.summary().transmission_pct > 85.0 && sim_bare.summary().transmission_pct < 95.0);
-    assert(sim_coated.summary().transmission_pct > 99.0);
-    assert(sim_bare.summary().ghost_energy_pct > sim_coated.summary().ghost_energy_pct);
+    // Uncoated plastic-air interfaces reflect ~4.4% each, so throughput lands near 91.4%.
+    assert(sim_bare.summary().transmission_pct > 88.0 && sim_bare.summary().transmission_pct < 94.0);
+    // A 4-layer AR stack leaves ~0.97% per surface -> ~98.1% through two surfaces.
+    assert(sim_coated.summary().transmission_pct > 97.0);
+    // The real point of an AR coating is stray light: reflectance falls by ~4.5x per surface, so
+    // the doubly reflected ghost energy must collapse by more than an order of magnitude.
+    assert(sim_bare.summary().ghost_energy_pct > sim_coated.summary().ghost_energy_pct * 10.0);
 
     LensShapeConfig no_ghost{};
     no_ghost.show_ghosts = false;
