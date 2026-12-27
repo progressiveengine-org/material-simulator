@@ -40328,8 +40328,17 @@ void syncLensShapeAtlas3DPEScene(LensShapeAtlasPeScene& pe_scene, const LensShap
   }
 
   if (pe_scene.sensor_plane) {
-    const double z_focus = sum.focal_length_mm * kScale;
+    // A diverging element forms a VIRTUAL image on the object side, so the true focus plane would
+    // sit between the camera and the glass and simply occlude the lens. For negative power the
+    // plane is therefore parked behind the element (where the eye expects a detector to live) and
+    // tinted as a virtual-focus reference rather than a real sensor.
+    const bool diverging = sum.focal_length_mm < 0.0;
+    const double z_focus = diverging ? (1.55 * kScale) : (sum.focal_length_mm * kScale);
     pe_scene.sensor_plane->position.set(0.0, 0.10, z_focus);
+    if (pe_scene.sensor_plane->material) {
+      pe_scene.sensor_plane->material->emissive = fs::Color(diverging ? 0x7c3aedu : 0x0891b2u);
+      pe_scene.sensor_plane->material->emissiveIntensity = diverging ? 0.75 : 0.55;
+    }
   }
 
   if (pe_scene.rays_mesh && pe_scene.rays_mesh->geometry) {
