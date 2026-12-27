@@ -108,8 +108,9 @@ void GalaxyMergerNBody3DSolver::reset(const GalaxyMergerConfig& cfg, int warmup_
     // Bullseye vertical plunge of compact intruder through face-on grand spiral -> expanding starburst ring!
     rA_ = {0.0, 0.0, 0.0}; vA_ = {0.0, 0.0, 0.0};
     rB_ = {0.12, 3.10, 0.08}; vB_ = {0.0, -3.15, 0.0};
-    seedGalaxyDisk(0, kStarsA + 400, rA_, vA_, m_bulge_a_, m_halo_a_, 1.75, 0.0, 0.0, false);
-    seedGalaxyDisk(1, 650, rB_, vB_, m_bulge_b_ * 0.75, m_halo_b_ * 0.60, 0.62, 0.55, 0.2, false);
+    // 3200 stars total (2300 ring + 900 intruder) keeps every scenario at the same N-body resolution.
+    seedGalaxyDisk(0, kStarsA + 500, rA_, vA_, m_bulge_a_, m_halo_a_, 1.75, 0.0, 0.0, false);
+    seedGalaxyDisk(1, 900, rB_, vB_, m_bulge_b_ * 0.75, m_halo_b_ * 0.60, 0.62, 0.55, 0.2, false);
   } else {
     // Isolated Vera Rubin Dark-Matter Rotation Curve Grand-Design Spiral Galaxy!
     rA_ = {0.0, 0.0, 0.0}; vA_ = {0.0, 0.0, 0.0};

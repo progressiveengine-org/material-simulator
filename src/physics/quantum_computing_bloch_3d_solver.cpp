@@ -61,22 +61,23 @@ double evalConcurrence(const std::array<cplx, 16>& rho) {
 }
 
 double evalNegativity(const std::array<cplx, 16>& rho) {
-  // Partial transpose over subsystem A, then sum |eigenvalues| of the resulting 4x4 Hermitian matrix
-  // using the closed form for X-states: eigenvalues are the 4 "X" combinations.
+  // Partial transpose over subsystem A. For an X-state
+  //   rho = [[r00, 0, 0, w], [0, r11, z, 0], [0, z*, r22, 0], [w*, 0, 0, r33]]
+  // the A-transpose *swaps* the two coherence blocks (rho^T_A_03 = z, rho^T_A_12 = w),
+  // which block-diagonalises it into the {0,3} and {1,2} sectors.
   const double r00 = std::real(rho[at(0, 0)]);
   const double r11 = std::real(rho[at(1, 1)]);
   const double r22 = std::real(rho[at(2, 2)]);
   const double r33 = std::real(rho[at(3, 3)]);
   const double c03 = std::abs(rho[at(0, 3)]);
   const double c12 = std::abs(rho[at(1, 2)]);
-  // Partial transpose (over A) negates rho_03 and rho_12 coherences for X-states.
-  // Eigenvalues of rho^{T_A}: 0.5*(r00+r11) +- 0.5*sqrt((r00-r11)^2 + 4 c12^2)
-  //                            0.5*(r22+r33) +- 0.5*sqrt((r22-r33)^2 + 4 c03^2)
-  const double a_mid = 0.5 * (r00 + r11);
-  const double a_dev = 0.5 * std::sqrt((r00 - r11) * (r00 - r11) + 4.0 * c12 * c12);
-  const double b_mid = 0.5 * (r22 + r33);
-  const double b_dev = 0.5 * std::sqrt((r22 - r33) * (r22 - r33) + 4.0 * c03 * c03);
-  const double e[4] = {a_mid + a_dev, a_mid - a_dev, b_mid + b_dev, b_mid - b_dev};
+  // {0,3} sector: 0.5*(r00+r33) +- 0.5*sqrt((r00-r33)^2 + 4*|rho12|^2)
+  // {1,2} sector: 0.5*(r11+r22) +- 0.5*sqrt((r11-r22)^2 + 4*|rho03|^2)
+  const double s1_mid = 0.5 * (r00 + r33);
+  const double s1_dev = 0.5 * std::sqrt((r00 - r33) * (r00 - r33) + 4.0 * c12 * c12);
+  const double s2_mid = 0.5 * (r11 + r22);
+  const double s2_dev = 0.5 * std::sqrt((r11 - r22) * (r11 - r22) + 4.0 * c03 * c03);
+  const double e[4] = {s1_mid + s1_dev, s1_mid - s1_dev, s2_mid + s2_dev, s2_mid - s2_dev};
   double sum_abs = 0.0;
   for (double v : e) sum_abs += std::abs(v);
   return std::max(0.0, 0.5 * (sum_abs - 1.0));
