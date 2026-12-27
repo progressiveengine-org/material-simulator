@@ -30633,26 +30633,27 @@ void main() {
   float spec1 = pow(max(dot(N, H1), 0.0), 140.0);
   float spec2 = pow(max(dot(N, H2), 0.0), 96.0);
 
-  vec3 bodyCol = uGlassTint.rgb * (0.28 + 0.42 * ndotv);
+  vec3 bodyCol = uGlassTint.rgb * (0.14 + 0.18 * ndotv);
   vec3 reflCol = (arCoated > 0.5)
-      ? mix(vec3(0.75, 0.88, 1.00), arSheen, 0.72) * (0.45 + 1.55 * fres)
-      : vec3(1.00, 0.98, 0.95) * (0.65 + 2.25 * fres);
+      ? mix(vec3(0.35, 0.72, 0.95), arSheen, 0.84) * (0.28 + 1.35 * fres)
+      : vec3(0.95, 0.96, 1.00) * (0.45 + 1.85 * fres);
 
-  // Crisp polished cutaway cross-section profile highlight so EVERY gullwing M/W wave pops razor-sharp!
-  float rimEdge = smoothstep(0.90, 1.00, vUv.y) + isCutFace * (0.65 + 0.55 * (1.0 - abs(vUv.y - 0.5) * 1.6));
-  vec3 cutGlow = mix(uGlassTint.rgb, vec3(0.78, 0.94, 1.00), 0.62) * rimEdge * 0.85;
-  vec3 specCol = ((arCoated > 0.5) ? mix(vec3(1.0), arSheen, 0.45) : vec3(1.0)) * (spec1 * 1.45 + spec2 * 0.75);
+  // Crisp jewel-clear glass cutaway edge highlight so EVERY gullwing M/W inflection contour reads cleanly without milky washout!
+  float edgeBand = smoothstep(0.91, 1.00, vUv.y);
+  float cutRim = isCutFace * (0.28 + 0.55 * edgeBand);
+  vec3 cutGlow = mix(uGlassTint.rgb * 1.15, vec3(0.75, 0.94, 1.00), 0.35) * (edgeBand * 0.55 + cutRim * 0.62);
+  vec3 specCol = ((arCoated > 0.5) ? mix(vec3(0.90), arSheen, 0.60) : vec3(1.0)) * (spec1 * 1.35 + spec2 * 0.65);
 
   if (isPrism > 0.5) {
-    // High-index H-LaK (n=1.85) Tetraprism / Periscope diamond clarity + internal TIR mirror facet gleam!
-    bodyCol = vec3(0.24, 0.68, 0.88) * (0.22 + 0.35 * (1.0 - ndotv));
-    reflCol *= 1.15;
+    // High-index H-LaK (n=1.85) Tetraprism / Periscope crystal diamond clarity + cyan-emerald TIR facet sheen!
+    bodyCol = vec3(0.10, 0.42, 0.58) * (0.14 + 0.24 * (1.0 - ndotv));
+    reflCol *= 1.10;
   }
 
-  vec3 col = bodyCol + reflCol * (isCutFace > 0.5 ? 0.55 : 0.92) + cutGlow + specCol;
+  vec3 col = bodyCol + reflCol * (isCutFace > 0.5 ? 0.42 : 0.78) + cutGlow + specCol;
   float alpha = clamp(
-      (isPrism > 0.5 ? 0.14 : 0.18) + fres * (arCoated > 0.5 ? 0.44 : 0.62) + isCutFace * 0.34 + (spec1 + spec2) * 0.48,
-      0.14, 0.82);
+      (isPrism > 0.5 ? 0.09 : 0.11) + fres * (arCoated > 0.5 ? 0.34 : 0.52) + isCutFace * 0.20 + edgeBand * 0.22 + (spec1 + spec2) * 0.42,
+      0.09, 0.64);
 
   #ifdef TONE_MAPPING
     col = toneMapping(col);
@@ -30689,9 +30690,9 @@ void main() {
   float center = pow(max(abs(dot(N, V)), 0.0), 1.45);
   // Subtle coherent photon wave pulse traveling along the optical axis through every lens & TIR bounce!
   float pulse = 0.88 + 0.16 * sin(vUv.x * 14.0 - uBeamTime.x * 6.5);
-  vec3 core = mix(vCol, vec3(1.0, 0.98, 0.94), 0.36 * center * center);
-  vec3 col = core * (0.24 + 1.12 * center) * pulse;
-  float alpha = clamp(0.18 + 0.78 * center, 0.0, 0.95);
+  vec3 core = mix(vCol, vec3(1.0, 0.98, 0.95), 0.16 * center * center);
+  vec3 col = core * (0.16 + 0.72 * center) * pulse;
+  float alpha = clamp(0.14 + 0.68 * center, 0.0, 0.88);
   #ifdef TONE_MAPPING
     col = toneMapping(col);
   #endif
@@ -30947,9 +30948,12 @@ void populateBatchedOpticalRaysGeo(
 
   for (const auto& ray : rays) {
     if (ray.points_mm.size() < 2) continue;
-    const double rad = ray.is_ghost ? 0.0022 : 0.0036;
-    const double gain = ray.is_ghost ? std::clamp(ray.transmittance * 1.65, 0.14, 0.55)
-                                     : std::clamp(0.45 + 0.72 * ray.transmittance, 0.35, 1.25);
+    const double rad = ray.is_ghost ? 0.0024 : 0.0028;
+    // Calibrated spectral gain + subtle micro-depth dispersion fan across 435..695 nm so all 7 rainbow colors stay vivid!
+    const double wl_norm = std::clamp((ray.wavelength_nm - 565.0) / 130.0, -1.0, 1.0);
+    const double z_fan = ray.is_ghost ? 0.012 : (wl_norm * 0.011);
+    const double gain = ray.is_ghost ? std::clamp(ray.transmittance * 1.35, 0.22, 0.65)
+                                     : std::clamp(0.24 + 0.36 * ray.transmittance, 0.22, 0.58);
     const float cr = static_cast<float>(ray.rgb[0] * gain);
     const float cg = static_cast<float>(ray.rgb[1] * gain);
     const float cb = static_cast<float>(ray.rgb[2] * gain);
@@ -30958,8 +30962,8 @@ void populateBatchedOpticalRaysGeo(
     for (std::size_t s = 0; s + 1 < ray.points_mm.size(); ++s) {
       const auto& a_mm = ray.points_mm[s];
       const auto& b_mm = ray.points_mm[s + 1];
-      const double ax = (a_mm[2] - z_center_mm) * sc, ay = 0.46 + a_mm[1] * sc, az = a_mm[0] * sc;
-      const double bx = (b_mm[2] - z_center_mm) * sc, by = 0.46 + b_mm[1] * sc, bz = b_mm[0] * sc;
+      const double ax = (a_mm[2] - z_center_mm) * sc, ay = 0.46 + a_mm[1] * sc, az = a_mm[0] * sc + z_fan;
+      const double bx = (b_mm[2] - z_center_mm) * sc, by = 0.46 + b_mm[1] * sc, bz = b_mm[0] * sc + z_fan;
       const double dx = bx - ax, dy = by - ay, dz = bz - az;
       const double seg_l = std::sqrt(dx * dx + dy * dy + dz * dz);
       if (seg_l < 1e-5) continue;
@@ -31166,8 +31170,9 @@ SmartphoneOpticsPeScene buildSmartphoneOptics3DPEScene(const SmartphoneOptics3DS
 
     double r_max_mm = 2.6;
     for (const auto& sf : surfs) r_max_mm = std::max(r_max_mm, sf.aperture_r_mm);
-    const double x_start = (surfs.empty() ? 0.0 : (surfs.front().z0_mm - 0.35) - out.z_center_mm) * out.scale;
-    const double x_end = ((prism.active && prism.is_tetraprism) ? (prism.exit_z_mm + 0.25) : (s.total_track_mm - 0.25) - out.z_center_mm) * out.scale;
+    const double x_start = (surfs.empty() ? 0.0 : ((surfs.front().z0_mm - 0.35) - out.z_center_mm)) * out.scale;
+    const double end_z_mm = (prism.active && prism.is_tetraprism) ? (prism.exit_z_mm + 0.25) : (s.total_track_mm - 0.18);
+    const double x_end = (end_z_mm - out.z_center_mm) * out.scale;
     const double r_in = (r_max_mm + 0.16) * out.scale;
     const double r_out = r_in + 0.048;
 
@@ -31212,13 +31217,13 @@ SmartphoneOpticsPeScene buildSmartphoneOptics3DPEScene(const SmartphoneOptics3DS
 
     // 3. Exact Half-Section 3D Even-Aspheric Lenses (L1..L7 + Dichroic IR-Cut Filter!)
     auto makeGlassMat = [&](OpticalMaterialKind mat_kind, bool is_ir, bool is_pr) {
-      fs::Vector4 tint(0.62, 0.86, 0.98, 1.5311);
+      fs::Vector4 tint(0.32, 0.78, 0.98, 1.5311);
       switch (mat_kind) {
-        case OpticalMaterialKind::CopZeonex:   tint = fs::Vector4(0.60, 0.88, 1.00, 1.5311); break;  // Crystal clear COP
-        case OpticalMaterialKind::Okp4Flint:   tint = fs::Vector4(0.86, 0.68, 0.98, 1.6355); break;  // Subtle amethyst OKP4 flint
-        case OpticalMaterialKind::Ep5000Flint: tint = fs::Vector4(0.98, 0.80, 0.56, 1.6610); break;  // Warm champagne EP5000 flint
-        case OpticalMaterialKind::NBk7Glass:   tint = fs::Vector4(0.25, 0.78, 0.98, 1.5168); break;  // Dichroic IR-Cut / N-BK7
-        case OpticalMaterialKind::HLakPrism:   tint = fs::Vector4(0.46, 0.94, 0.96, 1.8503); break;  // High-index diamond H-LaK
+        case OpticalMaterialKind::CopZeonex:   tint = fs::Vector4(0.28, 0.76, 1.00, 1.5311); break;  // Crystal sapphire-cyan COP
+        case OpticalMaterialKind::Okp4Flint:   tint = fs::Vector4(0.76, 0.36, 0.98, 1.6355); break;  // Royal amethyst OKP4 flint
+        case OpticalMaterialKind::Ep5000Flint: tint = fs::Vector4(0.98, 0.62, 0.22, 1.6610); break;  // Warm amber EP5000 flint
+        case OpticalMaterialKind::NBk7Glass:   tint = fs::Vector4(0.10, 0.82, 0.92, 1.5168); break;  // Dichroic teal IR-Cut / N-BK7
+        case OpticalMaterialKind::HLakPrism:   tint = fs::Vector4(0.22, 0.90, 0.95, 1.8503); break;  // High-index diamond H-LaK
         default: break;
       }
       auto param_u = fs::uniform(fs::Vector4(0.0, sim.config().ar_coated ? 1.0 : 0.0, is_ir ? 1.0 : 0.0, is_pr ? 1.0 : 0.0));
@@ -31252,24 +31257,29 @@ SmartphoneOpticsPeScene buildSmartphoneOptics3DPEScene(const SmartphoneOptics3DS
     if (prism.active) {
       std::vector<std::array<double, 2>> poly;
       if (prism.is_tetraprism) {
-        // Faceted solid H-LaK glass Tetraprism enclosing all 4 exact TIR bounce mirrors (68/46/46/68 deg)!
+        // Faceted solid H-LaK glass Tetraprism enclosing all 4 exact TIR bounce mirrors (68/46/46/68 deg, z = 3.90..15.10)!
         poly = {
-            {3.90, -1.50},
-            {4.65, -1.85},
-            {12.10, -1.85},
-            {13.363, -1.10},
-            {13.363, +1.50},
-            {12.60, +1.85},
-            {5.40, +1.85},
-            {3.90, +1.25},
+            {3.90, -1.55},
+            {5.80, -1.85},
+            {13.90, -1.85},
+            {15.10, -1.15},
+            {15.10, +1.55},
+            {14.20, +1.85},
+            {7.20, +1.85},
+            {3.90, +1.35},
         };
       } else {
-        // Classic 45-deg Right-Angle Periscope Glass Prism (top entry y=+1.95, 45-deg hypotenuse, right exit z=2.15!)
+        // Classic 45-deg Right-Angle Periscope Glass Prism + top smartphone sapphire bezel ring!
         poly = {
             {-0.35, +1.95},
             {+2.15, +1.95},
             {+2.15, -1.95},
         };
+        fs::MaterialParams bz_p{};
+        bz_p.color = fs::Color(0x64748bu); bz_p.specular = fs::Color(0xf8fafcu); bz_p.shininess = 135.0;
+        auto top_bz = fs::make<fs::Mesh>(fs::boxGeometry(0.29, 0.024, 0.24), fs::phong(bz_p));
+        top_bz->position.set((0.90 - out.z_center_mm) * out.scale, 0.46 + 0.215, -0.11);
+        out.barrel_group->add(top_bz);
       }
       auto pgeo = buildExtrudedGlassPrismGeo(poly, out.z_center_mm, prism.half_width_mm, out.scale);
       auto pmat = makeGlassMat(prism.mat, false, true);

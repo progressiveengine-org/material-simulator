@@ -227,7 +227,7 @@ void SmartphoneOptics3DSolver::buildPrescription() {
       base_f_number_ = 2.80;
       base_stop_r_mm_ = 1.45;
       base_stop_z_mm_ = 0.35;
-      base_sensor_z_mm_ = 14.13;
+      base_sensor_z_mm_ = 15.65;
       base_focal_mm_ = 14.8;
       summary_.num_elements = 5;  // 4 lens elements + solid tetraprism
       summary_.tir_bounces = 4;
@@ -246,7 +246,7 @@ void SmartphoneOptics3DSolver::buildPrescription() {
       prism_.is_tetraprism = true;
       prism_.mat = OpticalMaterialKind::HLakPrism;
       prism_.entry_z_mm = 3.90;
-      prism_.exit_z_mm = 13.363;
+      prism_.exit_z_mm = 15.10;
       prism_.half_height_mm = 1.85;
       prism_.half_width_mm = 2.05;
       break;
@@ -371,7 +371,8 @@ void SmartphoneOptics3DSolver::traceAllRays() {
   const int n_lam = cfg_.full_spectrum ? kNumWavelengths : 1;
   const double field_rad = cfg_.field_angle_deg * (kPi / 180.0);
 
-  // Precompute Tetraprism exact 4-bounce TIR plane geometry (incidence angles 68 / 46 / 46 / 68 deg >> 32.7 deg!)
+  // Precompute Tetraprism exact 4-bounce TIR plane geometry (68/46/46/68 deg >> 32.7 deg critical angle;
+  // shifted downstream from entry z=3.90 so 100% of upper & lower marginal rays enter cleanly before M1!)
   const double tp_ang = 44.0 * (kPi / 180.0);
   const Vec3d tp_d0{0.0, 0.0, 1.0};
   const Vec3d tp_d1{0.0, std::sin(tp_ang), std::cos(tp_ang)};
@@ -379,10 +380,10 @@ void SmartphoneOptics3DSolver::traceAllRays() {
   const Vec3d tp_n2{0.0, -1.0, 0.0};
   const Vec3d tp_n3{0.0, +1.0, 0.0};
   const Vec3d tp_n4 = norm3(tp_d0 - tp_d1);
-  const Vec3d tp_p1{0.0, 0.0, 4.80};
-  const Vec3d tp_p2{0.0, +prism_.half_height_mm, 6.716};
-  const Vec3d tp_p3{0.0, -prism_.half_height_mm, 10.547};
-  const Vec3d tp_p4{0.0, 0.0, 12.463};
+  const Vec3d tp_p1{0.0, 0.0, 6.75};
+  const Vec3d tp_p2{0.0, +prism_.half_height_mm, 8.666};
+  const Vec3d tp_p3{0.0, -prism_.half_height_mm, 12.497};
+  const Vec3d tp_p4{0.0, 0.0, 14.413};
 
   double sum_trans = 0.0;
   int count_trans = 0;
@@ -492,20 +493,21 @@ void SmartphoneOptics3DSolver::traceAllRays() {
         }
         const double refl = evalFresnelReflectance(cosi, n_cur, n_next, cfg_.ar_coated, lam_um);
 
-        // Optional stray-light Fresnel ghost reflection (bounce backward from high-index surface / IR-cut!)
-        if (cfg_.show_ghosts && !prism_.active && (pi == 2 || pi == 5 || pi == 8) && (wi == 1 || wi == 3 || wi == 5) &&
-            (si == surfaces_.size() - 2 || si == 2)) {
+        // Optional stray-light double-bounce Fresnel ghost flare (bounces backward from rear exit/IR-cut -> forward!)
+        if (cfg_.show_ghosts && !prism_.active && (pi == 1 || pi == 3 || pi == 7 || pi == 9) && (wi == 1 || wi == 3 || wi == 5) &&
+            (si == surfaces_.size() - 1 || (surfaces_.size() > 4 && si == surfaces_.size() - 3))) {
           TracedOpticalRay ghost{};
           ghost.wavelength_nm = lam_nm;
-          ghost.rgb = rgb;
+          ghost.rgb = {static_cast<float>(0.55 + 0.45 * rgb[0]), static_cast<float>(0.35 + 0.45 * rgb[1]), static_cast<float>(0.80 + 0.20 * rgb[2])};
           ghost.is_ghost = true;
-          ghost.transmittance = std::clamp(ray.transmittance * refl * (cfg_.ar_coated ? 0.35 : 2.6), 0.02, 0.45);
+          ghost.transmittance = std::clamp(ray.transmittance * refl * (cfg_.ar_coated ? 0.55 : 4.2), 0.10, 0.65);
           const Vec3d d_ref = reflect3(d, n);
-          const Vec3d mid = hit + d_ref * 1.35;
-          // Secondary re-reflection forward toward sensor
-          const Vec3d d_fwd = norm3({0.0, -d_ref.y * 0.45, std::abs(d_ref.z)});
+          const double back_l = (surfaces_.size() <= 2) ? 1.15 : 1.45;
+          const Vec3d mid = hit + d_ref * back_l;
+          // Secondary re-reflection off front curved surface back toward CMOS as a defocused ghost flare cone!
+          const Vec3d d_fwd = norm3({0.0, -d_ref.y * 0.65 - (hit.y > 0.0 ? 0.16 : -0.16), std::max(0.45, std::abs(d_ref.z))});
           const double t_end = (sensor_z - mid.z) / std::max(d_fwd.z, 0.25);
-          const Vec3d end_p = mid + d_fwd * std::clamp(t_end, 0.4, 5.5);
+          const Vec3d end_p = mid + d_fwd * std::clamp(t_end, 0.4, 8.5);
           ghost.points_mm.push_back({static_cast<float>(hit.x), static_cast<float>(hit.y), static_cast<float>(hit.z)});
           ghost.points_mm.push_back({static_cast<float>(mid.x), static_cast<float>(mid.y), static_cast<float>(mid.z)});
           ghost.points_mm.push_back({static_cast<float>(end_p.x), static_cast<float>(end_p.y), static_cast<float>(end_p.z)});
