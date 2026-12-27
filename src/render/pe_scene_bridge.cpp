@@ -31733,10 +31733,10 @@ void main() {
 // Build a smooth revolved 3D lathe mesh along X-axis from profile pairs (x_world, radius_world)
 std::shared_ptr<fs::BufferGeometry> buildAxialLatheGeo(
     const std::vector<std::array<double, 2>>& prof, int n_phi) {
-  std::vector<double> pos, nrm, uvs;
+  std::vector<float> pos, nrm, uvs;
   std::vector<std::uint32_t> idx;
   const int n_p = static_cast<int>(prof.size());
-  if (n_p < 2) return fs::bufferGeometry();
+  if (n_p < 2) return fs::make<fs::BufferGeometry>();
 
   // Compute smooth axial tangents for outward normals
   std::vector<std::array<double, 2>> pn(static_cast<std::size_t>(n_p));
@@ -31753,14 +31753,19 @@ std::shared_ptr<fs::BufferGeometry> buildAxialLatheGeo(
   for (int i = 0; i < n_p; ++i) {
     const double x = prof[i][0];
     const double r = std::max(0.0, prof[i][1]);
-    const double u = static_cast<double>(i) / static_cast<double>(n_p - 1);
+    const float u = static_cast<float>(i) / static_cast<float>(n_p - 1);
     for (int j = 0; j <= n_phi; ++j) {
       const double phi = 2.0 * 3.14159265358979323846 * static_cast<double>(j) / static_cast<double>(n_phi);
       const double cp = std::cos(phi);
       const double sp = std::sin(phi);
-      pos.insert(pos.end(), {x, r * cp, r * sp});
-      nrm.insert(nrm.end(), {pn[i][0], pn[i][1] * cp, pn[i][1] * sp});
-      uvs.insert(uvs.end(), {u, static_cast<double>(j) / static_cast<double>(n_phi)});
+      pos.push_back(static_cast<float>(x));
+      pos.push_back(static_cast<float>(r * cp));
+      pos.push_back(static_cast<float>(r * sp));
+      nrm.push_back(static_cast<float>(pn[i][0]));
+      nrm.push_back(static_cast<float>(pn[i][1] * cp));
+      nrm.push_back(static_cast<float>(pn[i][1] * sp));
+      uvs.push_back(u);
+      uvs.push_back(static_cast<float>(j) / static_cast<float>(n_phi));
     }
   }
   const int stride = n_phi + 1;
@@ -31773,18 +31778,19 @@ std::shared_ptr<fs::BufferGeometry> buildAxialLatheGeo(
       idx.insert(idx.end(), {a, c, b, b, c, d});
     }
   }
-  auto g = fs::bufferGeometry();
-  g->setPositions(std::move(pos));
-  g->setNormals(std::move(nrm));
-  g->setUVs(std::move(uvs));
-  g->setIndices(std::move(idx));
+  auto g = fs::make<fs::BufferGeometry>();
+  g->setAttribute("position", fs::attr(std::move(pos), 3));
+  g->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  g->setAttribute("uv", fs::attr(std::move(uvs), 2));
+  g->setIndex(idx);
+  g->computeBoundingSphere();
   return g;
 }
 
 // Build extruded 3D swept diamond supersonic double-wedge airfoil spanning z in [-half_z .. +half_z]
 std::shared_ptr<fs::BufferGeometry> buildExtrudedDiamondWedgeGeo(
     double x0, double x_mid, double x1, double half_y, double half_z) {
-  std::vector<double> pos, nrm, uvs;
+  std::vector<float> pos, nrm, uvs;
   std::vector<std::uint32_t> idx;
   auto pushTri = [&](std::array<double, 3> a, std::array<double, 3> b, std::array<double, 3> c) {
     const double ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
@@ -31794,9 +31800,14 @@ std::shared_ptr<fs::BufferGeometry> buildExtrudedDiamondWedgeGeo(
     nx /= l; ny /= l; nz /= l;
     const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
     for (const auto& p : {a, b, c}) {
-      pos.insert(pos.end(), {p[0], p[1], p[2]});
-      nrm.insert(nrm.end(), {nx, ny, nz});
-      uvs.insert(uvs.end(), {p[0], p[1]});
+      pos.push_back(static_cast<float>(p[0]));
+      pos.push_back(static_cast<float>(p[1]));
+      pos.push_back(static_cast<float>(p[2]));
+      nrm.push_back(static_cast<float>(nx));
+      nrm.push_back(static_cast<float>(ny));
+      nrm.push_back(static_cast<float>(nz));
+      uvs.push_back(static_cast<float>(p[0]));
+      uvs.push_back(static_cast<float>(p[1]));
     }
     idx.insert(idx.end(), {base, base + 1, base + 2});
   };
@@ -31813,11 +31824,12 @@ std::shared_ptr<fs::BufferGeometry> buildExtrudedDiamondWedgeGeo(
     pushTri({p0[0], p0[1], -half_z}, {p0[0], p0[1], half_z}, {p1[0], p1[1], half_z});
     pushTri({p0[0], p0[1], -half_z}, {p1[0], p1[1], half_z}, {p1[0], p1[1], -half_z});
   }
-  auto g = fs::bufferGeometry();
-  g->setPositions(std::move(pos));
-  g->setNormals(std::move(nrm));
-  g->setUVs(std::move(uvs));
-  g->setIndices(std::move(idx));
+  auto g = fs::make<fs::BufferGeometry>();
+  g->setAttribute("position", fs::attr(std::move(pos), 3));
+  g->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  g->setAttribute("uv", fs::attr(std::move(uvs), 2));
+  g->setIndex(idx);
+  g->computeBoundingSphere();
   return g;
 }
 
