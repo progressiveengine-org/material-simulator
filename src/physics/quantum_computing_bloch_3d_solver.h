@@ -109,7 +109,7 @@ class QuantumComputingBloch3DSolver {
   double detune_rad_us_ = 0.0;
   bool drive_on_ = false;
   bool sequence_fired_ = false;
-  double ramsey_tau_us_ = 1.45;
+  double ramsey_tau_us_ = 45.0;   // Free-precession interval between the two pi/2 pulses (us)
   double phase_accum_ = 0.0;
 };
 
