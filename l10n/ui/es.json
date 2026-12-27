@@ -936,5 +936,20 @@
   "ui.m81_btn_p3": "Estallido Culick",
   "ui.m81_btn_p4": "Marco Latón",
   "ui.m81_puncture": "¡Pinchar Burbuja!",
-  "ui.m81_reset": "Película Nueva"
+  "ui.m81_reset": "Película Nueva",
+  "showcase.black_hole_gr_lensing_44": "Trazador Geodésico Relativista 3D de Agujero Negro Kerr/Schwarzschild (Disco Novikov-Thorne Doppler, Anillo Fotónico, EHT 230 GHz M87* y Anillos Einstein)",
+  "ui.m82_scen": "Régimen Relativista de Agujero Negro",
+  "ui.m82_view": "Cámara 3D de Observador Relativista",
+  "ui.m82_spin": "Espín Adimensional de Kerr a* (0 Schwarzschild -> 0.998 Extremal)",
+  "ui.m82_incl": "Inclinación del Observador (grados desde eje de giro)",
+  "ui.m82_outer": "Radio Exterior del Disco de Acreción (r_s)",
+  "ui.m82_dop": "Intensidad de Beaming Doppler Relativista (I ~ g^4)",
+  "ui.m82_rays": "Superponer Geodésicas Fotónicas 3D (RK4)",
+  "ui.m82_eht": "Paleta de Radio 230 GHz Event Horizon Telescope",
+  "ui.m82_plot": "Deflexión Exacta RG Campo Fuerte (Cian) vs Einstein 4GM/c^2b (Oro)",
+  "ui.m82_btn_p1": "Gargantúa",
+  "ui.m82_btn_p2": "EHT M87*",
+  "ui.m82_btn_p3": "Anillo Einstein",
+  "ui.m82_btn_p4": "Chorro Cuásar",
+  "ui.m82_reset": "Reiniciar Laboratorio"
 }

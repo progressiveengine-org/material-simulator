@@ -68,6 +68,7 @@
 #include "physics/supersonic_schlieren_3d_solver.h"
 #include "physics/dielectric_breakdown_3d_solver.h"
 #include "physics/soap_film_optics_3d_solver.h"
+#include "physics/black_hole_gr_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -1985,6 +1986,25 @@ struct SoapFilmOpticsPeScene {
 [[nodiscard]] SoapFilmOpticsPeScene buildSoapFilmOptics3DPEScene(const SoapFilmOptics3DSolver& sim);
 void syncSoapFilmOptics3DPEScene(SoapFilmOpticsPeScene& pe_scene, const SoapFilmOptics3DSolver& sim);
 void setSoapFilmCameraView(SoapFilmOpticsPeScene& pe_scene, int view_idx);
+
+/// Scene 126 (Tab #82): 3D Relativistic Kerr/Schwarzschild Black Hole Geodesic Raytracing & Lensing Lab --
+/// True real-time per-pixel 3D GPU GR null-geodesic raytracer (115 adaptive symplectic steps per fragment!),
+/// Doppler-beamed Novikov-Thorne accretion disk (I ~ g^4), razor-sharp n=1 Einstein photon ring,
+/// Event Horizon Telescope (EHT) 230 GHz M87* radio mode, Blandford-Znajek polar synchrotron jets,
+/// gravitationally lensed Milky Way starfield & optional 3D RK4 geodesic trajectory overlay!
+struct BlackHoleGRPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> sky_raytracer_mesh;
+  std::shared_ptr<fs::Mesh> geodesic_rays_mesh;
+  fs::UniformPtr bh_params_u;   // (time, spin_a, isco_rs, disk_outer_rs)
+  fs::UniformPtr bh_modes_u;    // (scenario_id, doppler_str, eht_mode, rs_world)
+  int view_mode = 0;  // 0=Gargantua 80-deg Hero, 1=EHT M87* 17-deg Polar, 2=Einstein Ring Nebula, 3=Edge-On Horizon Macro
+};
+
+[[nodiscard]] BlackHoleGRPeScene buildBlackHoleGR3DPEScene(const BlackHoleGR3DSolver& sim);
+void syncBlackHoleGR3DPEScene(BlackHoleGRPeScene& pe_scene, const BlackHoleGR3DSolver& sim);
+void setBlackHoleGRCameraView(BlackHoleGRPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

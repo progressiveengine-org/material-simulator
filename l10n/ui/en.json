@@ -936,5 +936,20 @@
   "ui.m81_btn_p3": "Culick Burst",
   "ui.m81_btn_p4": "Brass Frame NBF",
   "ui.m81_puncture": "Puncture Bubble!",
-  "ui.m81_reset": "Fresh Soap Film"
+  "ui.m81_reset": "Fresh Soap Film",
+  "showcase.black_hole_gr_lensing_44": "3D Kerr/Schwarzschild Black Hole GR Geodesic Raytracer (Doppler Novikov-Thorne Disk, Photon Ring, EHT 230 GHz M87* & Einstein Rings)",
+  "ui.m82_scen": "Relativistic Black Hole Regime",
+  "ui.m82_view": "3D Relativistic Observer Camera",
+  "ui.m82_spin": "Dimensionless Kerr Spin a* (0 Schwarzschild -> 0.998 Extremal)",
+  "ui.m82_incl": "Observer Viewing Inclination (deg from Spin Axis)",
+  "ui.m82_outer": "Accretion Disk Outer Radius (r_s)",
+  "ui.m82_dop": "Relativistic Doppler Beaming Strength (I ~ g^4)",
+  "ui.m82_rays": "Overlay 3D RK4 Curved Photon Geodesics",
+  "ui.m82_eht": "Event Horizon Telescope 230 GHz Radio Palette",
+  "ui.m82_plot": "Exact Strong-Field GR Deflection (Cyan) vs Weak Einstein 4GM/c^2b (Gold)",
+  "ui.m82_btn_p1": "Gargantua",
+  "ui.m82_btn_p2": "EHT M87*",
+  "ui.m82_btn_p3": "Einstein Ring",
+  "ui.m82_btn_p4": "Quasar Jet",
+  "ui.m82_reset": "Reset Geodesic Lab"
 }

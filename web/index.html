@@ -150,6 +150,7 @@
     <button class="tab" data-tab="supersonic_schlieren_41" data-cat="fluids" data-i18n="showcase.supersonic_schlieren_41">3D Supersonic Wind-Tunnel &amp; Schlieren Shockwave Optics Lab (MUSCL-HLLC Mach 1.2-5.0, Bow Shock, Mach Diamonds &amp; Rainbow BOS)</button>
     <button class="tab" data-tab="dielectric_breakdown_42" data-cat="electromagnetism" data-i18n="showcase.dielectric_breakdown_42">3D High-Voltage Lichtenberg Dielectric Breakdown &amp; Plasma Lab (Laplace DBM Captured Lightning in PMMA, Jacob's Ladder &amp; 500 kV Tesla Coil)</button>
     <button class="tab" data-tab="soap_film_optics_43" data-cat="fluids" data-i18n="showcase.soap_film_optics_43">3D Soap-Film Spectral Interference &amp; Bursting Lab (380-780 nm Airy-Fresnel, Marangoni Drainage, 120 deg Plateau Double-Bubble &amp; Culick Rim)</button>
+    <button class="tab" data-tab="black_hole_gr_lensing_44" data-cat="electromagnetism" data-i18n="showcase.black_hole_gr_lensing_44">3D Kerr/Schwarzschild Black Hole GR Geodesic Raytracer (Doppler Novikov-Thorne Disk, Photon Ring, EHT 230 GHz M87* &amp; Einstein Rings)</button>
   </nav>
 
   <main class="workspace">
@@ -3927,6 +3928,56 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m82" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m82_scen">Relativistic Black Hole Regime</span>
+          <select id="inp-m82-scen">
+            <option value="gargantua_kerr">Interstellar Gargantua (Extremal Kerr a*=0.96, Doppler Disk &amp; Photon Ring)</option>
+            <option value="eht_m87_230ghz">Event Horizon Telescope M87* (230 GHz Synchrotron Crescent, 6.5B Msun)</option>
+            <option value="schwarzschild_einstein">Schwarzschild a*=0 Gravitational Lensing (Pure 360-deg Einstein Ring &amp; Starfield)</option>
+            <option value="quasar_relativistic_jet">Active Kerr Quasar (Blandford-Znajek Twin Relativistic Polar Plasma Jets)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m82_view">3D Relativistic Observer Camera</span>
+          <select id="inp-m82-view">
+            <option value="0">Gargantua 80-deg Inclination Hero (Over-and-Under Lensed Accretion Disk)</option>
+            <option value="1">EHT M87* 17-deg Nearly Face-On Polar View</option>
+            <option value="2">Einstein-Ring Alignment (Background Galaxy Warped 360 deg)</option>
+            <option value="3">Close-Up Photon Sphere &amp; Event Horizon Macro</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m82_spin">Dimensionless Kerr Spin a* (0 Schwarzschild -> 0.998 Extremal)</span>: <strong id="val-m82-spin">0.96</strong></span>
+          <input id="inp-m82-spin" type="range" min="0.00" max="0.99" step="0.01" value="0.96" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m82_incl">Observer Viewing Inclination (deg from Spin Axis)</span>: <strong id="val-m82-incl">80</strong></span>
+          <input id="inp-m82-incl" type="range" min="8" max="86" step="1" value="80" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m82_outer">Accretion Disk Outer Radius (r_s)</span>: <strong id="val-m82-outer">9.5</strong></span>
+          <input id="inp-m82-outer" type="range" min="5.0" max="15.0" step="0.5" value="9.5" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m82_dop">Relativistic Doppler Beaming Strength (I ~ g^4)</span>: <strong id="val-m82-dop">1.00</strong></span>
+          <input id="inp-m82-dop" type="range" min="0.00" max="1.35" step="0.05" value="1.00" />
+        </label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:12px;cursor:pointer;">
+          <span><input id="inp-m82-rays" type="checkbox" style="width:auto;" /> <span data-i18n="ui.m82_rays">Overlay 3D RK4 Curved Photon Geodesics</span></span>
+        </label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:12px;cursor:pointer;">
+          <span><input id="inp-m82-eht" type="checkbox" style="width:auto;" /> <span data-i18n="ui.m82_eht">Event Horizon Telescope 230 GHz Radio Palette</span></span>
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m82_plot">Exact Strong-Field GR Deflection (Cyan) vs Weak Einstein 4GM/c^2b (Gold)</span>
+          <canvas id="canvas-m82-plot" width="320" height="134" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#03050a;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m82-p1" type="button" data-i18n="ui.m82_btn_p1">Gargantua</button>
+          <button id="btn-m82-p2" type="button" data-i18n="ui.m82_btn_p2">EHT M87*</button>
+          <button id="btn-m82-p3" type="button" data-i18n="ui.m82_btn_p3">Einstein Ring</button>
+          <button id="btn-m82-p4" type="button" data-i18n="ui.m82_btn_p4">Quasar Jet</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m82-reset" type="button" class="primary" data-i18n="ui.m82_reset">Reset Geodesic Lab</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -4032,8 +4083,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=129"></script>
+  <script src="quasiray_webgpu.js?v=130"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=129"></script>
+  <script src="app.js?v=130"></script>
 </body>
 </html>

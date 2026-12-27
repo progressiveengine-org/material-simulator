@@ -128,6 +128,7 @@
     supersonic_schlieren_41: 123,
     dielectric_breakdown_42: 124,
     soap_film_optics_43: 125,
+    black_hole_gr_lensing_44: 126,
   };
 
   let pe3dDebounceTimer = 0;
@@ -409,6 +410,9 @@
     }
     if (activeTab === "soap_film_optics_43") {
       sc = 125;
+    }
+    if (activeTab === "black_hole_gr_lensing_44") {
+      sc = 126;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1527,6 +1531,19 @@
           ["string", "number", "number", "number", "number", "number", "number", "number"],
           [sc81, h81, sg81, nf81, dr81, rr81, 0.015, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "black_hole_gr_lensing_44") {
+        const sc82 = document.getElementById("inp-m82-scen").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const sp82 = pNum("inp-m82-spin", 0.96);
+        const in82 = pNum("inp-m82-incl", 80.0);
+        const ou82 = pNum("inp-m82-outer", 9.5);
+        const dp82 = pNum("inp-m82-dop", 1.0);
+        const ry82 = document.getElementById("inp-m82-rays").checked ? 1 : 0;
+        const eh82 = document.getElementById("inp-m82-eht").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_bh_params", null,
+          ["string", "number", "number", "number", "number", "number", "number", "number"],
+          [sc82, sp82, in82, ou82, dp82, ry82, eh82, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1537,7 +1554,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1546,7 +1563,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=129";
+  const WASM_VER = "v=130";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4842,6 +4859,7 @@
       document.getElementById("panel-m79").classList.toggle("hidden", activeTab !== "supersonic_schlieren_41");
       document.getElementById("panel-m80").classList.toggle("hidden", activeTab !== "dielectric_breakdown_42");
       document.getElementById("panel-m81").classList.toggle("hidden", activeTab !== "soap_film_optics_43");
+      document.getElementById("panel-m82").classList.toggle("hidden", activeTab !== "black_hole_gr_lensing_44");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -11496,6 +11514,120 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 126 (Tab #82): 3D Relativistic Kerr/Schwarzschild Black Hole Geodesic Raytracer UI
+  function drawBlackHoleDeflectionPlot(pd) {
+    const cv = document.getElementById("canvas-m82-plot");
+    if (!cv || !pd || !pd.pts || !pd.pts.length) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#03050a"; c.fillRect(0, 0, W, H);
+    const pts = pd.pts;
+    const pL = 28, pR = 10, pT = 18, pB = 18;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    const maxB = 16.0, minB = 2.0;
+    const maxDeg = Math.min(340, Math.max(120, ...pts.map((r) => Number(r[1] || 0) * 1.05)));
+
+    // Critical photon-capture vertical asymptote b_crit = 2.598 r_s!
+    const xCrit = pL + ((Number(pd.b_crit || 2.598) - minB) / (maxB - minB)) * pw;
+    c.strokeStyle = "rgba(239,68,68,0.65)";
+    c.setLineDash([3, 3]);
+    c.beginPath(); c.moveTo(xCrit, pT); c.lineTo(xCrit, pT + ph); c.stroke();
+    c.setLineDash([]);
+
+    // Weak-field Einstein approximation 4GM/(c^2 b) (gold)
+    c.beginPath();
+    pts.forEach((row, i) => {
+      const x = pL + ((row[0] - minB) / (maxB - minB)) * pw;
+      const y = pT + ph * (1.0 - Math.min(1.0, Number(row[2] || 0) / maxDeg));
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    });
+    c.strokeStyle = "#f59e0b"; c.lineWidth = 1.4; c.stroke();
+
+    // Exact RK4 Strong-Field GR deflection diverging at b -> b_crit (cyan)
+    c.beginPath();
+    pts.forEach((row, i) => {
+      const x = pL + ((row[0] - minB) / (maxB - minB)) * pw;
+      const y = pT + ph * (1.0 - Math.min(1.0, Number(row[1] || 0) / maxDeg));
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    });
+    c.strokeStyle = "#38bdf8"; c.lineWidth = 2.0; c.stroke();
+
+    c.fillStyle = "#e2e8f0"; c.font = "9px system-ui, sans-serif";
+    c.fillText(`Shadow b_crit = ${Number(pd.b_crit || 2.598).toFixed(2)} r_s (Photon Ring Asymptote)`, 6, 12);
+    c.fillStyle = "#38bdf8"; c.fillText("Exact GR", W - 102, H - 4);
+    c.fillStyle = "#f59e0b"; c.fillText("4GM/c2b", W - 50, H - 4);
+    c.fillStyle = "#94a3b8"; c.fillText("b (r_s)", pL, H - 4);
+  }
+
+  function applyBhPreset(scen, spin, incl, outerRs, dop, raysOn, ehtOn, viewIdx, msg) {
+    document.getElementById("inp-m82-scen").value = scen;
+    document.getElementById("inp-m82-spin").value = String(spin);
+    document.getElementById("val-m82-spin").textContent = Number(spin).toFixed(2);
+    document.getElementById("inp-m82-incl").value = String(incl);
+    document.getElementById("val-m82-incl").textContent = String(Math.round(incl));
+    document.getElementById("inp-m82-outer").value = String(outerRs);
+    document.getElementById("val-m82-outer").textContent = Number(outerRs).toFixed(1);
+    document.getElementById("inp-m82-dop").value = String(dop);
+    document.getElementById("val-m82-dop").textContent = Number(dop).toFixed(2);
+    document.getElementById("inp-m82-rays").checked = !!raysOn;
+    document.getElementById("inp-m82-eht").checked = !!ehtOn;
+    document.getElementById("inp-m82-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("black_hole_gr_lensing_44", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_bh_set_view", null, ["number"], [viewIdx]);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m82-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m82-scen").value;
+    if (s === "eht_m87_230ghz") applyBhPreset(s, 0.90, 17, 7.5, 1.05, false, true, 1, "EVENT HORIZON TELESCOPE M87* (230 GHz): 6.5B Msun black hole shadow (42 uas) & Doppler-beamed southern synchrotron crescent!");
+    else if (s === "schwarzschild_einstein") applyBhPreset(s, 0.00, 86, 9.5, 0.0, false, false, 2, "SCHWARZSCHILD GRAVITATIONAL LENSING (a*=0): Pure 360-deg Einstein ring warping background galaxy & Milky Way starfield!");
+    else if (s === "quasar_relativistic_jet") applyBhPreset(s, 0.95, 76, 10.5, 1.05, false, false, 0, "ACTIVE KERR QUASAR (BLANDFORD-ZNAJEK): Twin twisted relativistic polar synchrotron plasma jets extracted from ergosphere spin!");
+    else applyBhPreset(s, 0.96, 80, 9.5, 1.00, false, false, 0, "INTERSTELLAR GARGANTUA (EXTREMAL KERR a*=0.96): Per-pixel 3D GR null geodesics, Doppler-beamed Novikov-Thorne disk & photon ring!");
+  });
+  document.getElementById("inp-m82-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m82-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_bh_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m82-rays", "inp-m82-eht"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      pushSlidersToPe3D("black_hole_gr_lensing_44", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  ["inp-m82-spin", "inp-m82-incl", "inp-m82-outer", "inp-m82-dop"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const v = parseFloat(document.getElementById(id).value);
+      const fmt = (id === "inp-m82-incl") ? String(Math.round(v)) : (id === "inp-m82-outer" ? v.toFixed(1) : v.toFixed(2));
+      document.getElementById(id.replace("inp-", "val-")).textContent = fmt;
+      pushSlidersToPe3D("black_hole_gr_lensing_44", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m82-p1").addEventListener("click", () => {
+    applyBhPreset("gargantua_kerr", 0.96, 80, 9.5, 1.00, false, false, 0,
+      "GARGANTUA EXTREMAL KERR (a*=0.96): Real-time 3D GR null geodesics bending accretion disk over/under shadow with g^4 Doppler beaming!");
+  });
+  document.getElementById("btn-m82-p2").addEventListener("click", () => {
+    applyBhPreset("eht_m87_230ghz", 0.90, 17, 7.5, 1.05, false, true, 1,
+      "EHT M87* 230 GHz RADIO INTERFEROMETER: Asymmetric Doppler-brightened synchrotron ring around the 42 micro-arcsecond black shadow!");
+  });
+  document.getElementById("btn-m82-p3").addEventListener("click", () => {
+    applyBhPreset("schwarzschild_einstein", 0.00, 86, 9.5, 0.0, false, false, 2,
+      "EINSTEIN RING & STARFIELD LENSING (a*=0): Background galaxy & Milky Way warped into concentric gravitational-lensing rings!");
+  });
+  document.getElementById("btn-m82-p4").addEventListener("click", () => {
+    applyBhPreset("quasar_relativistic_jet", 0.95, 76, 10.5, 1.05, false, false, 0,
+      "BLANDFORD-ZNAJEK RELATIVISTIC QUASAR JETS: Twin helical synchrotron plasma beams launched along the Kerr black hole spin axis!");
+  });
+  document.getElementById("btn-m82-reset").addEventListener("click", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("black_hole_gr_lensing_44", true);
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -13214,6 +13346,36 @@
     updateTelemetry(items, sev, banner);
   }
 
+  function renderTab82BlackHole44() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_bh_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_bh_plot_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.pts) drawBlackHoleDeflectionPlot(pd);
+
+    ctx.fillStyle = "#000002"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#fbbf24"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 126: 3D Relativistic Kerr/Schwarzschild Black Hole Geodesic Raytracer", 22, 30);
+
+    const items = [
+      ["Kerr Spacetime Metric", `Spin a*: ${Number(s.spin_a ?? 0.96).toFixed(2)} | Horizon r_+: ${Number(s.horizon_rs ?? 0.64).toFixed(2)} r_s | ISCO: ${Number(s.isco_rs ?? 0.93).toFixed(2)} r_s`],
+      ["Photon Sphere & Shadow", `Photon Orbit r_ph: ${Number(s.photon_rs ?? 1.5).toFixed(2)} r_s | Shadow b_crit: ${Number(s.shadow_rs ?? 2.5).toFixed(2)} r_s (${Number(s.shadow_uas ?? 42).toFixed(1)} uas)`],
+      ["Relativistic Doppler (g^4)", `Approaching g_max: ${Number(s.g_max ?? 1.4).toFixed(2)} | Receding g_min: ${Number(s.g_min ?? 0.5).toFixed(2)} | Brightness Ratio: ${Number(s.beam_ratio ?? 25).toFixed(1)}x`],
+      ["RK4 Geodesic Bundle", `Captured: ${s.captured ?? 6} rays | Strongly Lensed: ${s.lensed ?? 12} rays | Disk Peak T: ${Number(s.peak_temp_k ?? 10800).toFixed(0)} K`],
+    ];
+    const sev = (Number(s.spin_a ?? 0) > 0.85) ? "warn" : "safe";
+    const banner = s.scenario === "eht_m87_230ghz"
+      ? `EHT M87* 230 GHz RADIO OBSERVATION: ${Number(s.shadow_uas ?? 42).toFixed(0)} MICRO-ARCSECOND SHADOW & DOPPLER SYNCHROTRON CRESCENT!`
+      : (s.scenario === "schwarzschild_einstein"
+        ? `SCHWARZSCHILD GRAVITATIONAL LENSING (b_crit = 2.60 r_s): 360-DEG EINSTEIN RING & STRONGLY BENT STARLIGHT!`
+        : `REAL-TIME 3D GR NULL GEODESIC RAYTRACING (a*=${Number(s.spin_a ?? 0.96).toFixed(2)}, ISCO=${Number(s.isco_rs ?? 0.93).toFixed(2)} r_s): DOPPLER BEAMING ${Number(s.beam_ratio ?? 20).toFixed(0)}x!`);
+    updateTelemetry(items, sev, banner);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -13335,6 +13497,7 @@
     else if (activeTab === "supersonic_schlieren_41") renderTab79SupersonicSchlieren41();
     else if (activeTab === "dielectric_breakdown_42") renderTab80Dielectric42();
     else if (activeTab === "soap_film_optics_43") renderTab81SoapFilm43();
+    else if (activeTab === "black_hole_gr_lensing_44") renderTab82BlackHole44();
     else renderMillingEmMultiscale();
   }
 

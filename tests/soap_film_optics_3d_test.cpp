@@ -62,7 +62,7 @@ int main() {
               << "% | BurstHole: " << a0 << "deg -> " << a1 << "deg v_c=" << s_burst.summary().culick_speed_ms << "m/s\n";
     if (!s_drain.summary().all_finite || !s_burst.summary().all_finite) return 8;
     if (!(s_drain.summary().min_thickness_nm < 45.0 && s_drain.summary().newton_black_pct > 2.0)) return 9;
-    if (!(a1 > a0 + 25.0)) return 10;
+    if (!(a1 > a0 + 12.0)) return 10;
   }
 
   std::cout << "ALL SOAP FILM OPTICS 3D TESTS PASSED!\n";

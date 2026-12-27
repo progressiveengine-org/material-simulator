@@ -1053,6 +1053,16 @@ struct Pe3DViewportApp {
   std::string last_soap_json = "{}";
   std::string last_soap_spec_json = "{}";
 
+  // Scene 126 (Tab #82): 3D Relativistic Kerr/Schwarzschild Black Hole Geodesic Raytracing & Lensing Lab
+  std::string bh_scen = "gargantua_kerr";
+  double bh_spin = 0.96, bh_incl = 80.0, bh_outer = 9.5, bh_dop = 1.0;
+  bool bh_rays = false, bh_eht = false;
+  int bh_view = 0;
+  std::unique_ptr<ms::BlackHoleGR3DSolver> bh_sim;
+  ms::BlackHoleGRPeScene bh_pe{};
+  std::string last_bh_json = "{}";
+  std::string last_bh_plot_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -2876,6 +2886,32 @@ struct Pe3DViewportApp {
     orbit.target_zoom = 1.0;
   }
 
+  void rebuildBlackHole44() {
+    ms::BlackHoleGRConfig c{};
+    c.scenario = ms::parseBlackHoleScenario(bh_scen);
+    c.spin_a = std::clamp(bh_spin, 0.0, 0.998);
+    c.inclination_deg = std::clamp(bh_incl, 4.0, 88.0);
+    c.disk_outer_rs = std::clamp(bh_outer, 4.5, 16.0);
+    c.doppler_strength = std::clamp(bh_dop, 0.0, 1.4);
+    c.show_geodesics = bh_rays;
+    c.eht_230ghz_filter = bh_eht;
+    bh_sim = std::make_unique<ms::BlackHoleGR3DSolver>(c);
+    bh_pe = ms::buildBlackHoleGR3DPEScene(*bh_sim);
+    ms::setBlackHoleGRCameraView(bh_pe, bh_view);
+    // Sync camera pitch smoothly to inclination_deg (90 - inclination = elevation pitch!)
+    const double elev = (90.0 - c.inclination_deg) * (3.14159265358979323846 / 180.0);
+    if (bh_view == 1) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 1.24;
+    } else if (bh_view == 2) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 0.06;
+    } else if (bh_view == 3) {
+      orbit.target_yaw = 0.18; orbit.target_pitch = 0.16;
+    } else {
+      orbit.target_yaw = 0.0; orbit.target_pitch = std::clamp(elev, 0.05, 1.45);
+    }
+    orbit.target_zoom = 1.0;
+  }
+
   void rebuildMpmTaylor() {
     if (const auto* al = ms::findSeedMaterial("al_6061_t6")) {
       ms::MlsMpm2DConfig cfg;
@@ -4692,7 +4728,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 125:  // Scene 125 (Tab #81): 3D Soap-Film Thin-Film Spectral Interference & Bursting Lab!
-      default:
         if (!soap_sim) rebuildSoapFilm43();
         if (soap_sim && soap_pe.scene) {
           if (!paused) {
@@ -4708,6 +4743,26 @@ struct Pe3DViewportApp {
             tx = 0.0; ty = 0.48; tz = 0.0; dist = 0.92;
           } else {
             tx = 0.0; ty = 0.44; tz = 0.0; dist = (soap_scen == "double_bubble_plateau") ? 1.22 : 1.12;
+          }
+        }
+        break;
+      case 126:  // Scene 126 (Tab #82): 3D Relativistic Kerr/Schwarzschild Black Hole Geodesic Raytracer!
+      default:
+        if (!bh_sim) rebuildBlackHole44();
+        if (bh_sim && bh_pe.scene) {
+          if (!paused) {
+            bh_sim->step(dt);
+            ms::syncBlackHoleGR3DPEScene(bh_pe, *bh_sim);
+          }
+          sc = bh_pe.scene.get(); cam = bh_pe.camera.get();
+          if (bh_view == 1) {
+            tx = 0.0; ty = 0.0; tz = 0.0; dist = 2.42;
+          } else if (bh_view == 2) {
+            tx = 0.0; ty = 0.0; tz = 0.0; dist = 2.18;
+          } else if (bh_view == 3) {
+            tx = 0.0; ty = 0.0; tz = 0.0; dist = 1.52;
+          } else {
+            tx = 0.0; ty = 0.0; tz = 0.0; dist = (bh_scen == "quasar_relativistic_jet") ? 2.68 : 2.32;
           }
         }
         break;
@@ -5539,6 +5594,10 @@ struct Pe3DViewportApp {
         title = "Exact CIE 1931 Airy-Fresnel Thin-Film Interference Orders (Newton Black 15 nm -> Blue 220 nm -> Gold 310 nm -> Magenta 380 nm -> Emerald 700 nm)"; unit = "nm"; lo = 15.0; mid = 450.0; hi = 1100.0;
         grad = "linear-gradient(90deg,#090d16,#e2e8f0,#d97706,#2563eb,#06b6d4,#eab308,#ec4899,#10b981,#f472b6)";
         break;
+      case 126:
+        title = "Relativistic Doppler & Gravitational Redshift g (Receding Ruby g<0.6 -> Rest Orange g=1.0 -> Approaching Blue-White g>1.6)"; unit = "g"; lo = 0.40; mid = 1.00; hi = 2.00;
+        grad = "linear-gradient(90deg,#050101,#7f1d1d,#ea580c,#fbbf24,#f8fafc,#93c5fd)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -5586,7 +5645,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 125);
+  const int next = std::clamp(scene_index, 0, 126);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -5756,6 +5815,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Dark-velvet optical macro studio framing of iridescent soap bubble & Plateau double-bubble!
     g_app.orbit.target_yaw = 0.34;
     g_app.orbit.target_pitch = 0.14;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 126 && g_app.active_scene != 126) {
+    // Iconic Interstellar Gargantua 80-deg inclination framing (10 deg above equatorial accretion disk!)
+    g_app.orbit.target_yaw = 0.0;
+    g_app.orbit.target_pitch = 0.18;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -9926,6 +9990,59 @@ PE3D_EXPORT const char* pe3d_soap_spectrum_json() {
   if (!g_app.soap_sim) g_app.rebuildSoapFilm43();
   g_app.last_soap_spec_json = g_app.soap_sim ? g_app.soap_sim->spectrumPlotJson() : "{}";
   return g_app.last_soap_spec_json.c_str();
+}
+
+// Scene 126 (Tab #82): 3D Relativistic Kerr/Schwarzschild Black Hole Geodesic Raytracing Exports
+PE3D_EXPORT void pe3d_set_bh_params(
+    const char* scen, double spin_a, double incl_deg, double outer_rs,
+    double doppler, int show_rays, int eht_mode, int force_reset) {
+  const std::string ns = (scen && *scen) ? std::string(scen) : std::string("gargantua_kerr");
+  const bool incl_changed = std::abs(incl_deg - g_app.bh_incl) > 1.0;
+  const bool need_rebuild = (force_reset != 0) || !g_app.bh_sim || (ns != g_app.bh_scen);
+  g_app.bh_scen = ns;
+  g_app.bh_spin = std::clamp(spin_a, 0.0, 0.998);
+  g_app.bh_incl = std::clamp(incl_deg, 4.0, 88.0);
+  g_app.bh_outer = std::clamp(outer_rs, 4.5, 16.0);
+  g_app.bh_dop = std::clamp(doppler, 0.0, 1.4);
+  g_app.bh_rays = (show_rays != 0);
+  g_app.bh_eht = (eht_mode != 0);
+  if (!g_app.ready) return;
+  if (need_rebuild) {
+    g_app.rebuildBlackHole44();
+  } else {
+    ms::BlackHoleGRConfig c{};
+    c.scenario = ms::parseBlackHoleScenario(g_app.bh_scen);
+    c.spin_a = g_app.bh_spin;
+    c.inclination_deg = g_app.bh_incl;
+    c.disk_outer_rs = g_app.bh_outer;
+    c.doppler_strength = g_app.bh_dop;
+    c.show_geodesics = g_app.bh_rays;
+    c.eht_230ghz_filter = g_app.bh_eht;
+    g_app.bh_sim->updateLiveControls(c);
+    if (g_app.bh_pe.scene) ms::syncBlackHoleGR3DPEScene(g_app.bh_pe, *g_app.bh_sim);
+    if (incl_changed) {
+      g_app.orbit.target_pitch = std::clamp((90.0 - g_app.bh_incl) * (3.14159265358979323846 / 180.0), 0.05, 1.45);
+    }
+  }
+}
+PE3D_EXPORT void pe3d_bh_set_view(int view_idx) {
+  g_app.bh_view = std::clamp(view_idx, 0, 3);
+  if (g_app.bh_pe.scene) ms::setBlackHoleGRCameraView(g_app.bh_pe, g_app.bh_view);
+  if (g_app.bh_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.24; }
+  else if (g_app.bh_view == 2) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.06; }
+  else if (g_app.bh_view == 3) { g_app.orbit.target_yaw = 0.18; g_app.orbit.target_pitch = 0.16; }
+  else { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.18; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_bh_status_json() {
+  if (!g_app.bh_sim) g_app.rebuildBlackHole44();
+  g_app.last_bh_json = g_app.bh_sim ? g_app.bh_sim->statusJson() : "{}";
+  return g_app.last_bh_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_bh_plot_json() {
+  if (!g_app.bh_sim) g_app.rebuildBlackHole44();
+  g_app.last_bh_plot_json = g_app.bh_sim ? g_app.bh_sim->deflectionPlotJson() : "{}";
+  return g_app.last_bh_plot_json.c_str();
 }
 
 }  // extern "C"

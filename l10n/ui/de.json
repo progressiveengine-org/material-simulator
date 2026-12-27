@@ -936,5 +936,20 @@
   "ui.m81_btn_p3": "Culick-Platz",
   "ui.m81_btn_p4": "Messingrahmen",
   "ui.m81_puncture": "Blase anstechen!",
-  "ui.m81_reset": "Frischer Film"
+  "ui.m81_reset": "Frischer Film",
+  "showcase.black_hole_gr_lensing_44": "3D-Kerr/Schwarzschild-Schwarzes-Loch ART-Geodäten-Raytracer (Doppler-Novikov-Thorne-Scheibe, Photonenring, EHT 230 GHz M87* & Einsteinringe)",
+  "ui.m82_scen": "Relativistisches Schwarzes-Loch-Regime",
+  "ui.m82_view": "3D-Relativistische Beobachterkamera",
+  "ui.m82_spin": "Dimensionsloser Kerr-Spin a* (0 Schwarzschild -> 0,998 Extremal)",
+  "ui.m82_incl": "Beobachter-Inklination (Grad zur Drehachse)",
+  "ui.m82_outer": "Außenradius der Akkretionsscheibe (r_s)",
+  "ui.m82_dop": "Relativistisches Doppler-Beaming (I ~ g^4)",
+  "ui.m82_rays": "3D-RK4-Gekrümmte Photonengeodäten einblenden",
+  "ui.m82_eht": "Event Horizon Telescope 230-GHz-Radiopalette",
+  "ui.m82_plot": "Exakte ART-Lichtablenkung (Cyan) vs. Einstein 4GM/c^2b (Gold)",
+  "ui.m82_btn_p1": "Gargantua",
+  "ui.m82_btn_p2": "EHT M87*",
+  "ui.m82_btn_p3": "Einsteinring",
+  "ui.m82_btn_p4": "Quasar-Jet",
+  "ui.m82_reset": "Geodäten-Labor zurücksetzen"
 }

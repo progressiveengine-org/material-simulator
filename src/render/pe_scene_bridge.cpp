@@ -32850,8 +32850,12 @@ void main() {
   col = col / (1.0 + 0.36 * col);
   col = pow(max(col, vec3(0.0)), vec3(0.92));
 
-  float alpha = clamp(0.16 + 0.52 * fres + length(irid) * 0.32 + sb_key * 0.55 + rim_glow * 0.75, 0.10, 0.96);
-  if (nbf > 0.65) alpha = clamp(0.14 + 0.45 * fres + sb_key * 0.45, 0.10, 0.75);
+  float alpha = clamp(0.08 + 0.48 * fres + length(irid) * 0.28 + sb_key * 0.52 + rim_glow * 0.78, 0.06, 0.94);
+  if (nbf > 0.65) alpha = clamp(0.09 + 0.44 * fres + sb_key * 0.45, 0.07, 0.74);
+  if (!gl_FrontFacing && scen != 3) {
+    col *= 0.62;
+    alpha *= 0.48;
+  }
   gl_FragColor = vec4(col, alpha);
 }
 )";
@@ -33239,6 +33243,465 @@ void syncSoapFilmOptics3DPEScene(SoapFilmOpticsPeScene& pe_scene, const SoapFilm
     populateBurstMistGeo(*pe_scene.mist_mesh->geometry, sim.droplets());
   }
 
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 126 (Tab #82): 3D Relativistic Kerr/Schwarzschild Black Hole Geodesic Raytracer
+//   - True per-pixel 3D GPU General Relativity Null Geodesic integrator (115 adaptive steps!)
+//   - Exact d^2x/dl^2 = -1.5 * |L|^2 * x / |x|^5 + Kerr Lense-Thirring frame-dragging!
+//   - Novikov-Thorne sheared turbulent accretion disk + relativistic Doppler beaming (g^4)!
+//   - Natural n=1 Einstein photon ring, EHT 230 GHz M87* radio mode, Blandford-Znajek polar jets
+//     & gravitationally lensed Milky Way starfield / Einstein-ring nebula!
+// ============================================================================
+namespace {
+
+const char* kBlackHoleSkyVS = R"(
+varying vec3 vWorldPos;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kBlackHoleGeodesicFS = R"(
+precision highp float;
+uniform vec4 uBhParams;  // x=time, y=spin_a(0..0.998), z=isco_rs, w=disk_outer_rs
+uniform vec4 uBhModes;   // x=scenario_id(0..3), y=doppler_str, z=eht_mode(0/1), w=rs_world
+varying vec3 vWorldPos;
+
+float hash31(vec3 p) {
+  p = fract(p * vec3(443.8975, 397.2973, 491.1871));
+  p += dot(p, p.yxz + 19.19);
+  return fract((p.x + p.y) * p.z);
+}
+
+float noise3(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float n000 = hash31(i + vec3(0.0, 0.0, 0.0));
+  float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
+  float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
+  float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
+  float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
+  float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
+  float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
+  float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
+  float nx00 = mix(n000, n100, f.x);
+  float nx10 = mix(n010, n110, f.x);
+  float nx01 = mix(n001, n101, f.x);
+  float nx11 = mix(n011, n111, f.x);
+  return mix(mix(nx00, nx10, f.y), mix(nx01, nx11, f.y), f.z);
+}
+
+float fbm3(vec3 p) {
+  float v = 0.0;
+  float a = 0.52;
+  for (int i = 0; i < 4; ++i) {
+    v += a * noise3(p);
+    p = p * 2.07 + vec3(13.1, 7.7, 19.3);
+    a *= 0.48;
+  }
+  return v;
+}
+
+vec3 blackbodyDisk(float temp_norm) {
+  // Relativistic Doppler-shifted blackbody palette:
+  // deep ruby (redshifted) -> fiery solar orange -> incandescent cream -> blinding blue-white (blueshifted!)
+  float t = clamp(temp_norm, 0.0, 2.2);
+  vec3 c0 = vec3(0.45, 0.05, 0.01);
+  vec3 c1 = vec3(1.00, 0.34, 0.05);
+  vec3 c2 = vec3(1.00, 0.78, 0.42);
+  vec3 c3 = vec3(0.95, 0.97, 1.00);
+  vec3 c4 = vec3(0.68, 0.85, 1.00);
+  if (t < 0.45) return mix(c0, c1, t / 0.45);
+  if (t < 0.95) return mix(c1, c2, (t - 0.45) / 0.50);
+  if (t < 1.45) return mix(c2, c3, (t - 0.95) / 0.50);
+  return mix(c3, c4, clamp((t - 1.45) / 0.75, 0.0, 1.0));
+}
+
+vec3 ehtRadioPalette(float val) {
+  // Authentic Event Horizon Telescope 230 GHz M87* synchrotron false-color palette (ref_eht_m87.jpg!)
+  float x = clamp(val, 0.0, 1.8);
+  vec3 a = vec3(0.01, 0.002, 0.001);
+  vec3 b = vec3(0.55, 0.08, 0.01);
+  vec3 c = vec3(0.96, 0.40, 0.04);
+  vec3 d = vec3(1.00, 0.88, 0.38);
+  vec3 e = vec3(1.00, 0.99, 0.92);
+  if (x < 0.35) return mix(a, b, x / 0.35);
+  if (x < 0.80) return mix(b, c, (x - 0.35) / 0.45);
+  if (x < 1.30) return mix(c, d, (x - 0.80) / 0.50);
+  return mix(d, e, clamp((x - 1.30) / 0.50, 0.0, 1.0));
+}
+
+vec3 sampleLensedStarfield(vec3 dir, int scen) {
+  vec3 d = normalize(dir);
+  vec3 col = vec3(0.003, 0.005, 0.012);
+
+  // Subtle tilted Milky Way galactic plane dust & glow
+  float gal_lat = dot(d, normalize(vec3(0.28, 0.86, 0.42)));
+  float band = exp(-gal_lat * gal_lat * 14.0);
+  float mw_n = fbm3(d * 4.5 + vec3(2.1, -1.3, 0.7));
+  float dust = smoothstep(0.32, 0.72, fbm3(d * 9.0 + vec3(5.0)));
+  vec3 mw_col = mix(vec3(0.06, 0.09, 0.18), vec3(0.22, 0.16, 0.13), dust);
+  col += mw_col * band * (0.45 + 0.85 * mw_n) * ((scen == 2) ? 1.55 : 0.75);
+
+  // For Schwarzschild Einstein-Ring showcase: place a luminous colorful background galaxy directly behind
+  // the black hole along -Z so orbiting warps it into a breathtaking 360-degree circular Einstein Ring!
+  if (scen == 2) {
+    vec3 gal_dir = normalize(vec3(0.06, 0.04, -1.0));
+    float align = max(dot(d, gal_dir), 0.0);
+    float core_g = pow(align, 42.0);
+    float halo_g = pow(align, 9.0) * fbm3(d * 10.0);
+    col += vec3(0.35, 0.78, 1.00) * halo_g * 1.15 + vec3(1.00, 0.72, 0.42) * core_g * 2.8;
+    // Also subtle equatorial celestial coordinate grid so spacetime curvature is visibly unmistakable!
+    float g_lon = smoothstep(0.985, 0.998, abs(cos(atan(d.z, d.x) * 12.0)));
+    float g_lat = smoothstep(0.985, 0.998, abs(cos(asin(clamp(d.y, -1.0, 1.0)) * 12.0)));
+    col += vec3(0.10, 0.24, 0.38) * max(g_lon, g_lat) * 0.24;
+  }
+
+  // Two crisp layers of spectral pin-point stars (O/B blue, A white, K/M gold)
+  for (int layer = 0; layer < 2; ++layer) {
+    float scale = (layer == 0) ? 145.0 : 285.0;
+    vec3 cell = floor(d * scale);
+    vec3 f = fract(d * scale) - 0.5;
+    float rnd = hash31(cell + float(layer) * 17.3);
+    if (rnd > 0.976) {
+      vec3 jit = (vec3(hash31(cell * 1.3), hash31(cell * 2.1), hash31(cell * 3.7)) - 0.5) * 0.55;
+      float dist2 = dot(f - jit, f - jit);
+      float star_b = exp(-dist2 * 95.0) * ((rnd - 0.976) / 0.024);
+      vec3 scol = mix(vec3(0.68, 0.82, 1.00), vec3(1.00, 0.86, 0.62), hash31(cell + 9.1));
+      col += scol * star_b * ((layer == 0) ? 1.85 : 1.10);
+    }
+  }
+  return col;
+}
+
+vec3 bhAccel(vec3 p, vec3 v, float L2, float spin_a) {
+  float r2 = max(dot(p, p), 0.16);
+  float r = sqrt(r2);
+  // Exact 3D Schwarzschild null-geodesic acceleration: d^2 x / d lambda^2 = -1.5 * r_s * |L|^2 * x / r^5
+  vec3 acc = -1.5 * L2 * p / (r2 * r2 * r);
+  // Lense-Thirring Kerr frame-dragging spin coupling around +Y axis (shifts shadow & prograde photon ring!)
+  if (spin_a > 0.02) {
+    vec3 spin_vec = vec3(0.0, spin_a, 0.0);
+    vec3 drag = cross(spin_vec, p);
+    acc += (0.42 * spin_a / (r2 * r2)) * cross(v, drag);
+  }
+  return acc;
+}
+
+void main() {
+  float tm = uBhParams.x;
+  float spin_a = uBhParams.y;
+  float r_isco = max(uBhParams.z, 0.65);
+  float r_outer = uBhParams.w;
+  int scen = int(uBhModes.x + 0.5);
+  float doppler_str = uBhModes.y;
+  float eht_mode = uBhModes.z;
+  float rs = max(uBhModes.w, 0.05);
+
+  vec3 p = cameraPosition / rs;
+  vec3 v = normalize(vWorldPos - cameraPosition);
+  vec3 Lvec = cross(p, v);
+  float L2 = dot(Lvec, Lvec);
+
+  // Outer event horizon radius (slightly smaller for extremal Kerr -> closer ISCO glows vividly!)
+  float r_hor = mix(1.0, 0.78, spin_a * spin_a);
+  float r_disk_in = max(r_hor * 1.18, mix(1.48, 2.45, 1.0 - spin_a));
+  if (scen == 1) r_disk_in = 1.62;  // M87* 230 GHz emission ring peaks cleanly right outside photon sphere!
+
+  vec3 accum = vec3(0.0);
+  float trans = 1.0;
+  bool captured = false;
+  float min_r = length(p);
+
+  // 112 adaptive symplectic Verlet 3D General Relativity Null Geodesic steps!
+  for (int i = 0; i < 112; ++i) {
+    float r = length(p);
+    min_r = min(min_r, r);
+    if (r < r_hor) {
+      captured = true;
+      break;
+    }
+    if (r > 32.0 && dot(p, v) > 0.0) {
+      break;  // Escaped asymptotically to deep space!
+    }
+
+    float dt = clamp(0.068 * r, 0.032, 0.46);
+    // Fine step refinement right near the equatorial plane and photon sphere (eliminates disk banding!)
+    if (abs(p.y) < 0.45 && r < r_outer + 1.5) dt = min(dt, 0.085);
+
+    vec3 a0 = bhAccel(p, v, L2, spin_a);
+    vec3 p_next = p + v * dt + 0.5 * a0 * dt * dt;
+    vec3 a1 = bhAccel(p_next, v, L2, spin_a);
+    vec3 v_next = normalize(v + 0.5 * (a0 + a1) * dt);
+
+    // 1. Equatorial Accretion Disk Crossing (active in Gargantua, EHT M87* & Quasar Jet; faint halo in Einstein mode)
+    if (scen != 2 && p.y * p_next.y <= 0.0) {
+      float denom = p.y - p_next.y;
+      float frac = (abs(denom) > 1.0e-6) ? clamp(p.y / denom, 0.0, 1.0) : 0.5;
+      vec3 hit = mix(p, p_next, frac);
+      float rd = length(hit.xz);
+      if (rd >= r_disk_in && rd <= r_outer) {
+        // Smooth radial Novikov-Thorne emissivity envelope (peaks sharply near 1.35 * r_in, fades at r_outer)
+        float rad_in = smoothstep(r_disk_in, r_disk_in + 0.42, rd);
+        float rad_out = 1.0 - smoothstep(r_outer * 0.58, r_outer, rd);
+        float nt_prof = pow(max(r_disk_in / rd, 0.05), 1.45) * rad_in * rad_out;
+
+        // Sheared Keplerian magneto-rotational spiral plasma filaments rotating at Omega ~ r^-1.5!
+        float phi = atan(hit.z, hit.x);
+        float omega = 1.45 * pow(max(rd, 1.0), -1.15);
+        float spiral_ang = phi - tm * omega + 3.6 * log(max(rd, 1.0));
+        vec3 sp_coord = vec3(cos(spiral_ang) * rd * 0.48, sin(spiral_ang) * rd * 0.48, rd * 0.95 - tm * 0.12);
+        float turb = fbm3(sp_coord * 1.45);
+        float rings = 0.65 + 0.35 * sin(rd * 5.2 + turb * 4.5 - tm * 0.8);
+        float filament = smoothstep(0.18, 0.86, turb) * rings;
+
+        // Exact Relativistic Doppler & Gravitational Redshift g = sqrt(1 - rs/r) / (1 - beta * dot(v_orb, -v))!
+        float beta = clamp(1.0 / sqrt(max(2.0 * rd - 1.0, 1.25)), 0.08, 0.58);
+        vec3 v_orb = normalize(vec3(-hit.z, 0.0, hit.x)) * beta;
+        float grav_red = sqrt(clamp(1.0 - 0.82 / max(rd, 1.05), 0.16, 1.0));
+        float g_dop = grav_red / max(0.36, 1.0 - doppler_str * dot(v_orb, -v));
+        // Relativistic beaming boost I_obs = g^3.4 * I_emit!
+        float beam = pow(clamp(g_dop, 0.28, 2.25), 3.2);
+
+        // Extra-sharp blazing boost on inner photon-ring lensed crossings (i > 35 means ray already bent > 90 deg!)
+        float photon_ring_boost = (i > 36 && rd < r_disk_in + 1.8) ? 1.55 : 1.0;
+
+        float lum = nt_prof * (0.35 + 1.35 * filament) * beam * photon_ring_boost;
+        vec3 emit_col = (eht_mode > 0.5 || scen == 1)
+                            ? ehtRadioPalette(lum * 1.55)
+                            : blackbodyDisk(pow(max(nt_prof, 0.02), 0.35) * g_dop * 1.32) * (lum * 2.2);
+
+        float op = clamp(nt_prof * (0.38 + 0.55 * filament) * ((eht_mode > 0.5 || scen == 1) ? 0.72 : 0.84), 0.0, 0.92);
+        accum += trans * emit_col * op;
+        trans *= (1.0 - op * 0.78);
+        if (trans < 0.02) break;
+      }
+    }
+
+    // 2. Blandford-Znajek Relativistic Polar Synchrotron Jets (scenario == 3!)
+    if (scen == 3 && abs(p.y) > 1.05 && abs(p.y) < 13.0) {
+      float rc = length(p.xz);
+      float cone_r = 0.22 + 0.11 * pow(abs(p.y), 0.82);
+      if (rc < cone_r * 1.65) {
+        float radial_j = exp(-(rc * rc) / (cone_r * cone_r * 0.45));
+        float axial_j = smoothstep(1.05, 2.2, abs(p.y)) * (1.0 - smoothstep(7.5, 13.0, abs(p.y)));
+        float helix = 0.65 + 0.35 * sin(atan(p.z, p.x) * 2.0 + p.y * 2.8 - tm * 6.5 * sign(p.y));
+        vec3 jet_c = mix(vec3(0.32, 0.46, 1.00), vec3(0.75, 0.92, 1.00), radial_j);
+        accum += trans * jet_c * radial_j * axial_j * helix * dt * 0.52;
+      }
+    }
+
+    p = p_next;
+    v = v_next;
+  }
+
+  // 3. Delicate Einstein Photon-Sphere Corona Rim (rays grazing r_ph ~ 1.5 r_s!)
+  if (!captured && min_r < 2.25) {
+    float ph_ring = exp(-pow((min_r - 1.52) / 0.14, 2.0));
+    vec3 rim_c = (eht_mode > 0.5 || scen == 1) ? vec3(1.00, 0.56, 0.14) : vec3(1.00, 0.86, 0.64);
+    accum += trans * rim_c * ph_ring * ((scen == 2) ? 0.55 : 0.88);
+  }
+
+  // 4. Gravitationally Lensed Background Starfield & Einstein-Ring Galaxy (strictly dark inside Event Horizon!)
+  if (!captured && trans > 0.01) {
+    vec3 bg = (eht_mode > 0.5 || scen == 1)
+                  ? vec3(0.008, 0.002, 0.001)
+                  : sampleLensedStarfield(v, scen);
+    accum += trans * bg;
+  }
+
+  // ACES Filmic Tone Mapping for cinematic HDR relativistic contrast!
+  vec3 x = max(accum, vec3(0.0));
+  vec3 mapped = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);
+  mapped = pow(clamp(mapped, 0.0, 1.0), vec3(0.92));
+
+  gl_FragColor = vec4(mapped, 1.0);
+}
+)";
+
+// Simple glowing vertex-colored 3D null-geodesic ray trajectory tubes (optional pedagogical overlay!)
+const char* kGeodesicOverlayVS = R"(
+varying vec3 vCol;
+void main() {
+  vCol = color;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+)";
+
+const char* kGeodesicOverlayFS = R"(
+precision highp float;
+varying vec3 vCol;
+void main() {
+  gl_FragColor = vec4(vCol * 1.4, 0.82);
+}
+)";
+
+void populateGeodesicRaysOverlayGeo(
+    fs::BufferGeometry& geo, const std::vector<GeodesicPhotonRay>& rays, double rs_world) {
+  std::vector<float> pos, nrm, uvs, cols;
+  std::vector<std::uint32_t> idx;
+  // Convert solver points (which used kWorldPerRs = 0.095) cleanly to rs_world scale!
+  const float sc = static_cast<float>(rs_world / 0.095);
+  constexpr int kSides = 4;
+  constexpr double kTwoPi = 6.28318530717958647692;
+
+  for (const auto& ray : rays) {
+    if (ray.points.size() < 2) continue;
+    const float cr = ray.captured ? 1.00f : 0.22f;
+    const float cg = ray.captured ? 0.34f : 0.86f;
+    const float cb = ray.captured ? 0.14f : 1.00f;
+    const double rad = ray.captured ? 0.008 : 0.0065;
+
+    for (std::size_t s = 0; s + 1 < ray.points.size(); ++s) {
+      const double ax = ray.points[s][0] * sc, ay = ray.points[s][1] * sc, az = ray.points[s][2] * sc;
+      const double bx = ray.points[s + 1][0] * sc, by = ray.points[s + 1][1] * sc, bz = ray.points[s + 1][2] * sc;
+      const double dx = bx - ax, dy = by - ay, dz = bz - az;
+      const double l = std::sqrt(dx * dx + dy * dy + dz * dz);
+      if (l < 1.0e-5) continue;
+      const double tx = dx / l, ty = dy / l, tz = dz / l;
+      double ux = -ty, uy = tx, uz = 0.0;
+      const double ul = std::max(std::hypot(ux, uy), 1.0e-6);
+      ux /= ul; uy /= ul;
+      const double vx = ty * uz - tz * uy, vy = tz * ux - tx * uz, vz = tx * uy - ty * ux;
+      const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+      for (int e = 0; e < 2; ++e) {
+        const double cx = (e == 0) ? ax : bx, cy = (e == 0) ? ay : by, cz = (e == 0) ? az : bz;
+        for (int k = 0; k < kSides; ++k) {
+          const double ang = kTwoPi * static_cast<double>(k) / static_cast<double>(kSides);
+          const double ca = std::cos(ang), sa = std::sin(ang);
+          const double nx = ux * ca + vx * sa, ny = uy * ca + vy * sa, nz = uz * ca + vz * sa;
+          pos.push_back(static_cast<float>(cx + nx * rad));
+          pos.push_back(static_cast<float>(cy + ny * rad));
+          pos.push_back(static_cast<float>(cz + nz * rad));
+          nrm.push_back(static_cast<float>(nx)); nrm.push_back(static_cast<float>(ny)); nrm.push_back(static_cast<float>(nz));
+          uvs.push_back(0.0f); uvs.push_back(0.0f);
+          cols.push_back(cr); cols.push_back(cg); cols.push_back(cb);
+        }
+      }
+      for (int k = 0; k < kSides; ++k) {
+        const std::uint32_t k1 = static_cast<std::uint32_t>((k + 1) % kSides);
+        const std::uint32_t a0 = base + static_cast<std::uint32_t>(k);
+        const std::uint32_t a1 = base + k1;
+        const std::uint32_t b0 = base + static_cast<std::uint32_t>(kSides + k);
+        const std::uint32_t b1 = base + static_cast<std::uint32_t>(kSides) + k1;
+        idx.insert(idx.end(), {a0, a1, b0, a1, b1, b0});
+      }
+    }
+  }
+  if (pos.empty()) {
+    pos = {0,0,0, 0,0,0, 0,0,0}; nrm = {0,1,0, 0,1,0, 0,1,0}; uvs = {0,0, 0,0, 0,0}; cols = {0,0,0, 0,0,0, 0,0,0}; idx = {0,1,2};
+  }
+  geo.setAttribute("position", fs::attr(std::move(pos), 3));
+  geo.setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo.setAttribute("uv", fs::attr(std::move(uvs), 2));
+  geo.setAttribute("color", fs::attr(std::move(cols), 3));
+  geo.setIndex(idx);
+  geo.computeBoundingSphere();
+}
+
+}  // namespace
+
+void setBlackHoleGRCameraView(BlackHoleGRPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // EHT M87* Nearly Face-On 17-deg Polar View!
+    pe_scene.camera->position.set(0.0, 2.32, 0.72);
+    pe_scene.camera->lookAt(0.0, 0.0, 0.0);
+  } else if (pe_scene.view_mode == 2) {
+    // Einstein-Ring Alignment directly along +Z looking toward lensed background galaxy at -Z!
+    pe_scene.camera->position.set(0.0, 0.14, 2.18);
+    pe_scene.camera->lookAt(0.0, 0.0, 0.0);
+  } else if (pe_scene.view_mode == 3) {
+    // Close-Up Photon-Ring & Event Horizon Grazing Macro!
+    pe_scene.camera->position.set(0.28, 0.24, 1.48);
+    pe_scene.camera->lookAt(0.0, 0.0, 0.0);
+  } else {
+    // 0: Iconic Interstellar Gargantua 80-deg Inclination Hero (disk warped over & under shadow!)
+    pe_scene.camera->position.set(0.0, 0.42, 2.28);
+    pe_scene.camera->lookAt(0.0, 0.0, 0.0);
+  }
+  pe_scene.camera->updateProjectionMatrix();
+}
+
+BlackHoleGRPeScene buildBlackHoleGR3DPEScene(const BlackHoleGR3DSolver& sim) {
+  BlackHoleGRPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->background = fs::Color(0x000002u);
+  out.camera = fs::perspectiveCamera(44.0, 16.0 / 10.0, 0.02, 80.0);
+
+  constexpr double kRsWorld = 0.16;
+  out.bh_params_u = fs::uniform(fs::Vector4(
+      sim.summary().sim_time_s,
+      sim.summary().spin_a,
+      sim.summary().isco_r_rs,
+      sim.config().disk_outer_rs));
+  out.bh_modes_u = fs::uniform(fs::Vector4(
+      static_cast<double>(sim.config().scenario),
+      sim.config().doppler_strength,
+      sim.config().eht_230ghz_filter ? 1.0 : 0.0,
+      kRsWorld));
+
+  // Full-sky enclosing geodesic raytracing sphere (fs::Side::Back -> 60 FPS free 3D orbit!)
+  {
+    fs::MaterialParams sp{};
+    sp.side = fs::Side::Back;
+    sp.depthWrite = false;
+    auto bh_mat = fs::shaderMaterial(
+        kBlackHoleSkyVS, kBlackHoleGeodesicFS,
+        {{"uBhParams", out.bh_params_u}, {"uBhModes", out.bh_modes_u}},
+        sp);
+    out.sky_raytracer_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(22.0, 32, 24), bh_mat);
+    out.scene->add(out.sky_raytracer_mesh);
+  }
+
+  // Optional 3D RK4 Null-Geodesic Light-Bending Bundle Overlay (cyan lensed rays + orange horizon-captured rays!)
+  {
+    auto rgeo = fs::make<fs::BufferGeometry>();
+    populateGeodesicRaysOverlayGeo(*rgeo, sim.geodesicRays(), kRsWorld);
+    fs::MaterialParams rp{};
+    rp.transparent = true;
+    rp.depthTest = false;
+    rp.depthWrite = false;
+    rp.vertexColors = true;
+    rp.blending = fs::Blending::Additive;
+    auto rmat = fs::shaderMaterial(kGeodesicOverlayVS, kGeodesicOverlayFS, {}, rp);
+    out.geodesic_rays_mesh = fs::make<fs::Mesh>(rgeo, rmat);
+    out.geodesic_rays_mesh->visible = sim.config().show_geodesics;
+    out.scene->add(out.geodesic_rays_mesh);
+  }
+
+  setBlackHoleGRCameraView(out, 0);
+  syncBlackHoleGR3DPEScene(out, sim);
+  return out;
+}
+
+void syncBlackHoleGR3DPEScene(BlackHoleGRPeScene& pe_scene, const BlackHoleGR3DSolver& sim) {
+  const auto& cfg = sim.config();
+  const auto& s = sim.summary();
+
+  if (pe_scene.bh_params_u) {
+    pe_scene.bh_params_u->value = fs::Vector4(
+        s.sim_time_s,
+        s.spin_a,
+        s.isco_r_rs,
+        cfg.disk_outer_rs);
+  }
+  if (pe_scene.bh_modes_u) {
+    pe_scene.bh_modes_u->value = fs::Vector4(
+        static_cast<double>(cfg.scenario),
+        cfg.doppler_strength,
+        cfg.eht_230ghz_filter ? 1.0 : 0.0,
+        0.16);
+  }
+  if (pe_scene.geodesic_rays_mesh) {
+    pe_scene.geodesic_rays_mesh->visible = cfg.show_geodesics;
+  }
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
