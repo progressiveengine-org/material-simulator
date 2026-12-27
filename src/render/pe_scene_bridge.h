@@ -1863,16 +1863,25 @@ struct M249MeltdownPeScene {
   std::vector<std::shared_ptr<fs::Mesh>> barrel_segs;
   std::vector<std::shared_ptr<fs::Mesh>> suppressor_segs;
   std::vector<std::shared_ptr<fs::Mesh>> baffle_cones;
+  std::vector<std::shared_ptr<fs::Mesh>> baffle_skirts;
   std::shared_ptr<fs::Mesh> flash_hider_mesh;
-  std::shared_ptr<fs::Mesh> rupture_crack_glow;
-  std::shared_ptr<fs::Mesh> muzzle_flame_cone;
-  std::shared_ptr<fs::Mesh> rupture_flame_jet;
-  std::vector<std::shared_ptr<fs::Mesh>> handguard_flames;
   std::vector<std::shared_ptr<fs::Mesh>> casing_meshes;
   std::vector<std::shared_ptr<fs::Mesh>> spark_meshes;
   std::shared_ptr<fs::Mesh> smoke_vol_mesh;
+  fs::TexturePtr axial_temp_tex;
+  fs::UniformPtr metal_info_u;
+  fs::UniformPtr part_barrel_u;
+  fs::UniformPtr part_can_u;
+  fs::UniformPtr part_baffle_u;
+  fs::UniformPtr part_gas_u;
   fs::TexturePtr smoke_vol_tex;
   fs::UniformPtr smoke_params_u;
+  fs::UniformPtr smoke_muzzle_pos_u;
+  fs::UniformPtr smoke_muzzle_dir_u;
+  fs::UniformPtr smoke_rupture_pos_u;
+  fs::UniformPtr smoke_fire_info_u;
+  std::shared_ptr<fs::Light> thermal_light;
+  std::shared_ptr<fs::Light> flash_light;
   int view_mode = 0;  // 0=3/4 Range Hero, 1=Suppressor Glow Macro, 2=Barrel Droop Side Profile, 3=Baffle Cutaway
 };
 

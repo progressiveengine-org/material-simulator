@@ -2729,13 +2729,13 @@ struct Pe3DViewportApp {
     m249_pe = ms::buildM249Meltdown3DPEScene(*m249_sim);
     ms::setM249MeltdownCameraView(m249_pe, m249_view);
     if (m249_view == 1) {
-      orbit.target_yaw = 0.42; orbit.target_pitch = 0.22;
+      orbit.target_yaw = 0.36; orbit.target_pitch = 0.18;
     } else if (m249_view == 2) {
-      orbit.target_yaw = 0.02; orbit.target_pitch = 0.08;
+      orbit.target_yaw = 0.03; orbit.target_pitch = 0.07;
     } else if (m249_view == 3) {
-      orbit.target_yaw = 0.32; orbit.target_pitch = 0.26;
+      orbit.target_yaw = 0.24; orbit.target_pitch = 0.20;
     } else {
-      orbit.target_yaw = 0.38; orbit.target_pitch = 0.24;
+      orbit.target_yaw = 0.34; orbit.target_pitch = 0.21;
     }
     orbit.target_zoom = 1.0;
   }
@@ -4487,13 +4487,13 @@ struct Pe3DViewportApp {
           }
           sc = m249_pe.scene.get(); cam = m249_pe.camera.get();
           if (m249_view == 1) {
-            tx = 0.50; ty = 0.26; tz = 0.0; dist = 0.56;
+            tx = 0.50; ty = 0.27; tz = 0.0; dist = 0.52;
           } else if (m249_view == 2) {
-            tx = 0.22; ty = 0.24; tz = 0.0; dist = 1.15;
+            tx = 0.24; ty = 0.25; tz = 0.0; dist = 1.12;
           } else if (m249_view == 3) {
-            tx = 0.52; ty = 0.26; tz = 0.0; dist = 0.48;
+            tx = 0.44; ty = 0.25; tz = 0.0; dist = 0.58;
           } else {
-            tx = 0.14; ty = 0.24; tz = 0.0; dist = 1.18;
+            tx = 0.16; ty = 0.24; tz = 0.0; dist = 1.14;
           }
         }
         break;
@@ -9449,10 +9449,10 @@ PE3D_EXPORT void pe3d_m249_burst() {
 PE3D_EXPORT void pe3d_m249_set_view(int view_idx) {
   g_app.m249_view = std::clamp(view_idx, 0, 3);
   if (g_app.m249_pe.scene) ms::setM249MeltdownCameraView(g_app.m249_pe, g_app.m249_view);
-  if (g_app.m249_view == 1) { g_app.orbit.target_yaw = 0.42; g_app.orbit.target_pitch = 0.22; }
-  else if (g_app.m249_view == 2) { g_app.orbit.target_yaw = 0.02; g_app.orbit.target_pitch = 0.08; }
-  else if (g_app.m249_view == 3) { g_app.orbit.target_yaw = 0.32; g_app.orbit.target_pitch = 0.26; }
-  else { g_app.orbit.target_yaw = 0.38; g_app.orbit.target_pitch = 0.24; }
+  if (g_app.m249_view == 1) { g_app.orbit.target_yaw = 0.36; g_app.orbit.target_pitch = 0.18; }
+  else if (g_app.m249_view == 2) { g_app.orbit.target_yaw = 0.03; g_app.orbit.target_pitch = 0.07; }
+  else if (g_app.m249_view == 3) { g_app.orbit.target_yaw = 0.24; g_app.orbit.target_pitch = 0.20; }
+  else { g_app.orbit.target_yaw = 0.34; g_app.orbit.target_pitch = 0.21; }
   g_app.orbit.target_zoom = 1.0;
 }
 PE3D_EXPORT const char* pe3d_m249_status_json() {

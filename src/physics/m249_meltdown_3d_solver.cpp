@@ -426,8 +426,8 @@ void M249Meltdown3DSolver::stepParticlesAndSmoke(double dt_vis) {
   std::vector<float> next_d(smoke_dens_.size(), 0.0f);
   std::vector<float> next_h(smoke_heat_.size(), 0.0f);
 
-  auto idx3 = [nx, ny](int x, int y, int z) noexcept -> std::size_t {
-    return static_cast<std::size_t>((z * ny + y) * nx + x);
+  auto idx3 = [](int x, int y, int z) noexcept -> std::size_t {
+    return static_cast<std::size_t>((z * kSmokeNy + y) * kSmokeNx + x);
   };
 
   const double wind_vx = 0.16 * cfg_.ambient_wind_ms;
