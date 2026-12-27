@@ -86,6 +86,7 @@
 #include "physics/metamaterial_cloak_fdtd_3d_solver.h"
 #include "physics/atmospheric_reentry_3d_solver.h"
 #include "physics/galaxy_merger_nbody_3d_solver.h"
+#include "physics/lens_shape_atlas_ghost_3d_solver.h"
 #include "physics/quantum_computing_bloch_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
@@ -2346,6 +2347,25 @@ struct QuantumComputingBlochPeScene {
 [[nodiscard]] QuantumComputingBlochPeScene buildQuantumComputingBloch3DPEScene(const QuantumComputingBloch3DSolver& sim);
 void syncQuantumComputingBloch3DPEScene(QuantumComputingBlochPeScene& pe_scene, const QuantumComputingBloch3DSolver& sim);
 void setQuantumComputingBlochCameraView(QuantumComputingBlochPeScene& pe_scene, int view_idx);
+
+/// Scene 145 (Tab #101): Smartphone Lens Shape Atlas & Stray-Light Ghost Lab.
+/// Six classic singlet form factors lathed into real 3D glass, with the traced meridional ray fan
+/// and the spherical-aberration caustic rendered directly from the solver.
+struct LensShapeAtlasPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Group> rig_group;
+  std::shared_ptr<fs::Mesh> lens_mesh;
+  std::shared_ptr<fs::Mesh> rays_mesh;
+  std::shared_ptr<fs::Mesh> sensor_plane;
+  std::shared_ptr<fs::Mesh> ghost_mesh;
+  fs::UniformPtr lens_params_u;
+  int view_mode = 0;  // 0 = 3/4 cutaway hero, 1 = side elevation, 2 = axial ray-fan close-up
+};
+
+[[nodiscard]] LensShapeAtlasPeScene buildLensShapeAtlas3DPEScene(const LensShapeAtlasGhost3DSolver& sim);
+void syncLensShapeAtlas3DPEScene(LensShapeAtlasPeScene& pe_scene, const LensShapeAtlasGhost3DSolver& sim);
+void setLensShapeAtlasCameraView(LensShapeAtlasPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

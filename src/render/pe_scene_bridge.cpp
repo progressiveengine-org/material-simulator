@@ -40157,6 +40157,221 @@ void syncQuantumComputingBloch3DPEScene(QuantumComputingBlochPeScene& pe_scene, 
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================================
+// Scene 145 (Tab #101): Smartphone Lens Shape Atlas & Stray-Light Ghost Lab
+// ============================================================================================
+namespace {
+
+/// Revolve the current singlet's front + back sag profiles into a closed 3D glass body.
+/// The lens axis runs along +Z so the meridional ray fan (which the solver works in (y, z)) maps
+/// straight into world space without extra rotation.
+std::shared_ptr<fs::BufferGeometry> buildLensLatheGeometry(const LensShapeAtlasGhost3DSolver& sim) {
+  const auto& surfaces = sim.surfaces();
+  const auto& sum = sim.summary();
+  if (surfaces.size() < 2 || surfaces[0].semi_aperture_mm <= 0.0) {
+    return fs::make<fs::BufferGeometry>();
+  }
+  const double aper = surfaces[0].semi_aperture_mm;
+  const double thick = sum.centre_thickness_mm;
+  constexpr int kRadial = 26;
+
+  // Profile in (r, z): walk the front surface out to the rim, then the back surface back to the axis.
+  std::vector<fs::Vector2> pts;
+  pts.reserve(static_cast<size_t>(kRadial) * 2 + 2);
+  for (int i = 0; i <= kRadial; ++i) {
+    const double r = aper * (static_cast<double>(i) / kRadial);
+    const double zf = evalConicAsphereSag(r, 1.0 / surfaces[0].radius_mm, surfaces[0].conic_k, surfaces[0].a4,
+                                          surfaces[0].a6);
+    pts.emplace_back(r, zf);
+  }
+  for (int i = kRadial; i >= 0; --i) {
+    const double r = aper * (static_cast<double>(i) / kRadial);
+    const double cand = 1.0 / surfaces[1].radius_mm;
+    const double c = (std::abs(surfaces[1].radius_mm) > 1.0e12) ? 0.0 : cand;
+    const double zb = thick + evalConicAsphereSag(r, c, surfaces[1].conic_k, surfaces[1].a4, surfaces[1].a6);
+    pts.emplace_back(r, zb);
+  }
+  // LatheGeometry expects (radius, height) and revolves about +Y, so feed (r, z) and rotate the mesh.
+  return fs::latheGeometry(pts, 64, 0.0, 6.283185307179586);
+}
+
+}  // namespace
+
+void setLensShapeAtlasCameraView(LensShapeAtlasPeScene& pe_scene, int view_idx) {
+  if (!pe_scene.camera) return;
+  pe_scene.view_mode = std::max(0, std::min(2, view_idx));
+  switch (pe_scene.view_mode) {
+    case 1:  // Side elevation: the meridional ray fan reads as a textbook diagram
+      pe_scene.camera->position.set(7.4, 0.30, 0.02);
+      pe_scene.camera->lookAt(fs::Vector3(0.0, 0.16, 0.0));
+      break;
+    case 2:  // Axial close-up on the caustic / marginal focus
+      pe_scene.camera->position.set(2.05, 1.05, 2.35);
+      pe_scene.camera->lookAt(fs::Vector3(0.0, 0.16, 0.55));
+      break;
+    case 0:
+    default:  // 3/4 cutaway hero
+      pe_scene.camera->position.set(4.35, 2.15, 4.75);
+      pe_scene.camera->lookAt(fs::Vector3(0.0, 0.02, 0.30));
+      break;
+  }
+}
+
+LensShapeAtlasPeScene buildLensShapeAtlas3DPEScene(const LensShapeAtlasGhost3DSolver& sim) {
+  LensShapeAtlasPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->background = fs::Color(0x03060fu);
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 10.0, 0.02, 60.0);
+
+  out.scene->add(fs::ambientLight(fs::Color(0x93a7c4u), 0.62));
+  auto key = fs::directionalLight(fs::Color(0xfdfefeu), 1.55);
+  key->position.set(3.8, 5.6, 4.9);
+  out.scene->add(key);
+  auto rim = fs::directionalLight(fs::Color(0x60a5fau), 1.05);
+  rim->position.set(-4.4, 2.4, -3.6);
+  out.scene->add(rim);
+  auto under = fs::directionalLight(fs::Color(0xf59e0bu), 0.55);
+  under->position.set(1.2, -3.4, 2.2);
+  out.scene->add(under);
+
+  out.rig_group = fs::make<fs::Group>();
+
+  // Optical breadboard with an engraved scale strip so the millimetre geometry is legible.
+  fs::MaterialParams bench_p{};
+  bench_p.color = fs::Color(0x0a1120u);
+  bench_p.specular = fs::Color(0x475569u);
+  bench_p.shininess = 92.0;
+  auto bench = fs::make<fs::Mesh>(fs::boxGeometry(5.60, 0.055, 2.60), fs::phong(bench_p));
+  bench->position.set(0.0, -0.62, 0.10);
+  out.rig_group->add(bench);
+
+  fs::MaterialParams rail_p{};
+  rail_p.color = fs::Color(0x1e293bu);
+  rail_p.emissive = fs::Color(0x1d4ed8u);
+  rail_p.emissiveIntensity = 0.42;
+  auto rail = fs::make<fs::Mesh>(fs::boxGeometry(5.40, 0.010, 0.030), fs::phong(rail_p));
+  rail->position.set(0.0, -0.588, 1.22);
+  out.rig_group->add(rail);
+
+  // The glass singlet itself: a real body of revolution from the solver's sag profiles.
+  fs::MaterialParams glass_p{};
+  glass_p.color = fs::Color(0x9fd8f6u);
+  glass_p.specular = fs::Color(0xffffffu);
+  glass_p.shininess = 240.0;
+  glass_p.transparent = true;
+  glass_p.opacity = 0.30;
+  glass_p.depthWrite = false;
+  glass_p.side = fs::Side::Double;
+  out.lens_mesh = fs::make<fs::Mesh>(buildLensLatheGeometry(sim), fs::phong(glass_p));
+  out.lens_mesh->scale.set(0.16, 0.16, 0.16);
+  out.lens_mesh->rotation.set(-1.5707963267948966, 0.0, 0.0);
+  out.lens_mesh->position.set(0.0, 0.10, 0.0);
+  out.rig_group->add(out.lens_mesh);
+
+  // Traced ray fan: one line mesh, vertex-coloured by launch height.
+  {
+    auto rgeo = fs::make<fs::BufferGeometry>();
+    fs::MaterialParams rp{};
+    rp.vertexColors = true;
+    rp.transparent = true;
+    rp.opacity = 0.95;
+    rp.blending = fs::Blending::Additive;
+    rp.depthWrite = false;
+    rp.side = fs::Side::Double;
+    out.rays_mesh = fs::make<fs::Mesh>(rgeo, fs::basic(rp));
+    out.rig_group->add(out.rays_mesh);
+  }
+
+  // Faint stray-light path mesh, shown only when ghosts are enabled in the UI.
+  {
+    auto ggeo = fs::make<fs::BufferGeometry>();
+    fs::MaterialParams gp{};
+    ggeo->setAttribute("position", fs::BufferAttribute(std::vector<float>{}, 3));
+    gp.vertexColors = true;
+    gp.transparent = true;
+    gp.opacity = 0.55;
+    gp.blending = fs::Blending::Additive;
+    gp.depthWrite = false;
+    out.ghost_mesh = fs::make<fs::Mesh>(ggeo, fs::basic(gp));
+    out.ghost_mesh->visible = false;
+    out.rig_group->add(out.ghost_mesh);
+  }
+
+  // Sensor plane sitting at the paraxial focus.
+  fs::MaterialParams sp{};
+  sp.color = fs::Color(0x1f2937u);
+  sp.emissive = fs::Color(0x0891b2u);
+  sp.emissiveIntensity = 0.55;
+  sp.specular = fs::Color(0x67e8f9u);
+  sp.shininess = 180.0;
+  out.sensor_plane = fs::make<fs::Mesh>(fs::planeGeometry(1.30, 1.05), fs::phong(sp));
+  out.sensor_plane->rotation.set(0.0, 1.5707963267948966, 0.0);
+  out.sensor_plane->position.set(0.0, 0.10, 0.0);
+  out.rig_group->add(out.sensor_plane);
+
+  out.lens_params_u = fs::uniform(fs::Vector4(0.0, static_cast<double>(sim.config().scenario),
+                                              sim.summary().lsa_mm, sim.summary().strehl_ratio));
+
+  out.scene->add(out.rig_group);
+  setLensShapeAtlasCameraView(out, 0);
+  syncLensShapeAtlas3DPEScene(out, sim);
+  return out;
+}
+
+void syncLensShapeAtlas3DPEScene(LensShapeAtlasPeScene& pe_scene, const LensShapeAtlasGhost3DSolver& sim) {
+  const auto& sum = sim.summary();
+  // Millimetre -> scene units, with the focal length normalised so the sensor always fits on screen.
+  const double f_mm = std::max(0.4, std::abs(sum.focal_length_mm));
+  const double kScale = 1.34 / f_mm;
+
+  if (pe_scene.lens_mesh) {
+    pe_scene.lens_mesh->scale.set(kScale, kScale, kScale);
+  }
+
+  if (pe_scene.sensor_plane) {
+    const double z_focus = sum.focal_length_mm * kScale;
+    pe_scene.sensor_plane->position.set(0.0, 0.10, z_focus);
+  }
+
+  if (pe_scene.rays_mesh && pe_scene.rays_mesh->geometry) {
+    // Rebuild the vertex-coloured line list straight from the solver's traced meridional fan.
+    const auto& rays = sim.rays();
+    std::vector<float> verts;
+    std::vector<float> cols;
+    verts.reserve(rays.size() * 8);
+    cols.reserve(rays.size() * 8);
+    for (const auto& r : rays) {
+      if (r.points_mm.size() < 2) continue;
+      const double t = std::clamp(r.height_mm / std::max(1.0e-9, sum.marginal_height_mm), 0.0, 1.0);
+      // Blue core rays -> amber marginal rays, matching the caustic colour ramp.
+      const float cr = static_cast<float>(0.25 + 0.70 * t);
+      const float cg = static_cast<float>(0.62 - 0.10 * t);
+      const float cb = static_cast<float>(0.98 - 0.72 * t);
+      for (size_t i = 0; i + 1 < r.points_mm.size(); ++i) {
+        const auto& a = r.points_mm[i];
+        const auto& b = r.points_mm[i + 1];
+        verts.insert(verts.end(), {a[1] * static_cast<float>(kScale), a[2] * static_cast<float>(kScale),
+                                   0.0f, b[1] * static_cast<float>(kScale),
+                                   b[2] * static_cast<float>(kScale), 0.0f});
+        cols.insert(cols.end(), {cr, cg, cb, cr, cg, cb});
+      }
+    }
+    auto* geo = pe_scene.rays_mesh->geometry.get();
+    geo->setAttribute("position", fs::BufferAttribute(verts, 3));
+    geo->setAttribute("color", fs::BufferAttribute(cols, 3));
+  }
+
+  if (pe_scene.ghost_mesh) {
+    pe_scene.ghost_mesh->visible = sim.config().show_ghosts;
+  }
+
+  if (pe_scene.lens_params_u) {
+    pe_scene.lens_params_u->value = fs::Vector4(sum.sim_time_s, static_cast<double>(sim.config().scenario),
+                                                sum.lsa_mm, sum.strehl_ratio);
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

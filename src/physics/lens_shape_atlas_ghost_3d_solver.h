@@ -57,7 +57,7 @@ struct LensShapeConfig {
   bool aspheric = false;           // Allow the even-asphere polynomial terms to act
 };
 
-struct LensSurfaceShape {
+struct LensShapeSurface {
   double radius_mm = 0.0;      // Signed radius of curvature (0 = plane)
   double conic_k = 0.0;
   double a4 = 0.0;
