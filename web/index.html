@@ -158,6 +158,7 @@
     <button class="tab" data-tab="tokamak_plasma_fusion_49" data-cat="quantum" data-i18n="showcase.tokamak_plasma_fusion_49">3D ITER/SPARC Tokamak Magnetic Fusion Plasma Lab (Bosch-Hale D-T Ignition Q&gt;10, D-Coils, Tungsten Divertor &amp; Kink Disruption)</button>
     <button class="tab" data-tab="crystal_birefringence_caustics_50" data-cat="electromagnetism" data-i18n="showcase.crystal_birefringence_caustics_50">3D Crystal Birefringence, Photoelastic Stress Polariscope &amp; Diamond Spectral Fire (Calcite Double Image, Michel-Levy &amp; TIR)</button>
     <button class="tab" data-tab="fluid_instabilities_lif_51" data-cat="fluids" data-i18n="showcase.fluid_instabilities_lif_51">3D Navier-Stokes Laser-Induced Fluorescence (LIF) Fluid Instabilities (Kelvin-Helmholtz, Rayleigh-Taylor, von Karman &amp; Jet)</button>
+    <button class="tab" data-tab="gravitational_waves_chirp_52" data-cat="multiscale" data-i18n="showcase.gravitational_waves_chirp_52">3D LIGO Gravitational Waves, Binary Black Hole Inspiral, GW150914 Chirp &amp; GW170817 Kilonova Lab</button>
   </nav>
 
   <main class="workspace">
@@ -4348,6 +4349,56 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m90" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m90_scen">Relativistic Gravitational-Wave Event</span>
+          <select id="inp-m90-scen">
+            <option value="gw150914_bbh_merger">GW150914 Historic Binary Black Hole Merger (36 + 29 M_sun, 3.6e49 W, Kerr Ringdown)</option>
+            <option value="gw170817_bns_kilonova">GW170817 Binary Neutron Star Inspiral &amp; Golden r-Process Kilonova (1.48 + 1.26 M_sun)</option>
+            <option value="extreme_mass_ratio">Asymmetric Binary Black Hole Inspiral (68 + 12 M_sun Deep Gravity Funnel)</option>
+            <option value="ligo_quadrupole_ring">LIGO 4-km Laser Interferometer &amp; Quadrupole h_+ / h_x Tidal Ring Lab</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m90_view">3D Relativistic Observatory Camera</span>
+          <select id="inp-m90-view">
+            <option value="0" selected>3/4 Relativistic Spacetime Hero (Funnel + Spiral Waves)</option>
+            <option value="1">Top-Down Quadrupole Archimedean Spiral &amp; LIGO Ring</option>
+            <option value="2">Edge-On Gravitational Potential Well &amp; Horizon Plunge</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m90_m1">Primary Compact Mass m_1 (Solar Masses M_sun)</span>: <strong id="val-m90-m1">36.0</strong></span>
+          <input id="inp-m90-m1" type="range" min="1.2" max="85.0" step="0.5" value="36.0" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m90_m2">Secondary Compact Mass m_2 (Solar Masses M_sun)</span>: <strong id="val-m90-m2">29.0</strong></span>
+          <input id="inp-m90-m2" type="range" min="1.2" max="75.0" step="0.5" value="29.0" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m90_dist">Luminosity Distance D_L (Megaparsecs Mpc)</span>: <strong id="val-m90-dist">410</strong></span>
+          <input id="inp-m90-dist" type="range" min="30" max="1200" step="10" value="410" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m90_inc">Orbital Inclination iota (0° Face-On Circular / 90° Edge-On)</span>: <strong id="val-m90-inc">25</strong></span>
+          <input id="inp-m90-inc" type="range" min="0" max="90" step="1" value="25" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m90_amp">3D Spacetime Curvature Ripple Amplification</span>: <strong id="val-m90-amp">1.00</strong></span>
+          <input id="inp-m90-amp" type="range" min="0.25" max="2.00" step="0.05" value="1.00" />
+        </label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:12px;cursor:pointer;">
+          <span><input id="inp-m90-ligo" type="checkbox" checked style="width:auto;" /> <span data-i18n="ui.m90_ligo">Show 3D LIGO Quadrupole Test-Mass Ring &amp; Laser Arms</span></span>
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m90_plot">LIGO Chirp Strain Waveform h_+(t) &amp; Frequency Track f_GW(t)</span>
+          <canvas id="canvas-m90-plot" width="320" height="106" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#02040a;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m90-p1" type="button" data-i18n="ui.m90_btn_p1">GW150914 BBH</button>
+          <button id="btn-m90-p2" type="button" data-i18n="ui.m90_btn_p2">GW170817 BNS</button>
+          <button id="btn-m90-p3" type="button" data-i18n="ui.m90_btn_p3">68+12 EMRI</button>
+          <button id="btn-m90-p4" type="button" data-i18n="ui.m90_btn_p4">LIGO Ring</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m90-merge" type="button" data-i18n="ui.m90_merge">Plunge to Merger!</button>
+          <button id="btn-m90-reset" type="button" class="primary" data-i18n="ui.m90_reset">Reset Inspiral</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -4453,8 +4504,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=138"></script>
+  <script src="quasiray_webgpu.js?v=139"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=138"></script>
+  <script src="app.js?v=139"></script>
 </body>
 </html>

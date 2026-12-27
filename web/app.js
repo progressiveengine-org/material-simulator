@@ -136,6 +136,7 @@
     tokamak_plasma_fusion_49: 131,
     crystal_birefringence_caustics_50: 132,
     fluid_instabilities_lif_51: 133,
+    gravitational_waves_chirp_52: 134,
   };
 
   let pe3dDebounceTimer = 0;
@@ -441,6 +442,9 @@
     }
     if (activeTab === "fluid_instabilities_lif_51") {
       sc = 133;
+    }
+    if (activeTab === "gravitational_waves_chirp_52") {
+      sc = 134;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1660,6 +1664,19 @@
           ["string", "number", "number", "number", "number", "number", "number", "number"],
           [sc89, sp89, at89, vo89, 0.00018, vz89, rl89, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "gravitational_waves_chirp_52") {
+        const sc90 = document.getElementById("inp-m90-scen").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const m1 = pNum("inp-m90-m1", 36.0);
+        const m2 = pNum("inp-m90-m2", 29.0);
+        const d90 = pNum("inp-m90-dist", 410.0);
+        const i90 = pNum("inp-m90-inc", 25.0);
+        const a90 = pNum("inp-m90-amp", 1.0);
+        const l90 = document.getElementById("inp-m90-ligo").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_gw_params", null,
+          ["string", "number", "number", "number", "number", "number", "number", "number"],
+          [sc90, m1, m2, d90, i90, a90, l90, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1670,7 +1687,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1679,7 +1696,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=138";
+  const WASM_VER = "v=139";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4983,6 +5000,7 @@
       document.getElementById("panel-m87").classList.toggle("hidden", activeTab !== "tokamak_plasma_fusion_49");
       document.getElementById("panel-m88").classList.toggle("hidden", activeTab !== "crystal_birefringence_caustics_50");
       document.getElementById("panel-m89").classList.toggle("hidden", activeTab !== "fluid_instabilities_lif_51");
+      document.getElementById("panel-m90").classList.toggle("hidden", activeTab !== "gravitational_waves_chirp_52");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -12535,6 +12553,129 @@
     forceTelemetryRefresh = true;
   });
 
+  // Tab #90 (Scene 134): 3D LIGO Gravitational Waves, Binary Black Hole Inspiral & GW150914 Chirp Lab
+  function drawGwChirpPlot(pd) {
+    const cv = document.getElementById("canvas-m90-plot");
+    if (!cv || !pd || !pd.h) return;
+    const c2 = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c2.fillStyle = "#02040a"; c2.fillRect(0, 0, W, H);
+
+    c2.strokeStyle = "rgba(148,163,184,0.22)";
+    c2.lineWidth = 1;
+    c2.beginPath(); c2.moveTo(8, H * 0.56); c2.lineTo(W - 8, H * 0.56); c2.stroke();
+
+    // Frequency chirp envelope f_GW(t) in amber-gold
+    const ff = pd.f || [];
+    if (ff.length > 1) {
+      c2.strokeStyle = "rgba(245,158,11,0.55)";
+      c2.lineWidth = 1.4;
+      c2.beginPath();
+      for (let i = 0; i < ff.length; ++i) {
+        const x = 8 + (i / (ff.length - 1)) * (W - 16);
+        const y = H - 10 - ff[i] * (H * 0.68);
+        if (i === 0) c2.moveTo(x, y); else c2.lineTo(x, y);
+      }
+      c2.stroke();
+    }
+
+    // LIGO time-domain chirp strain h_+(t) in electric cyan!
+    const hh = pd.h;
+    if (hh.length > 1) {
+      c2.strokeStyle = "#22d3ee";
+      c2.lineWidth = 1.8;
+      c2.beginPath();
+      for (let i = 0; i < hh.length; ++i) {
+        const x = 8 + (i / (hh.length - 1)) * (W - 16);
+        const y = H * 0.56 - hh[i] * (H * 0.34);
+        if (i === 0) c2.moveTo(x, y); else c2.lineTo(x, y);
+      }
+      c2.stroke();
+    }
+
+    // Live vertical playback cursor
+    const cx = 8 + Math.max(0, Math.min(1, Number(pd.cursor ?? 0.5))) * (W - 16);
+    c2.strokeStyle = "#f43f5e";
+    c2.lineWidth = 1.8;
+    c2.beginPath(); c2.moveTo(cx, 16); c2.lineTo(cx, H - 6); c2.stroke();
+
+    c2.fillStyle = "#cbd5e1";
+    c2.font = "10px monospace";
+    c2.fillText(`LIGO h_+(t) [cyan] | Peak ${Number(pd.h_e21 ?? 1.0).toFixed(2)}e-21 | f_QNM ${Math.round(Number(pd.fmerger ?? 250))} Hz`, 8, 12);
+  }
+
+  function applyGwPreset(scen, m1, m2, dist, inc, amp, showLigo, viewIdx, msg) {
+    document.getElementById("inp-m90-scen").value = scen;
+    document.getElementById("inp-m90-m1").value = String(m1);
+    document.getElementById("val-m90-m1").textContent = Number(m1).toFixed(1);
+    document.getElementById("inp-m90-m2").value = String(m2);
+    document.getElementById("val-m90-m2").textContent = Number(m2).toFixed(1);
+    document.getElementById("inp-m90-dist").value = String(Math.round(dist));
+    document.getElementById("val-m90-dist").textContent = String(Math.round(dist));
+    document.getElementById("inp-m90-inc").value = String(Math.round(inc));
+    document.getElementById("val-m90-inc").textContent = String(Math.round(inc));
+    document.getElementById("inp-m90-amp").value = String(amp);
+    document.getElementById("val-m90-amp").textContent = Number(amp).toFixed(2);
+    document.getElementById("inp-m90-ligo").checked = !!showLigo;
+    document.getElementById("inp-m90-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("gravitational_waves_chirp_52", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_gw_set_view", null, ["number"], [viewIdx]);
+    if (msg) showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m90-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m90-scen").value;
+    if (s === "gw170817_bns_kilonova") applyGwPreset(s, 1.5, 1.3, 40, 22, 1.15, true, 0, "GW170817 BINARY NEUTRON STAR KILONOVA (1.5 + 1.3 M_sun): Ultra-fast chirp & golden r-process ejecta!");
+    else if (s === "extreme_mass_ratio") applyGwPreset(s, 68.0, 12.0, 320, 35, 1.10, true, 0, "ASYMMETRIC 68 + 12 M_sun BLACK HOLE BINARY: Companion whipping around a deep relativistic gravity funnel!");
+    else if (s === "ligo_quadrupole_ring") applyGwPreset(s, 36.0, 29.0, 410, 10, 1.30, true, 1, "LIGO 4-KM INTERFEROMETER & QUADRUPOLE RING: Live h_+ / h_x tidal stretch-squeeze across 24 gold test masses!");
+    else applyGwPreset(s, 36.0, 29.0, 410, 25, 1.00, true, 0, "GW150914 HISTORIC BINARY BLACK HOLE MERGER (36 + 29 M_sun): Radiating >3 M_sun c^2 as pure spacetime curvature!");
+  });
+  document.getElementById("inp-m90-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m90-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_gw_set_view", null, ["number"], [v]);
+  });
+  document.getElementById("inp-m90-ligo").addEventListener("change", () => {
+    pushSlidersToPe3D("gravitational_waves_chirp_52", false);
+  });
+  ["inp-m90-m1", "inp-m90-m2", "inp-m90-dist", "inp-m90-inc", "inp-m90-amp"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const v = parseFloat(document.getElementById(id).value);
+      const fmt = (id === "inp-m90-dist" || id === "inp-m90-inc") ? String(Math.round(v)) : (id === "inp-m90-amp" ? v.toFixed(2) : v.toFixed(1));
+      document.getElementById(id.replace("inp-", "val-")).textContent = fmt;
+      pushSlidersToPe3D("gravitational_waves_chirp_52", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m90-p1").addEventListener("click", () => {
+    applyGwPreset("gw150914_bbh_merger", 36.0, 29.0, 410, 25, 1.05, true, 0,
+      "GW150914 BBH MERGER (36 + 29 M_sun, 410 Mpc): Exact Peters-Mathews quadrupole spiral waves & Kerr ringdown!");
+  });
+  document.getElementById("btn-m90-p2").addEventListener("click", () => {
+    applyGwPreset("gw170817_bns_kilonova", 1.5, 1.3, 40, 20, 1.20, true, 0,
+      "GW170817 NEUTRON STAR KILONOVA (1.5 + 1.3 M_sun, 40 Mpc): High-frequency chirp -> golden r-process kilonova burst!");
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_gw_trigger_merger", null, [], []);
+  });
+  document.getElementById("btn-m90-p3").addEventListener("click", () => {
+    applyGwPreset("extreme_mass_ratio", 68.0, 12.0, 320, 32, 1.15, true, 0,
+      "68 + 12 M_sun ASYMMETRIC BINARY: Deep relativistic potential well with high-speed orbiting companion!");
+  });
+  document.getElementById("btn-m90-p4").addEventListener("click", () => {
+    applyGwPreset("ligo_quadrupole_ring", 36.0, 29.0, 410, 10, 1.35, true, 1,
+      "LIGO 4-KM FABRY-PEROT INTERFEROMETER & QUADRUPOLE RING: Live h_+ / h_x perpendicular laser arm strain!");
+  });
+  document.getElementById("btn-m90-merge").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_gw_trigger_merger", null, [], []);
+    showPe3DInspector("FINAL PLUNGE TO MERGER: Event horizons coalesce into a spinning Kerr remnant radiating >3.6e49 W!");
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m90-reset").addEventListener("click", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("gravitational_waves_chirp_52", true);
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -14498,6 +14639,36 @@
     updateTelemetry(items, "safe", banner);
   }
 
+  function renderTab90GravWaves52() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_gw_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_gw_plot_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.h) drawGwChirpPlot(pd);
+
+    ctx.fillStyle = "#02040a"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#38bdf8"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 134: 3D LIGO Binary Black Hole Inspiral, Quadrupole Spacetime Strain & GW150914 Chirp", 22, 30);
+
+    const items = [
+      ["Binary & Chirp Mass", `m1+m2: ${Number(s.m1 ?? 36).toFixed(1)} + ${Number(s.m2 ?? 29).toFixed(1)} M_sun | Chirp M_c: ${Number(s.mc ?? 28.1).toFixed(2)} M_sun | Phase: ${s.phase ?? "INSPIRAL"}`],
+      ["GW Chirp & Luminosity", `f_GW: ${Number(s.fgw ?? 110).toFixed(1)} Hz (Peak ${Number(s.fmerger ?? 250).toFixed(0)} Hz) | L_peak: ${Number(s.lum_e49 ?? 3.6).toFixed(2)}e49 W`],
+      ["LIGO 4-km Strain", `Peak h: ${Number(s.h_e21 ?? 1.2).toFixed(2)}e-21 | 4km dL: ${Number(s.dl_am ?? 4.8).toFixed(1)} am (10^-18 m) | D_L: ${Math.round(Number(s.dist_mpc ?? 410))} Mpc`],
+      ["Kerr Remnant & E_rad", `Radiated: ${Number(s.erad ?? 3.0).toFixed(2)} M_sun c^2 | Remnant: ${Number(s.mrem ?? 62).toFixed(1)} M_sun | Spin chi: ${Number(s.chi ?? 0.67).toFixed(2)}`],
+    ];
+    const sev = (s.phase === "MERGER") ? "warn" : "safe";
+    const banner = s.phase === "MERGER"
+      ? `EVENT HORIZON COALESCENCE! ${Number(s.erad ?? 3.0).toFixed(2)} M_sun CONVERTED TO PURE SPACETIME CURVATURE (${Number(s.lum_e49 ?? 3.6).toFixed(2)}e49 W)!`
+      : (s.phase === "RINGDOWN"
+        ? `KERR QUASINORMAL-MODE RINGDOWN (M_f = ${Number(s.mrem ?? 62).toFixed(1)} M_sun, chi = ${Number(s.chi ?? 0.67).toFixed(2)}): DAMPED ${Number(s.fmerger ?? 250).toFixed(0)} Hz STRAIN!`
+        : `PETERS-MATHEWS QUADRUPOLE INSPIRAL (a = ${Number(s.sep_rs ?? 9.5).toFixed(1)} R_s, f_GW = ${Number(s.fgw ?? 110).toFixed(1)} Hz): LIGO dL = ${Number(s.dl_am ?? 4.8).toFixed(1)} am!`);
+    updateTelemetry(items, sev, banner);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -14627,6 +14798,7 @@
     else if (activeTab === "tokamak_plasma_fusion_49") renderTab87Tokamak49();
     else if (activeTab === "crystal_birefringence_caustics_50") renderTab88Crystal50();
     else if (activeTab === "fluid_instabilities_lif_51") renderTab89FluidLif51();
+    else if (activeTab === "gravitational_waves_chirp_52") renderTab90GravWaves52();
     else renderMillingEmMultiscale();
   }
 

@@ -36936,28 +36936,29 @@ void main() {
     col = mix(vec3(0.04, 0.07, 0.12), vec3(0.84, 0.94, 1.00), clamp(ridge, 0.0, 1.0));
     col += vec3(0.18, 0.65, 1.00) * clamp(om_abs - 0.25, 0.0, 1.0) * 0.45;
   } else {
-    // 0: Dual-Laser LIF Fluorescence (APS Gallery of Fluid Motion Aesthetic!)
+    // 0: High-Contrast Saturation-Preserving Dual-Laser LIF Fluorescence (APS Gallery of Fluid Motion!)
     float interface_glow = clamp(4.0 * da * db, 0.0, 1.0);
     if (scen == 1) {
-      // Rayleigh-Taylor: Molten Golden-Amber heavy plumes plunging into Deep Electric Sapphire-Cyan light water!
-      vec3 light_fluid = mix(vec3(0.018, 0.055, 0.18), vec3(0.04, 0.56, 0.92), clamp(da * (0.55 + 0.55 * spd + 0.45 * om_abs), 0.0, 1.0));
-      vec3 heavy_fluid = mix(vec3(0.32, 0.10, 0.02), vec3(1.00, 0.68, 0.10), clamp(db * (0.68 + 0.45 * om_abs), 0.0, 1.0));
-      col = light_fluid * (1.0 - db * 0.85) + heavy_fluid * db;
-      col += vec3(1.00, 0.96, 0.82) * (interface_glow * 0.48 + grad_mag * 0.20 + om_abs * 0.16);
-    } else if (scen == 0) {
-      // Kelvin-Helmholtz: Fluorescein Emerald-Cyan lower stream vs Rhodamine-B Laser Magenta/Amber upper stream!
-      vec3 bot_col = mix(vec3(0.015, 0.10, 0.18), vec3(0.04, 0.92, 0.98), clamp(da * (0.62 + 0.45 * om_abs), 0.0, 1.0));
-      vec3 top_col = mix(vec3(0.18, 0.02, 0.14), vec3(1.00, 0.18, 0.56), clamp(db * (0.68 + 0.45 * om_abs), 0.0, 1.0));
-      col = bot_col * da + top_col * db;
-      // Luminous white-gold shear vortex eye & crisp swirling boundary interface!
-      col += vec3(1.00, 0.88, 0.58) * (interface_glow * 0.55 + om_abs * 0.28 + grad_mag * 0.18);
+      // Rayleigh-Taylor: Deep Abyssal Midnight-Sapphire light fluid vs Radiant Molten-Amber heavy mushroom plumes!
+      vec3 light_fluid = vec3(0.015, 0.048, 0.16) + vec3(0.03, 0.24, 0.52) * clamp(da * (0.45 + 0.55 * om_abs), 0.0, 1.0);
+      vec3 heavy_fluid = mix(vec3(0.55, 0.16, 0.01), vec3(1.00, 0.68, 0.08), clamp(0.45 + 0.55 * (1.0 - grad_mag * 0.4) + om_abs * 0.3, 0.0, 1.0));
+      float h_w = smoothstep(0.18, 0.82, db);
+      col = mix(light_fluid, heavy_fluid, h_w);
+      // Crisp incandescent gold-white contour ONLY along the sharp plunging mushroom interface!
+      col += vec3(1.00, 0.92, 0.60) * clamp(interface_glow * 0.42 + grad_mag * 0.22, 0.0, 0.65);
     } else {
-      // von Karman Street & Submerged Jet: Deep abyssal water illuminated by blazing Dual-Dye LIF streaks!
-      vec3 base_water = vec3(0.012, 0.022, 0.052) + vec3(0.02, 0.07, 0.16) * clamp(om_abs * 0.75, 0.0, 1.0);
-      vec3 cyan_dye = vec3(0.04, 0.95, 1.00) * pow(da, 0.78) * 1.25;
-      vec3 mag_dye  = vec3(1.00, 0.20, 0.58) * pow(db, 0.78) * 1.25;
-      vec3 core_mix = vec3(1.00, 0.94, 0.72) * (interface_glow * 0.65 + om_abs * clamp(da + db, 0.0, 1.0) * 0.38);
-      col = base_water + cyan_dye + mag_dye + core_mix;
+      // Kelvin-Helmholtz, von Karman & Submerged Laser Jet: Pitch-dark abyssal water + razor-vivid Cyan & Magenta LIF ribbons!
+      vec3 base_water = vec3(0.012, 0.022, 0.050) + vec3(0.015, 0.055, 0.13) * clamp(om_abs * 0.65, 0.0, 1.0);
+      float fa = pow(clamp(da, 0.0, 1.0), 0.88);
+      float fb = pow(clamp(db, 0.0, 1.0), 0.88);
+      vec3 cyan_col = vec3(0.04, 0.92, 1.00);
+      vec3 mag_col  = vec3(1.00, 0.16, 0.56);
+      // Saturation-preserving chromatic mix so overlapping dyes become vivid electric violet/amber instead of washed white!
+      float tot = clamp(fa + fb, 0.0, 1.25);
+      vec3 dye_mix = (cyan_col * fa + mag_col * fb) / max(fa + fb, 0.001);
+      vec3 filament = mix(dye_mix, vec3(1.00, 0.82, 0.36), clamp(interface_glow * 0.55, 0.0, 0.55));
+      col = base_water + filament * (1.0 - exp(-tot * 1.45)) * 1.12;
+      col += vec3(0.95, 0.92, 1.00) * clamp(grad_mag * om_abs * 0.35, 0.0, 0.40);
     }
   }
 
@@ -37123,6 +37124,379 @@ void syncFluidInstabilitiesLif3DPEScene(FluidInstabilitiesLifPeScene& pe_scene, 
   if (pe_scene.nozzle_mesh) {
     pe_scene.nozzle_mesh->visible = (cfg.scenario == FluidInstabilityScenario::SubmergedTurbulentJet);
   }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 134 (Tab #90): 3D LIGO Binary Black Hole Inspiral, Quadrupole
+// Spacetime Curvature Strain Ripples (h_+, h_x) & GW150914 Chirp Merger Lab!
+// ============================================================================
+namespace {
+
+const char* kGwFabricVS = R"(
+uniform vec4 uGwBodies;  // x=x1, y=z1, z=x2, w=z2
+uniform vec4 uGwWave;    // x=orb_phase, y=wave_k, z=amp_vis, w=m1_frac
+uniform vec4 uGwExtra;   // x=scenario_id, y=kilonova, z=h_plus_n, w=h_cross_n
+varying vec2 vPlaneXZ;
+varying float vWaveVal;
+varying float vWellDepth;
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+
+float evalSpacetimeHeight(vec2 xz, out float out_wave, out float out_well) {
+  float r = length(xz);
+  float phi = atan(xz.y, xz.x);
+  float m1f = uGwWave.w;
+  float m2f = 1.0 - m1f;
+  float d1 = length(xz - uGwBodies.xy);
+  float d2 = length(xz - uGwBodies.zw);
+  // Twin relativistic gravitational potential funnels dipping deeply below orbiting horizons!
+  float well = -0.34 * (m1f / sqrt(d1 * d1 + 0.048) + m2f / sqrt(d2 * d2 + 0.048));
+  well = max(well, -0.82);
+
+  // Exact outgoing retarded quadrupole spiral wave h_+(r, phi, t) = A(r) * cos(2*phi - k*r - 2*Phi_orb)!
+  float radial_env = smoothstep(0.16, 0.72, r) / (0.62 + 0.42 * r);
+  float outer_fade = smoothstep(2.58, 2.02, r);
+  float spiral = cos(2.0 * phi - uGwWave.y * r - 2.0 * uGwWave.x);
+  float wave = uGwWave.z * radial_env * outer_fade * spiral;
+
+  out_wave = wave;
+  out_well = -well;
+  return (well * outer_fade) + wave * 0.23;
+}
+
+void main() {
+  // PlaneGeometry lies in local XY before -pi/2 X-rotation: local (x, y) -> world (x, -y) in XZ!
+  vec2 xz = vec2(position.x, -position.y);
+  vPlaneXZ = xz;
+  float wv = 0.0, wd = 0.0;
+  float h = evalSpacetimeHeight(xz, wv, wd);
+  vWaveVal = wv;
+  vWellDepth = wd;
+
+  // Analytic finite-difference surface normal (zero GLSL extension dependency!)
+  float eps = 0.045;
+  float w1 = 0.0, d1 = 0.0, w2 = 0.0, d2 = 0.0;
+  float hx = evalSpacetimeHeight(xz + vec2(eps, 0.0), w1, d1) - evalSpacetimeHeight(xz - vec2(eps, 0.0), w2, d2);
+  float hz = evalSpacetimeHeight(xz + vec2(0.0, eps), w1, d1) - evalSpacetimeHeight(xz - vec2(0.0, eps), w2, d2);
+  vec3 n_world = normalize(vec3(-hx / (2.0 * eps), 1.0, -hz / (2.0 * eps)));
+
+  vec3 pos = position;
+  pos.z += h;
+  vec4 wp = modelMatrix * vec4(pos, 1.0);
+  vWorldPos = wp.xyz;
+  vNormalW = n_world;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kGwFabricFS = R"(
+precision highp float;
+uniform vec4 uGwBodies;
+uniform vec4 uGwWave;
+uniform vec4 uGwExtra;  // x=scenario_id, y=kilonova, z=h_plus_n, w=h_cross_n
+varying vec2 vPlaneXZ;
+varying float vWaveVal;
+varying float vWellDepth;
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+
+void main() {
+  float r = length(vPlaneXZ);
+  if (r > 2.54) discard;
+  float edge_alpha = smoothstep(2.54, 2.24, r);
+
+  // Glowing relativistic spacetime coordinate lattice (warped Cartesian + concentric horizon rings!)
+  vec2 g_uv = vPlaneXZ * 3.2;
+  vec2 g_f = abs(fract(g_uv + 0.5) - 0.5);
+  float cart_line = 1.0 - smoothstep(0.025, 0.085, min(g_f.x, g_f.y));
+  float ring_f = abs(fract(r * 2.4 + 0.5) - 0.5);
+  float ring_line = (1.0 - smoothstep(0.020, 0.065, ring_f)) * 0.55;
+  float grid = max(cart_line, ring_line);
+
+  // Quadrupole spiral wave crest (+h_+ electric cyan) vs trough (-h_+ luminous violet-magenta)!
+  float pos_w = smoothstep(0.02, 0.58, vWaveVal);
+  float neg_w = smoothstep(0.02, 0.58, -vWaveVal);
+  float throat = smoothstep(0.28, 0.80, vWellDepth);
+  float kilo = clamp(uGwExtra.y, 0.0, 1.0);
+
+  vec3 base_void = vec3(0.015, 0.026, 0.070);
+  vec3 crest_col = vec3(0.04, 0.86, 1.00);
+  vec3 trough_col = vec3(0.76, 0.16, 0.96);
+  vec3 throat_col = mix(vec3(1.00, 0.56, 0.12), vec3(1.00, 0.88, 0.35), kilo);
+
+  vec3 fill_col = base_void
+      + crest_col * pos_w * 0.52
+      + trough_col * neg_w * 0.44
+      + throat_col * throat * (0.48 + 0.65 * kilo);
+
+  vec3 grid_tint = vec3(0.24, 0.48, 0.92)
+      + crest_col * pos_w * 0.95
+      + trough_col * neg_w * 0.85
+      + throat_col * throat * 0.90;
+
+  vec3 N = normalize(vNormalW);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  vec3 L = normalize(vec3(0.45, 0.90, 0.55));
+  float spec = pow(max(dot(reflect(-L, N), V), 0.0), 48.0);
+  float fres = pow(max(0.0, 1.0 - abs(dot(N, V))), 3.0);
+
+  vec3 col = mix(fill_col, grid_tint, grid * 0.88) + vec3(0.78, 0.92, 1.00) * (spec * 0.32 + fres * 0.14);
+  gl_FragColor = vec4(clamp(col, 0.0, 1.5), (0.68 + 0.30 * grid + 0.22 * (pos_w + neg_w)) * edge_alpha);
+}
+)";
+
+}  // namespace
+
+void setGravitationalWavesCameraView(GravitationalWavesPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 2);
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // Top-Down Quadrupole Archimedean Spiral Waves & LIGO Ring!
+    pe_scene.camera->position.set(0.0, 4.75, 0.65);
+    pe_scene.camera->lookAt(0.0, -0.05, 0.0);
+  } else if (pe_scene.view_mode == 2) {
+    // Edge-On Relativistic Funnel & Horizon Plunge Macro
+    pe_scene.camera->position.set(0.0, 0.72, 3.65);
+    pe_scene.camera->lookAt(0.0, -0.18, 0.0);
+  } else {
+    // 0: 3/4 Relativistic Spacetime Hero showing deep gravity funnel + twin outgoing spiral ripples!
+    pe_scene.camera->position.set(2.35, 2.55, 3.35);
+    pe_scene.camera->lookAt(0.0, -0.12, 0.0);
+  }
+  pe_scene.camera->updateProjectionMatrix();
+}
+
+GravitationalWavesPeScene buildGravitationalWaves3DPEScene(const GravitationalWaves3DSolver& sim) {
+  GravitationalWavesPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->background = fs::Color(0x02040au);
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 10.0, 0.04, 80.0);
+
+  auto amb = fs::ambientLight(fs::Color(0x94a3b8u), 0.45);
+  out.scene->add(amb);
+  auto key = fs::directionalLight(fs::Color(0xf8fafcu), 1.35);
+  key->position.set(2.5, 4.0, 2.2);
+  out.scene->add(key);
+  auto rim = fs::directionalLight(fs::Color(0x38bdf8u), 0.85);
+  rim->position.set(-2.4, 2.0, -2.0);
+  out.scene->add(rim);
+
+  // 1. Deep-Space Celestial Starfield (720 deterministic stars surrounding the relativistic universe!)
+  {
+    constexpr int kStars = 720;
+    std::vector<float> sp, sc;
+    sp.reserve(kStars * 3);
+    sc.reserve(kStars * 3);
+    std::uint32_t rng = 0x51A7F1E1u;
+    auto rnd = [&]() -> float {
+      rng = rng * 1664525u + 1013904223u;
+      return static_cast<float>((rng >> 8) & 0xFFFFu) / 65535.0f;
+    };
+    for (int i = 0; i < kStars; ++i) {
+      const float th = rnd() * 6.2831853f;
+      const float cz = rnd() * 2.0f - 1.0f;
+      const float sz = std::sqrt(std::max(0.0f, 1.0f - cz * cz));
+      const float R = 14.0f + rnd() * 14.0f;
+      sp.push_back(R * sz * std::cos(th));
+      sp.push_back(R * cz);
+      sp.push_back(R * sz * std::sin(th));
+      const float tint = rnd();
+      const float br = 0.45f + 0.55f * rnd();
+      if (tint < 0.30f) { sc.push_back(0.70f * br); sc.push_back(0.86f * br); sc.push_back(1.00f * br); }
+      else if (tint < 0.60f) { sc.push_back(1.00f * br); sc.push_back(0.92f * br); sc.push_back(0.76f * br); }
+      else { sc.push_back(0.95f * br); sc.push_back(0.97f * br); sc.push_back(1.00f * br); }
+    }
+    auto sg = fs::make<fs::BufferGeometry>();
+    sg->setAttribute("position", fs::attr(std::move(sp), 3));
+    sg->setAttribute("color", fs::attr(std::move(sc), 3));
+    sg->computeBoundingSphere();
+    out.scene->add(fs::make<fs::Points>(sg, createVolumetricPlumeMaterial(2.6, true, "gw_starfield")));
+  }
+
+  out.gw_bodies_u = fs::uniform(fs::Vector4(0.3, 0.0, -0.3, 0.0));
+  out.gw_wave_u = fs::uniform(fs::Vector4(0.0, 2.8, 0.7, 0.55));
+  out.gw_extra_u = fs::uniform(fs::Vector4(0.0, 0.0, 0.0, 0.0));
+
+  // 2. 128x128 Displaced Relativistic Spacetime Curvature Fabric!
+  {
+    fs::MaterialParams fp{};
+    fp.transparent = true;
+    fp.side = fs::Side::Double;
+    auto fmat = fs::shaderMaterial(
+        kGwFabricVS, kGwFabricFS,
+        {{"uGwBodies", out.gw_bodies_u}, {"uGwWave", out.gw_wave_u}, {"uGwExtra", out.gw_extra_u}},
+        fp);
+    out.fabric_mesh = fs::make<fs::Mesh>(fs::planeGeometry(5.2, 5.2, 128, 128), fmat);
+    out.fabric_mesh->rotation.set(-1.5707963, 0.0, 0.0);
+    out.scene->add(out.fabric_mesh);
+  }
+
+  // 3. Twin Orbiting Event Horizons (or Incandescent Neutron Stars for GW170817!) + Luminous Photon Rings!
+  const bool is_bns = (sim.config().scenario == GravitationalWaveScenario::Gw170817BnsKilonova);
+  fs::MaterialParams body_p{};
+  if (is_bns) {
+    body_p.color = fs::Color(0xe0f2feu);
+    body_p.emissive = fs::Color(0x38bdf8u);
+    body_p.shininess = 140.0;
+  } else {
+    body_p.color = fs::Color(0x010206u);
+    body_p.specular = fs::Color(0x1e293bu);
+    body_p.shininess = 90.0;
+  }
+  const double m1_s = std::clamp(std::pow(sim.config().mass1_msun / 36.0, 0.33), 0.55, 1.38);
+  const double m2_s = std::clamp(std::pow(sim.config().mass2_msun / 36.0, 0.33), 0.48, 1.30);
+  const double base_r = is_bns ? 0.095 : 0.135;
+
+  out.bh1_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(base_r * m1_s, 28, 22), fs::phong(body_p));
+  out.bh2_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(base_r * m2_s, 28, 22), fs::phong(body_p));
+  out.scene->add(out.bh1_mesh);
+  out.scene->add(out.bh2_mesh);
+
+  fs::MaterialParams halo_p{};
+  halo_p.color = fs::Color(is_bns ? 0x38bdf8u : 0xf59e0bu);
+  halo_p.emissive = fs::Color(is_bns ? 0x06b6d4u : 0xf97316u);
+  halo_p.transparent = true;
+  halo_p.opacity = 0.85;
+  halo_p.blending = fs::Blending::Additive;
+  halo_p.depthWrite = false;
+  out.halo1_mesh = fs::make<fs::Mesh>(fs::torusGeometry(base_r * m1_s * 1.48, 0.022, 12, 42), fs::phong(halo_p));
+  out.halo1_mesh->rotation.set(1.5707963, 0.0, 0.0);
+  out.halo2_mesh = fs::make<fs::Mesh>(fs::torusGeometry(base_r * m2_s * 1.48, 0.022, 12, 42), fs::phong(halo_p));
+  out.halo2_mesh->rotation.set(1.5707963, 0.0, 0.0);
+  out.scene->add(out.halo1_mesh);
+  out.scene->add(out.halo2_mesh);
+
+  // Expanding Golden r-Process Kilonova Ejecta Fireball (visible post-merger in GW170817!)
+  fs::MaterialParams kilo_p{};
+  kilo_p.color = fs::Color(0xfbbf24u);
+  kilo_p.emissive = fs::Color(0xf59e0bu);
+  kilo_p.transparent = true;
+  kilo_p.opacity = 0.72;
+  kilo_p.blending = fs::Blending::Additive;
+  kilo_p.depthWrite = false;
+  out.kilonova_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(0.28, 28, 22), fs::phong(kilo_p));
+  out.kilonova_mesh->visible = false;
+  out.scene->add(out.kilonova_mesh);
+
+  // 4. 3D LIGO 4-km Fabry-Perot Laser Interferometer & 24-Sphere Quadrupole Tidal Test-Mass Ring!
+  out.ligo_group = fs::make<fs::Group>();
+  fs::MaterialParams gold_p{};
+  gold_p.color = fs::Color(0xfbbf24u); gold_p.emissive = fs::Color(0xb45309u);
+  gold_p.specular = fs::Color(0xfef3c7u); gold_p.shininess = 120.0;
+  auto mass_geo = fs::sphereGeometry(0.052, 16, 12);
+  auto mass_mat = fs::phong(gold_p);
+  for (int i = 0; i < 24; ++i) {
+    auto sp = fs::make<fs::Mesh>(mass_geo, mass_mat);
+    out.test_masses.push_back(sp);
+    out.ligo_group->add(sp);
+  }
+  // Glowing perpendicular LIGO 4-km Fabry-Perot laser beams (X arm = emerald, Y arm = cyan) + central beam-splitter
+  fs::MaterialParams arm_x_p{};
+  arm_x_p.color = fs::Color(0x10b981u); arm_x_p.emissive = fs::Color(0x34d399u);
+  arm_x_p.transparent = true; arm_x_p.opacity = 0.82; arm_x_p.blending = fs::Blending::Additive;
+  out.arm_x_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.014, 0.014, 1.45, 10), fs::phong(arm_x_p));
+  out.arm_x_mesh->rotation.set(0.0, 0.0, 1.5707963);
+  out.ligo_group->add(out.arm_x_mesh);
+
+  fs::MaterialParams arm_y_p{};
+  arm_y_p.color = fs::Color(0x06b6d4u); arm_y_p.emissive = fs::Color(0x22d3eeu);
+  arm_y_p.transparent = true; arm_y_p.opacity = 0.82; arm_y_p.blending = fs::Blending::Additive;
+  out.arm_y_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.014, 0.014, 1.45, 10), fs::phong(arm_y_p));
+  out.arm_y_mesh->rotation.set(1.5707963, 0.0, 0.0);
+  out.ligo_group->add(out.arm_y_mesh);
+
+  fs::MaterialParams bs_p{};
+  bs_p.color = fs::Color(0xe2e8f0u); bs_p.emissive = fs::Color(0x38bdf8u);
+  auto bs = fs::make<fs::Mesh>(fs::boxGeometry(0.09, 0.09, 0.024), fs::phong(bs_p));
+  bs->rotation.set(0.0, 0.7854, 0.0);
+  bs->position.set(0.0, 0.62, 0.0);
+  out.ligo_group->add(bs);
+
+  out.scene->add(out.ligo_group);
+
+  const int def_v = (sim.config().scenario == GravitationalWaveScenario::LigoQuadrupoleRing) ? 1 : 0;
+  setGravitationalWavesCameraView(out, def_v);
+  syncGravitationalWaves3DPEScene(out, sim);
+  return out;
+}
+
+void syncGravitationalWaves3DPEScene(GravitationalWavesPeScene& pe_scene, const GravitationalWaves3DSolver& sim) {
+  const auto& cfg = sim.config();
+  const auto& s = sim.summary();
+
+  const double m1_frac = cfg.mass1_msun / std::max(cfg.mass1_msun + cfg.mass2_msun, 0.5);
+  const double amp_vis = s.vis_amp_env * cfg.wave_amp_vis;
+  const double h_scale = std::max(s.peak_strain_h, 1.0e-24);
+  const double hp_n = std::clamp(s.strain_plus / h_scale, -1.5, 1.5);
+  const double hx_n = std::clamp(s.strain_cross / h_scale, -1.5, 1.5);
+
+  if (pe_scene.gw_bodies_u) {
+    pe_scene.gw_bodies_u->value = fs::Vector4(s.body1_xz[0], s.body1_xz[1], s.body2_xz[0], s.body2_xz[1]);
+  }
+  if (pe_scene.gw_wave_u) {
+    pe_scene.gw_wave_u->value = fs::Vector4(s.orb_phase_rad, s.vis_wave_k, amp_vis, m1_frac);
+  }
+  if (pe_scene.gw_extra_u) {
+    pe_scene.gw_extra_u->value = fs::Vector4(static_cast<double>(cfg.scenario), s.kilonova_glow, hp_n, hx_n);
+  }
+
+  // Position compact objects inside the relativistic throat (merging cleanly into spinning Kerr remnant!)
+  const bool merged = (s.sep_rs <= 0.01);
+  const double y_well = merged ? -0.58 : -0.46;
+  if (pe_scene.bh1_mesh && pe_scene.halo1_mesh) {
+    pe_scene.bh1_mesh->position.set(s.body1_xz[0], y_well, s.body1_xz[1]);
+    pe_scene.halo1_mesh->position.set(s.body1_xz[0], y_well, s.body1_xz[1]);
+    const double sc = merged ? 1.32 : 1.0;
+    pe_scene.bh1_mesh->scale.set(sc, sc, sc);
+    pe_scene.halo1_mesh->scale.set(sc * (1.0 + 0.14 * std::abs(hp_n)), sc, sc * (1.0 + 0.14 * std::abs(hp_n)));
+  }
+  if (pe_scene.bh2_mesh && pe_scene.halo2_mesh) {
+    pe_scene.bh2_mesh->visible = !merged;
+    pe_scene.halo2_mesh->visible = !merged;
+    pe_scene.bh2_mesh->position.set(s.body2_xz[0], y_well, s.body2_xz[1]);
+    pe_scene.halo2_mesh->position.set(s.body2_xz[0], y_well, s.body2_xz[1]);
+  }
+
+  // Golden r-process Kilonova ejecta shell (GW170817 post-merger!)
+  if (pe_scene.kilonova_mesh) {
+    pe_scene.kilonova_mesh->visible = (s.kilonova_glow > 0.03);
+    const double ks = 0.65 + 2.45 * s.kilonova_glow;
+    pe_scene.kilonova_mesh->position.set(0.0, -0.32, 0.0);
+    pe_scene.kilonova_mesh->scale.set(ks, ks * 0.72, ks);
+  }
+
+  // Update 3D LIGO 4-km Laser Interferometer & 24-Sphere Quadrupole Tidal Deformation Ring!
+  if (pe_scene.ligo_group) {
+    const bool show_ligo = cfg.show_ligo_ring || (cfg.scenario == GravitationalWaveScenario::LigoQuadrupoleRing);
+    pe_scene.ligo_group->visible = show_ligo;
+    if (show_ligo) {
+      const bool center_ring = (cfg.scenario == GravitationalWaveScenario::LigoQuadrupoleRing);
+      const double R0 = center_ring ? 1.38 : 1.98;
+      const double y_ring = center_ring ? 0.62 : 0.42;
+      const double tidal = (center_ring ? 0.24 : 0.14) * cfg.wave_amp_vis;
+      for (std::size_t i = 0; i < pe_scene.test_masses.size(); ++i) {
+        const double ang = (static_cast<double>(i) / static_cast<double>(pe_scene.test_masses.size())) * 6.283185307;
+        const double x0 = R0 * std::cos(ang);
+        const double z0 = R0 * std::sin(ang);
+        // Exact Einstein quadrupole metric perturbation: dx = 0.5*(h_+ * x + h_x * z), dz = 0.5*(h_x * x - h_+ * z)!
+        const double dx = tidal * (hp_n * x0 + hx_n * z0);
+        const double dz = tidal * (hx_n * x0 - hp_n * z0);
+        pe_scene.test_masses[i]->position.set(x0 + dx, y_ring, z0 + dz);
+      }
+      if (pe_scene.arm_x_mesh && pe_scene.arm_y_mesh) {
+        const double lx = R0 * (1.0 + tidal * hp_n);
+        const double ly = R0 * (1.0 - tidal * hp_n);
+        pe_scene.arm_x_mesh->visible = center_ring;
+        pe_scene.arm_y_mesh->visible = center_ring;
+        pe_scene.arm_x_mesh->position.set(0.5 * lx, y_ring, 0.0);
+        pe_scene.arm_x_mesh->scale.set(1.0, lx / 1.45, 1.0);
+        pe_scene.arm_y_mesh->position.set(0.0, y_ring, 0.5 * ly);
+        pe_scene.arm_y_mesh->scale.set(1.0, ly / 1.45, 1.0);
+      }
+    }
+  }
+
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 

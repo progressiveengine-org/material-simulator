@@ -1058,5 +1058,21 @@
   "ui.m89_btn_p3": "von Karman",
   "ui.m89_btn_p4": "Laser Jet",
   "ui.m89_pulse": "Inject Vortex Dipole!",
-  "ui.m89_reset": "Reset Flume"
+  "ui.m89_reset": "Reset Flume",
+  "showcase.gravitational_waves_chirp_52": "3D LIGO Gravitational Waves, Binary Black Hole Inspiral, GW150914 Chirp & GW170817 Kilonova Lab",
+  "ui.m90_scen": "Relativistic Gravitational-Wave Event",
+  "ui.m90_view": "3D Relativistic Observatory Camera",
+  "ui.m90_m1": "Primary Compact Mass m_1 (Solar Masses M_sun)",
+  "ui.m90_m2": "Secondary Compact Mass m_2 (Solar Masses M_sun)",
+  "ui.m90_dist": "Luminosity Distance D_L (Megaparsecs Mpc)",
+  "ui.m90_inc": "Orbital Inclination iota (0° Face-On Circular / 90° Edge-On)",
+  "ui.m90_amp": "3D Spacetime Curvature Ripple Amplification",
+  "ui.m90_ligo": "Show 3D LIGO Quadrupole Test-Mass Ring & Laser Arms",
+  "ui.m90_plot": "LIGO Chirp Strain Waveform h_+(t) & Frequency Track f_GW(t)",
+  "ui.m90_btn_p1": "GW150914 BBH",
+  "ui.m90_btn_p2": "GW170817 BNS",
+  "ui.m90_btn_p3": "68+12 EMRI",
+  "ui.m90_btn_p4": "LIGO Ring",
+  "ui.m90_merge": "Plunge to Merger!",
+  "ui.m90_reset": "Reset Inspiral"
 }

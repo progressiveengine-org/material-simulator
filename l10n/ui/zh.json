@@ -1058,5 +1058,21 @@
   "ui.m89_btn_p3": "卡门涡街",
   "ui.m89_btn_p4": "激光射流",
   "ui.m89_pulse": "注入涡偶极子!",
-  "ui.m89_reset": "重置水槽"
+  "ui.m89_reset": "重置水槽",
+  "showcase.gravitational_waves_chirp_52": "3D LIGO 引力波、双黑洞旋进并合 GW150914 啁啾信号与 GW170817 千新星实验室",
+  "ui.m90_scen": "相对论引力波天体事件",
+  "ui.m90_view": "3D 时空天文台相机",
+  "ui.m90_m1": "主致密天体质量 m_1 (太阳质量 M_sun)",
+  "ui.m90_m2": "伴致密天体质量 m_2 (太阳质量 M_sun)",
+  "ui.m90_dist": "光度距离 D_L (百万秒差距 Mpc)",
+  "ui.m90_inc": "轨道倾角 iota (0° 正面圆偏振 / 90° 侧视)",
+  "ui.m90_amp": "3D 时空曲率涟漪视觉放大倍数",
+  "ui.m90_ligo": "显示 3D LIGO 四极检验质量环与激光干涉臂",
+  "ui.m90_plot": "LIGO 啁啾应变波形 h_+(t) 与频率演化 f_GW(t)",
+  "ui.m90_btn_p1": "GW150914 双黑洞",
+  "ui.m90_btn_p2": "GW170817 千新星",
+  "ui.m90_btn_p3": "68+12 极端质量比",
+  "ui.m90_btn_p4": "LIGO 干涉环",
+  "ui.m90_merge": "触发并合铃宕!",
+  "ui.m90_reset": "重置旋进"
 }

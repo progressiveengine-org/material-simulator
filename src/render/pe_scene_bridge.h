@@ -76,6 +76,7 @@
 #include "physics/tokamak_plasma_fusion_3d_solver.h"
 #include "physics/crystal_birefringence_3d_solver.h"
 #include "physics/fluid_instabilities_lif_3d_solver.h"
+#include "physics/gravitational_waves_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -2141,6 +2142,30 @@ struct FluidInstabilitiesLifPeScene {
 [[nodiscard]] FluidInstabilitiesLifPeScene buildFluidInstabilitiesLif3DPEScene(const FluidInstabilitiesLif3DSolver& sim);
 void syncFluidInstabilitiesLif3DPEScene(FluidInstabilitiesLifPeScene& pe_scene, const FluidInstabilitiesLif3DSolver& sim);
 void setFluidInstabilitiesLifCameraView(FluidInstabilitiesLifPeScene& pe_scene, int view_idx);
+
+/// Scene 134 (Tab #90): 3D LIGO Binary Black Hole Inspiral, Quadrupole Spacetime Strain & GW150914 Chirp Merger Lab!
+struct GravitationalWavesPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> fabric_mesh;
+  std::shared_ptr<fs::Mesh> bh1_mesh;
+  std::shared_ptr<fs::Mesh> bh2_mesh;
+  std::shared_ptr<fs::Mesh> halo1_mesh;
+  std::shared_ptr<fs::Mesh> halo2_mesh;
+  std::shared_ptr<fs::Mesh> kilonova_mesh;
+  std::shared_ptr<fs::Group> ligo_group;
+  std::vector<std::shared_ptr<fs::Mesh>> test_masses;
+  std::shared_ptr<fs::Mesh> arm_x_mesh;
+  std::shared_ptr<fs::Mesh> arm_y_mesh;
+  fs::UniformPtr gw_bodies_u;  // (x1, z1, x2, z2)
+  fs::UniformPtr gw_wave_u;    // (orb_phase, wave_k, amp_env * vis_amp, m1_frac)
+  fs::UniformPtr gw_extra_u;   // (scenario_id, kilonova_glow, strain_plus_norm, strain_cross_norm)
+  int view_mode = 0;  // 0=3/4 Spacetime Hero, 1=Top-Down Quadrupole Spiral, 2=Edge-On Funnel & Ringdown
+};
+
+[[nodiscard]] GravitationalWavesPeScene buildGravitationalWaves3DPEScene(const GravitationalWaves3DSolver& sim);
+void syncGravitationalWaves3DPEScene(GravitationalWavesPeScene& pe_scene, const GravitationalWaves3DSolver& sim);
+void setGravitationalWavesCameraView(GravitationalWavesPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

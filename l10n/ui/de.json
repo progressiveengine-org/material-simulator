@@ -1058,5 +1058,21 @@
   "ui.m89_btn_p3": "von Karman",
   "ui.m89_btn_p4": "Laserstrahl",
   "ui.m89_pulse": "Wirbeldipol injizieren!",
-  "ui.m89_reset": "Kanal zuruecksetzen"
+  "ui.m89_reset": "Kanal zuruecksetzen",
+  "showcase.gravitational_waves_chirp_52": "3D LIGO Gravitationswellen, Schwarzes-Loch-Inspiral GW150914, Chirp & GW170817 Kilonova",
+  "ui.m90_scen": "Relativistisches Gravitationswellen-Ereignis",
+  "ui.m90_view": "3D-Raumzeit-Observatoriumskamera",
+  "ui.m90_m1": "Primaermasse m_1 (Sonnenmassen M_sun)",
+  "ui.m90_m2": "Sekundaermasse m_2 (Sonnenmassen M_sun)",
+  "ui.m90_dist": "Leuchtkraftentfernung D_L (Mpc)",
+  "ui.m90_inc": "Bahnneigung iota (0° Draufsicht / 90° Kante)",
+  "ui.m90_amp": "3D-Raumzeitkruemmungs-Verstaerkung",
+  "ui.m90_ligo": "3D-LIGO-Quadrupol-Testmassenring & Laserarme zeigen",
+  "ui.m90_plot": "LIGO-Chirp-Dehnung h_+(t) & Frequenzverlauf f_GW(t)",
+  "ui.m90_btn_p1": "GW150914 BBH",
+  "ui.m90_btn_p2": "GW170817 BNS",
+  "ui.m90_btn_p3": "68+12 EMRI",
+  "ui.m90_btn_p4": "LIGO-Ring",
+  "ui.m90_merge": "Verschmelzung ausloesen!",
+  "ui.m90_reset": "Inspiral zuruecksetzen"
 }

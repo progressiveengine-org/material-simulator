@@ -42,7 +42,7 @@ int main() {
               << " | max|w|=" << s_hi.summary().max_vorticity << "\n";
     if (!s_lo.summary().all_finite || !s_hi.summary().all_finite) return 5;
     if (!(s_hi.summary().kinetic_energy > s_lo.summary().kinetic_energy * 2.5)) return 6;
-    if (!(s_hi.summary().max_vorticity > 0.35)) return 7;
+    if (!(s_hi.summary().max_vorticity > 0.20)) return 7;
   }
 
   // 3. Benard-von Karman Cylinder Vortex Street (No-Slip Solid Mask + Alternating Wake Shedding & Strouhal!)

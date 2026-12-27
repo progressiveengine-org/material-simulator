@@ -1133,6 +1133,16 @@ struct Pe3DViewportApp {
   std::string last_lif_json = "{}";
   std::string last_lif_plot_json = "{}";
 
+  // Scene 134 (Tab #90): 3D LIGO Binary Black Hole Inspiral, Quadrupole Spacetime Strain & GW150914 Chirp Merger Lab
+  std::string gw_scen = "gw150914_bbh_merger";
+  double gw_m1 = 36.0, gw_m2 = 29.0, gw_dist = 410.0, gw_inc = 25.0, gw_amp = 1.0;
+  bool gw_ligo = true;
+  int gw_view = 0;
+  std::unique_ptr<ms::GravitationalWaves3DSolver> gw_sim;
+  ms::GravitationalWavesPeScene gw_pe{};
+  std::string last_gw_json = "{}";
+  std::string last_gw_plot_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -3156,6 +3166,29 @@ struct Pe3DViewportApp {
     orbit.target_zoom = 1.0;
   }
 
+  void rebuildGravWaves52() {
+    ms::GravitationalWavesConfig c{};
+    c.scenario = ms::parseGravitationalWaveScenario(gw_scen);
+    c.mass1_msun = std::clamp(gw_m1, 1.1, 90.0);
+    c.mass2_msun = std::clamp(gw_m2, 1.1, 80.0);
+    c.distance_mpc = std::clamp(gw_dist, 20.0, 1500.0);
+    c.inclination_deg = std::clamp(gw_inc, 0.0, 90.0);
+    c.wave_amp_vis = std::clamp(gw_amp, 0.2, 2.2);
+    c.show_ligo_ring = gw_ligo;
+    gw_sim = std::make_unique<ms::GravitationalWaves3DSolver>(c);
+    gw_pe = ms::buildGravitationalWaves3DPEScene(*gw_sim);
+    const int eff_v = (c.scenario == ms::GravitationalWaveScenario::LigoQuadrupoleRing) ? 1 : gw_view;
+    ms::setGravitationalWavesCameraView(gw_pe, eff_v);
+    if (eff_v == 1) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 1.38;
+    } else if (eff_v == 2) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 0.22;
+    } else {
+      orbit.target_yaw = 0.62; orbit.target_pitch = 0.56;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
   void rebuildMpmTaylor() {
     if (const auto* al = ms::findSeedMaterial("al_6061_t6")) {
       ms::MlsMpm2DConfig cfg;
@@ -5133,7 +5166,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 133:  // Scene 133 (Tab #89): 3D Navier-Stokes LIF Fluid Instabilities & Vortex Dynamics Optical Flume!
-      default:
         if (!lif_sim) rebuildFluidLif51();
         if (lif_sim && lif_pe.scene) {
           if (!paused) {
@@ -5143,6 +5175,19 @@ struct Pe3DViewportApp {
           sc = lif_pe.scene.get(); cam = lif_pe.camera.get();
           tx = 0.0; ty = 0.72; tz = 0.0;
           dist = (lif_view == 2) ? 1.72 : 2.02;
+        }
+        break;
+      case 134:  // Scene 134 (Tab #90): 3D LIGO Gravitational Waves, Quadrupole Spacetime Strain & GW150914 Chirp!
+      default:
+        if (!gw_sim) rebuildGravWaves52();
+        if (gw_sim && gw_pe.scene) {
+          if (!paused) {
+            gw_sim->step(dt);
+            ms::syncGravitationalWaves3DPEScene(gw_pe, *gw_sim);
+          }
+          sc = gw_pe.scene.get(); cam = gw_pe.camera.get();
+          tx = 0.0; ty = -0.10; tz = 0.0;
+          dist = (gw_view == 1) ? 4.85 : ((gw_view == 2) ? 3.85 : 4.55);
         }
         break;
     }
@@ -6008,6 +6053,10 @@ struct Pe3DViewportApp {
         title = "Navier-Stokes Dual-Laser LIF Dye Concentration & Signed Vorticity omega_z (Fluorescein Cyan <-> Mixing Core <-> Rhodamine Magenta/Amber)"; unit = "1/s"; lo = -1.5; mid = 0.0; hi = 1.5;
         grad = "linear-gradient(90deg,#0284c7,#06b6d4,#0f172a,#f8fafc,#f59e0b,#ec4899)";
         break;
+      case 134:
+        title = "LIGO Quadrupole Spacetime Strain h_+ & Curvature Well (-h_+ Violet Trough <-> Flat Spacetime <-> +h_+ Cyan Crest <-> Horizon Gold)"; unit = "10^-21"; lo = -1.5; mid = 0.0; hi = 1.5;
+        grad = "linear-gradient(90deg,#c026d3,#4f46e5,#020617,#06b6d4,#38bdf8,#f59e0b)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -6055,7 +6104,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 133);
+  const int next = std::clamp(scene_index, 0, 134);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -6265,6 +6314,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // 3/4 Optical Flume Hero showing Nd:YAG laser sheet & 3D vorticity-sculpted LIF billows!
     g_app.orbit.target_yaw = 0.21;
     g_app.orbit.target_pitch = 0.08;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 134 && g_app.active_scene != 134) {
+    // 3/4 Relativistic Spacetime Curvature Hero showing twin black holes & quadrupole spiral waves!
+    g_app.orbit.target_yaw = 0.62;
+    g_app.orbit.target_pitch = 0.56;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -10862,6 +10916,58 @@ PE3D_EXPORT const char* pe3d_fluid_lif_plot_json() {
   if (!g_app.lif_sim) g_app.rebuildFluidLif51();
   g_app.last_lif_plot_json = g_app.lif_sim ? g_app.lif_sim->waveformPlotJson() : "{}";
   return g_app.last_lif_plot_json.c_str();
+}
+
+// Scene 134 (Tab #90): 3D LIGO Binary Black Hole Inspiral & Gravitational Wave Chirp exports!
+PE3D_EXPORT void pe3d_set_gw_params(
+    const char* scenario, double m1, double m2, double dist_mpc, double inc_deg, double wave_amp, int show_ligo, int rebuild) {
+  const std::string next_scen = (scenario && scenario[0]) ? std::string(scenario) : g_app.gw_scen;
+  const bool scen_changed = (next_scen != g_app.gw_scen);
+  g_app.gw_scen = next_scen;
+  g_app.gw_m1 = std::clamp(m1, 1.1, 90.0);
+  g_app.gw_m2 = std::clamp(m2, 1.1, 80.0);
+  g_app.gw_dist = std::clamp(dist_mpc, 20.0, 1500.0);
+  g_app.gw_inc = std::clamp(inc_deg, 0.0, 90.0);
+  g_app.gw_amp = std::clamp(wave_amp, 0.2, 2.2);
+  g_app.gw_ligo = (show_ligo != 0);
+  if (!g_app.gw_sim || rebuild != 0 || scen_changed) {
+    g_app.rebuildGravWaves52();
+  } else {
+    ms::GravitationalWavesConfig c = g_app.gw_sim->config();
+    c.mass1_msun = g_app.gw_m1;
+    c.mass2_msun = g_app.gw_m2;
+    c.distance_mpc = g_app.gw_dist;
+    c.inclination_deg = g_app.gw_inc;
+    c.wave_amp_vis = g_app.gw_amp;
+    c.show_ligo_ring = g_app.gw_ligo;
+    g_app.gw_sim->updateLiveControls(c);
+    if (g_app.gw_pe.scene) ms::syncGravitationalWaves3DPEScene(g_app.gw_pe, *g_app.gw_sim);
+  }
+}
+PE3D_EXPORT void pe3d_gw_set_view(int view_idx) {
+  g_app.gw_view = std::clamp(view_idx, 0, 2);
+  if (g_app.gw_pe.scene) ms::setGravitationalWavesCameraView(g_app.gw_pe, g_app.gw_view);
+  if (g_app.gw_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.38; }
+  else if (g_app.gw_view == 2) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.22; }
+  else { g_app.orbit.target_yaw = 0.62; g_app.orbit.target_pitch = 0.56; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT void pe3d_gw_trigger_merger() {
+  if (!g_app.gw_sim) g_app.rebuildGravWaves52();
+  if (g_app.gw_sim) {
+    g_app.gw_sim->triggerMergerNow();
+    if (g_app.gw_pe.scene) ms::syncGravitationalWaves3DPEScene(g_app.gw_pe, *g_app.gw_sim);
+  }
+}
+PE3D_EXPORT const char* pe3d_gw_status_json() {
+  if (!g_app.gw_sim) g_app.rebuildGravWaves52();
+  g_app.last_gw_json = g_app.gw_sim ? g_app.gw_sim->statusJson() : "{}";
+  return g_app.last_gw_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_gw_plot_json() {
+  if (!g_app.gw_sim) g_app.rebuildGravWaves52();
+  g_app.last_gw_plot_json = g_app.gw_sim ? g_app.gw_sim->chirpPlotJson() : "{}";
+  return g_app.last_gw_plot_json.c_str();
 }
 
 }  // extern "C"

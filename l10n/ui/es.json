@@ -1058,5 +1058,21 @@
   "ui.m89_btn_p3": "von Karman",
   "ui.m89_btn_p4": "Chorro Laser",
   "ui.m89_pulse": "Inyectar Dipolo!",
-  "ui.m89_reset": "Reiniciar Canal"
+  "ui.m89_reset": "Reiniciar Canal",
+  "showcase.gravitational_waves_chirp_52": "3D Ondas Gravitacionales LIGO, Fusion de Agujeros Negros GW150914 y Kilonova GW170817",
+  "ui.m90_scen": "Evento Relativista de Ondas Gravitacionales",
+  "ui.m90_view": "Camara del Observatorio Espacio-Temporal 3D",
+  "ui.m90_m1": "Masa Primaria m_1 (Masas Solares M_sun)",
+  "ui.m90_m2": "Masa Secundaria m_2 (Masas Solares M_sun)",
+  "ui.m90_dist": "Distancia Luminosa D_L (Mpc)",
+  "ui.m90_inc": "Inclinacion Orbital iota (0° Frontal / 90° Canto)",
+  "ui.m90_amp": "Amplificacion 3D de Ondulacion Espacio-Temporal",
+  "ui.m90_ligo": "Mostrar Anillo Cuadrupolar LIGO 3D y Brazos Laser",
+  "ui.m90_plot": "Onda Chirp LIGO h_+(t) y Frecuencia f_GW(t)",
+  "ui.m90_btn_p1": "GW150914 BBH",
+  "ui.m90_btn_p2": "GW170817 BNS",
+  "ui.m90_btn_p3": "68+12 EMRI",
+  "ui.m90_btn_p4": "Anillo LIGO",
+  "ui.m90_merge": "Iniciar Fusion!",
+  "ui.m90_reset": "Reiniciar Espiral"
 }
