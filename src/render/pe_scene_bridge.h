@@ -69,6 +69,7 @@
 #include "physics/dielectric_breakdown_3d_solver.h"
 #include "physics/soap_film_optics_3d_solver.h"
 #include "physics/black_hole_gr_3d_solver.h"
+#include "physics/quantum_wavepacket_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -2005,6 +2006,27 @@ struct BlackHoleGRPeScene {
 [[nodiscard]] BlackHoleGRPeScene buildBlackHoleGR3DPEScene(const BlackHoleGR3DSolver& sim);
 void syncBlackHoleGR3DPEScene(BlackHoleGRPeScene& pe_scene, const BlackHoleGR3DSolver& sim);
 void setBlackHoleGRCameraView(BlackHoleGRPeScene& pe_scene, int view_idx);
+
+/// Scene 127 (Tab #83): 3D Quantum Wavepacket Tunneling, Double-Slit Interference & Hydrogen Orbitals Lab --
+/// Live 128x128 symplectic unitary TDSE complex-phase heightfield surface (hue = arg(psi), height = |psi|^2),
+/// machined gold double-slit wall + glowing emerald phosphor fringe screen + which-way laser decoherence probe,
+/// translucent amber tunneling barrier & real-time 72-step 3D volumetric raymarched Hydrogen orbitals (1s..4f)!
+struct QuantumWavepacketPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> wave_mesh;
+  std::shared_ptr<fs::Mesh> phosphor_mesh;
+  std::shared_ptr<fs::Mesh> orbital_vol_mesh;
+  std::shared_ptr<fs::Group> rig_group;
+  fs::TexturePtr psi_tex;
+  fs::TexturePtr screen_tex;
+  fs::UniformPtr qm_params_u;   // (time, scenario_id, orbital_preset, decohere_on)
+  int view_mode = 0;  // 0=3/4 Quantum Optics Table Hero, 1=Top Interference Map, 2=Phosphor Screen Macro, 3=Orbital 3D
+};
+
+[[nodiscard]] QuantumWavepacketPeScene buildQuantumWavepacket3DPEScene(const QuantumWavepacket3DSolver& sim);
+void syncQuantumWavepacket3DPEScene(QuantumWavepacketPeScene& pe_scene, const QuantumWavepacket3DSolver& sim);
+void setQuantumWavepacketCameraView(QuantumWavepacketPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

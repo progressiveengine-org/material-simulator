@@ -33348,18 +33348,18 @@ vec3 sampleLensedStarfield(vec3 dir, int scen) {
   vec3 mw_col = mix(vec3(0.06, 0.09, 0.18), vec3(0.22, 0.16, 0.13), dust);
   col += mw_col * band * (0.45 + 0.85 * mw_n) * ((scen == 2) ? 1.55 : 0.75);
 
-  // For Schwarzschild Einstein-Ring showcase: place a luminous colorful background galaxy directly behind
-  // the black hole along -Z so orbiting warps it into a breathtaking 360-degree circular Einstein Ring!
+  // For Schwarzschild Einstein-Ring showcase: place a crisp, localized jewel-colored spiral galaxy behind
+  // the black hole along -Z so orbiting warps it into a sharp 360-degree Einstein Ring against jet-black space!
   if (scen == 2) {
-    vec3 gal_dir = normalize(vec3(0.06, 0.04, -1.0));
+    vec3 gal_dir = normalize(vec3(0.04, 0.02, -1.0));
     float align = max(dot(d, gal_dir), 0.0);
-    float core_g = pow(align, 42.0);
-    float halo_g = pow(align, 9.0) * fbm3(d * 10.0);
-    col += vec3(0.35, 0.78, 1.00) * halo_g * 1.15 + vec3(1.00, 0.72, 0.42) * core_g * 2.8;
-    // Also subtle equatorial celestial coordinate grid so spacetime curvature is visibly unmistakable!
-    float g_lon = smoothstep(0.985, 0.998, abs(cos(atan(d.z, d.x) * 12.0)));
-    float g_lat = smoothstep(0.985, 0.998, abs(cos(asin(clamp(d.y, -1.0, 1.0)) * 12.0)));
-    col += vec3(0.10, 0.24, 0.38) * max(g_lon, g_lat) * 0.24;
+    float core_g = pow(align, 220.0);
+    float arm_g = pow(align, 38.0) * smoothstep(0.28, 0.82, fbm3(d * 14.0));
+    col += vec3(0.22, 0.76, 1.00) * arm_g * 1.45 + vec3(1.00, 0.76, 0.36) * core_g * 3.4;
+    // Crisp subtle celestial coordinate grid showing pure spacetime curvature!
+    float g_lon = smoothstep(0.992, 0.999, abs(cos(atan(d.z, d.x) * 12.0)));
+    float g_lat = smoothstep(0.992, 0.999, abs(cos(asin(clamp(d.y, -1.0, 1.0)) * 12.0)));
+    col += vec3(0.08, 0.24, 0.42) * max(g_lon, g_lat) * 0.28;
   }
 
   // Two crisp layers of spectral pin-point stars (O/B blue, A white, K/M gold)
@@ -33418,8 +33418,8 @@ void main() {
   bool captured = false;
   float min_r = length(p);
 
-  // 112 adaptive symplectic Verlet 3D General Relativity Null Geodesic steps!
-  for (int i = 0; i < 112; ++i) {
+  // 144 adaptive symplectic Verlet 3D General Relativity Null Geodesic steps!
+  for (int i = 0; i < 144; ++i) {
     float r = length(p);
     min_r = min(min_r, r);
     if (r < r_hor) {
@@ -33430,9 +33430,9 @@ void main() {
       break;  // Escaped asymptotically to deep space!
     }
 
-    float dt = clamp(0.068 * r, 0.032, 0.46);
-    // Fine step refinement right near the equatorial plane and photon sphere (eliminates disk banding!)
-    if (abs(p.y) < 0.45 && r < r_outer + 1.5) dt = min(dt, 0.085);
+    float dt = clamp(0.082 * r, 0.036, 0.52);
+    // Fine step refinement right near the equatorial accretion disk (skipped in pure Einstein Ring mode!)
+    if (scen != 2 && abs(p.y) < 0.45 && r < r_outer + 1.5) dt = min(dt, 0.105);
 
     vec3 a0 = bhAccel(p, v, L2, spin_a);
     vec3 p_next = p + v * dt + 0.5 * a0 * dt * dt;
@@ -33701,6 +33701,480 @@ void syncBlackHoleGR3DPEScene(BlackHoleGRPeScene& pe_scene, const BlackHoleGR3DS
   }
   if (pe_scene.geodesic_rays_mesh) {
     pe_scene.geodesic_rays_mesh->visible = cfg.show_geodesics;
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 127 (Tab #83): 3D Quantum Wavepacket Tunneling, Double-Slit & 3D Hydrogen Orbitals Lab
+//   - Live 128x128 unitary symplectic TDSE complex-phase wave surface (hue=arg(psi), height=|psi|^2)
+//   - Brushed gold double-slit wall + glowing emerald phosphor electron fringe detector screen
+//   - Translucent glowing amber quantum potential barrier (evanescent decay & tunneling!)
+//   - Real-time 72-step 3D Volumetric Raymarched Hydrogen Atomic Orbitals (1s, 2p_z, 3d_z2, 3d_xz, 4f_z3, 4f_xyz)!
+// ============================================================================
+namespace {
+
+const char* kQuantumWaveVS = R"(
+uniform sampler2D uPsiTex;
+varying vec2 vUv;
+varying vec3 vWorldPos;
+varying float vDens;
+
+void main() {
+  vUv = uv;
+  // Note: vertex texture fetch works cleanly on WebGL2 for GL_RGBA32F with Nearest filtering!
+  vec4 q = texture2D(uPsiTex, clamp(uv, 0.004, 0.996));
+  float dens = clamp(q.r, 0.0, 1.5);
+  vDens = dens;
+  vec3 pos = position;
+  // Smooth volumetric probability wave crest elevation!
+  pos.y += 0.34 * pow(dens, 0.62);
+  vec4 wp = modelMatrix * vec4(pos, 1.0);
+  vWorldPos = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kQuantumWaveFS = R"(
+precision highp float;
+uniform sampler2D uPsiTex;
+uniform vec4 uQmParams;  // x=time, y=scenario_id, z=orbital_preset, w=decohere
+varying vec2 vUv;
+varying vec3 vWorldPos;
+varying float vDens;
+
+vec4 sampleBilinQ(sampler2D tex, vec2 uv) {
+  vec2 dims = vec2(128.0, 128.0);
+  vec2 p = clamp(uv, 0.002, 0.998) * dims - 0.5;
+  vec2 f = fract(p);
+  vec2 base = (floor(p) + 0.5) / dims;
+  vec2 dx = vec2(1.0 / dims.x, 0.0);
+  vec2 dy = vec2(0.0, 1.0 / dims.y);
+  return mix(mix(texture2D(tex, base), texture2D(tex, base + dx), f.x),
+             mix(texture2D(tex, base + dy), texture2D(tex, base + dx + dy), f.x), f.y);
+}
+
+vec3 phaseWheel(float ang) {
+  // Silky jewel-toned complex-phase domain coloring: cyan -> sapphire -> magenta -> gold -> emerald!
+  vec3 k = vec3(0.0, 2.094395, 4.18879);
+  vec3 c = 0.54 + 0.46 * cos(ang + k);
+  return pow(clamp(c, 0.0, 1.0), vec3(0.85, 0.92, 0.95));
+}
+
+void main() {
+  vec4 q = sampleBilinQ(uPsiTex, vUv);
+  float dens = clamp(q.r, 0.0, 1.5);
+  float re = q.g;
+  float im = q.b;
+  float pot_n = q.a;
+  float phase = atan(im, re);
+
+  // Subtle scientific dark optical table coordinate grid
+  vec2 g = abs(fract(vUv * 16.0 - 0.5) - 0.5) / 0.5;
+  float grid_line = smoothstep(0.92, 0.99, max(g.x, g.y));
+  vec3 base_floor = vec3(0.025, 0.040, 0.075) + vec3(0.06, 0.14, 0.24) * grid_line;
+
+  // Luminous complex-phase probability wave coloring
+  vec3 p_col = phaseWheel(phase);
+  float glow = pow(clamp(dens * 1.35, 0.0, 1.6), 0.72);
+  // Bright shimmering white-cyan crest peaks on high probability ridges
+  vec3 wave_col = mix(p_col, vec3(0.95, 0.99, 1.00), smoothstep(0.55, 1.25, dens) * 0.65) * (0.25 + 1.45 * glow);
+
+  // Highlight harmonic potential contour rings in scenario 3
+  int scen = int(uQmParams.y + 0.5);
+  if (scen == 3) {
+    float r_well = length(vUv - 0.5) * 2.0;
+    float rings = smoothstep(0.94, 0.99, abs(cos(r_well * 15.7)));
+    base_floor += vec3(0.08, 0.22, 0.35) * rings * 0.35;
+  }
+
+  vec3 col = mix(base_floor, wave_col, smoothstep(0.015, 0.18, dens));
+  col += wave_col * smoothstep(0.15, 1.0, dens) * 0.35;
+  // Subtle golden tint where potential barrier sits
+  if (scen != 3 && pot_n > 0.15) {
+    col = mix(col, vec3(0.45, 0.26, 0.06), 0.32);
+  }
+
+  gl_FragColor = vec4(clamp(col, 0.0, 1.35), 1.0);
+}
+)";
+
+// Glowing Emerald-Green Phosphor Electron Detector Screen (displays live Double-Slit Interference Fringes!)
+const char* kPhosphorScreenVS = R"(
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+)";
+
+const char* kPhosphorScreenFS = R"(
+precision highp float;
+uniform sampler2D uScreenTex;  // 128x1 GL_RGBA32F: r=accumulated electron hit intensity!
+uniform vec4 uQmParams;
+varying vec2 vUv;
+
+void main() {
+  // Smooth 2-tap manual linear filter along 128-bin GL_RGBA32F phosphor detector screen
+  float fx = clamp(vUv.x, 0.004, 0.996) * 127.0;
+  float x0 = floor(fx);
+  float frac = fx - x0;
+  float h0 = texture2D(uScreenTex, vec2((x0 + 0.5) / 128.0, 0.5)).r;
+  float h1 = texture2D(uScreenTex, vec2((min(x0 + 1.0, 127.0) + 0.5) / 128.0, 0.5)).r;
+  float hit = mix(h0, h1, frac);
+  float v_band = exp(-pow((vUv.y - 0.48) / 0.30, 2.0));
+  float fringe = clamp(hit * 1.45, 0.0, 1.6) * v_band;
+  // Authentic CRT / electron-microscope P31 emerald-green phosphor glow!
+  vec3 dark_glass = vec3(0.015, 0.045, 0.035);
+  vec3 phos = mix(vec3(0.05, 0.85, 0.42), vec3(0.82, 1.00, 0.88), smoothstep(0.45, 1.25, fringe));
+  // Fine horizontal oscilloscope calibration ticks
+  float tick = smoothstep(0.95, 0.99, abs(cos(vUv.x * 31.4159))) * step(0.84, vUv.y);
+  vec3 col = dark_glass + phos * fringe * 1.35 + vec3(0.18, 0.55, 0.38) * tick * 0.45;
+  gl_FragColor = vec4(col, 0.95);
+}
+)";
+
+// Real-Time 72-Step 3D Volumetric Raymarched Exact Hydrogen Atomic Orbitals psi_{nlm}(x,y,z)!
+const char* kHydrogenOrbitalVS = R"(
+varying vec3 vWorldPos;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kHydrogenOrbitalFS = R"(
+precision highp float;
+uniform vec4 uQmParams;  // x=time, y=scenario_id, z=orbital_preset(0..5), w=decohere
+varying vec3 vWorldPos;
+
+float evalOrbitalPsi(int preset, vec3 p) {
+  float r = length(p) + 1.0e-5;
+  float ct = p.y / r;
+  float xn = p.x / r;
+  if (preset == 0) {
+    return 1.35 * exp(-r * 0.85);                                                // 1s
+  } else if (preset == 1) {
+    return 0.72 * r * exp(-0.48 * r) * ct;                                       // 2p_z
+  } else if (preset == 2) {
+    return 0.14 * r * r * exp(-0.34 * r) * (3.0 * ct * ct - 1.0);                // 3d_{z^2}
+  } else if (preset == 3) {
+    return 0.28 * r * r * exp(-0.34 * r) * ct * xn;                              // 3d_{xz} cloverleaf
+  } else if (preset == 4) {
+    return 0.032 * r * r * r * exp(-0.26 * r) * (5.0 * ct * ct * ct - 3.0 * ct); // 4f_{z^3} multi-ring!
+  }
+  return 0.095 * exp(-0.26 * r) * (p.x * p.y * p.z);                             // 4f_{xyz} 8-lobe octupole!
+}
+
+void main() {
+  int preset = int(uQmParams.z + 0.5);
+  float tm = uQmParams.x;
+
+  // Ray through volumetric sphere of radius R_box = 0.62 centered at (0, 0.44, 0)
+  vec3 center = vec3(0.0, 0.44, 0.0);
+  vec3 ro = cameraPosition - center;
+  vec3 rd = normalize(vWorldPos - cameraPosition);
+
+  float R_vol = 0.62;
+  float b = dot(ro, rd);
+  float c = dot(ro, ro) - R_vol * R_vol;
+  float disc = b * b - c;
+  if (disc <= 0.0) discard;
+  float sq = sqrt(disc);
+  float t0 = max(0.0, -b - sq);
+  float t1 = -b + sq;
+  if (t1 <= t0) discard;
+
+  // Slowly rotate orbital azimuthally so full 3D lobed symmetry shines!
+  float ca = cos(tm * 0.35), sa = sin(tm * 0.35);
+  // Bohr radius scaling adapted cleanly per principal quantum number n = 1..4
+  float bohr_scale = (preset == 0) ? 7.5 : ((preset == 1) ? 11.5 : ((preset <= 3) ? 18.0 : 25.0));
+
+  const int kSteps = 68;
+  float dt = (t1 - t0) / float(kSteps);
+  vec3 accum = vec3(0.0);
+  float alpha_acc = 0.0;
+
+  for (int i = 0; i < kSteps; ++i) {
+    float t = t0 + (float(i) + 0.5) * dt;
+    vec3 q = ro + rd * t;
+    vec3 qr = vec3(q.x * ca - q.z * sa, q.y, q.x * sa + q.z * ca) * bohr_scale;
+    float psi = evalOrbitalPsi(preset, qr);
+    float prob = psi * psi;
+    if (prob > 0.0012) {
+      // Opposite quantum wavefunction sign (+psi electric sapphire-cyan, -psi vivid royal-magenta/gold!)
+      vec3 lobe_col = (psi >= 0.0)
+                          ? mix(vec3(0.06, 0.55, 1.00), vec3(0.65, 0.96, 1.00), clamp(prob * 1.4, 0.0, 1.0))
+                          : mix(vec3(0.92, 0.14, 0.62), vec3(1.00, 0.78, 0.45), clamp(prob * 1.4, 0.0, 1.0));
+      float d_a = clamp(prob * 2.6 * dt * 2.2, 0.0, 0.42);
+      accum += (1.0 - alpha_acc) * lobe_col * d_a * 1.75;
+      alpha_acc += (1.0 - alpha_acc) * d_a;
+      if (alpha_acc > 0.96) break;
+    }
+  }
+
+  // Tiny glowing atomic nucleus core right at center
+  float d_nuc = length(cross(ro, rd));
+  float nuc = exp(-d_nuc * d_nuc * 5200.0);
+  accum += vec3(1.00, 0.96, 0.82) * nuc * 1.4;
+  alpha_acc = clamp(alpha_acc + nuc, 0.0, 0.98);
+  if (alpha_acc < 0.01) discard;
+  gl_FragColor = vec4(accum, alpha_acc);
+}
+)";
+
+// Build 128x128 subdivided flat grid in XZ plane (x in [-0.72..+0.72], z in [-0.72..+0.72]) for TDSE heightfield!
+std::shared_ptr<fs::BufferGeometry> buildSubdividedGridXZGeo(double size_x, double size_z, int nx, int nz) {
+  std::vector<float> pos, nrm, uvs;
+  std::vector<std::uint32_t> idx;
+  pos.reserve(static_cast<std::size_t>((nx + 1) * (nz + 1) * 3));
+  nrm.reserve(static_cast<std::size_t>((nx + 1) * (nz + 1) * 3));
+  uvs.reserve(static_cast<std::size_t>((nx + 1) * (nz + 1) * 2));
+  idx.reserve(static_cast<std::size_t>(nx * nz * 6));
+  for (int j = 0; j <= nz; ++j) {
+    const float v = static_cast<float>(j) / static_cast<float>(nz);
+    const float z = static_cast<float>((v - 0.5) * size_z);
+    for (int i = 0; i <= nx; ++i) {
+      const float u = static_cast<float>(i) / static_cast<float>(nx);
+      const float x = static_cast<float>((u - 0.5) * size_x);
+      pos.insert(pos.end(), {x, 0.0f, z});
+      nrm.insert(nrm.end(), {0.0f, 1.0f, 0.0f});
+      uvs.insert(uvs.end(), {u, v});
+    }
+  }
+  const int stride = nx + 1;
+  for (int j = 0; j < nz; ++j) {
+    for (int i = 0; i < nx; ++i) {
+      const std::uint32_t a = static_cast<std::uint32_t>(j * stride + i);
+      const std::uint32_t b = a + 1;
+      const std::uint32_t c = a + static_cast<std::uint32_t>(stride);
+      const std::uint32_t d = c + 1;
+      idx.insert(idx.end(), {a, c, b, b, c, d});
+    }
+  }
+  auto g = fs::make<fs::BufferGeometry>();
+  g->setAttribute("position", fs::attr(std::move(pos), 3));
+  g->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  g->setAttribute("uv", fs::attr(std::move(uvs), 2));
+  g->setIndex(idx);
+  g->computeBoundingSphere();
+  return g;
+}
+
+}  // namespace
+
+void setQuantumWavepacketCameraView(QuantumWavepacketPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // Overhead quantum interference map
+    pe_scene.camera->position.set(0.0, 1.85, 0.25);
+    pe_scene.camera->lookAt(0.0, 0.08, 0.0);
+  } else if (pe_scene.view_mode == 2) {
+    // Phosphor screen & diffracted fringe macro
+    pe_scene.camera->position.set(-0.22, 0.52, 1.08);
+    pe_scene.camera->lookAt(0.32, 0.16, 0.0);
+  } else if (pe_scene.view_mode == 3) {
+    // 3D Hydrogen Orbital center hero
+    pe_scene.camera->position.set(0.88, 0.62, 1.06);
+    pe_scene.camera->lookAt(0.0, 0.44, 0.0);
+  } else {
+    // 0: 3/4 Quantum Optics Bench Hero
+    pe_scene.camera->position.set(0.28, 0.96, 1.38);
+    pe_scene.camera->lookAt(0.0, 0.12, 0.0);
+  }
+  pe_scene.camera->updateProjectionMatrix();
+}
+
+QuantumWavepacketPeScene buildQuantumWavepacket3DPEScene(const QuantumWavepacket3DSolver& sim) {
+  QuantumWavepacketPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->background = fs::Color(0x040710u);
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 10.0, 0.02, 40.0);
+
+  auto amb = fs::ambientLight(fs::Color(0x94a3b8u), 0.36);
+  out.scene->add(amb);
+  auto key = fs::directionalLight(fs::Color(0xf8fafcu), 1.25);
+  key->position.set(1.4, 2.6, 1.8);
+  out.scene->add(key);
+  auto rim = fs::directionalLight(fs::Color(0x38bdf8u), 0.72);
+  rim->position.set(-1.8, 1.2, -1.4);
+  out.scene->add(rim);
+
+  // Dual GL_RGBA32F textures: 128x128 TDSE field + 128x1 phosphor electron screen accumulator
+  {
+    std::vector<float> p_init = sim.psiFieldRGBA();
+    out.psi_tex = fs::dataTextureFloat(
+        std::move(p_init), QuantumWavepacket3DSolver::kGridW, QuantumWavepacket3DSolver::kGridH, fs::PixelFormat::RGBA);
+    out.psi_tex->wrapS = fs::Wrapping::ClampToEdge;
+    out.psi_tex->wrapT = fs::Wrapping::ClampToEdge;
+    out.psi_tex->magFilter = fs::Filter::Nearest;
+    out.psi_tex->minFilter = fs::Filter::Nearest;
+    out.psi_tex->generateMipmaps = false;
+
+    std::vector<float> s_init(static_cast<std::size_t>(QuantumWavepacket3DSolver::kGridH * 4), 0.0f);
+    out.screen_tex = fs::dataTextureFloat(std::move(s_init), QuantumWavepacket3DSolver::kGridH, 1, fs::PixelFormat::RGBA);
+    out.screen_tex->wrapS = fs::Wrapping::ClampToEdge;
+    out.screen_tex->wrapT = fs::Wrapping::ClampToEdge;
+    out.screen_tex->magFilter = fs::Filter::Nearest;
+    out.screen_tex->minFilter = fs::Filter::Nearest;
+    out.screen_tex->generateMipmaps = false;
+  }
+
+  const auto scen = sim.config().scenario;
+  out.qm_params_u = fs::uniform(fs::Vector4(
+      sim.summary().sim_time,
+      static_cast<double>(scen),
+      static_cast<double>(sim.config().orbital_preset),
+      sim.config().which_way_detector ? 1.0 : 0.0));
+
+  out.rig_group = fs::make<fs::Group>();
+
+  if (scen == QuantumScenario::HydrogenOrbitals3D) {
+    // Sleek dark pedestal + delicate 3D translucent orbital coordinate rings + 72-step Volumetric Orbital Cloud!
+    fs::MaterialParams pb_p{};
+    pb_p.color = fs::Color(0x0c1220u); pb_p.specular = fs::Color(0x475569u); pb_p.shininess = 68.0;
+    auto ped = fs::make<fs::Mesh>(fs::cylinderGeometry(0.68, 0.74, 0.05, 48), fs::phong(pb_p));
+    ped->position.set(0.0, -0.025, 0.0);
+    out.rig_group->add(ped);
+
+    fs::MaterialParams ax_p{};
+    ax_p.color = fs::Color(0x38bdf8u); ax_p.transparent = true; ax_p.opacity = 0.25;
+    auto r1 = fs::make<fs::Mesh>(fs::torusGeometry(0.56, 0.0025, 8, 64), fs::phong(ax_p));
+    r1->position.set(0.0, 0.44, 0.0);
+    r1->rotation.set(1.5707963, 0.0, 0.0);
+    out.rig_group->add(r1);
+    auto r2 = fs::make<fs::Mesh>(fs::torusGeometry(0.56, 0.0025, 8, 64), fs::phong(ax_p));
+    r2->position.set(0.0, 0.44, 0.0);
+    out.rig_group->add(r2);
+
+    fs::MaterialParams vol_p{};
+    vol_p.transparent = true;
+    vol_p.depthWrite = false;
+    vol_p.side = fs::Side::Back;
+    vol_p.blending = fs::Blending::Additive;
+    auto vol_mat = fs::shaderMaterial(
+        kHydrogenOrbitalVS, kHydrogenOrbitalFS,
+        {{"uQmParams", out.qm_params_u}},
+        vol_p);
+    out.orbital_vol_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(0.62, 32, 24), vol_mat);
+    out.orbital_vol_mesh->position.set(0.0, 0.44, 0.0);
+    out.scene->add(out.rig_group);
+    out.scene->add(out.orbital_vol_mesh);
+  } else {
+    // 1. Subdivided 96x96 Complex-Phase 3D Probability Wave Surface spanning [-0.72 .. +0.72]!
+    fs::MaterialParams wp{};
+    wp.side = fs::Side::Double;
+    auto wmat = fs::shaderMaterial(
+        kQuantumWaveVS, kQuantumWaveFS,
+        {{"uPsiTex", fs::uniform(out.psi_tex)}, {"uQmParams", out.qm_params_u}},
+        wp);
+    out.wave_mesh = fs::make<fs::Mesh>(buildSubdividedGridXZGeo(1.44, 1.44, 96, 96), wmat);
+    out.wave_mesh->position.set(0.0, 0.02, 0.0);
+    out.scene->add(out.wave_mesh);
+
+    // Optical bench base frame around wave table
+    fs::MaterialParams fr_p{};
+    fr_p.color = fs::Color(0x111827u); fr_p.specular = fs::Color(0x475569u); fr_p.shininess = 64.0;
+    auto bench = fs::make<fs::Mesh>(fs::boxGeometry(1.56, 0.04, 1.56), fs::phong(fr_p));
+    bench->position.set(0.0, -0.005, 0.0);
+    out.rig_group->add(bench);
+
+    if (scen == QuantumScenario::DoubleSlitInterference) {
+      // Machined Brushed-Gold Double-Slit Aperture Barrier at X = 0 matching exact solver slit spacing!
+      fs::MaterialParams au_p{};
+      au_p.color = fs::Color(0xdca030u); au_p.specular = fs::Color(0xfffbebu); au_p.shininess = 150.0;
+      auto au_mat = fs::phong(au_p);
+      const double half_sep = 0.5 * sim.config().slit_separation * 0.72;
+      const double slit_hw = 0.048 * 0.72;
+      const double wall_h = 0.28;
+      const double wall_t = 0.045;
+      // Central septum between the two slits
+      const double mid_len = std::max(0.02, 2.0 * (half_sep - slit_hw));
+      auto mid_w = fs::make<fs::Mesh>(fs::boxGeometry(wall_t, wall_h, mid_len), au_mat);
+      mid_w->position.set(0.0, 0.02 + 0.5 * wall_h, 0.0);
+      out.rig_group->add(mid_w);
+      // Outer wing walls (z > half_sep + slit_hw and z < -(half_sep + slit_hw))
+      const double outer_start = half_sep + slit_hw;
+      const double outer_len = std::max(0.05, 0.72 - outer_start);
+      for (double sgn : {-1.0, 1.0}) {
+        auto wing = fs::make<fs::Mesh>(fs::boxGeometry(wall_t, wall_h, outer_len), au_mat);
+        wing->position.set(0.0, 0.02 + 0.5 * wall_h, sgn * (outer_start + 0.5 * outer_len));
+        out.rig_group->add(wing);
+      }
+      // If Which-Way Detector is ON: glowing red-laser observer probe blocking/monitoring the lower slit!
+      if (sim.config().which_way_detector) {
+        fs::MaterialParams det_p{};
+        det_p.color = fs::Color(0xef4444u); det_p.emissive = fs::Color(0xdc2626u); det_p.shininess = 120.0;
+        auto probe = fs::make<fs::Mesh>(fs::boxGeometry(0.052, wall_h * 0.92, slit_hw * 1.9), fs::phong(det_p));
+        probe->position.set(0.0, 0.02 + 0.46 * wall_h, -half_sep);
+        out.rig_group->add(probe);
+      }
+
+      // Glowing P31 Emerald Phosphor Electron Detector Screen along right edge (x = +0.63)!
+      fs::MaterialParams ps_p{};
+      ps_p.side = fs::Side::Double;
+      auto ps_mat = fs::shaderMaterial(
+          kPhosphorScreenVS, kPhosphorScreenFS,
+          {{"uScreenTex", fs::uniform(out.screen_tex)}, {"uQmParams", out.qm_params_u}},
+          ps_p);
+      out.phosphor_mesh = fs::make<fs::Mesh>(fs::planeGeometry(1.42, 0.36), ps_mat);
+      out.phosphor_mesh->rotation.set(0.0, -1.5707963, 0.0);
+      out.phosphor_mesh->position.set(0.64, 0.20, 0.0);
+      out.rig_group->add(out.phosphor_mesh);
+    } else if (scen == QuantumScenario::BarrierTunneling) {
+      // Translucent Glowing Crystalline Amber Quantum Potential Barrier Wall at X = 0!
+      fs::MaterialParams br_p{};
+      br_p.color = fs::Color(0xf59e0bu); br_p.emissive = fs::Color(0xb45309u);
+      br_p.specular = fs::Color(0xfef3c7u); br_p.shininess = 140.0;
+      br_p.transparent = true; br_p.opacity = 0.36;
+      const double bar_h = 0.14 + 0.22 * std::clamp(sim.config().barrier_height / 60.0, 0.1, 1.0);
+      auto wall = fs::make<fs::Mesh>(fs::boxGeometry(0.13 * 0.72, bar_h, 1.42), fs::phong(br_p));
+      wall->position.set(0.0, 0.02 + 0.5 * bar_h, 0.0);
+      out.rig_group->add(wall);
+    }
+    out.scene->add(out.rig_group);
+  }
+
+  setQuantumWavepacketCameraView(out, (scen == QuantumScenario::HydrogenOrbitals3D) ? 3 : 0);
+  syncQuantumWavepacket3DPEScene(out, sim);
+  return out;
+}
+
+void syncQuantumWavepacket3DPEScene(QuantumWavepacketPeScene& pe_scene, const QuantumWavepacket3DSolver& sim) {
+  const auto& cfg = sim.config();
+  const auto& s = sim.summary();
+
+  if (pe_scene.psi_tex && pe_scene.psi_tex->floatData) {
+    const auto& src = sim.psiFieldRGBA();
+    auto& dst = *pe_scene.psi_tex->floatData;
+    if (dst.size() == src.size()) {
+      std::copy(src.begin(), src.end(), dst.begin());
+      pe_scene.psi_tex->needsUpdate();
+    }
+  }
+  if (pe_scene.screen_tex && pe_scene.screen_tex->floatData) {
+    const auto& hits = sim.detectorScreen();
+    auto& dst = *pe_scene.screen_tex->floatData;
+    float mx = 1.0e-5f;
+    for (float h : hits) mx = std::max(mx, h);
+    const std::size_t n = std::min(hits.size(), dst.size() / 4u);
+    for (std::size_t i = 0; i < n; ++i) {
+      const float v = hits[i] / mx;
+      dst[i * 4u + 0] = v;
+      dst[i * 4u + 1] = v;
+      dst[i * 4u + 2] = v;
+      dst[i * 4u + 3] = 1.0f;
+    }
+    pe_scene.screen_tex->needsUpdate();
+  }
+  if (pe_scene.qm_params_u) {
+    pe_scene.qm_params_u->value = fs::Vector4(
+        s.sim_time,
+        static_cast<double>(cfg.scenario),
+        static_cast<double>(cfg.orbital_preset),
+        cfg.which_way_detector ? 1.0 : 0.0);
   }
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }

@@ -951,5 +951,20 @@
   "ui.m82_btn_p2": "EHT M87*",
   "ui.m82_btn_p3": "Anillo Einstein",
   "ui.m82_btn_p4": "Chorro Cuásar",
-  "ui.m82_reset": "Reiniciar Laboratorio"
+  "ui.m82_reset": "Reiniciar Laboratorio",
+  "showcase.quantum_wavepacket_45": "Paquete de Ondas Cuantico TDSE 3D y Orbitales de Hidrogeno (Doble Rendija, Efecto Tunel y Orbitales 3d/4f Volumetricos)",
+  "ui.m83_scen": "Experimento de Mecanica Cuantica",
+  "ui.m83_view": "Camara 3D del Laboratorio Cuantico",
+  "ui.m83_orb": "Estado Propio Orbital de Hidrogeno 3D (n, l, m)",
+  "ui.m83_k0": "Momento del Paquete k_0 (de Broglie 2pi/k_0)",
+  "ui.m83_v0": "Altura de Barrera de Potencial V_0 (Efecto Tunel)",
+  "ui.m83_slit": "Separacion de Doble Rendija d",
+  "ui.m83_dec": "Detector de Camino (La Decoherencia Destruye Franjas!)",
+  "ui.m83_plot": "Histograma en Pantalla de Fosforo P31 I(y)",
+  "ui.m83_btn_p1": "Doble Rendija",
+  "ui.m83_btn_p2": "Observador",
+  "ui.m83_btn_p3": "Efecto Tunel",
+  "ui.m83_btn_p4": "Orbital 4f 3D",
+  "ui.m83_launch": "Disparar Electron",
+  "ui.m83_reset": "Reiniciar Lab. Cuantico"
 }

@@ -180,6 +180,7 @@ jobs:
             src/physics/dielectric_breakdown_3d_solver.cpp \
             src/physics/soap_film_optics_3d_solver.cpp \
             src/physics/black_hole_gr_3d_solver.cpp \
+            src/physics/quantum_wavepacket_3d_solver.cpp \
             external/progressive-engine/src/physics/pe_destructible_world.cpp \
             external/progressive-engine/src/physics/pe_glass_fracture.cpp \
             src/physics/vv_benchmark_suite.cpp \

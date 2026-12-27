@@ -1063,6 +1063,17 @@ struct Pe3DViewportApp {
   std::string last_bh_json = "{}";
   std::string last_bh_plot_json = "{}";
 
+  // Scene 127 (Tab #83): 3D Quantum Wavepacket TDSE, Double-Slit Decoherence, Tunneling & 3D Hydrogen Orbitals Lab
+  std::string qm_scen = "double_slit";
+  double qm_k0 = 6.5, qm_v0 = 28.0, qm_slit = 0.36;
+  bool qm_decohere = false;
+  int qm_orbital = 4;  // default 4f_{z^3} multi-ring orbital when switching to 3D orbitals!
+  int qm_view = 0;
+  std::unique_ptr<ms::QuantumWavepacket3DSolver> qm_sim;
+  ms::QuantumWavepacketPeScene qm_pe{};
+  std::string last_qm_json = "{}";
+  std::string last_qm_plot_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -2912,6 +2923,31 @@ struct Pe3DViewportApp {
     orbit.target_zoom = 1.0;
   }
 
+  void rebuildQuantum45() {
+    ms::QuantumWavepacketConfig c{};
+    c.scenario = ms::parseQuantumScenario(qm_scen);
+    c.momentum_k0 = std::clamp(qm_k0, 3.0, 11.0);
+    c.barrier_height = std::clamp(qm_v0, 6.0, 60.0);
+    c.slit_separation = std::clamp(qm_slit, 0.16, 0.52);
+    c.which_way_detector = qm_decohere;
+    c.orbital_preset = std::clamp(qm_orbital, 0, 5);
+    c.warmup_steps = (c.scenario == ms::QuantumScenario::HydrogenOrbitals3D) ? 0 : 360;
+    qm_sim = std::make_unique<ms::QuantumWavepacket3DSolver>(c);
+    qm_pe = ms::buildQuantumWavepacket3DPEScene(*qm_sim);
+    const int eff_view = (c.scenario == ms::QuantumScenario::HydrogenOrbitals3D) ? 3 : qm_view;
+    ms::setQuantumWavepacketCameraView(qm_pe, eff_view);
+    if (eff_view == 1) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 1.42;
+    } else if (eff_view == 2) {
+      orbit.target_yaw = -0.22; orbit.target_pitch = 0.42;
+    } else if (eff_view == 3) {
+      orbit.target_yaw = 0.68; orbit.target_pitch = 0.20;
+    } else {
+      orbit.target_yaw = 0.22; orbit.target_pitch = 0.56;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
   void rebuildMpmTaylor() {
     if (const auto* al = ms::findSeedMaterial("al_6061_t6")) {
       ms::MlsMpm2DConfig cfg;
@@ -4747,7 +4783,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 126:  // Scene 126 (Tab #82): 3D Relativistic Kerr/Schwarzschild Black Hole Geodesic Raytracer!
-      default:
         if (!bh_sim) rebuildBlackHole44();
         if (bh_sim && bh_pe.scene) {
           if (!paused) {
@@ -4763,6 +4798,27 @@ struct Pe3DViewportApp {
             tx = 0.0; ty = 0.0; tz = 0.0; dist = 1.52;
           } else {
             tx = 0.0; ty = 0.0; tz = 0.0; dist = (bh_scen == "quasar_relativistic_jet") ? 2.68 : 2.32;
+          }
+        }
+        break;
+      case 127:  // Scene 127 (Tab #83): 3D Quantum Wavepacket TDSE, Double-Slit Decoherence, Tunneling & 3D Orbitals!
+      default:
+        if (!qm_sim) rebuildQuantum45();
+        if (qm_sim && qm_pe.scene) {
+          if (!paused) {
+            qm_sim->step(dt);
+            ms::syncQuantumWavepacket3DPEScene(qm_pe, *qm_sim);
+          }
+          sc = qm_pe.scene.get(); cam = qm_pe.camera.get();
+          const bool is_orb = (qm_sim->config().scenario == ms::QuantumScenario::HydrogenOrbitals3D);
+          if (is_orb || qm_view == 3) {
+            tx = 0.0; ty = 0.44; tz = 0.0; dist = 1.44;
+          } else if (qm_view == 1) {
+            tx = 0.0; ty = 0.08; tz = 0.0; dist = 1.85;
+          } else if (qm_view == 2) {
+            tx = 0.30; ty = 0.16; tz = 0.0; dist = 1.18;
+          } else {
+            tx = 0.0; ty = 0.12; tz = 0.0; dist = 1.66;
           }
         }
         break;
@@ -5598,6 +5654,10 @@ struct Pe3DViewportApp {
         title = "Relativistic Doppler & Gravitational Redshift g (Receding Ruby g<0.6 -> Rest Orange g=1.0 -> Approaching Blue-White g>1.6)"; unit = "g"; lo = 0.40; mid = 1.00; hi = 2.00;
         grad = "linear-gradient(90deg,#050101,#7f1d1d,#ea580c,#fbbf24,#f8fafc,#93c5fd)";
         break;
+      case 127:
+        title = "Quantum Complex Wavefunction Phase arg(psi) (-pi Violet -> 0 Cyan -> +pi Gold) & Probability Density |psi|^2"; unit = "rad"; lo = -3.1; mid = 0.0; hi = 3.1;
+        grad = "linear-gradient(90deg,#06b6d4,#3b82f6,#a855f7,#ec4899,#f59e0b,#10b981,#06b6d4)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -5645,7 +5705,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 126);
+  const int next = std::clamp(scene_index, 0, 127);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -5820,6 +5880,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Iconic Interstellar Gargantua 80-deg inclination framing (10 deg above equatorial accretion disk!)
     g_app.orbit.target_yaw = 0.0;
     g_app.orbit.target_pitch = 0.18;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 127 && g_app.active_scene != 127) {
+    // 3/4 Quantum Optics Bench framing showing wavepacket, gold double-slit wall & emerald phosphor screen!
+    g_app.orbit.target_yaw = 0.22;
+    g_app.orbit.target_pitch = 0.56;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -10043,6 +10108,59 @@ PE3D_EXPORT const char* pe3d_bh_plot_json() {
   if (!g_app.bh_sim) g_app.rebuildBlackHole44();
   g_app.last_bh_plot_json = g_app.bh_sim ? g_app.bh_sim->deflectionPlotJson() : "{}";
   return g_app.last_bh_plot_json.c_str();
+}
+
+// Scene 127 (Tab #83): 3D Quantum Wavepacket TDSE, Double-Slit Decoherence, Tunneling & 3D Hydrogen Orbitals
+PE3D_EXPORT void pe3d_set_quantum_params(
+    const char* scen, double k0, double v0, double slit_sep, int decohere, int orbital_idx, int force_reset) {
+  const std::string ns = (scen != nullptr && scen[0] != '\0') ? std::string(scen) : std::string("double_slit");
+  const bool need_rebuild = (force_reset != 0) || !g_app.qm_sim || (ns != g_app.qm_scen) ||
+                            (std::abs(slit_sep - g_app.qm_slit) > 0.005) ||
+                            ((decohere != 0) != g_app.qm_decohere);
+  g_app.qm_scen = ns;
+  g_app.qm_k0 = std::clamp(k0, 3.0, 11.0);
+  g_app.qm_v0 = std::clamp(v0, 6.0, 60.0);
+  g_app.qm_slit = std::clamp(slit_sep, 0.16, 0.52);
+  g_app.qm_decohere = (decohere != 0);
+  g_app.qm_orbital = std::clamp(orbital_idx, 0, 5);
+  if (!g_app.ready) return;
+  if (need_rebuild) {
+    g_app.rebuildQuantum45();
+  } else {
+    ms::QuantumWavepacketConfig c{};
+    c.scenario = ms::parseQuantumScenario(g_app.qm_scen);
+    c.momentum_k0 = g_app.qm_k0;
+    c.barrier_height = g_app.qm_v0;
+    c.slit_separation = g_app.qm_slit;
+    c.which_way_detector = g_app.qm_decohere;
+    c.orbital_preset = g_app.qm_orbital;
+    g_app.qm_sim->updateLiveControls(c);
+    if (g_app.qm_pe.scene) ms::syncQuantumWavepacket3DPEScene(g_app.qm_pe, *g_app.qm_sim);
+  }
+}
+PE3D_EXPORT void pe3d_quantum_relaunch() {
+  if (!g_app.qm_sim) { g_app.rebuildQuantum45(); return; }
+  g_app.qm_sim->relaunchWavepacket();
+  if (g_app.qm_pe.scene) ms::syncQuantumWavepacket3DPEScene(g_app.qm_pe, *g_app.qm_sim);
+}
+PE3D_EXPORT void pe3d_quantum_set_view(int view_idx) {
+  g_app.qm_view = std::clamp(view_idx, 0, 3);
+  if (g_app.qm_pe.scene) ms::setQuantumWavepacketCameraView(g_app.qm_pe, g_app.qm_view);
+  if (g_app.qm_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.42; }
+  else if (g_app.qm_view == 2) { g_app.orbit.target_yaw = -0.22; g_app.orbit.target_pitch = 0.42; }
+  else if (g_app.qm_view == 3) { g_app.orbit.target_yaw = 0.68; g_app.orbit.target_pitch = 0.20; }
+  else { g_app.orbit.target_yaw = 0.22; g_app.orbit.target_pitch = 0.56; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_quantum_status_json() {
+  if (!g_app.qm_sim) g_app.rebuildQuantum45();
+  g_app.last_qm_json = g_app.qm_sim ? g_app.qm_sim->statusJson() : "{}";
+  return g_app.last_qm_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_quantum_detector_json() {
+  if (!g_app.qm_sim) g_app.rebuildQuantum45();
+  g_app.last_qm_plot_json = g_app.qm_sim ? g_app.qm_sim->detectorPlotJson() : "{}";
+  return g_app.last_qm_plot_json.c_str();
 }
 
 }  // extern "C"

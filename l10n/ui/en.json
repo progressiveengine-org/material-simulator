@@ -951,5 +951,20 @@
   "ui.m82_btn_p2": "EHT M87*",
   "ui.m82_btn_p3": "Einstein Ring",
   "ui.m82_btn_p4": "Quasar Jet",
-  "ui.m82_reset": "Reset Geodesic Lab"
+  "ui.m82_reset": "Reset Geodesic Lab",
+  "showcase.quantum_wavepacket_45": "3D Quantum Wavepacket TDSE & Hydrogen Orbitals Lab (Double-Slit Decoherence, Sub-Barrier Tunneling & Volumetric 3d/4f Orbitals)",
+  "ui.m83_scen": "Quantum Mechanics Experiment",
+  "ui.m83_view": "3D Quantum Lab Camera",
+  "ui.m83_orb": "3D Hydrogen Orbital Eigenstate (n, l, m)",
+  "ui.m83_k0": "Wavepacket Momentum k_0 (de Broglie lambda = 2pi/k_0)",
+  "ui.m83_v0": "Potential Barrier Height V_0 (Tunneling Energy Ratio)",
+  "ui.m83_slit": "Double-Slit Center Separation d",
+  "ui.m83_dec": "Which-Way Slit Detector (Phase Decoherence Collapses Fringes!)",
+  "ui.m83_plot": "Live P31 Phosphor Detector Screen Intensity Histogram I(y)",
+  "ui.m83_btn_p1": "Double-Slit",
+  "ui.m83_btn_p2": "Which-Way",
+  "ui.m83_btn_p3": "Tunneling",
+  "ui.m83_btn_p4": "4f Orbital 3D",
+  "ui.m83_launch": "Fire New Electron",
+  "ui.m83_reset": "Reset Quantum Lab"
 }

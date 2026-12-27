@@ -129,6 +129,7 @@
     dielectric_breakdown_42: 124,
     soap_film_optics_43: 125,
     black_hole_gr_lensing_44: 126,
+    quantum_wavepacket_45: 127,
   };
 
   let pe3dDebounceTimer = 0;
@@ -413,6 +414,9 @@
     }
     if (activeTab === "black_hole_gr_lensing_44") {
       sc = 126;
+    }
+    if (activeTab === "quantum_wavepacket_45") {
+      sc = 127;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1544,6 +1548,18 @@
           ["string", "number", "number", "number", "number", "number", "number", "number"],
           [sc82, sp82, in82, ou82, dp82, ry82, eh82, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "quantum_wavepacket_45") {
+        const sc83 = document.getElementById("inp-m83-scen").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const k83 = pNum("inp-m83-k0", 6.5);
+        const v83 = pNum("inp-m83-v0", 28.0);
+        const s83 = pNum("inp-m83-slit", 0.36);
+        const d83 = document.getElementById("inp-m83-dec").checked ? 1 : 0;
+        const o83 = parseInt(document.getElementById("inp-m83-orb").value, 10) || 0;
+        pe3dMod.ccall("pe3d_set_quantum_params", null,
+          ["string", "number", "number", "number", "number", "number", "number"],
+          [sc83, k83, v83, s83, d83, o83, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1554,7 +1570,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1563,7 +1579,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=130";
+  const WASM_VER = "v=131";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4860,6 +4876,7 @@
       document.getElementById("panel-m80").classList.toggle("hidden", activeTab !== "dielectric_breakdown_42");
       document.getElementById("panel-m81").classList.toggle("hidden", activeTab !== "soap_film_optics_43");
       document.getElementById("panel-m82").classList.toggle("hidden", activeTab !== "black_hole_gr_lensing_44");
+      document.getElementById("panel-m83").classList.toggle("hidden", activeTab !== "quantum_wavepacket_45");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -11628,6 +11645,114 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 127 (Tab #83): 3D Quantum Wavepacket TDSE, Double-Slit Decoherence, Tunneling & 3D Hydrogen Orbitals UI
+  function drawQuantumDetectorPlot(pd) {
+    const cv = document.getElementById("canvas-m83-plot");
+    if (!cv || !pd || !pd.bins || !pd.bins.length) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#020612"; c.fillRect(0, 0, W, H);
+    const bins = pd.bins;
+    const pL = 10, pR = 10, pT = 18, pB = 16;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    const bw = pw / bins.length;
+    for (let i = 0; i < bins.length; ++i) {
+      const v = Math.max(0, Math.min(1, Number(bins[i] || 0)));
+      const bh = v * ph;
+      c.fillStyle = `rgba(16, 215, 130, ${0.22 + 0.72 * v})`;
+      c.fillRect(pL + i * bw, pT + ph - bh, Math.max(1.5, bw - 1), bh);
+    }
+    c.beginPath();
+    for (let i = 0; i < bins.length; ++i) {
+      const v = Math.max(0, Math.min(1, Number(bins[i] || 0)));
+      const x = pL + (i + 0.5) * bw;
+      const y = pT + ph - v * ph;
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    }
+    c.strokeStyle = "#6ee7b7"; c.lineWidth = 1.8; c.stroke();
+    c.fillStyle = "#e2e8f0"; c.font = "9px system-ui, sans-serif";
+    c.fillText(`Phosphor Screen |psi|^2 Fringes — Michelson Visibility V = ${Number(pd.vis || 0).toFixed(2)}`, 8, 12);
+    c.fillStyle = "#94a3b8"; c.fillText("-y", pL, H - 3);
+    c.fillText("Center", W * 0.45, H - 3);
+    c.fillText("+y", W - 22, H - 3);
+  }
+
+  function applyQmPreset(scen, k0, v0, slit, decOn, orbIdx, viewIdx, msg) {
+    document.getElementById("inp-m83-scen").value = scen;
+    document.getElementById("inp-m83-k0").value = String(k0);
+    document.getElementById("val-m83-k0").textContent = Number(k0).toFixed(1);
+    document.getElementById("inp-m83-v0").value = String(v0);
+    document.getElementById("val-m83-v0").textContent = String(Math.round(v0));
+    document.getElementById("inp-m83-slit").value = String(slit);
+    document.getElementById("val-m83-slit").textContent = Number(slit).toFixed(2);
+    document.getElementById("inp-m83-dec").checked = !!decOn;
+    document.getElementById("inp-m83-orb").value = String(orbIdx);
+    document.getElementById("inp-m83-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("quantum_wavepacket_45", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_quantum_set_view", null, ["number"], [viewIdx]);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m83-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m83-scen").value;
+    if (s === "barrier_tunneling") applyQmPreset(s, 6.2, 28, 0.36, false, 4, 0, "QUANTUM SUB-BARRIER TUNNELING (E < V_0): Symplectic 2D TDSE splits incoming wavepacket into reflected & evanescently tunneled transmitted waves!");
+    else if (s === "hydrogen_orbitals") applyQmPreset(s, 6.5, 28, 0.36, false, parseInt(document.getElementById("inp-m83-orb").value, 10) || 4, 3, "3D VOLUMETRIC RAYMARCHED HYDROGEN ATOMIC ORBITALS: Exact Laguerre & Spherical Harmonic psi_{nlm}(r,theta,phi) with +/- phase polarity!");
+    else if (s === "harmonic_coherent") applyQmPreset(s, 5.2, 28, 0.36, false, 4, 0, "2D QUANTUM HARMONIC OSCILLATOR: Coherent Gaussian wavepacket oscillating inside parabolic trap without dispersion!");
+    else applyQmPreset(s, 6.5, 28, 0.36, false, 4, 0, "DOUBLE-SLIT ELECTRON INTERFERENCE: Visscher symplectic 2D TDSE wave diffracting onto glowing P31 emerald phosphor screen!");
+  });
+  document.getElementById("inp-m83-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m83-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_quantum_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m83-orb").addEventListener("change", () => {
+    document.getElementById("inp-m83-scen").value = "hydrogen_orbitals";
+    document.getElementById("inp-m83-view").value = "3";
+    pushSlidersToPe3D("quantum_wavepacket_45", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_quantum_set_view", null, ["number"], [3]);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m83-dec").addEventListener("change", () => {
+    pushSlidersToPe3D("quantum_wavepacket_45", true);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m83-k0", "inp-m83-v0", "inp-m83-slit"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const v = parseFloat(document.getElementById(id).value);
+      const fmt = (id === "inp-m83-v0") ? String(Math.round(v)) : (id === "inp-m83-k0" ? v.toFixed(1) : v.toFixed(2));
+      document.getElementById(id.replace("inp-", "val-")).textContent = fmt;
+      pushSlidersToPe3D("quantum_wavepacket_45", id === "inp-m83-slit");
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m83-p1").addEventListener("click", () => {
+    applyQmPreset("double_slit", 6.5, 28, 0.36, false, 4, 0,
+      "COHERENT DOUBLE-SLIT DIFFRACTION: High-contrast quantum interference fringes build live on the glowing P31 emerald phosphor screen!");
+  });
+  document.getElementById("btn-m83-p2").addEventListener("click", () => {
+    applyQmPreset("double_slit", 6.5, 28, 0.36, true, 4, 0,
+      "WHICH-WAY SLIT DETECTOR ON: Measuring which slit the electron traverses destroys phase coherence & washes out interference fringes!");
+  });
+  document.getElementById("btn-m83-p3").addEventListener("click", () => {
+    applyQmPreset("barrier_tunneling", 6.2, 28, 0.36, false, 4, 0,
+      "QUANTUM BARRIER TUNNELING (E < V_0): Classically forbidden barrier penetrated by evanescent wave — live transmitted & reflected packets!");
+  });
+  document.getElementById("btn-m83-p4").addEventListener("click", () => {
+    applyQmPreset("hydrogen_orbitals", 6.5, 28, 0.36, false, 4, 3,
+      "3D VOLUMETRIC HYDROGEN 4f_{z^3} ORBITAL: 68-step GPU raymarched exact wavefunction density with electric cyan (+psi) & magenta (-psi) lobes!");
+  });
+  document.getElementById("btn-m83-launch").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_quantum_relaunch", null, [], []);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m83-reset").addEventListener("click", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("quantum_wavepacket_45", true);
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -13376,6 +13501,40 @@
     updateTelemetry(items, sev, banner);
   }
 
+  function renderTab83Quantum45() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_quantum_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_quantum_detector_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.bins) drawQuantumDetectorPlot(pd);
+
+    ctx.fillStyle = "#040710"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#38bdf8"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 127: 3D Quantum Wavepacket TDSE, Double-Slit Decoherence & 3D Hydrogen Orbitals", 22, 30);
+
+    const items = [
+      ["Unitary TDSE Norm", `int |psi|^2 dA: ${Number(s.norm ?? 1.0).toFixed(4)} | Symplectic Visscher 128x128`],
+      ["Wavepacket Energy", `Kinetic E: ${Number(s.energy ?? 165).toFixed(1)} | Barrier V_0: ${Number(s.v0 ?? 156).toFixed(1)} | Ratio E/V_0: ${(Number(s.energy ?? 165) / Math.max(1, Number(s.v0 ?? 156))).toFixed(2)}`],
+      ["Tunneling & Transmission", `Transmitted: ${Number(s.trans_pct ?? 12).toFixed(1)}% | Reflected: ${Number(s.refl_pct ?? 80).toFixed(1)}% | Exact WKB T: ${Number(s.wkb_pct ?? 14).toFixed(1)}%`],
+      ["Interference / Orbital", (s.scenario === "hydrogen_orbitals_3d" || s.scenario === "hydrogen_orbitals")
+        ? `3D Eigenstate (n=${s.n ?? 4}, l=${s.l ?? 3}, m=${s.m ?? 0}) | Volumetric 68-Step Raymarch`
+        : `Fringe Visibility V: ${Number(s.vis ?? 0.65).toFixed(2)} | Which-Way Observer: ${s.decohere ? "ON (DECOHERENT)" : "OFF (COHERENT)"}`],
+    ];
+    const sev = s.decohere ? "warn" : "safe";
+    const banner = (s.scenario === "hydrogen_orbitals_3d" || s.scenario === "hydrogen_orbitals")
+      ? `3D VOLUMETRIC HYDROGEN ORBITAL psi_{${s.n ?? 4},${s.l ?? 3},${s.m ?? 0}}(r,theta,phi): EXACT LAGUERRE + SPHERICAL HARMONIC PROBABILITY CLOUD!`
+      : (s.scenario === "barrier_tunneling"
+        ? `SUB-BARRIER QUANTUM TUNNELING (E=${Number(s.energy ?? 150).toFixed(0)} vs V_0=${Number(s.v0 ?? 182).toFixed(0)}): ${Number(s.trans_pct ?? 10).toFixed(1)}% EVANESCENT TRANSMISSION!`
+        : (s.decohere
+          ? `WHICH-WAY DETECTOR ACTIVE: SLIT MEASUREMENT DESTROYS PHASE COHERENCE (VISIBILITY V = ${Number(s.vis ?? 0.2).toFixed(2)})!`
+          : `COHERENT DOUBLE-SLIT DIFFRACTION (NORM = ${Number(s.norm ?? 1.0).toFixed(4)}): P31 PHOSPHOR INTERFERENCE FRINGES V = ${Number(s.vis ?? 0.7).toFixed(2)}!`));
+    updateTelemetry(items, sev, banner);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -13498,6 +13657,7 @@
     else if (activeTab === "dielectric_breakdown_42") renderTab80Dielectric42();
     else if (activeTab === "soap_film_optics_43") renderTab81SoapFilm43();
     else if (activeTab === "black_hole_gr_lensing_44") renderTab82BlackHole44();
+    else if (activeTab === "quantum_wavepacket_45") renderTab83Quantum45();
     else renderMillingEmMultiscale();
   }
 

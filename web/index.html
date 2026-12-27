@@ -151,6 +151,7 @@
     <button class="tab" data-tab="dielectric_breakdown_42" data-cat="electromagnetism" data-i18n="showcase.dielectric_breakdown_42">3D High-Voltage Lichtenberg Dielectric Breakdown &amp; Plasma Lab (Laplace DBM Captured Lightning in PMMA, Jacob's Ladder &amp; 500 kV Tesla Coil)</button>
     <button class="tab" data-tab="soap_film_optics_43" data-cat="fluids" data-i18n="showcase.soap_film_optics_43">3D Soap-Film Spectral Interference &amp; Bursting Lab (380-780 nm Airy-Fresnel, Marangoni Drainage, 120 deg Plateau Double-Bubble &amp; Culick Rim)</button>
     <button class="tab" data-tab="black_hole_gr_lensing_44" data-cat="electromagnetism" data-i18n="showcase.black_hole_gr_lensing_44">3D Kerr/Schwarzschild Black Hole GR Geodesic Raytracer (Doppler Novikov-Thorne Disk, Photon Ring, EHT 230 GHz M87* &amp; Einstein Rings)</button>
+    <button class="tab" data-tab="quantum_wavepacket_45" data-cat="quantum" data-i18n="showcase.quantum_wavepacket_45">3D Quantum Wavepacket TDSE &amp; Hydrogen Orbitals Lab (Double-Slit Decoherence, Sub-Barrier Tunneling &amp; Volumetric 3d/4f Orbitals)</button>
   </nav>
 
   <main class="workspace">
@@ -3978,6 +3979,61 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m83" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m83_scen">Quantum Mechanics Experiment</span>
+          <select id="inp-m83-scen">
+            <option value="double_slit">Double-Slit Electron Wavepacket Diffraction &amp; P31 Phosphor Screen</option>
+            <option value="barrier_tunneling">Quantum Sub-Barrier Tunneling (Evanescent Decay, E &lt; V_0)</option>
+            <option value="hydrogen_orbitals">3D Volumetric Raymarched Hydrogen Atomic Orbitals psi_{nlm}(r,theta,phi)</option>
+            <option value="harmonic_coherent">2D Quantum Harmonic Oscillator Coherent Breathing Superposition</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m83_view">3D Quantum Lab Camera</span>
+          <select id="inp-m83-view">
+            <option value="0">3/4 Quantum Optics Bench Hero (Wavepacket + Slit Wall + Phosphor Screen)</option>
+            <option value="1">Top-Down Interference &amp; Complex Phase Map</option>
+            <option value="2">Phosphor Screen &amp; Diffracted Fringes Macro</option>
+            <option value="3">3D Hydrogen Atomic Orbital Showcase</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m83_orb">3D Hydrogen Orbital Eigenstate (n, l, m)</span>
+          <select id="inp-m83-orb">
+            <option value="0">1s (n=1, l=0, m=0) Ground State Sphere</option>
+            <option value="1">2p_z (n=2, l=1, m=0) Axial Dipole Lobes</option>
+            <option value="2">3d_{z^2} (n=3, l=2, m=0) Polar Lobes + Equatorial Torus</option>
+            <option value="3">3d_{xz} (n=3, l=2, m=1) 4-Lobe Quadrupole Cloverleaf</option>
+            <option value="4" selected>4f_{z^3} (n=4, l=3, m=0) Multi-Ring Axial Octupole</option>
+            <option value="5">4f_{xyz} (n=4, l=3, m=2) 8-Lobe Cubic Octupole</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m83_k0">Wavepacket Momentum k_0 (de Broglie lambda = 2pi/k_0)</span>: <strong id="val-m83-k0">6.5</strong></span>
+          <input id="inp-m83-k0" type="range" min="3.0" max="11.0" step="0.2" value="6.5" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m83_v0">Potential Barrier Height V_0 (Tunneling Energy Ratio)</span>: <strong id="val-m83-v0">28</strong></span>
+          <input id="inp-m83-v0" type="range" min="6" max="60" step="1" value="28" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m83_slit">Double-Slit Center Separation d</span>: <strong id="val-m83-slit">0.36</strong></span>
+          <input id="inp-m83-slit" type="range" min="0.16" max="0.52" step="0.02" value="0.36" />
+        </label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:12px;cursor:pointer;">
+          <span><input id="inp-m83-dec" type="checkbox" style="width:auto;" /> <span data-i18n="ui.m83_dec">Which-Way Slit Detector (Phase Decoherence Collapses Fringes!)</span></span>
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m83_plot">Live P31 Phosphor Detector Screen Intensity Histogram I(y)</span>
+          <canvas id="canvas-m83-plot" width="320" height="124" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#020612;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m83-p1" type="button" data-i18n="ui.m83_btn_p1">Double-Slit</button>
+          <button id="btn-m83-p2" type="button" data-i18n="ui.m83_btn_p2">Which-Way</button>
+          <button id="btn-m83-p3" type="button" data-i18n="ui.m83_btn_p3">Tunneling</button>
+          <button id="btn-m83-p4" type="button" data-i18n="ui.m83_btn_p4">4f Orbital 3D</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m83-launch" type="button" data-i18n="ui.m83_launch">Fire New Electron</button>
+          <button id="btn-m83-reset" type="button" class="primary" data-i18n="ui.m83_reset">Reset Quantum Lab</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -4083,8 +4139,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=130"></script>
+  <script src="quasiray_webgpu.js?v=131"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=130"></script>
+  <script src="app.js?v=131"></script>
 </body>
 </html>

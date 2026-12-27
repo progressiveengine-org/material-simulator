@@ -951,5 +951,20 @@
   "ui.m82_btn_p2": "EHT M87*",
   "ui.m82_btn_p3": "Einsteinring",
   "ui.m82_btn_p4": "Quasar-Jet",
-  "ui.m82_reset": "Geodäten-Labor zurücksetzen"
+  "ui.m82_reset": "Geodäten-Labor zurücksetzen",
+  "showcase.quantum_wavepacket_45": "3D Quanten-Wellenpaket TDSE & Wasserstoff-Orbitale (Doppelspalt-Dekohaerenz, Tunneleffekt & 3d/4f-Volumenorbitale)",
+  "ui.m83_scen": "Quantenmechanik-Experiment",
+  "ui.m83_view": "3D Quantenlabor-Kamera",
+  "ui.m83_orb": "3D Wasserstoff-Orbital-Eigenzustand (n, l, m)",
+  "ui.m83_k0": "Wellenpaket-Impuls k_0 (de-Broglie-Wellenlaenge)",
+  "ui.m83_v0": "Potentialbarriere V_0 (Tunneleffekt-Verhaeltnis)",
+  "ui.m83_slit": "Doppelspalt-Abstand d",
+  "ui.m83_dec": "Welcher-Weg-Detektor (Dekohaerenz loescht Interferenz!)",
+  "ui.m83_plot": "Live-Intensitaet auf dem P31-Leuchtschirm I(y)",
+  "ui.m83_btn_p1": "Doppelspalt",
+  "ui.m83_btn_p2": "Welcher-Weg",
+  "ui.m83_btn_p3": "Tunneleffekt",
+  "ui.m83_btn_p4": "4f-Orbital 3D",
+  "ui.m83_launch": "Elektron starten",
+  "ui.m83_reset": "Quantenlabor Reset"
 }
