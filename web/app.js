@@ -125,6 +125,7 @@
     solar_surface_38: 120,
     m249_meltdown_39: 121,
     smartphone_optics_40: 122,
+    supersonic_schlieren_41: 123,
   };
 
   let pe3dDebounceTimer = 0;
@@ -397,6 +398,9 @@
     }
     if (activeTab === "smartphone_optics_40") {
       sc = 122;
+    }
+    if (activeTab === "supersonic_schlieren_41") {
+      sc = 123;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1477,6 +1481,19 @@
           ["string", "number", "number", "number", "number", "number", "number", "number"],
           [sc78, fn78, fi78, fo78, ar78, gh78, sp78, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "supersonic_schlieren_41") {
+        const sc79 = document.getElementById("inp-m79-scen").value;
+        const md79 = parseInt(document.getElementById("inp-m79-mode").value, 10) || 0;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const ma79 = pNum("inp-m79-mach", 2.50);
+        const ao79 = pNum("inp-m79-aoa", 0.0);
+        const np79 = pNum("inp-m79-npr", 0.58);
+        const kn79 = pNum("inp-m79-knife", 12.0);
+        const ga79 = pNum("inp-m79-gain", 1.25);
+        pe3dMod.ccall("pe3d_set_schlieren_params", null,
+          ["string", "number", "number", "number", "number", "number", "number", "number"],
+          [sc79, md79, ma79, ao79, np79, kn79, ga79, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1487,7 +1504,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1496,7 +1513,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=125";
+  const WASM_VER = "v=126";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4789,6 +4806,7 @@
       document.getElementById("panel-m76").classList.toggle("hidden", activeTab !== "solar_surface_38");
       document.getElementById("panel-m77").classList.toggle("hidden", activeTab !== "m249_meltdown_39");
       document.getElementById("panel-m78").classList.toggle("hidden", activeTab !== "smartphone_optics_40");
+      document.getElementById("panel-m79").classList.toggle("hidden", activeTab !== "supersonic_schlieren_41");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -11105,6 +11123,120 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 123 (Tab #79): 3D Supersonic Wind-Tunnel & Schlieren Shockwave Optics Lab UI
+  function drawSchlierenProfileCanvas(pd) {
+    const cv = document.getElementById("canvas-m79-plot");
+    if (!cv || !pd || !pd.pts || !pd.pts.length) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#080b12"; c.fillRect(0, 0, W, H);
+    const pts = pd.pts;
+    const pL = 26, pR = 10, pT = 18, pB = 18;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    const maxRho = Math.max(4.5, Number(pd.rh_rho || 3.5) * 1.15, ...pts.map((r) => r[1]));
+    const maxP = Math.max(8.0, Number(pd.rh_p || 7.0) * 1.10, ...pts.map((r) => r[2]));
+    const maxM = Math.max(4.0, Number(pd.mach || 2.5) * 1.25);
+
+    // Subtle grid + Rankine-Hugoniot dashed density reference line
+    const yRh = pT + ph * (1.0 - Math.min(1.0, Number(pd.rh_rho || 3.0) / maxRho));
+    c.strokeStyle = "rgba(56,189,248,0.35)";
+    c.setLineDash([4, 3]);
+    c.beginPath(); c.moveTo(pL, yRh); c.lineTo(W - pR, yRh); c.stroke();
+    c.setLineDash([]);
+
+    const plotCurve = (colIdx, maxVal, stroke) => {
+      c.beginPath();
+      pts.forEach((row, i) => {
+        const x = pL + (i / Math.max(1, pts.length - 1)) * pw;
+        const y = pT + ph * (1.0 - Math.max(0.0, Math.min(1.0, Number(row[colIdx] || 0) / maxVal)));
+        if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+      });
+      c.strokeStyle = stroke; c.lineWidth = 1.75; c.stroke();
+    };
+    plotCurve(2, maxP, "#f59e0b");  // Pressure p/p0 (gold)
+    plotCurve(3, maxM, "#c084fc");  // Local Mach M(x) (magenta)
+    plotCurve(1, maxRho, "#38bdf8");// Density rho/rho0 (cyan)
+
+    c.fillStyle = "#e2e8f0"; c.font = "9px system-ui, sans-serif";
+    c.fillText(`RH rho2/rho1: ${Number(pd.rh_rho || 1).toFixed(2)}x | M=${Number(pd.mach || 2.5).toFixed(2)}`, 6, 12);
+    c.fillStyle = "#38bdf8"; c.fillText("rho", W - 92, H - 4);
+    c.fillStyle = "#f59e0b"; c.fillText("p/p0", W - 66, H - 4);
+    c.fillStyle = "#c084fc"; c.fillText("Mach", W - 34, H - 4);
+    c.fillStyle = "#94a3b8"; c.fillText("x_tunnel", pL, H - 4);
+  }
+
+  function applySchlierenPreset(scen, mode, mach, aoa, npr, knife, gain, viewIdx, msg) {
+    document.getElementById("inp-m79-scen").value = scen;
+    document.getElementById("inp-m79-mode").value = String(mode);
+    document.getElementById("inp-m79-mach").value = String(mach);
+    document.getElementById("val-m79-mach").textContent = Number(mach).toFixed(2);
+    document.getElementById("inp-m79-aoa").value = String(aoa);
+    document.getElementById("val-m79-aoa").textContent = String(Math.round(aoa));
+    document.getElementById("inp-m79-npr").value = String(npr);
+    document.getElementById("val-m79-npr").textContent = Number(npr).toFixed(2);
+    document.getElementById("inp-m79-knife").value = String(knife);
+    document.getElementById("val-m79-knife").textContent = String(Math.round(knife));
+    document.getElementById("inp-m79-gain").value = String(gain);
+    document.getElementById("val-m79-gain").textContent = Number(gain).toFixed(2);
+    document.getElementById("inp-m79-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("supersonic_schlieren_41", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_schlieren_set_view", null, ["number"], [viewIdx]);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m79-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m79-scen").value;
+    if (s === "capsule_reentry") applySchlierenPreset(s, 3, 3.80, 0, 0.58, 10, 1.30, 1, "APOLLO / ORION RE-ENTRY (M=3.8): Detached bow shock, Rayleigh-Pitot stagnation plasma & incandescent ablative heatshield!");
+    else if (s === "mach_diamonds") applySchlierenPreset(s, 3, 2.80, 0, 0.56, 15, 1.35, 1, "OVEREXPANDED DE LAVAL ROCKET NOZZLE (M=2.8): Standing oblique shocks, Mach disks & incandescent 3D Mach shock diamonds!");
+    else if (s === "wedge_double") applySchlierenPreset(s, 1, 2.80, 0, 0.58, 25, 1.45, 0, "15-DEG DOUBLE-WEDGE AIRFOIL (M=2.8): Exact theta-beta-M attached oblique shock, Prandtl-Meyer expansion fan & Rainbow BOS!");
+    else applySchlierenPreset(s, 0, 2.50, 0, 0.58, 12, 1.25, 0, "7.62mm SUPERSONIC OGIVE BULLET (M=2.5): Classic Ernst Mach photographic knife-edge Schlieren bow shock & turbulent wake!");
+  });
+  document.getElementById("inp-m79-mode").addEventListener("change", () => {
+    pushSlidersToPe3D("supersonic_schlieren_41", false);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m79-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m79-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_schlieren_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m79-mach", "inp-m79-aoa", "inp-m79-npr", "inp-m79-knife", "inp-m79-gain"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const v = parseFloat(document.getElementById(id).value);
+      const isInt = (id === "inp-m79-aoa" || id === "inp-m79-knife");
+      document.getElementById(id.replace("inp-", "val-")).textContent = isInt ? String(Math.round(v)) : v.toFixed(2);
+      pushSlidersToPe3D("supersonic_schlieren_41", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m79-p1").addEventListener("click", () => {
+    applySchlierenPreset("bullet_ogive", 0, 2.50, 0, 0.58, 12, 1.25, 0,
+      "ERNST MACH BULLET SCHLIEREN (M=2.5): Photographic B&W knife-edge optical density gradients, bow/tail shocks & base wake!");
+  });
+  document.getElementById("btn-m79-p2").addEventListener("click", () => {
+    applySchlierenPreset("capsule_reentry", 3, 3.80, 0, 0.58, 10, 1.30, 1,
+      "APOLLO HYPERSONIC RE-ENTRY (M=3.8): Detached curved bow shock standoff & glowing ionized stagnation plasma layer!");
+  });
+  document.getElementById("btn-m79-p3").addEventListener("click", () => {
+    applySchlierenPreset("mach_diamonds", 3, 2.80, 0, 0.56, 15, 1.35, 1,
+      "ROCKET NOZZLE MACH DIAMONDS (M=2.8, NPR=0.56): Periodic overexpanded standing oblique shocks & glowing 3D Mach disks!");
+  });
+  document.getElementById("btn-m79-p4").addEventListener("click", () => {
+    applySchlierenPreset("wedge_double", 1, 2.80, 0, 0.58, 25, 1.45, 0,
+      "NASA RAINBOW BOS DOUBLE-WEDGE (M=2.8, 15 deg): Vivid directional color Schlieren matching exact theta-beta-M shock angle!");
+  });
+  document.getElementById("btn-m79-p5").addEventListener("click", () => {
+    applySchlierenPreset("bullet_ogive", 2, 3.00, 0, 0.58, 0, 1.35, 0,
+      "OPTICAL SHADOWGRAPH (Laplacian rho, M=3.0): Razor-thin white/black light-refraction caustics along every shock & vortex!");
+  });
+  document.getElementById("btn-m79-reset").addEventListener("click", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("supersonic_schlieren_41", true);
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -12694,6 +12826,41 @@
     updateTelemetry(items, sev, banner);
   }
 
+  function renderTab79SupersonicSchlieren41() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_schlieren_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_schlieren_profile_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.pts) drawSchlierenProfileCanvas(pd);
+
+    ctx.fillStyle = "#06090f"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#38bdf8"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 123: 3D Supersonic Wind-Tunnel & Schlieren Shockwave Optics Lab (MUSCL-HLLC)", 22, 30);
+
+    const optNames = ["Knife-Edge B&W Schlieren", "NASA Rainbow BOS Color", "Optical Shadowgraph (Laplacian)", "Hypersonic Plasma / Mach Diamonds"];
+    const items = [
+      ["Supersonic Regime", `Mach ${Number(s.mach ?? 2.5).toFixed(2)} | Mode: ${optNames[s.optics_mode ?? 0]}`],
+      ["Shock Jump (HLLC vs RH)", `Peak rho: ${Number(s.peak_rho ?? 1).toFixed(2)}x (RH ${Number(s.rh_rho ?? 3.3).toFixed(2)}x) | Peak p: ${Number(s.peak_p ?? 1).toFixed(2)}x (Ref ${Number(s.rh_p ?? 7.1).toFixed(2)}x)`],
+      ["Shock Geometry & Angle", s.scenario === "mach_diamonds"
+        ? `Standing Mach Diamonds: ${s.mach_diamonds ?? 0} | NPR: ${Number(s.npr ?? 0.58).toFixed(2)}`
+        : (s.scenario === "capsule_reentry"
+          ? `Detached Bow Standoff Delta/R: ${Number(s.standoff_over_r ?? 0.30).toFixed(2)} | Shock Angle: ${Number(s.shock_angle_deg ?? 35).toFixed(1)} deg`
+          : `Measured Shock Angle: ${Number(s.shock_angle_deg ?? 33).toFixed(1)} deg (Theory ${Number(s.theory_angle_deg ?? 33.9).toFixed(1)} deg) | Cd ~ ${Number(s.cd ?? 0.35).toFixed(2)}`)],
+      ["Stagnation Aerothermodynamics", `T_stag: ${Number(s.stag_temp_k ?? 650).toFixed(0)} K | Knife Angle: ${Number(s.knife_deg ?? 12).toFixed(0)} deg | AoA: ${Number(s.aoa_deg ?? 0).toFixed(0)} deg`],
+    ];
+    const sev = (Number(s.stag_temp_k ?? 300) > 1400 || Number(s.mach ?? 2) >= 3.5) ? "warn" : "safe";
+    const banner = s.scenario === "mach_diamonds"
+      ? `SUPERSONIC ROCKET NOZZLE ACTIVE (${s.mach_diamonds ?? 0} STANDING MACH DIAMONDS): HLLC SHOCK-EXPANSION CELLS LOCKED!`
+      : (s.scenario === "capsule_reentry"
+        ? `HYPERSONIC BLUNT RE-ENTRY (M=${Number(s.mach ?? 3.8).toFixed(2)}): DETACHED BOW SHOCK & ${Number(s.stag_temp_k ?? 1100).toFixed(0)} K STAGNATION PLASMA!`
+        : `MUSCL-HLLC SUPERSONIC WIND TUNNEL (M=${Number(s.mach ?? 2.5).toFixed(2)}): LIVE GLADSTONE-DALE OPTICAL SCHLIEREN ACTIVE!`);
+    updateTelemetry(items, sev, banner);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -12812,6 +12979,7 @@
     else if (activeTab === "solar_surface_38") renderTab76SolarSurface38();
     else if (activeTab === "m249_meltdown_39") renderTab77M249Meltdown39();
     else if (activeTab === "smartphone_optics_40") renderTab78SmartphoneOptics40();
+    else if (activeTab === "supersonic_schlieren_41") renderTab79SupersonicSchlieren41();
     else renderMillingEmMultiscale();
   }
 

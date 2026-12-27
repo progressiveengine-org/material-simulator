@@ -65,6 +65,7 @@
 #include "physics/lab_curve_fitting_studio_solver.h"
 #include "physics/m249_meltdown_3d_solver.h"
 #include "physics/smartphone_optics_3d_solver.h"
+#include "physics/supersonic_schlieren_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -1915,6 +1916,32 @@ struct SmartphoneOpticsPeScene {
 [[nodiscard]] SmartphoneOpticsPeScene buildSmartphoneOptics3DPEScene(const SmartphoneOptics3DSolver& sim);
 void syncSmartphoneOptics3DPEScene(SmartphoneOpticsPeScene& pe_scene, const SmartphoneOptics3DSolver& sim);
 void setSmartphoneOpticsCameraView(SmartphoneOpticsPeScene& pe_scene, int view_idx);
+
+/// Scene 123 (Tab #79): 3D Supersonic Wind-Tunnel & Optical Schlieren / Shadowgraph / Mach-Diamond Lab --
+/// Live 192x112 2nd-order MUSCL-HLLC compressible Euler solver rendered through a circular parabolic Schlieren
+/// mirror optical bezel (Knife-Edge B&W, NASA Rainbow BOS, Shadowgraph Laplacian, Hypersonic Plasma Glow),
+/// protruding 3D metallic test articles (7.62mm copper ogive bullet, incandescent Apollo re-entry heatshield,
+/// Inconel De Laval rocket bell nozzle with volumetric Mach diamonds, swept titanium double-wedge airfoil)
+/// and animated 3D supersonic Mach-cone flow ribbons!
+struct SupersonicSchlierenPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> schlieren_plane;
+  std::shared_ptr<fs::Mesh> plume_mesh;
+  std::shared_ptr<fs::Group> model_group;
+  std::shared_ptr<fs::Mesh> shock_cone_mesh;
+  fs::TexturePtr schlieren_tex;
+  fs::TexturePtr thermal_tex;
+  fs::UniformPtr optics_params_u;   // (mode, knife_rad, gain, time)
+  fs::UniformPtr flow_info_u;       // (mach, stag_k/1000, scenario_id, npr)
+  fs::UniformPtr heat_params_u;     // (stag_k/1000, mach, time, scenario_id)
+  std::shared_ptr<fs::Light> glow_light;
+  int view_mode = 0;  // 0=Optical Schlieren Hero, 1=3/4 3D Wind-Tunnel, 2=Nose Shock Macro, 3=Plume/Wake Tail
+};
+
+[[nodiscard]] SupersonicSchlierenPeScene buildSupersonicSchlieren3DPEScene(const SupersonicSchlieren3DSolver& sim);
+void syncSupersonicSchlieren3DPEScene(SupersonicSchlierenPeScene& pe_scene, const SupersonicSchlieren3DSolver& sim);
+void setSupersonicSchlierenCameraView(SupersonicSchlierenPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

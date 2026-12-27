@@ -890,5 +890,21 @@
   "ui.m78_btn_p3": "120°超广角",
   "ui.m78_btn_p4": "90°潜望镜",
   "ui.m78_btn_p5": "球差对照",
-  "ui.m78_reset": "重置光学"
+  "ui.m78_reset": "重置光学",
+  "showcase.supersonic_schlieren_41": "3D超音速风洞与纹影激波光学实验室 (MUSCL-HLLC 马赫 1.2-5.0、弓形激波、马赫盘与彩虹BOS)",
+  "ui.m79_scen": "超音速气动工况",
+  "ui.m79_mode": "光学纹影诊断模式",
+  "ui.m79_view": "3D风洞视角",
+  "ui.m79_mach": "来流 / 喷流马赫数 (M)",
+  "ui.m79_aoa": "攻角 (度)",
+  "ui.m79_npr": "喷管出口压力比 (p_e / p_amb)",
+  "ui.m79_knife": "光学刀口角度 (度)",
+  "ui.m79_gain": "纹影光学灵敏度增益",
+  "ui.m79_plot": "实时激波剖面：密度 rho/rho0 (青)、压力 p/p0 (金) 与局部马赫数 (品红)",
+  "ui.m79_btn_p1": "弹头黑白纹影",
+  "ui.m79_btn_p2": "阿波罗等离子",
+  "ui.m79_btn_p3": "火箭马赫盘",
+  "ui.m79_btn_p4": "彩虹激波楔",
+  "ui.m79_btn_p5": "阴影法成像",
+  "ui.m79_reset": "重置风洞"
 }

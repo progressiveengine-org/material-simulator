@@ -31410,6 +31410,780 @@ void syncSmartphoneOptics3DPEScene(SmartphoneOpticsPeScene& pe_scene, const Smar
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 123 (Tab #79): 3D Supersonic Wind-Tunnel & Schlieren Shockwave Optics Lab
+//   - Live 192x112 2nd-order MUSCL-HLLC compressible Euler fields via dual GL_RGBA32F textures
+//   - 4 Optical Modes: Knife-Edge B&W Schlieren, NASA Rainbow BOS, Shadowgraph (Laplacian rho),
+//     and Hypersonic Stagnation Plasma / Glowing Rocket Mach Diamonds
+//   - Protruding 3D revolved metallic models (7.62mm copper bullet, incandescent Apollo heatshield,
+//     Inconel De Laval rocket bell + 3D volumetric Mach-diamond plume, swept titanium double-wedge)
+// ============================================================================
+namespace {
+
+const char* kSchlierenQuadVS = R"(
+varying vec2 vUv;
+varying vec3 vWorldPos;
+void main() {
+  vUv = uv;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kSchlierenFieldFS = R"(
+precision highp float;
+uniform sampler2D uSchlierenTex;
+uniform sampler2D uThermalTex;
+uniform vec4 uOpticsParams;  // x=mode(0..3), y=knife_rad, z=gain, w=time
+uniform vec4 uFlowInfo;      // x=mach, y=stag_kK, z=scenario_id(0..3), w=npr
+varying vec2 vUv;
+varying vec3 vWorldPos;
+
+vec4 sampleBilin(sampler2D tex, vec2 uv) {
+  vec2 dims = vec2(192.0, 112.0);
+  vec2 p = clamp(uv, 0.001, 0.999) * dims - 0.5;
+  vec2 f = fract(p);
+  vec2 base = (floor(p) + 0.5) / dims;
+  vec2 dx = vec2(1.0 / dims.x, 0.0);
+  vec2 dy = vec2(0.0, 1.0 / dims.y);
+  vec4 c00 = texture2D(tex, base);
+  vec4 c10 = texture2D(tex, base + dx);
+  vec4 c01 = texture2D(tex, base + dy);
+  vec4 c11 = texture2D(tex, base + dx + dy);
+  return mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
+}
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+float safeTanh(float x) {
+  float e = exp(clamp(-2.0 * abs(x), -30.0, 0.0));
+  return sign(x) * (1.0 - e) / (1.0 + e);
+}
+
+vec3 blackbodyPlasma(float t_kK) {
+  // Smooth physical plasma emission: dark red (0.8kK) -> orange (1.6kK) -> yellow-white (3.0kK) -> blue-white ion (5.5kK)
+  float x = clamp((t_kK - 0.55) / 4.8, 0.0, 1.0);
+  vec3 c1 = vec3(0.85, 0.14, 0.03);
+  vec3 c2 = vec3(1.00, 0.52, 0.10);
+  vec3 c3 = vec3(1.00, 0.93, 0.72);
+  vec3 c4 = vec3(0.76, 0.88, 1.00);
+  if (x < 0.30) return mix(vec3(0.0), c1, x / 0.30);
+  if (x < 0.62) return mix(c1, c2, (x - 0.30) / 0.32);
+  if (x < 0.86) return mix(c2, c3, (x - 0.62) / 0.24);
+  return mix(c3, c4, (x - 0.86) / 0.14);
+}
+
+vec3 rainbowWheel(float ang) {
+  // Authentic NASA BOS optical color filter wheel: fiery amber/gold <-> cobalt-cyan <-> violet
+  vec3 k = vec3(0.0, 2.094395, 4.18879);
+  vec3 rgb = 0.52 + 0.48 * cos(ang + k);
+  // Warm up gold/orange and deepen sapphire blue like NASA Ames BOS photography
+  rgb = pow(clamp(rgb, 0.0, 1.0), vec3(0.88, 0.94, 1.05));
+  return rgb;
+}
+
+void main() {
+  vec4 sch = sampleBilin(uSchlierenTex, vUv);
+  vec4 thm = sampleBilin(uThermalTex, vUv);
+  float rho = sch.r;
+  float drdx = sch.g;
+  float drdy = sch.b;
+  float mach_loc = sch.a;
+  float pres = thm.r;
+  float temp_kK = thm.g;
+  float lap_r = thm.b;
+  float solid_m = thm.a;
+
+  int mode = int(uOpticsParams.x + 0.5);
+  float k_ang = uOpticsParams.y;
+  float gain = uOpticsParams.z;
+  float tm = uOpticsParams.w;
+  int scen = int(uFlowInfo.z + 0.5);
+
+  vec2 kdir = vec2(cos(k_ang), sin(k_ang));
+  float grad_k = drdx * kdir.x + drdy * kdir.y;
+  float gmag = length(vec2(drdx, drdy));
+
+  // Parabolic Schlieren mirror collimated illumination profile + optical tunnel glass vignette
+  vec2 centered = (vUv - 0.5) * vec2(1.0, 1.0);
+  float r_win = length(centered * vec2(1.48, 1.88));
+  float mirror_illum = 1.0 - 0.18 * smoothstep(0.55, 1.15, r_win);
+  // Subtle archival silver-halide optical grain (animated minimally for crisp live sensor feel)
+  float grain = (hash21(floor(vUv * vec2(520.0, 300.0)) + fract(tm * 0.17)) - 0.5) * 0.032;
+
+  vec3 col = vec3(0.0);
+
+  if (mode == 0) {
+    // 0: CLASSIC PHOTOGRAPHIC KNIFE-EDGE B&W SCHLIEREN (Ernst Mach / NASA archival lab tone!)
+    float sig = safeTanh(grad_k * gain * 0.19);
+    float edge_pop = safeTanh(gmag * gain * 0.08) * 0.10;
+    float lum = clamp(0.54 + 0.45 * sig + edge_pop * sign(grad_k + 1e-4) + grain, 0.03, 0.99);
+    lum *= mirror_illum;
+    // Authentic silver-selenium optical plate tone
+    vec3 dark_tone = vec3(0.055, 0.068, 0.085);
+    vec3 mid_tone = vec3(0.56, 0.58, 0.57);
+    vec3 bright_tone = vec3(0.97, 0.96, 0.93);
+    col = (lum < 0.5) ? mix(dark_tone, mid_tone, lum * 2.0) : mix(mid_tone, bright_tone, (lum - 0.5) * 2.0);
+    // Faint real self-luminous exhaust Mach-diamond glow even on optical Schlieren plate!
+    if (scen == 2 && temp_kK > 0.72) {
+      float dia = smoothstep(0.85, 1.95, pres) * smoothstep(0.65, 1.65, temp_kK);
+      col += vec3(0.95, 0.48, 0.18) * dia * 0.35;
+    }
+  } else if (mode == 1) {
+    // 1: NASA RAINBOW BOS COLOR SCHLIEREN (2D directional density gradient color wheel!)
+    float ang = atan(drdy, drdx) + k_ang;
+    float sat = safeTanh(gmag * gain * 0.22);
+    vec3 bg = vec3(0.055, 0.075, 0.115) * mirror_illum;
+    vec3 wheel = rainbowWheel(ang);
+    // Razor-bright incandescent highlight along intense shock discontinuities
+    float shock_core = smoothstep(0.55, 0.96, sat);
+    col = mix(bg, wheel * (0.35 + 0.85 * sat), clamp(sat * 1.15, 0.0, 1.0));
+    col += vec3(0.98, 0.96, 0.90) * shock_core * 0.42;
+    // Faint density tint in compressed post-shock layer
+    col += vec3(0.18, 0.10, 0.04) * clamp((rho - 1.15) * 0.14, 0.0, 0.25);
+    col += grain * 0.45;
+  } else if (mode == 2) {
+    // 2: OPTICAL SHADOWGRAPH (exact second-derivative caustic focusing, Laplacian rho!)
+    float caustic = safeTanh(lap_r * gain * 0.55);
+    float s_lum = clamp(0.56 - 0.47 * caustic + grain * 1.1, 0.02, 1.0) * mirror_illum;
+    // Crisp high-contrast scientific silver-cyan optical plate
+    vec3 d0 = vec3(0.03, 0.04, 0.055);
+    vec3 l1 = vec3(0.95, 0.97, 0.99);
+    col = mix(d0, l1, smoothstep(0.05, 0.95, s_lum));
+    // Highlight fine wake vortices & shock lips with delicate blue-silver caustic rim
+    col += vec3(0.08, 0.14, 0.22) * abs(caustic) * (1.0 - s_lum) * 0.4;
+  } else {
+    // 3: HYPERSONIC STAGNATION PLASMA + INCANDESCENT MACH DIAMONDS + SCHLIEREN SHOCK RIDGES
+    float sch_ridge = safeTanh(gmag * gain * 0.16);
+    float sch_dir = safeTanh(grad_k * gain * 0.16);
+    vec3 base_dark = vec3(0.025, 0.035, 0.065) * mirror_illum;
+    // Subtle supersonic Mach backdrop (deep indigo -> teal shear layer -> shock ridge)
+    vec3 sch_bg = base_dark + vec3(0.12, 0.19, 0.28) * clamp(sch_ridge + 0.35 * sch_dir, 0.0, 1.0);
+    if (scen == 2) {
+      // Rocket / Afterburner exhaust: electric violet-blue supersonic stream + glowing amber/cyan Mach diamonds!
+      float jet_hot = smoothstep(0.42, 0.95, temp_kK) * smoothstep(0.75, 0.25, rho);
+      float diamond = smoothstep(0.92, 2.05, pres) * smoothstep(0.55, 1.35, temp_kK);
+      vec3 blue_core = vec3(0.28, 0.45, 1.00) * jet_hot * 0.55;
+      vec3 dia_glow = mix(vec3(1.00, 0.56, 0.16), vec3(0.86, 0.96, 1.00), smoothstep(1.35, 2.35, pres)) * diamond * 1.65;
+      col = sch_bg + blue_core + dia_glow;
+    } else {
+      // Blunt capsule / hypersonic bullet / wedge: glowing ionized stagnation shock layer!
+      float heat = clamp((temp_kK - 0.34) / 1.85, 0.0, 1.0);
+      vec3 plasma = blackbodyPlasma(temp_kK * 1.65) * (0.45 + 1.25 * heat);
+      // Electric blue-violet ionization sheen right behind strong Mach 3+ bow shock
+      float ion_rim = smoothstep(2.2, 4.5, pres) * smoothstep(0.6, 2.4, temp_kK);
+      col = sch_bg + plasma + vec3(0.45, 0.62, 1.00) * ion_rim * 0.42;
+      col += vec3(0.85, 0.92, 1.00) * smoothstep(0.45, 0.95, sch_ridge) * 0.28;
+    }
+    col += grain * 0.25;
+  }
+
+  // Darken silhouette smoothly inside immersed solid mask (3D metallic model sits directly in front!)
+  float mask_fade = smoothstep(0.35, 0.75, solid_m);
+  col = mix(col, vec3(0.02, 0.025, 0.035), mask_fade * 0.92);
+
+  // Subtle precision optical wind-tunnel reticle hairlines at outer edge (non-intrusive laboratory calibration marks)
+  vec2 tick = abs(vUv - 0.5);
+  float cross_edge = (smoothstep(0.0022, 0.0005, tick.x) * step(0.43, tick.y)) +
+                     (smoothstep(0.0028, 0.0006, tick.y) * step(0.45, tick.x));
+  col = mix(col, vec3(0.55, 0.72, 0.85), clamp(cross_edge, 0.0, 0.35));
+
+  // Optical glass corner bevel dark frame
+  float edge_box = max(smoothstep(0.475, 0.498, abs(vUv.x - 0.5)), smoothstep(0.470, 0.498, abs(vUv.y - 0.5)));
+  col *= (1.0 - 0.75 * edge_box);
+
+  gl_FragColor = vec4(clamp(col, 0.0, 1.35), 1.0);
+}
+)";
+
+// 3D Volumetric Mach-Diamond Exhaust Plume Shader (additive floating shock diamonds in 3D space!)
+const char* kSchlierenPlumeVS = R"(
+varying vec2 vUv;
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+void main() {
+  vUv = uv;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kSchlierenPlumeFS = R"(
+precision highp float;
+uniform sampler2D uThermalTex;
+uniform sampler2D uSchlierenTex;
+uniform vec4 uOpticsParams;  // x=mode, w=time
+varying vec2 vUv;
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+
+vec4 sampleBilinP(sampler2D tex, vec2 uv) {
+  vec2 dims = vec2(192.0, 112.0);
+  vec2 p = clamp(uv, 0.001, 0.999) * dims - 0.5;
+  vec2 f = fract(p);
+  vec2 base = (floor(p) + 0.5) / dims;
+  vec2 dx = vec2(1.0 / dims.x, 0.0);
+  vec2 dy = vec2(0.0, 1.0 / dims.y);
+  return mix(mix(texture2D(tex, base), texture2D(tex, base + dx), f.x),
+             mix(texture2D(tex, base + dy), texture2D(tex, base + dx + dy), f.x), f.y);
+}
+
+void main() {
+  // vUv.x maps x_sim from -0.10 to +1.40 -> u in [0.225 .. 0.975]
+  float u_sim = mix(0.225, 0.975, vUv.x);
+  // Radial coordinate from cylinder view normal (brightest along core axis, soft volumetric edge)
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  float core = pow(max(abs(dot(normalize(vNormalW), V)), 0.0), 1.35);
+  float v_sim = 0.5 + (vUv.y - 0.5) * 0.24;
+
+  vec4 thm = sampleBilinP(uThermalTex, vec2(u_sim, v_sim));
+  vec4 sch = sampleBilinP(uSchlierenTex, vec2(u_sim, v_sim));
+  float pres = thm.r;
+  float temp_kK = thm.g;
+  float rho = sch.r;
+
+  float jet_mask = smoothstep(0.88, 0.45, rho) * smoothstep(0.45, 0.95, temp_kK);
+  float diamond = smoothstep(0.95, 1.95, pres) * jet_mask;
+  float axial_fade = smoothstep(0.0, 0.04, vUv.x) * (1.0 - smoothstep(0.75, 1.0, vUv.x));
+  float shimmer = 0.94 + 0.06 * sin(uOpticsParams.w * 42.0 - vUv.x * 28.0);
+
+  vec3 col_core = vec3(0.32, 0.48, 1.00) * jet_mask * 0.45;
+  vec3 col_dia = mix(vec3(1.00, 0.54, 0.14), vec3(0.92, 0.97, 1.00), smoothstep(1.30, 2.25, pres)) * diamond * 1.45;
+  float mode_scale = (int(uOpticsParams.x + 0.5) == 3) ? 1.05 : 0.48;
+  vec3 out_col = (col_core + col_dia) * core * axial_fade * shimmer * mode_scale;
+  float alpha = clamp(length(out_col) * 0.85, 0.0, 0.88);
+  if (alpha < 0.008) discard;
+  gl_FragColor = vec4(out_col, alpha);
+}
+)";
+
+// Incandescent Re-entry Ablative Heatshield Shader (real stagnation blackbody glow!)
+const char* kCapsuleHeatshieldVS = R"(
+varying vec3 vLocalPos;
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+void main() {
+  vLocalPos = position;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kCapsuleHeatshieldFS = R"(
+precision highp float;
+uniform vec4 uHeatParams;  // x=stag_kK, y=mach, z=time, w=scenario
+varying vec3 vLocalPos;
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+
+void main() {
+  vec3 N = normalize(vNormalW);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  vec3 L = normalize(vec3(-0.6, 0.8, 0.7));
+  float ndl = max(dot(N, L), 0.0);
+  float spec = pow(max(dot(reflect(-L, N), V), 0.0), 42.0);
+
+  // Stagnation face points toward -X (into supersonic freestream!)
+  float stag_face = clamp(-N.x, 0.0, 1.0);
+  float heat_norm = clamp((uHeatParams.x - 0.65) / 2.2, 0.0, 1.0);
+  float glow = pow(stag_face, 1.65) * heat_norm;
+
+  // Phenolic ablative ceramic tiles base (charred dark carbon-copper)
+  float tile = 0.90 + 0.10 * sin(vLocalPos.y * 95.0) * cos(vLocalPos.z * 95.0);
+  vec3 char_base = vec3(0.14, 0.12, 0.11) * tile * (0.28 + 0.72 * ndl) + vec3(0.32, 0.28, 0.24) * spec * 0.45;
+  vec3 incand = mix(vec3(0.95, 0.22, 0.03), vec3(1.00, 0.88, 0.56), smoothstep(0.25, 0.92, glow));
+  float pulse = 0.96 + 0.04 * sin(uHeatParams.z * 16.0 + vLocalPos.y * 20.0);
+  vec3 col = char_base + incand * glow * 1.45 * pulse;
+  gl_FragColor = vec4(col, 1.0);
+}
+)";
+
+// Subtle 3D Translucent Supersonic Shock Wavefront Cone (visible in 3/4 3D orbit view!)
+const char* kShockConeFS = R"(
+precision highp float;
+uniform vec4 uOpticsParams;  // x=mode, w=time
+varying vec2 vUv;
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+
+void main() {
+  vec3 N = normalize(vNormalW);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  float fres = pow(1.0 - abs(dot(N, V)), 2.6);
+  float axial = smoothstep(0.0, 0.10, vUv.x) * (1.0 - smoothstep(0.65, 1.0, vUv.x));
+  int mode = int(uOpticsParams.x + 0.5);
+  vec3 tint = (mode == 3) ? vec3(0.70, 0.84, 1.00)
+            : (mode == 1) ? vec3(0.95, 0.78, 0.42)
+                          : vec3(0.84, 0.90, 0.96);
+  float alpha = fres * axial * ((mode == 3) ? 0.30 : 0.18);
+  if (alpha < 0.008) discard;
+  gl_FragColor = vec4(tint * (0.75 + 0.5 * fres), alpha);
+}
+)";
+
+// Build a smooth revolved 3D lathe mesh along X-axis from profile pairs (x_world, radius_world)
+std::shared_ptr<fs::BufferGeometry> buildAxialLatheGeo(
+    const std::vector<std::array<double, 2>>& prof, int n_phi) {
+  std::vector<double> pos, nrm, uvs;
+  std::vector<std::uint32_t> idx;
+  const int n_p = static_cast<int>(prof.size());
+  if (n_p < 2) return fs::bufferGeometry();
+
+  // Compute smooth axial tangents for outward normals
+  std::vector<std::array<double, 2>> pn(static_cast<std::size_t>(n_p));
+  for (int i = 0; i < n_p; ++i) {
+    const int i0 = std::max(0, i - 1);
+    const int i1 = std::min(n_p - 1, i + 1);
+    const double dx = prof[i1][0] - prof[i0][0];
+    const double dr = prof[i1][1] - prof[i0][1];
+    const double l = std::max(std::hypot(dx, dr), 1.0e-7);
+    // Outward normal in (x, r) plane: (-dr, dx)
+    pn[i] = {-dr / l, dx / l};
+  }
+
+  for (int i = 0; i < n_p; ++i) {
+    const double x = prof[i][0];
+    const double r = std::max(0.0, prof[i][1]);
+    const double u = static_cast<double>(i) / static_cast<double>(n_p - 1);
+    for (int j = 0; j <= n_phi; ++j) {
+      const double phi = 2.0 * 3.14159265358979323846 * static_cast<double>(j) / static_cast<double>(n_phi);
+      const double cp = std::cos(phi);
+      const double sp = std::sin(phi);
+      pos.insert(pos.end(), {x, r * cp, r * sp});
+      nrm.insert(nrm.end(), {pn[i][0], pn[i][1] * cp, pn[i][1] * sp});
+      uvs.insert(uvs.end(), {u, static_cast<double>(j) / static_cast<double>(n_phi)});
+    }
+  }
+  const int stride = n_phi + 1;
+  for (int i = 0; i < n_p - 1; ++i) {
+    for (int j = 0; j < n_phi; ++j) {
+      const std::uint32_t a = static_cast<std::uint32_t>(i * stride + j);
+      const std::uint32_t b = a + 1;
+      const std::uint32_t c = a + static_cast<std::uint32_t>(stride);
+      const std::uint32_t d = c + 1;
+      idx.insert(idx.end(), {a, c, b, b, c, d});
+    }
+  }
+  auto g = fs::bufferGeometry();
+  g->setPositions(std::move(pos));
+  g->setNormals(std::move(nrm));
+  g->setUVs(std::move(uvs));
+  g->setIndices(std::move(idx));
+  return g;
+}
+
+// Build extruded 3D swept diamond supersonic double-wedge airfoil spanning z in [-half_z .. +half_z]
+std::shared_ptr<fs::BufferGeometry> buildExtrudedDiamondWedgeGeo(
+    double x0, double x_mid, double x1, double half_y, double half_z) {
+  std::vector<double> pos, nrm, uvs;
+  std::vector<std::uint32_t> idx;
+  auto pushTri = [&](std::array<double, 3> a, std::array<double, 3> b, std::array<double, 3> c) {
+    const double ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const double vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    double nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const double l = std::max(std::sqrt(nx * nx + ny * ny + nz * nz), 1.0e-7);
+    nx /= l; ny /= l; nz /= l;
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+    for (const auto& p : {a, b, c}) {
+      pos.insert(pos.end(), {p[0], p[1], p[2]});
+      nrm.insert(nrm.end(), {nx, ny, nz});
+      uvs.insert(uvs.end(), {p[0], p[1]});
+    }
+    idx.insert(idx.end(), {base, base + 1, base + 2});
+  };
+  const std::array<std::array<double, 2>, 4> pts = {{{x0, 0.0}, {x_mid, half_y}, {x1, 0.0}, {x_mid, -half_y}}};
+  // Front & back diamond caps
+  pushTri({pts[0][0], pts[0][1], half_z}, {pts[3][0], pts[3][1], half_z}, {pts[1][0], pts[1][1], half_z});
+  pushTri({pts[1][0], pts[1][1], half_z}, {pts[3][0], pts[3][1], half_z}, {pts[2][0], pts[2][1], half_z});
+  pushTri({pts[0][0], pts[0][1], -half_z}, {pts[1][0], pts[1][1], -half_z}, {pts[3][0], pts[3][1], -half_z});
+  pushTri({pts[1][0], pts[1][1], -half_z}, {pts[2][0], pts[2][1], -half_z}, {pts[3][0], pts[3][1], -half_z});
+  // 4 beveled supersonic ramp faces
+  for (int i = 0; i < 4; ++i) {
+    const auto& p0 = pts[i];
+    const auto& p1 = pts[(i + 1) % 4];
+    pushTri({p0[0], p0[1], -half_z}, {p0[0], p0[1], half_z}, {p1[0], p1[1], half_z});
+    pushTri({p0[0], p0[1], -half_z}, {p1[0], p1[1], half_z}, {p1[0], p1[1], -half_z});
+  }
+  auto g = fs::bufferGeometry();
+  g->setPositions(std::move(pos));
+  g->setNormals(std::move(nrm));
+  g->setUVs(std::move(uvs));
+  g->setIndices(std::move(idx));
+  return g;
+}
+
+}  // namespace
+
+void setSupersonicSchlierenCameraView(SupersonicSchlierenPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // 3/4 3D Wind-Tunnel Perspective showing protruding metallic model + 3D shock cone!
+    pe_scene.camera->position.set(0.62, 0.72, 1.56);
+    pe_scene.camera->lookAt(0.02, 0.50, 0.0);
+  } else if (pe_scene.view_mode == 2) {
+    // Macro Bow-Shock & Stagnation Nose Zoom
+    pe_scene.camera->position.set(-0.22, 0.54, 0.88);
+    pe_scene.camera->lookAt(-0.28, 0.50, 0.02);
+  } else if (pe_scene.view_mode == 3) {
+    // Plume / Mach-Diamond & Wake Rear 3/4 Angle
+    pe_scene.camera->position.set(0.78, 0.62, 1.24);
+    pe_scene.camera->lookAt(0.18, 0.50, 0.02);
+  } else {
+    // 0: Optical Schlieren Laboratory Hero (crisp slight 3/4 angle showcasing full optical window + 3D model relief!)
+    pe_scene.camera->position.set(0.14, 0.54, 1.52);
+    pe_scene.camera->lookAt(0.0, 0.50, 0.0);
+  }
+  pe_scene.camera->updateProjectionMatrix();
+}
+
+SupersonicSchlierenPeScene buildSupersonicSchlieren3DPEScene(const SupersonicSchlieren3DSolver& sim) {
+  SupersonicSchlierenPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->background = fs::Color(0x06090fu);
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 10.0, 0.02, 40.0);
+
+  // Clean aerospace laboratory studio lighting for crisp 3D metallic test-article reflections
+  auto amb = fs::ambientLight(fs::Color(0x94a3b8u), 0.38);
+  out.scene->add(amb);
+  auto key = fs::directionalLight(fs::Color(0xf8fafcu), 1.35);
+  key->position.set(-1.2, 2.2, 2.4);
+  out.scene->add(key);
+  auto rim = fs::directionalLight(fs::Color(0x60a5fau), 0.75);
+  rim->position.set(1.8, -0.8, 1.5);
+  out.scene->add(rim);
+
+  out.glow_light = fs::pointLight(fs::Color(0xff9a3cu), 1.15, 2.8);
+  out.glow_light->position.set(-0.25, 0.50, 0.28);
+  out.scene->add(out.glow_light);
+
+  constexpr double kS = 0.85;
+  constexpr double kXOff = 0.45;
+  constexpr double kYC = 0.50;
+  auto simX = [](double sx) { return (sx - kXOff) * kS; };
+  auto simY = [](double sy) { return kYC + sy * kS; };
+
+  // 1. Dual 192x112 GL_RGBA32F Optical Textures (Nearest + GLSL bilinear for 100% WebGL2 GPU portability!)
+  {
+    std::vector<float> s_init = sim.schlierenFieldRGBA();
+    std::vector<float> t_init = sim.thermalFieldRGBA();
+    out.schlieren_tex = fs::dataTextureFloat(
+        std::move(s_init), SupersonicSchlieren3DSolver::kGridW, SupersonicSchlieren3DSolver::kGridH, fs::PixelFormat::RGBA);
+    out.schlieren_tex->wrapS = fs::Wrapping::ClampToEdge;
+    out.schlieren_tex->wrapT = fs::Wrapping::ClampToEdge;
+    out.schlieren_tex->magFilter = fs::Filter::Nearest;
+    out.schlieren_tex->minFilter = fs::Filter::Nearest;
+    out.schlieren_tex->generateMipmaps = false;
+
+    out.thermal_tex = fs::dataTextureFloat(
+        std::move(t_init), SupersonicSchlieren3DSolver::kGridW, SupersonicSchlieren3DSolver::kGridH, fs::PixelFormat::RGBA);
+    out.thermal_tex->wrapS = fs::Wrapping::ClampToEdge;
+    out.thermal_tex->wrapT = fs::Wrapping::ClampToEdge;
+    out.thermal_tex->magFilter = fs::Filter::Nearest;
+    out.thermal_tex->minFilter = fs::Filter::Nearest;
+    out.thermal_tex->generateMipmaps = false;
+  }
+
+  out.optics_params_u = fs::uniform(fs::Vector4(
+      static_cast<double>(sim.config().optics_mode),
+      sim.config().knife_angle_deg * (3.14159265358979323846 / 180.0),
+      sim.config().schlieren_gain,
+      sim.summary().sim_time_s));
+  out.flow_info_u = fs::uniform(fs::Vector4(
+      sim.summary().freestream_mach,
+      sim.summary().stagnation_temp_k * 0.001,
+      static_cast<double>(sim.config().scenario),
+      sim.config().nozzle_pressure_ratio));
+  out.heat_params_u = fs::uniform(fs::Vector4(
+      sim.summary().stagnation_temp_k * 0.001,
+      sim.summary().freestream_mach,
+      sim.summary().sim_time_s,
+      static_cast<double>(sim.config().scenario)));
+
+  // 2. Main High-Resolution Optical Schlieren Wind-Tunnel Window Plane (1.70 x 0.986 m)
+  {
+    fs::MaterialParams sp{};
+    sp.vertexShader = kSchlierenQuadVS;
+    sp.fragmentShader = kSchlierenFieldFS;
+    sp.side = fs::Side::Double;
+    sp.uniforms["uSchlierenTex"] = fs::uniform(out.schlieren_tex);
+    sp.uniforms["uThermalTex"] = fs::uniform(out.thermal_tex);
+    sp.uniforms["uOpticsParams"] = out.optics_params_u;
+    sp.uniforms["uFlowInfo"] = out.flow_info_u;
+    out.schlieren_plane = fs::make<fs::Mesh>(fs::planeGeometry(2.0 * kS, 1.16 * kS), fs::shaderMaterial(sp));
+    out.schlieren_plane->position.set(0.0, kYC, -0.02);
+    out.scene->add(out.schlieren_plane);
+  }
+
+  // 3. Machined Gunmetal Steel Wind-Tunnel Optical Viewport Frame + Hex Bolts + Optical Table Base
+  {
+    fs::MaterialParams fr_p{};
+    fr_p.color = fs::Color(0x232a36u); fr_p.specular = fs::Color(0x64748bu); fr_p.shininess = 72.0;
+    auto fr_mat = fs::phong(fr_p);
+    const double hw = kS;          // 0.85
+    const double hh = 0.58 * kS;   // 0.493
+    const double bar = 0.068;
+    const double depth = 0.13;
+
+    auto top_b = fs::make<fs::Mesh>(fs::boxGeometry(2.0 * hw + 2.0 * bar, bar, depth), fr_mat);
+    top_b->position.set(0.0, kYC + hh + 0.5 * bar, 0.01);
+    out.scene->add(top_b);
+    auto bot_b = fs::make<fs::Mesh>(fs::boxGeometry(2.0 * hw + 2.0 * bar, bar, depth), fr_mat);
+    bot_b->position.set(0.0, kYC - hh - 0.5 * bar, 0.01);
+    out.scene->add(bot_b);
+    auto left_b = fs::make<fs::Mesh>(fs::boxGeometry(bar, 2.0 * hh, depth), fr_mat);
+    left_b->position.set(-hw - 0.5 * bar, kYC, 0.01);
+    out.scene->add(left_b);
+    auto right_b = fs::make<fs::Mesh>(fs::boxGeometry(bar, 2.0 * hh, depth), fr_mat);
+    right_b->position.set(hw + 0.5 * bar, kYC, 0.01);
+    out.scene->add(right_b);
+
+    // Brushed stainless steel flange bolts around the optical pressure window
+    fs::MaterialParams bt_p{};
+    bt_p.color = fs::Color(0x94a3b8u); bt_p.specular = fs::Color(0xf8fafcu); bt_p.shininess = 130.0;
+    auto bt_mat = fs::phong(bt_p);
+    auto bt_geo = fs::cylinderGeometry(0.014, 0.014, 0.018, 6);
+    for (int k = 0; k < 7; ++k) {
+      const double bx = -hw + (2.0 * hw) * (static_cast<double>(k) / 6.0);
+      for (double sgn : {-1.0, 1.0}) {
+        auto b = fs::make<fs::Mesh>(bt_geo, bt_mat);
+        b->rotation.set(1.5707963, 0.0, 0.0);
+        b->position.set(bx, kYC + sgn * (hh + 0.5 * bar), 0.08);
+        out.scene->add(b);
+      }
+    }
+
+    // Dark laboratory bench underneath wind tunnel
+    fs::MaterialParams fl_p{};
+    fl_p.color = fs::Color(0x0c111bu); fl_p.specular = fs::Color(0x1e293bu); fl_p.shininess = 28.0;
+    auto bench = fs::make<fs::Mesh>(fs::boxGeometry(3.8, 0.06, 2.0), fs::phong(fl_p));
+    bench->position.set(0.0, kYC - hh - bar - 0.03, 0.05);
+    out.scene->add(bench);
+  }
+
+  // 4. Protruding Real 3D Metallic Test Article matching exact solver geometry!
+  out.model_group = fs::make<fs::Group>();
+  out.model_group->position.set(0.0, kYC, 0.025);
+  const auto scen = sim.config().scenario;
+  const double aoa_rad = sim.config().angle_of_attack_deg * (3.14159265358979323846 / 180.0);
+
+  if (scen == SupersonicScenario::BulletOgive) {
+    // Gleaming copper-jacketed 7.62mm boat-tail ogive bullet + slender steel sting
+    std::vector<std::array<double, 2>> prof;
+    const double r_cyl = 0.088 * kS;
+    for (int k = 0; k <= 20; ++k) {
+      const double t = static_cast<double>(k) / 20.0;
+      const double sx = -0.14 + 0.30 * t;
+      const double r = r_cyl * std::sin(0.5 * 3.14159265358979323846 * std::pow(t, 0.82));
+      prof.push_back({simX(sx), r});
+    }
+    prof.push_back({simX(0.38), r_cyl});
+    prof.push_back({simX(0.48), r_cyl * 0.76});
+    prof.push_back({simX(0.48), 0.001});
+
+    fs::MaterialParams cu_p{};
+    cu_p.color = fs::Color(0xd98a3cu); cu_p.specular = fs::Color(0xfff1d6u); cu_p.shininess = 145.0;
+    auto bullet_m = fs::make<fs::Mesh>(buildAxialLatheGeo(prof, 36), fs::phong(cu_p));
+    // Rotate around bullet CG (simX(0.14), 0, 0) for AoA
+    auto piv = fs::make<fs::Group>();
+    piv->position.set(simX(0.14), 0.0, 0.0);
+    bullet_m->position.set(-simX(0.14), 0.0, 0.0);
+    piv->add(bullet_m);
+    // Slender stainless wind-tunnel rear sting
+    fs::MaterialParams st_p{};
+    st_p.color = fs::Color(0x7c8a9au); st_p.specular = fs::Color(0xe2e8f0u); st_p.shininess = 110.0;
+    auto sting = fs::make<fs::Mesh>(fs::cylinderGeometry(0.011, 0.014, 0.65, 16), fs::phong(st_p));
+    sting->rotation.set(0.0, 0.0, 1.5707963);
+    sting->position.set(simX(0.48) - simX(0.14) + 0.32, 0.0, 0.0);
+    piv->add(sting);
+    piv->rotation.set(0.0, 0.0, -aoa_rad);
+    out.model_group->add(piv);
+  } else if (scen == SupersonicScenario::BluntCapsuleReentry) {
+    // Apollo/Orion hemispherical glowing ablative heatshield + brushed titanium conical crew module
+    std::vector<std::array<double, 2>> shield_prof;
+    const double R = 0.24 * kS;
+    const double cx = simX(0.04) + R;
+    for (int k = 0; k <= 18; ++k) {
+      const double a = (static_cast<double>(k) / 18.0) * 1.10;  // 0..63 deg spherical cap
+      shield_prof.push_back({cx - R * std::cos(a), R * std::sin(a)});
+    }
+    fs::MaterialParams hs_p{};
+    hs_p.vertexShader = kCapsuleHeatshieldVS;
+    hs_p.fragmentShader = kCapsuleHeatshieldFS;
+    hs_p.uniforms["uHeatParams"] = out.heat_params_u;
+    auto shield_m = fs::make<fs::Mesh>(buildAxialLatheGeo(shield_prof, 36), fs::shaderMaterial(hs_p));
+    out.model_group->add(shield_m);
+
+    // Aft conical metallic crew cabin + docking port + wind-tunnel sting
+    std::vector<std::array<double, 2>> aft_prof = {
+        {simX(0.15), 0.214 * kS},
+        {simX(0.37), 0.091 * kS},
+        {simX(0.39), 0.065 * kS},
+        {simX(0.39), 0.001},
+    };
+    fs::MaterialParams ti_p{};
+    ti_p.color = fs::Color(0x9aa6b5u); ti_p.specular = fs::Color(0xf1f5f9u); ti_p.shininess = 115.0;
+    auto aft_m = fs::make<fs::Mesh>(buildAxialLatheGeo(aft_prof, 32), fs::phong(ti_p));
+    out.model_group->add(aft_m);
+
+    auto sting = fs::make<fs::Mesh>(fs::cylinderGeometry(0.016, 0.020, 0.62, 16), fs::phong(ti_p));
+    sting->rotation.set(0.0, 0.0, 1.5707963);
+    sting->position.set(simX(0.39) + 0.30, 0.0, 0.0);
+    out.model_group->add(sting);
+  } else if (scen == SupersonicScenario::RocketMachDiamonds) {
+    // Sculpted Inconel-718 De Laval convergent-divergent rocket bell nozzle!
+    std::vector<std::array<double, 2>> bell_prof;
+    for (int k = 0; k <= 24; ++k) {
+      const double sx = -0.55 + 0.45 * (static_cast<double>(k) / 24.0);
+      const double t = std::clamp((sx - (-0.34)) / 0.24, -1.0, 1.0);
+      const double r_in = (sx < -0.34)
+                              ? (0.095 + 0.045 * t * t)
+                              : (0.095 + 0.040 * std::sin(0.5 * 3.14159265358979323846 * t));
+      const double r_out = (r_in + 0.055) * kS;
+      bell_prof.push_back({simX(sx), r_out});
+    }
+    bell_prof.push_back({simX(-0.10), 0.135 * kS});  // Nozzle exit lip inner rim
+    fs::MaterialParams inc_p{};
+    inc_p.color = fs::Color(0x475569u); inc_p.specular = fs::Color(0xf8fafcu); inc_p.shininess = 125.0;
+    auto bell_m = fs::make<fs::Mesh>(buildAxialLatheGeo(bell_prof, 40), fs::phong(inc_p));
+    out.model_group->add(bell_m);
+
+    // Glowing cherry-orange exit lip & regenerative cooling bands
+    fs::MaterialParams lip_p{};
+    lip_p.color = fs::Color(0xf97316u); lip_p.emissive = fs::Color(0xc2410cu); lip_p.shininess = 80.0;
+    auto lip = fs::make<fs::Mesh>(fs::torusGeometry(0.145 * kS, 0.011, 12, 36), fs::phong(lip_p));
+    lip->rotation.set(0.0, 1.5707963, 0.0);
+    lip->position.set(simX(-0.102), 0.0, 0.0);
+    out.model_group->add(lip);
+
+    // 3D Volumetric Glowing Mach-Diamond Exhaust Plume cylinder floating out of the bell nozzle!
+    std::vector<std::array<double, 2>> plume_prof;
+    for (int k = 0; k <= 36; ++k) {
+      const double u = static_cast<double>(k) / 36.0;
+      const double sx = -0.10 + 1.50 * u;
+      const double rad = (0.135 + 0.045 * u) * kS;
+      plume_prof.push_back({simX(sx), rad});
+    }
+    fs::MaterialParams pl_p{};
+    pl_p.vertexShader = kSchlierenPlumeVS;
+    pl_p.fragmentShader = kSchlierenPlumeFS;
+    pl_p.transparent = true;
+    pl_p.depthWrite = false;
+    pl_p.blending = fs::Blending::Additive;
+    pl_p.side = fs::Side::Double;
+    pl_p.uniforms["uThermalTex"] = fs::uniform(out.thermal_tex);
+    pl_p.uniforms["uSchlierenTex"] = fs::uniform(out.schlieren_tex);
+    pl_p.uniforms["uOpticsParams"] = out.optics_params_u;
+    out.plume_mesh = fs::make<fs::Mesh>(buildAxialLatheGeo(plume_prof, 32), fs::shaderMaterial(pl_p));
+    out.model_group->add(out.plume_mesh);
+  } else {
+    // Machined brushed-titanium 15-deg supersonic double-wedge diamond airfoil
+    const double t15 = std::tan(15.0 * 3.14159265358979323846 / 180.0);
+    const double half_y = (0.39 * t15) * kS;
+    fs::MaterialParams wg_p{};
+    wg_p.color = fs::Color(0x94a3b8u); wg_p.specular = fs::Color(0xf8fafcu); wg_p.shininess = 140.0;
+    auto wing = fs::make<fs::Mesh>(
+        buildExtrudedDiamondWedgeGeo(simX(-0.10) - simX(0.29), 0.0, simX(0.68) - simX(0.29), half_y, 0.14),
+        fs::phong(wg_p));
+    wing->position.set(simX(0.29), 0.0, 0.0);
+    wing->rotation.set(0.0, 0.0, -aoa_rad);
+    out.model_group->add(wing);
+  }
+
+  // 5. Translucent 3D Supersonic Shock-Cone Wavefront Shell (gives real 3D depth when orbiting!)
+  if (scen != SupersonicScenario::RocketMachDiamonds) {
+    const double beta = std::clamp(sim.summary().shock_angle_deg, 14.0, 58.0) * (3.14159265358979323846 / 180.0);
+    const double nose_x = (scen == SupersonicScenario::BluntCapsuleReentry) ? simX(-0.04) : simX(-0.14);
+    const double cone_len = 0.85;
+    std::vector<std::array<double, 2>> cprof;
+    for (int k = 0; k <= 20; ++k) {
+      const double u = static_cast<double>(k) / 20.0;
+      const double dx = cone_len * u;
+      const double r = (scen == SupersonicScenario::BluntCapsuleReentry)
+                           ? (0.14 * std::sqrt(u) + dx * std::tan(beta * 0.72))
+                           : (0.012 + dx * std::tan(beta));
+      cprof.push_back({nose_x + dx, std::min(r, 0.48)});
+    }
+    fs::MaterialParams sc_p{};
+    sc_p.vertexShader = kSchlierenPlumeVS;
+    sc_p.fragmentShader = kShockConeFS;
+    sc_p.transparent = true;
+    sc_p.depthWrite = false;
+    sc_p.blending = fs::Blending::Additive;
+    sc_p.side = fs::Side::Double;
+    sc_p.uniforms["uOpticsParams"] = out.optics_params_u;
+    out.shock_cone_mesh = fs::make<fs::Mesh>(buildAxialLatheGeo(cprof, 36), fs::shaderMaterial(sc_p));
+    out.model_group->add(out.shock_cone_mesh);
+  }
+
+  out.scene->add(out.model_group);
+  (void)simY;
+  setSupersonicSchlierenCameraView(out, 0);
+  syncSupersonicSchlieren3DPEScene(out, sim);
+  return out;
+}
+
+void syncSupersonicSchlieren3DPEScene(SupersonicSchlierenPeScene& pe_scene, const SupersonicSchlieren3DSolver& sim) {
+  const auto& cfg = sim.config();
+  const auto& s = sim.summary();
+
+  if (pe_scene.schlieren_tex && pe_scene.schlieren_tex->floatData) {
+    const auto& src = sim.schlierenFieldRGBA();
+    auto& dst = *pe_scene.schlieren_tex->floatData;
+    if (dst.size() == src.size()) {
+      std::copy(src.begin(), src.end(), dst.begin());
+      pe_scene.schlieren_tex->needsUpdate();
+    }
+  }
+  if (pe_scene.thermal_tex && pe_scene.thermal_tex->floatData) {
+    const auto& src = sim.thermalFieldRGBA();
+    auto& dst = *pe_scene.thermal_tex->floatData;
+    if (dst.size() == src.size()) {
+      std::copy(src.begin(), src.end(), dst.begin());
+      pe_scene.thermal_tex->needsUpdate();
+    }
+  }
+
+  if (pe_scene.optics_params_u) {
+    pe_scene.optics_params_u->value = fs::Vector4(
+        static_cast<double>(cfg.optics_mode),
+        cfg.knife_angle_deg * (3.14159265358979323846 / 180.0),
+        cfg.schlieren_gain,
+        s.sim_time_s);
+  }
+  if (pe_scene.flow_info_u) {
+    pe_scene.flow_info_u->value = fs::Vector4(
+        s.freestream_mach,
+        s.stagnation_temp_k * 0.001,
+        static_cast<double>(cfg.scenario),
+        cfg.nozzle_pressure_ratio);
+  }
+  if (pe_scene.heat_params_u) {
+    pe_scene.heat_params_u->value = fs::Vector4(
+        s.stagnation_temp_k * 0.001,
+        s.freestream_mach,
+        s.sim_time_s,
+        static_cast<double>(cfg.scenario));
+  }
+  if (pe_scene.glow_light) {
+    const bool hot = (cfg.scenario == SupersonicScenario::RocketMachDiamonds ||
+                      cfg.scenario == SupersonicScenario::BluntCapsuleReentry ||
+                      cfg.optics_mode == SchlierenOpticsMode::HypersonicPlasma);
+    pe_scene.glow_light->intensity = hot ? 1.45 : 0.35;
+  }
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

@@ -890,5 +890,21 @@
   "ui.m78_btn_p3": "120° Ultrawide",
   "ui.m78_btn_p4": "90° Periscope",
   "ui.m78_btn_p5": "Spherical Aberr.",
-  "ui.m78_reset": "Reset Optics Lab"
+  "ui.m78_reset": "Reset Optics Lab",
+  "showcase.supersonic_schlieren_41": "3D Supersonic Wind-Tunnel & Schlieren Shockwave Optics Lab (MUSCL-HLLC Mach 1.2-5.0, Bow Shock, Mach Diamonds & Rainbow BOS)",
+  "ui.m79_scen": "Supersonic Aerodynamic Regime",
+  "ui.m79_mode": "Optical Schlieren Diagnostics Mode",
+  "ui.m79_view": "3D Wind-Tunnel Camera",
+  "ui.m79_mach": "Freestream / Jet Mach Number (M)",
+  "ui.m79_aoa": "Angle of Attack (deg)",
+  "ui.m79_npr": "Nozzle Exit Pressure Ratio (p_e / p_amb)",
+  "ui.m79_knife": "Optical Knife-Edge Angle (deg)",
+  "ui.m79_gain": "Optical Schlieren Sensitivity Gain",
+  "ui.m79_plot": "Live Shock-Jump Profile: Density rho/rho0 (Cyan), Pressure p/p0 (Gold) & Mach (Magenta) vs RH Theory",
+  "ui.m79_btn_p1": "Bullet B&W",
+  "ui.m79_btn_p2": "Apollo Plasma",
+  "ui.m79_btn_p3": "Mach Diamonds",
+  "ui.m79_btn_p4": "Rainbow Wedge",
+  "ui.m79_btn_p5": "Shadowgraph",
+  "ui.m79_reset": "Reset Wind Tunnel"
 }

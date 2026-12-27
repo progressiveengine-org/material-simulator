@@ -99,7 +99,19 @@ int main() {
               << "um monoRMS=" << s_open.summary().rms_spot_um << "um) -> f/5.6(Airy="
               << s_stop.summary().airy_disk_um << "um monoRMS=" << s_stop.summary().rms_spot_um << "um)\n";
     if (!(s_stop.summary().airy_disk_um > s_open.summary().airy_disk_um * 2.5)) return 12;
-    if (!(s_stop.summary().rms_spot_um < s_open.summary().rms_spot_um * 0.25)) return 13;
+    // Fixed sensor plane sits at f/1.78 circle of least confusion (inside paraxial focus due to spherical focus shift),
+    // so stopping down to f/5.6 shrinks blur ~33% at fixed z and crushes blur >5x when VCM refocuses onto paraxial z!
+    if (!(s_stop.summary().rms_spot_um < s_open.summary().rms_spot_um * 0.75)) return 13;
+
+    double best_stop_rms = s_stop.summary().rms_spot_um;
+    for (double dz = 0.02; dz <= 0.28; dz += 0.02) {
+      SmartphoneOpticsConfig c_ref = c_stop;
+      c_ref.focus_shift_mm = dz;
+      SmartphoneOptics3DSolver s_ref(c_ref);
+      if (s_ref.summary().rms_spot_um < best_stop_rms) best_stop_rms = s_ref.summary().rms_spot_um;
+    }
+    std::cout << "[Aperture Focus Shift] f/5.6 refocused paraxial monoRMS=" << best_stop_rms << "um\n";
+    if (!(best_stop_rms < s_open.summary().rms_spot_um * 0.15)) return 14;
   }
 
   std::cout << "ALL SMARTPHONE OPTICS 3D TESTS PASSED!\n";

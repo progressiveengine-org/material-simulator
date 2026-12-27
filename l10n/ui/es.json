@@ -890,5 +890,21 @@
   "ui.m78_btn_p3": "120° Gran Ang.",
   "ui.m78_btn_p4": "90° Periscopio",
   "ui.m78_btn_p5": "Aberr. esférica",
-  "ui.m78_reset": "Reiniciar óptica"
+  "ui.m78_reset": "Reiniciar óptica",
+  "showcase.supersonic_schlieren_41": "Túnel de Viento Supersónico 3D y Óptica Schlieren (MUSCL-HLLC Mach 1.2-5.0, Onda de Choque, Diamantes de Mach y Rainbow BOS)",
+  "ui.m79_scen": "Régimen Aerodinámico Supersónico",
+  "ui.m79_mode": "Modo de Diagnóstico Óptico Schlieren",
+  "ui.m79_view": "Cámara 3D del Túnel de Viento",
+  "ui.m79_mach": "Número de Mach Libre / Chorro (M)",
+  "ui.m79_aoa": "Ángulo de Ataque (deg)",
+  "ui.m79_npr": "Relación de Presión de Tobera (p_e / p_amb)",
+  "ui.m79_knife": "Ángulo del Filo Óptico Schlieren (deg)",
+  "ui.m79_gain": "Sensibilidad Óptica Schlieren",
+  "ui.m79_plot": "Perfil de Choque en Vivo: Densidad rho/rho0 (Cian), Presión p/p0 (Oro) y Mach (Magenta)",
+  "ui.m79_btn_p1": "Bala B&N",
+  "ui.m79_btn_p2": "Plasma Apollo",
+  "ui.m79_btn_p3": "Diamantes Mach",
+  "ui.m79_btn_p4": "Cuña Arcoíris",
+  "ui.m79_btn_p5": "Shadowgraph",
+  "ui.m79_reset": "Reiniciar Túnel"
 }

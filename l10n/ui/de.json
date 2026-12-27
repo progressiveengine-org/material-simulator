@@ -890,5 +890,21 @@
   "ui.m78_btn_p3": "120° Weitwinkel",
   "ui.m78_btn_p4": "90° Periskop",
   "ui.m78_btn_p5": "Sphär. Aberr.",
-  "ui.m78_reset": "Optik zurücksetzen"
+  "ui.m78_reset": "Optik zurücksetzen",
+  "showcase.supersonic_schlieren_41": "3D-Überschall-Windkanal & Schlieren-Stoßwellenoptik (MUSCL-HLLC Mach 1,2-5,0, Kopfwelle, Mach-Diamanten & Rainbow BOS)",
+  "ui.m79_scen": "Überschall-Aerodynamik-Regime",
+  "ui.m79_mode": "Optischer Schlieren-Diagnosemodus",
+  "ui.m79_view": "3D-Windkanalkamera",
+  "ui.m79_mach": "Anström- / Strahl-Machzahl (M)",
+  "ui.m79_aoa": "Anstellwinkel (Grad)",
+  "ui.m79_npr": "Düsendruckverhältnis (p_e / p_amb)",
+  "ui.m79_knife": "Schlieren-Schneidenwinkel (Grad)",
+  "ui.m79_gain": "Optische Schlieren-Empfindlichkeit",
+  "ui.m79_plot": "Live-Stoßprofil: Dichte rho/rho0 (Cyan), Druck p/p0 (Gold) & Mach (Magenta) vs. RH-Theorie",
+  "ui.m79_btn_p1": "Projektil S/W",
+  "ui.m79_btn_p2": "Apollo Plasma",
+  "ui.m79_btn_p3": "Mach-Diamanten",
+  "ui.m79_btn_p4": "Rainbow-Keil",
+  "ui.m79_btn_p5": "Schattengrafik",
+  "ui.m79_reset": "Windkanal zurücksetzen"
 }

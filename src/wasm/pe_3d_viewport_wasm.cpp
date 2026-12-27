@@ -1024,6 +1024,16 @@ struct Pe3DViewportApp {
   std::string last_opt_json = "{}";
   std::string last_opt_spot_json = "{}";
 
+  // Scene 123 (Tab #79): 3D Supersonic Wind-Tunnel & Optical Schlieren / Shadowgraph / Mach-Diamond Lab
+  std::string sch_scen = "bullet_ogive";
+  int sch_mode = 0;
+  double sch_mach = 2.50, sch_aoa = 0.0, sch_npr = 0.58, sch_knife = 12.0, sch_gain = 1.25;
+  int sch_view = 0;
+  std::unique_ptr<ms::SupersonicSchlieren3DSolver> sch_sim;
+  ms::SupersonicSchlierenPeScene sch_pe{};
+  std::string last_sch_json = "{}";
+  std::string last_sch_prof_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -2770,6 +2780,31 @@ struct Pe3DViewportApp {
       orbit.target_yaw = -1.18; orbit.target_pitch = 0.16;
     } else {
       orbit.target_yaw = 0.30; orbit.target_pitch = 0.18;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
+  void rebuildSchlieren41() {
+    ms::SupersonicSchlierenConfig c{};
+    c.scenario = ms::parseSupersonicScenario(sch_scen);
+    c.optics_mode = static_cast<ms::SchlierenOpticsMode>(std::clamp(sch_mode, 0, 3));
+    c.mach_number = std::clamp(sch_mach, 1.15, 5.5);
+    c.angle_of_attack_deg = std::clamp(sch_aoa, -12.0, 12.0);
+    c.nozzle_pressure_ratio = std::clamp(sch_npr, 0.40, 1.85);
+    c.knife_angle_deg = std::clamp(sch_knife, 0.0, 180.0);
+    c.schlieren_gain = std::clamp(sch_gain, 0.35, 2.8);
+    c.warmup_steps = 190;
+    sch_sim = std::make_unique<ms::SupersonicSchlieren3DSolver>(c);
+    sch_pe = ms::buildSupersonicSchlieren3DPEScene(*sch_sim);
+    ms::setSupersonicSchlierenCameraView(sch_pe, sch_view);
+    if (sch_view == 1) {
+      orbit.target_yaw = 0.38; orbit.target_pitch = 0.14;
+    } else if (sch_view == 2) {
+      orbit.target_yaw = 0.06; orbit.target_pitch = 0.04;
+    } else if (sch_view == 3) {
+      orbit.target_yaw = 0.52; orbit.target_pitch = 0.12;
+    } else {
+      orbit.target_yaw = 0.08; orbit.target_pitch = 0.03;
     }
     orbit.target_zoom = 1.0;
   }
@@ -4531,7 +4566,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 122:  // Scene 122 (Tab #78): 3D Smartphone Multi-Element Aspheric & Tetraprism Optics Lab!
-      default:
         if (!opt_sim) rebuildOptics40();
         if (opt_sim && opt_pe.scene) {
           if (!paused) {
@@ -4549,6 +4583,26 @@ struct Pe3DViewportApp {
             tx = -0.30; ty = 0.46; tz = 0.0; dist = 1.05;
           } else {
             tx = 0.02; ty = 0.46; tz = 0.0; dist = long_fold ? 2.22 : 1.62;
+          }
+        }
+        break;
+      case 123:  // Scene 123 (Tab #79): 3D Supersonic Wind-Tunnel & Schlieren Shockwave Optics Lab!
+      default:
+        if (!sch_sim) rebuildSchlieren41();
+        if (sch_sim && sch_pe.scene) {
+          if (!paused) {
+            sch_sim->step(dt);
+            ms::syncSupersonicSchlieren3DPEScene(sch_pe, *sch_sim);
+          }
+          sc = sch_pe.scene.get(); cam = sch_pe.camera.get();
+          if (sch_view == 1) {
+            tx = 0.02; ty = 0.50; tz = 0.0; dist = 1.72;
+          } else if (sch_view == 2) {
+            tx = -0.26; ty = 0.50; tz = 0.02; dist = 0.92;
+          } else if (sch_view == 3) {
+            tx = 0.22; ty = 0.50; tz = 0.02; dist = 1.44;
+          } else {
+            tx = 0.0; ty = 0.50; tz = 0.0; dist = 1.58;
           }
         }
         break;
@@ -5368,6 +5422,10 @@ struct Pe3DViewportApp {
         title = "Visible Spectral Dispersion (435 nm g-Violet -> 486 nm F-Blue -> 532 nm Green -> 587 nm d-Yellow -> 656 nm C-Red)"; unit = "nm"; lo = 435.0; mid = 565.0; hi = 695.0;
         grad = "linear-gradient(90deg,#6d28d9,#2563eb,#10b981,#eab308,#f97316,#dc2626)";
         break;
+      case 123:
+        title = "Gladstone-Dale Supersonic Optical Density Gradient & Shock Compression (Expansion Fan -> Ambient -> Rankine-Hugoniot Shock)"; unit = "rho/rho0"; lo = 0.40; mid = 1.80; hi = 4.50;
+        grad = "linear-gradient(90deg,#0f172a,#38bdf8,#94a3b8,#f59e0b,#fef3c7)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -5415,7 +5473,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 122);
+  const int next = std::clamp(scene_index, 0, 123);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -5570,6 +5628,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // 3/4 precision optical cutaway framing for 7P Gullwing, Tetraprism & spectral rays!
     g_app.orbit.target_yaw = 0.30;
     g_app.orbit.target_pitch = 0.18;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 123 && g_app.active_scene != 123) {
+    // Crisp Schlieren optical wind-tunnel hero angle with subtle 3D model relief!
+    g_app.orbit.target_yaw = 0.08;
+    g_app.orbit.target_pitch = 0.03;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -9577,6 +9640,56 @@ PE3D_EXPORT const char* pe3d_optics_spot_json() {
   if (!g_app.opt_sim) g_app.rebuildOptics40();
   g_app.last_opt_spot_json = g_app.opt_sim ? g_app.opt_sim->spotDiagramJson() : "{}";
   return g_app.last_opt_spot_json.c_str();
+}
+
+// Scene 123 (Tab #79): 3D Supersonic Wind-Tunnel & Optical Schlieren / Mach-Diamond Exports
+PE3D_EXPORT void pe3d_set_schlieren_params(
+    const char* scen, int optics_mode, double mach, double aoa_deg,
+    double npr, double knife_deg, double gain, int force_reset) {
+  const std::string ns = (scen && *scen) ? std::string(scen) : std::string("bullet_ogive");
+  const bool need_rebuild = (force_reset != 0) || !g_app.sch_sim || (ns != g_app.sch_scen) ||
+                            (std::abs(aoa_deg - g_app.sch_aoa) > 0.25);
+  g_app.sch_scen = ns;
+  g_app.sch_mode = std::clamp(optics_mode, 0, 3);
+  g_app.sch_mach = std::clamp(mach, 1.15, 5.5);
+  g_app.sch_aoa = std::clamp(aoa_deg, -12.0, 12.0);
+  g_app.sch_npr = std::clamp(npr, 0.40, 1.85);
+  g_app.sch_knife = std::clamp(knife_deg, 0.0, 180.0);
+  g_app.sch_gain = std::clamp(gain, 0.35, 2.8);
+  if (!g_app.ready) return;
+  if (need_rebuild) {
+    g_app.rebuildSchlieren41();
+  } else {
+    ms::SupersonicSchlierenConfig c{};
+    c.scenario = ms::parseSupersonicScenario(g_app.sch_scen);
+    c.optics_mode = static_cast<ms::SchlierenOpticsMode>(g_app.sch_mode);
+    c.mach_number = g_app.sch_mach;
+    c.angle_of_attack_deg = g_app.sch_aoa;
+    c.nozzle_pressure_ratio = g_app.sch_npr;
+    c.knife_angle_deg = g_app.sch_knife;
+    c.schlieren_gain = g_app.sch_gain;
+    g_app.sch_sim->updateLiveControls(c);
+    if (g_app.sch_pe.scene) ms::syncSupersonicSchlieren3DPEScene(g_app.sch_pe, *g_app.sch_sim);
+  }
+}
+PE3D_EXPORT void pe3d_schlieren_set_view(int view_idx) {
+  g_app.sch_view = std::clamp(view_idx, 0, 3);
+  if (g_app.sch_pe.scene) ms::setSupersonicSchlierenCameraView(g_app.sch_pe, g_app.sch_view);
+  if (g_app.sch_view == 1) { g_app.orbit.target_yaw = 0.38; g_app.orbit.target_pitch = 0.14; }
+  else if (g_app.sch_view == 2) { g_app.orbit.target_yaw = 0.06; g_app.orbit.target_pitch = 0.04; }
+  else if (g_app.sch_view == 3) { g_app.orbit.target_yaw = 0.52; g_app.orbit.target_pitch = 0.12; }
+  else { g_app.orbit.target_yaw = 0.08; g_app.orbit.target_pitch = 0.03; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_schlieren_status_json() {
+  if (!g_app.sch_sim) g_app.rebuildSchlieren41();
+  g_app.last_sch_json = g_app.sch_sim ? g_app.sch_sim->statusJson() : "{}";
+  return g_app.last_sch_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_schlieren_profile_json() {
+  if (!g_app.sch_sim) g_app.rebuildSchlieren41();
+  g_app.last_sch_prof_json = g_app.sch_sim ? g_app.sch_sim->profileJson() : "{}";
+  return g_app.last_sch_prof_json.c_str();
 }
 
 }  // extern "C"

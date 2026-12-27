@@ -176,6 +176,7 @@ jobs:
             src/physics/solar_surface_3d_solver.cpp \
             src/physics/m249_meltdown_3d_solver.cpp \
             src/physics/smartphone_optics_3d_solver.cpp \
+            src/physics/supersonic_schlieren_3d_solver.cpp \
             external/progressive-engine/src/physics/pe_destructible_world.cpp \
             external/progressive-engine/src/physics/pe_glass_fracture.cpp \
             src/physics/vv_benchmark_suite.cpp \
