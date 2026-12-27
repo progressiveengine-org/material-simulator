@@ -422,13 +422,22 @@ void LensShapeAtlasGhost3DSolver::updateMetrics() {
   const double w_rms = summary_.rms_wavefront_waves;
   summary_.strehl_ratio = clampD(std::exp(-std::pow(2.0 * kPi * w_rms, 2.0)), 0.0, 1.0);
 
-  // Diffraction-limited and aberration-limited MTF50 for a circular aperture.
+  // Diffraction-limited MTF50 for a circular aperture: the incoherent OTF of an aberration-free
+  // circular pupil crosses 0.5 at ~0.404 of the cutoff 1/(lambda*F#), i.e. ~0.404/(2*lambda*F#).
   const double f_mm = std::max(0.05, std::abs(summary_.focal_length_mm));
   summary_.airy_diameter_um = 2.44 * lambda_mm * 1000.0 * (2.0 * cfg_.f_number);
-  summary_.diffraction_mtf50_lpmm = (f_mm > 0.0) ? 1450.0 / (cfg_.f_number * f_mm) : 0.0;
-  const double blur_um = std::abs(summary_.lsa_mm) * 1000.0 * na + 0.5 * summary_.airy_diameter_um;
-  summary_.mtf50_lpmm = (blur_um > 1.0e-3) ? (180.0 / blur_um) * 0.42 : summary_.diffraction_mtf50_lpmm;
-  summary_.mtf50_lpmm = std::min(summary_.mtf50_lpmm, summary_.diffraction_mtf50_lpmm);
+  const double cutoff_lpmm = 1000.0 / (2.0 * lambda_mm * 1000.0 * cfg_.f_number);
+  summary_.diffraction_mtf50_lpmm = 0.404 * cutoff_lpmm;
+
+  // Aberration blur is the marginal-ray spread referred to the focal plane. The two blur kernels
+  // are independent, so the half-contrast frequency degrades as 1/sqrt(1 + (geom/diff)^2): an
+  // aberration-free lens therefore sits exactly on the diffraction limit, and geometric blur can
+  // only pull it down.
+  const double geom_um = std::abs(summary_.lsa_mm) * 1000.0 * sin_u;
+  const double diff_um = 0.5 * summary_.airy_diameter_um;
+  const double degrade = std::sqrt(1.0 + (geom_um * geom_um) / (diff_um * diff_um));
+  summary_.mtf50_lpmm = summary_.diffraction_mtf50_lpmm / degrade;
+  (void)f_mm;
 
   // Off-axis coma from the real off-axis fan.
   double max_off = 0.0, min_off = 1.0e9;

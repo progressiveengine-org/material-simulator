@@ -487,6 +487,9 @@
     if (activeTab === "quantum_computing_bloch_62") {
       sc = 144;
     }
+    if (activeTab === "lens_shape_atlas_ghost_63") {
+      sc = 145;
+    }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
   }
