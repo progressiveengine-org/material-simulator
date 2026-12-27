@@ -1236,8 +1236,19 @@ struct Pe3DViewportApp {
   int qc_view = 0;
   std::unique_ptr<ms::QuantumComputingBloch3DSolver> qc_sim;
   ms::QuantumComputingBlochPeScene qc_pe{};
+
+  // Scene 145 (Tab #101): Smartphone Lens Shape Atlas & Stray-Light Ghost Lab
+  std::string lens_scen = "biconvex_symmetric";
+  std::string lens_glass = "crown_cop";
+  double lens_focal = 4.20, lens_fno = 4.00, lens_thick = 1.50, lens_field = 0.0, lens_lam = 587.6;
+  bool lens_ar = true, lens_ghosts = false, lens_aspheric = false;
+  int lens_view = 0;
+  std::unique_ptr<ms::LensShapeAtlasGhost3DSolver> lens_sim;
+  ms::LensShapeAtlasPeScene lens_pe{};
   std::string last_qc_json = "{}";
   std::string last_qc_plot_json = "{}";
+  std::string last_lens_json = "{}";
+  std::string last_lens_plot_json = "{}";
 
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
@@ -3501,6 +3512,31 @@ struct Pe3DViewportApp {
     orbit.target_zoom = 1.0;
   }
 
+  void rebuildLensAtlas() {
+    ms::LensShapeConfig c{};
+    c.scenario = ms::parseLensShapeScenario(lens_scen);
+    c.glass = ms::parseLensGlassKind(lens_glass);
+    c.focal_length_mm = std::clamp(lens_focal, 2.0, 12.0);
+    c.f_number = std::clamp(lens_fno, 1.4, 8.0);
+    c.thickness_mm = std::clamp(lens_thick, 0.35, 3.20);
+    c.field_angle_deg = std::clamp(lens_field, -20.0, 20.0);
+    c.wavelength_nm = std::clamp(lens_lam, 380.0, 750.0);
+    c.ar_coated = lens_ar;
+    c.show_ghosts = lens_ghosts;
+    c.aspheric = lens_aspheric;
+    lens_sim = std::make_unique<ms::LensShapeAtlasGhost3DSolver>(c);
+    lens_pe = ms::buildLensShapeAtlas3DPEScene(*lens_sim);
+    ms::setLensShapeAtlasCameraView(lens_pe, lens_view);
+    if (lens_view == 1) {
+      orbit.target_yaw = 1.57; orbit.target_pitch = 0.02;
+    } else if (lens_view == 2) {
+      orbit.target_yaw = 0.72; orbit.target_pitch = 0.30;
+    } else {
+      orbit.target_yaw = 0.74; orbit.target_pitch = 0.36;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
   void rebuildMpmTaylor() {
     if (const auto* al = ms::findSeedMaterial("al_6061_t6")) {
       ms::MlsMpm2DConfig cfg;
@@ -5615,6 +5651,29 @@ struct Pe3DViewportApp {
         }
         break;
       case 144:  // Scene 144 (Tab #100 - 100th LAB!): 3D Multi-Qubit Bloch Sphere Quantum Computing Lab!
+        if (!qc_sim) rebuildQuantumComputer62();
+        if (qc_sim && qc_pe.scene) {
+          if (!paused) {
+            qc_sim->step(dt);
+            ms::syncQuantumComputingBloch3DPEScene(qc_pe, *qc_sim);
+          }
+          sc = qc_pe.scene.get(); cam = qc_pe.camera.get();
+          tx = 0.0; ty = 0.10; tz = 0.0;
+          dist = (qc_view == 1) ? 6.25 : ((qc_view == 2) ? 6.00 : 5.95);
+        }
+        break;
+      case 145:  // Scene 145 (Tab #101): Smartphone Lens Shape Atlas & Stray-Light Ghost Lab!
+        if (!lens_sim) rebuildLensAtlas();
+        if (lens_sim && lens_pe.scene) {
+          if (!paused) {
+            lens_sim->step(dt);
+            ms::syncLensShapeAtlas3DPEScene(lens_pe, *lens_sim);
+          }
+          sc = lens_pe.scene.get(); cam = lens_pe.camera.get();
+          tx = 0.0; ty = 0.08; tz = 0.34;
+          dist = (lens_view == 1) ? 7.60 : ((lens_view == 2) ? 3.35 : 4.55);
+        }
+        break;
       default:
         if (!qc_sim) rebuildQuantumComputer62();
         if (qc_sim && qc_pe.scene) {
@@ -6537,6 +6596,10 @@ struct Pe3DViewportApp {
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
+        break;
+      case 145:
+        title = "Lens Shape Factor q & Spherical Aberration LSA (Best-Form Cyan <-> Biconvex Amber <-> Flat-First Crimson)"; unit = "mm LSA"; lo = -0.45; mid = -0.15; hi = 0.05;
+        grad = "linear-gradient(90deg,#06b6d4,#38bdf8,#fbbf24,#fb923c,#ef4444)";
         break;
     }
     char jbuf[320];
@@ -11941,6 +12004,58 @@ PE3D_EXPORT const char* pe3d_qc_plot_json() {
   if (!g_app.qc_sim) g_app.rebuildQuantumComputer62();
   g_app.last_qc_plot_json = g_app.qc_sim ? g_app.qc_sim->rabiPlotJson() : "{}";
   return g_app.last_qc_plot_json.c_str();
+}
+
+// ---- Scene 145 (Tab #101): Smartphone Lens Shape Atlas & Stray-Light Ghost Lab ----
+PE3D_EXPORT void pe3d_lens_set_params(const char* scenario, const char* glass, double focal_mm, double fno,
+                                      double thickness_mm, double field_deg, double wavelength_nm,
+                                      int ar_coated, int show_ghosts, int aspheric, int rebuild) {
+  const std::string next_scen = (scenario && scenario[0]) ? std::string(scenario) : g_app.lens_scen;
+  const std::string next_glass = (glass && glass[0]) ? std::string(glass) : g_app.lens_glass;
+  const bool changed = (next_scen != g_app.lens_scen) || (next_glass != g_app.lens_glass);
+  g_app.lens_scen = next_scen;
+  g_app.lens_glass = next_glass;
+  g_app.lens_focal = std::clamp(focal_mm, 2.0, 12.0);
+  g_app.lens_fno = std::clamp(fno, 1.4, 8.0);
+  g_app.lens_thick = std::clamp(thickness_mm, 0.35, 3.20);
+  g_app.lens_field = std::clamp(field_deg, -20.0, 20.0);
+  g_app.lens_lam = std::clamp(wavelength_nm, 380.0, 750.0);
+  g_app.lens_ar = (ar_coated != 0);
+  g_app.lens_ghosts = (show_ghosts != 0);
+  g_app.lens_aspheric = (aspheric != 0);
+  if (!g_app.lens_sim || rebuild != 0 || changed) {
+    g_app.rebuildLensAtlas();
+  } else {
+    ms::LensShapeConfig c = g_app.lens_sim->config();
+    c.focal_length_mm = g_app.lens_focal;
+    c.f_number = g_app.lens_fno;
+    c.thickness_mm = g_app.lens_thick;
+    c.field_angle_deg = g_app.lens_field;
+    c.wavelength_nm = g_app.lens_lam;
+    c.ar_coated = g_app.lens_ar;
+    c.show_ghosts = g_app.lens_ghosts;
+    c.aspheric = g_app.lens_aspheric;
+    g_app.lens_sim->updateLiveControls(c);
+    if (g_app.lens_pe.scene) ms::syncLensShapeAtlas3DPEScene(g_app.lens_pe, *g_app.lens_sim);
+  }
+}
+PE3D_EXPORT void pe3d_lens_set_view(int view_idx) {
+  g_app.lens_view = std::clamp(view_idx, 0, 2);
+  if (g_app.lens_pe.scene) ms::setLensShapeAtlasCameraView(g_app.lens_pe, g_app.lens_view);
+  if (g_app.lens_view == 1) { g_app.orbit.target_yaw = 1.57; g_app.orbit.target_pitch = 0.02; }
+  else if (g_app.lens_view == 2) { g_app.orbit.target_yaw = 0.72; g_app.orbit.target_pitch = 0.30; }
+  else { g_app.orbit.target_yaw = 0.74; g_app.orbit.target_pitch = 0.36; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_lens_status_json() {
+  if (!g_app.lens_sim) g_app.rebuildLensAtlas();
+  g_app.last_lens_json = g_app.lens_sim ? g_app.lens_sim->statusJson() : "{}";
+  return g_app.last_lens_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_lens_plot_json() {
+  if (!g_app.lens_sim) g_app.rebuildLensAtlas();
+  g_app.last_lens_plot_json = g_app.lens_sim ? g_app.lens_sim->shapeAtlasPlotJson() : "{}";
+  return g_app.last_lens_plot_json.c_str();
 }
 
 }  // extern "C"

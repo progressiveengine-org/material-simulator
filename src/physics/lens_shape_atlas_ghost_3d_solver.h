@@ -29,6 +29,7 @@ enum class LensGlassKind : int {
 };
 
 [[nodiscard]] LensShapeScenario parseLensShapeScenario(std::string_view name) noexcept;
+[[nodiscard]] LensGlassKind parseLensGlassKind(std::string_view name) noexcept;
 [[nodiscard]] std::string lensShapeScenarioName(LensShapeScenario s);
 [[nodiscard]] double evalLensGlassIndex(LensGlassKind kind, double lambda_um) noexcept;
 [[nodiscard]] double evalLensGlassAbbe(LensGlassKind kind) noexcept;

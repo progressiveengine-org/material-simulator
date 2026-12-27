@@ -36,6 +36,13 @@ LensShapeScenario parseLensShapeScenario(std::string_view name) noexcept {
   return LensShapeScenario::BiconvexSymmetric;
 }
 
+LensGlassKind parseLensGlassKind(std::string_view name) noexcept {
+  if (name == "flint_okp4" || name == "okp4" || name == "flint") return LensGlassKind::FlintOKP4;
+  if (name == "sapphire" || name == "al2o3") return LensGlassKind::Sapphire;
+  if (name == "nbk7" || name == "bk7" || name == "glass") return LensGlassKind::NBK7;
+  return LensGlassKind::CrownCOP;
+}
+
 std::string lensShapeScenarioName(LensShapeScenario s) {
   switch (s) {
     case LensShapeScenario::PlanoconvexCurvedFirst: return "planoconvex_curved_first";
