@@ -1210,7 +1210,7 @@
   "ui.m100_btn_p4": "Grover 2Q",
   "ui.m100_gate": "Apply H + CNOT Bell Gate!",
   "ui.m100_pi": "Pi Pulse (X Gate)",
-  "showcase.lens_shape_atlas_ghost_63": "Smartphone Lens Shape Atlas & Stray-Light Ghost Lab (6 Singlet Forms, Conic SA Nulling, MTF & Fresnel Ghosts)",
+  "showcase.lens_shape_atlas_ghost_63": "Smartphone Lens Shape Atlas & Stray-Light Ghost Lab (9 Singlet Forms Including Diverging, Conic SA Nulling, MTF & Fresnel Ghosts)",
   "ui.m101_scen": "Lens Form Factor",
   "ui.m101_glass": "Optical Material",
   "ui.m101_view": "3D Camera",
@@ -1228,5 +1228,7 @@
   "ui.m101_ghost": "Toggle Ghost Path",
   "ui.m101_plot": "Shape Atlas: Spherical Aberration LSA Ranking by Form Factor",
   "ui.m101_btn_p6": "Biconcave",
-  "ui.m101_btn_p7": "Plano-Concave"
+  "ui.m101_btn_p7": "Plano-Concave",
+  "ui.m101_btn_p8": "Positive Meniscus",
+  "ui.m101_btn_p9": "Negative Meniscus"
 }

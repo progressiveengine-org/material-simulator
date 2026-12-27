@@ -6598,7 +6598,7 @@ struct Pe3DViewportApp {
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
         break;
       case 145:
-        title = "Lens Shape Factor q & Spherical Aberration LSA (Best-Form Cyan <-> Biconvex Amber <-> Flat-First Crimson)"; unit = "mm LSA"; lo = -0.45; mid = -0.15; hi = 0.05;
+        title = "Lens Shape Factor q & Spherical Aberration LSA (Best-Form Cyan <-> Biconvex Amber <-> Flat-First Crimson)"; unit = "mm LSA"; lo = -0.40; mid = 0.0; hi = 0.40;
         grad = "linear-gradient(90deg,#06b6d4,#38bdf8,#fbbf24,#fb923c,#ef4444)";
         break;
     }

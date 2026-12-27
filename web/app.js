@@ -1873,7 +1873,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=152";
+  const WASM_VER = "v=153";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -13969,6 +13969,10 @@
       "BICONCAVE (f = -4.2 mm): the textbook diverging element - its spherical aberration flips sign versus the biconvex form!"],
     ["btn-m101-p7", "planoconcave_flat_first", 1,
       "PLANO-CONCAVE FLAT FIRST: the exact optical mirror of the plano-convex flat-first case - same |LSA|, opposite sign!"],
+    ["btn-m101-p8", "positive_meniscus", 1,
+      "POSITIVE MENISCUS (q = +2): both surfaces bow the same way - a converging meniscus, the workhorse of a telephoto relay!"],
+    ["btn-m101-p9", "negative_meniscus", 1,
+      "NEGATIVE MENISCUS (q = +2, f = -4.2 mm): the strongly diverging front element of an ultrawide group!"],
   ];
   for (const [id, scen, view, msg] of lensBtnBindings) {
     const el = document.getElementById(id);
