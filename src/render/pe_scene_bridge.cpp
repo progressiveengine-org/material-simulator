@@ -32729,6 +32729,519 @@ void syncDielectricBreakdown3DPEScene(DielectricBreakdownPeScene& pe_scene, cons
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 125 (Tab #81): 3D Soap-Film Thin-Film Spectral Interference & Bursting Lab
+//   - Exact CIE 1931 (380-780 nm) Airy-Fresnel multi-beam interference via 256x32 GL_RGBA32F LUT!
+//   - Live 128x128 Marangoni swirl & gravity-drainage thickness field (Newton Black Film < 35 nm!)
+//   - Studio softbox curved reflections + exact 120-deg clipped Plateau Double-Bubble + curved septum!
+//   - Slow-motion Taylor-Culick retracting beaded rim & 180 tangential micro-mist droplets!
+// ============================================================================
+namespace {
+
+const char* kSoapFilmVS = R"(
+uniform vec4 uSoapParams;  // x=time, y=hole_theta_rad, z=scenario_id, w=wobble_amp
+varying vec2 vUv;
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+varying vec3 vLocalPos;
+
+void main() {
+  vUv = uv;
+  vec3 pos = position;
+  vec3 nrm = normal;
+  float tm = uSoapParams.x;
+  float wob = uSoapParams.w;
+  if (wob > 0.001) {
+    // Real Rayleigh quadrupole capillary breathing modes (l=2, 3 spherical harmonics!)
+    float th = acos(clamp(nrm.y, -1.0, 1.0));
+    float ph = atan(nrm.z, nrm.x);
+    float y20 = 0.5 * (3.0 * cos(th) * cos(th) - 1.0);
+    float y31 = sin(th) * (5.0 * cos(th) * cos(th) - 1.0) * cos(ph + tm * 1.4);
+    float disp = wob * (0.018 * y20 * sin(tm * 3.1) + 0.008 * y31 * cos(tm * 4.7));
+    pos += nrm * disp;
+  }
+  vLocalPos = pos;
+  vec4 wp = modelMatrix * vec4(pos, 1.0);
+  vWorldPos = wp.xyz;
+  vNormalW = normalize(mat3(modelMatrix) * nrm);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kSoapFilmFS = R"(
+precision highp float;
+uniform sampler2D uFilmFieldTex;  // 128x128: r=h_nm/1400, g=vorticity, b=terrace, a=1
+uniform sampler2D uAiryLutTex;    // 256x32: exact CIE 1931 380-780 nm Airy-Fresnel linear RGB!
+uniform vec4 uSoapParams;         // x=time, y=hole_theta_rad, z=scenario_id, w=wobble_amp
+uniform vec4 uOptInfo;            // x=n_film, y=burst_active, z=min_h_um, w=mean_h_um
+varying vec2 vUv;
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+varying vec3 vLocalPos;
+
+vec4 sampleBilinSoap(sampler2D tex, vec2 uv, vec2 dims) {
+  vec2 p = clamp(uv, 0.001, 0.999) * dims - 0.5;
+  vec2 f = fract(p);
+  vec2 base = (floor(p) + 0.5) / dims;
+  vec2 dx = vec2(1.0 / dims.x, 0.0);
+  vec2 dy = vec2(0.0, 1.0 / dims.y);
+  return mix(mix(texture2D(tex, base), texture2D(tex, base + dx), f.x),
+             mix(texture2D(tex, base + dy), texture2D(tex, base + dx + dy), f.x), f.y);
+}
+
+void main() {
+  int scen = int(uSoapParams.z + 0.5);
+  float hole_th = uSoapParams.y;
+  float burst_on = uOptInfo.y;
+  float tm = uSoapParams.x;
+
+  vec3 N = normalize(vNormalW);
+  if (!gl_FrontFacing) N = -N;
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  float cos_i = clamp(abs(dot(N, V)), 0.04, 1.0);
+
+  // Taylor-Culick high-speed bursting rim cutout & thickened beaded liquid torus lip!
+  float rim_glow = 0.0;
+  if (burst_on > 0.5 && (scen == 0 || scen == 2) && hole_th > 0.02) {
+    // Polar angle theta from top apex (+Y)
+    vec3 dir_loc = normalize(vLocalPos);
+    float polar_th = acos(clamp(dir_loc.y, -1.0, 1.0));
+    float azim = atan(dir_loc.z, dir_loc.x);
+    // Rayleigh-Plateau capillary fingering instability along retracting rim!
+    float rim_edge = hole_th + 0.016 * sin(azim * 24.0 + tm * 18.0) + 0.009 * cos(azim * 42.0 - tm * 24.0);
+    if (polar_th < rim_edge) discard;
+    float d_rim = polar_th - rim_edge;
+    float bead = 0.72 + 0.28 * sin(azim * 36.0 + tm * 14.0);
+    rim_glow = exp(-d_rim * 34.0) * bead;
+  }
+
+  // Sample live Marangoni gravity-draining film thickness h(u, v) in [0..1] (= 0..1400 nm)
+  vec4 fdata = sampleBilinSoap(uFilmFieldTex, vUv, vec2(128.0, 128.0));
+  float h_norm = clamp(fdata.r + rim_glow * 0.22, 0.005, 0.995);
+
+  // Exact CIE 1931 380-780 nm Airy-Fresnel multi-beam spectral reflectance from precomputed LUT!
+  float lut_v = clamp((cos_i - 0.05) / 0.95, 0.01, 0.99);
+  vec4 airy = sampleBilinSoap(uAiryLutTex, vec2(h_norm, lut_v), vec2(256.0, 32.0));
+  // Boost perceptual gain (real soap film reflects ~4-16% of bright studio illumination against dark velvet backdrop!)
+  vec3 irid = airy.rgb * 11.5;
+
+  // Dual photographic studio softbox window specular reflections (key overhead softbox + cool cyan side fill!)
+  vec3 R = reflect(-V, N);
+  vec3 L_key = normalize(vec3(-0.42, 0.76, 0.50));
+  vec3 L_fill = normalize(vec3(0.75, 0.32, 0.58));
+  // Softbox rectangular window reflection approximation
+  float sb_key = smoothstep(0.90, 0.985, dot(R, L_key));
+  float sb_fill = smoothstep(0.84, 0.96, dot(R, L_fill));
+  float spec_sharp = pow(max(dot(R, L_key), 0.0), 110.0) * 1.15 + pow(max(dot(R, L_fill), 0.0), 48.0) * 0.45;
+
+  // Grazing Fresnel silhouette brilliance (characteristic glass-clear double rim of a real soap bubble!)
+  float fres = pow(1.0 - cos_i, 2.8);
+  vec3 studio_refl = vec3(1.00, 0.99, 0.96) * (sb_key * 0.78 + spec_sharp)
+                   + vec3(0.72, 0.88, 1.00) * (sb_fill * 0.36 + fres * 0.28);
+
+  // Subtle silvery-black Newton Black Film sheen when h < 45 nm (h_norm < 0.032)
+  float nbf = 1.0 - smoothstep(0.018, 0.042, h_norm);
+
+  vec3 col = irid * (0.78 + 0.65 * fres) + studio_refl * (1.0 - 0.45 * nbf);
+  // Bright glistening thickened water bead right along the retracting Taylor-Culick burst rim!
+  col += vec3(0.92, 0.98, 1.00) * rim_glow * 1.45;
+
+  // Tone-map smoothly to preserve ultra-vivid Newton magenta/cyan/gold saturation without white clipping
+  col = col / (1.0 + 0.36 * col);
+  col = pow(max(col, vec3(0.0)), vec3(0.92));
+
+  float alpha = clamp(0.16 + 0.52 * fres + length(irid) * 0.32 + sb_key * 0.55 + rim_glow * 0.75, 0.10, 0.96);
+  if (nbf > 0.65) alpha = clamp(0.14 + 0.45 * fres + sb_key * 0.45, 0.10, 0.75);
+  gl_FragColor = vec4(col, alpha);
+}
+)";
+
+// Build exact clipped spherical cap along X-axis centered at (cx, 0, 0) with radius R for polar angle alpha in [a_min..a_max]
+// where alpha=0 is +X pole, alpha=pi is -X pole (allows exact 120-deg Plateau Double-Bubble with zero overlap!)
+std::shared_ptr<fs::BufferGeometry> buildClippedSphereCapXGeo(
+    double cx, double R, double a_min, double a_max, int n_a, int n_phi) {
+  std::vector<float> pos, nrm, uvs;
+  std::vector<std::uint32_t> idx;
+  constexpr double kTwoPi = 6.28318530717958647692;
+  for (int i = 0; i <= n_a; ++i) {
+    const double t = static_cast<double>(i) / static_cast<double>(n_a);
+    const double a = a_min + (a_max - a_min) * t;
+    const double ca = std::cos(a);
+    const double sa = std::sin(a);
+    for (int j = 0; j <= n_phi; ++j) {
+      const double u = static_cast<double>(j) / static_cast<double>(n_phi);
+      const double phi = kTwoPi * u;
+      const double cp = std::cos(phi);
+      const double sp = std::sin(phi);
+      const double nx = ca;
+      const double ny = sa * sp;
+      const double nz = sa * cp;
+      pos.push_back(static_cast<float>(cx + R * nx));
+      pos.push_back(static_cast<float>(R * ny));
+      pos.push_back(static_cast<float>(R * nz));
+      nrm.push_back(static_cast<float>(nx));
+      nrm.push_back(static_cast<float>(ny));
+      nrm.push_back(static_cast<float>(nz));
+      // Map vertical world Y directly to UV.y so gravity drainage & Newton bands flow downward identically!
+      const float v_grav = std::clamp(static_cast<float>(0.5 + 0.5 * ny), 0.01f, 0.99f);
+      uvs.push_back(static_cast<float>(u));
+      uvs.push_back(v_grav);
+    }
+  }
+  const int stride = n_phi + 1;
+  for (int i = 0; i < n_a; ++i) {
+    for (int j = 0; j < n_phi; ++j) {
+      const std::uint32_t a0 = static_cast<std::uint32_t>(i * stride + j);
+      const std::uint32_t b0 = a0 + 1;
+      const std::uint32_t c0 = a0 + static_cast<std::uint32_t>(stride);
+      const std::uint32_t d0 = c0 + 1;
+      idx.insert(idx.end(), {a0, c0, b0, b0, c0, d0});
+    }
+  }
+  auto g = fs::make<fs::BufferGeometry>();
+  g->setAttribute("position", fs::attr(std::move(pos), 3));
+  g->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  g->setAttribute("uv", fs::attr(std::move(uvs), 2));
+  g->setIndex(idx);
+  g->computeBoundingSphere();
+  return g;
+}
+
+// Build circular macro soap film disc inside brass wire frame (with gentle natural airflow pillow curvature!)
+std::shared_ptr<fs::BufferGeometry> buildWireFrameDiscGeo(double R, int n_r, int n_phi) {
+  std::vector<float> pos, nrm, uvs;
+  std::vector<std::uint32_t> idx;
+  constexpr double kTwoPi = 6.28318530717958647692;
+  for (int i = 0; i <= n_r; ++i) {
+    const double fr = static_cast<double>(i) / static_cast<double>(n_r);
+    const double rad = R * fr;
+    const double bulge_z = 0.038 * (1.0 - fr * fr);  // Gentle glossy wind-pillow curvature for studio reflections!
+    const double dzdr = -0.076 * fr / std::max(R, 0.01);
+    for (int j = 0; j <= n_phi; ++j) {
+      const double phi = kTwoPi * static_cast<double>(j) / static_cast<double>(n_phi);
+      const double x = rad * std::cos(phi);
+      const double y = rad * std::sin(phi);
+      const double nx = -dzdr * std::cos(phi);
+      const double ny = -dzdr * std::sin(phi);
+      const double nz = 1.0;
+      const double nl = std::sqrt(nx * nx + ny * ny + nz * nz);
+      pos.push_back(static_cast<float>(x));
+      pos.push_back(static_cast<float>(y));
+      pos.push_back(static_cast<float>(bulge_z));
+      nrm.push_back(static_cast<float>(nx / nl));
+      nrm.push_back(static_cast<float>(ny / nl));
+      nrm.push_back(static_cast<float>(nz / nl));
+      uvs.push_back(std::clamp(static_cast<float>(0.5 + 0.5 * (x / R)), 0.01f, 0.99f));
+      uvs.push_back(std::clamp(static_cast<float>(0.5 + 0.5 * (y / R)), 0.01f, 0.99f));
+    }
+  }
+  const int stride = n_phi + 1;
+  for (int i = 0; i < n_r; ++i) {
+    for (int j = 0; j < n_phi; ++j) {
+      const std::uint32_t a = static_cast<std::uint32_t>(i * stride + j);
+      const std::uint32_t b = a + 1;
+      const std::uint32_t c = a + static_cast<std::uint32_t>(stride);
+      const std::uint32_t d = c + 1;
+      idx.insert(idx.end(), {a, b, c, b, d, c});
+    }
+  }
+  auto g = fs::make<fs::BufferGeometry>();
+  g->setAttribute("position", fs::attr(std::move(pos), 3));
+  g->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  g->setAttribute("uv", fs::attr(std::move(uvs), 2));
+  g->setIndex(idx);
+  g->computeBoundingSphere();
+  return g;
+}
+
+// Single-draw-call batched glistening octahedron micro-mist droplets ejected off retracting Taylor-Culick rim!
+void populateBurstMistGeo(fs::BufferGeometry& geo, const std::vector<BurstMistDroplet>& drops) {
+  std::vector<float> pos, nrm, uvs;
+  std::vector<std::uint32_t> idx;
+  static const float kVerts[6][3] = {{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
+  static const int kTris[8][3] = {{0,2,4},{4,2,1},{1,2,5},{5,2,0},{4,3,0},{1,3,4},{5,3,1},{0,3,5}};
+  for (const auto& d : drops) {
+    if (!d.active) continue;
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+    const float r = d.radius;
+    for (int v = 0; v < 6; ++v) {
+      pos.push_back(d.pos[0] + kVerts[v][0] * r);
+      pos.push_back(d.pos[1] + kVerts[v][1] * r);
+      pos.push_back(d.pos[2] + kVerts[v][2] * r);
+      nrm.push_back(kVerts[v][0]);
+      nrm.push_back(kVerts[v][1]);
+      nrm.push_back(kVerts[v][2]);
+      uvs.push_back(0.5f);
+      uvs.push_back(0.5f);
+    }
+    for (int t = 0; t < 8; ++t) {
+      idx.push_back(base + static_cast<std::uint32_t>(kTris[t][0]));
+      idx.push_back(base + static_cast<std::uint32_t>(kTris[t][1]));
+      idx.push_back(base + static_cast<std::uint32_t>(kTris[t][2]));
+    }
+  }
+  if (pos.empty()) {
+    pos = {0,0,0, 0,0,0, 0,0,0};
+    nrm = {0,1,0, 0,1,0, 0,1,0};
+    uvs = {0,0, 0,0, 0,0};
+    idx = {0,1,2};
+  }
+  geo.setAttribute("position", fs::attr(std::move(pos), 3));
+  geo.setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo.setAttribute("uv", fs::attr(std::move(uvs), 2));
+  geo.setIndex(idx);
+  geo.computeBoundingSphere();
+}
+
+}  // namespace
+
+void setSoapFilmCameraView(SoapFilmOpticsPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // Macro iridescent film close-up
+    pe_scene.camera->position.set(0.14, 0.48, 0.72);
+    pe_scene.camera->lookAt(0.0, 0.44, 0.0);
+  } else if (pe_scene.view_mode == 2) {
+    // 120-deg Plateau junction / front profile
+    pe_scene.camera->position.set(0.0, 0.44, 1.12);
+    pe_scene.camera->lookAt(0.0, 0.44, 0.0);
+  } else if (pe_scene.view_mode == 3) {
+    // Top apex Newton Black Film & bursting pole close-up!
+    pe_scene.camera->position.set(0.32, 0.96, 0.56);
+    pe_scene.camera->lookAt(0.0, 0.48, 0.0);
+  } else {
+    // 0: 3/4 Dark-Velvet Optics Studio Hero
+    pe_scene.camera->position.set(0.38, 0.56, 1.04);
+    pe_scene.camera->lookAt(0.0, 0.44, 0.0);
+  }
+  pe_scene.camera->updateProjectionMatrix();
+}
+
+SoapFilmOpticsPeScene buildSoapFilmOptics3DPEScene(const SoapFilmOptics3DSolver& sim) {
+  SoapFilmOpticsPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  // Deep optical dark-velvet photography backdrop so iridescent soap interference colors pop like magic!
+  out.scene->background = fs::Color(0x03050au);
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 10.0, 0.02, 40.0);
+
+  auto amb = fs::ambientLight(fs::Color(0x94a3b8u), 0.35);
+  out.scene->add(amb);
+  auto key = fs::directionalLight(fs::Color(0xffffffu), 1.35);
+  key->position.set(-1.2, 2.4, 1.8);
+  out.scene->add(key);
+  auto fill = fs::directionalLight(fs::Color(0x93c5fdu), 0.75);
+  fill->position.set(1.8, 0.9, 1.4);
+  out.scene->add(fill);
+
+  // Dark glossy studio pedestal base
+  {
+    fs::MaterialParams tb_p{};
+    tb_p.color = fs::Color(0x0a0e18u); tb_p.specular = fs::Color(0x475569u); tb_p.shininess = 90.0;
+    auto base = fs::make<fs::Mesh>(fs::boxGeometry(2.6, 0.05, 1.8), fs::phong(tb_p));
+    base->position.set(0.0, -0.025, 0.0);
+    out.scene->add(base);
+  }
+
+  // Dual GL_RGBA32F Optical Textures: Live 128x128 Marangoni Thickness + Exact 256x32 CIE Airy-Fresnel LUT!
+  {
+    std::vector<float> f_init = sim.filmFieldRGBA();
+    out.film_tex = fs::dataTextureFloat(
+        std::move(f_init), SoapFilmOptics3DSolver::kGridW, SoapFilmOptics3DSolver::kGridH, fs::PixelFormat::RGBA);
+    out.film_tex->wrapS = fs::Wrapping::Repeat;
+    out.film_tex->wrapT = fs::Wrapping::ClampToEdge;
+    out.film_tex->magFilter = fs::Filter::Nearest;
+    out.film_tex->minFilter = fs::Filter::Nearest;
+    out.film_tex->generateMipmaps = false;
+
+    std::vector<float> l_init = sim.airyLutRGBA();
+    out.airy_lut_tex = fs::dataTextureFloat(
+        std::move(l_init), SoapFilmOptics3DSolver::kLutW, SoapFilmOptics3DSolver::kLutH, fs::PixelFormat::RGBA);
+    out.airy_lut_tex->wrapS = fs::Wrapping::ClampToEdge;
+    out.airy_lut_tex->wrapT = fs::Wrapping::ClampToEdge;
+    out.airy_lut_tex->magFilter = fs::Filter::Nearest;
+    out.airy_lut_tex->minFilter = fs::Filter::Nearest;
+    out.airy_lut_tex->generateMipmaps = false;
+  }
+
+  const auto scen = sim.config().scenario;
+  const double wobble = (scen == SoapFilmScenario::GiantSoapBubble) ? 1.0 : 0.0;
+  out.soap_params_u = fs::uniform(fs::Vector4(
+      sim.summary().sim_time_s,
+      sim.summary().hole_angle_deg * (3.14159265358979323846 / 180.0),
+      static_cast<double>(scen),
+      wobble));
+  out.opt_info_u = fs::uniform(fs::Vector4(
+      sim.config().refractive_index,
+      sim.summary().burst_active ? 1.0 : 0.0,
+      sim.summary().min_thickness_nm * 0.001,
+      sim.summary().mean_thickness_nm * 0.001));
+
+  fs::MaterialParams sp{};
+  sp.transparent = true;
+  sp.depthWrite = false;
+  sp.side = fs::Side::Double;
+  auto soap_mat = fs::shaderMaterial(
+      kSoapFilmVS, kSoapFilmFS,
+      {{"uFilmFieldTex", fs::uniform(out.film_tex)},
+       {"uAiryLutTex", fs::uniform(out.airy_lut_tex)},
+       {"uSoapParams", out.soap_params_u},
+       {"uOptInfo", out.opt_info_u}},
+      sp);
+
+  out.soap_group = fs::make<fs::Group>();
+  out.soap_group->position.set(0.0, 0.44, 0.0);
+
+  if (scen == SoapFilmScenario::DoubleBubblePlateau) {
+    // EXACT 120-DEGREE PLATEAU DOUBLE BUBBLE (Zero overlapping interiors + exact curved Young-Laplace septum!)
+    const double R1 = 0.27;
+    const double R2 = R1 * sim.config().radius_ratio;
+    const double d = std::sqrt(R1 * R1 + R2 * R2 - R1 * R2);  // Exact Law of Cosines for 120 deg!
+    const double c1_x = -0.5 * d;
+    const double c2_x = +0.5 * d;
+    // Exact Plateau border ring plane x_ring and ring radius r_ring!
+    const double x_rel = (d * d + R1 * R1 - R2 * R2) / (2.0 * d);
+    const double x_ring = c1_x + x_rel;
+    const double r_ring = std::sqrt(std::max(1.0e-5, R1 * R1 - x_rel * x_rel));
+    const double a1_ring = std::acos(std::clamp(x_rel / R1, -0.999, 0.999));
+    const double a2_ring = std::acos(std::clamp((x_ring - c2_x) / R2, -0.999, 0.999));
+
+    // Left outer bubble cap (alpha from a1_ring .. pi)
+    auto cap1 = fs::make<fs::Mesh>(buildClippedSphereCapXGeo(c1_x, R1, a1_ring, 3.14159265358979323846, 40, 56), soap_mat);
+    out.soap_group->add(cap1);
+    // Right outer bubble cap (alpha from 0 .. a2_ring)
+    auto cap2 = fs::make<fs::Mesh>(buildClippedSphereCapXGeo(c2_x, R2, 0.0, a2_ring, 40, 56), soap_mat);
+    out.soap_group->add(cap2);
+
+    // Exact Young-Laplace curved shared septum (1/Rs = 1/R2 - 1/R1, bulging into larger bubble 1!)
+    const double Rs = evalPlateauSeptumRadius(R1, R2);
+    if (Rs < 12.0) {
+      // Septum sphere center lies to the right at c_s = x_ring + sqrt(Rs^2 - r_ring^2), cap spans alpha near pi!
+      const double dx_s = std::sqrt(std::max(1.0e-6, Rs * Rs - r_ring * r_ring));
+      const double cs_x = x_ring + dx_s;
+      const double a_s = std::acos(std::clamp(-dx_s / Rs, -0.999, 0.999));
+      auto sept = fs::make<fs::Mesh>(buildClippedSphereCapXGeo(cs_x, Rs, a_s, 3.14159265358979323846, 20, 48), soap_mat);
+      out.soap_group->add(sept);
+    } else {
+      // Equal radii (R1 = R2) -> exact flat circular septum at x = x_ring!
+      auto sept = fs::make<fs::Mesh>(fs::circleGeometry(r_ring, 48), soap_mat);
+      sept->rotation.set(0.0, 1.5707963, 0.0);
+      sept->position.set(x_ring, 0.0, 0.0);
+      out.soap_group->add(sept);
+    }
+
+    // Crisp glistening Plateau-border liquid meniscus ring highlighting the exact 120-deg junction!
+    fs::MaterialParams pb_p{};
+    pb_p.color = fs::Color(0xe0f2feu); pb_p.specular = fs::Color(0xffffffu); pb_p.shininess = 180.0;
+    pb_p.transparent = true; pb_p.opacity = 0.72;
+    auto ring = fs::make<fs::Mesh>(fs::torusGeometry(r_ring, 0.0042, 10, 56), fs::phong(pb_p));
+    ring->rotation.set(0.0, 1.5707963, 0.0);
+    ring->position.set(x_ring, 0.0, 0.0);
+    out.soap_group->add(ring);
+  } else if (scen == SoapFilmScenario::WireFrameCatenoid) {
+    // Gleaming Machined Brass Macro Circular Dip-Frame + Iridescent Vertical Gravity-Draining Soap Film!
+    fs::MaterialParams br_p{};
+    br_p.color = fs::Color(0xdca030u); br_p.specular = fs::Color(0xfffbebu); br_p.shininess = 165.0;
+    auto br_mat = fs::phong(br_p);
+    auto hoop = fs::make<fs::Mesh>(fs::torusGeometry(0.35, 0.011, 18, 64), br_mat);
+    out.soap_group->add(hoop);
+    // Brass laboratory dip stem down to pedestal
+    auto stem = fs::make<fs::Mesh>(fs::cylinderGeometry(0.009, 0.013, 0.14, 16), br_mat);
+    stem->position.set(0.0, -0.41, 0.0);
+    out.soap_group->add(stem);
+    auto foot = fs::make<fs::Mesh>(fs::cylinderGeometry(0.07, 0.085, 0.03, 24), br_mat);
+    foot->position.set(0.0, -0.43, 0.0);
+    out.soap_group->add(foot);
+
+    // Slightly pillowed circular iridescent soap membrane inside the brass ring!
+    auto film = fs::make<fs::Mesh>(buildWireFrameDiscGeo(0.346, 28, 64), soap_mat);
+    out.soap_group->add(film);
+  } else {
+    // GiantSoapBubble or CulickRimBurst: 64x48 high-res translucent iridescent sphere!
+    auto sph = fs::make<fs::Mesh>(fs::sphereGeometry(0.34, 64, 48), soap_mat);
+    out.soap_group->add(sph);
+
+    if (scen == SoapFilmScenario::CulickRimBurst) {
+      // Sharp gleaming steel puncture needle poised right above the bursting north pole!
+      fs::MaterialParams nd_p{};
+      nd_p.color = fs::Color(0xcbd5e1u); nd_p.specular = fs::Color(0xffffffu); nd_p.shininess = 180.0;
+      auto needle = fs::make<fs::Mesh>(fs::cylinderGeometry(0.006, 0.001, 0.24, 14), fs::phong(nd_p));
+      needle->position.set(0.0, 0.45, 0.0);
+      out.soap_group->add(needle);
+    } else {
+      // Sleek brass soap-bubble wand ring hovering just below floating giant bubble
+      fs::MaterialParams br_p{};
+      br_p.color = fs::Color(0xdca030u); br_p.specular = fs::Color(0xfffbebu); br_p.shininess = 155.0;
+      auto wand = fs::make<fs::Mesh>(fs::torusGeometry(0.11, 0.006, 12, 40), fs::phong(br_p));
+      wand->rotation.set(1.5707963, 0.0, 0.0);
+      wand->position.set(0.0, -0.375, 0.0);
+      out.soap_group->add(wand);
+    }
+  }
+
+  out.scene->add(out.soap_group);
+
+  // Single-draw-call batched glistening micro-mist spray cloud ejected off the Taylor-Culick bursting rim!
+  {
+    auto mgeo = fs::make<fs::BufferGeometry>();
+    populateBurstMistGeo(*mgeo, sim.droplets());
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(0xe0f2feu);
+    mp.specular = fs::Color(0xffffffu);
+    mp.emissive = fs::Color(0x38bdf8u);
+    mp.shininess = 180.0;
+    out.mist_mesh = fs::make<fs::Mesh>(mgeo, fs::phong(mp));
+    out.scene->add(out.mist_mesh);
+  }
+
+  setSoapFilmCameraView(out, 0);
+  syncSoapFilmOptics3DPEScene(out, sim);
+  return out;
+}
+
+void syncSoapFilmOptics3DPEScene(SoapFilmOpticsPeScene& pe_scene, const SoapFilmOptics3DSolver& sim) {
+  const auto& cfg = sim.config();
+  const auto& s = sim.summary();
+
+  if (pe_scene.film_tex && pe_scene.film_tex->floatData) {
+    const auto& src = sim.filmFieldRGBA();
+    auto& dst = *pe_scene.film_tex->floatData;
+    if (dst.size() == src.size()) {
+      std::copy(src.begin(), src.end(), dst.begin());
+      pe_scene.film_tex->needsUpdate();
+    }
+  }
+  if (pe_scene.airy_lut_tex && pe_scene.airy_lut_tex->floatData) {
+    const auto& src = sim.airyLutRGBA();
+    auto& dst = *pe_scene.airy_lut_tex->floatData;
+    if (dst.size() == src.size()) {
+      std::copy(src.begin(), src.end(), dst.begin());
+      pe_scene.airy_lut_tex->needsUpdate();
+    }
+  }
+
+  if (pe_scene.soap_params_u) {
+    const double wob = (cfg.scenario == SoapFilmScenario::GiantSoapBubble) ? 1.0 : 0.0;
+    pe_scene.soap_params_u->value = fs::Vector4(
+        s.sim_time_s,
+        s.hole_angle_deg * (3.14159265358979323846 / 180.0),
+        static_cast<double>(cfg.scenario),
+        wob);
+  }
+  if (pe_scene.opt_info_u) {
+    pe_scene.opt_info_u->value = fs::Vector4(
+        cfg.refractive_index,
+        s.burst_active ? 1.0 : 0.0,
+        s.min_thickness_nm * 0.001,
+        s.mean_thickness_nm * 0.001);
+  }
+  if (pe_scene.mist_mesh && pe_scene.mist_mesh->geometry) {
+    populateBurstMistGeo(*pe_scene.mist_mesh->geometry, sim.droplets());
+  }
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

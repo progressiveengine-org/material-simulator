@@ -921,5 +921,20 @@
   "ui.m80_btn_p3": "Tesla 500kV",
   "ui.m80_btn_p4": "Nogal Pirografía",
   "ui.m80_pulse": "Disparar Descarga HV",
-  "ui.m80_reset": "Regenerar Fractal"
+  "ui.m80_reset": "Regenerar Fractal",
+  "showcase.soap_film_optics_43": "Laboratorio 3D de Interferencia Espectral en Películas de Jabón y Estallido (380-780 nm Airy-Fresnel, Marangoni, Burbuja Doble 120° y Borde Culick)",
+  "ui.m81_scen": "Escenario de Película Delgada e Interferencia",
+  "ui.m81_view": "Cámara 3D de Estudio Óptico",
+  "ui.m81_h": "Espesor Medio de Película h_0 (nm)",
+  "ui.m81_sigma": "Tensión Superficial sigma (mN/m)",
+  "ui.m81_n": "Índice de Refracción n_film",
+  "ui.m81_drain": "Velocidad de Remolino Marangoni y Drenaje",
+  "ui.m81_rr": "Relación de Radios Burbuja Doble (R2 / R1)",
+  "ui.m81_plot": "Reflectancia Espectral Exacta Airy-Fresnel R(lambda) en 380-780 nm (%)",
+  "ui.m81_btn_p1": "Burbuja Gigante",
+  "ui.m81_btn_p2": "Doble 120°",
+  "ui.m81_btn_p3": "Estallido Culick",
+  "ui.m81_btn_p4": "Marco Latón",
+  "ui.m81_puncture": "¡Pinchar Burbuja!",
+  "ui.m81_reset": "Película Nueva"
 }

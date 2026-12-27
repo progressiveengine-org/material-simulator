@@ -1044,6 +1044,15 @@ struct Pe3DViewportApp {
   std::string last_diel_json = "{}";
   std::string last_diel_plot_json = "{}";
 
+  // Scene 125 (Tab #81): 3D Soap-Film Thin-Film Spectral Interference & Capillary Bursting Lab
+  std::string soap_scen = "giant_soap_bubble";
+  double soap_h_nm = 420.0, soap_sigma = 25.0, soap_n = 1.333, soap_drain = 1.0, soap_rr = 0.78, soap_slowmo = 0.015;
+  int soap_view = 0;
+  std::unique_ptr<ms::SoapFilmOptics3DSolver> soap_sim;
+  ms::SoapFilmOpticsPeScene soap_pe{};
+  std::string last_soap_json = "{}";
+  std::string last_soap_spec_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -2839,6 +2848,30 @@ struct Pe3DViewportApp {
       orbit.target_yaw = 0.0; orbit.target_pitch = 0.04;
     } else {
       orbit.target_yaw = 0.66; orbit.target_pitch = 0.24;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
+  void rebuildSoapFilm43() {
+    ms::SoapFilmConfig c{};
+    c.scenario = ms::parseSoapFilmScenario(soap_scen);
+    c.film_thickness_nm = std::clamp(soap_h_nm, 100.0, 1150.0);
+    c.surface_tension_mn = std::clamp(soap_sigma, 15.0, 75.0);
+    c.refractive_index = std::clamp(soap_n, 1.25, 1.55);
+    c.drainage_rate = std::clamp(soap_drain, 0.05, 3.5);
+    c.radius_ratio = std::clamp(soap_rr, 0.45, 0.98);
+    c.slowmo_scale = std::clamp(soap_slowmo, 0.003, 0.06);
+    soap_sim = std::make_unique<ms::SoapFilmOptics3DSolver>(c);
+    soap_pe = ms::buildSoapFilmOptics3DPEScene(*soap_sim);
+    ms::setSoapFilmCameraView(soap_pe, soap_view);
+    if (soap_view == 1) {
+      orbit.target_yaw = 0.18; orbit.target_pitch = 0.06;
+    } else if (soap_view == 2) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 0.02;
+    } else if (soap_view == 3) {
+      orbit.target_yaw = 0.48; orbit.target_pitch = 0.72;
+    } else {
+      orbit.target_yaw = 0.34; orbit.target_pitch = 0.14;
     }
     orbit.target_zoom = 1.0;
   }
@@ -4640,7 +4673,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 124:  // Scene 124 (Tab #80): 3D High-Voltage Lichtenberg Dielectric Breakdown & Thermal Plasma Lab!
-      default:
         if (!diel_sim) rebuildDielectric42();
         if (diel_sim && diel_pe.scene) {
           if (!paused) {
@@ -4656,6 +4688,26 @@ struct Pe3DViewportApp {
             tx = 0.0; ty = 0.38; tz = 0.0; dist = 1.32;
           } else {
             tx = 0.02; ty = 0.38; tz = 0.0; dist = (diel_scen == "tesla_coil_toroid") ? 1.42 : 1.22;
+          }
+        }
+        break;
+      case 125:  // Scene 125 (Tab #81): 3D Soap-Film Thin-Film Spectral Interference & Bursting Lab!
+      default:
+        if (!soap_sim) rebuildSoapFilm43();
+        if (soap_sim && soap_pe.scene) {
+          if (!paused) {
+            soap_sim->step(dt);
+            ms::syncSoapFilmOptics3DPEScene(soap_pe, *soap_sim);
+          }
+          sc = soap_pe.scene.get(); cam = soap_pe.camera.get();
+          if (soap_view == 1) {
+            tx = 0.0; ty = 0.44; tz = 0.0; dist = 0.78;
+          } else if (soap_view == 2) {
+            tx = 0.0; ty = 0.44; tz = 0.0; dist = 1.15;
+          } else if (soap_view == 3) {
+            tx = 0.0; ty = 0.48; tz = 0.0; dist = 0.92;
+          } else {
+            tx = 0.0; ty = 0.44; tz = 0.0; dist = (soap_scen == "double_bubble_plateau") ? 1.22 : 1.12;
           }
         }
         break;
@@ -5483,6 +5535,10 @@ struct Pe3DViewportApp {
         title = "Dielectric Breakdown Electric Field & Plasma Channel Luminance (Corona Streamer -> Leader Trunk -> Arc Core)"; unit = "MV/m"; lo = 3.0; mid = 45.0; hi = 120.0;
         grad = "linear-gradient(90deg,#020617,#1d4ed8,#06b6d4,#a78bfa,#f8fafc)";
         break;
+      case 125:
+        title = "Exact CIE 1931 Airy-Fresnel Thin-Film Interference Orders (Newton Black 15 nm -> Blue 220 nm -> Gold 310 nm -> Magenta 380 nm -> Emerald 700 nm)"; unit = "nm"; lo = 15.0; mid = 450.0; hi = 1100.0;
+        grad = "linear-gradient(90deg,#090d16,#e2e8f0,#d97706,#2563eb,#06b6d4,#eab308,#ec4899,#10b981,#f472b6)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -5530,7 +5586,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 124);
+  const int next = std::clamp(scene_index, 0, 125);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -5695,6 +5751,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Iconic Bert Hickman dark-gallery 3/4 corner framing of the crystal PMMA cube & 3D Lichtenberg tree!
     g_app.orbit.target_yaw = 0.66;
     g_app.orbit.target_pitch = 0.24;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 125 && g_app.active_scene != 125) {
+    // Dark-velvet optical macro studio framing of iridescent soap bubble & Plateau double-bubble!
+    g_app.orbit.target_yaw = 0.34;
+    g_app.orbit.target_pitch = 0.14;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -9809,6 +9870,62 @@ PE3D_EXPORT const char* pe3d_dielectric_plot_json() {
   if (!g_app.diel_sim) g_app.rebuildDielectric42();
   g_app.last_diel_plot_json = g_app.diel_sim ? g_app.diel_sim->fractalPlotJson() : "{}";
   return g_app.last_diel_plot_json.c_str();
+}
+
+// Scene 125 (Tab #81): 3D Soap-Film Thin-Film Spectral Interference & Bursting Exports
+PE3D_EXPORT void pe3d_set_soap_params(
+    const char* scen, double h_nm, double sigma_mn, double n_film,
+    double drain, double r_ratio, double slowmo, int force_reset) {
+  const std::string ns = (scen && *scen) ? std::string(scen) : std::string("giant_soap_bubble");
+  const bool need_rebuild = (force_reset != 0) || !g_app.soap_sim || (ns != g_app.soap_scen) ||
+                            (std::abs(r_ratio - g_app.soap_rr) > 0.02);
+  g_app.soap_scen = ns;
+  g_app.soap_h_nm = std::clamp(h_nm, 100.0, 1150.0);
+  g_app.soap_sigma = std::clamp(sigma_mn, 15.0, 75.0);
+  g_app.soap_n = std::clamp(n_film, 1.25, 1.55);
+  g_app.soap_drain = std::clamp(drain, 0.05, 3.5);
+  g_app.soap_rr = std::clamp(r_ratio, 0.45, 0.98);
+  g_app.soap_slowmo = std::clamp(slowmo, 0.003, 0.06);
+  if (!g_app.ready) return;
+  if (need_rebuild) {
+    g_app.rebuildSoapFilm43();
+  } else {
+    ms::SoapFilmConfig c{};
+    c.scenario = ms::parseSoapFilmScenario(g_app.soap_scen);
+    c.film_thickness_nm = g_app.soap_h_nm;
+    c.surface_tension_mn = g_app.soap_sigma;
+    c.refractive_index = g_app.soap_n;
+    c.drainage_rate = g_app.soap_drain;
+    c.radius_ratio = g_app.soap_rr;
+    c.slowmo_scale = g_app.soap_slowmo;
+    g_app.soap_sim->updateLiveControls(c);
+    if (g_app.soap_pe.scene) ms::syncSoapFilmOptics3DPEScene(g_app.soap_pe, *g_app.soap_sim);
+  }
+}
+PE3D_EXPORT void pe3d_soap_puncture() {
+  if (!g_app.soap_sim) g_app.rebuildSoapFilm43();
+  if (!g_app.soap_sim) return;
+  g_app.soap_sim->triggerPunctureBurst();
+  if (g_app.soap_pe.scene) ms::syncSoapFilmOptics3DPEScene(g_app.soap_pe, *g_app.soap_sim);
+}
+PE3D_EXPORT void pe3d_soap_set_view(int view_idx) {
+  g_app.soap_view = std::clamp(view_idx, 0, 3);
+  if (g_app.soap_pe.scene) ms::setSoapFilmCameraView(g_app.soap_pe, g_app.soap_view);
+  if (g_app.soap_view == 1) { g_app.orbit.target_yaw = 0.18; g_app.orbit.target_pitch = 0.06; }
+  else if (g_app.soap_view == 2) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.02; }
+  else if (g_app.soap_view == 3) { g_app.orbit.target_yaw = 0.48; g_app.orbit.target_pitch = 0.72; }
+  else { g_app.orbit.target_yaw = 0.34; g_app.orbit.target_pitch = 0.14; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_soap_status_json() {
+  if (!g_app.soap_sim) g_app.rebuildSoapFilm43();
+  g_app.last_soap_json = g_app.soap_sim ? g_app.soap_sim->statusJson() : "{}";
+  return g_app.last_soap_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_soap_spectrum_json() {
+  if (!g_app.soap_sim) g_app.rebuildSoapFilm43();
+  g_app.last_soap_spec_json = g_app.soap_sim ? g_app.soap_sim->spectrumPlotJson() : "{}";
+  return g_app.last_soap_spec_json.c_str();
 }
 
 }  // extern "C"

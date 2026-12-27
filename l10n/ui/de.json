@@ -921,5 +921,20 @@
   "ui.m80_btn_p3": "500kV Tesla",
   "ui.m80_btn_p4": "Walnuss-Brand",
   "ui.m80_pulse": "HV-Entladung auslösen",
-  "ui.m80_reset": "Fraktal neu wachsen"
+  "ui.m80_reset": "Fraktal neu wachsen",
+  "showcase.soap_film_optics_43": "3D-Seifenfilm-Spektralinterferenz & Platzlabor (380-780 nm Airy-Fresnel, Marangoni-Drainage, 120°-Plateau-Doppelblase & Culick-Rand)",
+  "ui.m81_scen": "Dünnfilm-Kapillar- & Interferenzszenario",
+  "ui.m81_view": "3D-Optikstudio-Kamera",
+  "ui.m81_h": "Mittlere Filmdicke h_0 (nm)",
+  "ui.m81_sigma": "Oberflächenspannung sigma (mN/m)",
+  "ui.m81_n": "Brechungsindex n_film",
+  "ui.m81_drain": "Marangoni-Wirbel- & Drainage-Rate",
+  "ui.m81_rr": "Doppelblasen-Radienverhältnis (R2 / R1)",
+  "ui.m81_plot": "Exakte Airy-Fresnel-Spektralreflexion R(lambda) über 380-780 nm (%)",
+  "ui.m81_btn_p1": "Riesenblase",
+  "ui.m81_btn_p2": "120° Doppel",
+  "ui.m81_btn_p3": "Culick-Platz",
+  "ui.m81_btn_p4": "Messingrahmen",
+  "ui.m81_puncture": "Blase anstechen!",
+  "ui.m81_reset": "Frischer Film"
 }

@@ -149,6 +149,7 @@
     <button class="tab" data-tab="smartphone_optics_40" data-cat="electromagnetism" data-i18n="showcase.smartphone_optics_40">3D Smartphone Multi-Element Aspheric &amp; Tetraprism Optics Lab (7P Gullwing, 5x 4-Bounce TIR, 120 deg Ultrawide, Sellmeier Dispersion &amp; AR Coating)</button>
     <button class="tab" data-tab="supersonic_schlieren_41" data-cat="fluids" data-i18n="showcase.supersonic_schlieren_41">3D Supersonic Wind-Tunnel &amp; Schlieren Shockwave Optics Lab (MUSCL-HLLC Mach 1.2-5.0, Bow Shock, Mach Diamonds &amp; Rainbow BOS)</button>
     <button class="tab" data-tab="dielectric_breakdown_42" data-cat="electromagnetism" data-i18n="showcase.dielectric_breakdown_42">3D High-Voltage Lichtenberg Dielectric Breakdown &amp; Plasma Lab (Laplace DBM Captured Lightning in PMMA, Jacob's Ladder &amp; 500 kV Tesla Coil)</button>
+    <button class="tab" data-tab="soap_film_optics_43" data-cat="fluids" data-i18n="showcase.soap_film_optics_43">3D Soap-Film Spectral Interference &amp; Bursting Lab (380-780 nm Airy-Fresnel, Marangoni Drainage, 120 deg Plateau Double-Bubble &amp; Culick Rim)</button>
   </nav>
 
   <main class="workspace">
@@ -3878,6 +3879,54 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m81" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m81_scen">Thin-Film Capillary &amp; Interference Scenario</span>
+          <select id="inp-m81-scen">
+            <option value="giant_soap_bubble">Floating Giant Soap Bubble (Rayleigh Quadrupole Modes &amp; Swirling Marangoni Bands)</option>
+            <option value="double_bubble_plateau">Exact 120-deg Plateau Double Bubble (Young-Laplace Curved Shared Septum)</option>
+            <option value="culick_rim_burst">High-Speed Slow-Motion Taylor-Culick Burst (Retracting Beaded Rim &amp; Mist Spray)</option>
+            <option value="wire_frame_catenoid">Brass Wire Loop Macro Soap Film (Quantized Terraces &amp; Newton Black Film)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m81_view">3D Optical Studio Camera</span>
+          <select id="inp-m81-view">
+            <option value="0">3/4 Dark-Velvet Optics Studio Hero (Dual Softbox Reflections)</option>
+            <option value="1">Macro Iridescent Film Swirl Close-Up</option>
+            <option value="2">Front Elevation (Exact 120-deg Plateau Septum &amp; Brass Loop)</option>
+            <option value="3">Top Apex Newton Black Film &amp; Bursting Pole View</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m81_h">Mean Film Thickness h_0 (nm)</span>: <strong id="val-m81-h">420</strong></span>
+          <input id="inp-m81-h" type="range" min="140" max="1050" step="10" value="420" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m81_sigma">Surface Tension sigma (mN/m)</span>: <strong id="val-m81-sigma">25.0</strong></span>
+          <input id="inp-m81-sigma" type="range" min="18.0" max="72.0" step="1.0" value="25.0" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m81_n">Film Refractive Index n_film</span>: <strong id="val-m81-n">1.333</strong></span>
+          <input id="inp-m81-n" type="range" min="1.280" max="1.520" step="0.005" value="1.333" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m81_drain">Marangoni Swirl &amp; Gravity Drainage Rate</span>: <strong id="val-m81-drain">1.00</strong></span>
+          <input id="inp-m81-drain" type="range" min="0.10" max="3.00" step="0.10" value="1.00" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m81_rr">Double-Bubble Radius Ratio (R2 / R1)</span>: <strong id="val-m81-rr">0.78</strong></span>
+          <input id="inp-m81-rr" type="range" min="0.50" max="0.98" step="0.02" value="0.78" />
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m81_plot">Exact Airy-Fresnel Spectral Reflectance R(lambda) across 380-780 nm (%)</span>
+          <canvas id="canvas-m81-plot" width="320" height="134" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#050811;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m81-p1" type="button" data-i18n="ui.m81_btn_p1">Giant Bubble</button>
+          <button id="btn-m81-p2" type="button" data-i18n="ui.m81_btn_p2">120° Double</button>
+          <button id="btn-m81-p3" type="button" data-i18n="ui.m81_btn_p3">Culick Burst</button>
+          <button id="btn-m81-p4" type="button" data-i18n="ui.m81_btn_p4">Brass Frame NBF</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m81-puncture" type="button" class="primary" data-i18n="ui.m81_puncture">Puncture Bubble!</button>
+          <button id="btn-m81-reset" type="button" data-i18n="ui.m81_reset">Fresh Soap Film</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -3983,8 +4032,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=128"></script>
+  <script src="quasiray_webgpu.js?v=129"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=128"></script>
+  <script src="app.js?v=129"></script>
 </body>
 </html>

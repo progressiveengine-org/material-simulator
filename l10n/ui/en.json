@@ -921,5 +921,20 @@
   "ui.m80_btn_p3": "500kV Tesla",
   "ui.m80_btn_p4": "Walnut Burn",
   "ui.m80_pulse": "Trigger HV Discharge",
-  "ui.m80_reset": "Regrow Fractal"
+  "ui.m80_reset": "Regrow Fractal",
+  "showcase.soap_film_optics_43": "3D Soap-Film Spectral Interference & Bursting Lab (380-780 nm Airy-Fresnel, Marangoni Drainage, 120 deg Plateau Double-Bubble & Culick Rim)",
+  "ui.m81_scen": "Thin-Film Capillary & Interference Scenario",
+  "ui.m81_view": "3D Optical Studio Camera",
+  "ui.m81_h": "Mean Film Thickness h_0 (nm)",
+  "ui.m81_sigma": "Surface Tension sigma (mN/m)",
+  "ui.m81_n": "Film Refractive Index n_film",
+  "ui.m81_drain": "Marangoni Swirl & Gravity Drainage Rate",
+  "ui.m81_rr": "Double-Bubble Radius Ratio (R2 / R1)",
+  "ui.m81_plot": "Exact Airy-Fresnel Spectral Reflectance R(lambda) across 380-780 nm (%)",
+  "ui.m81_btn_p1": "Giant Bubble",
+  "ui.m81_btn_p2": "120° Double",
+  "ui.m81_btn_p3": "Culick Burst",
+  "ui.m81_btn_p4": "Brass Frame NBF",
+  "ui.m81_puncture": "Puncture Bubble!",
+  "ui.m81_reset": "Fresh Soap Film"
 }

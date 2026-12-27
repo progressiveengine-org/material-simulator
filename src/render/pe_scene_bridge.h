@@ -67,6 +67,7 @@
 #include "physics/smartphone_optics_3d_solver.h"
 #include "physics/supersonic_schlieren_3d_solver.h"
 #include "physics/dielectric_breakdown_3d_solver.h"
+#include "physics/soap_film_optics_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -1964,6 +1965,26 @@ struct DielectricBreakdownPeScene {
 [[nodiscard]] DielectricBreakdownPeScene buildDielectricBreakdown3DPEScene(const DielectricBreakdown3DSolver& sim);
 void syncDielectricBreakdown3DPEScene(DielectricBreakdownPeScene& pe_scene, const DielectricBreakdown3DSolver& sim);
 void setDielectricBreakdownCameraView(DielectricBreakdownPeScene& pe_scene, int view_idx);
+
+/// Scene 125 (Tab #81): 3D Soap-Film Thin-Film Spectral Interference & Capillary Bursting Lab --
+/// Exact CIE 1931 (380-780 nm) multi-beam Airy-Fresnel LUT shader, live 128x128 Marangoni gravity-drainage
+/// & Newton Black Film PDE, exact clipped 120-deg Plateau Double-Bubble with Young-Laplace curved septum,
+/// slow-motion Taylor-Culick bursting rim with 180 micro-mist spray droplets & brass wire macro soap film!
+struct SoapFilmOpticsPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Group> soap_group;
+  std::shared_ptr<fs::Mesh> mist_mesh;
+  fs::TexturePtr film_tex;
+  fs::TexturePtr airy_lut_tex;
+  fs::UniformPtr soap_params_u;   // (time, hole_theta_rad, scenario_id, wobble_amp)
+  fs::UniformPtr opt_info_u;      // (n_film, burst_active, min_h_nm/1000, mean_h_nm/1000)
+  int view_mode = 0;  // 0=3/4 Studio Softbox Hero, 1=Macro Iridescent Film, 2=Plateau 120-deg Rim, 3=Top Apex NBF
+};
+
+[[nodiscard]] SoapFilmOpticsPeScene buildSoapFilmOptics3DPEScene(const SoapFilmOptics3DSolver& sim);
+void syncSoapFilmOptics3DPEScene(SoapFilmOpticsPeScene& pe_scene, const SoapFilmOptics3DSolver& sim);
+void setSoapFilmCameraView(SoapFilmOpticsPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

@@ -178,6 +178,7 @@ jobs:
             src/physics/smartphone_optics_3d_solver.cpp \
             src/physics/supersonic_schlieren_3d_solver.cpp \
             src/physics/dielectric_breakdown_3d_solver.cpp \
+            src/physics/soap_film_optics_3d_solver.cpp \
             external/progressive-engine/src/physics/pe_destructible_world.cpp \
             external/progressive-engine/src/physics/pe_glass_fracture.cpp \
             src/physics/vv_benchmark_suite.cpp \

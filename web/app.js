@@ -127,6 +127,7 @@
     smartphone_optics_40: 122,
     supersonic_schlieren_41: 123,
     dielectric_breakdown_42: 124,
+    soap_film_optics_43: 125,
   };
 
   let pe3dDebounceTimer = 0;
@@ -405,6 +406,9 @@
     }
     if (activeTab === "dielectric_breakdown_42") {
       sc = 124;
+    }
+    if (activeTab === "soap_film_optics_43") {
+      sc = 125;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1511,6 +1515,18 @@
           ["string", "number", "number", "number", "number", "number", "number", "number"],
           [sc80, kv80, et80, bu80, rt80, ld80, sd80, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "soap_film_optics_43") {
+        const sc81 = document.getElementById("inp-m81-scen").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const h81 = pNum("inp-m81-h", 420.0);
+        const sg81 = pNum("inp-m81-sigma", 25.0);
+        const nf81 = pNum("inp-m81-n", 1.333);
+        const dr81 = pNum("inp-m81-drain", 1.0);
+        const rr81 = pNum("inp-m81-rr", 0.78);
+        pe3dMod.ccall("pe3d_set_soap_params", null,
+          ["string", "number", "number", "number", "number", "number", "number", "number"],
+          [sc81, h81, sg81, nf81, dr81, rr81, 0.015, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1521,7 +1537,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1530,7 +1546,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=128";
+  const WASM_VER = "v=129";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4825,6 +4841,7 @@
       document.getElementById("panel-m78").classList.toggle("hidden", activeTab !== "smartphone_optics_40");
       document.getElementById("panel-m79").classList.toggle("hidden", activeTab !== "supersonic_schlieren_41");
       document.getElementById("panel-m80").classList.toggle("hidden", activeTab !== "dielectric_breakdown_42");
+      document.getElementById("panel-m81").classList.toggle("hidden", activeTab !== "soap_film_optics_43");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -11365,6 +11382,120 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 125 (Tab #81): 3D Soap-Film Thin-Film Spectral Interference & Bursting Lab UI
+  function drawSoapSpectrumPlot(sd) {
+    const cv = document.getElementById("canvas-m81-plot");
+    if (!cv || !sd || !sd.spec || !sd.spec.length) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#050811"; c.fillRect(0, 0, W, H);
+    const sp = sd.spec;
+    const pL = 28, pR = 10, pT = 18, pB = 18;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    const maxR = Math.max(10.0, ...sp.map((r) => Number(r[1] || 0) * 1.15));
+
+    // Rainbow visible spectrum fill under exact Airy-Fresnel R(lambda) curve!
+    const grad = c.createLinearGradient(pL, 0, pL + pw, 0);
+    grad.addColorStop(0.0, "rgba(124,58,237,0.45)");
+    grad.addColorStop(0.22, "rgba(37,99,235,0.45)");
+    grad.addColorStop(0.42, "rgba(16,185,129,0.45)");
+    grad.addColorStop(0.62, "rgba(234,179,8,0.45)");
+    grad.addColorStop(0.80, "rgba(249,115,22,0.45)");
+    grad.addColorStop(1.0, "rgba(220,38,38,0.45)");
+
+    c.beginPath();
+    sp.forEach((row, i) => {
+      const x = pL + (i / Math.max(1, sp.length - 1)) * pw;
+      const y = pT + ph * (1.0 - Math.min(1.0, Number(row[1] || 0) / Math.max(maxR, 12.0)));
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    });
+    c.lineTo(pL + pw, pT + ph); c.lineTo(pL, pT + ph); c.closePath();
+    c.fillStyle = grad; c.fill();
+
+    c.beginPath();
+    sp.forEach((row, i) => {
+      const x = pL + (i / Math.max(1, sp.length - 1)) * pw;
+      const y = pT + ph * (1.0 - Math.min(1.0, Number(row[1] || 0) / Math.max(maxR, 12.0)));
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    });
+    c.strokeStyle = "#f8fafc"; c.lineWidth = 1.8; c.stroke();
+
+    c.fillStyle = "#e2e8f0"; c.font = "9.5px system-ui, sans-serif";
+    c.fillText(`Airy-Fresnel R(lambda) @ h=${Number(sd.h_nm || 420).toFixed(0)} nm, n=${Number(sd.n || 1.333).toFixed(3)}`, 6, 12);
+    c.fillStyle = "#94a3b8"; c.font = "8.5px system-ui, sans-serif";
+    c.fillText("380nm", pL, H - 4);
+    c.fillText("580nm", pL + pw * 0.45, H - 4);
+    c.fillText("780nm", W - 34, H - 4);
+  }
+
+  function applySoapPreset(scen, hNm, sigmaMn, nFilm, drain, rr, viewIdx, msg) {
+    document.getElementById("inp-m81-scen").value = scen;
+    document.getElementById("inp-m81-h").value = String(hNm);
+    document.getElementById("val-m81-h").textContent = String(Math.round(hNm));
+    document.getElementById("inp-m81-sigma").value = String(sigmaMn);
+    document.getElementById("val-m81-sigma").textContent = Number(sigmaMn).toFixed(1);
+    document.getElementById("inp-m81-n").value = String(nFilm);
+    document.getElementById("val-m81-n").textContent = Number(nFilm).toFixed(3);
+    document.getElementById("inp-m81-drain").value = String(drain);
+    document.getElementById("val-m81-drain").textContent = Number(drain).toFixed(2);
+    document.getElementById("inp-m81-rr").value = String(rr);
+    document.getElementById("val-m81-rr").textContent = Number(rr).toFixed(2);
+    document.getElementById("inp-m81-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("soap_film_optics_43", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_soap_set_view", null, ["number"], [viewIdx]);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m81-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m81-scen").value;
+    if (s === "double_bubble_plateau") applySoapPreset(s, 420, 25.0, 1.333, 1.0, 0.72, 2, "EXACT 120-DEG PLATEAU DOUBLE BUBBLE: Smaller high-pressure bubble bows shared septum into larger bubble (1/Rs = 1/R2 - 1/R1)!");
+    else if (s === "culick_rim_burst") applySoapPreset(s, 380, 25.0, 1.333, 1.0, 0.78, 0, "SLOW-MOTION TAYLOR-CULICK BURST: Punctured film retracts at v_c = sqrt(2*sigma/(rho*h)) shedding beaded Rayleigh-Plateau mist!");
+    else if (s === "wire_frame_catenoid") applySoapPreset(s, 360, 25.0, 1.333, 1.4, 0.78, 2, "BRASS LOOP MACRO SOAP FILM: Gravity Poiseuille drainage, terraced Newton interference bands & silvery-black Newton Black Film!");
+    else applySoapPreset(s, 420, 25.0, 1.333, 1.0, 0.78, 0, "GIANT IRIDESCENT SOAP BUBBLE: Exact 380-780 nm CIE Airy-Fresnel multi-beam interference + Rayleigh quadrupole wobble!");
+  });
+  document.getElementById("inp-m81-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m81-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_soap_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m81-h", "inp-m81-sigma", "inp-m81-n", "inp-m81-drain", "inp-m81-rr"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const v = parseFloat(document.getElementById(id).value);
+      const fmt = (id === "inp-m81-h") ? String(Math.round(v)) : (id === "inp-m81-n" ? v.toFixed(3) : (id === "inp-m81-sigma" ? v.toFixed(1) : v.toFixed(2)));
+      document.getElementById(id.replace("inp-", "val-")).textContent = fmt;
+      pushSlidersToPe3D("soap_film_optics_43", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m81-p1").addEventListener("click", () => {
+    applySoapPreset("giant_soap_bubble", 420, 25.0, 1.333, 1.0, 0.78, 0,
+      "GIANT SOAP BUBBLE: Exact 380-780 nm CIE Airy-Fresnel spectral interference, Marangoni swirls & studio softbox reflections!");
+  });
+  document.getElementById("btn-m81-p2").addEventListener("click", () => {
+    applySoapPreset("double_bubble_plateau", 420, 25.0, 1.333, 1.0, 0.72, 2,
+      "PLATEAU 120-DEG DOUBLE BUBBLE: Minimal-surface junction with Young-Laplace curved septum membrane & glistening Plateau border!");
+  });
+  document.getElementById("btn-m81-p3").addEventListener("click", () => {
+    applySoapPreset("culick_rim_burst", 380, 25.0, 1.333, 1.0, 0.78, 0,
+      "HIGH-SPEED CULICK RIM BURST: Retracting beaded liquid lip at ~11.5 m/s ejecting tangential glistening micro-mist spray!");
+  });
+  document.getElementById("btn-m81-p4").addEventListener("click", () => {
+    applySoapPreset("wire_frame_catenoid", 360, 25.0, 1.333, 1.5, 0.78, 2,
+      "BRASS MACRO WIRE LOOP FILM: Classic horizontal Newton rainbow drainage bands thinning to < 35 nm Newton Black Film at top!");
+  });
+  document.getElementById("btn-m81-puncture").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_soap_puncture", null, [], []);
+    showPe3DInspector("BUBBLE PUNCTURED — TAYLOR-CULICK RIM TEARING OPEN AT SUPERSONIC FILM SPEED & SHEDDING MIST!");
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m81-reset").addEventListener("click", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("soap_film_optics_43", true);
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -13053,6 +13184,36 @@
     updateTelemetry(items, sev, banner);
   }
 
+  function renderTab81SoapFilm43() {
+    let s = {};
+    let sd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_soap_status_json", "string", [], []) || "{}");
+        sd = JSON.parse(pe3dMod.ccall("pe3d_soap_spectrum_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (sd && sd.spec) drawSoapSpectrumPlot(sd);
+
+    ctx.fillStyle = "#03050a"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#38bdf8"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 125: 3D Soap-Film Thin-Film Spectral Interference & Capillary Bursting Lab", 22, 30);
+
+    const items = [
+      ["Thin-Film Optics (CIE)", `Mean h: ${Number(s.mean_h_nm ?? 420).toFixed(0)} nm (Min ${Number(s.min_h_nm ?? 40).toFixed(0)} / Max ${Number(s.max_h_nm ?? 800).toFixed(0)} nm) | n = ${Number(s.n_film ?? 1.333).toFixed(3)}`],
+      ["Marangoni & Newton Black", `Newton Black Film (<45 nm): ${Number(s.nbf_pct ?? 0).toFixed(1)}% | Surface Tension: ${Number(s.sigma_mn ?? 25).toFixed(1)} mN/m`],
+      ["Taylor-Culick Bursting", `Culick Speed v_c: ${Number(s.culick_ms ?? 10.9).toFixed(2)} m/s | Hole Opening: ${Number(s.hole_deg ?? 0).toFixed(1)} deg | Active: ${s.burst ? "BURSTING" : "INTACT"}`],
+      ["Plateau 120° Double-Bubble", `Junction: ${Number(s.plateau_deg ?? 120).toFixed(1)} deg | dP1/dP2: ${Number(s.dp1_pa ?? 0.37).toFixed(2)} / ${Number(s.dp2_pa ?? 0.48).toFixed(2)} Pa | Septum R_s: ${Number(s.septum_m ?? 0.9).toFixed(2)} m`],
+    ];
+    const sev = s.burst ? "warn" : "safe";
+    const banner = s.burst
+      ? `TAYLOR-CULICK RIM RETRACTION ACTIVE (${Number(s.culick_ms ?? 11).toFixed(1)} m/s, HOLE ${Number(s.hole_deg ?? 0).toFixed(0)} DEG): BEADED MIST SPRAY EJECTING!`
+      : (s.scenario === "double_bubble_plateau"
+        ? `EXACT 120.0° PLATEAU MINIMAL SURFACE: YOUNG-LAPLACE CURVED SEPTUM (R_s = ${Number(s.septum_m ?? 0.9).toFixed(2)} m) BALANCING INTERNAL PRESSURES!`
+        : `EXACT 380-780 nm AIRY-FRESNEL THIN-FILM INTERFERENCE: LIVE MARANGONI SWIRLS & NEWTON BLACK FILM (${Number(s.nbf_pct ?? 0).toFixed(1)}%)!`);
+    updateTelemetry(items, sev, banner);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -13173,6 +13334,7 @@
     else if (activeTab === "smartphone_optics_40") renderTab78SmartphoneOptics40();
     else if (activeTab === "supersonic_schlieren_41") renderTab79SupersonicSchlieren41();
     else if (activeTab === "dielectric_breakdown_42") renderTab80Dielectric42();
+    else if (activeTab === "soap_film_optics_43") renderTab81SoapFilm43();
     else renderMillingEmMultiscale();
   }
 
