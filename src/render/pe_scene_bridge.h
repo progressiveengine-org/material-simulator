@@ -1777,6 +1777,7 @@ struct VolcanicLavaPeScene {
   std::shared_ptr<fs::Mesh> terrain_mesh;
   std::shared_ptr<fs::Mesh> lava_mesh;
   std::shared_ptr<fs::Mesh> ocean_mesh;
+  std::shared_ptr<fs::Group> dam_wall_group;
   std::shared_ptr<fs::Mesh> smoke_volume_mesh;
   fs::TexturePtr lava_state_tex;
   fs::UniformPtr lava_params_u;

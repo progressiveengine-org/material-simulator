@@ -26526,7 +26526,7 @@ float evalSmoke(vec3 pos, out vec4 rawT, bool withDetail) {
   float ex = isKarman
                  ? smoothstep(0.0, 0.03, uvw.x) * smoothstep(0.0, 0.09, 1.0 - uvw.x)
                  : smoothstep(0.0, 0.11, min(uvw.x, 1.0 - uvw.x));
-  float ey = smoothstep(0.0, 0.04, uvw.y) * smoothstep(0.0, 0.24, 1.0 - uvw.y);
+  float ey = smoothstep(0.0, 0.04, uvw.y) * smoothstep(0.0, isVolcano ? 0.34 : 0.24, 1.0 - uvw.y);
   float ez = smoothstep(0.0, 0.14, min(uvw.z, 1.0 - uvw.z));
   float fade = ex * ey * ez;
 
@@ -27297,18 +27297,18 @@ vec2 voronoiCrack(vec2 x) {
   return vec2(edge, bestId.x);
 }
 
-// Physical Planckian blackbody emission palette for molten basalt (500 C cherry red -> 1180 C solar yellow-white!)
+// Deep saturated Planckian blackbody emission for volcanic basalt (zero white-out under HDR Bloom!)
 vec3 blackbodyLava(float tc) {
-  if (tc < 490.0) return vec3(0.0);
-  float k = clamp((tc - 490.0) / 700.0, 0.0, 1.15);
-  vec3 c1 = vec3(0.32, 0.008, 0.001);   // 560 C deep cherry glow
-  vec3 c2 = vec3(1.55, 0.14,  0.006);   // 760 C molten crimson-red
-  vec3 c3 = vec3(3.25, 0.78,  0.045);   // 960 C incandescent orange
-  vec3 c4 = vec3(5.60, 2.95,  0.620);   // 1160 C blinding yellow-white core
-  vec3 col = mix(vec3(0.0), c1, smoothstep(0.00, 0.22, k));
-  col = mix(col, c2, smoothstep(0.20, 0.48, k));
-  col = mix(col, c3, smoothstep(0.45, 0.76, k));
-  col = mix(col, c4, smoothstep(0.74, 1.06, k));
+  if (tc < 520.0) return vec3(0.0);
+  float k = clamp((tc - 520.0) / 680.0, 0.0, 1.10);
+  vec3 c1 = vec3(0.28, 0.006, 0.001);   // 580 C deep dark cherry
+  vec3 c2 = vec3(1.15, 0.075, 0.002);   // 760 C volcanic crimson-red
+  vec3 c3 = vec3(2.15, 0.420, 0.015);   // 960 C rich molten orange
+  vec3 c4 = vec3(3.15, 1.480, 0.160);   // 1160 C golden-amber incandescent core (never white-clips!)
+  vec3 col = mix(vec3(0.0), c1, smoothstep(0.00, 0.24, k));
+  col = mix(col, c2, smoothstep(0.22, 0.52, k));
+  col = mix(col, c3, smoothstep(0.48, 0.80, k));
+  col = mix(col, c4, smoothstep(0.78, 1.06, k));
   return col;
 }
 
@@ -27320,42 +27320,41 @@ void main() {
   float spd01 = st.a;
 
   // Advected lava coordinates stretch downstream along the channel (+X)!
-  float flowAdv = uLavaParams.x * (0.14 + 0.45 * spd01);
+  float flowAdv = uLavaParams.x * (0.12 + 0.38 * spd01);
   vec2 pFlow = vWorldPos.xz - vec2(flowAdv, 0.0);
-  float warp = fbm2(pFlow * 2.6 + vec2(0.0, uLavaParams.x * 0.04));
-  vec2 pWarp = pFlow + vec2(warp - 0.5, fbm2(pFlow * 2.9 + vec2(7.3, -2.1)) - 0.5) * 0.34;
+  float warp = fbm2(pFlow * 2.5 + vec2(0.0, uLavaParams.x * 0.03));
+  vec2 pWarp = pFlow + vec2(warp - 0.5, fbm2(pFlow * 2.8 + vec2(7.3, -2.1)) - 0.5) * 0.36;
 
-  // 1. Voronoi basalt crust plates & glowing tension cracks (finer clinker on 'A'a, wider rafts on Pahoehoe!)
-  float cellFreq = mix(5.8, 9.2, uLavaParams.y);
+  // 1. Razor-sharp Voronoi basalt crust plates (65-75% dark black/silver basalt plates torn by incandescent seams!)
+  float cellFreq = mix(5.2, 8.8, uLavaParams.y);
   vec2 v1 = voronoiCrack(pWarp * cellFreq);
-  vec2 v2 = voronoiCrack(pWarp * (cellFreq * 1.95) + vec2(11.3, -4.7));
-  float edgeDist = min(v1.x, v2.x * 1.25);
+  vec2 v2 = voronoiCrack(pWarp * (cellFreq * 1.92) + vec2(11.3, -4.7));
+  float edgeDist = min(v1.x, v2.x * 1.30);
 
-  // 2. Classic arched ropy Pahoehoe folds (dominant at low SiO2 basalt, suppressed on chunky 'A'a!)
-  float ropePhase = pFlow.x * 18.0 + abs(vWorldPos.z) * 5.5 + warp * 5.2;
+  // 2. Classic arched ropy Pahoehoe folds (dominant on fluid basalt, chunky clinker plates on 'A'a!)
+  float ropePhase = pFlow.x * 19.0 + abs(vWorldPos.z) * 5.8 + warp * 5.4;
   float ropyFolds = 0.5 + 0.5 * sin(ropePhase);
-  float ropyWeight = (1.0 - uLavaParams.y * 0.85) * (0.35 + 0.65 * clamp(crust01 * 1.6, 0.0, 1.0));
+  float ropyWeight = (1.0 - uLavaParams.y * 0.85) * (0.45 + 0.55 * clamp(crust01 * 1.8, 0.0, 1.0));
 
-  // Crack width opens dynamically with physical strain-rate tearing + high surface heat!
-  float heatBias = clamp((surfT - 640.0) / 520.0, 0.0, 1.0);
-  float seamWidth = clamp(0.045 + 0.24 * crack01 + 0.22 * heatBias * heatBias - 0.14 * crust01, 0.018, 0.48);
-  float inCrack = 1.0 - smoothstep(seamWidth * 0.35, seamWidth, edgeDist);
-  // Extra ropy crease glow between folds on hot Pahoehoe
-  float ropeGlow = ropyWeight * smoothstep(0.68, 0.98, 1.0 - ropyFolds) * heatBias * 0.45;
-  float meltExposure = clamp(max(inCrack, ropeGlow) + smoothstep(0.84, 0.99, heatBias) * 0.72, 0.0, 1.0);
+  // Keep cracks crisp & narrow so dark cooled basalt plates dominate between blazing red-orange veins!
+  float heatBias = clamp((surfT - 540.0) / 560.0, 0.0, 1.0);
+  float seamWidth = clamp(0.025 + 0.145 * crack01 + 0.085 * heatBias * heatBias - 0.075 * crust01, 0.014, 0.24);
+  float inCrack = 1.0 - smoothstep(seamWidth * 0.32, seamWidth, edgeDist);
+  float ropeGlow = ropyWeight * smoothstep(0.76, 0.99, 1.0 - ropyFolds) * heatBias * 0.38;
+  float meltExposure = clamp(max(inCrack, ropeGlow), 0.0, 1.0);
 
-  // Near crater vent (-1.62) lava is fresh, churning 1160 C incandescence!
-  float ventCore = exp(-dot(vWorldPos.xz - vec2(uLavaStyle.y, 0.0), vWorldPos.xz - vec2(uLavaStyle.y, 0.0)) * 5.2);
-  meltExposure = clamp(meltExposure + ventCore * 0.75 * clamp(heatBias * 1.4, 0.0, 1.0), 0.0, 1.0);
+  // Only the immediate boiling crater throat (-1.62) exposes open uncrusted incandescent magma!
+  float ventCore = exp(-dot(vWorldPos.xz - vec2(uLavaStyle.y, 0.0), vWorldPos.xz - vec2(uLavaStyle.y, 0.0)) * 7.5);
+  meltExposure = clamp(meltExposure + ventCore * 0.88 * clamp(heatBias * 1.3, 0.0, 1.0), 0.0, 1.0);
 
-  // Effective pixel temperature: cooled dark crust plates vs blinding molten magma inside torn cracks!
-  float coreGuess = min(uLavaStyle.w, surfT + 220.0 + 180.0 * crack01);
-  float plateCool = mix(surfT * 0.72, surfT * 0.42, clamp(crust01 * 1.4, 0.0, 1.0));
+  // Sharp thermal contrast: cooled charcoal-black basalt plates (~400-640 C) vs blazing 1080-1160 C core inside seams!
+  float coreGuess = min(uLavaStyle.w, max(surfT + 260.0, 1020.0 + 140.0 * crack01));
+  float plateCool = mix(min(surfT * 0.62, 680.0), min(surfT * 0.38, 460.0), clamp(crust01 * 1.5 + 0.25, 0.0, 1.0));
   float pixelT = mix(plateCool, coreGuess, meltExposure);
 
-  // Ocean hydrothermal quench: glassy black pillow obsidian right at water contact!
-  float inOcean = (uLavaParams.z > 0.5) ? smoothstep(uLavaParams.w + 0.09, uLavaParams.w - 0.02, vWorldPos.y) : 0.0;
-  pixelT = mix(pixelT, min(pixelT, 540.0 + 380.0 * inCrack * crack01), inOcean * 0.82);
+  // Ocean hydrothermal quench: glassy jet-black pillow obsidian right at water contact!
+  float inOcean = (uLavaParams.z > 0.5) ? smoothstep(uLavaParams.w + 0.10, uLavaParams.w - 0.01, vWorldPos.y) : 0.0;
+  pixelT = mix(pixelT, min(pixelT, 440.0 + 460.0 * inCrack * crack01), inOcean * 0.88);
 
   // Screen-space micro-bump normal from basalt plates + ropy folds + fine clinker grain!
   float fineGrain = fbm2(pWarp * 24.0);
@@ -27501,16 +27500,36 @@ VolcanicLavaPeScene buildVolcanicLava3DPEScene(const VolcanicLava3DSolver& sim) 
     op.depthWrite = false;
     op.side = fs::Side::Double;
     auto omat = fs::phong(op);
-    out.ocean_mesh = fs::make<fs::Mesh>(fs::boxGeometry(2.15, 0.04, VolcanicLava3DSolver::kDomainZ + 0.15), omat);
-    out.ocean_mesh->position.set(1.42, sim.waterLevelY() - 0.02, 0.0);
+    out.ocean_mesh = fs::make<fs::Mesh>(fs::boxGeometry(2.45, 0.20, VolcanicLava3DSolver::kDomainZ + 0.10), omat);
+    out.ocean_mesh->position.set(1.26, sim.waterLevelY() - 0.10, 0.0);
     out.ocean_mesh->renderOrder = 6;
     out.scene->add(out.ocean_mesh);
   }
 
-  // 4. Incandescent Ballistic Crater Spatter & Ocean Steam-Pop Lava Bombs (`fs::Points`)
+  // 3b. Reinforced Concrete Chevron Diversion Dam Wall (Grindavik-style barrier visible in Dam Breach scenario!)
+  {
+    out.dam_wall_group = fs::make<fs::Group>();
+    fs::MaterialParams dp{};
+    dp.color = fs::Color(0x7c8696u);
+    dp.specular = fs::Color(0x94a3b8u);
+    dp.shininess = 28.0;
+    dp.map = rock_tex;
+    auto dmat = fs::phong(dp);
+    for (int side = -1; side <= 1; side += 2) {
+      auto wing = fs::make<fs::Mesh>(fs::boxGeometry(0.18, 0.52, 0.96), dmat);
+      wing->position.set(0.31, 0.62, side * 0.46);
+      wing->rotation.y = side * -0.18;
+      wing->castShadow = true;
+      wing->receiveShadow = true;
+      out.dam_wall_group->add(wing);
+    }
+    out.scene->add(out.dam_wall_group);
+  }
+
+  // 4. Fine Incandescent Ballistic Crater Spatter & Ocean Steam-Pop Sparks (`fs::Points`)
   {
     out.spatter_points = fs::make<fs::Points>(
-        fs::make<fs::BufferGeometry>(), createVolumetricPlumeMaterial(16.0, true, "lava36_spatter_bombs"));
+        fs::make<fs::BufferGeometry>(), createVolumetricPlumeMaterial(6.5, true, "lava36_spatter_bombs"));
     out.spatter_points->renderOrder = 14;
     out.spatter_points->frustumCulled = false;
     out.scene->add(out.spatter_points);
@@ -27579,7 +27598,11 @@ void syncVolcanicLava3DPEScene(VolcanicLavaPeScene& pe_scene, const VolcanicLava
 
   if (pe_scene.ocean_mesh) {
     pe_scene.ocean_mesh->visible = has_ocean;
-    pe_scene.ocean_mesh->position.set(1.42, sim.waterLevelY() - 0.02, 0.0);
+    pe_scene.ocean_mesh->position.set(1.26, sim.waterLevelY() - 0.10, 0.0);
+  }
+  if (pe_scene.dam_wall_group) {
+    const bool has_dam = cfg.dam_enabled || (cfg.scenario == LavaScenarioKind::FissureDamBreach);
+    pe_scene.dam_wall_group->visible = has_dam;
   }
 
   if (pe_scene.lava_glow_light) {
@@ -27599,7 +27622,7 @@ void syncVolcanicLava3DPEScene(VolcanicLavaPeScene& pe_scene, const VolcanicLava
       if (p.life >= p.max_life) continue;
       pos.push_back(p.x); pos.push_back(p.y); pos.push_back(p.z);
       const float k = std::clamp(1.0f - p.life / std::max(0.15f, p.max_life), 0.0f, 1.0f);
-      col.push_back(1.0f * k); col.push_back(0.55f * k * k); col.push_back(0.08f * k * k);
+      col.push_back(0.95f * k); col.push_back(0.30f * k * k); col.push_back(0.03f * k * k);
     }
     pe_scene.spatter_points->visible = !pos.empty();
     if (!pos.empty()) {

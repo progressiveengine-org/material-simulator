@@ -116,7 +116,7 @@ void VolcanicLava3DSolver::reset(const LavaFlowConfig& cfg) {
   AirFluidConfig acfg{};
   acfg.scenario = AirFluidScenario::BuoyantPlumeVortices;
   acfg.nx = 22; acfg.ny = 24; acfg.nz = 16;
-  acfg.domain_w = kDomainX; acfg.domain_h = 2.8; acfg.domain_d = kDomainZ;
+  acfg.domain_w = kDomainX; acfg.domain_h = 3.4; acfg.domain_d = kDomainZ;
   acfg.buoyancy_strength = 3.2;
   acfg.vorticity_eps = 3.3;
   acfg.crosswind_ms = 0.35;
@@ -169,7 +169,7 @@ void VolcanicLava3DSolver::buildTerrainAndObstacles() {
   const bool has_ocean = cfg_.ocean_enabled || (cfg_.scenario == LavaScenarioKind::LavaOceanQuench);
   const bool has_dam = cfg_.dam_enabled || (cfg_.scenario == LavaScenarioKind::FissureDamBreach);
   water_y_ = 0.24;
-  shore_x_ = 0.82;
+  shore_x_ = 0.48;
 
   for (int k = 0; k < kNz; ++k) {
     const double z = cellZ(k);
@@ -286,8 +286,8 @@ void VolcanicLava3DSolver::stepRheologyAndHeat(double dt) {
   std::fill(flow_u_.begin(), flow_u_.end(), 0.0f);
   std::fill(flow_w_.begin(), flow_w_.end(), 0.0f);
 
-  // Adaptive visual timescale acceleration so slow geological flows show rich motion in real-time
-  const double flow_scale = 12.0;
+  // Adaptive visual timescale acceleration so full volcanic channel flows reach ocean & dam vividly!
+  const double flow_scale = 18.0;
 
   for (int k = 1; k < kNz - 1; ++k) {
     for (int i = 1; i < kNx - 1; ++i) {
@@ -414,38 +414,35 @@ void VolcanicLava3DSolver::stepRheologyAndHeat(double dt) {
       const double q_conv = h_conv * std::max(0.0, static_cast<double>(t_surf_[id]) - kAmbientC);
       const double q_loss = (q_rad * cfg_.ambient_cool + q_conv);
 
-      // Core-to-surface conductive heat transfer (insulated by growing basalt crust delta_c!)
-      const double c_th = std::max(0.008, static_cast<double>(crust_[id]));
-      const double q_core_to_surf = 1.65 * (static_cast<double>(t_core_[id]) - static_cast<double>(t_surf_[id])) / c_th;
+      // Core-to-surface conductive heat transfer (strongly insulated by solidified basalt skin!)
+      const double c_th = std::max(0.024, static_cast<double>(crust_[id]) + 0.018);
+      const double q_core_to_surf = 0.32 * (static_cast<double>(t_core_[id]) - static_cast<double>(t_surf_[id])) / c_th;
 
-      // Thin thermal skin (1.5 cm) responds rapidly to radiation & cracking; core cools slowly (insulated by crust!)
-      const double skin_cap = kRhoLava * kCpLava * 0.015;
-      const double core_cap = kRhoLava * kCpLava * std::max(0.04, hi);
+      // Thin radiating basalt skin (1.4 cm) cools rapidly into dark crust while thick molten core retains 1100+ C!
+      const double skin_cap = kRhoLava * kCpLava * 0.014;
+      const double core_cap = kRhoLava * kCpLava * std::max(0.045, hi);
 
-      // Effective geological cooling rate boost (5.5x) so realistic black crusting develops within seconds!
-      const double cool_boost = 5.5;
+      const double cool_boost = 9.5;
       double ts_new = static_cast<double>(t_surf_[id]) + ((q_core_to_surf - q_loss) / skin_cap) * dt * cool_boost;
-      double tc_new = static_cast<double>(t_core_[id]) - ((std::max(0.0, q_core_to_surf) * 0.55 + q_loss * 0.22) / core_cap) * dt * cool_boost;
+      double tc_new = static_cast<double>(t_core_[id]) - ((std::max(0.0, q_core_to_surf) * 0.45 + q_loss * 0.16) / core_cap) * dt * cool_boost;
 
-      // Mechanical tearing rips crust open and surges hot core magma back up to the surface!
-      const double tear_target = clampD(strain_rate * 0.62 + spd * 0.55, 0.0, 1.0) * (submerged ? 0.35 : 1.0);
+      // Mechanical tearing rips dark crust open at high strain-rate zones, partially exposing hot core!
+      const double tear_target = clampD(strain_rate * 0.50 + spd * 0.38, 0.0, 1.0) * (submerged ? 0.30 : 1.0);
       double cr_open = static_cast<double>(crack_[id]);
       cr_open += (tear_target - cr_open) * clampD(3.2 * dt, 0.0, 1.0);
-      if (cr_open > 0.28 && !submerged) {
-        // Hot core magma wells up into open fissures!
-        ts_new = ts_new + (tc_new - ts_new) * clampD((cr_open - 0.25) * 0.95 * dt * 2.5, 0.0, 0.75);
+      if (cr_open > 0.45 && !submerged) {
+        ts_new = ts_new + (tc_new - ts_new) * clampD((cr_open - 0.45) * 0.55 * dt * 2.0, 0.0, 0.35);
       }
 
-      // Crust thickness growth when surface drops below solidus (920 C); remelts slightly on intense surge
+      // Basalt crust thickness grows rapidly once surface drops below solidus (920 C)
       double delta_c = static_cast<double>(crust_[id]);
       if (ts_new < kSolidusC) {
-        const double grow = (submerged ? 0.022 : 0.0042) * ((kSolidusC - ts_new) / 500.0) * cfg_.ambient_cool * dt;
+        const double grow = (submerged ? 0.028 : 0.0068) * ((kSolidusC - ts_new) / 420.0) * cfg_.ambient_cool * dt;
         delta_c = std::min(hi * 0.95, delta_c + grow);
       } else {
-        delta_c = std::max(0.0, delta_c - 0.005 * dt);
+        delta_c = std::max(0.0, delta_c - 0.004 * dt);
       }
-      // Mechanical strain fractures crust thinner where torn
-      delta_c *= (1.0 - 0.12 * cr_open * dt);
+      delta_c *= (1.0 - 0.10 * cr_open * dt);
 
       if (submerged && static_cast<double>(t_surf_[id]) > 140.0) {
         // Latent heat of water vaporization (2.26 MJ/kg) -> steam generation rate (kg/s)!
@@ -659,6 +656,32 @@ LavaMeshData VolcanicLava3DSolver::buildTerrainMesh() const {
       m.indices.push_back(a); m.indices.push_back(c); m.indices.push_back(b);
       m.indices.push_back(b); m.indices.push_back(c); m.indices.push_back(d);
     }
+  }
+
+  // Add solid 3D geological bedrock cutaway skirts down to y = 0 on all 4 sides so volcano is a chunky 3D block!
+  auto addSkirtQuad = [&](float x0, float y0, float z0, float x1, float y1, float z1, float nx, float nz) {
+    const std::uint32_t base = static_cast<std::uint32_t>(m.positions.size() / 3u);
+    const float pts[4][3] = {{x0, y0, z0}, {x1, y1, z1}, {x1, 0.0f, z1}, {x0, 0.0f, z0}};
+    const float uvs[4][2] = {{0.0f, 1.0f}, {1.0f, 1.0f}, {1.0f, 0.0f}, {0.0f, 0.0f}};
+    for (int p = 0; p < 4; ++p) {
+      m.positions.push_back(pts[p][0]); m.positions.push_back(pts[p][1]); m.positions.push_back(pts[p][2]);
+      m.normals.push_back(nx); m.normals.push_back(0.0f); m.normals.push_back(nz);
+      m.uvs.push_back(uvs[p][0]); m.uvs.push_back(uvs[p][1]);
+    }
+    m.indices.push_back(base); m.indices.push_back(base + 1u); m.indices.push_back(base + 2u);
+    m.indices.push_back(base); m.indices.push_back(base + 2u); m.indices.push_back(base + 3u);
+  };
+  for (int i = 0; i < kNx - 1; ++i) {
+    const float x0 = static_cast<float>(cellX(i)), x1 = static_cast<float>(cellX(i + 1));
+    const float zf = static_cast<float>(cellZ(kNz - 1)), zb = static_cast<float>(cellZ(0));
+    addSkirtQuad(x0, bed_[idx(i, kNz - 1)], zf, x1, bed_[idx(i + 1, kNz - 1)], zf, 0.0f, 1.0f);
+    addSkirtQuad(x1, bed_[idx(i + 1, 0)], zb, x0, bed_[idx(i, 0)], zb, 0.0f, -1.0f);
+  }
+  for (int k = 0; k < kNz - 1; ++k) {
+    const float z0 = static_cast<float>(cellZ(k)), z1 = static_cast<float>(cellZ(k + 1));
+    const float xl = static_cast<float>(cellX(0)), xr = static_cast<float>(cellX(kNx - 1));
+    addSkirtQuad(xl, bed_[idx(0, k)], z0, xl, bed_[idx(0, k + 1)], z1, -1.0f, 0.0f);
+    addSkirtQuad(xr, bed_[idx(kNx - 1, k + 1)], z1, xr, bed_[idx(kNx - 1, k)], z0, 1.0f, 0.0f);
   }
   return m;
 }

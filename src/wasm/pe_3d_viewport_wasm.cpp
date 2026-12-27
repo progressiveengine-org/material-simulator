@@ -2596,10 +2596,10 @@ struct Pe3DViewportApp {
     c.dam_enabled = lava36_dam || (c.scenario == ms::LavaScenarioKind::FissureDamBreach);
     c.ocean_enabled = lava36_ocean || (c.scenario == ms::LavaScenarioKind::LavaOceanQuench);
     lava36_sim = std::make_unique<ms::VolcanicLava3DSolver>(c);
-    // Warm up so molten lava channel, radiating black basalt crust, dam pile-up & ocean steam plume are live immediately!
+    // Warm up so molten lava channel reaches full slope, ocean shoreline steam & concrete diversion dam right away!
     const int warm = (c.scenario == ms::LavaScenarioKind::LavaOceanQuench)
-                         ? 175
-                         : (c.scenario == ms::LavaScenarioKind::FissureDamBreach ? 140 : 105);
+                         ? 235
+                         : (c.scenario == ms::LavaScenarioKind::FissureDamBreach ? 195 : 175);
     for (int k = 0; k < warm; ++k) (void)lava36_sim->step(0.03);
     lava36_pe = ms::buildVolcanicLava3DPEScene(*lava36_sim);
     ms::setVolcanicLavaCameraView(lava36_pe, lava36_view);
