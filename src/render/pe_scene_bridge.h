@@ -1815,6 +1815,7 @@ struct LiquidMetalsPeScene {
   fs::UniformPtr lm_params_u;
   fs::UniformPtr lm_bolt_u;
   fs::UniformPtr lm_film_u;
+  fs::UniformPtr lm_oxide_u;
   int view_mode = 0;  // 0=3/4 Studio Macro Hero, 1=Low 140-deg Meniscus Angle, 2=Top-Down Coalescence, 3=Close-Up Detail
 };
 

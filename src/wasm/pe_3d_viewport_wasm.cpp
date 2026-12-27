@@ -2653,7 +2653,7 @@ struct Pe3DViewportApp {
     } else if (lm37_view == 3) {
       orbit.target_yaw = 0.45; orbit.target_pitch = 0.26;
     } else if (c.scenario == ms::LiquidMetalScenario::OxideFilmTrail) {
-      orbit.target_yaw = 0.16; orbit.target_pitch = 0.68;
+      orbit.target_yaw = 0.24; orbit.target_pitch = 0.78;
     } else {
       orbit.target_yaw = 0.32; orbit.target_pitch = 0.48;
     }
@@ -4365,15 +4365,17 @@ struct Pe3DViewportApp {
           if (lm37_view == 1) {
             tx = 0.0; ty = 0.06; tz = 0.0; dist = 0.88;
           } else if (lm37_view == 2) {
-            tx = 0.0; ty = 0.04; tz = (lm37_scen == "oxide_film_trail") ? 0.02 : 0.0;
-            dist = (lm37_scen == "oxide_film_trail") ? 0.78 : 1.05;
+            tx = (lm37_scen == "oxide_film_trail") ? 0.02 : 0.0;
+            ty = 0.04;
+            tz = (lm37_scen == "oxide_film_trail") ? 0.02 : 0.0;
+            dist = (lm37_scen == "oxide_film_trail") ? 0.64 : 1.05;
           } else if (lm37_view == 3) {
             tx = 0.0; ty = 0.09; tz = 0.0; dist = 0.62;
           } else {
-            tx = 0.0;
+            tx = (lm37_scen == "oxide_film_trail") ? 0.02 : 0.0;
             ty = (lm37_scen == "oxide_film_trail") ? 0.045 : 0.07;
-            tz = (lm37_scen == "oxide_film_trail") ? 0.02 : 0.0;
-            dist = (lm37_scen == "four_metal_melt_race") ? 1.12 : ((lm37_scen == "oxide_film_trail") ? 0.74 : 1.02);
+            tz = (lm37_scen == "oxide_film_trail") ? 0.015 : 0.0;
+            dist = (lm37_scen == "four_metal_melt_race") ? 1.12 : ((lm37_scen == "oxide_film_trail") ? 0.56 : 1.02);
           }
         }
         break;
@@ -9200,7 +9202,7 @@ PE3D_EXPORT void pe3d_lm37_set_view(int view_idx) {
   if (g_app.lm37_view == 1) { g_app.orbit.target_yaw = 0.22; g_app.orbit.target_pitch = 0.12; }
   else if (g_app.lm37_view == 2) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.32; }
   else if (g_app.lm37_view == 3) { g_app.orbit.target_yaw = 0.45; g_app.orbit.target_pitch = 0.26; }
-  else if (g_app.lm37_scen == "oxide_film_trail") { g_app.orbit.target_yaw = 0.16; g_app.orbit.target_pitch = 0.68; }
+  else if (g_app.lm37_scen == "oxide_film_trail") { g_app.orbit.target_yaw = 0.24; g_app.orbit.target_pitch = 0.78; }
   else { g_app.orbit.target_yaw = 0.32; g_app.orbit.target_pitch = 0.48; }
   g_app.orbit.target_zoom = 1.0;
 }

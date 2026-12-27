@@ -27678,6 +27678,7 @@ uniform vec3 uBoxMax;
 uniform vec4 uLmParams;       // x=time_s, y=scenarioMode(0..4), z=blobCount, w=plateTempC
 uniform vec4 uLmBolt;         // x=boltActive(0/1), y=boltY, z=boltRadius, w=boltHalfH
 uniform vec4 uLmFilm;         // x=filmMinX, y=filmMinZ, z=1/(maxX-minX), w=1/(maxZ-minZ)
+uniform float uOxideSkin;     // 1.0 = Air O2 native Ga2O3 oxide skin & micro-wrinkles; 0.0 = HCl bare mirror!
 
 vec2 intersectLmBox(vec3 ro, vec3 rd, vec3 bmin, vec3 bmax) {
   vec3 srd = vec3(
@@ -27739,48 +27740,81 @@ float sdEllipFast(vec3 p, vec3 r) {
   return (k0 * (k0 - 1.0)) / max(k1, 1e-4);
 }
 
-// Sculpted anatomical open right human palm (resting palm-up on the dark optical lab table at y = 0)
+// Fast 2D value noise & multi-octave FBM for photorealistic skin mottling, fine palmar wrinkles & torn gallium foil!
+float lmHash2(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+
+float lmNoise2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+      mix(lmHash2(i), lmHash2(i + vec2(1.0, 0.0)), u.x),
+      mix(lmHash2(i + vec2(0.0, 1.0)), lmHash2(i + vec2(1.0, 1.0)), u.x),
+      u.y);
+}
+
+float lmFbm2(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+  for (int i = 0; i < 4; ++i) {
+    v += a * lmNoise2(p);
+    p = rot * p * 2.04 + vec2(17.3, 9.2);
+    a *= 0.5;
+  }
+  return v;
+}
+
+// Sculpted anatomical CUPPED human palm (reference-matched to real hand holding liquid gallium:
+// deeply cupped palmar valley, fleshy thenar/hypothenar pads, gently touching upward-curved 3-phalanx fingers!)
 float sdOpenHand(vec3 p) {
-  float dBound = length(p - vec3(-0.02, 0.045, 0.03)) - 0.48;
+  float dBound = length(p - vec3(-0.08, 0.055, 0.015)) - 0.68;
   if (dBound > 0.08) return dBound;
 
-  // Palm body + thenar (thumb-base) mound + hypothenar (pinky-side heel) + knuckle pad
-  float dPalm = sdEllipFast(p - vec3(-0.030, 0.026, 0.0), vec3(0.145, 0.031, 0.116));
-  dPalm = sminPoly(dPalm, sdEllipFast(p - vec3(-0.055, 0.034, 0.072), vec3(0.082, 0.026, 0.048)), 0.028);
-  dPalm = sminPoly(dPalm, sdTaperCap(p, vec3(-0.125, 0.032, -0.072), vec3(0.055, 0.032, -0.078), 0.029, 0.026), 0.026);
-  dPalm = sminPoly(dPalm, sdTaperCap(p, vec3(0.078, 0.031, -0.070), vec3(0.086, 0.031, 0.072), 0.025, 0.026), 0.022);
+  // Deeply cupped palm body + plump thenar (thumb) mound + hypothenar heel + metacarpal finger-root cushion
+  float dPalm = sdEllipFast(p - vec3(-0.025, 0.026, 0.0), vec3(0.155, 0.036, 0.125));
+  dPalm = sminPoly(dPalm, sdEllipFast(p - vec3(-0.045, 0.038, 0.078), vec3(0.095, 0.032, 0.058)), 0.030);
+  dPalm = sminPoly(dPalm, sdTaperCap(p, vec3(-0.135, 0.035, -0.072), vec3(0.055, 0.036, -0.078), 0.034, 0.030), 0.028);
+  dPalm = sminPoly(dPalm, sdTaperCap(p, vec3(0.085, 0.036, -0.068), vec3(0.092, 0.037, 0.072), 0.028, 0.030), 0.024);
 
-  // Subtle anatomical cupped hollow in the palm center (exact match to palmSurfaceY in C++!)
-  float dCup = -(length(p - vec3(-0.015, 0.231, 0.002)) - 0.180);
+  // Natural anatomical cupped hollow right in the palm center (exact match to palmSurfaceY in C++!)
+  float dCup = -(length(p - vec3(-0.005, 0.212, 0.002)) - 0.170);
   dPalm = smaxPoly(dPalm, dCup, 0.016);
 
-  // Tapered wrist & forearm cuff entering cleanly from left (-x)
-  vec3 qw = p - vec3(-0.255, 0.031, 0.0);
-  qw.y *= 1.38;
-  float dWrist = sdTaperCap(qw, vec3(-0.115, 0.0, 0.0), vec3(0.115, 0.0, 0.0), 0.058, 0.068) * 0.72;
-  dPalm = sminPoly(dPalm, dWrist, 0.026);
-  dPalm = smaxPoly(dPalm, -(p.x + 0.365), 0.014);
+  // Natural forearm extending cleanly beyond the left macro frame edge (no awkward severed mannequin stub!)
+  vec3 qw = p - vec3(-0.42, 0.034, 0.0);
+  qw.y *= 1.32;
+  float dWrist = sdTaperCap(qw, vec3(-0.28, 0.0, 0.0), vec3(0.28, 0.0, 0.0), 0.068, 0.066) * 0.75;
+  dPalm = sminPoly(dPalm, dWrist, 0.030);
 
-  // Five gently curved, anatomically proportioned tapered fingers (thumb + index, middle, ring, pinky)
-  float dThumb = sminPoly(
-      sdTaperCap(p, vec3(-0.035, 0.036, 0.095), vec3(0.045, 0.042, 0.158), 0.028, 0.023),
-      sdTaperCap(p, vec3(0.045, 0.042, 0.158), vec3(0.130, 0.056, 0.200), 0.023, 0.018), 0.009);
+  // Four gently touching, naturally upward-cupped 3-phalanx fingers (matching real hand cupping liquid metal!)
   float dIndex = sminPoly(
-      sdTaperCap(p, vec3(0.092, 0.033, 0.068), vec3(0.190, 0.041, 0.080), 0.021, 0.018),
-      sdTaperCap(p, vec3(0.190, 0.041, 0.080), vec3(0.278, 0.058, 0.090), 0.018, 0.014), 0.008);
+      sminPoly(sdTaperCap(p, vec3(0.092, 0.040, 0.062), vec3(0.168, 0.052, 0.066), 0.022, 0.020),
+               sdTaperCap(p, vec3(0.168, 0.052, 0.066), vec3(0.232, 0.068, 0.070), 0.020, 0.017), 0.006),
+      sdTaperCap(p, vec3(0.232, 0.068, 0.070), vec3(0.285, 0.088, 0.073), 0.017, 0.014), 0.006);
   float dMiddle = sminPoly(
-      sdTaperCap(p, vec3(0.102, 0.033, 0.020), vec3(0.212, 0.042, 0.023), 0.022, 0.018),
-      sdTaperCap(p, vec3(0.212, 0.042, 0.023), vec3(0.310, 0.060, 0.026), 0.018, 0.014), 0.008);
+      sminPoly(sdTaperCap(p, vec3(0.100, 0.039, 0.020), vec3(0.184, 0.051, 0.021), 0.023, 0.021),
+               sdTaperCap(p, vec3(0.184, 0.051, 0.021), vec3(0.256, 0.068, 0.022), 0.021, 0.018), 0.006),
+      sdTaperCap(p, vec3(0.256, 0.068, 0.022), vec3(0.314, 0.090, 0.023), 0.018, 0.014), 0.006);
   float dRing = sminPoly(
-      sdTaperCap(p, vec3(0.095, 0.033, -0.028), vec3(0.198, 0.041, -0.035), 0.021, 0.017),
-      sdTaperCap(p, vec3(0.198, 0.041, -0.035), vec3(0.288, 0.058, -0.042), 0.017, 0.013), 0.008);
+      sminPoly(sdTaperCap(p, vec3(0.094, 0.040, -0.022), vec3(0.174, 0.052, -0.024), 0.022, 0.019),
+               sdTaperCap(p, vec3(0.174, 0.052, -0.024), vec3(0.242, 0.068, -0.026), 0.019, 0.017), 0.006),
+      sdTaperCap(p, vec3(0.242, 0.068, -0.026), vec3(0.295, 0.088, -0.028), 0.017, 0.013), 0.006);
   float dPinky = sminPoly(
-      sdTaperCap(p, vec3(0.080, 0.032, -0.072), vec3(0.165, 0.040, -0.084), 0.018, 0.015),
-      sdTaperCap(p, vec3(0.165, 0.040, -0.084), vec3(0.236, 0.056, -0.096), 0.015, 0.011), 0.007);
+      sminPoly(sdTaperCap(p, vec3(0.080, 0.041, -0.062), vec3(0.148, 0.053, -0.066), 0.019, 0.017),
+               sdTaperCap(p, vec3(0.148, 0.053, -0.066), vec3(0.204, 0.069, -0.071), 0.017, 0.014), 0.006),
+      sdTaperCap(p, vec3(0.204, 0.069, -0.071), vec3(0.248, 0.086, -0.076), 0.014, 0.011), 0.005);
+
+  // Naturally cradled upward-curved thumb forming the warm fleshy rim of the cupped palm
+  float dThumb = sminPoly(
+      sdTaperCap(p, vec3(-0.025, 0.046, 0.098), vec3(0.048, 0.058, 0.146), 0.030, 0.024),
+      sdTaperCap(p, vec3(0.048, 0.058, 0.146), vec3(0.128, 0.078, 0.174), 0.024, 0.019), 0.009);
 
   float dFingers = min(dThumb, min(min(dIndex, dMiddle), min(dRing, dPinky)));
-  float dHand = sminPoly(dPalm, dFingers, 0.013);
-  return smaxPoly(dHand, -(p.y - 0.0015), 0.012);
+  float dHand = sminPoly(dPalm, dFingers, 0.012);
+  return smaxPoly(dHand, -(p.y - 0.0015), 0.014);
 }
 
 vec3 calcHandNormal(vec3 p) {
@@ -27933,79 +27967,142 @@ vec3 sampleChromeStudio(vec3 R, float plateTempC) {
   return col;
 }
 
-// Subsurface-scattered warm human palm skin + anatomical palmar creases + metallic Ga2O3 oxide film stain!
+// Warm indoor laboratory room reflection map for palm macro mode (matches real macro photography of gallium on skin!)
+vec3 sampleWarmLabEnv(vec3 R) {
+  vec3 r = normalize(R);
+  vec3 col = vec3(0.14, 0.13, 0.12);
+  if (r.y > 0.0) {
+    // Warm sunlit ceiling + indoor room tone
+    col = mix(vec3(0.26, 0.24, 0.22), vec3(0.52, 0.49, 0.45), pow(r.y, 0.65));
+    // Crisp bright overhead laboratory window / LED panel softboxes (gives dazzling white-silver gallium foil glints!)
+    vec2 uv = r.xz / max(r.y, 0.14);
+    float win1 = smoothstep(0.75, 0.52, abs(uv.x + 0.35)) * smoothstep(0.55, 0.32, abs(uv.y - 0.12));
+    float win2 = smoothstep(0.58, 0.36, abs(uv.x - 0.82)) * smoothstep(0.48, 0.28, abs(uv.y + 0.28));
+    col += vec3(4.2, 4.1, 3.9) * win1 * smoothstep(0.08, 0.25, r.y);
+    col += vec3(2.8, 2.7, 2.5) * win2 * smoothstep(0.06, 0.22, r.y);
+    // Dark structural room shadows for crisp chrome mirror contrast!
+    float darkBand = smoothstep(0.18, 0.04, abs(r.y - 0.18)) * smoothstep(0.2, 0.7, abs(r.x));
+    col *= (1.0 - 0.72 * darkBand);
+  } else {
+    // Lower reflection: warm rosy palm skin bounce + stone bench
+    float g = smoothstep(-0.02, -0.45, r.y);
+    col = mix(vec3(0.72, 0.48, 0.44), vec3(0.24, 0.21, 0.20), g);
+  }
+  return col;
+}
+
+// Photorealistic living human palm skin (vascular rosy mottling, indented palmar creases, micro-wrinkles, SSS)
+// + torn, crinkled, high-contrast shimmering liquid-foil Ga2O3 residue (reverse-engineered from real gallium photos!)
 vec3 shadePalmWithOxideFilm(vec3 pos, vec3 N, vec3 V, float plateTempC) {
-  // Sleek dark lab-coat sleeve cuff on the wrist edge (-0.365..-0.300)
-  float cuffMask = 1.0 - smoothstep(-0.312, -0.292, pos.x);
-  vec3 Lkey = normalize(vec3(-0.42, 0.85, 0.34));
-  vec3 Lrim = normalize(vec3(0.65, 0.45, -0.55));
+  vec3 Lkey = normalize(vec3(-0.35, 0.88, 0.32));
+  vec3 Lfill = normalize(vec3(0.55, 0.60, -0.42));
   vec3 Hkey = normalize(Lkey + V);
 
-  // Anatomical palmar creases (life line, head line, heart line & finger joint creases)
-  float topMask = smoothstep(0.32, 0.82, N.y);
-  float cLife = exp(-pow(abs(length(pos.xz - vec2(-0.068, 0.102)) - 0.095) / 0.0038, 2.0))
-              * smoothstep(-0.145, -0.075, pos.x) * smoothstep(0.055, -0.015, pos.x);
-  float cHead = exp(-pow(abs(pos.z - (0.012 - 0.16 * (pos.x + 0.01))) / 0.0035, 2.0))
-              * smoothstep(-0.085, -0.030, pos.x) * smoothstep(0.085, 0.035, pos.x);
-  float cHeart = exp(-pow(abs(pos.x - (0.056 - 0.25 * pos.z * pos.z)) / 0.0034, 2.0))
-               * smoothstep(-0.088, -0.050, pos.z) * smoothstep(0.082, 0.040, pos.z);
-  float cJoint = (exp(-pow(abs(pos.x - 0.195) / 0.0036, 2.0)) + exp(-pow(abs(pos.x - 0.105) / 0.0042, 2.0)) * 0.72)
-               * smoothstep(0.075, 0.115, pos.x);
-  float crease = clamp(cLife * 0.95 + cHead * 0.88 + cHeart * 0.88 + cJoint * 0.52, 0.0, 1.0) * topMask;
+  float topMask = smoothstep(0.25, 0.78, N.y);
 
-  // Microscopic dermal skin ridges & skin-pore texture
-  float ridges = 0.5 + 0.5 * sin(pos.x * 360.0 + sin(pos.z * 95.0) * 2.2) * cos(pos.z * 320.0 + pos.x * 58.0);
-  vec3 Nskin = normalize(N + vec3(0.045 * (ridges - 0.5), 0.0, 0.045 * (crease - 0.3)));
+  // Organic domain warp so anatomical creases look genuinely human (never rigid geometric arcs!)
+  vec2 wp = pos.xz + 0.0045 * vec2(lmFbm2(pos.xz * 24.0) - 0.5, lmFbm2(pos.xz * 24.0 + 7.1) - 0.5);
 
-  // Warm living skin albedo with soft hemoglobin subsurface wrap scattering
-  vec3 skinAlb = mix(vec3(0.75, 0.54, 0.44), vec3(0.81, 0.53, 0.44), smoothstep(-0.14, 0.18, pos.x) * 0.55);
-  skinAlb *= (1.0 - 0.24 * crease - 0.04 * (1.0 - ridges));
+  // Primary & secondary anatomical palmar creases (life, head, heart, thumb-web, 3 phalanx flexion creases!)
+  float cLife = exp(-pow(abs(length(wp - vec2(-0.062, 0.105)) - 0.102) / 0.0036, 2.0))
+              * smoothstep(-0.145, -0.075, pos.x) * smoothstep(0.065, -0.010, pos.x);
+  float cHead = exp(-pow(abs(wp.y - (0.010 - 0.19 * (wp.x + 0.005))) / 0.0032, 2.0))
+              * smoothstep(-0.085, -0.025, pos.x) * smoothstep(0.088, 0.035, pos.x);
+  float cHeart = exp(-pow(abs(wp.x - (0.058 - 0.28 * wp.y * wp.y)) / 0.0032, 2.0))
+               * smoothstep(-0.088, -0.045, pos.z) * smoothstep(0.085, 0.040, pos.z);
+  float cWrist = exp(-pow(abs(wp.x + 0.145) / 0.0042, 2.0)) * smoothstep(-0.07, -0.03, pos.z) * smoothstep(0.07, 0.03, pos.z);
+  float cFingerJoints = (exp(-pow(abs(wp.x - 0.102) / 0.0036, 2.0))
+                       + exp(-pow(abs(wp.x - 0.172) / 0.0034, 2.0)) * 0.85
+                       + exp(-pow(abs(wp.x - 0.238) / 0.0032, 2.0)) * 0.72) * smoothstep(0.075, 0.108, pos.x);
+  // Subtle branching fine skin micro-wrinkle network across the palm
+  float nMicro1 = abs(lmFbm2(pos.xz * 62.0) - 0.5);
+  float nMicro2 = abs(lmFbm2(pos.xz * 125.0 + 3.7) - 0.5);
+  float fineWrinkles = smoothstep(0.065, 0.010, nMicro1) * 0.36 + smoothstep(0.055, 0.008, nMicro2) * 0.22;
+  float crease = clamp(cLife * 0.92 + cHead * 0.88 + cHeart * 0.88 + cWrist * 0.55 + cFingerJoints * 0.72 + fineWrinkles * 0.48, 0.0, 1.0) * topMask;
 
+  // Fine dermal ridges / skin grain normal perturbation
+  float rWave = sin(pos.x * 420.0 + lmFbm2(pos.xz * 32.0) * 6.5) * cos(pos.z * 360.0 + pos.x * 55.0);
+  float ridges = 0.5 + 0.5 * rWave;
+  vec3 Nskin = normalize(N + vec3(0.065 * (ridges - 0.5) - 0.08 * (cHeart - cLife), 0.0, 0.065 * (lmFbm2(pos.xz * 85.0) - 0.5) - 0.08 * cHead));
+
+  // Rich vascular mottled living palm skin (warm rosy-pink hollow & finger tips, slightly paler ivory-peach thenar pad!)
+  float mottle = lmFbm2(pos.xz * 26.0);
+  float flushMask = smoothstep(-0.14, 0.04, pos.x) * (1.0 - 0.45 * smoothstep(0.05, 0.11, pos.z));
+  vec3 palmPink = vec3(0.84, 0.52, 0.46);
+  vec3 padPeach = vec3(0.86, 0.62, 0.54);
+  vec3 veinHint = vec3(0.68, 0.58, 0.58);
+  vec3 skinAlb = mix(padPeach, palmPink, clamp(0.45 * flushMask + 0.55 * mottle, 0.0, 1.0));
+  // Subtle faint wrist-vein cooler tone near x < -0.15
+  float veinMask = smoothstep(-0.12, -0.22, pos.x) * smoothstep(0.055, 0.010, abs(pos.z - 0.015 + 0.02 * sin(pos.x * 18.0)));
+  skinAlb = mix(skinAlb, veinHint, 0.18 * veinMask * topMask);
+  // Warm rosy-terracotta recessed palmar creases (NOT black!)
+  skinAlb = mix(skinAlb, vec3(0.58, 0.27, 0.24), 0.46 * crease);
+  skinAlb *= (0.96 + 0.06 * ridges);
+
+  // Natural warm laboratory lighting + real hemoglobin wrap-SSS + moist palmar specular micro-sheen
   float ndl = dot(Nskin, Lkey);
-  float wrapDiff = clamp((ndl + 0.52) / 1.52, 0.0, 1.0);
-  float sssBand = exp(-pow((ndl + 0.05) / 0.42, 2.0)) * 0.28;
-  vec3 sssTint = vec3(0.86, 0.36, 0.24);
-  float rim = pow(1.0 - max(dot(Nskin, V), 0.0), 3.0) * max(dot(Nskin, Lrim), 0.0);
-  float skinSpec = pow(max(dot(Nskin, Hkey), 0.0), 26.0) * 0.16;
-  float handAO = clamp(0.45 + 0.55 * smoothstep(0.0, 0.032, pos.y), 0.45, 1.0);
+  float ndl2 = max(dot(Nskin, Lfill), 0.0);
+  float wrapDiff = clamp((ndl + 0.58) / 1.58, 0.0, 1.0);
+  float sssBand = exp(-pow((ndl + 0.02) / 0.46, 2.0)) * 0.30;
+  vec3 sssTint = vec3(0.92, 0.34, 0.24);
+  float skinSpec = pow(max(dot(Nskin, Hkey), 0.0), 34.0) * (0.20 + 0.12 * ridges) * (1.0 - 0.55 * crease);
+  float cleftAO = clamp(0.48 + 0.52 * smoothstep(0.0, 0.036, pos.y), 0.48, 1.0);
+  // Soft interdigital shadow between gently touching fingers
+  float interDig = smoothstep(0.085, 0.125, pos.x)
+                 * (exp(-pow((pos.z - 0.041) / 0.0085, 2.0))
+                  + exp(-pow((pos.z + 0.001) / 0.0085, 2.0))
+                  + exp(-pow((pos.z + 0.042) / 0.0085, 2.0)));
+  cleftAO *= (1.0 - 0.36 * clamp(interDig, 0.0, 1.0));
 
-  vec3 skinCol = (skinAlb * (0.24 + 0.92 * wrapDiff) + sssTint * sssBand + vec3(0.95, 0.82, 0.74) * (skinSpec + 0.16 * rim)) * handAO;
+  vec3 skinCol = (skinAlb * (0.26 + 0.78 * wrapDiff + 0.22 * ndl2) + sssTint * sssBand + vec3(1.0, 0.88, 0.82) * skinSpec) * cleftAO;
 
-  // Sample persistent GPU Ga2O3 oxide smear film texture (R=filmThick, G=creaseStain, B=freshMirrorSheen)!
-  vec2 fuv = (pos.xz - uLmFilm.xy) * uLmFilm.zw;
-  float inMap = step(0.004, fuv.x) * step(fuv.x, 0.996) * step(0.004, fuv.y) * step(fuv.y, 0.996);
-  vec4 fTex = texture(uFilmTex, clamp(fuv, 0.0, 1.0)) * inMap * topMask * (1.0 - cuffMask);
+  // Sample GPU persistent Ga2O3 oxide deposition map WITH torn organic edge breakup -> REAL crinkled liquid-foil gallium residue!
+  vec2 fuvRaw = (pos.xz - uLmFilm.xy) * uLmFilm.zw;
+  vec2 fWarp = 0.030 * vec2(lmFbm2(pos.xz * 28.0) - 0.5, lmFbm2(pos.xz * 28.0 + 11.4) - 0.5);
+  vec2 fuv = fuvRaw + fWarp;
+  float inMap = step(0.004, fuvRaw.x) * step(fuvRaw.x, 0.996) * step(0.004, fuvRaw.y) * step(fuvRaw.y, 0.996);
+  vec4 fTex = texture(uFilmTex, clamp(fuv, 0.0, 1.0)) * inMap * topMask;
   float fThick = fTex.r;
   float fCrease = fTex.g;
   float fFresh = fTex.b;
 
   if (fThick > 0.015 || fCrease > 0.015) {
-    // Realistic metallic silvery-graphite Ga2O3 smear film coating skin pores & settling dark into palmar creases!
-    float band = smoothstep(0.04, 0.55, fThick);
-    float stainCov = clamp(band * (0.76 + 0.24 * (1.0 - ridges)) + fCrease * crease * 0.90, 0.0, 0.96);
-    float sheen = clamp(band * 0.75 + fFresh * 0.55, 0.0, 0.95);
+    // Torn jagged metallic foil patches & micro-islands (NOT a uniform grey airbrush! Matches File:Liquid_gallium_residue.png!)
+    float patchNoise = lmFbm2(pos.xz * 48.0 + vec2(3.1, 1.7));
+    float flakeNoise = lmFbm2(pos.xz * 135.0 + vec2(9.4, 5.2));
+    // Torn bright chrome-foil islands where thickness + patchy fracture noise cross threshold
+    float foilMask = smoothstep(0.46 - 0.34 * fThick, 0.62 - 0.30 * fThick, patchNoise * 0.72 + flakeNoise * 0.28 + 0.16 * fFresh);
+    // Faint dusty grey oxide edge halo & skin-crease residue around the torn metallic foil streaks
+    float dustHalo = smoothstep(0.08, 0.55, fThick) * (0.24 + 0.45 * crease) * (0.55 + 0.45 * patchNoise);
 
-    vec3 Rfilm = reflect(-V, Nskin);
-    vec3 studioRef = sampleChromeStudio(Rfilm, plateTempC);
-    float filmSpec = pow(max(dot(Nskin, Hkey), 0.0), 52.0) * (0.85 + 0.75 * fFresh);
-    // Rubbed graphite-silver metallic gallium oxide base + crisp bluish-silver specular gleam on smeared ribbon!
-    vec3 oxideBase = mix(vec3(0.24, 0.27, 0.32), vec3(0.54, 0.60, 0.68), 0.45 * fFresh + 0.30 * ridges);
-    vec3 matteOxide = oxideBase * (0.42 + 0.85 * max(ndl, 0.0)) + vec3(0.84, 0.91, 1.0) * filmSpec;
-    vec3 mirrorOxide = studioRef * vec3(0.76, 0.84, 0.95) * (0.55 + 0.45 * pow(1.0 - max(dot(Nskin, V), 0.0), 3.0))
-                     + oxideBase * 0.28 + vec3(0.88, 0.94, 1.0) * filmSpec * 0.75;
-    vec3 filmCol = mix(matteOxide, mirrorOxide, sheen * 0.62) * (1.0 - 0.38 * crease);
-    skinCol = mix(skinCol, filmCol, stainCov);
+    // Crinkled foil micro-normals catching dazzling white-silver highlights right next to dark steel mirror reflections!
+    vec3 crinkle = vec3(
+        (lmNoise2(pos.xz * 210.0) - 0.5) * 0.42 + (ridges - 0.5) * 0.18,
+        0.0,
+        (lmNoise2(pos.xz * 210.0 + 13.7) - 0.5) * 0.42 + (flakeNoise - 0.5) * 0.22);
+    vec3 Nfoil = normalize(Nskin + crinkle);
+    vec3 Rfoil = reflect(-V, Nfoil);
+    vec3 envFoil = sampleWarmLabEnv(Rfoil);
+    // Dazzling liquid-foil specular sparkle on crinkled skin ridges (signature visual of real gallium on skin!)
+    float sparkle = pow(max(dot(Nfoil, Hkey), 0.0), 42.0) * (1.85 + 1.40 * flakeNoise);
+    vec3 Ffoil = vec3(0.86, 0.90, 0.95);
+    float ndvF = max(dot(Nfoil, V), 0.0);
+    vec3 fresF = Ffoil + (vec3(1.0) - Ffoil) * pow(1.0 - ndvF, 5.0);
+    vec3 foilCol = envFoil * fresF * (0.88 + 0.28 * fFresh) + vec3(0.95, 0.97, 1.0) * sparkle * 0.85;
+    // Slight crease darkening so palmar lines still read authentically beneath the shiny metallic film
+    foilCol *= (1.0 - 0.25 * crease);
+
+    // First tint skin subtly with thin translucent oxide smudge halo, then overlay torn high-contrast gleaming liquid foil!
+    vec3 dustyGrey = vec3(0.32, 0.34, 0.38) * (0.45 + 0.65 * wrapDiff);
+    skinCol = mix(skinCol, dustyGrey, clamp(dustHalo * 0.72, 0.0, 0.68));
+    skinCol = mix(skinCol, foilCol, clamp(foilMask * smoothstep(0.05, 0.24, fThick) * 0.95, 0.0, 0.95));
   }
 
   // Velvet ambient-occlusion shadow directly beneath rolling Gallium & Mercury droplets on the palm
-  float dMetalHover = mapMetalDistOnly(pos + vec3(0.0, 0.010, 0.0));
-  float dropAO = mix(0.28, 1.0, smoothstep(-0.002, 0.032, dMetalHover));
+  float dMetalHover = mapMetalDistOnly(pos + vec3(0.0, 0.008, 0.0));
+  float dropAO = mix(0.26, 1.0, smoothstep(-0.002, 0.026, dMetalHover));
   skinCol *= dropAO;
-
-  // Dark slate woven cuff at the wrist end
-  float weave = 0.92 + 0.08 * sin(pos.x * 420.0) * sin(pos.z * 420.0);
-  vec3 cuffCol = vec3(0.09, 0.11, 0.15) * weave * (0.35 + 0.85 * max(ndl, 0.0)) * handAO;
-  return mix(skinCol, cuffCol, cuffMask);
+  return skinCol;
 }
 
 void main() {
@@ -28074,6 +28171,13 @@ void main() {
   }
 
   vec3 N = calcMetalNormal(pos);
+  // Subtle real microscopic Ga2O3 oxide-skin wrinkles on liquid Gallium surface in Air (vanish completely in HCl!)
+  if (hasHand && hitTint > 0.5 && uOxideSkin > 0.5 && hitLiq > 0.5) {
+    float oxEdge = smoothstep(0.35, 0.95, 1.0 - abs(N.y)) * 0.65 + 0.35;
+    float w1 = lmFbm2(pos.xz * 145.0 + vec2(uLmParams.x * 0.15, 0.0)) - 0.5;
+    float w2 = lmFbm2(pos.xz * 235.0 + vec2(4.2, -uLmParams.x * 0.12)) - 0.5;
+    N = normalize(N + vec3(w1, 0.0, w2) * (0.055 * oxEdge));
+  }
   vec3 R = reflect(rd, N);
 
   // Subtle crystalline brushed micro-facet roughness when solid (liq < 0.5), pure liquid mirror when melted (liq -> 1)!
@@ -28082,12 +28186,12 @@ void main() {
   vec3 fresnel = F0 + (vec3(1.0) - F0) * pow(1.0 - ndv, 5.0);
 
   // 1-Bounce Secondary Inter-Droplet & Warm Palm Self-Reflection!
-  vec3 envCol = sampleChromeStudio(R, uLmParams.w);
+  vec3 envCol = hasHand ? sampleWarmLabEnv(R) : sampleChromeStudio(R, uLmParams.w);
   {
     float t2 = 0.006;
     int hit2Kind = 0;
     float tint2 = 0.0, liq2 = 1.0;
-    for (int s2 = 0; s2 < 18; ++s2) {
+    for (int s2 = 0; s2 < 22; ++s2) {
       vec3 p2 = pos + R * t2;
       float d2M = mapMetalField(p2, tint2, liq2);
       float d2H = hasHand ? sdOpenHand(p2) : 1e6;
@@ -28101,12 +28205,12 @@ void main() {
       vec3 N2 = calcMetalNormal(p2);
       vec3 R2 = reflect(R, N2);
       vec3 F0_2 = metalBaseF0(tint2);
-      envCol = sampleChromeStudio(R2, uLmParams.w) * F0_2 * 0.86;
+      envCol = (hasHand ? sampleWarmLabEnv(R2) : sampleChromeStudio(R2, uLmParams.w)) * F0_2 * 0.88;
     } else if (hit2Kind == 2) {
-      // Warm living human palm & silvery oxide smear reflected right inside the shiny underside of the liquid metal!
+      // Warm rosy palm & cupped fingers reflected sharply around the curved liquid gallium meniscus (matches real photo!)
       vec3 p2 = pos + R * t2;
       vec3 N2h = calcHandNormal(p2);
-      envCol = shadePalmWithOxideFilm(p2, N2h, -R, uLmParams.w) * 1.15;
+      envCol = shadePalmWithOxideFilm(p2, N2h, -R, uLmParams.w) * 1.18;
     } else if (uLmBolt.x > 0.5) {
       float tNut2 = hitNutCylY(pos + N * 0.003, R, uLmBolt.y, uLmBolt.z, uLmBolt.w);
       if (tNut2 < 0.45) {
@@ -28315,8 +28419,9 @@ LiquidMetalsPeScene buildLiquidMetals3DPEScene(const LiquidMetals3DSolver& sim) 
         LiquidMetals3DSolver::kFilmMinX, LiquidMetals3DSolver::kFilmMinZ,
         1.0 / (LiquidMetals3DSolver::kFilmMaxX - LiquidMetals3DSolver::kFilmMinX),
         1.0 / (LiquidMetals3DSolver::kFilmMaxZ - LiquidMetals3DSolver::kFilmMinZ)));
+    out.lm_oxide_u = fs::uniform(sim.config().oxide_skin_enabled ? 1.0 : 0.0);
 
-    const double bx = 1.24, by = 0.34, bz = 0.94;
+    const double bx = 1.50, by = 0.36, bz = 1.04;
     std::map<std::string, fs::UniformPtr> umap;
     umap["uBlobTex"] = fs::uniform(out.blob_state_tex);
     umap["uFilmTex"] = fs::uniform(out.film_trail_tex);
@@ -28325,6 +28430,7 @@ LiquidMetalsPeScene buildLiquidMetals3DPEScene(const LiquidMetals3DSolver& sim) 
     umap["uLmParams"] = out.lm_params_u;
     umap["uLmBolt"] = out.lm_bolt_u;
     umap["uLmFilm"] = out.lm_film_u;
+    umap["uOxideSkin"] = out.lm_oxide_u;
 
     fs::MaterialParams mp{};
     mp.transparent = true;
@@ -28359,11 +28465,17 @@ void syncLiquidMetals3DPEScene(LiquidMetalsPeScene& pe_scene, const LiquidMetals
   const auto sc = cfg.scenario;
 
   // Color-code the heated plate rim from cool blue (20 C) -> warm palm amber (36.6 C) -> hot crimson (75 C)!
+  // Hide the neon thermal ring in Palm Film Trail mode so the macro hand photograph looks 100% natural!
+  const bool is_palm = (sc == LiquidMetalScenario::OxideFilmTrail);
   if (pe_scene.hotplate_ring_mesh && pe_scene.hotplate_ring_mesh->material) {
+    pe_scene.hotplate_ring_mesh->visible = !is_palm;
     const double t = cfg.plate_temp_c;
     const std::uint32_t hex = (t < 27.0) ? 0x0284c7u : (t < 52.0 ? 0xf59e0bu : 0xef4444u);
     pe_scene.hotplate_ring_mesh->material->emissive = fs::Color(hex);
     pe_scene.hotplate_ring_mesh->material->emissiveIntensity = (t < 27.0) ? 0.65 : 1.35;
+  }
+  if (pe_scene.scene) {
+    pe_scene.scene->background = fs::Color(is_palm ? 0x16181du : 0x070b14u);
   }
 
   const bool is_hg = (sc == LiquidMetalScenario::MercuryShatterFloat);
@@ -28421,6 +28533,9 @@ void syncLiquidMetals3DPEScene(LiquidMetalsPeScene& pe_scene, const LiquidMetals
     }
     if (pe_scene.lm_bolt_u) {
       pe_scene.lm_bolt_u->value = fs::Vector4(is_hg ? 1.0 : 0.0, sim.boltPosY(), 0.052, 0.029);
+    }
+    if (pe_scene.lm_oxide_u) {
+      pe_scene.lm_oxide_u->value = cfg.oxide_skin_enabled ? 1.0 : 0.0;
     }
   }
   if (pe_scene.film_trail_tex && pe_scene.film_trail_tex->data && sc == LiquidMetalScenario::OxideFilmTrail) {

@@ -111,12 +111,12 @@ void LiquidMetals3DSolver::updateLiveControls(const LiquidMetalsConfig& cfg) {
 }
 
 double LiquidMetals3DSolver::palmSurfaceY(double x, double z) const noexcept {
-  // Analytical cupped palm hollow surface matching sdOpenHand(p) in kLiquidMetalFS!
-  const double dx = x + 0.015;
+  // Exact cupped palmar valley matching sdOpenHand(p) v2 in kLiquidMetalFS!
+  const double dx = x + 0.005;
   const double dz = z - 0.002;
-  const double r2 = std::min(0.028, dx * dx + dz * dz);
-  const double cup_y = 0.231 - std::sqrt(std::max(0.004, 0.18 * 0.18 - r2));
-  return clampD(cup_y, 0.050, 0.060);
+  const double r2 = std::min(0.019, dx * dx + dz * dz);
+  const double cup_y = 0.212 - std::sqrt(std::max(0.005, 0.170 * 0.170 - r2));
+  return clampD(cup_y, 0.042, 0.064);
 }
 
 void LiquidMetals3DSolver::initGalliumHandMelt() {
@@ -351,36 +351,52 @@ void LiquidMetals3DSolver::initOxideFilmTrail() {
   hg.tint = LiquidMetalTint::MercuryChrome;
   specimens_.push_back(hg);
 
-  // Blobs 0..5: Main rolling Gallium droplet + 5 oxide-pinned trailing smear lobes along the warm palm hollow!
-  const double gx0 = -0.080, gz0 = +0.025;
+  // Blobs 0..5: Heavy organic mirror Gallium puddle nestled in the deep cupped palm valley + oxide-pinned trailing lobes!
+  const double gx0 = -0.055, gz0 = +0.016;
   const double gy0 = palmSurfaceY(gx0, gz0);
   for (int i = 0; i < 6; ++i) {
     auto& b = blobs_[i];
     b.active = true;
     b.is_ingot_core = (i == 0 && ga.liquid_frac < 0.95);
-    b.x = static_cast<float>(gx0 - i * 0.006);
+    b.x = static_cast<float>(gx0 - i * 0.007);
     b.z = static_cast<float>(gz0);
-    b.radius = (i == 0) ? 0.035f : static_cast<float>(0.025 - 0.003 * i);
-    b.flatten_y = cfg_.oxide_skin_enabled ? 0.34f : 0.78f;
-    b.y = static_cast<float>(gy0 + b.radius * b.flatten_y * 0.56);
+    b.radius = (i == 0) ? 0.044f : static_cast<float>(0.032 - 0.0038 * i);
+    b.flatten_y = cfg_.oxide_skin_enabled ? 0.30f : 0.72f;
+    b.y = static_cast<float>(gy0 + b.radius * b.flatten_y * 0.50);
     b.liquid_frac = static_cast<float>(ga.liquid_frac);
     b.temp_c = static_cast<float>(ga.temp_c);
     b.tint = LiquidMetalTint::GalliumBlue;
   }
 
-  // Blob 6: Clean chrome Mercury reference bead rolling parallel on the lower hypothenar palm pad (ZERO smear trail!)
+  // Blob 6: Clean chrome Mercury reference bead rolling parallel on the outer hypothenar palm pad (ZERO smear trail!)
   {
     auto& b = blobs_[6];
-    const double hx = -0.065, hz = -0.056;
+    const double hx = -0.055, hz = -0.060;
     b.active = true;
     b.x = static_cast<float>(hx);
     b.z = static_cast<float>(hz);
-    b.radius = 0.023f;
+    b.radius = 0.021f;
     b.flatten_y = 0.78f;
-    b.y = static_cast<float>(palmSurfaceY(hx, hz) + b.radius * b.flatten_y * 0.54);
+    b.y = static_cast<float>(palmSurfaceY(hx, hz) + b.radius * b.flatten_y * 0.52);
     b.liquid_frac = 1.0f;
     b.temp_c = static_cast<float>(hg.temp_c);
     b.tint = LiquidMetalTint::MercuryChrome;
+  }
+
+  // Blobs 7..9: Tiny detached shimmering gallium micro-beads stranded along the sticky smeared palm trail (vanish in HCl!)
+  for (int k = 0; k < 3; ++k) {
+    auto& sb = blobs_[7 + k];
+    const double sx = -0.035 + 0.055 * k;
+    const double sz = +0.025 + ((k == 1) ? 0.022 : -0.010);
+    sb.active = cfg_.oxide_skin_enabled;
+    sb.x = static_cast<float>(sx);
+    sb.z = static_cast<float>(sz);
+    sb.radius = static_cast<float>(0.0085 + 0.0025 * (k % 2));
+    sb.flatten_y = 0.44f;
+    sb.y = static_cast<float>(palmSurfaceY(sx, sz) + sb.radius * sb.flatten_y * 0.45);
+    sb.liquid_frac = static_cast<float>(ga.liquid_frac);
+    sb.temp_c = static_cast<float>(ga.temp_c);
+    sb.tint = LiquidMetalTint::GalliumBlue;
   }
 }
 
@@ -793,11 +809,11 @@ void LiquidMetals3DSolver::stepOxideFilmTrail(double dt) {
   const double prev_gx = blobs_[0].x;
   const double prev_gz = blobs_[0].z;
 
-  // Target path of main Gallium drop across center/upper palm (frozen in place if solidified below 29.76 C!)
+  // Target path of heavy organic liquid Gallium puddle across the deep cupped palmar valley & finger-base pad!
   if (fl > 0.25f) {
-    const double tgt_gx = -0.012 + 0.088 * std::sin(ph * 1.15 - 0.55);
-    const double tgt_gz = +0.024 + 0.044 * std::sin(ph * 2.30) * 0.85 + 0.012 * std::cos(ph * 0.85);
-    const double follow = sticky_oxide ? 3.4 : 6.2;  // Oxide skin adds subtle sticky drag vs effortless HCl rolling!
+    const double tgt_gx = -0.002 + 0.092 * std::sin(ph * 1.10 - 0.45);
+    const double tgt_gz = +0.018 + 0.042 * std::sin(ph * 2.20) * 0.85 + 0.012 * std::cos(ph * 0.80);
+    const double follow = sticky_oxide ? 3.2 : 6.2;  // Oxide skin adds sticky drag vs effortless HCl rolling!
     blobs_[0].x += static_cast<float>((tgt_gx - blobs_[0].x) * clampD(follow * dt, 0.0, 1.0));
     blobs_[0].z += static_cast<float>((tgt_gz - blobs_[0].z) * clampD(follow * dt, 0.0, 1.0));
   }
@@ -808,52 +824,61 @@ void LiquidMetals3DSolver::stepOxideFilmTrail(double dt) {
   blobs_[0].is_ingot_core = (fl < 0.95f);
   blobs_[0].liquid_frac = fl;
   blobs_[0].temp_c = static_cast<float>(ga.temp_c);
-  blobs_[0].radius = sticky_oxide ? 0.035f : 0.031f;
-  // In air: Ga2O3 oxide skin pins low receding contact angle -> flat smeared droplet; in HCl: snaps into crisp sphere!
-  const float target_fy = (fl < 0.5f) ? 0.90f : (sticky_oxide ? 0.34f : 0.78f);
+  blobs_[0].radius = sticky_oxide ? 0.044f : 0.036f;
+  // In air: heavy kidney-bean pool nestled in cupped palm; in HCl: snaps into tight chrome sphere!
+  const float target_fy = (fl < 0.5f) ? 0.90f : (sticky_oxide ? 0.30f : 0.74f);
   blobs_[0].flatten_y += (target_fy - blobs_[0].flatten_y) * static_cast<float>(clampD(7.0 * dt, 0.0, 1.0));
-  blobs_[0].y = static_cast<float>(palmSurfaceY(blobs_[0].x, blobs_[0].z) + blobs_[0].radius * blobs_[0].flatten_y * 0.56);
+  blobs_[0].y = static_cast<float>(palmSurfaceY(blobs_[0].x, blobs_[0].z) + blobs_[0].radius * blobs_[0].flatten_y * 0.50);
   blobs_[0].osc_phase += static_cast<float>(dt * 15.0);
   blobs_[0].osc_amp = std::max(0.0f, blobs_[0].osc_amp - static_cast<float>(dt * 0.7));
 
-  // Trailing comet-tail lobes: stretched out behind moving Ga when Ga2O3 oxide skin pins the contact line;
-  // snap tightly back into the main chrome sphere the instant HCl strips the oxide skin!
+  // Organic amoeba/kidney-bean puddle lobes + oxide-pinned trailing tail (snaps cleanly into sphere under HCl!)
   for (int i = 1; i <= 5; ++i) {
     auto& tb = blobs_[i];
     const auto& lead = blobs_[i - 1];
-    const double lag = sticky_oxide ? clampD(7.2 * dt, 0.0, 1.0) : clampD(22.0 * dt, 0.0, 1.0);
-    const double back_x = sticky_oxide ? (-vx * 0.046 * (0.6 + 0.15 * i)) : 0.0;
-    const double back_z = sticky_oxide ? (-vz * 0.046 * (0.6 + 0.15 * i)) : 0.0;
+    const double lag = sticky_oxide ? clampD(7.0 * dt, 0.0, 1.0) : clampD(22.0 * dt, 0.0, 1.0);
+    const double back_x = sticky_oxide ? (-vx * 0.048 * (0.55 + 0.16 * i)) : 0.0;
+    const double back_z = sticky_oxide ? (-vz * 0.048 * (0.55 + 0.16 * i) + 0.008 * std::sin(i * 1.9 + sim_time_s_)) : 0.0;
     tb.x += static_cast<float>((lead.x + back_x - tb.x) * lag);
     tb.z += static_cast<float>((lead.z + back_z - tb.z) * lag);
-    const float tr = sticky_oxide ? static_cast<float>((0.026 - 0.0032 * i) * fl) : static_cast<float>(0.010 * fl);
+    const float tr = sticky_oxide ? static_cast<float>((0.033 - 0.0040 * i) * fl) : static_cast<float>(0.011 * fl);
     tb.radius += (tr - tb.radius) * static_cast<float>(clampD(9.0 * dt, 0.0, 1.0));
-    tb.flatten_y = sticky_oxide ? 0.28f : 0.75f;
-    tb.y = static_cast<float>(palmSurfaceY(tb.x, tb.z) + tb.radius * tb.flatten_y * 0.50);
+    tb.flatten_y = sticky_oxide ? 0.27f : 0.74f;
+    tb.y = static_cast<float>(palmSurfaceY(tb.x, tb.z) + tb.radius * tb.flatten_y * 0.46);
     tb.liquid_frac = fl;
     tb.temp_c = static_cast<float>(ga.temp_c);
   }
 
-  // Reference bare Mercury bead (Blob 6) rolling parallel along the lower palm pad: crisp 140-deg chrome bead, ZERO film!
+  // Reference bare Mercury bead (Blob 6) rolling cleanly along outer palm pad: crisp 140-deg chrome bead, ZERO film!
   {
     auto& mb = blobs_[6];
-    const double tgt_hx = -0.025 + 0.068 * std::sin(ph * 1.15 - 0.35);
-    const double tgt_hz = -0.056 + 0.010 * std::cos(ph * 1.85);
+    const double tgt_hx = -0.020 + 0.062 * std::sin(ph * 1.10 - 0.30);
+    const double tgt_hz = -0.060 + 0.009 * std::cos(ph * 1.75);
     mb.x += static_cast<float>((tgt_hx - mb.x) * clampD(6.5 * dt, 0.0, 1.0));
     mb.z += static_cast<float>((tgt_hz - mb.z) * clampD(6.5 * dt, 0.0, 1.0));
-    mb.radius = 0.023f;
+    mb.radius = 0.021f;
     mb.flatten_y = 0.78f;
-    mb.y = static_cast<float>(palmSurfaceY(mb.x, mb.z) + mb.radius * mb.flatten_y * 0.54);
+    mb.y = static_cast<float>(palmSurfaceY(mb.x, mb.z) + mb.radius * mb.flatten_y * 0.50);
     mb.osc_phase += static_cast<float>(dt * 18.0);
     mb.osc_amp = std::max(0.0f, mb.osc_amp - static_cast<float>(dt * 0.8));
   }
 
-  // Deposit persistent silvery-grey Ga2O3 oxide film along rolling Gallium trajectory in Air (or dissolve cleanly in HCl!)
+  // Tiny detached micro-droplets stuck inside the smeared Ga2O3 trail (instantly coalesce back in HCl!)
+  for (int k = 0; k < 3; ++k) {
+    auto& sb = blobs_[7 + k];
+    sb.active = sticky_oxide;
+    if (sticky_oxide) {
+      sb.y = static_cast<float>(palmSurfaceY(sb.x, sb.z) + sb.radius * sb.flatten_y * 0.42);
+      sb.liquid_frac = fl;
+    }
+  }
+
+  // Deposit irregular torn silvery-foil Ga2O3 oxide film along rolling Gallium path in Air (or dissolve cleanly in HCl!)
   if (sticky_oxide) {
-    const double dep = clampD((0.42 + 6.5 * spd) * dt * (1.0 + 0.5 * smear_boost_), 0.0, 0.55);
-    depositFilmStamp(blobs_[0].x, blobs_[0].z, blobs_[0].radius * 1.16, dep);
-    depositFilmStamp(blobs_[2].x, blobs_[2].z, blobs_[2].radius * 1.24, dep * 0.78);
-    depositFilmStamp(blobs_[4].x, blobs_[4].z, blobs_[4].radius * 1.28, dep * 0.58);
+    const double dep = clampD((0.48 + 7.2 * spd) * dt * (1.0 + 0.5 * smear_boost_), 0.0, 0.62);
+    depositFilmStamp(blobs_[0].x, blobs_[0].z, blobs_[0].radius * 1.10, dep);
+    depositFilmStamp(blobs_[2].x, blobs_[2].z, blobs_[2].radius * 1.22, dep * 0.85);
+    depositFilmStamp(blobs_[4].x, blobs_[4].z, blobs_[4].radius * 1.32, dep * 0.68);
   }
 
   // Update fresh sheen oxidation decay & HCl acid stripping + pack GPU RGBA8 texture
