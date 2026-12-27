@@ -1157,5 +1157,18 @@
   "ui.m96_btn_p2": "Giros 360°",
   "ui.m96_btn_p3": "Toro KAM",
   "ui.m96_btn_p4": "Latigo Masas",
-  "ui.m96_relaunch": "Relanzar 24 Pendulos Gemelos!"
+  "ui.m96_relaunch": "Relanzar 24 Pendulos Gemelos!",
+  "showcase.metamaterial_cloak_fdtd_59": "Capa de Invisibilidad 3D, Superlente Veselago (n = -1) y Cristal Fotonico 90° Maxwell FDTD",
+  "ui.m97_scen": "Escenario de Metamaterial Optico Maxwell FDTD",
+  "ui.m97_view": "Camara 3D de Banco Optico",
+  "ui.m97_wl": "Longitud de Onda lambda (celdas)",
+  "ui.m97_r2": "Radio Exterior de Capa R2 (celdas)",
+  "ui.m97_n": "Indice de Refraccion Veselago n_eff",
+  "ui.m97_rel": "Altura de Relieve 3D de Onda EM",
+  "ui.m97_inten": "Superposicion de Intensidad <E^2>",
+  "ui.m97_plot": "Campo Electrico Axial E_z(x) y Envolvente de Intensidad",
+  "ui.m97_btn_p1": "Capa ON",
+  "ui.m97_btn_p2": "Capa OFF",
+  "ui.m97_btn_p3": "Superlente n=-1",
+  "ui.m97_btn_p4": "Fotonico 90°"
 }

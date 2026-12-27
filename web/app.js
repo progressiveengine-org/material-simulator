@@ -143,6 +143,7 @@
     origami_auxetic_metamaterial_56: 138,
     seismic_tmd_skyscraper_57: 139,
     double_pendulum_chaos_58: 140,
+    metamaterial_cloak_fdtd_59: 141,
   };
 
   let pe3dDebounceTimer = 0;
@@ -469,6 +470,9 @@
     }
     if (activeTab === "double_pendulum_chaos_58") {
       sc = 140;
+    }
+    if (activeTab === "metamaterial_cloak_fdtd_59") {
+      sc = 141;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1771,6 +1775,18 @@
           ["string", "number", "number", "number", "number", "number", "number", "number"],
           [sc96, t1, t2, ex, mr, 9.81, tr, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "metamaterial_cloak_fdtd_59") {
+        const sc97 = document.getElementById("inp-m97-scen").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const wl = pNum("inp-m97-wl", 13.5);
+        const r2 = pNum("inp-m97-r2", 26.0);
+        const ne = pNum("inp-m97-n", -1.0);
+        const rl = pNum("inp-m97-rel", 0.24);
+        const it = document.getElementById("inp-m97-inten").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_meta_fdtd_params", null,
+          ["string", "number", "number", "number", "number", "number", "number"],
+          [sc97, wl, r2, ne, rl, it, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1781,7 +1797,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52" || scope === "acoustic_levitation_hologram_53" || scope === "belousov_zhabotinsky_3d_54" || scope === "lhc_higgs_calorimeter_55" || scope === "origami_auxetic_metamaterial_56" || scope === "seismic_tmd_skyscraper_57" || scope === "double_pendulum_chaos_58");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52" || scope === "acoustic_levitation_hologram_53" || scope === "belousov_zhabotinsky_3d_54" || scope === "lhc_higgs_calorimeter_55" || scope === "origami_auxetic_metamaterial_56" || scope === "seismic_tmd_skyscraper_57" || scope === "double_pendulum_chaos_58" || scope === "metamaterial_cloak_fdtd_59");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1790,7 +1806,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=145";
+  const WASM_VER = "v=146";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -5101,6 +5117,7 @@
       document.getElementById("panel-m94").classList.toggle("hidden", activeTab !== "origami_auxetic_metamaterial_56");
       document.getElementById("panel-m95").classList.toggle("hidden", activeTab !== "seismic_tmd_skyscraper_57");
       document.getElementById("panel-m96").classList.toggle("hidden", activeTab !== "double_pendulum_chaos_58");
+      document.getElementById("panel-m97").classList.toggle("hidden", activeTab !== "metamaterial_cloak_fdtd_59");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -13428,6 +13445,108 @@
     forceTelemetryRefresh = true;
   });
 
+  // Tab #97 (Scene 141): 3D Transformation-Optics Invisibility Cloak, Veselago n=-1 Superlens & Photonic Crystal FDTD Lab
+  function drawMetaFdtdPlot(pd) {
+    const cv = document.getElementById("canvas-m97-plot");
+    if (!cv || !pd || !pd.pts || pd.pts.length < 2) return;
+    const c2 = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c2.fillStyle = "#03060e"; c2.fillRect(0, 0, W, H);
+
+    const pts = pd.pts;
+    let vmax = 0.25;
+    for (const p of pts) vmax = Math.max(vmax, Math.abs(p.e), p.i);
+    const toX = (idx) => 10 + (idx / (pts.length - 1)) * (W - 20);
+    const midY = 0.54 * H;
+    const scaleY = (H - 34) * 0.45 / vmax;
+
+    c2.strokeStyle = "#334155"; c2.lineWidth = 1;
+    c2.beginPath(); c2.moveTo(10, midY); c2.lineTo(W - 10, midY); c2.stroke();
+
+    // Time-averaged intensity envelope <E^2>^0.5 (gold)
+    c2.strokeStyle = "#fbbf24"; c2.lineWidth = 1.6;
+    c2.beginPath();
+    pts.forEach((p, i) => {
+      const px = toX(i), py = midY - p.i * scaleY;
+      if (i === 0) c2.moveTo(px, py); else c2.lineTo(px, py);
+    });
+    c2.stroke();
+
+    // Instantaneous Maxwell wave Ez(x) (cyan)
+    c2.strokeStyle = "#38bdf8"; c2.lineWidth = 2.0;
+    c2.beginPath();
+    pts.forEach((p, i) => {
+      const px = toX(i), py = midY - p.e * scaleY;
+      if (i === 0) c2.moveTo(px, py); else c2.lineTo(px, py);
+    });
+    c2.stroke();
+
+    c2.fillStyle = "#cbd5e1"; c2.font = "10px monospace";
+    c2.fillText("Axial Maxwell E_z (Cyan) & Envelope (Gold)", 8, 11);
+    c2.fillText("Source", 8, H - 2);
+    c2.fillText("Metamaterial", W * 0.40, H - 2);
+    c2.fillText("Exit/Focus", W - 62, H - 2);
+  }
+
+  function applyMetaFdtdPreset(scen, wl, r2, negN, rel, showInten, viewIdx, msg) {
+    document.getElementById("inp-m97-scen").value = scen;
+    document.getElementById("inp-m97-wl").value = String(wl);
+    document.getElementById("val-m97-wl").textContent = Number(wl).toFixed(1);
+    document.getElementById("inp-m97-r2").value = String(r2);
+    document.getElementById("val-m97-r2").textContent = Number(r2).toFixed(1);
+    document.getElementById("inp-m97-n").value = String(negN);
+    document.getElementById("val-m97-n").textContent = Number(negN).toFixed(2);
+    document.getElementById("inp-m97-rel").value = String(rel);
+    document.getElementById("val-m97-rel").textContent = Number(rel).toFixed(2);
+    document.getElementById("inp-m97-inten").checked = !!showInten;
+    document.getElementById("inp-m97-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("metamaterial_cloak_fdtd_59", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_meta_fdtd_set_view", null, ["number"], [viewIdx]);
+    if (msg) showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m97-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m97-scen").value;
+    if (s === "uncloaked_scatter") applyMetaFdtdPreset(s, 13.5, 26.0, -1.0, 0.24, false, 0, "UNCLOAKED BARE COPPER PEC CYLINDER: Waves bounce backward & leave a deep dark radar shadow behind!");
+    else if (s === "veselago_superlens") applyMetaFdtdPreset(s, 16.0, 26.0, -1.0, 0.22, true, 0, "VESELAGO n = -1 FLAT SUPERLENS: Negative-index Drude ADE slab bends diverging rays to a blazing twin focus!");
+    else if (s === "photonic_crystal_bend") applyMetaFdtdPreset(s, 22.0, 26.0, -1.0, 0.22, true, 0, "90° PHOTONIC-CRYSTAL WAVEGUIDE: Light executes a sharp 90° corner turn inside the sapphire TM bandgap!");
+    else applyMetaFdtdPreset(s, 13.5, 26.0, -1.0, 0.24, false, 0, "PENDRY TRANSFORMATION-OPTICS CLOAK: Anisotropic gold SRR metamaterial guides EM waves cleanly around copper!");
+  });
+  document.getElementById("inp-m97-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m97-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_meta_fdtd_set_view", null, ["number"], [v]);
+  });
+  document.getElementById("inp-m97-inten").addEventListener("change", () => {
+    pushSlidersToPe3D("metamaterial_cloak_fdtd_59", false);
+  });
+  ["inp-m97-wl", "inp-m97-r2", "inp-m97-n", "inp-m97-rel"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const v = parseFloat(document.getElementById(id).value);
+      document.getElementById(id.replace("inp-", "val-")).textContent =
+        (id === "inp-m97-n" || id === "inp-m97-rel") ? v.toFixed(2) : v.toFixed(1);
+      pushSlidersToPe3D("metamaterial_cloak_fdtd_59", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m97-p1").addEventListener("click", () => {
+    applyMetaFdtdPreset("invisibility_cloak", 13.5, 26.0, -1.0, 0.24, false, 0,
+      "PENDRY CLOAK ON: Anisotropic gold SRR metamaterial tensor wraps Maxwell wavefronts around the copper core!");
+  });
+  document.getElementById("btn-m97-p2").addEventListener("click", () => {
+    applyMetaFdtdPreset("uncloaked_scatter", 13.5, 26.0, -1.0, 0.24, false, 0,
+      "CLOAK OFF (BARE COPPER PEC): Direct strong backscatter & dark shadow zone behind cylinder!");
+  });
+  document.getElementById("btn-m97-p3").addEventListener("click", () => {
+    applyMetaFdtdPreset("veselago_superlens", 16.0, 26.0, -1.0, 0.22, true, 0,
+      "VESELAGO n = -1 NEGATIVE-INDEX SUPERLENS: Diverging point source focuses cleanly on the far side of a flat slab!");
+  });
+  document.getElementById("btn-m97-p4").addEventListener("click", () => {
+    applyMetaFdtdPreset("photonic_crystal_bend", 22.0, 26.0, -1.0, 0.22, true, 0,
+      "90° PHOTONIC-CRYSTAL DEFECT WAVEGUIDE: > 100x bandgap confinement bends EM waves sharply around a 90° corner!");
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -15604,6 +15723,38 @@
     updateTelemetry(items, s.chaotic ? "warn" : "safe", banner);
   }
 
+  function renderTab97MetaFdtd59() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_meta_fdtd_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_meta_fdtd_plot_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.pts) drawMetaFdtdPlot(pd);
+
+    ctx.fillStyle = "#03060e"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#38bdf8"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 141: 3D Transformation-Optics Invisibility Cloak, Veselago n=-1 Superlens & Photonic Crystal FDTD", 22, 30);
+
+    const sc = s.scenario || "invisibility_cloak";
+    const items = [
+      ["Wavefront Fidelity", `Shadow Trans: ${Number(s.trans_pct ?? 64).toFixed(1)}% | RCS Shift: ${Number(s.rcs_db ?? -6.5).toFixed(1)} dB`],
+      ["Focus / Confinement", `Focus / Bend SNR: ${Number(s.focus_snr ?? 2.2).toFixed(1)}x | n_eff: ${Number(s.n_eff ?? -1.0).toFixed(2)}`],
+      ["Maxwell Yee FDTD", `Grid: 140x96 TMz | Peak |E_z|: ${Number(s.peak_ez ?? 0.6).toFixed(3)} | lambda: ${Number(s.wavelength ?? 13.5).toFixed(1)}`],
+      ["Metamaterial Lattice", `Sapphire Rods: ${s.pillars ?? 0} | Yee Steps: ${s.steps ?? 660}`],
+    ];
+    const banner = sc === "veselago_superlens"
+      ? `VESELAGO n = ${Number(s.n_eff ?? -1.0).toFixed(2)} FLAT SUPERLENS: TWIN-POINT NEGATIVE REFRACTION FOCUS SNR = ${Number(s.focus_snr ?? 80).toFixed(1)}x!`
+      : (sc === "photonic_crystal_bend"
+        ? `90° PHOTONIC CRYSTAL BANDGAP BEND (${s.pillars ?? 92} SAPPHIRE RODS): CHANNEL CONFINEMENT = ${Number(s.focus_snr ?? 100).toFixed(1)}x!`
+        : (sc === "uncloaked_scatter"
+          ? `UNCLOAKED BARE COPPER PEC: STRONG BACKSCATTER & DARK RADAR SHADOW (FORWARD TRANS ${Number(s.trans_pct ?? 29).toFixed(1)}%)!`
+          : `PENDRY TRANSFORMATION-OPTICS CLOAK ON: SHADOW RESTORED TO ${Number(s.trans_pct ?? 64).toFixed(1)}% (RCS ${Number(s.rcs_db ?? -6.5).toFixed(1)} dB)!`));
+    updateTelemetry(items, sc === "uncloaked_scatter" ? "warn" : "safe", banner);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -15740,6 +15891,7 @@
     else if (activeTab === "origami_auxetic_metamaterial_56") renderTab94OrigamiAuxetic56();
     else if (activeTab === "seismic_tmd_skyscraper_57") renderTab95SeismicTmd57();
     else if (activeTab === "double_pendulum_chaos_58") renderTab96DoublePendulum58();
+    else if (activeTab === "metamaterial_cloak_fdtd_59") renderTab97MetaFdtd59();
     else renderMillingEmMultiscale();
   }
 

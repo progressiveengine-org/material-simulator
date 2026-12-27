@@ -83,6 +83,7 @@
 #include "physics/origami_auxetic_3d_solver.h"
 #include "physics/seismic_tmd_3d_solver.h"
 #include "physics/double_pendulum_chaos_3d_solver.h"
+#include "physics/metamaterial_cloak_fdtd_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -2276,6 +2277,21 @@ struct DoublePendulumChaosPeScene {
 [[nodiscard]] DoublePendulumChaosPeScene buildDoublePendulumChaos3DPEScene(const DoublePendulumChaos3DSolver& sim);
 void syncDoublePendulumChaos3DPEScene(DoublePendulumChaosPeScene& pe_scene, const DoublePendulumChaos3DSolver& sim);
 void setDoublePendulumChaosCameraView(DoublePendulumChaosPeScene& pe_scene, int view_idx);
+
+/// Scene 141 (Tab #97): 3D Transformation-Optics Invisibility Cloak, Negative-Index (n=-1) Veselago Superlens & Photonic Crystal FDTD Lab!
+struct MetamaterialCloakPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> field_mesh;
+  std::shared_ptr<fs::Group> hardware_group;
+  fs::TexturePtr field_tex;
+  fs::UniformPtr meta_params_u;  // (time, scenario_id, relief_height, show_intensity)
+  int view_mode = 0;  // 0=3/4 Optical Bench Hero, 1=Top-Down Wavefront Axis, 2=Grazing 3D EM Wave Relief
+};
+
+[[nodiscard]] MetamaterialCloakPeScene buildMetamaterialCloak3DPEScene(const MetamaterialCloakFdtd3DSolver& sim);
+void syncMetamaterialCloak3DPEScene(MetamaterialCloakPeScene& pe_scene, const MetamaterialCloakFdtd3DSolver& sim);
+void setMetamaterialCloakCameraView(MetamaterialCloakPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

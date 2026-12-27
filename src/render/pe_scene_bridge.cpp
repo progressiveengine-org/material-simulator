@@ -39151,6 +39151,280 @@ void syncDoublePendulumChaos3DPEScene(DoublePendulumChaosPeScene& pe_scene, cons
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 141 (Tab #97): 3D Transformation-Optics Invisibility Cloak,
+// Negative-Index (n = -1) Veselago Superlens & Photonic Crystal Maxwell FDTD!
+// ============================================================================
+namespace {
+
+const char* kMetaFdtdVS = R"(
+precision highp float;
+uniform sampler2D uFieldTex;  // 140x96 GL_RGBA32F: R=Ez, G=<Ez^2>^0.5, B=mat_mask, A=relief_Ez
+uniform vec4 uMetaParams;     // x=time, y=scenario_id, z=relief_height, w=show_intensity
+varying vec2 vUv;
+varying vec3 vWorldPos;
+
+void main() {
+  vUv = uv;
+  vec3 pos = position;
+  vec4 f = texture2D(uFieldTex, clamp(uv, vec2(0.004), vec2(0.996)));
+  float elev = clamp(f.a, -1.35, 1.35) * uMetaParams.z;
+  pos.z += elev;
+  vec4 wp = modelMatrix * vec4(pos, 1.0);
+  vWorldPos = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kMetaFdtdFS = R"(
+precision highp float;
+uniform sampler2D uFieldTex;
+uniform vec4 uMetaParams;
+varying vec2 vUv;
+varying vec3 vWorldPos;
+
+vec4 sampleMetaBilinear(vec2 uv) {
+  vec2 sz = vec2(140.0, 96.0);
+  vec2 p = clamp(uv, vec2(0.003), vec2(0.997)) * sz - vec2(0.5);
+  vec2 p0 = floor(p);
+  vec2 fr = p - p0;
+  vec2 uv0 = (clamp(p0, vec2(0.0), sz - vec2(1.0)) + vec2(0.5)) / sz;
+  vec2 uv1 = (clamp(p0 + vec2(1.0), vec2(0.0), sz - vec2(1.0)) + vec2(0.5)) / sz;
+  vec4 c00 = texture2D(uFieldTex, vec2(uv0.x, uv0.y));
+  vec4 c10 = texture2D(uFieldTex, vec2(uv1.x, uv0.y));
+  vec4 c01 = texture2D(uFieldTex, vec2(uv0.x, uv1.y));
+  vec4 c11 = texture2D(uFieldTex, vec2(uv1.x, uv1.y));
+  return mix(mix(c00, c10, fr.x), mix(c01, c11, fr.x), fr.y);
+}
+
+void main() {
+  vec4 f = sampleMetaBilinear(vUv);
+  float ez = clamp(f.r, -1.4, 1.4);
+  float inten = clamp(f.g, 0.0, 1.4);
+  float mat = f.b;
+
+  // Compute crisp surface normal from neighboring height taps for glossy electromagnetic wave sheen!
+  vec2 du = vec2(1.0 / 140.0, 0.0);
+  vec2 dv = vec2(0.0, 1.0 / 96.0);
+  float hL = sampleMetaBilinear(vUv - du).a;
+  float hR = sampleMetaBilinear(vUv + du).a;
+  float hD = sampleMetaBilinear(vUv - dv).a;
+  float hU = sampleMetaBilinear(vUv + dv).a;
+  float sc = max(0.05, uMetaParams.z * 7.5);
+  vec3 N = normalize(vec3((hL - hR) * sc, 1.0, (hU - hD) * sc));
+  vec3 L = normalize(vec3(0.45, 0.85, 0.35));
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  vec3 H = normalize(L + V);
+  float diff = 0.55 + 0.45 * max(dot(N, L), 0.0);
+  float spec = max(dot(N, H), 0.0);
+  spec = spec * spec; spec = spec * spec; spec = spec * spec; spec = spec * spec;
+
+  // Diverging luminous Maxwell E_z palette: Neon Magenta (-Ez) <-> Deep Navy Lab Void (0) <-> Electric Cyan-White (+Ez)!
+  vec3 base = vec3(0.018, 0.032, 0.075);
+  vec3 posCol = mix(vec3(0.04, 0.58, 0.92), vec3(0.75, 0.98, 1.00), clamp(ez * 1.15, 0.0, 1.0));
+  vec3 negCol = mix(vec3(0.66, 0.12, 0.68), vec3(1.00, 0.42, 0.72), clamp(-ez * 1.15, 0.0, 1.0));
+  float mag = clamp(abs(ez) * 1.25, 0.0, 1.0);
+  vec3 waveCol = (ez >= 0.0) ? mix(base, posCol, mag) : mix(base, negCol, mag);
+
+  // Intensity glow overlay (highlights Veselago twin focus & Photonic Crystal 90-deg channel!)
+  float glowW = (uMetaParams.w > 0.5) ? 0.78 : 0.30;
+  vec3 hotCol = mix(vec3(0.06, 0.10, 0.22), vec3(1.00, 0.84, 0.24), clamp(inten * 1.1, 0.0, 1.0));
+  vec3 col = mix(waveCol, hotCol, clamp(inten * glowW, 0.0, 0.85));
+
+  // Subtle translucent material-zone highlight tint on optical bench!
+  if (mat > 0.20 && mat < 0.50) {
+    // Gold SRR Cloak metamaterial ring footprint
+    col += vec3(0.24, 0.17, 0.03);
+  } else if (mat >= 0.50 && mat < 0.85) {
+    // Negative-Index n = -1 Veselago Metamaterial Slab footprint
+    col += vec3(0.04, 0.16, 0.10);
+  } else if (mat >= 0.85) {
+    // Inside copper PEC cylinder or sapphire rod footprint
+    col = mix(col, vec3(0.16, 0.10, 0.06), 0.72);
+  }
+
+  // Crisp sub-wavelength optical bench grid reticle lines
+  vec2 g2 = abs(fract(vUv * vec2(14.0, 10.0)) - vec2(0.5));
+  float gridLine = smoothstep(0.475, 0.495, max(g2.x, g2.y));
+  col += vec3(0.06, 0.10, 0.16) * gridLine;
+
+  col = col * diff + vec3(0.85, 0.95, 1.0) * spec * 0.36;
+  gl_FragColor = vec4(clamp(col, 0.0, 1.45), 1.0);
+}
+)";
+
+}  // namespace
+
+void setMetamaterialCloakCameraView(MetamaterialCloakPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 2);
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // Straight Top-Down Optical Axis (classic textbook Science 2006 / PRL 2000 wave plot!)
+    pe_scene.camera->position.set(0.0, 5.10, 0.22);
+    pe_scene.camera->lookAt(0.0, 0.05, 0.0);
+  } else if (pe_scene.view_mode == 2) {
+    // Grazing 3D Electromagnetic Wave Relief Macro!
+    pe_scene.camera->position.set(2.45, 1.45, 3.35);
+    pe_scene.camera->lookAt(0.0, 0.08, 0.0);
+  } else {
+    // 0: 3/4 Optical Metamaterial Laboratory Hero!
+    pe_scene.camera->position.set(1.85, 3.15, 3.65);
+    pe_scene.camera->lookAt(0.0, 0.05, 0.0);
+  }
+  pe_scene.camera->updateProjectionMatrix();
+}
+
+MetamaterialCloakPeScene buildMetamaterialCloak3DPEScene(const MetamaterialCloakFdtd3DSolver& sim) {
+  MetamaterialCloakPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->background = fs::Color(0x03060eu);
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 10.0, 0.05, 80.0);
+
+  out.scene->add(fs::ambientLight(fs::Color(0x94a3b8u), 0.54));
+  auto key = fs::directionalLight(fs::Color(0xf8fafcu), 1.40);
+  key->position.set(4.0, 6.5, 4.5);
+  out.scene->add(key);
+  auto rim = fs::directionalLight(fs::Color(0x38bdf8u), 0.90);
+  rim->position.set(-4.5, 3.0, -3.5);
+  out.scene->add(rim);
+
+  // 1. Live 140x96 GL_RGBA32F Maxwell FDTD Electromagnetic Field Texture!
+  {
+    std::vector<float> rgba = sim.fieldTexRGBA();
+    out.field_tex = fs::dataTextureFloat(
+        std::move(rgba), MetamaterialCloakFdtd3DSolver::kNx, MetamaterialCloakFdtd3DSolver::kNy, fs::PixelFormat::RGBA);
+    out.field_tex->wrapS = fs::Wrapping::ClampToEdge;
+    out.field_tex->wrapT = fs::Wrapping::ClampToEdge;
+    out.field_tex->magFilter = fs::Filter::Nearest;
+    out.field_tex->minFilter = fs::Filter::Nearest;
+    out.field_tex->generateMipmaps = false;
+  }
+
+  out.meta_params_u = fs::uniform(fs::Vector4(
+      0.0, static_cast<double>(sim.config().scenario), sim.config().relief_height,
+      sim.config().show_intensity ? 1.0 : 0.0));
+
+  // 2. Dark Optical Breadboard Plinth + Sculpted 3D Electromagnetic Wavefield Surface (4.90 x 3.36 m)
+  fs::MaterialParams bench_p{};
+  bench_p.color = fs::Color(0x0b1222u); bench_p.specular = fs::Color(0x475569u); bench_p.shininess = 68.0;
+  auto bench = fs::make<fs::Mesh>(fs::boxGeometry(5.16, 0.12, 3.62), fs::phong(bench_p));
+  bench->position.set(0.0, -0.09, 0.0);
+  out.scene->add(bench);
+
+  fs::MaterialParams fm{};
+  fm.side = fs::Side::Double;
+  auto fmat = fs::shaderMaterial(
+      kMetaFdtdVS, kMetaFdtdFS,
+      {{"uFieldTex", fs::uniform(out.field_tex)}, {"uMetaParams", out.meta_params_u}},
+      fm);
+  out.field_mesh = fs::make<fs::Mesh>(fs::planeGeometry(4.90, 3.36, 140, 96), fmat);
+  out.field_mesh->rotation.set(-1.5707963, 0.0, 0.0);
+  out.field_mesh->position.set(0.0, 0.02, 0.0);
+  out.scene->add(out.field_mesh);
+
+  // 3. Real 3D Physical Metamaterial Optics Hardware Standing Directly Inside the Maxwell Wavefield!
+  out.hardware_group = fs::make<fs::Group>();
+  const auto sc = sim.config().scenario;
+  const double cell_w = 4.90 / static_cast<double>(MetamaterialCloakFdtd3DSolver::kNx - 1);
+
+  if (sc == MetamaterialFdtdScenario::InvisibilityCloak || sc == MetamaterialFdtdScenario::UncloakedScatter) {
+    // Hidden Polished Copper PEC Target Cylinder at grid center (70, 48) -> world (0, 0)!
+    fs::MaterialParams cu_p{};
+    cu_p.color = fs::Color(0xd97742u); cu_p.emissive = fs::Color(0x431407u);
+    cu_p.specular = fs::Color(0xfef3c7u); cu_p.shininess = 155.0;
+    const double r1_w = 10.0 * cell_w;
+    auto core = fs::make<fs::Mesh>(fs::cylinderGeometry(r1_w, r1_w, 0.56, 36), fs::phong(cu_p));
+    core->position.set(0.0, 0.28, 0.0);
+    out.hardware_group->add(core);
+
+    if (sc == MetamaterialFdtdScenario::InvisibilityCloak) {
+      // 5 Concentric Anodized-Gold Split-Ring-Resonator (SRR) Metamaterial Cloak Cylinders!
+      const double r2_w = sim.config().cloak_outer_r * cell_w;
+      fs::MaterialParams srr_p{};
+      srr_p.color = fs::Color(0xf59e0bu); srr_p.emissive = fs::Color(0x78350fu);
+      srr_p.specular = fs::Color(0xfef08au); srr_p.shininess = 140.0;
+      srr_p.transparent = true; srr_p.opacity = 0.28; srr_p.side = fs::Side::Double; srr_p.depthWrite = false;
+      auto srr_mat = fs::phong(srr_p);
+
+      fs::MaterialParams rim_p{};
+      rim_p.color = fs::Color(0xfbbf24u); rim_p.emissive = fs::Color(0xb45309u);
+      rim_p.specular = fs::Color(0xffffffu); rim_p.shininess = 150.0;
+      auto rim_mat = fs::phong(rim_p);
+
+      for (int k = 1; k <= 5; ++k) {
+        const double rk = r1_w + (r2_w - r1_w) * (static_cast<double>(k) / 5.0);
+        auto shell = fs::make<fs::Mesh>(fs::cylinderGeometry(rk, rk, 0.44, 48, 1, true, 0.14 * k, 5.95), srr_mat);
+        shell->position.set(0.0, 0.24, 0.0);
+        out.hardware_group->add(shell);
+        auto ring = fs::make<fs::Mesh>(fs::torusGeometry(rk, 0.010, 8, 56), rim_mat);
+        ring->rotation.set(1.5707963, 0.0, 0.0);
+        ring->position.set(0.0, 0.46, 0.0);
+        out.hardware_group->add(ring);
+      }
+    }
+  } else if (sc == MetamaterialFdtdScenario::VeselagoSuperlens) {
+    // Translucent Emerald-Gold Negative-Index (n = -1) Veselago Flat Superlens Slab (x in [52..84])!
+    const double x_c = ((68.0 / 139.0) - 0.5) * 4.90;
+    const double slab_w = 32.0 * cell_w;
+    fs::MaterialParams slab_p{};
+    slab_p.color = fs::Color(0x10b981u); slab_p.emissive = fs::Color(0x064e3bu);
+    slab_p.specular = fs::Color(0xa7f3d0u); slab_p.shininess = 150.0;
+    slab_p.transparent = true; slab_p.opacity = 0.24; slab_p.depthWrite = false;
+    auto slab = fs::make<fs::Mesh>(fs::boxGeometry(slab_w, 0.48, 3.12), fs::phong(slab_p));
+    slab->position.set(x_c, 0.26, 0.0);
+    out.hardware_group->add(slab);
+
+    // Glowing Dipole Point-Emitter Rod at x = 36 & Golden Twin-Image Focus Beacon Ring at x = 100!
+    const double x_src = ((36.0 / 139.0) - 0.5) * 4.90;
+    const double x_img = ((100.0 / 139.0) - 0.5) * 4.90;
+    fs::MaterialParams src_p{}; src_p.color = fs::Color(0x38bdf8u); src_p.emissive = fs::Color(0x67e8f9u);
+    auto emitter = fs::make<fs::Mesh>(fs::cylinderGeometry(0.032, 0.032, 0.62, 16), fs::phong(src_p));
+    emitter->position.set(x_src, 0.31, 0.0);
+    out.hardware_group->add(emitter);
+
+    fs::MaterialParams foc_p{}; foc_p.color = fs::Color(0xfde047u); foc_p.emissive = fs::Color(0xf59e0bu);
+    auto f_ring = fs::make<fs::Mesh>(fs::torusGeometry(0.14, 0.015, 10, 32), fs::phong(foc_p));
+    f_ring->rotation.set(1.5707963, 0.0, 0.0);
+    f_ring->position.set(x_img, 0.32, 0.0);
+    out.hardware_group->add(f_ring);
+  } else {
+    // 90-deg Photonic-Crystal Bandgap Defect Waveguide: ~92 Gleaming 3D Sapphire Dielectric Rods (InstancedMesh = 1 draw call!)
+    const auto& rods = sim.photonicPillars();
+    if (!rods.empty()) {
+      auto rod_geo = fs::cylinderGeometry(0.056, 0.056, 0.46, 14);
+      fs::MaterialParams rod_p{};
+      rod_p.color = fs::Color(0x3b82f6u); rod_p.emissive = fs::Color(0x1d4ed8u);
+      rod_p.specular = fs::Color(0xe0f2feu); rod_p.shininess = 160.0;
+      auto inst = fs::make<fs::InstancedMesh>(rod_geo, fs::phong(rod_p), static_cast<int>(rods.size()));
+      for (std::size_t i = 0; i < rods.size(); ++i) {
+        fs::Matrix4 m;
+        m.setPosition(rods[i].wx, 0.24, rods[i].wz);
+        inst->setMatrixAt(static_cast<int>(i), m);
+      }
+      inst->computeBoundingSphere();
+      out.hardware_group->add(inst);
+    }
+  }
+
+  out.scene->add(out.hardware_group);
+  setMetamaterialCloakCameraView(out, 0);
+  syncMetamaterialCloak3DPEScene(out, sim);
+  return out;
+}
+
+void syncMetamaterialCloak3DPEScene(MetamaterialCloakPeScene& pe_scene, const MetamaterialCloakFdtd3DSolver& sim) {
+  if (pe_scene.field_tex && pe_scene.field_tex->floatData) {
+    *pe_scene.field_tex->floatData = sim.fieldTexRGBA();
+    pe_scene.field_tex->needsUpdate();
+  }
+  if (pe_scene.meta_params_u) {
+    pe_scene.meta_params_u->value = fs::Vector4(
+        sim.summary().sim_time, static_cast<double>(sim.config().scenario),
+        sim.config().relief_height, sim.config().show_intensity ? 1.0 : 0.0);
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

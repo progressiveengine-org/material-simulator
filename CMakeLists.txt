@@ -134,6 +134,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/origami_auxetic_3d_solver.cpp
   src/physics/seismic_tmd_3d_solver.cpp
   src/physics/double_pendulum_chaos_3d_solver.cpp
+  src/physics/metamaterial_cloak_fdtd_3d_solver.cpp
   src/physics/implicit_fem_phase_field_3d.cpp
   src/physics/interactive_crt_v5_solver.cpp
   src/physics/inverse_calibration_solver.cpp
@@ -372,7 +373,8 @@ if(MS_TESTS)
       lhc_higgs_calorimeter_3d_test
       origami_auxetic_3d_test
       seismic_tmd_3d_test
-      double_pendulum_chaos_3d_test)
+      double_pendulum_chaos_3d_test
+      metamaterial_cloak_fdtd_3d_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

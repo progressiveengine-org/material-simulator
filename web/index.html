@@ -165,6 +165,7 @@
     <button class="tab" data-tab="origami_auxetic_metamaterial_56" data-cat="structures" data-i18n="showcase.origami_auxetic_metamaterial_56">3D Miura-Ori Space Solar Origami, Kresling Bistable Cylinder &amp; Auxetic (nu &lt; 0) Metamaterial Lab</button>
     <button class="tab" data-tab="seismic_tmd_skyscraper_57" data-cat="structures" data-i18n="showcase.seismic_tmd_skyscraper_57">3D Earthquake Seismic Waves &amp; Taipei-101 660-Ton Tuned-Mass-Damper (TMD) + Base-Isolation Skyscraper Lab</button>
     <button class="tab" data-tab="double_pendulum_chaos_58" data-cat="multiscale" data-i18n="showcase.double_pendulum_chaos_58">3D Chaotic Double-Pendulum Ensemble (24 Twin Pendulums), Butterfly Effect &amp; Lyapunov Exponent Lab</button>
+    <button class="tab" data-tab="metamaterial_cloak_fdtd_59" data-cat="electromagnetism" data-i18n="showcase.metamaterial_cloak_fdtd_59">3D Transformation-Optics Invisibility Cloak, Negative-Index (n = -1) Veselago Superlens &amp; Photonic Crystal FDTD Lab</button>
   </nav>
 
   <main class="workspace">
@@ -4674,6 +4675,49 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m97" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m97_scen">Maxwell FDTD Optical Metamaterial Benchmark</span>
+          <select id="inp-m97-scen">
+            <option value="invisibility_cloak">Pendry Transformation-Optics Invisibility Cloak (Gold SRR Rings, Zero Shadow!)</option>
+            <option value="uncloaked_scatter">Uncloaked Bare Copper PEC Cylinder (Strong Reflection &amp; Dark Radar Shadow)</option>
+            <option value="veselago_superlens">Veselago / Pendry Negative-Index (n = -1) Flat Superlens (Twin-Point Focus!)</option>
+            <option value="photonic_crystal_bend">Joannopoulos 90° Photonic-Crystal Bandgap Waveguide (Sapphire Rod Lattice)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m97_view">3D Optical Bench Camera</span>
+          <select id="inp-m97-view">
+            <option value="0" selected>3/4 Metamaterial Bench Hero</option>
+            <option value="1">Top-Down Optical Wavefront Axis</option>
+            <option value="2">Grazing 3D EM Wave Relief Macro</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m97_wl">Optical Wavelength lambda (cells)</span>: <strong id="val-m97-wl">13.5</strong></span>
+          <input id="inp-m97-wl" type="range" min="10.0" max="24.0" step="0.5" value="13.5" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m97_r2">Cloak Outer Shell Radius R2 (cells)</span>: <strong id="val-m97-r2">26.0</strong></span>
+          <input id="inp-m97-r2" type="range" min="18.0" max="34.0" step="1.0" value="26.0" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m97_n">Veselago Slab Refractive Index n_eff</span>: <strong id="val-m97-n">-1.00</strong></span>
+          <input id="inp-m97-n" type="range" min="-1.50" max="1.50" step="0.10" value="-1.00" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m97_rel">3D Electric Field Wave Relief Height</span>: <strong id="val-m97-rel">0.24</strong></span>
+          <input id="inp-m97-rel" type="range" min="0.00" max="0.45" step="0.02" value="0.24" />
+        </label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:12px;cursor:pointer;">
+          <span><input id="inp-m97-inten" type="checkbox" style="width:auto;" /> <span data-i18n="ui.m97_inten">Time-Averaged Intensity &lt;E^2&gt; Focus Overlay</span></span>
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m97_plot">Axial Electric Field E_z(x) &amp; Intensity Envelope Along Optical Axis</span>
+          <canvas id="canvas-m97-plot" width="320" height="106" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#03060e;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m97-p1" type="button" data-i18n="ui.m97_btn_p1">Cloak ON</button>
+          <button id="btn-m97-p2" type="button" data-i18n="ui.m97_btn_p2">Cloak OFF</button>
+          <button id="btn-m97-p3" type="button" data-i18n="ui.m97_btn_p3">n=-1 Superlens</button>
+          <button id="btn-m97-p4" type="button" data-i18n="ui.m97_btn_p4">90° Photonic</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -4779,8 +4823,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=145"></script>
+  <script src="quasiray_webgpu.js?v=146"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=145"></script>
+  <script src="app.js?v=146"></script>
 </body>
 </html>

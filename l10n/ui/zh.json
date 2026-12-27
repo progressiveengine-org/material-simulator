@@ -1157,5 +1157,18 @@
   "ui.m96_btn_p2": "高能翻转",
   "ui.m96_btn_p3": "规则 KAM 环",
   "ui.m96_btn_p4": "重锤鞭梢",
-  "ui.m96_relaunch": "重新释放 24 组双摆!"
+  "ui.m96_relaunch": "重新释放 24 组双摆!",
+  "showcase.metamaterial_cloak_fdtd_59": "3D 变换光学隐身斗篷、负折射率 (n = -1) 超级透镜与 90° 光子晶体麦克斯韦 FDTD 实验室",
+  "ui.m97_scen": "麦克斯韦 FDTD 光学超材料基准",
+  "ui.m97_view": "3D 光学实验台相机视角",
+  "ui.m97_wl": "电磁波波长 lambda (网格单元)",
+  "ui.m97_r2": "隐身斗篷外径 R2 (网格单元)",
+  "ui.m97_n": "Veselago 平板有效折射率 n_eff",
+  "ui.m97_rel": "3D 电磁波场浮雕高度",
+  "ui.m97_inten": "叠加时均光强 <E^2> 聚焦高亮",
+  "ui.m97_plot": "光轴电场 E_z(x) 与强度包络分布曲线",
+  "ui.m97_btn_p1": "开启隐身",
+  "ui.m97_btn_p2": "裸铜散射",
+  "ui.m97_btn_p3": "n=-1 超级透镜",
+  "ui.m97_btn_p4": "90° 光子晶体"
 }

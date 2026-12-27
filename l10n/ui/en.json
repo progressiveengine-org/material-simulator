@@ -1157,5 +1157,18 @@
   "ui.m96_btn_p2": "High-E Flips",
   "ui.m96_btn_p3": "Regular KAM",
   "ui.m96_btn_p4": "Mass Whip",
-  "ui.m96_relaunch": "Relaunch 24 Twin Pendulums!"
+  "ui.m96_relaunch": "Relaunch 24 Twin Pendulums!",
+  "showcase.metamaterial_cloak_fdtd_59": "3D Transformation-Optics Invisibility Cloak, Negative-Index (n = -1) Veselago Superlens & Photonic Crystal FDTD Lab",
+  "ui.m97_scen": "Maxwell FDTD Optical Metamaterial Benchmark",
+  "ui.m97_view": "3D Optical Bench Camera",
+  "ui.m97_wl": "Optical Wavelength lambda (cells)",
+  "ui.m97_r2": "Cloak Outer Shell Radius R2 (cells)",
+  "ui.m97_n": "Veselago Slab Refractive Index n_eff",
+  "ui.m97_rel": "3D Electric Field Wave Relief Height",
+  "ui.m97_inten": "Time-Averaged Intensity <E^2> Focus Overlay",
+  "ui.m97_plot": "Axial Electric Field E_z(x) & Intensity Envelope Along Optical Axis",
+  "ui.m97_btn_p1": "Cloak ON",
+  "ui.m97_btn_p2": "Cloak OFF",
+  "ui.m97_btn_p3": "n=-1 Superlens",
+  "ui.m97_btn_p4": "90° Photonic"
 }

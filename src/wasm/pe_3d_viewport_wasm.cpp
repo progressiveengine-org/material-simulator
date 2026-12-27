@@ -1201,6 +1201,16 @@ struct Pe3DViewportApp {
   std::string last_dp_json = "{}";
   std::string last_dp_plot_json = "{}";
 
+  // Scene 141 (Tab #97): 3D Transformation-Optics Invisibility Cloak, Veselago n=-1 Superlens & Photonic Crystal FDTD Lab
+  std::string meta_scen = "invisibility_cloak";
+  double meta_wl = 13.5, meta_r2 = 26.0, meta_n = -1.0, meta_loss = 0.03, meta_rel = 0.24;
+  bool meta_inten = false;
+  int meta_view = 0;
+  std::unique_ptr<ms::MetamaterialCloakFdtd3DSolver> meta_sim;
+  ms::MetamaterialCloakPeScene meta_pe{};
+  std::string last_meta_json = "{}";
+  std::string last_meta_plot_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -3379,6 +3389,28 @@ struct Pe3DViewportApp {
     orbit.target_zoom = 1.0;
   }
 
+  void rebuildMetamaterialCloak59() {
+    ms::MetamaterialFdtdConfig c{};
+    c.scenario = ms::parseMetamaterialFdtdScenario(meta_scen);
+    c.wavelength_cells = std::clamp(meta_wl, 10.0, 26.0);
+    c.cloak_outer_r = std::clamp(meta_r2, 18.0, 34.0);
+    c.neg_index_n = std::clamp(meta_n, -1.6, 1.6);
+    c.loss_gamma = std::clamp(meta_loss, 0.005, 0.15);
+    c.relief_height = std::clamp(meta_rel, 0.0, 0.45);
+    c.show_intensity = meta_inten;
+    meta_sim = std::make_unique<ms::MetamaterialCloakFdtd3DSolver>(c);
+    meta_pe = ms::buildMetamaterialCloak3DPEScene(*meta_sim);
+    ms::setMetamaterialCloakCameraView(meta_pe, meta_view);
+    if (meta_view == 1) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 1.48;
+    } else if (meta_view == 2) {
+      orbit.target_yaw = 0.60; orbit.target_pitch = 0.34;
+    } else {
+      orbit.target_yaw = 0.46; orbit.target_pitch = 0.68;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
   void rebuildMpmTaylor() {
     if (const auto* al = ms::findSeedMaterial("al_6061_t6")) {
       ms::MlsMpm2DConfig cfg;
@@ -5445,7 +5477,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 140:  // Scene 140 (Tab #96): 3D Chaotic Double-Pendulum Ensemble & Lyapunov Butterfly Lab!
-      default:
         if (!dp_sim) rebuildDoublePendulum58();
         if (dp_sim && dp_pe.scene) {
           if (!paused) {
@@ -5455,6 +5486,19 @@ struct Pe3DViewportApp {
           sc = dp_pe.scene.get(); cam = dp_pe.camera.get();
           tx = 0.0; ty = 1.15; tz = 0.0;
           dist = (dp_view == 1) ? 5.45 : ((dp_view == 2) ? 5.35 : 5.45);
+        }
+        break;
+      case 141:  // Scene 141 (Tab #97): 3D Transformation-Optics Invisibility Cloak & Veselago Superlens FDTD!
+      default:
+        if (!meta_sim) rebuildMetamaterialCloak59();
+        if (meta_sim && meta_pe.scene) {
+          if (!paused) {
+            meta_sim->step(dt);
+            ms::syncMetamaterialCloak3DPEScene(meta_pe, *meta_sim);
+          }
+          sc = meta_pe.scene.get(); cam = meta_pe.camera.get();
+          tx = 0.0; ty = 0.08; tz = 0.0;
+          dist = (meta_view == 1) ? 5.15 : ((meta_view == 2) ? 4.45 : 5.15);
         }
         break;
     }
@@ -6348,6 +6392,10 @@ struct Pe3DViewportApp {
         title = "24-Pendulum Initial Perturbation Index k * delta_theta_0 (Violet Pendulum #1 <-> Cyan <-> Gold <-> Crimson Pendulum #24)"; unit = "idx"; lo = 1.0; mid = 12.0; hi = 24.0;
         grad = "linear-gradient(90deg,#a855f7,#3b82f6,#06b6d4,#10b981,#facc15,#f43f5e)";
         break;
+      case 141:
+        title = "Maxwell FDTD Electric Field E_z & Optical Intensity <E^2> (-E_z Magenta <-> Void <-> +E_z Cyan <-> Focus Gold)"; unit = "V/m"; lo = -1.0; mid = 0.0; hi = 1.0;
+        grad = "linear-gradient(90deg,#e11d48,#a21caf,#0f172a,#0284c7,#38bdf8,#fde047)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -6395,7 +6443,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 140);
+  const int next = std::clamp(scene_index, 0, 141);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -6640,6 +6688,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // 3/4 24-Pendulum Chaotic Butterfly Spectral Sculpture Hero!
     g_app.orbit.target_yaw = 0.68;
     g_app.orbit.target_pitch = 0.18;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 141 && g_app.active_scene != 141) {
+    // 3/4 Transformation-Optics Invisibility Cloak & Veselago Superlens Bench Hero!
+    g_app.orbit.target_yaw = 0.46;
+    g_app.orbit.target_pitch = 0.68;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -11572,6 +11625,49 @@ PE3D_EXPORT const char* pe3d_dp_plot_json() {
   if (!g_app.dp_sim) g_app.rebuildDoublePendulum58();
   g_app.last_dp_plot_json = g_app.dp_sim ? g_app.dp_sim->lyapunovPlotJson() : "{}";
   return g_app.last_dp_plot_json.c_str();
+}
+
+// Scene 141 (Tab #97): 3D Transformation-Optics Invisibility Cloak, Veselago n=-1 Superlens & Photonic Crystal FDTD exports!
+PE3D_EXPORT void pe3d_set_meta_fdtd_params(
+    const char* scenario, double wl_cells, double r2_cells, double neg_n, double relief, int show_inten, int rebuild) {
+  const std::string next_scen = (scenario && scenario[0]) ? std::string(scenario) : g_app.meta_scen;
+  const bool scen_changed = (next_scen != g_app.meta_scen);
+  g_app.meta_scen = next_scen;
+  g_app.meta_wl = std::clamp(wl_cells, 10.0, 26.0);
+  g_app.meta_r2 = std::clamp(r2_cells, 18.0, 34.0);
+  g_app.meta_n = std::clamp(neg_n, -1.6, 1.6);
+  g_app.meta_rel = std::clamp(relief, 0.0, 0.45);
+  g_app.meta_inten = (show_inten != 0);
+  if (!g_app.meta_sim || rebuild != 0 || scen_changed) {
+    g_app.rebuildMetamaterialCloak59();
+  } else {
+    ms::MetamaterialFdtdConfig c = g_app.meta_sim->config();
+    c.wavelength_cells = g_app.meta_wl;
+    c.cloak_outer_r = g_app.meta_r2;
+    c.neg_index_n = g_app.meta_n;
+    c.relief_height = g_app.meta_rel;
+    c.show_intensity = g_app.meta_inten;
+    g_app.meta_sim->updateLiveControls(c);
+    if (g_app.meta_pe.scene) ms::syncMetamaterialCloak3DPEScene(g_app.meta_pe, *g_app.meta_sim);
+  }
+}
+PE3D_EXPORT void pe3d_meta_fdtd_set_view(int view_idx) {
+  g_app.meta_view = std::clamp(view_idx, 0, 2);
+  if (g_app.meta_pe.scene) ms::setMetamaterialCloakCameraView(g_app.meta_pe, g_app.meta_view);
+  if (g_app.meta_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.48; }
+  else if (g_app.meta_view == 2) { g_app.orbit.target_yaw = 0.60; g_app.orbit.target_pitch = 0.34; }
+  else { g_app.orbit.target_yaw = 0.46; g_app.orbit.target_pitch = 0.68; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_meta_fdtd_status_json() {
+  if (!g_app.meta_sim) g_app.rebuildMetamaterialCloak59();
+  g_app.last_meta_json = g_app.meta_sim ? g_app.meta_sim->statusJson() : "{}";
+  return g_app.last_meta_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_meta_fdtd_plot_json() {
+  if (!g_app.meta_sim) g_app.rebuildMetamaterialCloak59();
+  g_app.last_meta_plot_json = g_app.meta_sim ? g_app.meta_sim->profilePlotJson() : "{}";
+  return g_app.last_meta_plot_json.c_str();
 }
 
 }  // extern "C"

@@ -1157,5 +1157,18 @@
   "ui.m96_btn_p2": "360°-Ueberschlag",
   "ui.m96_btn_p3": "Regulaer KAM",
   "ui.m96_btn_p4": "Massenpeitsche",
-  "ui.m96_relaunch": "24 Zwillingspendel neu starten!"
+  "ui.m96_relaunch": "24 Zwillingspendel neu starten!",
+  "showcase.metamaterial_cloak_fdtd_59": "3D Transformationsoptik-Tarnkappe, Negativindex-Superlinse (n = -1) & Photonischer Kristall FDTD",
+  "ui.m97_scen": "Maxwell-FDTD-Metamaterial-Benchmark",
+  "ui.m97_view": "3D-Optikbank-Kamera",
+  "ui.m97_wl": "Wellenlaenge lambda (Zellen)",
+  "ui.m97_r2": "Aussenradius Tarnkappe R2 (Zellen)",
+  "ui.m97_n": "Brechungsindex Veselago-Platte n_eff",
+  "ui.m97_rel": "3D-Wellenrelief-Hoehe",
+  "ui.m97_inten": "Zeitgemittelte Intensitaet <E^2> Overlay",
+  "ui.m97_plot": "Axiales E-Feld E_z(x) & Intensitaets-Huellkurve",
+  "ui.m97_btn_p1": "Tarnkappe EIN",
+  "ui.m97_btn_p2": "Tarnkappe AUS",
+  "ui.m97_btn_p3": "n=-1 Superlinse",
+  "ui.m97_btn_p4": "90° Photonisch"
 }
