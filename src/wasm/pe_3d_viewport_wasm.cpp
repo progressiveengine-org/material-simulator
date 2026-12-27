@@ -2700,13 +2700,13 @@ struct Pe3DViewportApp {
     sun38_pe = ms::buildSolarSurface3DPEScene(*sun38_sim);
     ms::setSolarSurfaceCameraView(sun38_pe, sun38_view);
     if (sun38_view == 1 || c.scenario == ms::SolarScenarioKind::DkistGranulationMacro) {
-      orbit.target_yaw = 0.10; orbit.target_pitch = 0.96;
+      orbit.target_yaw = 0.08; orbit.target_pitch = 1.10;
     } else if (sun38_view == 2 || c.scenario == ms::SolarScenarioKind::LimbProminenceCME) {
-      orbit.target_yaw = 0.14; orbit.target_pitch = 0.14;
+      orbit.target_yaw = 0.12; orbit.target_pitch = 0.09;
     } else if (sun38_view == 3) {
-      orbit.target_yaw = -0.35; orbit.target_pitch = 0.52;
+      orbit.target_yaw = -0.32; orbit.target_pitch = 0.56;
     } else {
-      orbit.target_yaw = 0.26; orbit.target_pitch = 0.42;
+      orbit.target_yaw = 0.22; orbit.target_pitch = 0.36;
     }
     orbit.target_zoom = 1.0;
   }
@@ -2723,8 +2723,8 @@ struct Pe3DViewportApp {
     m249_sim = std::make_unique<ms::M249Meltdown3DSolver>(c);
     // Warm up cleanly into incandescent rapid-fire climax so glowing barrel, flames, droop & suppressor rupture shine live!
     const int warm = (c.scenario == ms::M249ScenarioKind::TitaniumSparkCatastrophe)
-                         ? 190
-                         : (c.scenario == ms::M249ScenarioKind::SteelCanBlowout ? 280 : 340);
+                         ? 195
+                         : (c.scenario == ms::M249ScenarioKind::SteelCanBlowout ? 316 : 412);
     for (int k = 0; k < warm; ++k) (void)m249_sim->step(0.025);
     m249_pe = ms::buildM249Meltdown3DPEScene(*m249_sim);
     ms::setM249MeltdownCameraView(m249_pe, m249_view);
@@ -4467,13 +4467,13 @@ struct Pe3DViewportApp {
           }
           sc = sun38_pe.scene.get(); cam = sun38_pe.camera.get();
           if (sun38_view == 1 || (sun38_view == 0 && sun38_scen == "dkist_granulation_macro")) {
-            tx = 0.0; ty = 0.02; tz = 0.0; dist = 1.48;
+            tx = 0.0; ty = 0.02; tz = 0.0; dist = 1.24;
           } else if (sun38_view == 2 || (sun38_view == 0 && sun38_scen == "limb_prominence_cme")) {
-            tx = 0.0; ty = 0.42; tz = 0.0; dist = 3.35;
+            tx = 0.0; ty = 0.46; tz = 0.0; dist = 2.68;
           } else if (sun38_view == 3) {
-            tx = -0.32; ty = 0.08; tz = -0.04; dist = 1.68;
+            tx = -0.34; ty = 0.08; tz = -0.04; dist = 1.46;
           } else {
-            tx = 0.0; ty = 0.28; tz = 0.0; dist = 2.68;
+            tx = 0.0; ty = 0.24; tz = 0.0; dist = 2.38;
           }
         }
         break;
@@ -9391,12 +9391,12 @@ PE3D_EXPORT void pe3d_sun38_flare() {
 PE3D_EXPORT void pe3d_sun38_set_view(int view_idx) {
   g_app.sun38_view = std::clamp(view_idx, 0, 3);
   if (g_app.sun38_pe.scene) ms::setSolarSurfaceCameraView(g_app.sun38_pe, g_app.sun38_view);
-  if (g_app.sun38_view == 1) { g_app.orbit.target_yaw = 0.10; g_app.orbit.target_pitch = 0.96; }
-  else if (g_app.sun38_view == 2) { g_app.orbit.target_yaw = 0.14; g_app.orbit.target_pitch = 0.14; }
-  else if (g_app.sun38_view == 3) { g_app.orbit.target_yaw = -0.35; g_app.orbit.target_pitch = 0.52; }
-  else if (g_app.sun38_scen == "dkist_granulation_macro") { g_app.orbit.target_yaw = 0.10; g_app.orbit.target_pitch = 0.96; }
-  else if (g_app.sun38_scen == "limb_prominence_cme") { g_app.orbit.target_yaw = 0.14; g_app.orbit.target_pitch = 0.14; }
-  else { g_app.orbit.target_yaw = 0.26; g_app.orbit.target_pitch = 0.42; }
+  if (g_app.sun38_view == 1) { g_app.orbit.target_yaw = 0.08; g_app.orbit.target_pitch = 1.10; }
+  else if (g_app.sun38_view == 2) { g_app.orbit.target_yaw = 0.12; g_app.orbit.target_pitch = 0.09; }
+  else if (g_app.sun38_view == 3) { g_app.orbit.target_yaw = -0.32; g_app.orbit.target_pitch = 0.56; }
+  else if (g_app.sun38_scen == "dkist_granulation_macro") { g_app.orbit.target_yaw = 0.08; g_app.orbit.target_pitch = 1.10; }
+  else if (g_app.sun38_scen == "limb_prominence_cme") { g_app.orbit.target_yaw = 0.12; g_app.orbit.target_pitch = 0.09; }
+  else { g_app.orbit.target_yaw = 0.22; g_app.orbit.target_pitch = 0.36; }
   g_app.orbit.target_zoom = 1.0;
 }
 PE3D_EXPORT const char* pe3d_sun38_status_json() {
