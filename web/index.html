@@ -169,6 +169,7 @@
     <button class="tab" data-tab="atmospheric_reentry_plasma_60" data-cat="thermal" data-i18n="showcase.atmospheric_reentry_plasma_60">3D Hypersonic Space-Capsule Atmospheric Reentry (Mach 36), Billig Bow Shock &amp; Radio-Blackout Plasma Lab</button>
     <button class="tab" data-tab="galaxy_merger_nbody_61" data-cat="multiscale" data-i18n="showcase.galaxy_merger_nbody_61">3D Symplectic N-Body Colliding Spiral Galaxies (Toomre Antennae Tidal Tails, Cartwheel Ring &amp; Vera Rubin Dark Matter)</button>
     <button class="tab" data-tab="quantum_computing_bloch_62" data-cat="quantum" data-i18n="showcase.quantum_computing_bloch_62">3D Multi-Qubit Bloch Sphere Quantum Computing Lab (Rabi Flopping, Bell CHSH Violation &amp; T1/T2 Decoherence)</button>
+    <button class="tab" data-tab="lens_shape_atlas_ghost_63" data-cat="optics" data-i18n="showcase.lens_shape_atlas_ghost_63">Smartphone Lens Shape Atlas &amp; Stray-Light Ghost Lab (6 Singlet Forms, Conic SA Nulling, MTF &amp; Fresnel Ghosts)</button>
   </nav>
 
   <main class="workspace">
@@ -4848,6 +4849,64 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m101" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m101_scen">Lens Form Factor</span>
+          <select id="inp-m101-scen">
+            <option value="biconvex_symmetric">Biconvex Symmetric (q = 0, the textbook default)</option>
+            <option value="planoconvex_curved_first">Plano-Convex, Curved First (q = +1, classic best form)</option>
+            <option value="planoconvex_flat_first">Plano-Convex, Flat First (q = -1, worst form)</option>
+            <option value="positive_meniscus">Positive Meniscus (q = +2, both surfaces bow together)</option>
+            <option value="ball_lens_sphere">Ball Lens Sphere (f = nR / 2(n-1), thickness = 2R)</option>
+            <option value="best_form_asphere">Conic-Optimised Best Form (numerically nulled SA)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m101_glass">Optical Material</span>
+          <select id="inp-m101-glass">
+            <option value="crown_cop">Zeonex E48R COP (nd 1.5311, Vd 56.0)</option>
+            <option value="flint_okp4">OKP4 High-Index Flint (nd 1.6355, Vd 23.9)</option>
+            <option value="sapphire">Sapphire Al2O3 (nd 1.7682, Vd 72.2)</option>
+            <option value="nbk7">Schott N-BK7 (nd 1.5168, Vd 64.2)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m101_view">3D Camera</span>
+          <select id="inp-m101-view">
+            <option value="0" selected>3/4 Cutaway Hero</option>
+            <option value="1">Side Elevation (Textbook Ray Diagram)</option>
+            <option value="2">Axial Caustic Close-Up</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m101_focal">Target Focal Length (mm)</span>: <strong id="val-m101-focal">4.20</strong></span>
+          <input id="inp-m101-focal" type="range" min="2.0" max="12.0" step="0.05" value="4.20" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m101_fno">Working f-number</span>: <strong id="val-m101-fno">4.00</strong></span>
+          <input id="inp-m101-fno" type="range" min="1.4" max="8.0" step="0.05" value="4.00" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m101_thick">Centre Thickness (mm)</span>: <strong id="val-m101-thick">1.50</strong></span>
+          <input id="inp-m101-thick" type="range" min="0.35" max="3.20" step="0.05" value="1.50" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m101_field">Half Field Angle (deg)</span>: <strong id="val-m101-field">0.0</strong></span>
+          <input id="inp-m101-field" type="range" min="-20.0" max="20.0" step="0.5" value="0.0" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m101_lam">Design Wavelength (nm)</span>: <strong id="val-m101-lam">587.6</strong></span>
+          <input id="inp-m101-lam" type="range" min="380" max="750" step="0.1" value="587.6" />
+        </label>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m101-p1" type="button" data-i18n="ui.m101_btn_p1">Biconvex</button>
+          <button id="btn-m101-p2" type="button" data-i18n="ui.m101_btn_p2">Curved First</button>
+          <button id="btn-m101-p3" type="button" data-i18n="ui.m101_btn_p3">Flat First</button>
+          <button id="btn-m101-p4" type="button" data-i18n="ui.m101_btn_p4">Ball Lens</button>
+          <button id="btn-m101-p5" type="button" data-i18n="ui.m101_btn_p5">Best Form</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m101-ar" type="button" class="primary" data-i18n="ui.m101_ar">Toggle AR Coating</button>
+          <button id="btn-m101-ghost" type="button" data-i18n="ui.m101_ghost">Toggle Ghost Path</button>
+        </div>
+        <div class="field">
+          <span data-i18n="ui.m101_plot">Shape Atlas: Spherical Aberration LSA Ranking by Form Factor</span>
+          <canvas id="canvas-m101-plot" width="320" height="106" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#02040d;"></canvas>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -4953,8 +5012,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=149"></script>
+  <script src="quasiray_webgpu.js?v=150"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=149"></script>
+  <script src="app.js?v=150"></script>
 </body>
 </html>

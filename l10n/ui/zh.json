@@ -1209,5 +1209,22 @@
   "ui.m100_btn_p3": "拉姆齐干涉",
   "ui.m100_btn_p4": "双量子Grover",
   "ui.m100_gate": "施加 H + CNOT 纠缠门!",
-  "ui.m100_pi": "Pi 脉冲 (X 门)"
+  "ui.m100_pi": "Pi 脉冲 (X 门)",
+  "showcase.lens_shape_atlas_ghost_63": "智能手机透镜形状图集与杂散光鬼像实验室（6 种单透镜形状、圆锥常数消球差、MTF 与菲涅尔鬼像）",
+  "ui.m101_scen": "透镜形状因子",
+  "ui.m101_glass": "光学材料",
+  "ui.m101_view": "3D 相机",
+  "ui.m101_focal": "目标焦距 (mm)",
+  "ui.m101_fno": "工作光圈值",
+  "ui.m101_thick": "中心厚度 (mm)",
+  "ui.m101_field": "半视场角 (度)",
+  "ui.m101_lam": "设计波长 (nm)",
+  "ui.m101_btn_p1": "双凸",
+  "ui.m101_btn_p2": "曲面朝前",
+  "ui.m101_btn_p3": "平面朝前",
+  "ui.m101_btn_p4": "球透镜",
+  "ui.m101_btn_p5": "最佳形状",
+  "ui.m101_ar": "切换增透膜",
+  "ui.m101_ghost": "切换鬼像路径",
+  "ui.m101_plot": "形状图集：按形状排列的球差 LSA 排名"
 }

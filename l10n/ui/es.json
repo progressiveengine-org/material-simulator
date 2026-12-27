@@ -1209,5 +1209,22 @@
   "ui.m100_btn_p3": "Ramsey",
   "ui.m100_btn_p4": "Grover 2Q",
   "ui.m100_gate": "Aplicar Compuerta H + CNOT!",
-  "ui.m100_pi": "Pulso Pi (Compuerta X)"
+  "ui.m100_pi": "Pulso Pi (Compuerta X)",
+  "showcase.lens_shape_atlas_ghost_63": "Atlas de formas de lentes de smartphone y laboratorio de reflejos parásitos (6 formas de singlete, anulación cónica de SA, MTF y fantasmas de Fresnel)",
+  "ui.m101_scen": "Factor de forma de la lente",
+  "ui.m101_glass": "Material óptico",
+  "ui.m101_view": "Cámara 3D",
+  "ui.m101_focal": "Distancia focal objetivo (mm)",
+  "ui.m101_fno": "Número f de trabajo",
+  "ui.m101_thick": "Espesor central (mm)",
+  "ui.m101_field": "Semiangulo de campo (grados)",
+  "ui.m101_lam": "Longitud de onda de diseño (nm)",
+  "ui.m101_btn_p1": "Biconvexa",
+  "ui.m101_btn_p2": "Curva primero",
+  "ui.m101_btn_p3": "Plana primero",
+  "ui.m101_btn_p4": "Lente esférica",
+  "ui.m101_btn_p5": "Mejor forma",
+  "ui.m101_ar": "Alternar recubrimiento AR",
+  "ui.m101_ghost": "Alternar trayectoria fantasma",
+  "ui.m101_plot": "Atlas de formas: clasificación de aberración esférica LSA"
 }

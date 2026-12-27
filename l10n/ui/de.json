@@ -1209,5 +1209,22 @@
   "ui.m100_btn_p3": "Ramsey",
   "ui.m100_btn_p4": "Grover 2Q",
   "ui.m100_gate": "H + CNOT Bell-Gate anwenden!",
-  "ui.m100_pi": "Pi-Puls (X-Gate)"
+  "ui.m100_pi": "Pi-Puls (X-Gate)",
+  "showcase.lens_shape_atlas_ghost_63": "Smartphone-Linsen-Formenatlas & Streulicht-Geisterlabor (6 Einzellinsenformen, konische SA-Korrektur, MTF & Fresnel-Geister)",
+  "ui.m101_scen": "Linsenformfaktor",
+  "ui.m101_glass": "Optisches Material",
+  "ui.m101_view": "3D-Kamera",
+  "ui.m101_focal": "Ziel-Brennweite (mm)",
+  "ui.m101_fno": "Arbeitsblendenzahl",
+  "ui.m101_thick": "Mittendicke (mm)",
+  "ui.m101_field": "Halber Feldwinkel (grad)",
+  "ui.m101_lam": "Design-Wellenlänge (nm)",
+  "ui.m101_btn_p1": "Bikonvex",
+  "ui.m101_btn_p2": "Gewölbt zuerst",
+  "ui.m101_btn_p3": "Plan zuerst",
+  "ui.m101_btn_p4": "Kugellinse",
+  "ui.m101_btn_p5": "Bestform",
+  "ui.m101_ar": "AR-Vergütung umschalten",
+  "ui.m101_ghost": "Geisterpfad umschalten",
+  "ui.m101_plot": "Formatlas: Ranking der sphärischen Aberration LSA"
 }

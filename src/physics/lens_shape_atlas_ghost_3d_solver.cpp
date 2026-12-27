@@ -491,14 +491,15 @@ std::string LensShapeAtlasGhost3DSolver::statusJson() const {
   char buf[1400];
   std::snprintf(buf, sizeof(buf),
                 "{\"scenario\":\"%s\",\"glass\":\"%s\",\"n\":%.4f,\"abbe\":%.2f,\"focal_mm\":%.4f,"
-                "\"bfd_mm\":%.4f,\"q\":%.4f,\"fno\":%.3f,\"na\":%.4f,\"h_marg\":%.4f,"
+                "\"bfd_mm\":%.4f,\"q\":%.4f,\"r1_mm\":%.4f,\"r2_mm\":%.4f,\"fno\":%.3f,\"na\":%.4f,\"h_marg\":%.4f,"
                 "\"lsa_mm\":%.6f,\"lsa_waves\":%.4f,\"strehl\":%.4f,\"coma_um\":%.4f,"
                 "\"astig_mm\":%.5f,\"mtf50\":%.2f,\"mtf50_diff\":%.2f,\"airy_um\":%.4f,"
                 "\"transmission\":%.3f,\"ghost\":%.5f,\"stray\":%.6f,\"rays\":%d,\"reaching\":%d,"
                 "\"conic_null\":%d,\"conic_k\":%.5f,\"conic_k_3rd\":%.5f,\"sa_nulled\":%d,\"all_finite\":%d,\"sim_time\":%.3f}",
                 summary_.scenario_name.c_str(), summary_.glass_name.c_str(), summary_.refractive_index,
                 summary_.abbe_number, summary_.focal_length_mm, summary_.back_focal_distance_mm,
-                summary_.shape_factor_q, cfg_.f_number, summary_.numeric_aperture,
+                summary_.shape_factor_q, summary_.front_radius_mm, summary_.back_radius_mm,
+                cfg_.f_number, summary_.numeric_aperture,
                 summary_.marginal_height_mm, summary_.lsa_mm, summary_.lsa_waves,
                 summary_.strehl_ratio, summary_.coma_um, summary_.astigmatism_mm,
                 summary_.mtf50_lpmm, summary_.diffraction_mtf50_lpmm, summary_.airy_diameter_um,

@@ -147,6 +147,7 @@
     atmospheric_reentry_plasma_60: 142,
     galaxy_merger_nbody_61: 143,
     quantum_computing_bloch_62: 144,
+    lens_shape_atlas_ghost_63: 145,
   };
 
   let pe3dDebounceTimer = 0;
@@ -1833,6 +1834,16 @@
           ["string", "number", "number", "number", "number", "number"],
           [sc100, rb, dt2, t1, t2, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "lens_shape_atlas_ghost_63") {
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const sc101 = document.getElementById("inp-m101-scen").value;
+        const gl101 = document.getElementById("inp-m101-glass").value;
+        pe3dMod.ccall("pe3d_lens_set_params", null,
+          ["string", "string", "number", "number", "number", "number", "number", "number", "number", "number", "number"],
+          [sc101, gl101, pNum("inp-m101-focal", 4.2), pNum("inp-m101-fno", 4.0), pNum("inp-m101-thick", 1.5),
+           pNum("inp-m101-field", 0.0), pNum("inp-m101-lam", 587.6),
+           lensArCoated ? 1 : 0, lensShowGhosts ? 1 : 0, lensAspheric ? 1 : 0, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1843,7 +1854,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52" || scope === "acoustic_levitation_hologram_53" || scope === "belousov_zhabotinsky_3d_54" || scope === "lhc_higgs_calorimeter_55" || scope === "origami_auxetic_metamaterial_56" || scope === "seismic_tmd_skyscraper_57" || scope === "double_pendulum_chaos_58" || scope === "metamaterial_cloak_fdtd_59" || scope === "atmospheric_reentry_plasma_60" || scope === "galaxy_merger_nbody_61" || scope === "quantum_computing_bloch_62");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52" || scope === "acoustic_levitation_hologram_53" || scope === "belousov_zhabotinsky_3d_54" || scope === "lhc_higgs_calorimeter_55" || scope === "origami_auxetic_metamaterial_56" || scope === "seismic_tmd_skyscraper_57" || scope === "double_pendulum_chaos_58" || scope === "metamaterial_cloak_fdtd_59" || scope === "atmospheric_reentry_plasma_60" || scope === "galaxy_merger_nbody_61" || scope === "quantum_computing_bloch_62" || scope === "lens_shape_atlas_ghost_63");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1852,7 +1863,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=149";
+  const WASM_VER = "v=150";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -5167,6 +5178,7 @@
       document.getElementById("panel-m98").classList.toggle("hidden", activeTab !== "atmospheric_reentry_plasma_60");
       document.getElementById("panel-m99").classList.toggle("hidden", activeTab !== "galaxy_merger_nbody_61");
       document.getElementById("panel-m100").classList.toggle("hidden", activeTab !== "quantum_computing_bloch_62");
+      document.getElementById("panel-m101").classList.toggle("hidden", activeTab !== "lens_shape_atlas_ghost_63");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -13844,6 +13856,11 @@
     c2.fillText(`${tmax.toFixed(0)} us`, W - 44, H - 2);
   }
 
+  // ---- Scene 145 lens atlas UI state ----
+  let lensArCoated = true;
+  let lensShowGhosts = false;
+  let lensAspheric = false;
+
   function applyQuantumPreset(scen, rabi, detune, t1, t2, viewIdx, msg) {
     document.getElementById("inp-m100-scen").value = scen;
     document.getElementById("inp-m100-rabi").value = String(rabi);
@@ -13907,6 +13924,78 @@
     if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_qc_pi_pulse", null, [], []);
     showPe3DInspector("PI PULSE (X GATE) APPLIED: Qubit A rotated by 180 degrees about the X axis!");
     forceTelemetryRefresh = true;
+  });
+
+  // ---- Scene 145 (Tab #101) lens atlas UI ----
+  const pushLensParams = (immediate) => {
+    if (pe3dReady && pe3dMod) pushSlidersToPe3D("lens_shape_atlas_ghost_63", !!immediate);
+    forceTelemetryRefresh = true;
+  };
+  const applyLensPreset = (scen, viewIdx, msg) => {
+    const sel = document.getElementById("inp-m101-scen");
+    if (sel) sel.value = scen;
+    const vs = document.getElementById("inp-m101-view");
+    if (vs && viewIdx !== null && viewIdx !== undefined) vs.value = String(viewIdx);
+    if (pe3dReady && pe3dMod && viewIdx !== null && viewIdx !== undefined) {
+      pe3dMod.ccall("pe3d_lens_set_view", null, ["number"], [viewIdx]);
+    }
+    pushLensParams(true);
+    if (msg) showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  };
+
+  const lensBtnBindings = [
+    ["btn-m101-p1", "biconvex_symmetric", 0,
+      "BICONVEX SYMMETRIC (q = 0): the textbook default - equal radii, and measurably worse than the curved-first form!"],
+    ["btn-m101-p2", "planoconvex_curved_first", 1,
+      "CURVED FIRST (q = +1): the classic best form - the curved surface carries the refraction where the ray height is largest!"],
+    ["btn-m101-p3", "planoconvex_flat_first", 1,
+      "FLAT FIRST (q = -1): the worst form - the same element reversed multiplies the spherical aberration several-fold!"],
+    ["btn-m101-p4", "ball_lens_sphere", 0,
+      "BALL LENS: f = nR / 2(n-1) with the thickness forced to 2R - a full sphere has no orientation left to optimise!"],
+    ["btn-m101-p5", "best_form_asphere", 1,
+      "CONIC BEST FORM: the numerically solved conic constant nulls the marginal ray and drives the LSA to zero!"],
+  ];
+  for (const [id, scen, view, msg] of lensBtnBindings) {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("click", () => applyLensPreset(scen, view, msg));
+  }
+  const m101Scen = document.getElementById("inp-m101-scen");
+  if (m101Scen) m101Scen.addEventListener("change", () => pushLensParams(true));
+  const m101Glass = document.getElementById("inp-m101-glass");
+  if (m101Glass) m101Glass.addEventListener("change", () => pushLensParams(true));
+  const m101View = document.getElementById("inp-m101-view");
+  if (m101View) m101View.addEventListener("change", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_lens_set_view", null, ["number"], [parseInt(m101View.value, 10) || 0]);
+    forceTelemetryRefresh = true;
+  });
+  for (const [sid, vid, dps] of [["inp-m101-focal", "val-m101-focal", 2], ["inp-m101-fno", "val-m101-fno", 2],
+                                 ["inp-m101-thick", "val-m101-thick", 2], ["inp-m101-field", "val-m101-field", 1],
+                                 ["inp-m101-lam", "val-m101-lam", 1]]) {
+    const se = document.getElementById(sid);
+    if (se) se.addEventListener("input", () => {
+      const ve = document.getElementById(vid);
+      if (ve) ve.textContent = Number(se.value).toFixed(dps);
+      pushLensParams(false);
+    });
+  }
+  const m101Ar = document.getElementById("btn-m101-ar");
+  if (m101Ar) m101Ar.addEventListener("click", () => {
+    lensArCoated = !lensArCoated;
+    m101Ar.classList.toggle("primary", lensArCoated);
+    pushLensParams(true);
+    showPe3DInspector(lensArCoated
+      ? "AR COATING ON: a 4-layer MgF2/TiO2 stack cuts surface reflectance from ~4% to well under 1%!"
+      : "AR COATING OFF: bare plastic-air interfaces now lose ~4% per surface plus a matching ghost pair!");
+  });
+  const m101Ghost = document.getElementById("btn-m101-ghost");
+  if (m101Ghost) m101Ghost.addEventListener("click", () => {
+    lensShowGhosts = !lensShowGhosts;
+    m101Ghost.classList.toggle("primary", lensShowGhosts);
+    pushLensParams(true);
+    showPe3DInspector(lensShowGhosts
+      ? "GHOST PATH ON: the doubly reflected stray-light path is drawn and its energy budget reported!"
+      : "GHOST PATH OFF: only the primary transmitted fan is shown!");
   });
 
   function renderTab39SparseFemDestruct8() {
@@ -16207,6 +16296,78 @@
     updateTelemetry(items, s.bell_violation ? "warn" : "safe", banner);
   }
 
+  function drawLensAtlasPlot(pd) {
+    if (!pd || !Array.isArray(pd.shapes) || !pd.shapes.length) return;
+    const cv = document.getElementById("canvas-m101-plot");
+    if (!cv) return;
+    const g = cv.getContext("2d");
+    if (!g) return;
+    const W = cv.width, H = cv.height;
+    g.clearRect(0, 0, W, H);
+    g.fillStyle = "#02040d"; g.fillRect(0, 0, W, H);
+    const shapes = pd.shapes;
+    let maxAbs = 1e-9;
+    for (const sh of shapes) maxAbs = Math.max(maxAbs, Math.abs(Number(sh.lsa_mm ?? 0)));
+    const rowH = (H - 12) / shapes.length;
+    const labelW = 118;
+    const barW = W - labelW - 46;
+    for (let i = 0; i < shapes.length; ++i) {
+      const sh = shapes[i];
+      const lsa = Number(sh.lsa_mm ?? 0);
+      const st = Number(sh.strehl ?? 0);
+      const t = Math.min(1, Math.abs(lsa) / maxAbs);
+      const y = 6 + i * rowH;
+      g.fillStyle = "#94a3b8";
+      g.font = "9px system-ui, sans-serif";
+      g.fillText(String(sh.name || "").replace(/_/g, " ").slice(0, 20), 4, y + rowH * 0.62);
+      const r = Math.round(40 + 200 * t), gg = Math.round(200 - 150 * t), b = Math.round(230 - 190 * t);
+      g.fillStyle = `rgb(${r},${gg},${b})`;
+      g.fillRect(labelW, y + 1, Math.max(1, barW * t), rowH - 3);
+      g.fillStyle = "#e2e8f0";
+      g.font = "9px system-ui, sans-serif";
+      g.fillText(`${lsa.toFixed(4)} mm  S=${st.toFixed(3)}`, labelW + barW * t + 2 > W - 44 ? labelW : labelW + barW * t + 3, y + rowH * 0.62);
+    }
+  }
+
+  function renderTab101LensShapeAtlas63() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_lens_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_lens_plot_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.shapes) drawLensAtlasPlot(pd);
+
+    ctx.fillStyle = "#02040d"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#22d3ee"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 145 (LAB #101): Smartphone Lens Shape Atlas & Stray-Light Ghost Lab", 22, 30);
+
+    const sc = s.scenario || "biconvex_symmetric";
+    const items = [
+      ["Singlet Geometry", `q = ${Number(s.q ?? 0).toFixed(3)} | R1 ${Number(s.r1_mm ?? 0).toFixed(3)} mm | R2 ${Number(s.r2_mm ?? 0).toFixed(3)} mm | f ${Number(s.focal_mm ?? 0).toFixed(4)} mm | BFD ${Number(s.bfd_mm ?? 0).toFixed(4)} mm`],
+      ["Aperture & Index", `${s.glass || "Zeonex E48R COP"} | n = ${Number(s.n ?? 1.5311).toFixed(4)} | Vd ${Number(s.abbe ?? 56).toFixed(1)} | f/${Number(s.fno ?? 4).toFixed(2)} | NA ${Number(s.na ?? 0.125).toFixed(4)}`],
+      ["Spherical Aberration", `LSA ${Number(s.lsa_mm ?? 0).toFixed(6)} mm | W ${Number(s.lsa_waves ?? 0).toFixed(3)} waves | Strehl ${Number(s.strehl ?? 0).toFixed(4)}`],
+      ["Imaging Quality", `MTF50 ${Number(s.mtf50 ?? 0).toFixed(1)} lp/mm (diffraction ${Number(s.mtf50_diff ?? 0).toFixed(1)}) | Coma ${Number(s.coma_um ?? 0).toFixed(2)} um | Astig ${Number(s.astig_mm ?? 0).toFixed(5)} mm`],
+      ["Stray Light", `T ${Number(s.transmission ?? 96).toFixed(2)}% | ghost ${Number(s.ghost ?? 0).toFixed(4)}% | stray ${Number(s.stray ?? 0).toFixed(6)}`],
+    ];
+    let banner;
+    if (sc === "best_form_asphere" && s.sa_nulled) {
+      banner = `CONIC NULL: k* = ${Number(s.conic_k ?? 0).toFixed(4)} (3rd order -1/n^2 = ${Number(s.conic_k_3rd ?? 0).toFixed(4)}) DRIVES SPHERICAL ABERRATION TO ZERO!`;
+    } else if (sc === "planoconvex_flat_first") {
+      banner = `FLAT SURFACE FIRST: THE WORST FORM - LSA ${Number(s.lsa_mm ?? 0).toFixed(4)} mm, STREHL COLLAPSED TO ${Number(s.strehl ?? 0).toFixed(4)}`;
+    } else if (sc === "ball_lens_sphere") {
+      banner = `BALL LENS: f = nR / 2(n-1) WITH THICKNESS 2R - NO ORIENTATION DEGREES OF FREEDOM`;
+    } else if (sc === "planoconvex_curved_first") {
+      banner = `CURVED SURFACE FIRST: THE CLASSIC BEST FORM - ${Number(s.strehl ?? 0).toFixed(3)} STREHL AT f/${Number(s.fno ?? 4).toFixed(1)}`;
+    } else {
+      banner = `LENS SHAPE ATLAS: ${String(sc).replace(/_/g, " ").toUpperCase()} - LSA ${Number(s.lsa_mm ?? 0).toFixed(5)} mm AT STREHL ${Number(s.strehl ?? 0).toFixed(3)}`;
+    }
+    const state = (Number(s.strehl ?? 0) < 0.8) ? "warn" : "safe";
+    updateTelemetry(items, state, banner);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -16347,6 +16508,7 @@
     else if (activeTab === "atmospheric_reentry_plasma_60") renderTab98Reentry60();
     else if (activeTab === "galaxy_merger_nbody_61") renderTab99Galaxy61();
     else if (activeTab === "quantum_computing_bloch_62") renderTab100QuantumComputing62();
+    else if (activeTab === "lens_shape_atlas_ghost_63") renderTab101LensShapeAtlas63();
     else renderMillingEmMultiscale();
   }
 
