@@ -263,7 +263,7 @@ double LensShapeAtlasGhost3DSolver::traceAxialIntercept(double height_mm) const 
 
   for (int si = 0; si < 2; ++si) {
     const LensShapeSurface& s = surfaces_[static_cast<size_t>(si)];
-    const double c = (std::abs(s.radius_mm) > 1.0e12) ? 0.0 : (1.0 / s.radius_mm);
+    const double c = (std::abs(s.radius_mm) < 1.0e-12) ? 0.0 : (1.0 / s.radius_mm);
     const double zv = vertex_z[si];
     double t = (zv - z) / M;
     if (std::abs(c) > 1.0e-13) {
@@ -325,7 +325,7 @@ LensShapeRay LensShapeAtlasGhost3DSolver::traceRay(double height_mm, double fiel
   const double vertex_z[2] = {0.0, summary_.centre_thickness_mm};
   for (int si = 0; si < 2; ++si) {
     const LensShapeSurface& s = surfaces_[static_cast<size_t>(si)];
-    const double c = (std::abs(s.radius_mm) > 1.0e12) ? 0.0 : (1.0 / s.radius_mm);
+    const double c = (std::abs(s.radius_mm) < 1.0e-12) ? 0.0 : (1.0 / s.radius_mm);
     const double zv = vertex_z[si];
     double t = (zv - z) / M;
     if (std::abs(c) > 1.0e-13) {

@@ -40180,14 +40180,13 @@ std::shared_ptr<fs::BufferGeometry> buildLensLatheGeometry(const LensShapeAtlasG
   pts.reserve(static_cast<size_t>(kRadial) * 2 + 2);
   for (int i = 0; i <= kRadial; ++i) {
     const double r = aper * (static_cast<double>(i) / kRadial);
-    const double zf = evalConicAsphereSag(r, 1.0 / surfaces[0].radius_mm, surfaces[0].conic_k, surfaces[0].a4,
-                                          surfaces[0].a6);
+    const double c0 = (std::abs(surfaces[0].radius_mm) < 1.0e-12) ? 0.0 : (1.0 / surfaces[0].radius_mm);
+    const double zf = evalConicAsphereSag(r, c0, surfaces[0].conic_k, surfaces[0].a4, surfaces[0].a6);
     pts.emplace_back(r, zf);
   }
   for (int i = kRadial; i >= 0; --i) {
     const double r = aper * (static_cast<double>(i) / kRadial);
-    const double cand = 1.0 / surfaces[1].radius_mm;
-    const double c = (std::abs(surfaces[1].radius_mm) > 1.0e12) ? 0.0 : cand;
+    const double c = (std::abs(surfaces[1].radius_mm) < 1.0e-12) ? 0.0 : (1.0 / surfaces[1].radius_mm);
     const double zb = thick + evalConicAsphereSag(r, c, surfaces[1].conic_k, surfaces[1].a4, surfaces[1].a6);
     pts.emplace_back(r, zb);
   }
