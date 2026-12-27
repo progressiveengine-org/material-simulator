@@ -35284,6 +35284,511 @@ void syncSuperconductor3DPEScene(SuperconductorPeScene& pe_scene, const Supercon
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 130 (Tab #86): 3D Atmospheric Spectral Optics (42/51 deg Double Rainbow
+// + Alexander's Dark Band + 22 deg Hexagonal Ice-Crystal Sundog Halo) &
+// Real-Time Volumetric 3D Magnetospheric Aurora Borealis over Arctic Fjord Lake!
+// ============================================================================
+namespace {
+
+// Shared GLSL atmospheric optics + 44-step volumetric 3D aurora raymarch body (GLSL ES 1.00 safe, zero tanh!)
+const char* kAtmoOpticsSharedChunk = R"(
+precision highp float;
+uniform sampler2D uRainbowTex;  // 256x1 GL_RGBA32F: RGB=CIE 1931 Descartes-Airy rainbow, A=Alexander Dark Band sky mult!
+uniform vec4 uAtmoParams;       // x=time, y=scenario_id, z=kp_index, w=sun_elev_rad
+uniform vec4 uAtmoOpt;          // x=rain_density, y=lake_ripple, z=red_ratio, w=violet_ratio
+
+float hash21a(vec2 p) {
+  p = fract(p * vec2(234.34, 435.345));
+  p += dot(p, p + 34.23);
+  return fract(p.x * p.y);
+}
+
+float vnoise2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash21a(i);
+  float b = hash21a(i + vec2(1.0, 0.0));
+  float c = hash21a(i + vec2(0.0, 1.0));
+  float d = hash21a(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float fbm2(vec2 p) {
+  float v = 0.0;
+  float amp = 0.52;
+  mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
+  for (int i = 0; i < 4; ++i) {
+    v += amp * vnoise2(p);
+    p = rot * p * 2.06 + vec2(1.7, 9.2);
+    amp *= 0.50;
+  }
+  return v;
+}
+
+// Smooth 2-tap manual linear filter along 256x1 GL_RGBA32F CIE 1931 Descartes-Airy rainbow LUT (theta in 32..58 deg)
+vec4 sampleRainbowLut(float theta_deg) {
+  float u = clamp((theta_deg - 32.0) / 26.0, 0.0, 1.0);
+  float fx = u * 255.0;
+  float x0 = floor(fx);
+  float fr = fx - x0;
+  vec4 c0 = texture2D(uRainbowTex, vec2((x0 + 0.5) / 256.0, 0.5));
+  vec4 c1 = texture2D(uRainbowTex, vec2((min(x0 + 1.0, 255.0) + 0.5) / 256.0, 0.5));
+  return mix(c0, c1, fr);
+}
+
+// Crisp triangular-fold curtain noise producing authentic magnetic-field-aligned Aurora Borealis ribbons!
+float auroraSheet(vec2 p, float t) {
+  vec2 q = p * 0.42;
+  float warp = fbm2(q * 1.15 + vec2(t * 0.06, -t * 0.04));
+  float wave = sin(q.x * 2.4 + warp * 5.2 + t * 0.22) * 0.65 + cos(q.y * 1.9 - warp * 4.4 - t * 0.16) * 0.55;
+  // Folded ribbon ridge + fine magnetic field-aligned ray striations!
+  float ridge = exp(-abs(wave) * 5.4);
+  float rays = 0.55 + 0.45 * sin(q.x * 19.0 + warp * 12.0 + t * 0.9);
+  float band2 = exp(-abs(sin(q.y * 1.65 + q.x * 0.85 + warp * 3.8 - t * 0.18)) * 4.8);
+  return clamp((ridge * 0.85 + band2 * 0.65) * rays, 0.0, 1.5);
+}
+
+vec3 evalStarfield(vec3 rd) {
+  if (rd.y < -0.02) return vec3(0.0);
+  vec2 sp = rd.xz / (rd.y + 0.35);
+  vec2 cell = floor(sp * 115.0);
+  float r = hash21a(cell);
+  vec2 f = fract(sp * 115.0) - 0.5;
+  float star = smoothstep(0.28, 0.03, length(f)) * step(0.976, r);
+  vec3 tint = mix(vec3(0.75, 0.86, 1.00), vec3(1.00, 0.88, 0.72), fract(r * 37.1));
+  return tint * star * smoothstep(0.0, 0.18, rd.y) * 1.25;
+}
+
+vec3 evalAtmosphericSky(vec3 rd_in, float is_reflection) {
+  vec3 rd = normalize(rd_in);
+  float tm = uAtmoParams.x;
+  int scen = int(uAtmoParams.y + 0.5);
+  float kp = uAtmoParams.z;
+  float sun_el = uAtmoParams.w;
+  float rain_d = uAtmoOpt.x;
+  float red_r = uAtmoOpt.z;
+  float vio_r = uAtmoOpt.w;
+
+  float hy = max(rd.y, 0.001);
+
+  if (scen == 1) {
+    // === SCENARIO 1: EXACT 42/51 DEG SPECTRAL DOUBLE RAINBOW + ALEXANDER'S DARK BAND ===
+    // Sun behind viewer (+Z) at elevation sun_el -> antisolar point directly ahead (-Z, below horizon by sun_el)!
+    vec3 antisolar = normalize(vec3(0.0, -sin(sun_el), -cos(sun_el)));
+    float cos_th = clamp(dot(rd, antisolar), -1.0, 1.0);
+    float theta_deg = acos(cos_th) * 57.29578;
+
+    // Dramatic post-storm alpine slate-blue sky with sunlit rain clouds
+    vec3 sky_zen = vec3(0.09, 0.20, 0.38);
+    vec3 sky_hor = vec3(0.32, 0.44, 0.56);
+    vec3 sky = mix(sky_hor, sky_zen, pow(clamp(rd.y, 0.0, 1.0), 0.55));
+    // Volumetric storm cloud sheet modulated gently across sky
+    vec2 cl_uv = rd.xz / (hy + 0.24) * 0.42 + vec2(tm * 0.012, 0.0);
+    float cl = fbm2(cl_uv * 2.2);
+    vec3 cloud_col = mix(vec3(0.16, 0.22, 0.30), vec3(0.68, 0.72, 0.76), smoothstep(0.28, 0.78, cl));
+    sky = mix(sky, cloud_col, 0.58 * smoothstep(-0.02, 0.22, rd.y));
+
+    // Sample exact CIE 1931 Descartes-Airy Double Rainbow + Alexander's Dark Band LUT!
+    vec4 rb = sampleRainbowLut(theta_deg);
+    float alex_mult = mix(1.0, rb.a, clamp(rain_d * 0.78, 0.0, 0.92));
+    sky *= alex_mult;
+    // Vivid sunlit rain-curtain spectral rainbow radiance
+    float bow_mask = smoothstep(-0.04, 0.05, rd.y) * clamp(rain_d, 0.15, 1.45);
+    vec3 bow_rgb = rb.rgb * 1.18 * bow_mask;
+    return sky + bow_rgb;
+  }
+
+  if (scen == 2) {
+    // === SCENARIO 2: 22-DEG HEXAGONAL ICE-CRYSTAL HALO, TWIN SUNDOGS (PARHELIA) & UPPER TANGENT ARC ===
+    vec3 sun_dir = normalize(vec3(0.0, sin(sun_el), -cos(sun_el)));
+    float cos_s = clamp(dot(rd, sun_dir), -1.0, 1.0);
+    float ang_deg = acos(cos_s) * 57.29578;
+
+    // Crisp winter arctic blue-gold diamond-dust sky
+    vec3 sky_zen = vec3(0.05, 0.16, 0.38);
+    vec3 sky_hor = vec3(0.42, 0.62, 0.84);
+    vec3 sky = mix(sky_hor, sky_zen, pow(clamp(rd.y, 0.0, 1.0), 0.52));
+    // Warm golden solar scattering aureole around low winter sun
+    float sun_disk = smoothstep(1.8, 0.5, ang_deg);
+    float aureole = exp(-ang_deg * 0.14) * 0.75 + exp(-ang_deg * 0.045) * 0.28;
+    sky += vec3(1.00, 0.90, 0.72) * aureole + vec3(1.00, 0.98, 0.92) * sun_disk * 2.2;
+
+    // Exact 22-deg circular ice halo (sharp red inner edge at 21.6 deg -> yellow/white -> blue outer edge 22.8 deg!)
+    float ice_d = clamp(rain_d, 0.20, 1.45);
+    float h_red = exp(-pow((ang_deg - 21.65) / 0.55, 2.0));
+    float h_grn = exp(-pow((ang_deg - 22.05) / 0.72, 2.0));
+    float h_blu = exp(-pow((ang_deg - 22.65) / 1.15, 2.0));
+    vec3 halo_col = vec3(h_red * 1.10, h_grn * 0.96, h_blu * 0.88) * 0.52 * ice_d;
+    // Slightly darker sky INSIDE the 22-deg ice halo (forbidden minimum-deviation zone < 21.5 deg!)
+    sky *= mix(0.84, 1.0, smoothstep(20.5, 22.2, ang_deg));
+
+    // Blazing Twin Sundogs (Parhelia) at exact solar elevation, +/- 22.4 deg left & right of sun!
+    float d_elev = (rd.y - sun_dir.y) * 57.29578;
+    float d_az = abs(rd.x) * 57.29578;
+    float sd_r = exp(-pow((d_az - 21.7) / 1.15, 2.0)) * exp(-pow(d_elev / 1.9, 2.0));
+    float sd_g = exp(-pow((d_az - 22.5) / 1.35, 2.0)) * exp(-pow(d_elev / 2.2, 2.0));
+    float sd_b = exp(-pow((d_az - 23.6) / 1.85, 2.0)) * exp(-pow(d_elev / 2.5, 2.0));
+    vec3 sundogs = vec3(sd_r * 1.35, sd_g * 1.15, sd_b * 1.05) * 1.25 * ice_d * step(0.0, -rd.z);
+
+    // Upper Tangent Arc (bright gull-wing V-arc crowning the top of the 22-deg halo!)
+    float top_y = (rd.y - sun_dir.y) * 57.29578;
+    float tang_y = 21.9 + 0.018 * d_az * d_az;
+    float uta = exp(-pow((top_y - tang_y) / 1.25, 2.0)) * exp(-pow(d_az / 19.0, 2.0)) * step(10.0, top_y);
+    vec3 uta_col = vec3(1.00, 0.92, 0.78) * uta * 0.78 * ice_d;
+
+    // Horizontal Parhelic Circle & Vertical Sun Pillar from oriented plate ice crystals!
+    float parhelic = exp(-pow(d_elev / 0.85, 2.0)) * 0.16 * ice_d * smoothstep(4.0, 18.0, ang_deg);
+    float pillar = exp(-pow(d_az / 1.5, 2.0)) * exp(-abs(d_elev) * 0.085) * 0.55 * ice_d * step(0.0, -rd.z);
+
+    return sky + halo_col + sundogs + uta_col + vec3(0.95, 0.96, 1.0) * parhelic + vec3(1.00, 0.88, 0.68) * pillar;
+  }
+
+  // === SCENARIOS 0 & 3: VOLUMETRIC 3D MAGNETOSPHERIC AURORA BOREALIS CURTAINS (557.7 / 630.0 / 427.8 nm) ===
+  vec3 night_zen = vec3(0.008, 0.016, 0.042);
+  vec3 night_hor = vec3(0.025, 0.065, 0.105);
+  vec3 col = mix(night_hor, night_zen, pow(clamp(rd.y, 0.0, 1.0), 0.58));
+  col += evalStarfield(rd) * (1.0 - 0.35 * is_reflection);
+
+  if (rd.y > 0.005) {
+    // 40-step volumetric raymarch through thermospheric altitude slab (alt = 90 .. 310 km -> y = 0.85 .. 3.40)!
+    float kp_gain = clamp((kp - 0.5) / 6.5, 0.25, 1.55);
+    const int kSteps = 36;
+    vec3 aur_acc = vec3(0.0);
+    for (int i = 0; i < kSteps; ++i) {
+      float f = (float(i) + 0.5) / float(kSteps);  // 0 = 90 km bottom curtain edge -> 1 = 310 km top crimson crown!
+      float alt_h = 0.85 + f * 2.55;
+      float t_hit = alt_h / max(rd.y, 0.065);
+      if (t_hit > 38.0) continue;
+      vec2 hp = rd.xz * t_hit;
+      // Gently bend curtains along magnetic field lines (slight overhead convergence in zenith corona mode!)
+      if (scen == 3) {
+        hp = hp * (1.0 - 0.18 * f) + vec2(0.0, 1.8);
+      }
+      float dens = auroraSheet(hp, tm) * exp(-t_hit * 0.042);
+
+      // Authentic thermospheric Chapman-layer emission altitude profiles:
+      // 1. N2+ 427.8 nm electric magenta-violet razor lower border (~95 km, f in 0.00..0.16)
+      float e_vio = exp(-pow((f - 0.06) / 0.075, 2.0)) * clamp(vio_r * 2.2, 0.25, 1.35);
+      // 2. O(1S) 557.7 nm iconic emerald green main curtains (~110..175 km, f in 0.06..0.62)
+      float e_grn = exp(-pow((f - 0.24) / 0.22, 2.0)) * 1.35;
+      // 3. O(1D) 630.0 nm deep crimson high-altitude geomagnetic storm crown (~210..310 km, f in 0.45..1.00)
+      float e_red = exp(-pow((f - 0.72) / 0.26, 2.0)) * clamp(red_r * 2.6, 0.12, 1.85);
+
+      vec3 c_vio = vec3(0.68, 0.16, 1.00) * e_vio;
+      vec3 c_grn = vec3(0.08, 0.98, 0.48) * e_grn;
+      vec3 c_red = vec3(0.98, 0.12, 0.26) * e_red;
+
+      float w_step = dens * (1.0 / float(kSteps)) * 3.6 * kp_gain;
+      aur_acc += (c_vio + c_grn + c_red) * w_step;
+    }
+    // Soft horizon atmospheric extinction + graceful HDR highlight rolloff (no tanh!)
+    float hor_fade = smoothstep(0.01, 0.12, rd.y);
+    aur_acc *= hor_fade;
+    aur_acc = aur_acc / (1.0 + 0.35 * aur_acc);
+    col += aur_acc * 1.45;
+  }
+  return col;
+}
+)";
+
+const char* kAtmoSkyVS = R"(
+varying vec3 vWorldDir;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldDir = wp.xyz - cameraPosition;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+// Mountain Snow-Capped Lofoten Fjord Terrain Shader with Live Aurora/Sun Bounce Lighting!
+const char* kMountainSnowVS = R"(
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kMountainSnowFS = R"(
+precision highp float;
+uniform vec4 uAtmoParams;  // x=time, y=scenario_id, z=kp_index, w=sun_elev_rad
+uniform vec4 uAtmoOpt;     // x=rain_density, y=lake_ripple, z=red_ratio, w=violet_ratio
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+
+void main() {
+  vec3 N = normalize(vNormalW);
+  int scen = int(uAtmoParams.y + 0.5);
+  float kp = uAtmoParams.z;
+  float sun_el = uAtmoParams.w;
+
+  // Slope- & elevation-based Nordic alpine snow cover over dark wet basalt cliffs!
+  float snow_mask = smoothstep(0.45, 1.15, vWorldPos.y) * smoothstep(0.48, 0.82, N.y)
+                  + smoothstep(1.35, 2.25, vWorldPos.y) * 0.55;
+  snow_mask = clamp(snow_mask, 0.0, 1.0);
+  vec3 rock = vec3(0.08, 0.10, 0.13);
+  vec3 snow = vec3(0.84, 0.90, 0.96);
+  vec3 albedo = mix(rock, snow, snow_mask);
+
+  vec3 col = vec3(0.0);
+  if (scen == 1) {
+    // Sunlit post-storm alpine mountains (warm golden sun from behind viewer +Z!)
+    vec3 L = normalize(vec3(0.25, sin(sun_el) + 0.25, cos(sun_el)));
+    float diff = max(dot(N, L), 0.0);
+    col = albedo * (vec3(0.16, 0.22, 0.30) + vec3(0.95, 0.86, 0.72) * diff * 0.92);
+  } else if (scen == 2) {
+    // Crisp backlit winter arctic peaks silhouetted against low golden sun (-Z) with icy rim!
+    vec3 L = normalize(vec3(0.0, sin(sun_el) + 0.12, -cos(sun_el)));
+    float diff = max(dot(N, L), 0.0);
+    float rim = pow(1.0 - abs(dot(N, normalize(cameraPosition - vWorldPos))), 2.2);
+    col = albedo * (vec3(0.18, 0.28, 0.44) + vec3(1.00, 0.88, 0.70) * (diff * 0.75 + rim * 0.55));
+  } else {
+    // Night arctic fjord peaks bathed in live emerald-green & crimson aurora skylight from above!
+    float kp_g = clamp(kp / 7.5, 0.35, 1.35);
+    vec3 aur_light = mix(vec3(0.10, 0.82, 0.46), vec3(0.65, 0.28, 0.55), clamp(uAtmoOpt.z * 0.65, 0.0, 0.55)) * kp_g;
+    float up_l = 0.25 + 0.75 * max(N.y, 0.0);
+    col = albedo * (vec3(0.03, 0.06, 0.12) + aur_light * up_l * 0.52);
+  }
+  // Subtle arctic distance aerial perspective mist toward horizon
+  float dist = length(vWorldPos - cameraPosition);
+  vec3 fog_c = (scen == 1) ? vec3(0.32, 0.42, 0.52) : ((scen == 2) ? vec3(0.45, 0.62, 0.80) : vec3(0.02, 0.06, 0.10));
+  col = mix(col, fog_c, clamp((dist - 8.5) / 14.0, 0.0, 0.68));
+  gl_FragColor = vec4(col, 1.0);
+}
+)";
+
+// Build jagged snow-capped Lofoten/Nordic glacial fjord mountain amphitheater framing the reflective lake!
+std::shared_ptr<fs::BufferGeometry> buildArcticMountainsGeo() {
+  const int n_ang = 112;
+  const int n_rad = 14;
+  std::vector<float> pos, nrm;
+  std::vector<std::uint32_t> idx;
+  pos.reserve(static_cast<std::size_t>((n_ang + 1) * (n_rad + 1) * 3));
+  nrm.reserve(static_cast<std::size_t>((n_ang + 1) * (n_rad + 1) * 3));
+  idx.reserve(static_cast<std::size_t>(n_ang * n_rad * 6));
+
+  auto ridgeHeight = [](double x, double z) -> double {
+    const double r = std::sqrt(x * x + z * z);
+    const double ang = std::atan2(x, -z);  // 0 straight north (-Z)
+    // Open dramatic U-shaped glacial fjord pass straight ahead (|ang| < 0.26) so rainbows/aurora reflect deeply!
+    const double fjord_pass = 0.26 + 0.74 * std::clamp((std::abs(ang) - 0.14) / 0.42, 0.0, 1.0);
+    const double ring_env = std::clamp((r - 7.0) / 3.8, 0.0, 1.0) * std::clamp((17.5 - r) / 3.5, 0.0, 1.0);
+    // Sharp multi-octave alpine ridgelines
+    const double h1 = std::abs(std::sin(x * 0.42 + z * 0.31) * std::cos(x * 0.27 - z * 0.45));
+    const double h2 = std::abs(std::sin(x * 1.15 - z * 0.88)) * 0.42;
+    const double h3 = std::abs(std::cos(x * 2.35 + z * 2.10)) * 0.16;
+    const double peaks = (0.35 + 2.85 * h1 + h2 + h3) * ring_env * fjord_pass;
+    return -0.08 + peaks;
+  };
+
+  for (int j = 0; j <= n_rad; ++j) {
+    const double rf = static_cast<double>(j) / static_cast<double>(n_rad);
+    const double r = 6.8 + rf * 10.2;
+    for (int i = 0; i <= n_ang; ++i) {
+      // Span panoramic northern amphitheater (-135 deg .. +135 deg around -Z)
+      const double af = static_cast<double>(i) / static_cast<double>(n_ang);
+      const double ang = (af - 0.5) * 4.70;
+      const double x = r * std::sin(ang);
+      const double z = -r * std::cos(ang);
+      const double y = ridgeHeight(x, z);
+
+      const double eps = 0.08;
+      const double dhdx = (ridgeHeight(x + eps, z) - ridgeHeight(x - eps, z)) / (2.0 * eps);
+      const double dhdz = (ridgeHeight(x, z + eps) - ridgeHeight(x, z - eps)) / (2.0 * eps);
+      const double nl = std::sqrt(dhdx * dhdx + 1.0 + dhdz * dhdz);
+
+      pos.insert(pos.end(), {static_cast<float>(x), static_cast<float>(y), static_cast<float>(z)});
+      nrm.insert(nrm.end(), {static_cast<float>(-dhdx / nl), static_cast<float>(1.0 / nl), static_cast<float>(-dhdz / nl)});
+    }
+  }
+  const int stride = n_ang + 1;
+  for (int j = 0; j < n_rad; ++j) {
+    for (int i = 0; i < n_ang; ++i) {
+      const std::uint32_t a = static_cast<std::uint32_t>(j * stride + i);
+      const std::uint32_t b = a + 1;
+      const std::uint32_t c = a + static_cast<std::uint32_t>(stride);
+      const std::uint32_t d = c + 1;
+      idx.insert(idx.end(), {a, b, c, b, d, c});
+    }
+  }
+  auto g = fs::make<fs::BufferGeometry>();
+  g->setAttribute("position", fs::attr(std::move(pos), 3));
+  g->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  g->setIndex(idx);
+  g->computeBoundingSphere();
+  return g;
+}
+
+}  // namespace
+
+void setAtmoOpticsCameraView(AtmoOpticsPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // Overhead Magnetic Zenith Auroral Corona (steep upward gaze!)
+    pe_scene.camera->position.set(0.0, 1.20, 4.20);
+    pe_scene.camera->lookAt(0.0, 8.80, -3.50);
+  } else if (pe_scene.view_mode == 2) {
+    // Wide Double-Rainbow & Sundog Sky Panorama
+    pe_scene.camera->position.set(0.0, 1.35, 6.20);
+    pe_scene.camera->lookAt(0.0, 4.10, -8.00);
+  } else if (pe_scene.view_mode == 3) {
+    // Low Fjord Waterline Mirror Reflection
+    pe_scene.camera->position.set(0.0, 0.55, 6.40);
+    pe_scene.camera->lookAt(0.0, 1.85, -8.00);
+  } else {
+    // 0: Arctic Fjord Lake & Aurora Hero Framing
+    pe_scene.camera->position.set(0.0, 1.35, 6.20);
+    pe_scene.camera->lookAt(0.0, 3.20, -8.00);
+  }
+  pe_scene.camera->updateProjectionMatrix();
+}
+
+AtmoOpticsPeScene buildAtmoOptics3DPEScene(const AtmosphericOpticsAurora3DSolver& sim) {
+  AtmoOpticsPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->background = fs::Color(0x020612u);
+  // Wide 58-deg cinematic landscape FOV captures BOTH 42 deg + 51 deg double rainbows AND lake reflections cleanly!
+  out.camera = fs::perspectiveCamera(58.0, 16.0 / 10.0, 0.05, 80.0);
+
+  // 256x1 GL_RGBA32F Exact CIE 1931 Descartes-Airy Double Rainbow + Alexander's Dark Band LUT
+  {
+    std::vector<float> lut_init = sim.rainbowLutRGBA();
+    out.rainbow_tex = fs::dataTextureFloat(
+        std::move(lut_init), AtmosphericOpticsAurora3DSolver::kRainbowLutW, 1, fs::PixelFormat::RGBA);
+    out.rainbow_tex->wrapS = fs::Wrapping::ClampToEdge;
+    out.rainbow_tex->wrapT = fs::Wrapping::ClampToEdge;
+    out.rainbow_tex->magFilter = fs::Filter::Nearest;
+    out.rainbow_tex->minFilter = fs::Filter::Nearest;
+    out.rainbow_tex->generateMipmaps = false;
+  }
+
+  out.atmo_params_u = fs::uniform(fs::Vector4(0.0, 0.0, 7.5, 0.24));
+  out.atmo_opt_u = fs::uniform(fs::Vector4(0.85, 0.35, 0.38, 0.28));
+
+  // 1. Full-Sky Physical Optics & Volumetric 3D Aurora Dome (Side::Back!)
+  {
+    const std::string sky_fs = std::string(kAtmoOpticsSharedChunk) + R"(
+varying vec3 vWorldDir;
+void main() {
+  vec3 col = evalAtmosphericSky(vWorldDir, 0.0);
+  gl_FragColor = vec4(col, 1.0);
+}
+)";
+    fs::MaterialParams sp{};
+    sp.side = fs::Side::Back;
+    sp.depthWrite = false;
+    auto smat = fs::shaderMaterial(
+        kAtmoSkyVS, sky_fs,
+        {{"uRainbowTex", fs::uniform(out.rainbow_tex)},
+         {"uAtmoParams", out.atmo_params_u},
+         {"uAtmoOpt", out.atmo_opt_u}},
+        sp);
+    out.sky_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(34.0, 48, 32), smat);
+    out.scene->add(out.sky_mesh);
+  }
+
+  // 2. Jagged Snow-Capped Nordic Fjord Mountains surrounding the alpine lake!
+  {
+    fs::MaterialParams mp{};
+    mp.side = fs::Side::Double;
+    auto mmat = fs::shaderMaterial(
+        kMountainSnowVS, kMountainSnowFS,
+        {{"uAtmoParams", out.atmo_params_u}, {"uAtmoOpt", out.atmo_opt_u}},
+        mp);
+    out.mountain_mesh = fs::make<fs::Mesh>(buildArcticMountainsGeo(), mmat);
+    out.scene->add(out.mountain_mesh);
+  }
+
+  // 3. Mirror-Reflective Rippling Arctic Fjord Lake (reflects live Aurora, Double Rainbow & Sundogs!)
+  {
+    const char* lake_vs = R"(
+varying vec3 vWorldPos;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+    const std::string lake_fs = std::string(kAtmoOpticsSharedChunk) + R"(
+varying vec3 vWorldPos;
+void main() {
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  float tm = uAtmoParams.x;
+  float rip = clamp(uAtmoOpt.y, 0.04, 1.0);
+  int scen = int(uAtmoParams.y + 0.5);
+
+  // Multi-octave capillary wind ripples on the arctic fjord water surface
+  vec2 wp = vWorldPos.xz;
+  float w1 = sin(wp.x * 2.4 + wp.y * 3.8 + tm * 1.4) * 0.55;
+  float w2 = cos(wp.x * 6.2 - wp.y * 5.4 - tm * 2.1) * 0.30;
+  float w3 = sin(wp.x * 13.0 + wp.y * 11.0 + tm * 3.0) * 0.15;
+  vec3 N = normalize(vec3((w1 + w2) * 0.045 * rip, 1.0, (w2 - w3) * 0.055 * rip));
+
+  vec3 refl = reflect(-V, N);
+  refl.y = abs(refl.y);
+  vec3 sky_refl = evalAtmosphericSky(refl, 1.0);
+
+  // Realistic Schlick Fresnel reflectivity + deep dark fjord water body color
+  float ndv = clamp(dot(N, V), 0.0, 1.0);
+  float fres = 0.08 + 0.88 * pow(1.0 - ndv, 3.6);
+  vec3 deep_water = (scen == 1) ? vec3(0.04, 0.09, 0.13)
+                  : ((scen == 2) ? vec3(0.05, 0.12, 0.22) : vec3(0.008, 0.024, 0.040));
+  vec3 col = mix(deep_water, sky_refl * 0.90, clamp(fres + 0.30, 0.0, 0.96));
+  gl_FragColor = vec4(col, 1.0);
+}
+)";
+    fs::MaterialParams lp{};
+    lp.side = fs::Side::Double;
+    auto lmat = fs::shaderMaterial(
+        lake_vs, lake_fs,
+        {{"uRainbowTex", fs::uniform(out.rainbow_tex)},
+         {"uAtmoParams", out.atmo_params_u},
+         {"uAtmoOpt", out.atmo_opt_u}},
+        lp);
+    out.lake_mesh = fs::make<fs::Mesh>(fs::planeGeometry(32.0, 32.0), lmat);
+    out.lake_mesh->rotation.set(-1.5707963, 0.0, 0.0);
+    out.lake_mesh->position.set(0.0, 0.0, -2.0);
+    out.scene->add(out.lake_mesh);
+  }
+
+  const auto scen = sim.config().scenario;
+  const int def_v = (scen == AtmoOpticsScenario::AuroraCoronaZenith) ? 1
+                  : ((scen == AtmoOpticsScenario::DoubleRainbowAlpine || scen == AtmoOpticsScenario::SundogIceHalo) ? 2 : 0);
+  setAtmoOpticsCameraView(out, def_v);
+  syncAtmoOptics3DPEScene(out, sim);
+  return out;
+}
+
+void syncAtmoOptics3DPEScene(AtmoOpticsPeScene& pe_scene, const AtmosphericOpticsAurora3DSolver& sim) {
+  const auto& cfg = sim.config();
+  const auto& s = sim.summary();
+
+  if (pe_scene.rainbow_tex && pe_scene.rainbow_tex->floatData) {
+    const auto& src = sim.rainbowLutRGBA();
+    auto& dst = *pe_scene.rainbow_tex->floatData;
+    if (dst.size() == src.size()) {
+      std::copy(src.begin(), src.end(), dst.begin());
+      pe_scene.rainbow_tex->needsUpdate();
+    }
+  }
+  const double sun_rad = cfg.sun_elev_deg * (3.14159265358979323846 / 180.0);
+  const double red_ratio = std::clamp(s.red_630_kr / std::max(s.green_557_kr, 1.0), 0.04, 1.6);
+  const double vio_ratio = std::clamp(s.violet_428_kr / std::max(s.green_557_kr, 1.0), 0.08, 1.2);
+  if (pe_scene.atmo_params_u) {
+    pe_scene.atmo_params_u->value = fs::Vector4(s.sim_time, static_cast<double>(cfg.scenario), s.kp_index, sun_rad);
+  }
+  if (pe_scene.atmo_opt_u) {
+    pe_scene.atmo_opt_u->value = fs::Vector4(cfg.rain_density, cfg.lake_ripple, red_ratio, vio_ratio);
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

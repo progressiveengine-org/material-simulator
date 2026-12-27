@@ -1095,6 +1095,15 @@ struct Pe3DViewportApp {
   std::string last_sc_json = "{}";
   std::string last_sc_plot_json = "{}";
 
+  // Scene 130 (Tab #86): 3D Atmospheric Spectral Optics (Double Rainbow, 22 deg Ice Halo) & Volumetric 3D Aurora Lab
+  std::string atmo_scen = "aurora_fjord_storm";
+  double atmo_kp = 7.5, atmo_drop = 0.55, atmo_sun = 12.0, atmo_rain = 0.95, atmo_rip = 0.35;
+  int atmo_view = 0;
+  std::unique_ptr<ms::AtmosphericOpticsAurora3DSolver> atmo_sim;
+  ms::AtmoOpticsPeScene atmo_pe{};
+  std::string last_atmo_json = "{}";
+  std::string last_atmo_plot_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -3009,13 +3018,39 @@ struct Pe3DViewportApp {
     const int eff_view = (c.scenario == ms::SuperconductorScenario::InvertedSuspension && sc_view == 0) ? 2 : sc_view;
     ms::setSuperconductorCameraView(sc_pe, eff_view);
     if (eff_view == 1) {
-      orbit.target_yaw = 0.62; orbit.target_pitch = 0.24;
+      orbit.target_yaw = 0.52; orbit.target_pitch = 0.54;
     } else if (eff_view == 2) {
       orbit.target_yaw = 0.36; orbit.target_pitch = 0.04;
     } else if (eff_view == 3) {
       orbit.target_yaw = 0.0; orbit.target_pitch = 1.36;
     } else {
       orbit.target_yaw = 0.42; orbit.target_pitch = 0.36;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
+  void rebuildAtmo48() {
+    ms::AtmoOpticsConfig c{};
+    c.scenario = ms::parseAtmoOpticsScenario(atmo_scen);
+    c.kp_index = std::clamp(atmo_kp, 1.0, 9.0);
+    c.drop_diam_mm = std::clamp(atmo_drop, 0.22, 2.20);
+    c.sun_elev_deg = std::clamp(atmo_sun, 2.0, 38.0);
+    c.rain_density = std::clamp(atmo_rain, 0.15, 1.45);
+    c.lake_ripple = std::clamp(atmo_rip, 0.04, 1.00);
+    atmo_sim = std::make_unique<ms::AtmosphericOpticsAurora3DSolver>(c);
+    atmo_pe = ms::buildAtmoOptics3DPEScene(*atmo_sim);
+    const int eff_view = (c.scenario == ms::AtmoOpticsScenario::AuroraCoronaZenith) ? 1
+                       : ((c.scenario == ms::AtmoOpticsScenario::DoubleRainbowAlpine ||
+                           c.scenario == ms::AtmoOpticsScenario::SundogIceHalo) ? 2 : atmo_view);
+    ms::setAtmoOpticsCameraView(atmo_pe, eff_view);
+    if (eff_view == 1) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = -0.82;
+    } else if (eff_view == 2) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = -0.25;
+    } else if (eff_view == 3) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = -0.09;
+    } else {
+      orbit.target_yaw = 0.0; orbit.target_pitch = -0.18;
     }
     orbit.target_zoom = 1.0;
   }
@@ -4914,7 +4949,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 129:  // Scene 129 (Tab #85): 3D Type-II YBCO Superconductor Meissner Quantum Levitation & Mobius Track!
-      default:
         if (!sc_sim) rebuildSupercond47();
         if (sc_sim && sc_pe.scene) {
           if (!paused) {
@@ -4925,7 +4959,7 @@ struct Pe3DViewportApp {
           const auto scen = sc_sim->config().scenario;
           if (sc_view == 1) {
             const auto& pp = sc_sim->summary().puck_pos;
-            tx = pp[0]; ty = pp[1]; tz = pp[2]; dist = 0.78;
+            tx = pp[0]; ty = pp[1]; tz = pp[2]; dist = 1.08;
           } else if (scen == ms::SuperconductorScenario::InvertedSuspension || sc_view == 2) {
             tx = 0.0; ty = 0.54; tz = 0.0; dist = 1.12;
           } else if (scen == ms::SuperconductorScenario::ThermalQuenchLab) {
@@ -4934,6 +4968,28 @@ struct Pe3DViewportApp {
             tx = 0.0; ty = 0.40; tz = 0.0; dist = 1.98;
           } else {
             tx = 0.0; ty = 0.42; tz = 0.0; dist = 1.66;
+          }
+        }
+        break;
+      case 130:  // Scene 130 (Tab #86): 3D Atmospheric Spectral Optics (Double Rainbow, 22 deg Halo) & Volumetric Aurora!
+      default:
+        if (!atmo_sim) rebuildAtmo48();
+        if (atmo_sim && atmo_pe.scene) {
+          if (!paused) {
+            atmo_sim->step(dt);
+            ms::syncAtmoOptics3DPEScene(atmo_pe, *atmo_sim);
+          }
+          sc = atmo_pe.scene.get(); cam = atmo_pe.camera.get();
+          const auto scen = atmo_sim->config().scenario;
+          if (scen == ms::AtmoOpticsScenario::AuroraCoronaZenith || atmo_view == 1) {
+            tx = 0.0; ty = 7.5; tz = -2.0; dist = 8.5;
+          } else if (scen == ms::AtmoOpticsScenario::DoubleRainbowAlpine ||
+                     scen == ms::AtmoOpticsScenario::SundogIceHalo || atmo_view == 2) {
+            tx = 0.0; ty = 4.2; tz = -6.0; dist = 12.2;
+          } else if (atmo_view == 3) {
+            tx = 0.0; ty = 1.7; tz = -6.0; dist = 12.0;
+          } else {
+            tx = 0.0; ty = 3.2; tz = -6.0; dist = 12.0;
           }
         }
         break;
@@ -4989,6 +5045,9 @@ struct Pe3DViewportApp {
       } else if (active_scene == 109 && eff_theme == ms::PeStudioTheme::DarkroomLab) {
         // Pure obsidian black-curtain macro photography studio (ZERO fog haze over the optical breadboard!)
         sc->background = fs::Color(0x04060au);
+        sc->fog.reset();
+      } else if (active_scene == 130) {
+        // Full-sky atmospheric optics & aurora sky dome manages its own aerial perspective without studio fog!
         sc->fog.reset();
       }
       positionOrbitCamera(*cam, tx, ty, tz, dist);
@@ -5781,6 +5840,10 @@ struct Pe3DViewportApp {
         title = "Type-II Superconductor Phase & Temperature (20 K Deep SC -> 77 K LN2 Quantum Lock -> 92 K YBCO T_c Quench -> 120 K Normal)"; unit = "K"; lo = 20.0; mid = 77.0; hi = 120.0;
         grad = "linear-gradient(90deg,#06b6d4,#38bdf8,#93c5fd,#f8fafc,#f59e0b,#ef4444)";
         break;
+      case 130:
+        title = "Atmospheric Spectral Optics & Auroral Emission (427.8 nm N2+ Violet -> 557.7 nm O(1S) Emerald -> 630.0 nm O(1D) Crimson)"; unit = "nm"; lo = 380.0; mid = 558.0; hi = 700.0;
+        grad = "linear-gradient(90deg,#6d28d9,#3b82f6,#06b6d4,#10b981,#eab308,#f97316,#ef4444)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -5828,7 +5891,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 129);
+  const int next = std::clamp(scene_index, 0, 130);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -6018,6 +6081,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Sweeping 3/4 view of the gleaming 3D Neodymium Mobius Track & frosted 77 K YBCO puck!
     g_app.orbit.target_yaw = 0.42;
     g_app.orbit.target_pitch = 0.36;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 130 && g_app.active_scene != 130) {
+    // Low arctic fjord waterline gazing north (+10 deg upward) at snow peaks, lake reflections & volumetric aurora!
+    g_app.orbit.target_yaw = 0.0;
+    g_app.orbit.target_pitch = -0.18;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -10410,6 +10478,57 @@ PE3D_EXPORT const char* pe3d_sc_hysteresis_json() {
   if (!g_app.sc_sim) g_app.rebuildSupercond47();
   g_app.last_sc_plot_json = g_app.sc_sim ? g_app.sc_sim->hysteresisPlotJson() : "{}";
   return g_app.last_sc_plot_json.c_str();
+}
+
+// Scene 130 (Tab #86): 3D Atmospheric Spectral Optics (Double Rainbow, 22 deg Ice Halo) & Volumetric 3D Aurora Lab
+PE3D_EXPORT void pe3d_set_atmo_params(
+    const char* scen, double kp, double drop_mm, double sun_deg, double rain_d, double ripple, int force_reset) {
+  const std::string ns = (scen != nullptr && scen[0] != '\0') ? std::string(scen) : std::string("aurora_fjord_storm");
+  const bool need_rebuild = (force_reset != 0) || !g_app.atmo_sim || (ns != g_app.atmo_scen);
+  g_app.atmo_scen = ns;
+  g_app.atmo_kp = std::clamp(kp, 1.0, 9.0);
+  g_app.atmo_drop = std::clamp(drop_mm, 0.22, 2.20);
+  g_app.atmo_sun = std::clamp(sun_deg, 2.0, 38.0);
+  g_app.atmo_rain = std::clamp(rain_d, 0.15, 1.45);
+  g_app.atmo_rip = std::clamp(ripple, 0.04, 1.00);
+  if (!g_app.ready) return;
+  if (need_rebuild) {
+    g_app.rebuildAtmo48();
+  } else {
+    ms::AtmoOpticsConfig c{};
+    c.scenario = ms::parseAtmoOpticsScenario(g_app.atmo_scen);
+    c.kp_index = g_app.atmo_kp;
+    c.drop_diam_mm = g_app.atmo_drop;
+    c.sun_elev_deg = g_app.atmo_sun;
+    c.rain_density = g_app.atmo_rain;
+    c.lake_ripple = g_app.atmo_rip;
+    g_app.atmo_sim->updateLiveControls(c);
+    if (g_app.atmo_pe.scene) ms::syncAtmoOptics3DPEScene(g_app.atmo_pe, *g_app.atmo_sim);
+  }
+}
+PE3D_EXPORT void pe3d_atmo_substorm_surge() {
+  if (!g_app.atmo_sim) { g_app.rebuildAtmo48(); return; }
+  g_app.atmo_sim->triggerSubstormSurge();
+  if (g_app.atmo_pe.scene) ms::syncAtmoOptics3DPEScene(g_app.atmo_pe, *g_app.atmo_sim);
+}
+PE3D_EXPORT void pe3d_atmo_set_view(int view_idx) {
+  g_app.atmo_view = std::clamp(view_idx, 0, 3);
+  if (g_app.atmo_pe.scene) ms::setAtmoOpticsCameraView(g_app.atmo_pe, g_app.atmo_view);
+  if (g_app.atmo_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = -0.82; }
+  else if (g_app.atmo_view == 2) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = -0.25; }
+  else if (g_app.atmo_view == 3) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = -0.09; }
+  else { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = -0.18; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_atmo_status_json() {
+  if (!g_app.atmo_sim) g_app.rebuildAtmo48();
+  g_app.last_atmo_json = g_app.atmo_sim ? g_app.atmo_sim->statusJson() : "{}";
+  return g_app.last_atmo_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_atmo_plot_json() {
+  if (!g_app.atmo_sim) g_app.rebuildAtmo48();
+  g_app.last_atmo_plot_json = g_app.atmo_sim ? g_app.atmo_sim->opticsPlotJson() : "{}";
+  return g_app.last_atmo_plot_json.c_str();
 }
 
 }  // extern "C"

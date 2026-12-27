@@ -998,5 +998,20 @@
   "ui.m85_btn_p3": "Maglev-Ring",
   "ui.m85_btn_p4": "Quench >92 K",
   "ui.m85_ln2": "In LN2 kuehlen (77 K)",
-  "ui.m85_quench": "Aufwaermen (Quench)!"
+  "ui.m85_quench": "Aufwaermen (Quench)!",
+  "showcase.atmospheric_optics_aurora_48": "3D Atmosphaerenoptik & Volumetrisches Polarlicht-Labor (42/51-Grad Doppelregenbogen, 22-Grad Eis-Nebensonnen & 557.7/630 nm)",
+  "ui.m86_scen": "Atmosphaeren- & Magnetosphaeren-Optikszene",
+  "ui.m86_view": "3D Arktis-Observatorium-Kamera",
+  "ui.m86_kp": "Geomagnetischer Sturm-Index Kp (1 Ruhig -> 9 G5 Extrem)",
+  "ui.m86_drop": "Regentropfen-Durchmesser d (mm) [Airy-Interferenzboegen]",
+  "ui.m86_sun": "Sonnenhoehenwinkel (Grad ueber Horizont)",
+  "ui.m86_rain": "Regenvorhang- / Eisstaub-Kristalldichte",
+  "ui.m86_rip": "Fjordsee-Kapillarwellen-Rauigkeit",
+  "ui.m86_plot": "Thermosphaeren-Aurora-Profil (km) / Regenbogen-Winkelprofil (Grad)",
+  "ui.m86_btn_p1": "Aurora-Fjord",
+  "ui.m86_btn_p2": "Doppelregenbogen",
+  "ui.m86_btn_p3": "22°-Halo",
+  "ui.m86_btn_p4": "G5-Korona",
+  "ui.m86_surge": "G5-Substurm ausloesen!",
+  "ui.m86_reset": "Himmel Reset"
 }

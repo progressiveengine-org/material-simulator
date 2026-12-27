@@ -123,6 +123,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/quantum_wavepacket_3d_solver.cpp
   src/physics/sonoluminescence_cavitation_3d_solver.cpp
   src/physics/superconductor_levitation_3d_solver.cpp
+  src/physics/atmospheric_optics_aurora_3d_solver.cpp
   src/physics/implicit_fem_phase_field_3d.cpp
   src/physics/interactive_crt_v5_solver.cpp
   src/physics/inverse_calibration_solver.cpp
@@ -350,7 +351,8 @@ if(MS_TESTS)
       black_hole_gr_3d_test
       quantum_wavepacket_3d_test
       sonoluminescence_cavitation_3d_test
-      superconductor_levitation_3d_test)
+      superconductor_levitation_3d_test
+      atmospheric_optics_aurora_3d_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

@@ -132,6 +132,7 @@
     quantum_wavepacket_45: 127,
     sonoluminescence_cavitation_46: 128,
     superconductor_levitation_47: 129,
+    atmospheric_optics_aurora_48: 130,
   };
 
   let pe3dDebounceTimer = 0;
@@ -425,6 +426,9 @@
     }
     if (activeTab === "superconductor_levitation_47") {
       sc = 129;
+    }
+    if (activeTab === "atmospheric_optics_aurora_48") {
+      sc = 130;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1595,6 +1599,18 @@
           ["string", "string", "number", "number", "number", "number", "number", "number", "number"],
           [sc85, mt85, t85, b85, g85, v85, warm85, fl85, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "atmospheric_optics_aurora_48") {
+        const sc86 = document.getElementById("inp-m86-scen").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const kp86 = pNum("inp-m86-kp", 7.5);
+        const dr86 = pNum("inp-m86-drop", 0.55);
+        const sn86 = pNum("inp-m86-sun", 12.0);
+        const rn86 = pNum("inp-m86-rain", 0.95);
+        const rp86 = pNum("inp-m86-rip", 0.35);
+        pe3dMod.ccall("pe3d_set_atmo_params", null,
+          ["string", "number", "number", "number", "number", "number", "number"],
+          [sc86, kp86, dr86, sn86, rn86, rp86, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1605,7 +1621,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1614,7 +1630,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=134";
+  const WASM_VER = "v=135";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4914,6 +4930,7 @@
       document.getElementById("panel-m83").classList.toggle("hidden", activeTab !== "quantum_wavepacket_45");
       document.getElementById("panel-m84").classList.toggle("hidden", activeTab !== "sonoluminescence_cavitation_46");
       document.getElementById("panel-m85").classList.toggle("hidden", activeTab !== "superconductor_levitation_47");
+      document.getElementById("panel-m86").classList.toggle("hidden", activeTab !== "atmospheric_optics_aurora_48");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -12022,6 +12039,120 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 130 (Tab #86): 3D Atmospheric Spectral Optics (Double Rainbow, 22 deg Ice Halo) & Volumetric 3D Aurora UI
+  function drawAtmoOpticsPlot(pd) {
+    const cv = document.getElementById("canvas-m86-plot");
+    if (!cv || !pd || !pd.pts || !pd.pts.length) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#020612"; c.fillRect(0, 0, W, H);
+    const pts = pd.pts;
+    const pL = 12, pR = 10, pT = 18, pB = 16;
+    const pw = W - pL - pR, ph = H - pT - pB;
+
+    const drawCurve = (colIdx, strokeCol) => {
+      c.beginPath();
+      pts.forEach((row, i) => {
+        const x = pL + (i / (pts.length - 1)) * pw;
+        const y = pT + ph * (1.0 - Math.max(0, Math.min(1.0, Number(row[colIdx] || 0))));
+        if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+      });
+      c.strokeStyle = strokeCol; c.lineWidth = 1.8; c.stroke();
+    };
+
+    if (pd.mode === "aurora") {
+      drawCurve(3, "#a855f7");  // N2+ 427.8 nm violet (98 km)
+      drawCurve(1, "#10b981");  // O(1S) 557.7 nm emerald (122 km)
+      drawCurve(2, "#f43f5e");  // O(1D) 630.0 nm crimson (235 km)
+      c.fillStyle = "#e2e8f0"; c.font = "9px system-ui, sans-serif";
+      c.fillText(`Chapman Altitude Emission (80 -> 320 km) | Kp = ${Number(pd.kp || 7.5).toFixed(1)}`, 8, 12);
+      c.fillStyle = "#a855f7"; c.fillText("428nm", pL, H - 3);
+      c.fillStyle = "#10b981"; c.fillText("558nm", pL + 42, H - 3);
+      c.fillStyle = "#f43f5e"; c.fillText("630nm", pL + 84, H - 3);
+      c.fillStyle = "#94a3b8"; c.fillText("Altitude (km)", W - 62, H - 3);
+    } else {
+      // Shaded Alexander's Dark Band [42.3 .. 50.5 deg]
+      const x1 = pL + ((42.3 - 32.0) / 26.0) * pw;
+      const x2 = pL + ((50.5 - 32.0) / 26.0) * pw;
+      c.fillStyle = "rgba(15, 23, 42, 0.85)";
+      c.fillRect(x1, pT, x2 - x1, ph);
+      drawCurve(2, "#64748b");  // Sky brightness dip in Alexander's Dark Band
+      drawCurve(1, "#38bdf8");  // Spectral rainbow radiance
+      c.fillStyle = "#e2e8f0"; c.font = "9px system-ui, sans-serif";
+      c.fillText("42° Primary | Alexander's Dark Band | 51° Secondary (32..58°)", 6, 12);
+      c.fillStyle = "#38bdf8"; c.fillText("Bow I(th)", pL, H - 3);
+      c.fillStyle = "#94a3b8"; c.fillText("Alex Band", x1 + 2, H - 3);
+    }
+  }
+
+  function applyAtmoPreset(scen, kp, dropMm, sunDeg, rainD, rip, viewIdx, msg) {
+    document.getElementById("inp-m86-scen").value = scen;
+    document.getElementById("inp-m86-kp").value = String(kp);
+    document.getElementById("val-m86-kp").textContent = Number(kp).toFixed(1);
+    document.getElementById("inp-m86-drop").value = String(dropMm);
+    document.getElementById("val-m86-drop").textContent = Number(dropMm).toFixed(2);
+    document.getElementById("inp-m86-sun").value = String(Math.round(sunDeg));
+    document.getElementById("val-m86-sun").textContent = String(Math.round(sunDeg));
+    document.getElementById("inp-m86-rain").value = String(rainD);
+    document.getElementById("val-m86-rain").textContent = Number(rainD).toFixed(2);
+    document.getElementById("inp-m86-rip").value = String(rip);
+    document.getElementById("val-m86-rip").textContent = Number(rip).toFixed(2);
+    document.getElementById("inp-m86-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("atmospheric_optics_aurora_48", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_atmo_set_view", null, ["number"], [viewIdx]);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m86-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m86-scen").value;
+    if (s === "double_rainbow_alpine") applyAtmoPreset(s, 7.5, 0.45, 11, 1.05, 0.28, 2, "EXACT 42°/51° DOUBLE RAINBOW & ALEXANDER'S DARK BAND: CIE 1931 Descartes-Airy spectral LUT mirrored across alpine fjord lake!");
+    else if (s === "sundog_ice_halo") applyAtmoPreset(s, 7.5, 0.55, 15, 1.00, 0.25, 2, "22° HEXAGONAL ICE-CRYSTAL HALO & TWIN SUNDOGS (n_ice=1.309): Minimum prism deviation D_min = 21.8° + blazing parhelia & upper tangent arc!");
+    else if (s === "aurora_corona_zenith") applyAtmoPreset(s, 9.0, 0.55, 12, 0.95, 0.30, 1, "EXTREME G5 (Kp=9.0) MAGNETIC ZENITH AURORAL CORONA: Vertical field-aligned O(1S) emerald & O(1D) 630 nm crimson storm rays!");
+    else applyAtmoPreset(s, 7.5, 0.55, 12, 0.95, 0.35, 0, "VOLUMETRIC 3D AURORA BOREALIS STORM (Kp=7.5): 557.7 nm emerald curtains, 427.8 nm violet hem & 630 nm crimson crown reflected in arctic fjord!");
+  });
+  document.getElementById("inp-m86-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m86-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_atmo_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m86-kp", "inp-m86-drop", "inp-m86-sun", "inp-m86-rain", "inp-m86-rip"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const v = parseFloat(document.getElementById(id).value);
+      const fmt = (id === "inp-m86-sun") ? String(Math.round(v)) : (id === "inp-m86-kp" ? v.toFixed(1) : v.toFixed(2));
+      document.getElementById(id.replace("inp-", "val-")).textContent = fmt;
+      pushSlidersToPe3D("atmospheric_optics_aurora_48", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m86-p1").addEventListener("click", () => {
+    applyAtmoPreset("aurora_fjord_storm", 7.5, 0.55, 12, 0.95, 0.35, 0,
+      "ARCTIC FJORD AURORA BOREALIS (Kp=7.5 G3/G4): Volumetric 3D 557.7 nm emerald, 630 nm crimson & 427.8 nm violet curtains mirrored on fjord lake!");
+  });
+  document.getElementById("btn-m86-p2").addEventListener("click", () => {
+    applyAtmoPreset("double_rainbow_alpine", 7.5, 0.45, 11, 1.05, 0.28, 2,
+      "EXACT DESCARTES-AIRY DOUBLE RAINBOW: 42.3° Primary + 8.1° Alexander's Dark Band + 50.5° Inverted Secondary + pastel supernumerary bows!");
+  });
+  document.getElementById("btn-m86-p3").addEventListener("click", () => {
+    applyAtmoPreset("sundog_ice_halo", 7.5, 0.55, 15, 1.00, 0.25, 2,
+      "ARCTIC 22° ICE-CRYSTAL HALO & TWIN SUNDOGS: Hexagonal prism refraction (n=1.309), blazing iridescent parhelia, parhelic circle & sun pillar!");
+  });
+  document.getElementById("btn-m86-p4").addEventListener("click", () => {
+    applyAtmoPreset("aurora_corona_zenith", 9.0, 0.55, 12, 0.95, 0.30, 1,
+      "G5 EXTREME GEOMAGNETIC SUBSTORM CORONA (Kp=9.0, >270 GW): Towering O(1D) 630 nm crimson & O(1S) 557.7 nm emerald rays overhead!");
+  });
+  document.getElementById("btn-m86-surge").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_atmo_substorm_surge", null, [], []);
+    showPe3DInspector("G5 MAGNETOSPHERIC SUBSTORM SURGE INJECTED: Auroral oval plunging equatorward & 630 nm crimson intensifying!");
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m86-reset").addEventListener("click", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("atmospheric_optics_aurora_48", true);
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -13864,6 +13995,36 @@
     updateTelemetry(items, sev, banner);
   }
 
+  function renderTab86Atmo48() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_atmo_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_atmo_plot_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.pts) drawAtmoOpticsPlot(pd);
+
+    ctx.fillStyle = "#020612"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#10b981"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 130: 3D Atmospheric Spectral Optics (Double Rainbow, 22 deg Halo) & Volumetric Aurora", 22, 30);
+
+    const items = [
+      ["Descartes Double Rainbow", `Primary: ${Number(s.p1_vio ?? 41.0).toFixed(1)}-${Number(s.p1_red ?? 42.3).toFixed(1)} deg | Secondary: ${Number(s.p2_red ?? 50.4).toFixed(1)}-${Number(s.p2_vio ?? 52.8).toFixed(1)} deg | Alexander Band: ${Number(s.alex_deg ?? 8.1).toFixed(1)} deg`],
+      ["22° Ice Halo & Airy Bows", `Hex Ice D_min: ${Number(s.halo_red ?? 21.7).toFixed(1)}-${Number(s.halo_vio ?? 22.3).toFixed(1)} deg (n=1.309) | Supernumerary Contrast: ${(Number(s.sup_vis ?? 0.8) * 100).toFixed(0)}%`],
+      ["Geomagnetic Aurora Storm", `Kp: ${Number(s.kp ?? 7.5).toFixed(1)} (NOAA G${s.g_scale ?? 3}) | Hemispheric Power: ${Number(s.power_gw ?? 195).toFixed(0)} GW | Oval Lat: ${Number(s.oval_lat ?? 54).toFixed(1)} deg N`],
+      ["Thermospheric Emission", `O(1S) 557.7 nm: ${Number(s.kr_557 ?? 100).toFixed(0)} kR | O(1D) 630.0 nm: ${Number(s.kr_630 ?? 70).toFixed(0)} kR | N2+ 427.8 nm: ${Number(s.kr_428 ?? 42).toFixed(0)} kR`],
+    ];
+    const sev = (Number(s.kp ?? 0) >= 8.0 && (s.scenario === "aurora_fjord_storm" || s.scenario === "aurora_corona_zenith")) ? "warn" : "safe";
+    const banner = s.scenario === "double_rainbow_alpine"
+      ? `EXACT CIE 1931 DOUBLE RAINBOW: ${Number(s.p1_red ?? 42.3).toFixed(1)}° PRIMARY + ${Number(s.alex_deg ?? 8.1).toFixed(1)}° ALEXANDER'S DARK BAND + ${Number(s.p2_red ?? 50.4).toFixed(1)}° INVERTED SECONDARY!`
+      : (s.scenario === "sundog_ice_halo"
+        ? `HEXAGONAL ICE-CRYSTAL 22° HALO (${Number(s.halo_red ?? 21.7).toFixed(1)}° RED -> ${Number(s.halo_vio ?? 22.3).toFixed(1)}° VIOLET): BLAZING TWIN SUNDOGS & UPPER TANGENT ARC!`
+        : `VOLUMETRIC 3D AURORA BOREALIS (Kp=${Number(s.kp ?? 7.5).toFixed(1)}, NOAA G${s.g_scale ?? 3}, ${Number(s.power_gw ?? 195).toFixed(0)} GW): 557.7 nm EMERALD + 630 nm CRIMSON CURTAINS!`);
+    updateTelemetry(items, sev, banner);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -13989,6 +14150,7 @@
     else if (activeTab === "quantum_wavepacket_45") renderTab83Quantum45();
     else if (activeTab === "sonoluminescence_cavitation_46") renderTab84Sono46();
     else if (activeTab === "superconductor_levitation_47") renderTab85Supercond47();
+    else if (activeTab === "atmospheric_optics_aurora_48") renderTab86Atmo48();
     else renderMillingEmMultiscale();
   }
 

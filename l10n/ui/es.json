@@ -998,5 +998,20 @@
   "ui.m85_btn_p3": "Anillo Maglev",
   "ui.m85_btn_p4": "Quench >92 K",
   "ui.m85_ln2": "Enfriar en LN2 (77 K)",
-  "ui.m85_quench": "Calentar (Quench)!"
+  "ui.m85_quench": "Calentar (Quench)!",
+  "showcase.atmospheric_optics_aurora_48": "Optica Atmosferica 3D y Aurora Boreal Volumetrica (Arcoiris Doble 42/51 deg, Halo de Hielo 22 deg y Cortinas 557.7/630 nm)",
+  "ui.m86_scen": "Escena de Optica Atmosferica y Magnetosferica",
+  "ui.m86_view": "Camara 3D del Observatorio Artico",
+  "ui.m86_kp": "Indice de Tormenta Geomagnetica Kp (1 Calma -> 9 G5 Extrema)",
+  "ui.m86_drop": "Diametro de Gota de Lluvia d (mm) [Arcos Supernumerarios Airy]",
+  "ui.m86_sun": "Angulo de Elevacion Solar (grados sobre el Horizonte)",
+  "ui.m86_rain": "Densidad de Lluvia / Cristales de Hielo Hexagonales",
+  "ui.m86_rip": "Rugosidad de Ondas Capilares del Fiordo",
+  "ui.m86_plot": "Perfil de Emision Auroral (km) / Radiancia del Arcoiris (grados)",
+  "ui.m86_btn_p1": "Aurora Fiordo",
+  "ui.m86_btn_p2": "Arcoiris Doble",
+  "ui.m86_btn_p3": "Parhelios 22°",
+  "ui.m86_btn_p4": "Corona G5",
+  "ui.m86_surge": "Tormenta G5!",
+  "ui.m86_reset": "Reiniciar Cielo"
 }

@@ -998,5 +998,20 @@
   "ui.m85_btn_p3": "Maglev Ring",
   "ui.m85_btn_p4": "Quench >92 K",
   "ui.m85_ln2": "Dip in LN2 (77 K)",
-  "ui.m85_quench": "Warm to Quench!"
+  "ui.m85_quench": "Warm to Quench!",
+  "showcase.atmospheric_optics_aurora_48": "3D Atmospheric Optics & Volumetric Aurora Borealis Lab (42/51 deg Double Rainbow, 22 deg Ice Sundogs & 557.7/630 nm Curtains)",
+  "ui.m86_scen": "Atmospheric & Magnetospheric Optics Scene",
+  "ui.m86_view": "3D Arctic Observatory Camera",
+  "ui.m86_kp": "Planetary Geomagnetic Storm Index Kp (1 Quiet -> 9 G5 Extreme)",
+  "ui.m86_drop": "Raindrop Diameter d (mm) [Airy Supernumerary Spacing]",
+  "ui.m86_sun": "Solar Elevation Angle (deg above Horizon)",
+  "ui.m86_rain": "Rain Curtain / Diamond-Dust Ice Crystal Density",
+  "ui.m86_rip": "Fjord Lake Wind Capillary Ripple Roughness",
+  "ui.m86_plot": "Thermospheric Aurora Emission Profile (km) / Rainbow Angle Radiance (deg)",
+  "ui.m86_btn_p1": "Aurora Fjord",
+  "ui.m86_btn_p2": "Double Rainbow",
+  "ui.m86_btn_p3": "22° Sundogs",
+  "ui.m86_btn_p4": "G5 Corona",
+  "ui.m86_surge": "Trigger G5 Substorm!",
+  "ui.m86_reset": "Reset Sky Lab"
 }

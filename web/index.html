@@ -154,6 +154,7 @@
     <button class="tab" data-tab="quantum_wavepacket_45" data-cat="quantum" data-i18n="showcase.quantum_wavepacket_45">3D Quantum Wavepacket TDSE &amp; Hydrogen Orbitals Lab (Double-Slit Decoherence, Sub-Barrier Tunneling &amp; Volumetric 3d/4f Orbitals)</button>
     <button class="tab" data-tab="sonoluminescence_cavitation_46" data-cat="fluids" data-i18n="showcase.sonoluminescence_cavitation_46">3D Sonoluminescence &amp; Cavitation Micro-Jet Lab (Keller-Miksis Star-in-a-Jar 20,000 K Flash &amp; Bronze Propeller Erosion)</button>
     <button class="tab" data-tab="superconductor_levitation_47" data-cat="quantum" data-i18n="showcase.superconductor_levitation_47">3D Type-II Superconductor Quantum Levitation &amp; Mobius Flux Pinning (YBCO 77 K, Abrikosov Vortices &amp; 92 K Quench)</button>
+    <button class="tab" data-tab="atmospheric_optics_aurora_48" data-cat="electromagnetism" data-i18n="showcase.atmospheric_optics_aurora_48">3D Atmospheric Optics &amp; Volumetric Aurora Borealis Lab (42/51 deg Double Rainbow, 22 deg Ice Sundogs &amp; 557.7/630 nm Curtains)</button>
   </nav>
 
   <main class="workspace">
@@ -4146,6 +4147,54 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m86" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m86_scen">Atmospheric &amp; Magnetospheric Optics Scene</span>
+          <select id="inp-m86-scen">
+            <option value="aurora_fjord_storm">Volumetric 3D Aurora Borealis Storm (557.7/630/427.8 nm) over Arctic Fjord Lake</option>
+            <option value="double_rainbow_alpine">Exact 42/51 deg Spectral Double Rainbow, Alexander's Dark Band &amp; Airy Supernumeraries</option>
+            <option value="sundog_ice_halo">22 deg Hexagonal Ice-Crystal Halo (n=1.309), Blazing Twin Sundogs &amp; Upper Tangent Arc</option>
+            <option value="aurora_corona_zenith">Extreme G5 (Kp=9) Magnetic Zenith Auroral Corona Substorm</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m86_view">3D Arctic Observatory Camera</span>
+          <select id="inp-m86-view">
+            <option value="0">Arctic Fjord Lake &amp; Snow-Capped Peaks Hero</option>
+            <option value="1">Steep Magnetic Zenith Auroral Corona Gaze</option>
+            <option value="2">Wide 58-deg Double-Rainbow &amp; Sundog Sky Panorama</option>
+            <option value="3">Low Fjord Waterline Mirror Reflection</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m86_kp">Planetary Geomagnetic Storm Index Kp (1 Quiet -&gt; 9 G5 Extreme)</span>: <strong id="val-m86-kp">7.5</strong></span>
+          <input id="inp-m86-kp" type="range" min="1.0" max="9.0" step="0.5" value="7.5" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m86_drop">Raindrop Diameter d (mm) [Airy Supernumerary Spacing]</span>: <strong id="val-m86-drop">0.55</strong></span>
+          <input id="inp-m86-drop" type="range" min="0.25" max="2.00" step="0.05" value="0.55" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m86_sun">Solar Elevation Angle (deg above Horizon)</span>: <strong id="val-m86-sun">12</strong></span>
+          <input id="inp-m86-sun" type="range" min="3" max="34" step="1" value="12" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m86_rain">Rain Curtain / Diamond-Dust Ice Crystal Density</span>: <strong id="val-m86-rain">0.95</strong></span>
+          <input id="inp-m86-rain" type="range" min="0.20" max="1.40" step="0.05" value="0.95" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m86_rip">Fjord Lake Wind Capillary Ripple Roughness</span>: <strong id="val-m86-rip">0.35</strong></span>
+          <input id="inp-m86-rip" type="range" min="0.05" max="0.95" step="0.05" value="0.35" />
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m86_plot">Thermospheric Aurora Emission Profile (km) / Rainbow Angle Radiance (deg)</span>
+          <canvas id="canvas-m86-plot" width="320" height="128" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#020612;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m86-p1" type="button" data-i18n="ui.m86_btn_p1">Aurora Fjord</button>
+          <button id="btn-m86-p2" type="button" data-i18n="ui.m86_btn_p2">Double Rainbow</button>
+          <button id="btn-m86-p3" type="button" data-i18n="ui.m86_btn_p3">22° Sundogs</button>
+          <button id="btn-m86-p4" type="button" data-i18n="ui.m86_btn_p4">G5 Corona</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m86-surge" type="button" data-i18n="ui.m86_surge">Trigger G5 Substorm!</button>
+          <button id="btn-m86-reset" type="button" class="primary" data-i18n="ui.m86_reset">Reset Sky Lab</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -4251,8 +4300,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=134"></script>
+  <script src="quasiray_webgpu.js?v=135"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=134"></script>
+  <script src="app.js?v=135"></script>
 </body>
 </html>

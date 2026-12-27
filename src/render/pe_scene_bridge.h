@@ -72,6 +72,7 @@
 #include "physics/quantum_wavepacket_3d_solver.h"
 #include "physics/sonoluminescence_cavitation_3d_solver.h"
 #include "physics/superconductor_levitation_3d_solver.h"
+#include "physics/atmospheric_optics_aurora_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -2067,6 +2068,24 @@ struct SuperconductorPeScene {
 [[nodiscard]] SuperconductorPeScene buildSuperconductor3DPEScene(const SuperconductorLevitation3DSolver& sim);
 void syncSuperconductor3DPEScene(SuperconductorPeScene& pe_scene, const SuperconductorLevitation3DSolver& sim);
 void setSuperconductorCameraView(SuperconductorPeScene& pe_scene, int view_idx);
+
+/// Scene 130 (Tab #86): 3D Atmospheric Spectral Optics (42/51 deg Double Rainbow + Alexander's Dark Band + 22 deg Ice Halo)
+/// & Real-Time Volumetric 3D Magnetospheric Aurora Borealis Curtains over Reflective Arctic Fjord Lake!
+struct AtmoOpticsPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> sky_mesh;
+  std::shared_ptr<fs::Mesh> lake_mesh;
+  std::shared_ptr<fs::Mesh> mountain_mesh;
+  fs::TexturePtr rainbow_tex;
+  fs::UniformPtr atmo_params_u;  // (time, scenario_id, kp_index, sun_elev_rad)
+  fs::UniformPtr atmo_opt_u;     // (rain_density, lake_ripple, red_ratio, violet_ratio)
+  int view_mode = 0;  // 0=Arctic Fjord Lake Hero, 1=Zenith Auroral Corona, 2=Rainbow Panorama, 3=Low Fjord Reflection
+};
+
+[[nodiscard]] AtmoOpticsPeScene buildAtmoOptics3DPEScene(const AtmosphericOpticsAurora3DSolver& sim);
+void syncAtmoOptics3DPEScene(AtmoOpticsPeScene& pe_scene, const AtmosphericOpticsAurora3DSolver& sim);
+void setAtmoOpticsCameraView(AtmoOpticsPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
