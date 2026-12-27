@@ -63,6 +63,7 @@
 #include "physics/ipc_contact_barrier_3d_solver.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/lab_curve_fitting_studio_solver.h"
+#include "physics/m249_meltdown_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -1844,6 +1845,40 @@ struct SolarSurfacePeScene {
 [[nodiscard]] SolarSurfacePeScene buildSolarSurface3DPEScene(const SolarSurface3DSolver& sim);
 void syncSolarSurface3DPEScene(SolarSurfacePeScene& pe_scene, const SolarSurface3DSolver& sim);
 void setSolarSurfaceCameraView(SolarSurfacePeScene& pe_scene, int view_idx);
+
+/// Scene 121 (Tab #77): 3D M249 SAW 700+ Round Rapid-Fire & Suppressor Meltdown Lab --
+/// Detailed FN M249 SAW on Bipod with Feeding 5.56mm Brass Belt, Reciprocating Bolt, Ejecting Casings,
+/// Perforated Heatshield, Burning Polymer Handguard, Cantilever-Drooping 4150 Barrel, Custom GLSL
+/// Planck Blackbody + Oxide Temper Glow, Rupturing Suppressor with Cutaway Internal Baffles, Molten Sparks
+/// & Native WebGL2 GL_TEXTURE_3D Volumetric Gunsmoke/Flame Plume!
+struct M249MeltdownPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Group> gun_root;
+  std::shared_ptr<fs::Mesh> bolt_handle_mesh;
+  std::shared_ptr<fs::Mesh> handguard_mesh;
+  std::shared_ptr<fs::Mesh> gas_tube_mesh;
+  std::shared_ptr<fs::Mesh> front_sight_mesh;
+  std::vector<std::shared_ptr<fs::Mesh>> belt_cartridges;
+  std::vector<std::shared_ptr<fs::Mesh>> barrel_segs;
+  std::vector<std::shared_ptr<fs::Mesh>> suppressor_segs;
+  std::vector<std::shared_ptr<fs::Mesh>> baffle_cones;
+  std::shared_ptr<fs::Mesh> flash_hider_mesh;
+  std::shared_ptr<fs::Mesh> rupture_crack_glow;
+  std::shared_ptr<fs::Mesh> muzzle_flame_cone;
+  std::shared_ptr<fs::Mesh> rupture_flame_jet;
+  std::vector<std::shared_ptr<fs::Mesh>> handguard_flames;
+  std::vector<std::shared_ptr<fs::Mesh>> casing_meshes;
+  std::vector<std::shared_ptr<fs::Mesh>> spark_meshes;
+  std::shared_ptr<fs::Mesh> smoke_vol_mesh;
+  fs::TexturePtr smoke_vol_tex;
+  fs::UniformPtr smoke_params_u;
+  int view_mode = 0;  // 0=3/4 Range Hero, 1=Suppressor Glow Macro, 2=Barrel Droop Side Profile, 3=Baffle Cutaway
+};
+
+[[nodiscard]] M249MeltdownPeScene buildM249Meltdown3DPEScene(const M249Meltdown3DSolver& sim);
+void syncM249Meltdown3DPEScene(M249MeltdownPeScene& pe_scene, const M249Meltdown3DSolver& sim);
+void setM249MeltdownCameraView(M249MeltdownPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

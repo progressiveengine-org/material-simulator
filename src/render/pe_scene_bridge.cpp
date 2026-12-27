@@ -29227,6 +29227,776 @@ void syncSolarSurface3DPEScene(SolarSurfacePeScene& pe_scene, const SolarSurface
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 121 (Tab #77): 3D M249 SAW 700+ Round Rapid-Fire & Suppressor Meltdown Lab
+//   - Detailed 3D FN M249 SAW (Receiver, Ribbed Feed Cover, Skeleton Buttstock, Green 200rd SAW Drum,
+//     Animated 5.56mm Brass Belt, Bipod, Perforated Upper Heatshield, Burning Polymer Handguard)
+//   - Exact Planck Blackbody Incandescence + Heat-Temper Oxide Blueing across 24 Drooping Barrel Segments,
+//     14 Ballooning/Rupturing Suppressor Segments, Glowing Gas Cylinder & 6 Cutaway Internal Baffles!
+//   - Live Ejecting Brass Casings, Molten Titanium/Steel Sparks, Muzzle & Rupture Fire Jets + GPU 3D Smoke!
+// ============================================================================
+namespace {
+
+// Convert ordnance steel / Inconel / Titanium temperature (C) to physical heat-tint albedo + Planck blackbody emissive!
+void evalGunmetalThermalColor(double temp_c, bool is_titanium, fs::Color& out_albedo, fs::Color& out_emissive, double& out_emissive_i) {
+  // Base parkerized charcoal gunmetal -> straw/violet/blue heat-temper oxide (210..380 C) -> oxidized mill-scale grey (>450 C)
+  double ar = 0.14, ag = 0.15, ab = 0.17;
+  if (is_titanium) { ar = 0.34; ag = 0.35; ab = 0.37; }
+  if (temp_c > 210.0) {
+    const double u = std::clamp((temp_c - 210.0) / 170.0, 0.0, 1.0);
+    if (u < 0.45) {
+      // Straw-gold to bronze temper oxide
+      const double f = u / 0.45;
+      ar = ar + (0.42 - ar) * f;
+      ag = ag + (0.30 - ag) * f;
+      ab = ab + (0.14 - ab) * f;
+    } else {
+      // Violet to peacock-blue heat-temper sheen!
+      const double f = (u - 0.45) / 0.55;
+      ar = 0.42 + (0.18 - 0.42) * f;
+      ag = 0.30 + (0.24 - 0.30) * f;
+      ab = 0.14 + (0.46 - 0.14) * f;
+    }
+  }
+  if (temp_c > 480.0) {
+    const double scale = std::clamp((temp_c - 480.0) / 260.0, 0.0, 1.0);
+    ar = ar * (1.0 - 0.55 * scale) + 0.10 * scale;
+    ag = ag * (1.0 - 0.55 * scale) + 0.09 * scale;
+    ab = ab * (1.0 - 0.55 * scale) + 0.09 * scale;
+  }
+  auto toHex = [](double r, double g, double b) -> std::uint32_t {
+    const auto cr = static_cast<std::uint32_t>(std::clamp(r, 0.0, 1.0) * 255.0);
+    const auto cg = static_cast<std::uint32_t>(std::clamp(g, 0.0, 1.0) * 255.0);
+    const auto cb = static_cast<std::uint32_t>(std::clamp(b, 0.0, 1.0) * 255.0);
+    return (cr << 16u) | (cg << 8u) | cb;
+  };
+  out_albedo = fs::Color(toHex(ar, ag, ab));
+
+  // Exact visual blackbody incandescence starting around 490 C (cherry red -> bright orange -> yellow-white 1100 C!)
+  if (temp_c < 470.0) {
+    out_emissive = fs::Color(0x000000u);
+    out_emissive_i = 0.0;
+    return;
+  }
+  const double g01 = std::clamp((temp_c - 470.0) / 680.0, 0.0, 1.0);
+  double er = 0.0, eg = 0.0, eb = 0.0;
+  if (g01 < 0.30) {
+    const double f = g01 / 0.30;
+    er = 0.45 + 0.55 * f;
+    eg = 0.02 + 0.10 * f;
+    eb = 0.005;
+  } else if (g01 < 0.65) {
+    const double f = (g01 - 0.30) / 0.35;
+    er = 1.0;
+    eg = 0.12 + 0.44 * f;
+    eb = 0.01 + 0.06 * f;
+  } else {
+    const double f = (g01 - 0.65) / 0.35;
+    er = 1.0;
+    eg = 0.56 + 0.40 * f;
+    eb = 0.07 + 0.68 * f;
+  }
+  out_emissive = fs::Color(toHex(er, eg, eb));
+  out_emissive_i = 0.35 + 4.4 * std::pow(g01, 1.75);
+}
+
+const char* const kM249SmokeVS = R"GLSL(
+varying vec3 vWorldPos;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)GLSL";
+
+const char* const kM249SmokeFS = R"GLSL(
+varying vec3 vWorldPos;
+uniform sampler3D uSmokeTex;
+uniform vec3 uBoxMin;
+uniform vec3 uBoxMax;
+uniform vec4 uSmokeParams;  // x=time_s, y=glowBoost, z=0, w=0
+
+float m249Hash(vec3 p) {
+  p = fract(p * 0.3183099 + 0.1);
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+float m249Noise3(vec3 x) {
+  vec3 i = floor(x);
+  vec3 f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+      mix(mix(m249Hash(i + vec3(0, 0, 0)), m249Hash(i + vec3(1, 0, 0)), f.x),
+          mix(m249Hash(i + vec3(0, 1, 0)), m249Hash(i + vec3(1, 1, 0)), f.x), f.y),
+      mix(mix(m249Hash(i + vec3(0, 0, 1)), m249Hash(i + vec3(1, 0, 1)), f.x),
+          mix(m249Hash(i + vec3(0, 1, 1)), m249Hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+
+vec2 m249BoxHit(vec3 ro, vec3 rd, vec3 bmin, vec3 bmax) {
+  vec3 srd = vec3(
+      abs(rd.x) < 1e-6 ? (rd.x >= 0.0 ? 1e-6 : -1e-6) : rd.x,
+      abs(rd.y) < 1e-6 ? (rd.y >= 0.0 ? 1e-6 : -1e-6) : rd.y,
+      abs(rd.z) < 1e-6 ? (rd.z >= 0.0 ? 1e-6 : -1e-6) : rd.z);
+  vec3 invD = 1.0 / srd;
+  vec3 t0 = (bmin - ro) * invD;
+  vec3 t1 = (bmax - ro) * invD;
+  vec3 tsm = min(t0, t1);
+  vec3 tbg = max(t0, t1);
+  return vec2(max(max(tsm.x, tsm.y), tsm.z), min(min(tbg.x, tbg.y), tbg.z));
+}
+
+void main() {
+  vec3 ro = cameraPosition;
+  vec3 rd = normalize(vWorldPos - cameraPosition);
+  vec2 bh = m249BoxHit(ro, rd, uBoxMin, uBoxMax);
+  float t0 = max(0.0, bh.x);
+  float t1 = bh.y;
+  if (t1 <= t0 + 1e-4) discard;
+
+  const int kSteps = 36;
+  float ds = (t1 - t0) / float(kSteps);
+  float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  vec3 invSpan = 1.0 / max(uBoxMax - uBoxMin, vec3(1e-4));
+  float tm = uSmokeParams.x;
+
+  vec3 accum = vec3(0.0);
+  float trans = 1.0;
+  for (int i = 0; i < kSteps; ++i) {
+    if (trans < 0.02) break;
+    float tc = t0 + (float(i) + jitter) * ds;
+    vec3 p = ro + rd * tc;
+    vec3 uvw = (p - uBoxMin) * invSpan;
+    vec4 sv = texture(uSmokeTex, clamp(uvw, vec3(0.005), vec3(0.995)));
+    float dBase = sv.r;
+    float heat = sv.g;
+    float soot = sv.b;
+    if (dBase < 0.015 && heat < 0.02) continue;
+
+    // Fine turbulent curling smoke wisps rising above the white-hot barrel & burning polymer handguard
+    float n1 = m249Noise3(p * 11.5 - vec3(tm * 0.45, tm * 1.85, 0.0));
+    float n2 = m249Noise3(p * 24.0 - vec3(tm * 0.85, tm * 3.10, 2.3));
+    float billow = clamp(0.45 + 0.55 * n1 + 0.25 * (n2 - 0.5), 0.15, 1.35);
+    float edge = smoothstep(0.0, 0.10, uvw.x) * smoothstep(1.0, 0.88, uvw.x)
+               * smoothstep(0.0, 0.12, uvw.y) * smoothstep(1.0, 0.84, uvw.y)
+               * smoothstep(0.0, 0.16, uvw.z) * smoothstep(1.0, 0.84, uvw.z);
+    float dens = dBase * billow * edge * 4.8;
+    float alpha = 1.0 - exp(-dens * ds);
+
+    // Oily dark-grey burning polymer smoke + warm orange firelight scattered from glowing barrel/flames below!
+    vec3 smokeAlb = mix(vec3(0.46, 0.49, 0.54), vec3(0.11, 0.11, 0.13), soot);
+    float lit = 0.42 + 0.58 * clamp(uvw.y * 1.1 + 0.25, 0.0, 1.0);
+    vec3 glowUnder = vec3(1.45, 0.42, 0.06) * uSmokeParams.y * exp(-uvw.y * 4.2) * 0.65;
+    vec3 fireEmit = mix(vec3(1.6, 0.32, 0.02), vec3(3.2, 1.75, 0.38), heat) * pow(heat, 1.6) * billow * edge * 3.6;
+
+    accum += trans * ((smokeAlb * lit + glowUnder) * alpha + fireEmit * ds);
+    trans *= (1.0 - alpha);
+  }
+  float outA = clamp(1.0 - trans, 0.0, 0.92);
+  if (outA < 0.004 && length(accum) < 0.004) discard;
+  #ifdef TONE_MAPPING
+    accum = toneMapping(accum);
+  #endif
+  gl_FragColor = linearToOutputTexel(vec4(accum, max(outA, clamp(length(accum) * 0.45, 0.0, 0.92))));
+}
+)GLSL";
+
+}  // namespace
+
+void setM249MeltdownCameraView(M249MeltdownPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+}
+
+M249MeltdownPeScene buildM249Meltdown3DPEScene(const M249Meltdown3DSolver& sim) {
+  M249MeltdownPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_m249_meltdown_121";
+  out.scene->background = fs::Color(0x090c12u);
+
+  // Moody twilight tactical range lighting so glowing cherry-red/white-yellow steel & suppressor flames dominate!
+  setupStudioLightingRig(*out.scene, 0.12, 0.24, 0.0, 2.2, true);
+
+  auto metal_tex = proceduralBrushedMetalTexture();
+  auto slate_tex = proceduralOpticalBreadboardTexture();
+
+  // 1. Tactical Range Shooting Bench + Olive Sandbags (y <= 0)
+  {
+    fs::MaterialParams bp{};
+    bp.color = fs::Color(0x1f242du); bp.specular = fs::Color(0x475569u); bp.shininess = 32.0; bp.map = slate_tex;
+    auto bench = fs::make<fs::Mesh>(fs::boxGeometry(2.10, 0.08, 1.15), fs::phong(bp));
+    bench->position.set(0.10, -0.04, 0.0);
+    bench->receiveShadow = true;
+    out.scene->add(bench);
+
+    // Tactical OD canvas sandbags anchoring the rear & flank of the shooting bench
+    fs::MaterialParams sbp{};
+    sbp.color = fs::Color(0x3a4232u); sbp.specular = fs::Color(0x57614du); sbp.shininess = 12.0;
+    auto sb_mat = fs::phong(sbp);
+    auto bag1 = fs::make<fs::Mesh>(fs::boxGeometry(0.28, 0.075, 0.16), sb_mat);
+    bag1->position.set(-0.42, 0.037, -0.02); bag1->rotation.y = 0.14; bag1->castShadow = true; bag1->receiveShadow = true;
+    out.scene->add(bag1);
+    auto bag2 = fs::make<fs::Mesh>(fs::boxGeometry(0.24, 0.065, 0.15), sb_mat);
+    bag2->position.set(0.15, 0.032, -0.26); bag2->rotation.y = -0.22; bag2->castShadow = true; bag2->receiveShadow = true;
+    out.scene->add(bag2);
+  }
+
+  // 2. Detailed 3D FN M249 SAW Machine Gun Assembly (pointed LEFT -> RIGHT along +X, bore y = 0.255 m!)
+  out.gun_root = fs::make<fs::Group>();
+  fs::MaterialParams park_p{};
+  park_p.color = fs::Color(0x232830u); park_p.specular = fs::Color(0x94a3b8u); park_p.shininess = 88.0; park_p.map = metal_tex;
+  auto park_mat = fs::phong(park_p);
+  park_mat->patch = createMetallicIblBumpPatch(0.84, 0.28, 0.10);
+
+  fs::MaterialParams dark_poly_p{};
+  dark_poly_p.color = fs::Color(0x16191fu); dark_poly_p.specular = fs::Color(0x475569u); dark_poly_p.shininess = 28.0;
+  auto poly_mat = fs::phong(dark_poly_p);
+
+  fs::MaterialParams od_box_p{};
+  od_box_p.color = fs::Color(0x3b4d34u); od_box_p.specular = fs::Color(0x64785au); od_box_p.shininess = 26.0;
+  auto od_mat = fs::phong(od_box_p);
+
+  fs::MaterialParams brass_p{};
+  brass_p.color = fs::Color(0xd9a441u); brass_p.specular = fs::Color(0xfff5d6u); brass_p.shininess = 145.0;
+  auto brass_mat = fs::phong(brass_p);
+
+  fs::MaterialParams copper_p{};
+  copper_p.color = fs::Color(0xb86b35u); copper_p.specular = fs::Color(0xffd2a8u); copper_p.shininess = 130.0;
+  auto copper_mat = fs::phong(copper_p);
+
+  // 2A. Tubular M249 Skeleton/Para Buttstock + Buttplate + Pistol Grip (x = -0.52 .. -0.24)
+  {
+    auto buttplate = fs::make<fs::Mesh>(fs::boxGeometry(0.028, 0.125, 0.046), poly_mat);
+    buttplate->position.set(-0.505, 0.215, 0.0); buttplate->castShadow = true; out.gun_root->add(buttplate);
+    auto top_tube = fs::make<fs::Mesh>(fs::cylinderGeometry(0.011, 0.011, 0.25, 14), park_mat);
+    top_tube->rotation.z = 1.5707963; top_tube->position.set(-0.375, 0.252, 0.0); out.gun_root->add(top_tube);
+    auto bot_strut = fs::make<fs::Mesh>(fs::cylinderGeometry(0.008, 0.008, 0.26, 12), park_mat);
+    bot_strut->rotation.z = 1.38; bot_strut->position.set(-0.38, 0.190, 0.0); out.gun_root->add(bot_strut);
+    auto grip = fs::make<fs::Mesh>(fs::boxGeometry(0.036, 0.115, 0.034), poly_mat);
+    grip->position.set(-0.235, 0.140, 0.0); grip->rotation.z = -0.26; grip->castShadow = true; out.gun_root->add(grip);
+    auto tguard = fs::make<fs::Mesh>(fs::boxGeometry(0.068, 0.008, 0.022), park_mat);
+    tguard->position.set(-0.185, 0.148, 0.0); out.gun_root->add(tguard);
+  }
+
+  // 2B. Iconic Stamped-Steel M249 Receiver, Hinged Ribbed Feed Cover, Picatinny Rail, Rear Sight & Charging Handle!
+  {
+    auto recv = fs::make<fs::Mesh>(fs::boxGeometry(0.31, 0.092, 0.068), park_mat);
+    recv->position.set(-0.105, 0.232, 0.0); recv->castShadow = true; recv->receiveShadow = true; out.gun_root->add(recv);
+    auto cover = fs::make<fs::Mesh>(fs::boxGeometry(0.24, 0.024, 0.064), park_mat);
+    cover->position.set(-0.115, 0.286, 0.0); cover->castShadow = true; out.gun_root->add(cover);
+    // Picatinny rail slots along top feed cover
+    for (int r = 0; r < 9; ++r) {
+      auto lug = fs::make<fs::Mesh>(fs::boxGeometry(0.012, 0.010, 0.024), park_mat);
+      lug->position.set(-0.21 + r * 0.022, 0.302, 0.0);
+      out.gun_root->add(lug);
+    }
+    auto rear_sight = fs::make<fs::Mesh>(fs::boxGeometry(0.034, 0.030, 0.038), park_mat);
+    rear_sight->position.set(-0.23, 0.308, 0.0); out.gun_root->add(rear_sight);
+
+    // Quick-change barrel carry handle angled slightly right
+    auto ch_arm = fs::make<fs::Mesh>(fs::cylinderGeometry(0.005, 0.005, 0.13, 10), park_mat);
+    ch_arm->rotation.z = 1.5707963; ch_arm->position.set(0.085, 0.315, 0.036); out.gun_root->add(ch_arm);
+    auto ch_grip = fs::make<fs::Mesh>(fs::cylinderGeometry(0.011, 0.011, 0.09, 12), poly_mat);
+    ch_grip->rotation.z = 1.5707963; ch_grip->position.set(0.095, 0.315, 0.044); out.gun_root->add(ch_grip);
+
+    // Animated reciprocating charging handle on right side of receiver
+    out.bolt_handle_mesh = fs::make<fs::Mesh>(fs::boxGeometry(0.026, 0.016, 0.034), park_mat);
+    out.bolt_handle_mesh->position.set(-0.10, 0.248, 0.046);
+    out.gun_root->add(out.bolt_handle_mesh);
+  }
+
+  // 2C. Iconic OD-Green 200-Round SAW Ammo Drum + Curved Linked 5.56mm Brass Cartridge Belt!
+  {
+    auto box_body = fs::make<fs::Mesh>(fs::boxGeometry(0.155, 0.135, 0.088), od_mat);
+    box_body->position.set(-0.085, 0.118, 0.010); box_body->castShadow = true; box_body->receiveShadow = true;
+    out.gun_root->add(box_body);
+    for (int rib = 0; rib < 4; ++rib) {
+      auto rb = fs::make<fs::Mesh>(fs::boxGeometry(0.012, 0.115, 0.094), od_mat);
+      rb->position.set(-0.135 + rib * 0.034, 0.118, 0.010);
+      out.gun_root->add(rb);
+    }
+    // 14 brass 5.56mm NATO linked cartridges curving gracefully up from the SAW box into the left feed tray!
+    out.belt_cartridges.reserve(14);
+    for (int k = 0; k < 14; ++k) {
+      auto cart = fs::make<fs::Mesh>(fs::cylinderGeometry(0.0046, 0.0048, 0.044, 10), brass_mat);
+      cart->rotation.z = 1.5707963;
+      cart->castShadow = true;
+      auto tip = fs::make<fs::Mesh>(fs::coneGeometry(0.0038, 0.015, 10), copper_mat);
+      tip->position.set(0.0, -0.029, 0.0);
+      tip->rotation.z = 3.1415926;
+      cart->add(tip);
+      out.gun_root->add(cart);
+      out.belt_cartridges.push_back(std::move(cart));
+    }
+  }
+
+  // 2D. Perforated Dark-Steel Upper Barrel Heatshield (OPEN COOLING SLOTS so the glowing barrel shines through!)
+  {
+    auto hs_top = fs::make<fs::Mesh>(fs::boxGeometry(0.245, 0.007, 0.042), park_mat);
+    hs_top->position.set(0.165, 0.282, 0.0); out.gun_root->add(hs_top);
+    // Spaced perforated side ribs (gaps reveal the white-hot glowing 4150 barrel right inside!)
+    for (int s = 0; s < 8; ++s) {
+      for (double sz : {-0.023, +0.023}) {
+        auto rib = fs::make<fs::Mesh>(fs::boxGeometry(0.011, 0.036, 0.005), park_mat);
+        rib->position.set(0.062 + s * 0.030, 0.264, sz);
+        out.gun_root->add(rib);
+      }
+    }
+  }
+
+  // 2E. Ribbed Black Polymer Lower Handguard (chars, smokes & ignites with live flames above 375 C!)
+  {
+    fs::MaterialParams hgp{};
+    hgp.color = fs::Color(0x181b21u); hgp.specular = fs::Color(0x3f4756u); hgp.shininess = 24.0;
+    hgp.emissive = fs::Color(0x000000u); hgp.emissiveIntensity = 0.0;
+    out.handguard_mesh = fs::make<fs::Mesh>(fs::boxGeometry(0.235, 0.042, 0.056), fs::phong(hgp));
+    out.handguard_mesh->position.set(0.160, 0.205, 0.0);
+    out.handguard_mesh->castShadow = true;
+    out.gun_root->add(out.handguard_mesh);
+
+    // 5 dynamic licking orange polymer flames rising off the burning M249 handguard (>375 C)!
+    out.handguard_flames.reserve(5);
+    for (int f = 0; f < 5; ++f) {
+      fs::MaterialParams flp{};
+      flp.color = fs::Color(0xff9922u); flp.emissive = fs::Color(0xff6600u); flp.emissiveIntensity = 3.2;
+      flp.transparent = true; flp.opacity = 0.82; flp.depthWrite = false; flp.blending = fs::Blending::Additive;
+      auto fm = fs::make<fs::Mesh>(fs::coneGeometry(0.018, 0.085, 10), fs::phong(flp));
+      fm->visible = false;
+      out.gun_root->add(fm);
+      out.handguard_flames.push_back(std::move(fm));
+    }
+  }
+
+  // 2F. Deployed Twin-Leg M249 Steel Bipod resting solidly on the shooting bench (y = 0)
+  {
+    for (double side : {-1.0, +1.0}) {
+      auto leg = fs::make<fs::Mesh>(fs::cylinderGeometry(0.007, 0.006, 0.245, 12), park_mat);
+      leg->position.set(0.285, 0.102, side * 0.088);
+      leg->rotation.x = -side * 0.62;
+      leg->castShadow = true;
+      out.gun_root->add(leg);
+      auto foot = fs::make<fs::Mesh>(fs::boxGeometry(0.032, 0.010, 0.022), park_mat);
+      foot->position.set(0.285, 0.005, side * 0.155);
+      out.gun_root->add(foot);
+    }
+  }
+
+  // 2G. Glowing Gas Cylinder / Piston Tube (under barrel) & Front Sight / Gas Block Tower
+  {
+    fs::MaterialParams gtp{};
+    gtp.color = fs::Color(0x282d35u); gtp.specular = fs::Color(0x94a3b8u); gtp.shininess = 90.0;
+    out.gas_tube_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.010, 0.010, 0.30, 14), fs::phong(gtp));
+    out.gas_tube_mesh->rotation.z = 1.5707963;
+    out.gas_tube_mesh->position.set(0.195, 0.222, 0.0);
+    out.gun_root->add(out.gas_tube_mesh);
+
+    fs::MaterialParams fsp{};
+    fsp.color = fs::Color(0x232830u); fsp.specular = fs::Color(0x94a3b8u); fsp.shininess = 85.0;
+    out.front_sight_mesh = fs::make<fs::Mesh>(fs::boxGeometry(0.024, 0.072, 0.022), fs::phong(fsp));
+    out.front_sight_mesh->position.set(0.345, 0.275, 0.0);
+    out.gun_root->add(out.front_sight_mesh);
+  }
+
+  // 2H. 24-Segment Cantilever-Drooping 4150 CMV Barrel (x = 0.02 .. 0.485) with Individual Per-Node Blackbody Glow!
+  {
+    constexpr int kBSegs = 24;
+    const double x0 = 0.02, len = 0.465, seg_l = len / kBSegs;
+    out.barrel_segs.reserve(kBSegs);
+    for (int i = 0; i < kBSegs; ++i) {
+      const double u = static_cast<double>(i) / static_cast<double>(kBSegs - 1);
+      const double rad = (u < 0.20) ? 0.0155 : ((u < 0.65) ? 0.0115 : 0.0098);
+      fs::MaterialParams mp{};
+      mp.color = fs::Color(0x232830u); mp.specular = fs::Color(0x94a3b8u); mp.shininess = 96.0; mp.map = metal_tex;
+      auto m = fs::make<fs::Mesh>(fs::cylinderGeometry(rad, rad, seg_l * 1.06, 18), fs::phong(mp));
+      m->rotation.z = 1.5707963;
+      m->position.set(x0 + (i + 0.5) * seg_l, 0.255, 0.0);
+      m->castShadow = true;
+      out.gun_root->add(m);
+      out.barrel_segs.push_back(std::move(m));
+    }
+
+    // Bare M249 birdcage flash hider (shown only in Unsuppressed Bare Control scenario!)
+    fs::MaterialParams fhp{};
+    fhp.color = fs::Color(0x252a32u); fhp.specular = fs::Color(0x94a3b8u); fhp.shininess = 92.0;
+    out.flash_hider_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.0125, 0.011, 0.056, 14), fs::phong(fhp));
+    out.flash_hider_mesh->rotation.z = 1.5707963;
+    out.flash_hider_mesh->position.set(0.512, 0.255, 0.0);
+    out.gun_root->add(out.flash_hider_mesh);
+  }
+
+  // 2I. 14-Segment Tactical Suppressor (x = 0.485 .. 0.665, Ø 40 mm) + 6 Internal Glowing Eroding Baffle Cones!
+  {
+    constexpr int kSSegs = 14;
+    const double x0 = 0.485, len = 0.180, seg_l = len / kSSegs;
+    out.suppressor_segs.reserve(kSSegs);
+    for (int i = 0; i < kSSegs; ++i) {
+      const double rad = (i == 0 || i == kSSegs - 1) ? 0.0215 : 0.0205;
+      fs::MaterialParams sp{};
+      sp.color = fs::Color(0x2b3038u); sp.specular = fs::Color(0xcbd5e1u); sp.shininess = 108.0; sp.map = metal_tex;
+      auto m = fs::make<fs::Mesh>(fs::cylinderGeometry(rad, rad, seg_l * 1.06, 22), fs::phong(sp));
+      m->rotation.z = 1.5707963;
+      m->position.set(x0 + (i + 0.5) * seg_l, 0.255, 0.0);
+      m->castShadow = true;
+      out.gun_root->add(m);
+      out.suppressor_segs.push_back(std::move(m));
+    }
+
+    // 6 Internal Conical Blast/Stack Baffles (exposed when Cutaway Mode is ON or during tube blowout!)
+    out.baffle_cones.reserve(6);
+    for (int b = 0; b < 6; ++b) {
+      fs::MaterialParams bfp{};
+      bfp.color = fs::Color(0x475569u); bfp.specular = fs::Color(0xf8fafcu); bfp.shininess = 120.0;
+      auto bc = fs::make<fs::Mesh>(fs::coneGeometry(0.0185, 0.024, 18), fs::phong(bfp));
+      bc->rotation.z = 1.5707963;
+      bc->position.set(0.515 + b * 0.025, 0.255, 0.0);
+      bc->visible = false;
+      out.gun_root->add(bc);
+      out.baffle_cones.push_back(std::move(bc));
+    }
+
+    // Blazing molten rupture tear on suppressor blast chamber wall (x ~ 0.535) when suppressor splits open!
+    fs::MaterialParams rcp{};
+    rcp.color = fs::Color(0xfff5c0u); rcp.emissive = fs::Color(0xff9911u); rcp.emissiveIntensity = 5.5;
+    out.rupture_crack_glow = fs::make<fs::Mesh>(fs::boxGeometry(0.068, 0.024, 0.048), fs::phong(rcp));
+    out.rupture_crack_glow->visible = false;
+    out.gun_root->add(out.rupture_crack_glow);
+  }
+
+  // 2J. Muzzle Flame Torch + Catastrophic Side-Rupture Fireball Jet!
+  {
+    fs::MaterialParams mfp{};
+    mfp.color = fs::Color(0xffdd77u); mfp.emissive = fs::Color(0xff7711u); mfp.emissiveIntensity = 4.8;
+    mfp.transparent = true; mfp.opacity = 0.85; mfp.depthWrite = false; mfp.blending = fs::Blending::Additive;
+    out.muzzle_flame_cone = fs::make<fs::Mesh>(fs::coneGeometry(0.036, 0.22, 14), fs::phong(mfp));
+    out.muzzle_flame_cone->rotation.z = -1.5707963;
+    out.muzzle_flame_cone->position.set(0.76, 0.255, 0.0);
+    out.muzzle_flame_cone->visible = false;
+    out.gun_root->add(out.muzzle_flame_cone);
+
+    fs::MaterialParams rfp = mfp;
+    rfp.emissive = fs::Color(0xffaa22u); rfp.emissiveIntensity = 5.5;
+    out.rupture_flame_jet = fs::make<fs::Mesh>(fs::coneGeometry(0.042, 0.24, 14), fs::phong(rfp));
+    out.rupture_flame_jet->position.set(0.54, 0.36, 0.0);
+    out.rupture_flame_jet->rotation.z = -0.35;
+    out.rupture_flame_jet->visible = false;
+    out.gun_root->add(out.rupture_flame_jet);
+  }
+  out.scene->add(out.gun_root);
+
+  // 3. Ejecting Spinning Brass Casings & Flying Glowing Molten Sparks!
+  {
+    out.casing_meshes.reserve(M249Meltdown3DSolver::kMaxCasings);
+    for (int i = 0; i < M249Meltdown3DSolver::kMaxCasings; ++i) {
+      auto cm = fs::make<fs::Mesh>(fs::cylinderGeometry(0.0045, 0.0045, 0.038, 8), brass_mat);
+      cm->visible = false;
+      out.scene->add(cm);
+      out.casing_meshes.push_back(std::move(cm));
+    }
+
+    out.spark_meshes.reserve(M249Meltdown3DSolver::kMaxSparks);
+    for (int i = 0; i < M249Meltdown3DSolver::kMaxSparks; ++i) {
+      fs::MaterialParams spp{};
+      spp.color = fs::Color(0xfff0b0u); spp.emissive = fs::Color(0xffaa22u); spp.emissiveIntensity = 5.2;
+      auto sm = fs::make<fs::Mesh>(fs::boxGeometry(0.018, 0.0045, 0.0045), fs::phong(spp));
+      sm->visible = false;
+      out.scene->add(sm);
+      out.spark_meshes.push_back(std::move(sm));
+    }
+  }
+
+  // 4. Native WebGL2 GPU GL_TEXTURE_3D Volumetric Gunsmoke & Burning-Handguard Flame Plume!
+  {
+    constexpr int NX = M249Meltdown3DSolver::kSmokeNx;
+    constexpr int NY = M249Meltdown3DSolver::kSmokeNy;
+    constexpr int NZ = M249Meltdown3DSolver::kSmokeNz;
+    std::vector<std::uint8_t> init_v(static_cast<std::size_t>(NX * NY * NZ * 4), 0u);
+    out.smoke_vol_tex = fs::dataTexture3D(std::move(init_v), NX, NY, NZ, fs::PixelFormat::RGBA);
+    out.smoke_vol_tex->wrapS = fs::Wrapping::ClampToEdge;
+    out.smoke_vol_tex->wrapT = fs::Wrapping::ClampToEdge;
+    out.smoke_vol_tex->wrapR = fs::Wrapping::ClampToEdge;
+    out.smoke_vol_tex->magFilter = fs::Filter::Linear;
+    out.smoke_vol_tex->minFilter = fs::Filter::Linear;
+    out.smoke_vol_tex->generateMipmaps = false;
+
+    out.smoke_params_u = fs::uniform(fs::Vector4(0.0, 0.0, 0.0, 0.0));
+    std::map<std::string, fs::UniformPtr> umap;
+    umap["uSmokeTex"] = fs::uniform(out.smoke_vol_tex);
+    umap["uBoxMin"] = fs::uniform(fs::Vector3(-0.15, 0.16, -0.30));
+    umap["uBoxMax"] = fs::uniform(fs::Vector3(+0.88, 0.72, +0.30));
+    umap["uSmokeParams"] = out.smoke_params_u;
+
+    fs::MaterialParams mp{};
+    mp.transparent = true;
+    mp.depthTest = true;
+    mp.depthWrite = false;
+    mp.side = fs::Side::Back;
+    mp.blending = fs::Blending::Normal;
+    mp.toneMapped = true;
+    mp.fog = false;
+    mp.name = "m249_volumetric_smoke_3d";
+
+    auto smat = fs::shaderMaterial(kM249SmokeVS, kM249SmokeFS, std::move(umap), mp);
+    out.smoke_vol_mesh = fs::make<fs::Mesh>(fs::boxGeometry(1.03, 0.56, 0.60), smat);
+    out.smoke_vol_mesh->position.set(0.365, 0.44, 0.0);
+    out.smoke_vol_mesh->renderOrder = 16;
+    out.smoke_vol_mesh->frustumCulled = false;
+    out.scene->add(out.smoke_vol_mesh);
+  }
+
+  out.camera = fs::perspectiveCamera(38.0, 16.0 / 10.0, 0.02, 25.0);
+  out.camera->position.set(0.55, 0.56, 1.05);
+  out.camera->lookAt(0.18, 0.24, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+  syncM249Meltdown3DPEScene(out, sim);
+  return out;
+}
+
+void syncM249Meltdown3DPEScene(M249MeltdownPeScene& pe_scene, const M249Meltdown3DSolver& sim) {
+  const auto& cfg = sim.config();
+  const auto& s = sim.summary();
+  const auto& temps = sim.nodeTempC();
+  const auto& droops = sim.nodeDroopM();
+  const auto& axial = sim.axialRgba32f();
+  const bool has_can = (cfg.alloy != SuppressorAlloyKind::NoneBareMuzzle);
+  const bool is_ti = (cfg.alloy == SuppressorAlloyKind::Titanium6Al4V);
+
+  // Slight cyclic recoil kick on the entire M249 receiver & belt assembly
+  if (pe_scene.gun_root) {
+    pe_scene.gun_root->position.set(-sim.recoilKickM(), 0.0, 0.0);
+  }
+  if (pe_scene.bolt_handle_mesh) {
+    const double stroke = s.firing_active ? (0.045 * (0.5 + 0.5 * std::sin(sim.boltCyclePhase()))) : 0.0;
+    pe_scene.bolt_handle_mesh->position.set(-0.10 - stroke, 0.248, 0.046);
+  }
+
+  // Animate curved brass 5.56mm linked belt feeding upward from green SAW drum into feed tray!
+  const double belt_frac = sim.beltAdvancePhase() - std::floor(sim.beltAdvancePhase());
+  for (std::size_t k = 0; k < pe_scene.belt_cartridges.size(); ++k) {
+    auto& cm = pe_scene.belt_cartridges[k];
+    const double u = (static_cast<double>(k) + belt_frac) / static_cast<double>(pe_scene.belt_cartridges.size());
+    const double ang = u * 1.65;
+    const double by = 0.145 + u * 0.115;
+    const double bz = -0.055 - 0.048 * std::sin(ang * 1.45);
+    const double bx = -0.088 + 0.012 * std::sin(u * 3.14);
+    cm->position.set(bx, by, bz);
+    cm->rotation.x = 0.25 * std::cos(ang);
+    cm->visible = (s.rounds_fired < s.target_rounds);
+  }
+
+  // 1. Update 24 Cantilever-Drooping 4150 CMV Barrel Segments with Planck Blackbody Glow!
+  const double b_x0 = 0.02, b_len = 0.465;
+  const std::size_t n_b = pe_scene.barrel_segs.size();
+  for (std::size_t i = 0; i < n_b; ++i) {
+    const int ni = std::min(M249Meltdown3DSolver::kBarrelNodes - 1,
+                            static_cast<int>((static_cast<double>(i) / static_cast<double>(n_b)) * M249Meltdown3DSolver::kBarrelNodes));
+    const double seg_l = b_len / static_cast<double>(n_b);
+    const double x = b_x0 + (static_cast<double>(i) + 0.5) * seg_l;
+    // Amplify visual cantilever droop gently (2.2x) so real 12-22 mm thermal creep sag is unmistakably readable!
+    const double dy = droops[static_cast<std::size_t>(ni)] * 2.2;
+    const int ni_next = std::min(M249Meltdown3DSolver::kBarrelNodes - 1, ni + 1);
+    const double dy_next = droops[static_cast<std::size_t>(ni_next)] * 2.2;
+    const double slope = std::atan2(dy_next - dy, seg_l * 1.25);
+
+    auto& seg = pe_scene.barrel_segs[i];
+    seg->position.set(x, 0.255 + dy, 0.0);
+    seg->rotation.z = 1.5707963 + slope;
+    if (seg->material) {
+      fs::Color alb, em;
+      double em_i = 0.0;
+      evalGunmetalThermalColor(temps[static_cast<std::size_t>(ni)], false, alb, em, em_i);
+      seg->material->color = alb;
+      seg->material->emissive = em;
+      seg->material->emissiveIntensity = em_i;
+    }
+  }
+
+  // Update glowing gas cylinder & front sight tower
+  if (pe_scene.gas_tube_mesh && pe_scene.gas_tube_mesh->material) {
+    fs::Color alb, em;
+    double em_i = 0.0;
+    evalGunmetalThermalColor(s.gas_tube_temp_c, false, alb, em, em_i);
+    pe_scene.gas_tube_mesh->material->color = alb;
+    pe_scene.gas_tube_mesh->material->emissive = em;
+    pe_scene.gas_tube_mesh->material->emissiveIntensity = em_i;
+    pe_scene.gas_tube_mesh->position.set(0.195, 0.222 + droops[16] * 1.4, 0.0);
+  }
+  if (pe_scene.front_sight_mesh) {
+    pe_scene.front_sight_mesh->position.set(0.345, 0.275 + droops[20] * 2.2, 0.0);
+  }
+  if (pe_scene.flash_hider_mesh) {
+    pe_scene.flash_hider_mesh->visible = !has_can;
+    if (!has_can) {
+      const double muzzle_dy = droops[M249Meltdown3DSolver::kBarrelNodes - 1] * 2.2;
+      pe_scene.flash_hider_mesh->position.set(0.512, 0.255 + muzzle_dy, 0.0);
+      if (pe_scene.flash_hider_mesh->material) {
+        fs::Color alb, em; double em_i = 0.0;
+        evalGunmetalThermalColor(temps[M249Meltdown3DSolver::kBarrelNodes - 1], false, alb, em, em_i);
+        pe_scene.flash_hider_mesh->material->color = alb;
+        pe_scene.flash_hider_mesh->material->emissive = em;
+        pe_scene.flash_hider_mesh->material->emissiveIntensity = em_i;
+      }
+    }
+  }
+
+  // 2. Polymer handguard charring & live flickering orange flames (>375 C)
+  if (pe_scene.handguard_mesh && pe_scene.handguard_mesh->material) {
+    const double char01 = std::clamp((s.handguard_temp_c - 260.0) / 240.0, 0.0, 1.0);
+    const std::uint32_t hc = (char01 > 0.5) ? 0x0b0b0du : 0x181b21u;
+    pe_scene.handguard_mesh->material->color = fs::Color(hc);
+    if (s.handguard_burning) {
+      const double f = std::clamp((s.handguard_temp_c - 375.0) / 160.0, 0.15, 1.0);
+      pe_scene.handguard_mesh->material->emissive = fs::Color(0xd9480fu);
+      pe_scene.handguard_mesh->material->emissiveIntensity = 1.6 * f;
+    } else {
+      pe_scene.handguard_mesh->material->emissive = fs::Color(0x000000u);
+      pe_scene.handguard_mesh->material->emissiveIntensity = 0.0;
+    }
+  }
+  for (std::size_t f = 0; f < pe_scene.handguard_flames.size(); ++f) {
+    auto& fm = pe_scene.handguard_flames[f];
+    fm->visible = s.handguard_burning;
+    if (s.handguard_burning) {
+      const double flk = 0.72 + 0.45 * std::sin(s.sim_time_s * 14.0 + static_cast<double>(f) * 2.1);
+      const double sc_h = std::clamp((s.handguard_temp_c - 370.0) / 140.0, 0.35, 1.35) * flk;
+      fm->position.set(0.075 + static_cast<double>(f) * 0.042, 0.245 + 0.025 * sc_h, (f % 2 == 0 ? 0.022 : -0.022));
+      fm->scale.set(0.85, sc_h, 0.85);
+      fm->rotation.z = -0.18 * cfg.ambient_wind_ms * 0.4;
+    }
+  }
+
+  // 3. 14-Segment Glowing, Ballooning & Rupturing Tactical Suppressor + 6 Cutaway Internal Baffles!
+  const double s_x0 = 0.485, s_len = 0.180;
+  const std::size_t n_s = pe_scene.suppressor_segs.size();
+  const double slope_tip = std::atan2((droops[M249Meltdown3DSolver::kAxialNodes - 1] - droops[M249Meltdown3DSolver::kBarrelNodes - 1]) * 2.2, s_len);
+  const bool show_cut = has_can && (cfg.cutaway_baffles || pe_scene.view_mode == 3);
+
+  for (std::size_t i = 0; i < n_s; ++i) {
+    auto& seg = pe_scene.suppressor_segs[i];
+    const int ni = M249Meltdown3DSolver::kBarrelNodes +
+                   std::min(M249Meltdown3DSolver::kAxialNodes - M249Meltdown3DSolver::kBarrelNodes - 1,
+                            static_cast<int>((static_cast<double>(i) / static_cast<double>(n_s)) *
+                                             (M249Meltdown3DSolver::kAxialNodes - M249Meltdown3DSolver::kBarrelNodes)));
+    // Hide middle wall segments in Cutaway Mode or blow out blast-chamber wall segments (3..5) on catastrophic rupture!
+    const bool blown_slot = s.suppressor_ruptured && (i >= 3 && i <= 5);
+    seg->visible = has_can && !(show_cut && i >= 1 && i <= n_s - 2) && !blown_slot;
+    if (!seg->visible) continue;
+
+    const double seg_l = s_len / static_cast<double>(n_s);
+    const double x = s_x0 + (static_cast<double>(i) + 0.5) * seg_l;
+    const double dy = droops[static_cast<std::size_t>(ni)] * 2.2;
+    const double bulge_mm = static_cast<double>(axial[static_cast<std::size_t>(ni) * 4u + 1u]);
+    const double rad_scale = 1.0 + std::clamp(bulge_mm * 0.045, 0.0, 0.42);
+    seg->position.set(x, 0.255 + dy, 0.0);
+    seg->rotation.z = 1.5707963 + slope_tip;
+    seg->scale.set(rad_scale, 1.0, rad_scale);
+    if (seg->material) {
+      fs::Color alb, em; double em_i = 0.0;
+      evalGunmetalThermalColor(temps[static_cast<std::size_t>(ni)], is_ti, alb, em, em_i);
+      seg->material->color = alb;
+      seg->material->emissive = em;
+      seg->material->emissiveIntensity = em_i;
+    }
+  }
+
+  for (std::size_t b = 0; b < pe_scene.baffle_cones.size(); ++b) {
+    auto& bc = pe_scene.baffle_cones[b];
+    bc->visible = has_can && (show_cut || (s.suppressor_ruptured && b <= 2));
+    if (!bc->visible) continue;
+    const int ni = M249Meltdown3DSolver::kBarrelNodes + 2 + static_cast<int>(b) * 2;
+    const double bx = 0.512 + static_cast<double>(b) * 0.025;
+    const double dy = droops[static_cast<std::size_t>(std::min(ni, M249Meltdown3DSolver::kAxialNodes - 1))] * 2.2;
+    // Eroding baffles shrink slightly as blast aperture melts away!
+    const double er_sc = 1.0 - 0.30 * (s.baffle_erosion_pct / 100.0) * (1.0 - 0.12 * static_cast<double>(b));
+    bc->position.set(bx, 0.255 + dy, 0.0);
+    bc->rotation.z = 1.5707963 + slope_tip;
+    bc->scale.set(er_sc, 1.0, er_sc);
+    if (bc->material) {
+      fs::Color alb, em; double em_i = 0.0;
+      evalGunmetalThermalColor(temps[static_cast<std::size_t>(std::min(ni, M249Meltdown3DSolver::kAxialNodes - 1))] + 80.0, is_ti, alb, em, em_i);
+      bc->material->color = alb;
+      bc->material->emissive = em;
+      bc->material->emissiveIntensity = em_i * 1.15;
+    }
+  }
+
+  if (pe_scene.rupture_crack_glow) {
+    pe_scene.rupture_crack_glow->visible = has_can && s.suppressor_ruptured;
+    if (pe_scene.rupture_crack_glow->visible) {
+      const double dy = droops[34] * 2.2;
+      pe_scene.rupture_crack_glow->position.set(0.542, 0.258 + dy, 0.0);
+      pe_scene.rupture_crack_glow->rotation.z = slope_tip;
+    }
+  }
+
+  // 4. Muzzle Flash & Suppressor Side-Rupture Fireball Jet!
+  const double tip_dy = droops[M249Meltdown3DSolver::kAxialNodes - 1] * 2.2;
+  const double flash = sim.muzzleFlashIntensity();
+  if (pe_scene.muzzle_flame_cone) {
+    const bool show_f = s.firing_active && (flash > 0.05 || s.suppressor_peak_temp_c > 580.0 || !has_can);
+    pe_scene.muzzle_flame_cone->visible = show_f;
+    if (show_f) {
+      const double flk = 0.65 + 0.55 * std::abs(std::sin(s.sim_time_s * 38.0));
+      const double scale_l = (has_can ? (0.45 + 0.85 * std::clamp((s.suppressor_peak_temp_c - 420.0) / 550.0, 0.0, 1.2)) : 1.15) * flk;
+      const double mx = has_can ? (0.665 + 0.095 * scale_l) : (0.540 + 0.095 * scale_l);
+      pe_scene.muzzle_flame_cone->position.set(mx, 0.255 + tip_dy, 0.0);
+      pe_scene.muzzle_flame_cone->scale.set(0.75 * flk, scale_l, 0.75 * flk);
+      pe_scene.muzzle_flame_cone->rotation.z = -1.5707963 + slope_tip;
+    }
+  }
+  if (pe_scene.rupture_flame_jet) {
+    const bool show_rj = has_can && s.suppressor_ruptured && (s.firing_active || s.suppressor_peak_temp_c > 680.0);
+    pe_scene.rupture_flame_jet->visible = show_rj;
+    if (show_rj) {
+      const double flk = 0.75 + 0.50 * std::abs(std::cos(s.sim_time_s * 44.0));
+      pe_scene.rupture_flame_jet->position.set(0.545, 0.345 + droops[34] * 2.2, 0.0);
+      pe_scene.rupture_flame_jet->scale.set(0.85 * flk, 1.15 * flk, 0.85 * flk);
+    }
+  }
+
+  // 5. Ejecting Brass Casings & Flying Glowing Molten Sparks
+  const auto& c_list = sim.casings();
+  for (std::size_t i = 0; i < std::min(c_list.size(), pe_scene.casing_meshes.size()); ++i) {
+    auto& cm = pe_scene.casing_meshes[i];
+    cm->visible = c_list[i].active;
+    if (c_list[i].active) {
+      cm->position.set(c_list[i].x, c_list[i].y, c_list[i].z);
+      cm->rotation.set(c_list[i].rx, c_list[i].ry, c_list[i].rz);
+    }
+  }
+  const auto& sp_list = sim.sparks();
+  for (std::size_t i = 0; i < std::min(sp_list.size(), pe_scene.spark_meshes.size()); ++i) {
+    auto& sm = pe_scene.spark_meshes[i];
+    sm->visible = sp_list[i].active;
+    if (sp_list[i].active) {
+      sm->position.set(sp_list[i].x, sp_list[i].y, sp_list[i].z);
+      const double yaw = std::atan2(-sp_list[i].vz, std::max(0.01f, std::abs(sp_list[i].vx)));
+      const double pitch = std::atan2(sp_list[i].vy, std::hypot(sp_list[i].vx, sp_list[i].vz) + 1e-3);
+      sm->rotation.set(0.0, yaw, pitch);
+      if (sm->material) {
+        // Pyrophoric titanium sparks blaze blinding blue-white; steel/Inconel slag glows fiery orange-gold!
+        sm->material->emissive = fs::Color(sp_list[i].is_titanium ? 0xe0f2feu : 0xff8811u);
+        sm->material->emissiveIntensity = sp_list[i].is_titanium ? 7.5 : 5.2;
+      }
+    }
+  }
+
+  // 6. Upload Live 3D Volumetric Gunsmoke & Burning-Handguard Flame Plume (`GL_TEXTURE_3D`)!
+  if (pe_scene.smoke_vol_tex && pe_scene.smoke_vol_tex->data) {
+    const auto& src = sim.smokeRgba3D();
+    auto& dst = *pe_scene.smoke_vol_tex->data;
+    if (dst.size() == src.size()) {
+      std::copy(src.begin(), src.end(), dst.begin());
+      pe_scene.smoke_vol_tex->needsUpdate();
+    }
+  }
+  if (pe_scene.smoke_params_u) {
+    const double glow = std::clamp((std::max(s.barrel_peak_temp_c, s.suppressor_peak_temp_c) - 480.0) / 520.0, 0.0, 1.4);
+    pe_scene.smoke_params_u->value = fs::Vector4(s.sim_time_s, glow, 0.0, 0.0);
+  }
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

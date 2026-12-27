@@ -123,6 +123,7 @@
     volcanic_lava_36: 118,
     liquid_metals_37: 119,
     solar_surface_38: 120,
+    m249_meltdown_39: 121,
   };
 
   let pe3dDebounceTimer = 0;
@@ -389,6 +390,9 @@
     }
     if (activeTab === "solar_surface_38") {
       sc = 120;
+    }
+    if (activeTab === "m249_meltdown_39") {
+      sc = 121;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1443,6 +1447,19 @@
           ["string", "number", "number", "number", "number", "number", "number", "number"],
           [sc76, bd76, b76, sh76, rt76, dn76, ea76, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "m249_meltdown_39") {
+        const sc77 = document.getElementById("inp-m77-scen").value;
+        const al77 = parseInt(document.getElementById("inp-m77-alloy").value, 10) || 0;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const rd77 = pNum("inp-m77-rds", 750.0);
+        const rp77 = pNum("inp-m77-rpm", 800.0);
+        const sp77 = pNum("inp-m77-spd", 3.5);
+        const wn77 = pNum("inp-m77-wind", 1.2);
+        const cu77 = document.getElementById("inp-m77-cut").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_m249_params", null,
+          ["string", "number", "number", "number", "number", "number", "number", "number"],
+          [sc77, al77, rd77, rp77, sp77, wn77, cu77, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1453,7 +1470,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1462,7 +1479,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=119";
+  const WASM_VER = "v=120";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4753,6 +4770,7 @@
       document.getElementById("panel-m74").classList.toggle("hidden", activeTab !== "volcanic_lava_36");
       document.getElementById("panel-m75").classList.toggle("hidden", activeTab !== "liquid_metals_37");
       document.getElementById("panel-m76").classList.toggle("hidden", activeTab !== "solar_surface_38");
+      document.getElementById("panel-m77").classList.toggle("hidden", activeTab !== "m249_meltdown_39");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -10825,6 +10843,120 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 121 (Tab #77): 3D M249 SAW 700+ Round Rapid-Fire & Suppressor Meltdown Lab UI
+  function drawM249ProfileCanvas(pd) {
+    const cv = document.getElementById("canvas-m77-plot");
+    if (!cv || !pd || !pd.temps || !pd.temps.length) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#080b12"; c.fillRect(0, 0, W, H);
+    const arr = pd.temps;
+    const pL = 32, pR = 10, pT = 20, pB = 18;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    const maxT = 1200;
+    // Reference metallurgical thresholds: 540 C cherry glow, 727 C 4150 A_c1 softening
+    [[540, "540C Red", "#dc2626"], [727, "727C Ac1", "#f97316"], [1000, "1000C", "#fef08a"]].forEach(([tv, lbl, col]) => {
+      const y = pT + ph * (1 - tv / maxT);
+      c.strokeStyle = "rgba(148,163,184,0.20)";
+      c.beginPath(); c.moveTo(pL, y); c.lineTo(W - pR, y); c.stroke();
+      c.fillStyle = col; c.font = "9px system-ui, sans-serif"; c.fillText(lbl, 2, y + 3);
+    });
+    // Vertical divider separating 4150 Barrel (nodes 0..14) from Suppressor (nodes 15..23)
+    const xCan = pL + (15 / Math.max(1, arr.length - 1)) * pw;
+    c.strokeStyle = "rgba(56,189,248,0.35)";
+    c.setLineDash([3, 3]);
+    c.beginPath(); c.moveTo(xCan, pT); c.lineTo(xCan, pT + ph); c.stroke();
+    c.setLineDash([]);
+    // Axial thermal profile gradient fill + line
+    c.beginPath();
+    for (let i = 0; i < arr.length; i++) {
+      const x = pL + (i / Math.max(1, arr.length - 1)) * pw;
+      const y = pT + ph * (1 - Math.min(maxT, Math.max(0, arr[i])) / maxT);
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    }
+    const gr = c.createLinearGradient(0, pT + ph, 0, pT);
+    gr.addColorStop(0.0, "#38bdf8"); gr.addColorStop(0.45, "#dc2626"); gr.addColorStop(0.75, "#f97316"); gr.addColorStop(1.0, "#fef08a");
+    c.strokeStyle = gr; c.lineWidth = 2.4; c.stroke();
+    c.fillStyle = "#e2e8f0"; c.font = "10px system-ui, sans-serif";
+    c.fillText(`Rounds: ${pd.rounds || 0}  |  Droop: ${Number(pd.droop_mm || 0).toFixed(1)} mm${pd.ruptured ? "  |  RUPTURED!" : ""}`, pL, 12);
+    c.fillStyle = "#94a3b8"; c.font = "9px system-ui, sans-serif";
+    c.fillText("Chamber", pL, H - 4); c.fillText("4150 Barrel", pL + pw * 0.30, H - 4); c.fillText("Suppressor", xCan + 4, H - 4);
+  }
+
+  function applyM249Preset(scen, alloy, rds, rpm, spd, wind, cutOn, viewIdx, msg) {
+    document.getElementById("inp-m77-scen").value = scen;
+    document.getElementById("inp-m77-alloy").value = String(alloy);
+    document.getElementById("inp-m77-rds").value = String(rds);
+    document.getElementById("val-m77-rds").textContent = String(rds);
+    document.getElementById("inp-m77-rpm").value = String(rpm);
+    document.getElementById("val-m77-rpm").textContent = String(rpm);
+    document.getElementById("inp-m77-spd").value = String(spd);
+    document.getElementById("val-m77-spd").textContent = String(spd);
+    document.getElementById("inp-m77-wind").value = String(wind);
+    document.getElementById("val-m77-wind").textContent = String(wind);
+    document.getElementById("inp-m77-cut").checked = !!cutOn;
+    document.getElementById("inp-m77-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("m249_meltdown_39", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_m249_set_view", null, ["number"], [viewIdx]);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m77-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m77-scen").value;
+    if (s === "steel_can_blowout") applyM249Preset(s, 1, 750, 800, 3.5, 1.2, false, 1, "17-4PH STAINLESS SUPPRESSOR BLOWOUT: Softens sharply >600 C -> radial wall split, side fire jets & molten sparks!");
+    else if (s === "titanium_spark_catastrophe") applyM249Preset(s, 2, 750, 800, 3.5, 1.2, false, 1, "TI-6AL-4V TITANIUM MELTDOWN: Low conductivity overheats blast baffle -> blinding white pyrophoric spark explosion!");
+    else if (s === "bare_unsuppressed_ref") applyM249Preset(s, 3, 750, 800, 3.5, 1.2, false, 0, "UNSUPPRESSED BARE M249 CONTROL: No backpressure heat trap -> ~220 C cooler & minimal barrel droop after 750 rounds!");
+    else applyM249Preset(s, 0, 750, 800, 3.5, 1.2, false, 0, "M249 SAW + INCONEL 718 (750 ROUNDS): White-orange glowing can, burning polymer handguard & permanent 4150 barrel droop!");
+  });
+  document.getElementById("inp-m77-alloy").addEventListener("change", () => {
+    pushSlidersToPe3D("m249_meltdown_39", true);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m77-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m77-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_m249_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m77-cut").addEventListener("change", () => {
+    pushSlidersToPe3D("m249_meltdown_39", false);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m77-rds", "inp-m77-rpm", "inp-m77-spd", "inp-m77-wind"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("m249_meltdown_39", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m77-p1").addEventListener("click", () => {
+    applyM249Preset("inconel_700_belt", 0, 750, 800, 3.5, 1.2, false, 0,
+      "INCONEL 718 750-RD BELT: Full rapid-fire M249 meltdown -> white-hot blast baffle, burning handguard & 4150 barrel droop!");
+  });
+  document.getElementById("btn-m77-p2").addEventListener("click", () => {
+    applyM249Preset("steel_can_blowout", 1, 750, 800, 3.5, 1.2, false, 1,
+      "17-4PH STAINLESS RUPTURE: Catastrophic suppressor tube blowout & glowing side-vented fire jet!");
+  });
+  document.getElementById("btn-m77-p3").addEventListener("click", () => {
+    applyM249Preset("titanium_spark_catastrophe", 2, 750, 800, 3.5, 1.2, false, 1,
+      "TITANIUM TI-6AL-4V SPARK CATASTROPHE: Exothermic blast-baffle overheat & blue-white titanium spark shower!");
+  });
+  document.getElementById("btn-m77-p4").addEventListener("click", () => {
+    applyM249Preset("bare_unsuppressed_ref", 3, 750, 800, 3.5, 1.2, false, 0,
+      "BARE M249 CONTROL (750 ROUNDS): Compare cooler unsuppressed 4150 barrel vs suppressed heat-trap meltdown!");
+  });
+  document.getElementById("btn-m77-burst").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_m249_burst", null, [], []);
+    showPe3DInspector("LINKED +200 EXTRA ROUNDS ONTO M249 BELT — PUSHING BARREL & SUPPRESSOR PAST THERMAL LIMITS!");
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m77-reset").addEventListener("click", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("m249_meltdown_39", true);
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -12357,6 +12489,32 @@
     updateTelemetry(items, sev, s.outcome || "SOTA 3D SOLAR MHD RAYMARCHER ACTIVE");
   }
 
+  function renderTab77M249Meltdown39() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_m249_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_m249_profile_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.temps) drawM249ProfileCanvas(pd);
+
+    ctx.fillStyle = "#080b12"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#fdba74"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 121: 3D M249 SAW 700+ Round Rapid-Fire & Suppressor Meltdown (4150 CMV + Inconel / 17-4PH / Ti)", 22, 30);
+
+    const items = [
+      ["M249 Rapid-Fire Belt", `${s.rounds_fired ?? 0} / ${s.target_rounds ?? 750} rds | Cyclic: ${Number(s.effective_rpm ?? 890).toFixed(0)} RPM | ${s.alloy_name || "Inconel 718"}`],
+      ["Thermal & Incandescence", `Barrel: ${Number(s.barrel_peak_temp_c ?? 24).toFixed(0)} C | Suppressor: ${Number(s.suppressor_peak_temp_c ?? 24).toFixed(0)} C | Gas Tube: ${Number(s.gas_tube_temp_c ?? 24).toFixed(0)} C`],
+      ["4150 Metallurgy & Droop", `Barrel Yield: ${Number(s.barrel_yield_mpa ?? 960).toFixed(0)} MPa (${Number(s.barrel_yield_pct ?? 100).toFixed(0)}%) | Barrel Droop: ${Number(s.barrel_droop_mm ?? 0).toFixed(1)} mm`],
+      ["Suppressor Failure & Baffles", `Can Yield: ${Number(s.suppressor_yield_mpa ?? 1030).toFixed(0)} MPa | Bulge: +${Number(s.tube_bulge_mm ?? 0).toFixed(1)} mm | Baffle Erosion: ${Number(s.baffle_erosion_pct ?? 0).toFixed(0)}%${s.suppressor_ruptured ? ` | RUPTURED @ ${s.rupture_round}rd` : ""}`],
+      ["Handguard, MOA & Cook-Off", `Handguard: ${Number(s.handguard_temp_c ?? 24).toFixed(0)} C${s.handguard_burning ? " (ON FIRE!)" : ""} | Dispersion: ${Number(s.dispersion_moa ?? 2.5).toFixed(1)} MOA | Cook-Off: ${Number(s.cookoff_time_s ?? 999) > 150 ? "Safe" : `${Number(s.cookoff_time_s).toFixed(1)} s`}`],
+    ];
+    const sev = (s.suppressor_ruptured || s.gas_tube_failed) ? "danger" : ((s.handguard_burning || s.barrel_peak_temp_c > 650) ? "warn" : "safe");
+    updateTelemetry(items, sev, s.outcome || "M249 SAW THERMOMECHANICAL MELTDOWN ACTIVE");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -12473,6 +12631,7 @@
     else if (activeTab === "volcanic_lava_36") renderTab74VolcanicLava36();
     else if (activeTab === "liquid_metals_37") renderTab75LiquidMetals37();
     else if (activeTab === "solar_surface_38") renderTab76SolarSurface38();
+    else if (activeTab === "m249_meltdown_39") renderTab77M249Meltdown39();
     else renderMillingEmMultiscale();
   }
 

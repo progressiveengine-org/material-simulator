@@ -858,5 +858,21 @@
   "ui.m76_btn_p3": "X-Class Flare",
   "ui.m76_btn_p4": "Limb CME 304 A",
   "ui.m76_flare": "Trigger X-Class Flare / CME!",
-  "ui.m76_reset": "Reset Solar MHD"
+  "ui.m76_reset": "Reset Solar MHD",
+  "showcase.m249_meltdown_39": "3D M249 SAW 700+ Round Rapid-Fire & Suppressor Meltdown (4150 Barrel Droop, Inconel / 17-4PH / Titanium Blowout & Handguard Fire)",
+  "ui.m77_scen": "M249 SAW 700+ Round Meltdown Experiment",
+  "ui.m77_alloy": "Suppressor Tube & Baffle Alloy",
+  "ui.m77_view": "3D Tactical Range Camera",
+  "ui.m77_rds": "Continuous Belt Target (Rounds)",
+  "ui.m77_rpm": "Baseline M249 Cyclic Rate (RPM; +13% Suppressed)",
+  "ui.m77_spd": "Simulation Time Compression (x)",
+  "ui.m77_wind": "Range Crosswind Velocity (m/s)",
+  "ui.m77_cut": "Cutaway Suppressor Tube (Expose 6 Glowing Internal Baffles)",
+  "ui.m77_plot": "Axial Temperature Profile: Chamber -> 4150 Barrel -> Blast Baffle -> Endcap (C)",
+  "ui.m77_btn_p1": "Inconel 750rd",
+  "ui.m77_btn_p2": "17-4PH Blowout",
+  "ui.m77_btn_p3": "Ti Sparks",
+  "ui.m77_btn_p4": "Bare M249",
+  "ui.m77_burst": "Feed +200 Belt!",
+  "ui.m77_reset": "Reset M249"
 }

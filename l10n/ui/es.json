@@ -858,5 +858,21 @@
   "ui.m76_btn_p3": "Fulguración X",
   "ui.m76_btn_p4": "Limbo CME 304 Å",
   "ui.m76_flare": "¡Disparar Fulguración X / CME!",
-  "ui.m76_reset": "Reiniciar MHD Solar"
+  "ui.m76_reset": "Reiniciar MHD Solar",
+  "showcase.m249_meltdown_39": "3D M249 SAW 700+ Disparos en Ráfaga y Fusión de Supresor (Caída de Cañón 4150, Rotura Inconel / 17-4PH / Titanio)",
+  "ui.m77_scen": "Experimento de Fusión M249 SAW (700+ disparos)",
+  "ui.m77_alloy": "Aleación de Tubo y Deflectores del Supresor",
+  "ui.m77_view": "Cámara 3D de Polígono",
+  "ui.m77_rds": "Cinta Continua Objetivo (disparos)",
+  "ui.m77_rpm": "Cadencia Base M249 (RPM; +13% con supresor)",
+  "ui.m77_spd": "Compresión Temporal (x)",
+  "ui.m77_wind": "Viento Lateral para Humo y Llamas (m/s)",
+  "ui.m77_cut": "Corte de Supresor (Exponer 6 Deflectores al Rojo)",
+  "ui.m77_plot": "Perfil Térmico Axial: Recámara → Cañón 4150 → Supresor (°C)",
+  "ui.m77_btn_p1": "Inconel 750",
+  "ui.m77_btn_p2": "Rotura 17-4PH",
+  "ui.m77_btn_p3": "Chispas Ti",
+  "ui.m77_btn_p4": "Sin Supresor",
+  "ui.m77_burst": "¡Cargar +200 Más!",
+  "ui.m77_reset": "Reiniciar M249"
 }

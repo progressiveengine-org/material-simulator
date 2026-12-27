@@ -1003,6 +1003,17 @@ struct Pe3DViewportApp {
   std::string last_sun38_json = "{}";
   std::string last_sun38_prof_json = "{}";
 
+  // Scene 121 (Tab #77): 3D M249 SAW 700+ Round Rapid-Fire & Suppressor Meltdown Lab
+  std::string m249_scen = "inconel_700_belt";
+  int m249_alloy = 0;
+  double m249_rds = 750.0, m249_rpm = 800.0, m249_spd = 3.5, m249_wind = 1.2;
+  bool m249_cut = false;
+  int m249_view = 0;
+  std::unique_ptr<ms::M249Meltdown3DSolver> m249_sim;
+  ms::M249MeltdownPeScene m249_pe{};
+  std::string last_m249_json = "{}";
+  std::string last_m249_prof_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -2696,6 +2707,35 @@ struct Pe3DViewportApp {
       orbit.target_yaw = -0.35; orbit.target_pitch = 0.52;
     } else {
       orbit.target_yaw = 0.26; orbit.target_pitch = 0.42;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
+  void rebuildM249() {
+    ms::M249MeltdownConfig c{};
+    c.scenario = ms::parseM249Scenario(m249_scen);
+    c.alloy = static_cast<ms::SuppressorAlloyKind>(std::clamp(m249_alloy, 0, 3));
+    c.target_rounds = std::clamp(m249_rds, 150.0, 1100.0);
+    c.base_rpm = std::clamp(m249_rpm, 650.0, 950.0);
+    c.fire_speed_mul = std::clamp(m249_spd, 0.5, 8.0);
+    c.ambient_wind_ms = std::clamp(m249_wind, 0.0, 5.0);
+    c.cutaway_baffles = m249_cut;
+    m249_sim = std::make_unique<ms::M249Meltdown3DSolver>(c);
+    // Warm up cleanly into incandescent rapid-fire climax so glowing barrel, flames, droop & suppressor rupture shine live!
+    const int warm = (c.scenario == ms::M249ScenarioKind::TitaniumSparkCatastrophe)
+                         ? 190
+                         : (c.scenario == ms::M249ScenarioKind::SteelCanBlowout ? 280 : 340);
+    for (int k = 0; k < warm; ++k) (void)m249_sim->step(0.025);
+    m249_pe = ms::buildM249Meltdown3DPEScene(*m249_sim);
+    ms::setM249MeltdownCameraView(m249_pe, m249_view);
+    if (m249_view == 1) {
+      orbit.target_yaw = 0.42; orbit.target_pitch = 0.22;
+    } else if (m249_view == 2) {
+      orbit.target_yaw = 0.02; orbit.target_pitch = 0.08;
+    } else if (m249_view == 3) {
+      orbit.target_yaw = 0.32; orbit.target_pitch = 0.26;
+    } else {
+      orbit.target_yaw = 0.38; orbit.target_pitch = 0.24;
     }
     orbit.target_zoom = 1.0;
   }
@@ -4419,7 +4459,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 120:  // Scene 120 (Tab #76): SOTA 3D Solar Photosphere, Sunspots & Coronal MHD!
-      default:
         if (!sun38_sim) rebuildSun38();
         if (sun38_sim && sun38_pe.scene) {
           if (!paused) {
@@ -4435,6 +4474,26 @@ struct Pe3DViewportApp {
             tx = -0.32; ty = 0.08; tz = -0.04; dist = 1.68;
           } else {
             tx = 0.0; ty = 0.28; tz = 0.0; dist = 2.68;
+          }
+        }
+        break;
+      case 121:  // Scene 121 (Tab #77): 3D M249 SAW 700+ Round Rapid-Fire & Suppressor Meltdown!
+      default:
+        if (!m249_sim) rebuildM249();
+        if (m249_sim && m249_pe.scene) {
+          if (!paused) {
+            (void)m249_sim->step(dt);
+            ms::syncM249Meltdown3DPEScene(m249_pe, *m249_sim);
+          }
+          sc = m249_pe.scene.get(); cam = m249_pe.camera.get();
+          if (m249_view == 1) {
+            tx = 0.50; ty = 0.26; tz = 0.0; dist = 0.56;
+          } else if (m249_view == 2) {
+            tx = 0.22; ty = 0.24; tz = 0.0; dist = 1.15;
+          } else if (m249_view == 3) {
+            tx = 0.52; ty = 0.26; tz = 0.0; dist = 0.48;
+          } else {
+            tx = 0.14; ty = 0.24; tz = 0.0; dist = 1.18;
           }
         }
         break;
@@ -5246,6 +5305,10 @@ struct Pe3DViewportApp {
         title = "Solar Photosphere & Corona Blackbody (3550 K Sunspot Umbra -> 5778 K Granules -> 20 MK Flare)"; unit = "K"; lo = 3500.0; mid = 5778.0; hi = 12000.0;
         grad = "linear-gradient(90deg,#0c0402,#7c2d12,#ea580c,#facc15,#fef9c3,#bae6fd)";
         break;
+      case 121:
+        title = "4150 CMV Barrel & Suppressor Blackbody Temperature (Blue Oxide 300 C -> Cherry 550 C -> Yellow-White 1050 C)"; unit = "C"; lo = 22.0; mid = 620.0; hi = 1150.0;
+        grad = "linear-gradient(90deg,#1e293b,#3b82f6,#7f1d1d,#dc2626,#f97316,#fef08a)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -5293,7 +5356,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 120);
+  const int next = std::clamp(scene_index, 0, 121);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -5438,6 +5501,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // SOTA 3/4 Solar Observatory framing for Bipolar Sunspots & 3D Coronal Magnetic Loops!
     g_app.orbit.target_yaw = 0.26;
     g_app.orbit.target_pitch = 0.42;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 121 && g_app.active_scene != 121) {
+    // Tactical 3/4 range framing looking directly at the M249 SAW, glowing barrel & suppressor!
+    g_app.orbit.target_yaw = 0.38;
+    g_app.orbit.target_pitch = 0.24;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -9340,6 +9408,62 @@ PE3D_EXPORT const char* pe3d_sun38_profile_json() {
   if (!g_app.sun38_sim) g_app.rebuildSun38();
   g_app.last_sun38_prof_json = g_app.sun38_sim ? g_app.sun38_sim->profileJson() : "{}";
   return g_app.last_sun38_prof_json.c_str();
+}
+
+// Scene 121 (Tab #77): 3D M249 SAW 700+ Round Rapid-Fire & Suppressor Meltdown Exports
+PE3D_EXPORT void pe3d_set_m249_params(
+    const char* scen, int alloy, double target_rds, double rpm, double speed_mul, double wind_ms,
+    int cutaway, int force_reset) {
+  const std::string ns = scen ? std::string(scen) : "inconel_700_belt";
+  const int na = std::clamp(alloy, 0, 3);
+  const bool need_rebuild = (force_reset != 0) || !g_app.m249_sim || (ns != g_app.m249_scen) || (na != g_app.m249_alloy);
+  g_app.m249_scen = ns;
+  g_app.m249_alloy = na;
+  g_app.m249_rds = std::clamp(target_rds, 150.0, 1100.0);
+  g_app.m249_rpm = std::clamp(rpm, 650.0, 950.0);
+  g_app.m249_spd = std::clamp(speed_mul, 0.5, 8.0);
+  g_app.m249_wind = std::clamp(wind_ms, 0.0, 5.0);
+  g_app.m249_cut = (cutaway != 0);
+  if (!g_app.ready) return;
+  if (need_rebuild) {
+    g_app.rebuildM249();
+  } else {
+    ms::M249MeltdownConfig c{};
+    c.scenario = ms::parseM249Scenario(g_app.m249_scen);
+    c.alloy = static_cast<ms::SuppressorAlloyKind>(g_app.m249_alloy);
+    c.target_rounds = g_app.m249_rds;
+    c.base_rpm = g_app.m249_rpm;
+    c.fire_speed_mul = g_app.m249_spd;
+    c.ambient_wind_ms = g_app.m249_wind;
+    c.cutaway_baffles = g_app.m249_cut;
+    g_app.m249_sim->updateLiveControls(c);
+    if (g_app.m249_pe.scene) ms::syncM249Meltdown3DPEScene(g_app.m249_pe, *g_app.m249_sim);
+  }
+}
+PE3D_EXPORT void pe3d_m249_burst() {
+  if (!g_app.m249_sim) g_app.rebuildM249();
+  if (!g_app.m249_sim) return;
+  g_app.m249_sim->triggerExtraBurst(200);
+  if (g_app.m249_pe.scene) ms::syncM249Meltdown3DPEScene(g_app.m249_pe, *g_app.m249_sim);
+}
+PE3D_EXPORT void pe3d_m249_set_view(int view_idx) {
+  g_app.m249_view = std::clamp(view_idx, 0, 3);
+  if (g_app.m249_pe.scene) ms::setM249MeltdownCameraView(g_app.m249_pe, g_app.m249_view);
+  if (g_app.m249_view == 1) { g_app.orbit.target_yaw = 0.42; g_app.orbit.target_pitch = 0.22; }
+  else if (g_app.m249_view == 2) { g_app.orbit.target_yaw = 0.02; g_app.orbit.target_pitch = 0.08; }
+  else if (g_app.m249_view == 3) { g_app.orbit.target_yaw = 0.32; g_app.orbit.target_pitch = 0.26; }
+  else { g_app.orbit.target_yaw = 0.38; g_app.orbit.target_pitch = 0.24; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_m249_status_json() {
+  if (!g_app.m249_sim) g_app.rebuildM249();
+  g_app.last_m249_json = g_app.m249_sim ? g_app.m249_sim->statusJson() : "{}";
+  return g_app.last_m249_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_m249_profile_json() {
+  if (!g_app.m249_sim) g_app.rebuildM249();
+  g_app.last_m249_prof_json = g_app.m249_sim ? g_app.m249_sim->profileJson() : "{}";
+  return g_app.last_m249_prof_json.c_str();
 }
 
 }  // extern "C"

@@ -858,5 +858,21 @@
   "ui.m76_btn_p3": "X-Klasse Flare",
   "ui.m76_btn_p4": "Sonnenrand 304 Å",
   "ui.m76_flare": "X-Flare / CME auslösen!",
-  "ui.m76_reset": "Sonnen-MHD zurücksetzen"
+  "ui.m76_reset": "Sonnen-MHD zurücksetzen",
+  "showcase.m249_meltdown_39": "3D M249 SAW 700+ Schuss Dauerfeuer & Schalldämpfer-Schmelze (4150 Lauf-Absenkung, Inconel / 17-4PH / Titan-Bersten)",
+  "ui.m77_scen": "M249 SAW 700+ Schuss Schmelztest",
+  "ui.m77_alloy": "Schalldämpfer-Legierung",
+  "ui.m77_view": "3D Schießstand-Kamera",
+  "ui.m77_rds": "Gurtlänge (Schuss)",
+  "ui.m77_rpm": "Basis-Kadenz M249 (Schuss/min; +13% gedämpft)",
+  "ui.m77_spd": "Zeitraffer (x)",
+  "ui.m77_wind": "Seitenwind für Rauch & Flammen (m/s)",
+  "ui.m77_cut": "Schalldämpfer-Schnittansicht (6 glühende Blenden)",
+  "ui.m77_plot": "Axiales Temperaturprofil: Patronenlager → Lauf → Schalldämpfer (°C)",
+  "ui.m77_btn_p1": "Inconel 750",
+  "ui.m77_btn_p2": "17-4PH Bersten",
+  "ui.m77_btn_p3": "Titan-Funken",
+  "ui.m77_btn_p4": "Ohne Dämpfer",
+  "ui.m77_burst": "+200 Schuss nachführen!",
+  "ui.m77_reset": "M249 zurücksetzen"
 }

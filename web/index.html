@@ -145,6 +145,7 @@
     <button class="tab" data-tab="volcanic_lava_36" data-cat="fluids" data-i18n="showcase.volcanic_lava_36">3D Volcanic Lava Flow, Basalt Crust Cracking &amp; Ocean Quench (Bingham-Arrhenius, Blackbody Glow, Obsidian &amp; 3D Steam)</button>
     <button class="tab" data-tab="liquid_metals_37" data-cat="fluids" data-i18n="showcase.liquid_metals_37">3D Liquid Metals &amp; Hand-Melting Alloys (Mercury 140° Floating Steel, Gallium 29.8°C Palm Melt, Golden Cesium &amp; Ga+Al LME)</button>
     <button class="tab" data-tab="solar_surface_38" data-cat="fluids" data-i18n="showcase.solar_surface_38">SOTA 3D Solar Photosphere, Sunspots &amp; Coronal MHD (DKIST Granules, Wilson Depression, SDO 171/304/131 A Loops &amp; X-Class Flare)</button>
+    <button class="tab" data-tab="m249_meltdown_39" data-cat="ballistics" data-i18n="showcase.m249_meltdown_39">3D M249 SAW 700+ Round Rapid-Fire &amp; Suppressor Meltdown (4150 Barrel Droop, Inconel / 17-4PH / Titanium Blowout &amp; Handguard Fire)</button>
   </nav>
 
   <main class="workspace">
@@ -3657,6 +3658,62 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m77" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m77_scen">M249 SAW 700+ Round Meltdown Experiment</span>
+          <select id="inp-m77-scen">
+            <option value="inconel_700_belt">M249 SAW + Inconel 718 Suppressor: Full 750-Round Continuous Belt Meltdown &amp; Barrel Droop</option>
+            <option value="steel_can_blowout">M249 SAW + 17-4PH Stainless Suppressor: Thermal Tube Split &amp; Side-Jet Blowout (~425 rds)</option>
+            <option value="titanium_spark_catastrophe">M249 SAW + Ti-6Al-4V Titanium Suppressor: Pyrophoric White-Spark Catastrophe (~285 rds)</option>
+            <option value="bare_unsuppressed_ref">M249 SAW Bare Flash Hider (Control): 750 Rounds Without Suppressor Backpressure / Heat Trap</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m77_alloy">Suppressor Tube &amp; Baffle Alloy</span>
+          <select id="inp-m77-alloy">
+            <option value="0">Inconel 718 Superalloy (Full-Auto MIL-SPEC, High Creep Resistance)</option>
+            <option value="1">17-4PH Stainless Steel (Rifle Can, Softens Sharply Above 600 C)</option>
+            <option value="2">Ti-6Al-4V Titanium (Lightweight, Low Conductivity &amp; Pyrophoric Sparks)</option>
+            <option value="3">None (Bare M249 Birdcage Flash Hider Control)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m77_view">3D Tactical Range Camera</span>
+          <select id="inp-m77-view">
+            <option value="0">3/4 Full M249 SAW &amp; Suppressor Range Hero (Belt, Casings, Glow &amp; Smoke)</option>
+            <option value="1">Suppressor Glow, Rupture Crack &amp; Molten Sparks Macro Close-Up</option>
+            <option value="2">Side Elevation: Cantilever Barrel Droop, Heatshield Glow &amp; Burning Handguard</option>
+            <option value="3">Suppressor Cutaway X-Ray (6 Glowing &amp; Eroding Internal Blast Baffles)</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m77_rds">Continuous Belt Target (Rounds)</span>: <strong id="val-m77-rds">750</strong></span>
+          <input id="inp-m77-rds" type="range" min="200" max="1000" step="50" value="750" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m77_rpm">Baseline M249 Cyclic Rate (RPM; +13% Suppressed)</span>: <strong id="val-m77-rpm">800</strong></span>
+          <input id="inp-m77-rpm" type="range" min="650" max="950" step="25" value="800" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m77_spd">Simulation Time Compression (x)</span>: <strong id="val-m77-spd">3.5</strong></span>
+          <input id="inp-m77-spd" type="range" min="0.5" max="6.0" step="0.5" value="3.5" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m77_wind">Range Crosswind Velocity (m/s)</span>: <strong id="val-m77-wind">1.2</strong></span>
+          <input id="inp-m77-wind" type="range" min="0" max="4.5" step="0.3" value="1.2" />
+        </label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:12px;cursor:pointer;">
+          <span><input id="inp-m77-cut" type="checkbox" style="width:auto;" /> <span data-i18n="ui.m77_cut">Cutaway Suppressor Tube (Expose 6 Glowing Internal Baffles)</span></span>
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m77_plot">Axial Temperature Profile: Chamber -> 4150 Barrel -> Blast Baffle -> Endcap (C)</span>
+          <canvas id="canvas-m77-plot" width="320" height="134" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#0b1120;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m77-p1" type="button" data-i18n="ui.m77_btn_p1">Inconel 750rd</button>
+          <button id="btn-m77-p2" type="button" data-i18n="ui.m77_btn_p2">17-4PH Blowout</button>
+          <button id="btn-m77-p3" type="button" data-i18n="ui.m77_btn_p3">Ti Sparks</button>
+          <button id="btn-m77-p4" type="button" data-i18n="ui.m77_btn_p4">Bare M249</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m77-burst" type="button" data-i18n="ui.m77_burst">Feed +200 Belt!</button>
+          <button id="btn-m77-reset" type="button" class="primary" data-i18n="ui.m77_reset">Reset M249</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -3762,8 +3819,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=119"></script>
+  <script src="quasiray_webgpu.js?v=120"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=119"></script>
+  <script src="app.js?v=120"></script>
 </body>
 </html>
