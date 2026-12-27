@@ -369,17 +369,18 @@ void QuantumComputingBloch3DSolver::prepareGrover() {
 }
 
 BlochVector3D QuantumComputingBloch3DSolver::evalBloch(int qubit) const {
+  // Index layout everywhere in this solver is i = (a << 1) | b with a = qubit 0 (most significant)
+  // and b = qubit 1. Reduced density matrix element r_mn is therefore obtained by tracing out the
+  // *other* qubit, i.e. summing rho[(m,o),(n,o)] for qubit 0 and rho[(o,m),(o,n)] for qubit 1.
   cplx r00{0.0, 0.0}, r01{0.0, 0.0}, r11{0.0, 0.0};
-  for (int a = 0; a < 2; ++a) {
-    for (int m = 0; m < 2; ++m) {
-      for (int n = 0; n < 2; ++n) {
-        const int i = (qubit == 0) ? (a * 2 + m) : (m * 2 + a);
-        const int j = (qubit == 0) ? (a * 2 + n) : (n * 2 + a);
-        if (m == 0 && n == 0) r00 += rho_[at(i, j)];
-        else if (m == 0 && n == 1) r01 += rho_[at(i, j)];
-        else if (m == 1 && n == 1) r11 += rho_[at(i, j)];
-      }
-    }
+  for (int o = 0; o < 2; ++o) {
+    const int i00 = (qubit == 0) ? ((0 << 1) | o) : ((o << 1) | 0);
+    const int i11 = (qubit == 0) ? ((1 << 1) | o) : ((o << 1) | 1);
+    const int i01 = (qubit == 0) ? ((0 << 1) | o) : ((o << 1) | 1);
+    const int i10 = (qubit == 0) ? ((1 << 1) | o) : ((o << 1) | 0);
+    r00 += rho_[at(i00, i00)];
+    r11 += rho_[at(i11, i11)];
+    r01 += rho_[at(i01, i10)];
   }
   BlochVector3D b{};
   b.x = 2.0 * std::real(r01);
