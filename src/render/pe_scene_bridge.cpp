@@ -37109,8 +37109,8 @@ FluidInstabilitiesLifPeScene buildFluidInstabilitiesLif3DPEScene(const FluidInst
 void syncFluidInstabilitiesLif3DPEScene(FluidInstabilitiesLifPeScene& pe_scene, const FluidInstabilitiesLif3DSolver& sim) {
   const auto& cfg = sim.config();
   const auto& s = sim.summary();
-  if (pe_scene.fluid_tex) {
-    pe_scene.fluid_tex->floatData = sim.fieldTexRGBA();
+  if (pe_scene.fluid_tex && pe_scene.fluid_tex->floatData) {
+    *pe_scene.fluid_tex->floatData = sim.fieldTexRGBA();
     pe_scene.fluid_tex->needsUpdate();
   }
   if (pe_scene.lif_params_u) {
