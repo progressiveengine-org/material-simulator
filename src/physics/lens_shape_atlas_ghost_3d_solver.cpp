@@ -229,6 +229,22 @@ void LensShapeAtlasGhost3DSolver::buildShape() {
   surfaces_.push_back(buildSurface(c1, true));
   surfaces_.push_back(buildSurface(c2, false));
 
+  // Grow the clear aperture until it actually contains the marginal ray on the deepest surface.
+  // `marginalFootprint` measures the real |y| the marginal ray reaches; the loop only ever
+  // enlarges the aperture, so a converging singlet keeps the nominal size it had before.
+  for (int pass = 0; pass < 6; ++pass) {
+    const double foot = marginalFootprint(marginal_h);
+    if (!std::isfinite(foot)) break;
+    const double need = foot * 1.04;
+    if (need <= aper || need > sphere_cap * 0.98) break;
+    aper = std::min(need, sphere_cap * 0.98);
+    for (auto& s : surfaces_) s.semi_aperture_mm = aper;
+  }
+  for (auto& s : surfaces_) {
+    const double cc = (std::abs(s.radius_mm) < 1.0e-12) ? 0.0 : (1.0 / s.radius_mm);
+    s.sag_edge_mm = evalConicAsphereSag(aper, cc, s.conic_k, s.a4, s.a6);
+  }
+
   if (conic_null) {
     // The third-order prediction k = -1/n^2 only nulls SA in the thin-lens limit. For a real thick
     // element at a finite f/#, solve the exact marginal-ray intercept with a bracketed secant on the
