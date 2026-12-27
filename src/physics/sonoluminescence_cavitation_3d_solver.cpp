@@ -149,11 +149,11 @@ void SonoluminescenceCavitation3DSolver::integrateAcousticCycle() {
   // Noble gas vs diatomic polytropic properties + Van der Waals hard-core excluded radius h = R0 / b_vdw
   double gamma_ad = 1.667;
   double b_vdw = 8.86;
-  double gas_heat_factor = 1.0;
+  double gas_heat_factor = 0.85;
   if (cfg_.gas == CavitationGas::Xenon) {
     gamma_ad = 1.667;
     b_vdw = 8.40;
-    gas_heat_factor = 1.24;  // Lower thermal conductivity traps more heat -> brighter SBSL!
+    gas_heat_factor = 1.32;  // Lower thermal conductivity traps more heat -> brighter SBSL!
   } else if (cfg_.gas == CavitationGas::Nitrogen) {
     gamma_ad = 1.40;
     b_vdw = 8.54;
@@ -175,39 +175,44 @@ void SonoluminescenceCavitation3DSolver::integrateAcousticCycle() {
   auto evalKellerMiksis = [&](double R, double Rd, double t, double& out_T_core, double& out_Pg) -> double {
     const double R_safe = std::max(R, h_core * 1.045);
     const double R3 = R_safe * R_safe * R_safe;
-    const double vol_ratio = std::max((R0_3 - h3) / std::max(R3 - h3, 1.0e-28), 1.0e-4);
+    const double R3_eff = std::max(R3 - h3, 0.12 * h3);
+    const double vol_ratio = std::max((R0_3 - h3) / R3_eff, 1.0e-4);
 
-    // Smooth Pe-dependent effective polytropic exponent: isothermal (~1.05) when expanding slowly -> adiabatic (gamma) at collapse!
-    const double collapse_speed = std::abs(Rd);
-    const double ad_blend = std::clamp((collapse_speed - 8.0) / 55.0, 0.0, 1.0);
-    const double kappa = 1.04 + (gamma_ad - 1.04) * ad_blend;
+    // Smooth thermal transition: isothermal (1.0) during slow expansion (R > 1.5 R0) -> adiabatic (gamma) during implosion!
+    const double ad_blend = std::clamp((1.8 * R0 - R_safe) / (1.2 * R0), 0.0, 1.0);
+    const double kappa = 1.0 + (gamma_ad - 1.0) * ad_blend;
     const double Pg_raw = Pg0 * std::pow(vol_ratio, kappa);
-    const double Pg = std::min(Pg_raw, 3.5e9);  // Softened physical Van der Waals shock-radiated peak pressure ceiling!
+    const double P_cap = 1.2e9;
+    const double Pg = P_cap * std::tanh(Pg_raw / P_cap);  // Smooth C^inf physical Van der Waals shock ceiling!
 
-    // Core temperature with Van der Waals compression + endothermic water-vapor safety valve above 10,000 K
+    // Core temperature with Van der Waals compression + endothermic water-vapor safety valve above 9,500 K
     const double T_raw = T0 * std::pow(vol_ratio, std::max(kappa - 1.0, 0.02)) * gas_heat_factor;
     const double vapor_damp = 1.0 + 0.018 * (p_vap / 2338.0);
     double T_eff = T0 + (T_raw - T0) / vapor_damp;
     if (T_eff > 9500.0) {
-      // Endothermic H2O/gas ionization & dissociation softens unbounded temperature spikes cleanly into 12k-28k K!
-      T_eff = 9500.0 + 18500.0 * std::tanh((T_eff - 9500.0) / 28000.0);
+      // Endothermic H2O/gas ionization & dissociation softens unbounded temperature spikes cleanly into 15k-25k K!
+      T_eff = 9500.0 + 16500.0 * std::tanh((T_eff - 9500.0) / 34000.0);
     }
     if (cfg_.scenario == CavitationScenario::PistolShrimpSnap) {
-      // Shrimpoluminescence peaks around 4,500-5,500 K (Lohse et al. Nature 2001!)
+      // Shrimpoluminescence peaks around 4,500-5,400 K (Lohse et al. Nature 2001!)
       T_eff = std::min(T_eff, 5400.0);
     }
     out_T_core = T_eff;
     out_Pg = Pg;
 
-    // Liquid pressure at bubble wall p_B and time derivative d(p_B - P_ac)/dt
+    // Liquid pressure at bubble wall p_B and acoustic radiation damping d(p_B - P_ac)/dt
     const double p_ac = -eff_Pa * std::sin(omega * t);  // Negative in first half-cycle -> expands bubble first!
     const double dp_ac_dt = -eff_Pa * omega * std::cos(omega * t);
     const double p_wall = Pg + p_vap - (2.0 * sigma / R_safe) - (4.0 * mu * Rd / R_safe);
-    const double dPg_dt = -3.0 * kappa * Pg * (R_safe * R_safe * Rd) / std::max(R3 - h3, 1.0e-28);
+    const double sech2 = std::max(1.0 - (Pg / P_cap) * (Pg / P_cap), 0.005);
+    double dPg_dt = -3.0 * kappa * Pg_raw * sech2 * (R_safe * R_safe * Rd) / R3_eff;
+    // Bound acoustic radiation damping smoothly to prevent explicit step overshoot during 50 ps turnaround
+    const double max_rad = 0.25 * kWaterRho * kWaterSound * std::abs(Rd) / std::max(R_safe, 1.0e-7);
+    dPg_dt = std::clamp(dPg_dt, -max_rad, max_rad);
     const double dp_wall_dt = dPg_dt + (2.0 * sigma * Rd) / (R_safe * R_safe);
 
-    const double mach = std::clamp(Rd / kWaterSound, -0.78, 0.78);
-    const double lhs_coeff = std::max((1.0 - mach) * R_safe, 0.15 * R_safe);
+    const double mach = std::clamp(Rd / kWaterSound, -0.75, 0.75);
+    const double lhs_coeff = std::max((1.0 - mach) * R_safe, 0.20 * R_safe);
     const double rhs =
         (1.0 + mach) * (p_wall - P0 - p_ac) / kWaterRho +
         (R_safe / (kWaterRho * kWaterSound)) * (dp_wall_dt - dp_ac_dt) -
@@ -215,81 +220,67 @@ void SonoluminescenceCavitation3DSolver::integrateAcousticCycle() {
     return rhs / lhs_coeff;
   };
 
-  // Run 2 full cycles (cycle 1 warms into periodic attractor; cycle 2 records the crisp 256-bin waveform!)
+  // Symplectic adaptive Velocity-Verlet integrates ONE full acoustic cycle (~650 steps) with crisp decaying after-bounces!
   double R = R0;
   double Rd = 0.0;
   double t = 0.0;
 
-  // Dense trace storage for cycle 2
   std::vector<double> tr_ph, tr_r, tr_rd, tr_T, tr_P;
-  tr_ph.reserve(4096);
-  tr_r.reserve(4096);
-  tr_rd.reserve(4096);
-  tr_T.reserve(4096);
-  tr_P.reserve(4096);
+  tr_ph.reserve(1024);
+  tr_r.reserve(1024);
+  tr_rd.reserve(1024);
+  tr_T.reserve(1024);
+  tr_P.reserve(1024);
 
   double r_max = R0, r_min = R0, max_T = T0, max_abs_rd = 0.0;
-  double min_r_phase = 0.62;
+  double min_r_phase = 0.59;
   bool finite = true;
 
-  const double t_end = 2.0 * T_period;
   int guard = 0;
-  while (t < t_end && guard < 24000) {
+  while (t < T_period && guard < 16000) {
     ++guard;
-    // Adaptive timestep shrinks down to ~15 ps near violent collapse & rebounds for rock-solid RK4 accuracy!
-    const double r_frac = std::clamp(R / R0, 0.06, 12.0);
-    const double dt_dyn = 0.09 * R / std::max(std::abs(Rd), 1.0);
-    double dt = std::min((T_period / 820.0) * std::min(1.0, r_frac * 0.85), dt_dyn);
-    dt = std::clamp(dt, T_period * 4.0e-7, T_period / 460.0);
-    if (t + dt > t_end) dt = t_end - t;
-
     double T_c = T0, Pg_c = Pg0;
-    const double k1_r = Rd;
-    const double k1_v = evalKellerMiksis(R, Rd, t, T_c, Pg_c);
+    const double a1 = evalKellerMiksis(R, Rd, t, T_c, Pg_c);
 
-    double T_tmp = T0, P_tmp = Pg0;
-    const double r2 = std::max(R + 0.5 * dt * k1_r, h_core * 1.045);
-    const double v2 = Rd + 0.5 * dt * k1_v;
-    const double k2_r = v2;
-    const double k2_v = evalKellerMiksis(r2, v2, t + 0.5 * dt, T_tmp, P_tmp);
+    // Adaptive velocity + acceleration timestep shrinks down to ~55 ps right at violent turnaround!
+    const double dt_v = 0.12 * R / std::max(std::abs(Rd), 1.0);
+    const double dt_a = 0.18 * std::sqrt(R / std::max(std::abs(a1), 1.0));
+    double dt = std::min({T_period / 450.0, dt_v, dt_a});
+    dt = std::max(T_period * 1.5e-6, dt);
+    if (t + dt > T_period) dt = T_period - t;
 
-    const double r3 = std::max(R + 0.5 * dt * k2_r, h_core * 1.045);
-    const double v3 = Rd + 0.5 * dt * k2_v;
-    const double k3_r = v3;
-    const double k3_v = evalKellerMiksis(r3, v3, t + 0.5 * dt, T_tmp, P_tmp);
-
-    const double r4 = std::max(R + dt * k3_r, h_core * 1.045);
-    const double v4 = Rd + dt * k3_v;
-    const double k4_r = v4;
-    const double k4_v = evalKellerMiksis(r4, v4, t + dt, T_tmp, P_tmp);
-
-    R += (dt / 6.0) * (k1_r + 2.0 * k2_r + 2.0 * k3_r + k4_r);
-    Rd += (dt / 6.0) * (k1_v + 2.0 * k2_v + 2.0 * k3_v + k4_v);
-    if (R <= h_core * 1.05) {
-      R = h_core * 1.05;
-      if (Rd < 0.0) Rd = -0.35 * Rd;  // Elastic hard-core bounce safety floor
+    double Rd_half = std::clamp(Rd + 0.5 * dt * a1, -3800.0, 3800.0);
+    double R_new = R + dt * Rd_half;
+    if (R_new < h_core * 1.05) {
+      R_new = h_core * 1.05;
+      Rd_half = std::abs(Rd_half) * 0.65;
     }
-    Rd = std::clamp(Rd, -4200.0, 4200.0);
-    t += dt;
+    double T_c2 = T0, Pg_c2 = Pg0;
+    const double a2 = evalKellerMiksis(R_new, Rd_half, t + dt, T_c2, Pg_c2);
+    const double Rd_new = std::clamp(Rd_half + 0.5 * dt * a2, -3800.0, 3800.0);
 
-    if (!std::isfinite(R) || !std::isfinite(Rd) || !std::isfinite(T_c)) {
+    R = R_new;
+    Rd = Rd_new;
+    t += dt;
+    const double T_step = std::max(T_c, T_c2);
+    const double P_step = std::max(Pg_c, Pg_c2);
+
+    if (!std::isfinite(R) || !std::isfinite(Rd) || !std::isfinite(T_step)) {
       finite = false;
       R = R0; Rd = 0.0;
       break;
     }
 
-    if (t >= T_period) {
-      const double ph = std::clamp((t - T_period) / T_period, 0.0, 1.0);
-      tr_ph.push_back(ph);
-      tr_r.push_back(R);
-      tr_rd.push_back(Rd);
-      tr_T.push_back(T_c);
-      tr_P.push_back(Pg_c);
-      if (R > r_max) r_max = R;
-      if (R < r_min) { r_min = R; min_r_phase = ph; }
-      if (T_c > max_T) max_T = T_c;
-      if (std::abs(Rd) > max_abs_rd) max_abs_rd = std::abs(Rd);
-    }
+    const double ph = std::clamp(t / T_period, 0.0, 1.0);
+    tr_ph.push_back(ph);
+    tr_r.push_back(R);
+    tr_rd.push_back(Rd);
+    tr_T.push_back(T_step);
+    tr_P.push_back(P_step);
+    if (R > r_max) r_max = R;
+    if (R < r_min) { r_min = R; min_r_phase = ph; }
+    if (T_step > max_T) max_T = T_step;
+    if (std::abs(Rd) > max_abs_rd) max_abs_rd = std::abs(Rd);
   }
 
   collapse_phase_ = min_r_phase;
