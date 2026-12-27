@@ -144,6 +144,8 @@
     seismic_tmd_skyscraper_57: 139,
     double_pendulum_chaos_58: 140,
     metamaterial_cloak_fdtd_59: 141,
+    atmospheric_reentry_plasma_60: 142,
+    galaxy_merger_nbody_61: 143,
   };
 
   let pe3dDebounceTimer = 0;
@@ -473,6 +475,12 @@
     }
     if (activeTab === "metamaterial_cloak_fdtd_59") {
       sc = 141;
+    }
+    if (activeTab === "atmospheric_reentry_plasma_60") {
+      sc = 142;
+    }
+    if (activeTab === "galaxy_merger_nbody_61") {
+      sc = 143;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1787,6 +1795,29 @@
           ["string", "number", "number", "number", "number", "number", "number"],
           [sc97, wl, r2, ne, rl, it, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "atmospheric_reentry_plasma_60") {
+        const sc98 = document.getElementById("inp-m98-scen").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const vv = pNum("inp-m98-v", 11.0);
+        const al = pNum("inp-m98-alt", 58.0);
+        const ao = pNum("inp-m98-aoa", 18.0);
+        const ms = document.getElementById("inp-m98-mars").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_reentry_params", null,
+          ["string", "number", "number", "number", "number", "number", "number"],
+          [sc98, vv, al, ao, sc98 === "crew_dragon_leo" ? 3.8 : 4.69, ms, immediate ? 1 : 0]);
+      }
+      if (scope === "all" || scope === "galaxy_merger_nbody_61") {
+        const sc99 = document.getElementById("inp-m99-scen").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const dm = pNum("inp-m99-dm", 1.0);
+        const rt = pNum("inp-m99-ratio", 0.78);
+        const bb = pNum("inp-m99-b", 1.35);
+        const fr = pNum("inp-m99-fric", 0.14);
+        const ic = pNum("inp-m99-inc", 36);
+        pe3dMod.ccall("pe3d_set_galaxy_params", null,
+          ["string", "number", "number", "number", "number", "number", "number"],
+          [sc99, dm, rt, bb, fr, ic, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1797,7 +1828,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52" || scope === "acoustic_levitation_hologram_53" || scope === "belousov_zhabotinsky_3d_54" || scope === "lhc_higgs_calorimeter_55" || scope === "origami_auxetic_metamaterial_56" || scope === "seismic_tmd_skyscraper_57" || scope === "double_pendulum_chaos_58" || scope === "metamaterial_cloak_fdtd_59");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52" || scope === "acoustic_levitation_hologram_53" || scope === "belousov_zhabotinsky_3d_54" || scope === "lhc_higgs_calorimeter_55" || scope === "origami_auxetic_metamaterial_56" || scope === "seismic_tmd_skyscraper_57" || scope === "double_pendulum_chaos_58" || scope === "metamaterial_cloak_fdtd_59" || scope === "atmospheric_reentry_plasma_60" || scope === "galaxy_merger_nbody_61");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1806,7 +1837,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=146";
+  const WASM_VER = "v=148";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -5118,6 +5149,8 @@
       document.getElementById("panel-m95").classList.toggle("hidden", activeTab !== "seismic_tmd_skyscraper_57");
       document.getElementById("panel-m96").classList.toggle("hidden", activeTab !== "double_pendulum_chaos_58");
       document.getElementById("panel-m97").classList.toggle("hidden", activeTab !== "metamaterial_cloak_fdtd_59");
+      document.getElementById("panel-m98").classList.toggle("hidden", activeTab !== "atmospheric_reentry_plasma_60");
+      document.getElementById("panel-m99").classList.toggle("hidden", activeTab !== "galaxy_merger_nbody_61");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -13547,6 +13580,202 @@
       "90° PHOTONIC-CRYSTAL DEFECT WAVEGUIDE: > 100x bandgap confinement bends EM waves sharply around a 90° corner!");
   });
 
+  // Tab #98 (Scene 142): 3D Hypersonic Space-Capsule Atmospheric Reentry & Saha Radio-Blackout Lab
+  function drawReentryCorridorPlot(pd) {
+    const cv = document.getElementById("canvas-m98-plot");
+    if (!cv || !pd || !pd.pts || pd.pts.length < 2) return;
+    const c2 = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c2.fillStyle = "#02040a"; c2.fillRect(0, 0, W, H);
+
+    const pts = pd.pts;
+    const toX = (alt) => 10 + ((alt - 28.0) / 70.0) * (W - 20);
+    // Log scale for plasma frequency 0.05 GHz .. 200 GHz!
+    const toY = (fp) => {
+      const lv = Math.log10(Math.max(0.05, Math.min(250.0, fp)));
+      return (H - 14) - ((lv - Math.log10(0.05)) / (Math.log10(250.0) - Math.log10(0.05))) * (H - 28);
+    };
+
+    // S-Band (2.2 GHz) & Ka-Band (32 GHz) Radio Blackout Thresholds!
+    const yS = toY(2.2), yKa = toY(32.0);
+    c2.strokeStyle = "#f97316"; c2.lineWidth = 1; c2.setLineDash([4, 3]);
+    c2.beginPath(); c2.moveTo(10, yS); c2.lineTo(W - 10, yS); c2.stroke();
+    c2.strokeStyle = "#ef4444";
+    c2.beginPath(); c2.moveTo(10, yKa); c2.lineTo(W - 10, yKa); c2.stroke();
+    c2.setLineDash([]);
+
+    // Plasma cutoff curve f_p(alt)
+    c2.strokeStyle = "#a855f7"; c2.lineWidth = 2.2;
+    c2.beginPath();
+    pts.forEach((p, i) => {
+      const px = toX(p.alt), py = toY(p.fp);
+      if (i === 0) c2.moveTo(px, py); else c2.lineTo(px, py);
+    });
+    c2.stroke();
+
+    // Current capsule operating altitude cursor!
+    const cx = toX(Math.max(28, Math.min(98, Number(pd.cur_alt ?? 58))));
+    c2.strokeStyle = "#fde047"; c2.lineWidth = 1.6;
+    c2.beginPath(); c2.moveTo(cx, 14); c2.lineTo(cx, H - 14); c2.stroke();
+
+    c2.fillStyle = "#cbd5e1"; c2.font = "10px monospace";
+    c2.fillText("Plasma f_p(h) | S-Band 2.2 & Ka 32 GHz", 8, 11);
+    c2.fillText("28 km", 8, H - 2);
+    c2.fillText("98 km", W - 36, H - 2);
+  }
+
+  function applyReentryPreset(scen, v, alt, aoa, mars, viewIdx, msg) {
+    document.getElementById("inp-m98-scen").value = scen;
+    document.getElementById("inp-m98-v").value = String(v);
+    document.getElementById("val-m98-v").textContent = Number(v).toFixed(1);
+    document.getElementById("inp-m98-alt").value = String(alt);
+    document.getElementById("val-m98-alt").textContent = Number(alt).toFixed(1);
+    document.getElementById("inp-m98-aoa").value = String(aoa);
+    document.getElementById("val-m98-aoa").textContent = String(Math.round(aoa));
+    document.getElementById("inp-m98-mars").checked = !!mars;
+    document.getElementById("inp-m98-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("atmospheric_reentry_plasma_60", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_reentry_set_view", null, ["number"], [viewIdx]);
+    if (msg) showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m98-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m98-scen").value;
+    if (s === "crew_dragon_leo") applyReentryPreset(s, 7.6, 62.0, 15, false, 0, "SPACEX CREW DRAGON LEO (Mach 25): PICA-X ablative heat shield, S-Band blocked (23.5 GHz) while Ka-Band clears!");
+    else if (s === "mars_perseverance_edl") applyReentryPreset(s, 5.6, 38.0, 16, true, 0, "NASA MARS 2020 PERSEVERANCE CO2 EDL: 70° sphere-cone aeroshell wrapped in crimson-magenta ionized CO2 plasma!");
+    else if (s === "high_alt_entry_clear") applyReentryPreset(s, 3.2, 92.0, 14, false, 0, "HIGH-ALTITUDE ENTRY INTERFACE (92 km): Rarefied upper thermosphere (f_p = 0.08 GHz) — RADIO COMMUNICATIONS CLEAR!");
+    else applyReentryPreset(s, 11.0, 58.0, 18, false, 0, "APOLLO LUNAR RETURN (Mach 36, 11.0 km/s): 11,800 K violet-white bow shock & TOTAL S/Ka-Band Radio Blackout!");
+  });
+  document.getElementById("inp-m98-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m98-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_reentry_set_view", null, ["number"], [v]);
+  });
+  document.getElementById("inp-m98-mars").addEventListener("change", () => {
+    pushSlidersToPe3D("atmospheric_reentry_plasma_60", true);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m98-v", "inp-m98-alt", "inp-m98-aoa"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const v = parseFloat(document.getElementById(id).value);
+      document.getElementById(id.replace("inp-", "val-")).textContent =
+        id === "inp-m98-aoa" ? String(Math.round(v)) : v.toFixed(1);
+      pushSlidersToPe3D("atmospheric_reentry_plasma_60", true);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m98-p1").addEventListener("click", () => {
+    applyReentryPreset("apollo_lunar_return", 11.0, 58.0, 18, false, 0,
+      "APOLLO LUNAR RETURN (Mach 36): 11,800 K detached Billig bow shock + Sutton-Graves heating + 93 GHz Total Blackout!");
+  });
+  document.getElementById("btn-m98-p2").addEventListener("click", () => {
+    applyReentryPreset("crew_dragon_leo", 7.6, 62.0, 15, false, 0,
+      "CREW DRAGON LEO REENTRY (Mach 25): S-Band 2.2 GHz blocked by ionized sheath while Ka-Band 32 GHz penetrates!");
+  });
+  document.getElementById("btn-m98-p3").addEventListener("click", () => {
+    applyReentryPreset("mars_perseverance_edl", 5.6, 38.0, 16, true, 0,
+      "MARS PERSEVERANCE CO2 AEROSHELL: Crimson-magenta Martian CO2 shock plasma & rusty red planetary limb below!");
+  });
+  document.getElementById("btn-m98-p4").addEventListener("click", () => {
+    applyReentryPreset("high_alt_entry_clear", 3.2, 92.0, 14, false, 0,
+      "HIGH-ALTITUDE ENTRY (92 km, 3.2 km/s): Faint plasma sheath (f_p = 0.08 GHz) — ALL RADIO BANDS CLEAR!");
+  });
+
+  // Tab #99 (Scene 143): 3D Symplectic N-Body Colliding Spiral Galaxies & Vera Rubin Dark-Matter Lab
+  function drawGalaxyRotationCurve(pd) {
+    const cv = document.getElementById("canvas-m99-plot");
+    if (!cv || !pd || !pd.pts || pd.pts.length < 2) return;
+    const c2 = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c2.fillStyle = "#01030a"; c2.fillRect(0, 0, W, H);
+
+    const pts = pd.pts;
+    const toX = (r) => 10 + (r / 26.0) * (W - 20);
+    const toY = (v) => (H - 14) - (Math.min(300.0, v) / 300.0) * (H - 28);
+
+    // Baryonic Keplerian falloff (Amber, dashed)
+    c2.strokeStyle = "#f59e0b"; c2.lineWidth = 1.6; c2.setLineDash([4, 3]);
+    c2.beginPath();
+    pts.forEach((p, i) => {
+      const px = toX(p.r), py = toY(p.v_kep);
+      if (i === 0) c2.moveTo(px, py); else c2.lineTo(px, py);
+    });
+    c2.stroke();
+    c2.setLineDash([]);
+
+    // Full Dark-Matter Halo flat rotation curve (Cyan, bold)
+    c2.strokeStyle = "#22d3ee"; c2.lineWidth = 2.4;
+    c2.beginPath();
+    pts.forEach((p, i) => {
+      const px = toX(p.r), py = toY(p.v_dm);
+      if (i === 0) c2.moveTo(px, py); else c2.lineTo(px, py);
+    });
+    c2.stroke();
+
+    c2.fillStyle = "#cbd5e1"; c2.font = "10px monospace";
+    c2.fillText("Vera Rubin v(r): Dark Halo Cyan vs Kepler Gold", 8, 11);
+    c2.fillText("0 kpc", 8, H - 2);
+    c2.fillText("26 kpc", W - 38, H - 2);
+  }
+
+  function applyGalaxyPreset(scen, dm, ratio, b, fric, inc, viewIdx, msg) {
+    document.getElementById("inp-m99-scen").value = scen;
+    document.getElementById("inp-m99-dm").value = String(dm);
+    document.getElementById("val-m99-dm").textContent = Number(dm).toFixed(2);
+    document.getElementById("inp-m99-ratio").value = String(ratio);
+    document.getElementById("val-m99-ratio").textContent = Number(ratio).toFixed(2);
+    document.getElementById("inp-m99-b").value = String(b);
+    document.getElementById("val-m99-b").textContent = Number(b).toFixed(2);
+    document.getElementById("inp-m99-fric").value = String(fric);
+    document.getElementById("val-m99-fric").textContent = Number(fric).toFixed(2);
+    document.getElementById("inp-m99-inc").value = String(inc);
+    document.getElementById("val-m99-inc").textContent = String(Math.round(inc));
+    document.getElementById("inp-m99-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("galaxy_merger_nbody_61", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_galaxy_set_view", null, ["number"], [viewIdx]);
+    if (msg) showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m99-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m99-scen").value;
+    if (s === "milky_way_andromeda") applyGalaxyPreset(s, 1.0, 1.05, 0.72, 0.20, 42, 0, "MILKOMEDA MAJOR MERGER: Chandrasekhar dynamical friction drags both nuclei together into a blazing starburst elliptical!");
+    else if (s === "cartwheel_ring_galaxy") applyGalaxyPreset(s, 1.0, 0.45, 0.18, 0.10, 15, 1, "CARTWHEEL RING GALAXY: A compact intruder plunges vertically through the disk, launching an expanding radial starburst ring!");
+    else if (s === "vera_rubin_dark_matter") applyGalaxyPreset(s, 1.0, 0.78, 1.35, 0.14, 24, 1, "VERA RUBIN DARK-MATTER SPIRAL: Flat v(r) rotation curve (225 km/s) vs Keplerian baryonic falloff (135 km/s)!");
+    else applyGalaxyPreset(s, 1.0, 0.78, 1.35, 0.14, 36, 0, "TOOMRE ANTENNAE NGC 4038/4039: Prograde grazing passage sweeps out twin 200-kpc tidal tails & a stellar bridge!");
+  });
+  document.getElementById("inp-m99-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m99-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_galaxy_set_view", null, ["number"], [v]);
+  });
+  ["inp-m99-dm", "inp-m99-ratio", "inp-m99-b", "inp-m99-fric", "inp-m99-inc"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const v = parseFloat(document.getElementById(id).value);
+      document.getElementById(id.replace("inp-", "val-")).textContent =
+        id === "inp-m99-inc" ? String(Math.round(v)) : v.toFixed(2);
+      pushSlidersToPe3D("galaxy_merger_nbody_61", true);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m99-p1").addEventListener("click", () => {
+    applyGalaxyPreset("antennae_tidal_tails", 1.0, 0.78, 1.35, 0.14, 36, 0,
+      "TOOMRE ANTENNAE TIDAL TAILS: Two grand-design spirals sweep out 200-kpc tidal arms and collide in a starburst nucleus!");
+  });
+  document.getElementById("btn-m99-p2").addEventListener("click", () => {
+    applyGalaxyPreset("milky_way_andromeda", 1.0, 1.05, 0.72, 0.20, 42, 0,
+      "MILKOMEDA: Our Milky Way and Andromeda merge into a giant elliptical, with dynamical friction concentrating the nuclei!");
+  });
+  document.getElementById("btn-m99-p3").addEventListener("click", () => {
+    applyGalaxyPreset("cartwheel_ring_galaxy", 1.0, 0.45, 0.18, 0.10, 15, 1,
+      "CARTWHEEL RING GALAXY: Vertical bullseye plunge sends a brilliant ring of triggered star formation racing outward!");
+  });
+  document.getElementById("btn-m99-p4").addEventListener("click", () => {
+    applyGalaxyPreset("vera_rubin_dark_matter", 1.0, 0.78, 1.35, 0.14, 24, 1,
+      "VERA RUBIN ROTATION CURVE: Flat outer velocities demand a massive dark-matter halo — exactly as observed in 1970s!");
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -15755,6 +15984,64 @@
     updateTelemetry(items, sc === "uncloaked_scatter" ? "warn" : "safe", banner);
   }
 
+  function renderTab98Reentry60() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_reentry_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_reentry_plot_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.pts) drawReentryCorridorPlot(pd);
+
+    ctx.fillStyle = "#02040a"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#f97316"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 142: 3D Hypersonic Space-Capsule Reentry (Mach 36), Billig Bow Shock & Radio Blackout Lab", 22, 30);
+
+    const items = [
+      ["Hypersonic Bow Shock", `Mach ${Number(s.mach ?? 36.1).toFixed(1)} | Billig Standoff: ${Number(s.standoff_m ?? 0.67).toFixed(3)} m | T_shock: ${Number(s.t_shock ?? 11856).toFixed(0)} K`],
+      ["Sutton-Graves Heating", `Conv: ${Number(s.q_conv ?? 2.17).toFixed(2)} MW/m² | Rad: ${Number(s.q_rad ?? 3.1).toFixed(2)} MW/m² | Shield: ${Number(s.t_shield ?? 2700).toFixed(0)} K`],
+      ["Saha Radio Blackout", `Plasma f_p: ${Number(s.fp_ghz ?? 93.8).toFixed(2)} GHz | S-Band (2.2): ${s.s_blk ? "BLOCKED" : "CLEAR"} | Ka (32): ${s.ka_blk ? "BLOCKED" : "CLEAR"}`],
+      ["TPS Ablation & Load", `PICA Char Rate: ${Number(s.ablation ?? 2.1).toFixed(2)} mm/s | Load: ${Number(s.decel_g ?? 6.5).toFixed(1)} g | Alt: ${Number(s.alt_km ?? 58).toFixed(0)} km`],
+    ];
+    const banner = s.ka_blk
+      ? `TOTAL RADIO BLACKOUT (S & Ka BLOCKED): f_p = ${Number(s.fp_ghz ?? 93.8).toFixed(1)} GHz | MACH ${Number(s.mach ?? 36.1).toFixed(1)} | SHOCK ${Number(s.t_shock ?? 11856).toFixed(0)} K!`
+      : (s.s_blk
+        ? `S-BAND RADIO BLACKOUT ACTIVE (f_p = ${Number(s.fp_ghz ?? 23.5).toFixed(1)} GHz > 2.2 GHz) | Ka-BAND 32 GHz CLEAR!`
+        : `RADIO TELEMETRY CLEAR (f_p = ${Number(s.fp_ghz ?? 0.08).toFixed(2)} GHz < 2.2 GHz) | HIGH-ALTITUDE ENTRY INTERFACE!`);
+    updateTelemetry(items, s.s_blk ? "warn" : "safe", banner);
+  }
+
+  function renderTab99Galaxy61() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_galaxy_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_galaxy_plot_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.pts) drawGalaxyRotationCurve(pd);
+
+    ctx.fillStyle = "#01030a"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#22d3ee"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 143: 3D Symplectic N-Body Colliding Spiral Galaxies & Vera Rubin Dark-Matter Rotation Curve", 22, 30);
+
+    const items = [
+      ["Galactic Cores", `Separation: ${Number(s.sep_kpc ?? 26).toFixed(1)} kpc | Min: ${Number(s.min_sep ?? 12).toFixed(1)} kpc | t = ${Number(s.t_myr ?? 380).toFixed(0)} Myr`],
+      ["N-Body Disk Stars", `Live Stars: ${s.stars ?? 3200} | Tidal Escapers (>29 kpc): ${s.tidal_stars ?? 140} | Tidal Tail: ${Number(s.tail_kpc ?? 52).toFixed(1)} kpc`],
+      ["Rotation Curve v(r)", `Dark Halo: ${Number(s.v_outer ?? 225).toFixed(0)} km/s | Keplerian: ${Number(s.kepler_v ?? 135).toFixed(0)} km/s | Halo x${Number(s.dm_halo ?? 1.0).toFixed(2)}`],
+      ["Starburst & Symplectic", `SFR: ${Number(s.sfr ?? 4.2).toFixed(1)} M_sun/yr | Core |dE/E|: ${Number(s.e_drift ?? 1e-4).toExponential(2)}`],
+    ];
+    const banner = s.merged
+      ? `GALACTIC NUCLEI MERGED (${Number(s.min_sep ?? 5).toFixed(1)} kpc PERICENTER PASS): STARBURST SFR = ${Number(s.sfr ?? 40).toFixed(1)} M_sun/yr!`
+      : (s.scenario === "vera_rubin_dark_matter"
+        ? `VERA RUBIN FLAT ROTATION CURVE: v(18 kpc) = ${Number(s.v_outer ?? 225).toFixed(0)} km/s vs KEPLERIAN ${Number(s.kepler_v ?? 135).toFixed(0)} km/s — DARK MATTER CONFIRMED!`
+        : `N-BODY TIDAL ENCOUNTER: ${s.stars ?? 3200} LIVE STARS | TIDAL TAIL EXTENT = ${Number(s.tail_kpc ?? 52).toFixed(1)} kpc | SFR = ${Number(s.sfr ?? 4).toFixed(1)} M_sun/yr!`);
+    updateTelemetry(items, s.merged ? "warn" : "safe", banner);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -15892,6 +16179,8 @@
     else if (activeTab === "seismic_tmd_skyscraper_57") renderTab95SeismicTmd57();
     else if (activeTab === "double_pendulum_chaos_58") renderTab96DoublePendulum58();
     else if (activeTab === "metamaterial_cloak_fdtd_59") renderTab97MetaFdtd59();
+    else if (activeTab === "atmospheric_reentry_plasma_60") renderTab98Reentry60();
+    else if (activeTab === "galaxy_merger_nbody_61") renderTab99Galaxy61();
     else renderMillingEmMultiscale();
   }
 

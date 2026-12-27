@@ -84,6 +84,8 @@
 #include "physics/seismic_tmd_3d_solver.h"
 #include "physics/double_pendulum_chaos_3d_solver.h"
 #include "physics/metamaterial_cloak_fdtd_3d_solver.h"
+#include "physics/atmospheric_reentry_3d_solver.h"
+#include "physics/galaxy_merger_nbody_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -2292,6 +2294,37 @@ struct MetamaterialCloakPeScene {
 [[nodiscard]] MetamaterialCloakPeScene buildMetamaterialCloak3DPEScene(const MetamaterialCloakFdtd3DSolver& sim);
 void syncMetamaterialCloak3DPEScene(MetamaterialCloakPeScene& pe_scene, const MetamaterialCloakFdtd3DSolver& sim);
 void setMetamaterialCloakCameraView(MetamaterialCloakPeScene& pe_scene, int view_idx);
+
+/// Scene 142 (Tab #98): 3D Hypersonic Space-Capsule Atmospheric Reentry (Mach 10-36),
+/// Billig Detached Bow Shock, PICA Heat-Shield Ablation & Saha Radio-Blackout Plasma Wake Lab!
+struct AtmosphericReentryPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Group> capsule_group;
+  std::shared_ptr<fs::Group> shock_group;
+  std::shared_ptr<fs::Mesh> streaks_mesh;
+  std::shared_ptr<fs::Mesh> shield_mesh;
+  int view_mode = 0;  // 0=3/4 Orbital Reentry Hero, 1=Side Bow-Shock Standoff Profile, 2=Rear Plasma Wake View
+};
+
+[[nodiscard]] AtmosphericReentryPeScene buildAtmosphericReentry3DPEScene(const AtmosphericReentry3DSolver& sim);
+void syncAtmosphericReentry3DPEScene(AtmosphericReentryPeScene& pe_scene, const AtmosphericReentry3DSolver& sim);
+void setAtmosphericReentryCameraView(AtmosphericReentryPeScene& pe_scene, int view_idx);
+
+/// Scene 143 (Tab #99): 3D Symplectic N-Body Colliding Spiral Galaxies (Toomre Antennae Tails,
+/// Cartwheel Ring Starburst & Vera Rubin Dark-Matter Rotation Curve) Lab!
+struct GalaxyMergerPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Points> stars_points;
+  std::shared_ptr<fs::Mesh> cores_mesh;
+  fs::UniformPtr gal_meta_u;  // (time, scenario_id, dm_halo, star_count)
+  int view_mode = 0;          // 0=3/4 Cosmic Hero, 1=Face-On Top-Down Spiral Plane, 2=Edge-On Tidal Tail Arc
+};
+
+[[nodiscard]] GalaxyMergerPeScene buildGalaxyMerger3DPEScene(const GalaxyMergerNBody3DSolver& sim);
+void syncGalaxyMerger3DPEScene(GalaxyMergerPeScene& pe_scene, const GalaxyMergerNBody3DSolver& sim);
+void setGalaxyMergerCameraView(GalaxyMergerPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

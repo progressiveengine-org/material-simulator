@@ -166,6 +166,8 @@
     <button class="tab" data-tab="seismic_tmd_skyscraper_57" data-cat="structures" data-i18n="showcase.seismic_tmd_skyscraper_57">3D Earthquake Seismic Waves &amp; Taipei-101 660-Ton Tuned-Mass-Damper (TMD) + Base-Isolation Skyscraper Lab</button>
     <button class="tab" data-tab="double_pendulum_chaos_58" data-cat="multiscale" data-i18n="showcase.double_pendulum_chaos_58">3D Chaotic Double-Pendulum Ensemble (24 Twin Pendulums), Butterfly Effect &amp; Lyapunov Exponent Lab</button>
     <button class="tab" data-tab="metamaterial_cloak_fdtd_59" data-cat="electromagnetism" data-i18n="showcase.metamaterial_cloak_fdtd_59">3D Transformation-Optics Invisibility Cloak, Negative-Index (n = -1) Veselago Superlens &amp; Photonic Crystal FDTD Lab</button>
+    <button class="tab" data-tab="atmospheric_reentry_plasma_60" data-cat="thermal" data-i18n="showcase.atmospheric_reentry_plasma_60">3D Hypersonic Space-Capsule Atmospheric Reentry (Mach 36), Billig Bow Shock &amp; Radio-Blackout Plasma Lab</button>
+    <button class="tab" data-tab="galaxy_merger_nbody_61" data-cat="multiscale" data-i18n="showcase.galaxy_merger_nbody_61">3D Symplectic N-Body Colliding Spiral Galaxies (Toomre Antennae Tidal Tails, Cartwheel Ring &amp; Vera Rubin Dark Matter)</button>
   </nav>
 
   <main class="workspace">
@@ -4718,6 +4720,89 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m98" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m98_scen">Hypersonic Atmospheric Reentry Mission</span>
+          <select id="inp-m98-scen">
+            <option value="apollo_lunar_return">Apollo Lunar Return (Mach 36, 11.0 km/s, 11,800 K Total S/Ka Radio Blackout!)</option>
+            <option value="crew_dragon_leo">SpaceX Crew Dragon LEO PICA-X (Mach 25, 7.6 km/s, S-Band Blackout / Ka Clear)</option>
+            <option value="mars_perseverance_edl">NASA Mars 2020 Perseverance CO2 70° Aeroshell (Crimson-Magenta Shock Plasma!)</option>
+            <option value="high_alt_entry_clear">High-Altitude Entry Interface (92 km, 3.2 km/s — Radio Telemetry CLEAR)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m98_view">3D Orbital Reentry Camera</span>
+          <select id="inp-m98-view">
+            <option value="0" selected>3/4 Orbital Bow-Shock &amp; Planet Limb Hero</option>
+            <option value="1">Side Profile (Billig Detached Shock Standoff Gap)</option>
+            <option value="2">Rear-3/4 Chase (Ionized Plasma Wake &amp; Sparks)</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m98_v">Hypersonic Entry Velocity V_inf (km/s)</span>: <strong id="val-m98-v">11.0</strong></span>
+          <input id="inp-m98-v" type="range" min="2.5" max="12.8" step="0.2" value="11.0" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m98_alt">Atmospheric Altitude h (km)</span>: <strong id="val-m98-alt">58.0</strong></span>
+          <input id="inp-m98-alt" type="range" min="28.0" max="98.0" step="1.0" value="58.0" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m98_aoa">Capsule Angle of Attack alpha (deg)</span>: <strong id="val-m98-aoa">18</strong></span>
+          <input id="inp-m98-aoa" type="range" min="0" max="42" step="1" value="18" />
+        </label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:12px;cursor:pointer;">
+          <span><input id="inp-m98-mars" type="checkbox" style="width:auto;" /> <span data-i18n="ui.m98_mars">Martian CO2 Atmosphere (Magenta Shock Chemistry)</span></span>
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m98_plot">Reentry Corridor: Plasma Cutoff f_p (GHz) vs Altitude (S-Band 2.2 &amp; Ka 32 GHz)</span>
+          <canvas id="canvas-m98-plot" width="320" height="106" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#02040a;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m98-p1" type="button" data-i18n="ui.m98_btn_p1">Apollo M=36</button>
+          <button id="btn-m98-p2" type="button" data-i18n="ui.m98_btn_p2">Dragon LEO</button>
+          <button id="btn-m98-p3" type="button" data-i18n="ui.m98_btn_p3">Mars CO2</button>
+          <button id="btn-m98-p4" type="button" data-i18n="ui.m98_btn_p4">Radio Clear</button>
+        </div>
+      </div>
+
+      <div id="panel-m99" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m99_scen">Galactic N-Body Collision Scenario</span>
+          <select id="inp-m99-scen">
+            <option value="antennae_tidal_tails">Toomre Antennae NGC 4038/4039 Prograde Tidal Tails &amp; Bridge (~200 kpc)</option>
+            <option value="milky_way_andromeda">Milkomeda Major Merger with Chandrasekhar Dynamical Friction (Starburst Elliptical)</option>
+            <option value="cartwheel_ring_galaxy">Cartwheel Ring Galaxy (Vertical Bullseye Plunge → Expanding Radial Starburst)</option>
+            <option value="vera_rubin_dark_matter">Vera Rubin Isolated Dark-Matter Spiral (Flat v(r) vs Keplerian Falloff)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m99_view">3D Cosmic Camera</span>
+          <select id="inp-m99-view">
+            <option value="0" selected>3/4 Cosmic Hero (Both Galaxies &amp; Tidal Tails)</option>
+            <option value="1">Face-On Top-Down Spiral Plane</option>
+            <option value="2">Edge-On Tidal Tail Arc</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m99_dm">Dark-Matter Halo Mass Multiplier</span>: <strong id="val-m99-dm">1.00</strong></span>
+          <input id="inp-m99-dm" type="range" min="0.00" max="2.20" step="0.10" value="1.00" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m99_ratio">Companion Mass Ratio M_B / M_A</span>: <strong id="val-m99-ratio">0.78</strong></span>
+          <input id="inp-m99-ratio" type="range" min="0.25" max="1.25" step="0.05" value="0.78" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m99_b">Orbital Impact Parameter b (kpc)</span>: <strong id="val-m99-b">1.35</strong></span>
+          <input id="inp-m99-b" type="range" min="0.05" max="2.80" step="0.05" value="1.35" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m99_fric">Chandrasekhar Dynamical Friction Drag</span>: <strong id="val-m99-fric">0.14</strong></span>
+          <input id="inp-m99-fric" type="range" min="0.00" max="0.45" step="0.01" value="0.14" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m99_inc">Companion Disk Inclination (deg)</span>: <strong id="val-m99-inc">36</strong></span>
+          <input id="inp-m99-inc" type="range" min="0" max="85" step="1" value="36" />
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m99_plot">Vera Rubin Rotation Curve v(r): Dark-Matter Halo (Cyan) vs Baryonic Keplerian (Amber)</span>
+          <canvas id="canvas-m99-plot" width="320" height="106" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#01030a;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m99-p1" type="button" data-i18n="ui.m99_btn_p1">Antennae Tails</button>
+          <button id="btn-m99-p2" type="button" data-i18n="ui.m99_btn_p2">Milkomeda</button>
+          <button id="btn-m99-p3" type="button" data-i18n="ui.m99_btn_p3">Cartwheel Ring</button>
+          <button id="btn-m99-p4" type="button" data-i18n="ui.m99_btn_p4">Vera Rubin</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -4823,8 +4908,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=146"></script>
+  <script src="quasiray_webgpu.js?v=148"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=146"></script>
+  <script src="app.js?v=148"></script>
 </body>
 </html>

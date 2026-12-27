@@ -39425,6 +39425,460 @@ void syncMetamaterialCloak3DPEScene(MetamaterialCloakPeScene& pe_scene, const Me
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 142 (Tab #98): 3D Hypersonic Space-Capsule Atmospheric Reentry (Mach 36),
+// Billig Detached Bow Shock, PICA Heat-Shield Ablation & Radio-Blackout Wake!
+// ============================================================================
+namespace {
+
+// Axisymmetric Billig (1967) hypersonic detached bow-shock shell with vertex-color core->tail plasma fade!
+std::shared_ptr<fs::BufferGeometry> buildBilligShockShellGeo(
+    float x_apex, float r_max, float len_x,
+    const std::array<float, 3>& col_nose, const std::array<float, 3>& col_tail) {
+  constexpr int kRings = 28;
+  constexpr int kSegs = 40;
+  std::vector<float> pos, col;
+  std::vector<std::uint32_t> idx;
+  pos.reserve((kRings + 1) * (kSegs + 1) * 3);
+  col.reserve((kRings + 1) * (kSegs + 1) * 3);
+  idx.reserve(kRings * kSegs * 6);
+
+  for (int i = 0; i <= kRings; ++i) {
+    const float u = static_cast<float>(i) / static_cast<float>(kRings);  // 0 at stagnation apex -> 1 at trailing wake
+    // Smooth blunt paraboloid profile expanding from nose into Mach cone!
+    const float x = x_apex + len_x * (u * u * 0.78f + u * 0.22f);
+    const float r = r_max * std::pow(u, 0.46f);
+    // Brightest compression flash near blunt nose, tapering cleanly to transparent tail!
+    const float fade = (1.0f - u) * (1.0f - 0.55f * u);
+    const float cr = (col_nose[0] * (1.0f - u) + col_tail[0] * u) * fade;
+    const float cg = (col_nose[1] * (1.0f - u) + col_tail[1] * u) * fade;
+    const float cb = (col_nose[2] * (1.0f - u) + col_tail[2] * u) * fade;
+    for (int j = 0; j <= kSegs; ++j) {
+      const float phi = static_cast<float>(j) * (6.2831853f / kSegs);
+      pos.insert(pos.end(), {x, r * std::cos(phi), r * std::sin(phi)});
+      col.insert(col.end(), {cr, cg, cb});
+    }
+  }
+  const int stride = kSegs + 1;
+  for (int i = 0; i < kRings; ++i) {
+    for (int j = 0; j < kSegs; ++j) {
+      const std::uint32_t a = static_cast<std::uint32_t>(i * stride + j);
+      const std::uint32_t b = a + 1;
+      const std::uint32_t c = a + static_cast<std::uint32_t>(stride);
+      const std::uint32_t d = c + 1;
+      idx.insert(idx.end(), {a, c, b, b, c, d});
+    }
+  }
+  auto g = fs::make<fs::BufferGeometry>();
+  g->setAttribute("position", fs::attr(std::move(pos), 3));
+  g->setAttribute("color", fs::attr(std::move(col), 3));
+  g->setIndex(idx);
+  g->computeBoundingSphere();
+  return g;
+}
+
+void uploadReentryStreaksGeometry(fs::BufferGeometry& geo, const std::vector<PlasmaStreamStreak3D>& streaks) {
+  std::vector<float> pos, col;
+  std::vector<std::uint32_t> idx;
+  pos.reserve(streaks.size() * 12);
+  col.reserve(streaks.size() * 12);
+  idx.reserve(streaks.size() * 12);
+
+  for (const auto& s : streaks) {
+    // Build crossed dual-billboard glowing plasma comet ribbon for every streak so it gleams from ALL angles!
+    const float dx = s.head[0] - s.tail[0], dy = s.head[1] - s.tail[1], dz = s.head[2] - s.tail[2];
+    const float len = std::max(1.0e-5f, std::sqrt(dx * dx + dy * dy + dz * dz));
+    const float tx = dx / len, ty = dy / len, tz = dz / len;
+    // Orthogonal pair u, v
+    const float rx = (std::abs(tz) < 0.85f) ? 0.0f : 1.0f;
+    const float rz = (std::abs(tz) < 0.85f) ? 1.0f : 0.0f;
+    float ux = ty * rz, uy = tz * rx - tx * rz, uz = -ty * rx;
+    const float ul = std::max(1.0e-5f, std::sqrt(ux * ux + uy * uy + uz * uz));
+    ux /= ul; uy /= ul; uz /= ul;
+    const float vx = ty * uz - tz * uy, vy = tz * ux - tx * uz, vz = tx * uy - ty * ux;
+
+    auto pushRibbon = [&](float ax, float ay, float az) {
+      const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+      const float r = s.radius;
+      pos.insert(pos.end(), {s.head[0] - r * ax, s.head[1] - r * ay, s.head[2] - r * az});
+      pos.insert(pos.end(), {s.head[0] + r * ax, s.head[1] + r * ay, s.head[2] + r * az});
+      pos.insert(pos.end(), {s.tail[0] - 0.25f * r * ax, s.tail[1] - 0.25f * r * ay, s.tail[2] - 0.25f * r * az});
+      pos.insert(pos.end(), {s.tail[0] + 0.25f * r * ax, s.tail[1] + 0.25f * r * ay, s.tail[2] + 0.25f * r * az});
+      col.insert(col.end(), {s.rgb[0], s.rgb[1], s.rgb[2], s.rgb[0], s.rgb[1], s.rgb[2],
+                             s.rgb[0] * 0.12f, s.rgb[1] * 0.12f, s.rgb[2] * 0.12f,
+                             s.rgb[0] * 0.12f, s.rgb[1] * 0.12f, s.rgb[2] * 0.12f});
+      idx.insert(idx.end(), {base, base + 2, base + 3, base, base + 3, base + 1});
+    };
+    pushRibbon(ux, uy, uz);
+    pushRibbon(vx, vy, vz);
+  }
+  geo.setAttribute("position", fs::attr(std::move(pos), 3));
+  geo.setAttribute("color", fs::attr(std::move(col), 3));
+  geo.setIndex(idx);
+  geo.computeBoundingSphere();
+}
+
+}  // namespace
+
+void setAtmosphericReentryCameraView(AtmosphericReentryPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 2);
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // Pure Side Profile (shows exact Billig detached bow-shock standoff gap in front of PICA heat shield!)
+    pe_scene.camera->position.set(0.35, 0.15, 4.95);
+    pe_scene.camera->lookAt(0.35, 0.0, 0.0);
+  } else if (pe_scene.view_mode == 2) {
+    // Rear-3/4 Orbital Chase looking past the charred crew cabin & blazing plasma wake!
+    pe_scene.camera->position.set(3.45, 1.35, 3.15);
+    pe_scene.camera->lookAt(0.0, 0.0, 0.0);
+  } else {
+    // 0: 3/4 Front-Quarter Orbital Reentry Hero facing the blazing heat shield, bow shock & Earth limb!
+    pe_scene.camera->position.set(-2.35, 1.35, 3.95);
+    pe_scene.camera->lookAt(0.35, 0.0, 0.0);
+  }
+  pe_scene.camera->updateProjectionMatrix();
+}
+
+AtmosphericReentryPeScene buildAtmosphericReentry3DPEScene(const AtmosphericReentry3DSolver& sim) {
+  AtmosphericReentryPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->background = fs::Color(0x02040au);
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 10.0, 0.05, 120.0);
+
+  const auto& cfg = sim.config();
+  const auto& sum = sim.summary();
+  const bool is_mars = cfg.mars_co2;
+
+  out.scene->add(fs::ambientLight(fs::Color(0x64748bu), 0.45));
+  auto sun = fs::directionalLight(fs::Color(0xfffbebu), 1.35);
+  sun->position.set(-4.0, 5.5, 4.5);
+  out.scene->add(sun);
+  auto plasma_lit = fs::directionalLight(fs::Color(is_mars ? 0xf43f5eu : 0xf97316u), 1.45);
+  plasma_lit->position.set(-3.5, -0.5, 1.5);
+  out.scene->add(plasma_lit);
+
+  // 1. Curved Orbital Planet Horizon & Luminous Thin Atmospheric Limb Far Below!
+  {
+    fs::MaterialParams planet_p{};
+    planet_p.color = fs::Color(is_mars ? 0x8b3a22u : 0x0c3468u);
+    planet_p.emissive = fs::Color(is_mars ? 0x3b1309u : 0x051836u);
+    planet_p.specular = fs::Color(is_mars ? 0xfca5a5u : 0x60a5fau);
+    planet_p.shininess = 32.0;
+    auto planet = fs::make<fs::Mesh>(fs::sphereGeometry(16.0, 48, 32), fs::phong(planet_p));
+    planet->position.set(1.0, -18.2, -3.5);
+    out.scene->add(planet);
+
+    // Thin glowing orbital atmospheric limb airglow shell!
+    fs::MaterialParams limb_p{};
+    limb_p.color = fs::Color(is_mars ? 0xfb7185u : 0x38bdf8u);
+    limb_p.emissive = fs::Color(is_mars ? 0xe11d48u : 0x0ea5e9u);
+    limb_p.transparent = true; limb_p.opacity = 0.24; limb_p.blending = fs::Blending::Additive; limb_p.depthWrite = false;
+    auto limb = fs::make<fs::Mesh>(fs::sphereGeometry(16.38, 48, 32), fs::phong(limb_p));
+    limb->position.set(1.0, -18.2, -3.5);
+    out.scene->add(limb);
+  }
+
+  // 2. High-Detail 3D Space Capsule (Apollo CM / Crew Dragon / Mars 70-deg Aeroshell!)
+  out.capsule_group = fs::make<fs::Group>();
+  {
+    const float heat01 = static_cast<float>(std::clamp((sum.t_shield_k - 900.0) / 1850.0, 0.0, 1.0));
+    const std::uint32_t r_em = static_cast<std::uint32_t>(std::clamp(255.0f * heat01, 0.0f, 255.0f));
+    const std::uint32_t g_em = static_cast<std::uint32_t>(std::clamp(195.0f * heat01 * heat01, 0.0f, 255.0f));
+    const std::uint32_t b_em = static_cast<std::uint32_t>(std::clamp(90.0f * heat01 * heat01 * heat01, 0.0f, 255.0f));
+    const std::uint32_t shield_emis = (r_em << 16) | (g_em << 8) | b_em;
+
+    // Blunt Spherical-Cap PICA / AVCOAT Ablative Heat Shield facing -X!
+    fs::MaterialParams sh_p{};
+    sh_p.color = fs::Color(0x2d2420u);
+    sh_p.emissive = fs::Color(shield_emis);
+    sh_p.emissiveIntensity = 0.95;
+    sh_p.specular = fs::Color(0xfef08au);
+    sh_p.shininess = 68.0;
+    const double cap_r = is_mars ? 0.98 : 0.86;
+    out.shield_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(cap_r, 32, 20), fs::phong(sh_p));
+    out.shield_mesh->scale.set(0.32, 1.0, 1.0);
+    out.shield_mesh->position.set(-0.56, 0.0, 0.0);
+    out.capsule_group->add(out.shield_mesh);
+
+    // Conical Crew Cabin / Aeroshell Backshell
+    fs::MaterialParams hull_p{};
+    hull_p.color = fs::Color(cfg.scenario == ReentryScenario::CrewDragonLeo ? 0xe2e8f0u : 0x64748bu);
+    hull_p.specular = fs::Color(0xffffffu);
+    hull_p.shininess = 130.0;
+    const double cabin_len = is_mars ? 0.68 : 0.98;
+    auto cabin = fs::make<fs::Mesh>(fs::cylinderGeometry(0.42, cap_r * 0.96, cabin_len, 36), fs::phong(hull_p));
+    cabin->rotation.set(0.0, 0.0, -1.5707963);
+    cabin->position.set(-0.56 + 0.5 * cabin_len, 0.0, 0.0);
+    out.capsule_group->add(cabin);
+
+    // Metallic Forward Docking Collar + Recessed Cabin Command Viewport Window
+    fs::MaterialParams trim_p{};
+    trim_p.color = fs::Color(0x1e293bu); trim_p.specular = fs::Color(0x94a3b8u); trim_p.shininess = 140.0;
+    auto dock = fs::make<fs::Mesh>(fs::cylinderGeometry(0.28, 0.36, 0.24, 24), fs::phong(trim_p));
+    dock->rotation.set(0.0, 0.0, -1.5707963);
+    dock->position.set(-0.56 + cabin_len + 0.10, 0.0, 0.0);
+    out.capsule_group->add(dock);
+
+    auto win = fs::make<fs::Mesh>(fs::boxGeometry(0.18, 0.14, 0.18), fs::phong(trim_p));
+    win->position.set(-0.08, 0.44, 0.42);
+    out.capsule_group->add(win);
+
+    // Trim capsule cleanly by Angle of Attack!
+    out.capsule_group->rotation.set(0.0, 0.0, -cfg.aoa_deg * (3.14159265358979323846 / 180.0));
+  }
+  out.scene->add(out.capsule_group);
+
+  // 3. Volumetric 3-Layer Detached Billig Hypersonic Bow Shock Plasma Envelope!
+  out.shock_group = fs::make<fs::Group>();
+  {
+    const float inten = static_cast<float>(std::clamp((sum.t_shock_k - 2400.0) / 8500.0, 0.12, 1.15));
+    const float gap = static_cast<float>(std::clamp(sum.standoff_m * 0.34, 0.14, 0.32));
+    const float x_apex = -0.84f - gap;
+
+    auto addShockShell = [&](float dx, float r_max, float len_x, float op,
+                             std::array<float, 3> c_nose, std::array<float, 3> c_tail) {
+      for (int k = 0; k < 3; ++k) { c_nose[k] *= inten; c_tail[k] *= inten; }
+      auto geo = buildBilligShockShellGeo(x_apex + dx, r_max, len_x, c_nose, c_tail);
+      fs::MaterialParams sp{};
+      sp.vertexColors = true;
+      sp.transparent = true;
+      sp.opacity = op;
+      sp.blending = fs::Blending::Additive;
+      sp.depthWrite = false;
+      sp.side = fs::Side::Double;
+      out.shock_group->add(fs::make<fs::Mesh>(geo, fs::basic(sp)));
+    };
+
+    if (is_mars) {
+      // Martian CO2 Crimson-Magenta Ionized Shock Plasma!
+      addShockShell(0.00f, 1.18f, 2.35f, 0.62f, {1.00f, 0.72f, 0.92f}, {0.88f, 0.10f, 0.48f});
+      addShockShell(-0.06f, 1.48f, 3.25f, 0.36f, {0.96f, 0.24f, 0.62f}, {0.55f, 0.04f, 0.25f});
+      addShockShell(-0.12f, 1.82f, 4.10f, 0.18f, {0.72f, 0.10f, 0.42f}, {0.28f, 0.02f, 0.12f});
+    } else {
+      // Earth N2/O2 Blinding Violet-White Stagnation Core -> Fiery Gold-Orange Plasma Sheath!
+      addShockShell(0.00f, 1.16f, 2.45f, 0.65f, {0.88f, 0.92f, 1.00f}, {1.00f, 0.44f, 0.10f});
+      addShockShell(-0.06f, 1.46f, 3.35f, 0.38f, {1.00f, 0.64f, 0.24f}, {0.92f, 0.18f, 0.04f});
+      addShockShell(-0.12f, 1.85f, 4.25f, 0.20f, {0.72f, 0.32f, 0.96f}, {0.55f, 0.08f, 0.02f});
+    }
+  }
+  out.scene->add(out.shock_group);
+
+  // 4. 140 Live Streaming 3D Luminous Plasma & Incandescent PICA Ablation Comet-Streaks!
+  {
+    auto st_geo = fs::make<fs::BufferGeometry>();
+    fs::MaterialParams st_p{};
+    st_p.vertexColors = true;
+    st_p.transparent = true;
+    st_p.opacity = 0.92;
+    st_p.blending = fs::Blending::Additive;
+    st_p.depthWrite = false;
+    st_p.side = fs::Side::Double;
+    out.streaks_mesh = fs::make<fs::Mesh>(st_geo, fs::basic(st_p));
+    out.scene->add(out.streaks_mesh);
+  }
+
+  setAtmosphericReentryCameraView(out, 0);
+  syncAtmosphericReentry3DPEScene(out, sim);
+  return out;
+}
+
+void syncAtmosphericReentry3DPEScene(AtmosphericReentryPeScene& pe_scene, const AtmosphericReentry3DSolver& sim) {
+  if (pe_scene.streaks_mesh && pe_scene.streaks_mesh->geometry) {
+    uploadReentryStreaksGeometry(*pe_scene.streaks_mesh->geometry, sim.streaks());
+  }
+  if (pe_scene.shock_group) {
+    const double shimmer = 1.0 + 0.018 * std::sin(sim.summary().sim_time * 18.0);
+    pe_scene.shock_group->scale.set(1.0, shimmer, shimmer);
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 143 (Tab #99): 3D Symplectic N-Body Colliding Spiral Galaxies,
+// Toomre Antennae Tidal Tails, Cartwheel Ring Starburst & Vera Rubin Dark-Matter!
+// ============================================================================
+namespace {
+
+void uploadGalaxyCoresGeometry(fs::BufferGeometry& out_geo, const GalaxyMergerNBody3DSolver& sim) {
+  std::vector<float> pos, nrm, col;
+  std::vector<std::uint32_t> idx;
+  auto addIcoSphere = [&](const std::array<double, 3>& c, float rad,
+                          float cr, float cg, float cb) {
+    // UV-sphere with 18 x 12 segments (sufficiently round glowing galactic nuclei!)
+    constexpr int kSeg = 18;
+    constexpr int kRing = 12;
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+    for (int j = 0; j <= kRing; ++j) {
+      const float v = static_cast<float>(j) / kRing;
+      const float phi = v * 3.14159265f;
+      const float y = std::cos(phi);
+      const float r = std::sin(phi);
+      for (int i = 0; i <= kSeg; ++i) {
+        const float u = static_cast<float>(i) / kSeg;
+        const float th = u * 6.2831853f;
+        const float nx = r * std::cos(th);
+        const float nz = r * std::sin(th);
+        pos.insert(pos.end(), {static_cast<float>(c[0]) + rad * nx, static_cast<float>(c[1]) + rad * y,
+                               static_cast<float>(c[2]) + rad * nz});
+        nrm.insert(nrm.end(), {nx, y, nz});
+        col.insert(col.end(), {cr, cg, cb});
+      }
+    }
+    for (int j = 0; j < kRing; ++j) {
+      for (int i = 0; i < kSeg; ++i) {
+        const std::uint32_t a = base + static_cast<std::uint32_t>(j * (kSeg + 1) + i);
+        const std::uint32_t b = a + 1;
+        const std::uint32_t cc = a + static_cast<std::uint32_t>(kSeg + 1);
+        const std::uint32_t d = cc + 1;
+        idx.insert(idx.end(), {a, cc, b, b, cc, d});
+      }
+    }
+  };
+
+  const auto& ca = sim.corePosA();
+  const auto& cb = sim.corePosB();
+  addIcoSphere(ca, 0.115f, 1.0f, 0.93f, 0.68f);   // Primary golden-white nucleus
+  if (sim.hasCompanion()) {
+    addIcoSphere(cb, 0.095f, 1.0f, 0.72f, 0.90f); // Companion ice-cyan-white nucleus
+  }
+  auto g = fs::make<fs::BufferGeometry>();
+  out_geo.setAttribute("position", fs::attr(std::move(pos), 3));
+  out_geo.setAttribute("normal", fs::attr(std::move(nrm), 3));
+  out_geo.setAttribute("color", fs::attr(std::move(col), 3));
+  out_geo.setIndex(idx);
+  out_geo.computeBoundingSphere();
+}
+
+}  // namespace
+
+void setGalaxyMergerCameraView(GalaxyMergerPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 2);
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // Face-On Top-Down Spiral Plane (classic grand-design 2-arm logarithmic spirals & tidal bridges!)
+    pe_scene.camera->position.set(0.0, 7.85, 0.22);
+    pe_scene.camera->lookAt(0.0, 0.0, 0.0);
+  } else if (pe_scene.view_mode == 2) {
+    // Edge-On Profile catching the 100-kpc sweeping tidal tails arcing high above the orbital plane!
+    pe_scene.camera->position.set(7.45, 0.85, 0.45);
+    pe_scene.camera->lookAt(0.0, 0.05, 0.0);
+  } else {
+    // 0: 3/4 Cosmic Hero framing both galaxies & glowing dark-matter halo potential well!
+    pe_scene.camera->position.set(4.15, 3.55, 5.25);
+    pe_scene.camera->lookAt(0.0, 0.0, 0.0);
+  }
+  pe_scene.camera->updateProjectionMatrix();
+}
+
+GalaxyMergerPeScene buildGalaxyMerger3DPEScene(const GalaxyMergerNBody3DSolver& sim) {
+  GalaxyMergerPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->background = fs::Color(0x01030au);
+  out.camera = fs::perspectiveCamera(43.0, 16.0 / 10.0, 0.05, 240.0);
+
+  out.scene->add(fs::ambientLight(fs::Color(0x475569u), 0.62));
+  auto key = fs::directionalLight(fs::Color(0xf8fafcu), 1.05);
+  key->position.set(5.0, 7.5, 6.0);
+  out.scene->add(key);
+
+  out.gal_meta_u = fs::uniform(fs::Vector4(
+      0.0, static_cast<double>(sim.config().scenario), sim.config().dark_matter_halo,
+      static_cast<double>(sim.stars().size())));
+
+  // 1. 3,200 Live N-Body Disk Stars as HDR lit-sphere point impostors (single 1-draw-call cloud!)
+  {
+    const auto& stars = sim.stars();
+    std::vector<float> pos, col;
+    pos.reserve(stars.size() * 3);
+    col.reserve(stars.size() * 3);
+    for (const auto& st : stars) {
+      pos.insert(pos.end(), {st.pos[0], st.pos[1], st.pos[2]});
+      col.insert(col.end(), {st.rgb[0], st.rgb[1], st.rgb[2]});
+    }
+    auto pgeo = fs::make<fs::BufferGeometry>();
+    pgeo->setAttribute("position", fs::attr(std::move(pos), 3));
+    pgeo->setAttribute("color", fs::attr(std::move(col), 3));
+    pgeo->computeBoundingSphere();
+    auto pmat = createLitSphereParticlesMaterial(8.2, 2.05, "galaxy_nbody_stars");
+    out.stars_points = fs::make<fs::Points>(pgeo, pmat);
+    out.scene->add(out.stars_points);
+  }
+
+  // 2. Twin Glowing Galactic Nuclei
+  {
+    auto cgeo = fs::make<fs::BufferGeometry>();
+    uploadGalaxyCoresGeometry(*cgeo, sim);
+    fs::MaterialParams cm{};
+    cm.vertexColors = true;
+    cm.emissive = fs::Color(0xffffffu);
+    cm.emissiveIntensity = 1.25;
+    cm.specular = fs::Color(0xffffffu);
+    cm.shininess = 165.0;
+    out.cores_mesh = fs::make<fs::Mesh>(cgeo, fs::phong(cm));
+    out.scene->add(out.cores_mesh);
+  }
+
+  // 3. Deep Cosmic Distant Background Galaxy Cluster (static faint glowing point haze)
+  {
+    std::vector<float> pos, col;
+    for (int i = 0; i < 420; ++i) {
+      const std::uint32_t s = static_cast<std::uint32_t>(i * 7919 + 19);
+      auto h = [&](std::uint32_t v) {
+        v ^= v >> 16; v *= 0x7feb352du; v ^= v >> 15; v *= 0x846ca68bu; v ^= v >> 16;
+        return static_cast<float>(v & 0x00ffffffu) / 16777216.0f;
+      };
+      const float th = h(s) * 6.2831853f;
+      const float ph = std::acos(2.0f * h(s + 3) - 1.0f);
+      const float r = 32.0f + 22.0f * h(s + 7);
+      pos.insert(pos.end(), {r * std::sin(ph) * std::cos(th), r * std::cos(ph), r * std::sin(ph) * std::sin(th)});
+      const float b = 0.22f + 0.32f * h(s + 11);
+      col.insert(col.end(), {b * 0.85f, b * 0.92f, b});
+    }
+    auto bgeo = fs::make<fs::BufferGeometry>();
+    bgeo->setAttribute("position", fs::attr(std::move(pos), 3));
+    bgeo->setAttribute("color", fs::attr(std::move(col), 3));
+    bgeo->computeBoundingSphere();
+    fs::MaterialParams bm{};
+    bm.vertexColors = true;
+    bm.transparent = true;
+    bm.opacity = 0.72;
+    bm.blending = fs::Blending::Additive;
+    bm.depthWrite = false;
+    out.scene->add(fs::make<fs::Points>(bgeo, fs::basic(bm)));
+  }
+
+  setGalaxyMergerCameraView(out, 0);
+  syncGalaxyMerger3DPEScene(out, sim);
+  return out;
+}
+
+void syncGalaxyMerger3DPEScene(GalaxyMergerPeScene& pe_scene, const GalaxyMergerNBody3DSolver& sim) {
+  if (pe_scene.stars_points && pe_scene.stars_points->geometry) {
+    const auto& stars = sim.stars();
+    std::vector<float> pos, col;
+    pos.reserve(stars.size() * 3);
+    col.reserve(stars.size() * 3);
+    for (const auto& st : stars) {
+      pos.insert(pos.end(), {st.pos[0], st.pos[1], st.pos[2]});
+      col.insert(col.end(), {st.rgb[0], st.rgb[1], st.rgb[2]});
+    }
+    auto& geo = *pe_scene.stars_points->geometry;
+    geo.setAttribute("position", fs::attr(std::move(pos), 3));
+    geo.setAttribute("color", fs::attr(std::move(col), 3));
+    geo.computeBoundingSphere();
+  }
+  if (pe_scene.cores_mesh && pe_scene.cores_mesh->geometry) {
+    uploadGalaxyCoresGeometry(*pe_scene.cores_mesh->geometry, sim);
+    pe_scene.cores_mesh->visible = true;
+  }
+  if (pe_scene.gal_meta_u) {
+    pe_scene.gal_meta_u->value = fs::Vector4(
+        sim.summary().sim_time_myr, static_cast<double>(sim.config().scenario),
+        sim.config().dark_matter_halo, static_cast<double>(sim.stars().size()));
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

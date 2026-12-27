@@ -195,6 +195,8 @@ jobs:
             src/physics/seismic_tmd_3d_solver.cpp \
             src/physics/double_pendulum_chaos_3d_solver.cpp \
             src/physics/metamaterial_cloak_fdtd_3d_solver.cpp \
+            src/physics/atmospheric_reentry_3d_solver.cpp \
+            src/physics/galaxy_merger_nbody_3d_solver.cpp \
             external/progressive-engine/src/physics/pe_destructible_world.cpp \
             external/progressive-engine/src/physics/pe_glass_fracture.cpp \
             src/physics/vv_benchmark_suite.cpp \

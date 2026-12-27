@@ -1211,6 +1211,25 @@ struct Pe3DViewportApp {
   std::string last_meta_json = "{}";
   std::string last_meta_plot_json = "{}";
 
+  // Scene 142 (Tab #98): 3D Hypersonic Space-Capsule Atmospheric Reentry, Bow Shock & Radio Blackout Lab
+  std::string reen_scen = "apollo_lunar_return";
+  double reen_v = 11.0, reen_alt = 58.0, reen_aoa = 18.0, reen_rn = 4.69;
+  bool reen_mars = false;
+  int reen_view = 0;
+  std::unique_ptr<ms::AtmosphericReentry3DSolver> reen_sim;
+  ms::AtmosphericReentryPeScene reen_pe{};
+  std::string last_reen_json = "{}";
+  std::string last_reen_plot_json = "{}";
+
+  // Scene 143 (Tab #99): 3D Symplectic N-Body Colliding Spiral Galaxies & Dark-Matter Rotation Curve Lab
+  std::string gal_scen = "antennae_tidal_tails";
+  double gal_dm = 1.0, gal_ratio = 0.78, gal_b = 1.35, gal_fric = 0.14, gal_inc = 36.0;
+  int gal_view = 0;
+  std::unique_ptr<ms::GalaxyMergerNBody3DSolver> gal_sim;
+  ms::GalaxyMergerPeScene gal_pe{};
+  std::string last_gal_json = "{}";
+  std::string last_gal_plot_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -3411,6 +3430,48 @@ struct Pe3DViewportApp {
     orbit.target_zoom = 1.0;
   }
 
+  void rebuildReentry60() {
+    ms::ReentryConfig c{};
+    c.scenario = ms::parseReentryScenario(reen_scen);
+    c.velocity_kms = std::clamp(reen_v, 2.5, 13.0);
+    c.altitude_km = std::clamp(reen_alt, 25.0, 100.0);
+    c.aoa_deg = std::clamp(reen_aoa, 0.0, 45.0);
+    c.nose_radius_m = std::clamp(reen_rn, 1.8, 6.5);
+    c.mars_co2 = reen_mars;
+    reen_sim = std::make_unique<ms::AtmosphericReentry3DSolver>(c);
+    reen_pe = ms::buildAtmosphericReentry3DPEScene(*reen_sim);
+    ms::setAtmosphericReentryCameraView(reen_pe, reen_view);
+    if (reen_view == 1) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 0.03;
+    } else if (reen_view == 2) {
+      orbit.target_yaw = 0.82; orbit.target_pitch = 0.28;
+    } else {
+      orbit.target_yaw = -0.58; orbit.target_pitch = 0.28;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
+  void rebuildGalaxy61() {
+    ms::GalaxyMergerConfig c{};
+    c.scenario = ms::parseGalaxyMergerScenario(gal_scen);
+    c.dark_matter_halo = std::clamp(gal_dm, 0.0, 2.2);
+    c.mass_ratio_b_a = std::clamp(gal_ratio, 0.25, 1.25);
+    c.impact_param = std::clamp(gal_b, 0.05, 2.8);
+    c.dyn_friction = std::clamp(gal_fric, 0.0, 0.45);
+    c.inclination_deg = std::clamp(gal_inc, 0.0, 85.0);
+    gal_sim = std::make_unique<ms::GalaxyMergerNBody3DSolver>(c);
+    gal_pe = ms::buildGalaxyMerger3DPEScene(*gal_sim);
+    ms::setGalaxyMergerCameraView(gal_pe, gal_view);
+    if (gal_view == 1) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 1.50;
+    } else if (gal_view == 2) {
+      orbit.target_yaw = 1.52; orbit.target_pitch = 0.10;
+    } else {
+      orbit.target_yaw = 0.66; orbit.target_pitch = 0.58;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
   void rebuildMpmTaylor() {
     if (const auto* al = ms::findSeedMaterial("al_6061_t6")) {
       ms::MlsMpm2DConfig cfg;
@@ -5489,7 +5550,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 141:  // Scene 141 (Tab #97): 3D Transformation-Optics Invisibility Cloak & Veselago Superlens FDTD!
-      default:
         if (!meta_sim) rebuildMetamaterialCloak59();
         if (meta_sim && meta_pe.scene) {
           if (!paused) {
@@ -5499,6 +5559,31 @@ struct Pe3DViewportApp {
           sc = meta_pe.scene.get(); cam = meta_pe.camera.get();
           tx = 0.0; ty = 0.08; tz = 0.0;
           dist = (meta_view == 1) ? 5.15 : ((meta_view == 2) ? 4.45 : 5.15);
+        }
+        break;
+      case 142:  // Scene 142 (Tab #98): 3D Hypersonic Space-Capsule Reentry Plasma & Radio Blackout!
+        if (!reen_sim) rebuildReentry60();
+        if (reen_sim && reen_pe.scene) {
+          if (!paused) {
+            reen_sim->step(dt);
+            ms::syncAtmosphericReentry3DPEScene(reen_pe, *reen_sim);
+          }
+          sc = reen_pe.scene.get(); cam = reen_pe.camera.get();
+          tx = 0.35; ty = 0.0; tz = 0.0;
+          dist = (reen_view == 1) ? 4.95 : ((reen_view == 2) ? 4.85 : 4.85);
+        }
+        break;
+      case 143:  // Scene 143 (Tab #99): 3D Symplectic N-Body Colliding Spiral Galaxies & Dark-Matter!
+      default:
+        if (!gal_sim) rebuildGalaxy61();
+        if (gal_sim && gal_pe.scene) {
+          if (!paused) {
+            gal_sim->step(dt);
+            ms::syncGalaxyMerger3DPEScene(gal_pe, *gal_sim);
+          }
+          sc = gal_pe.scene.get(); cam = gal_pe.camera.get();
+          tx = 0.0; ty = 0.0; tz = 0.0;
+          dist = (gal_view == 1) ? 7.95 : ((gal_view == 2) ? 7.55 : 7.55);
         }
         break;
     }
@@ -6396,6 +6481,14 @@ struct Pe3DViewportApp {
         title = "Maxwell FDTD Electric Field E_z & Optical Intensity <E^2> (-E_z Magenta <-> Void <-> +E_z Cyan <-> Focus Gold)"; unit = "V/m"; lo = -1.0; mid = 0.0; hi = 1.0;
         grad = "linear-gradient(90deg,#e11d48,#a21caf,#0f172a,#0284c7,#38bdf8,#fde047)";
         break;
+      case 142:
+        title = "Hypersonic Bow-Shock Plasma Temperature & PICA Ablation Glow (Char 1,200 K <-> Gold 5,000 K <-> Ionized Violet-White 11,800 K)"; unit = "K"; lo = 1200.0; mid = 6500.0; hi = 11800.0;
+        grad = "linear-gradient(90deg,#450a0a,#dc2626,#f97316,#fde047,#e0e7ff,#a855f7)";
+        break;
+      case 143:
+        title = "Galaxy N-Body Stellar Spectral Color & Tidal Shock (Amber Bulge | Sapphire Spiral Arms | Pink H-II Starburst | Cyan O-Stars)"; unit = "kpc"; lo = 0.0; mid = 30.0; hi = 62.0;
+        grad = "linear-gradient(90deg,#fbbf24,#f97316,#ec4899,#a855f7,#38bdf8,#f8fafc)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -6443,7 +6536,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 141);
+  const int next = std::clamp(scene_index, 0, 143);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -6693,6 +6786,16 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // 3/4 Transformation-Optics Invisibility Cloak & Veselago Superlens Bench Hero!
     g_app.orbit.target_yaw = 0.46;
     g_app.orbit.target_pitch = 0.68;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 142 && g_app.active_scene != 142) {
+    // 3/4 Orbital Hypersonic Reentry Hero facing the blazing heat shield & Billig bow shock!
+    g_app.orbit.target_yaw = -0.58;
+    g_app.orbit.target_pitch = 0.28;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 143 && g_app.active_scene != 143) {
+    // 3/4 Cosmic Hero framing both colliding spiral galaxies & sweeping Toomre tidal tails!
+    g_app.orbit.target_yaw = 0.66;
+    g_app.orbit.target_pitch = 0.58;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -11668,6 +11771,71 @@ PE3D_EXPORT const char* pe3d_meta_fdtd_plot_json() {
   if (!g_app.meta_sim) g_app.rebuildMetamaterialCloak59();
   g_app.last_meta_plot_json = g_app.meta_sim ? g_app.meta_sim->profilePlotJson() : "{}";
   return g_app.last_meta_plot_json.c_str();
+}
+
+// Scene 142 (Tab #98): 3D Hypersonic Space-Capsule Atmospheric Reentry & Radio Blackout exports!
+PE3D_EXPORT void pe3d_set_reentry_params(
+    const char* scenario, double v_kms, double alt_km, double aoa_deg, double nose_r, int mars_co2, int rebuild) {
+  const std::string next_scen = (scenario && scenario[0]) ? std::string(scenario) : g_app.reen_scen;
+  g_app.reen_scen = next_scen;
+  g_app.reen_v = std::clamp(v_kms, 2.5, 13.0);
+  g_app.reen_alt = std::clamp(alt_km, 25.0, 100.0);
+  g_app.reen_aoa = std::clamp(aoa_deg, 0.0, 45.0);
+  g_app.reen_rn = std::clamp(nose_r, 1.8, 6.5);
+  g_app.reen_mars = (mars_co2 != 0);
+  (void)rebuild;
+  g_app.rebuildReentry60();
+}
+PE3D_EXPORT void pe3d_reentry_set_view(int view_idx) {
+  g_app.reen_view = std::clamp(view_idx, 0, 2);
+  if (g_app.reen_pe.scene) ms::setAtmosphericReentryCameraView(g_app.reen_pe, g_app.reen_view);
+  if (g_app.reen_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.03; }
+  else if (g_app.reen_view == 2) { g_app.orbit.target_yaw = 0.82; g_app.orbit.target_pitch = 0.28; }
+  else { g_app.orbit.target_yaw = -0.58; g_app.orbit.target_pitch = 0.28; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_reentry_status_json() {
+  if (!g_app.reen_sim) g_app.rebuildReentry60();
+  g_app.last_reen_json = g_app.reen_sim ? g_app.reen_sim->statusJson() : "{}";
+  return g_app.last_reen_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_reentry_plot_json() {
+  if (!g_app.reen_sim) g_app.rebuildReentry60();
+  g_app.last_reen_plot_json = g_app.reen_sim ? g_app.reen_sim->corridorPlotJson() : "{}";
+  return g_app.last_reen_plot_json.c_str();
+}
+
+// Scene 143 (Tab #99): 3D Symplectic N-Body Colliding Spiral Galaxies & Dark-Matter exports!
+PE3D_EXPORT void pe3d_set_galaxy_params(
+    const char* scenario, double dm_halo, double mass_ratio, double impact_b, double friction, double incl_deg, int rebuild) {
+  const std::string next_scen = (scenario && scenario[0]) ? std::string(scenario) : g_app.gal_scen;
+  const bool scen_changed = (next_scen != g_app.gal_scen);
+  g_app.gal_scen = next_scen;
+  g_app.gal_dm = std::clamp(dm_halo, 0.0, 2.2);
+  g_app.gal_ratio = std::clamp(mass_ratio, 0.25, 1.25);
+  g_app.gal_b = std::clamp(impact_b, 0.05, 2.8);
+  g_app.gal_fric = std::clamp(friction, 0.0, 0.45);
+  g_app.gal_inc = std::clamp(incl_deg, 0.0, 85.0);
+  (void)rebuild;
+  g_app.rebuildGalaxy61();
+}
+PE3D_EXPORT void pe3d_galaxy_set_view(int view_idx) {
+  g_app.gal_view = std::clamp(view_idx, 0, 2);
+  if (g_app.gal_pe.scene) ms::setGalaxyMergerCameraView(g_app.gal_pe, g_app.gal_view);
+  if (g_app.gal_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.50; }
+  else if (g_app.gal_view == 2) { g_app.orbit.target_yaw = 1.52; g_app.orbit.target_pitch = 0.10; }
+  else { g_app.orbit.target_yaw = 0.66; g_app.orbit.target_pitch = 0.58; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_galaxy_status_json() {
+  if (!g_app.gal_sim) g_app.rebuildGalaxy61();
+  g_app.last_gal_json = g_app.gal_sim ? g_app.gal_sim->statusJson() : "{}";
+  return g_app.last_gal_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_galaxy_plot_json() {
+  if (!g_app.gal_sim) g_app.rebuildGalaxy61();
+  g_app.last_gal_plot_json = g_app.gal_sim ? g_app.gal_sim->rotationCurvePlotJson() : "{}";
+  return g_app.last_gal_plot_json.c_str();
 }
 
 }  // extern "C"
