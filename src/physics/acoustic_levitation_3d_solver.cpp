@@ -89,7 +89,7 @@ void AcousticLevitation3DSolver::reset(const AcousticLevitationConfig& cfg) {
   const double node_quarter = 0.25 * summary_.wavelength_mm * 1.0e-3;
   const double u_node = evalGorkovStandingWaveJ(a, cfg_.pressure_pa, node_quarter, summary_.wavenumber);
   const double u_crest = evalGorkovStandingWaveJ(a, cfg_.pressure_pa, 0.0, summary_.wavenumber);
-  summary_.gorlov_depth_j = u_crest - u_node;
+  summary_.gorkov_depth_j = u_crest - u_node;
 
   trans_xz_.clear();
   trans_xz_.reserve(kTransducers);
@@ -453,7 +453,7 @@ std::string AcousticLevitation3DSolver::statusJson() const {
      << "\"margin\":" << summary_.levitation_margin << ","
      << "\"levitates\":" << (summary_.levitates ? "true" : "false") << ","
      << "\"bead_mm\":" << std::setprecision(2) << cfg_.bead_radius_mm << ","
-     << "\"depth_uj\":" << (summary_.gorlov_depth_j * 1.0e9) << ","
+     << "\"depth_uj\":" << (summary_.gorkov_depth_j * 1.0e9) << ","
      << "\"depth_nj\":" << (summary_.gorkov_span_j * 1.0e9) << ","
      << "\"traps\":" << summary_.trap_count << ","
      << "\"oam\":" << std::setprecision(0) << summary_.oam_per_phonon << ","
