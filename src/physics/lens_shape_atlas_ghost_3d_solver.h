@@ -111,6 +111,7 @@ struct LensShapeSummary {
   int surface_count = 2;
   int rays_traced = 0;
   int rays_reaching_axis = 0;
+  double sim_time_s = 0.0;
   bool conic_null_active = false;
   bool spherical_aberration_nulled = false;
   bool all_finite = true;
