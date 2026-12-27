@@ -13958,6 +13958,10 @@
       "BALL LENS: f = nR / 2(n-1) with the thickness forced to 2R - a full sphere has no orientation left to optimise!"],
     ["btn-m101-p5", "best_form_asphere", 1,
       "CONIC BEST FORM: the numerically solved conic constant nulls the marginal ray and drives the LSA to zero!"],
+    ["btn-m101-p6", "biconcave_symmetric", 1,
+      "BICONCAVE (f = -4.2 mm): the textbook diverging element - its spherical aberration flips sign versus the biconvex form!"],
+    ["btn-m101-p7", "planoconcave_flat_first", 1,
+      "PLANO-CONCAVE FLAT FIRST: the exact optical mirror of the plano-convex flat-first case - same |LSA|, opposite sign!"],
   ];
   for (const [id, scen, view, msg] of lensBtnBindings) {
     const el = document.getElementById(id);

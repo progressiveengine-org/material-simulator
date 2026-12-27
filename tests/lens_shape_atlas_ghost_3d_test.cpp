@@ -225,6 +225,53 @@ int main() {
     std::cout << "[PASS] Glass catalogue: 4 materials keep f = 4.20 mm with normal dispersion\n";
   }
 
+  // 9. Diverging elements: a negative element must produce a NEGATIVE paraxial focal length, a
+  //    virtual focus behind the lens, and spherical aberration of the OPPOSITE sign to the
+  //    converging form with the same shape factor. The plano-concave flat-first case is the exact
+  //    mirror of plano-convex flat-first, so its LSA must match to within a fraction of a percent.
+  {
+    LensShapeConfig base{};
+    base.focal_length_mm = 4.20;
+    base.f_number = 4.00;
+    base.thickness_mm = 1.50;
+
+    auto build = [&](LensShapeScenario sc) {
+      LensShapeConfig c = base;
+      c.scenario = sc;
+      LensShapeAtlasGhost3DSolver sim(c);
+      return sim.summary();
+    };
+
+    const auto bi_conv = build(LensShapeScenario::BiconvexSymmetric);
+    const auto bi_conc = build(LensShapeScenario::BiconcaveSymmetric);
+    const auto pcc_flat = build(LensShapeScenario::PlanoconcaveFlatFirst);
+    const auto pcx_flat = build(LensShapeScenario::PlanoconvexFlatFirst);
+
+    // A negative element has negative power and a focus on the incoming side.
+    assert(bi_conc.all_finite && pcc_flat.all_finite);
+    assert(bi_conc.focal_length_mm < 0.0);
+    assert(pcc_flat.focal_length_mm < 0.0);
+    assert(std::abs(std::abs(bi_conc.focal_length_mm) - 4.20) < 0.02);
+
+    // Spherical aberration flips sign with the power: converging under-corrects, diverging over-corrects.
+    assert(bi_conv.lsa_mm < 0.0);
+    assert(bi_conc.lsa_mm > 0.0);
+    assert(pcx_flat.lsa_mm < 0.0);
+    assert(pcc_flat.lsa_mm > 0.0);
+
+    // Mirror symmetry: the plano-concave and plano-convex flat-first LSA magnitudes must agree.
+    const double mirror_err = std::abs(pcc_flat.lsa_mm + pcx_flat.lsa_mm) / std::abs(pcx_flat.lsa_mm);
+    assert(mirror_err < 0.02);
+
+    // The diverging element still admits its full ray fan.
+    assert(bi_conc.rays_reaching_axis == bi_conc.rays_traced);
+
+    std::cout << "[PASS] Diverging forms: biconcave f=" << bi_conc.focal_length_mm << " mm, LSA="
+              << bi_conc.lsa_mm << " mm (converging " << bi_conv.lsa_mm << " mm); plano mirror "
+              << pcc_flat.lsa_mm << " vs " << pcx_flat.lsa_mm << " mm (" << (mirror_err * 100.0)
+              << "% error)\n";
+  }
+
   std::cout << "All Smartphone Lens Shape Atlas & Stray-Light Ghost 3D tests passed!\n";
   return 0;
 }

@@ -1226,5 +1226,7 @@
   "ui.m101_btn_p5": "Bestform",
   "ui.m101_ar": "AR-Vergütung umschalten",
   "ui.m101_ghost": "Geisterpfad umschalten",
-  "ui.m101_plot": "Formatlas: Ranking der sphärischen Aberration LSA"
+  "ui.m101_plot": "Formatlas: Ranking der sphärischen Aberration LSA",
+  "ui.m101_btn_p6": "Bikonkav",
+  "ui.m101_btn_p7": "Plankonkav"
 }

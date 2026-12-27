@@ -1226,5 +1226,7 @@
   "ui.m101_btn_p5": "Mejor forma",
   "ui.m101_ar": "Alternar recubrimiento AR",
   "ui.m101_ghost": "Alternar trayectoria fantasma",
-  "ui.m101_plot": "Atlas de formas: clasificación de aberración esférica LSA"
+  "ui.m101_plot": "Atlas de formas: clasificación de aberración esférica LSA",
+  "ui.m101_btn_p6": "Bicóncava",
+  "ui.m101_btn_p7": "Planocóncava"
 }

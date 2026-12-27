@@ -1226,5 +1226,7 @@
   "ui.m101_btn_p5": "Best Form",
   "ui.m101_ar": "Toggle AR Coating",
   "ui.m101_ghost": "Toggle Ghost Path",
-  "ui.m101_plot": "Shape Atlas: Spherical Aberration LSA Ranking by Form Factor"
+  "ui.m101_plot": "Shape Atlas: Spherical Aberration LSA Ranking by Form Factor",
+  "ui.m101_btn_p6": "Biconcave",
+  "ui.m101_btn_p7": "Plano-Concave"
 }

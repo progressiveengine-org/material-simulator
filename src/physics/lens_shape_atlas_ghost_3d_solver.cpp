@@ -33,6 +33,9 @@ LensShapeScenario parseLensShapeScenario(std::string_view name) noexcept {
   if (name == "positive_meniscus" || name == "meniscus") return LensShapeScenario::PositiveMeniscus;
   if (name == "ball_lens" || name == "ball" || name == "sphere") return LensShapeScenario::BallLensSphere;
   if (name == "best_form_asphere" || name == "asphere" || name == "conic") return LensShapeScenario::BestFormAsphere;
+  if (name == "biconcave" || name == "biconcave_symmetric" || name == "concave") return LensShapeScenario::BiconcaveSymmetric;
+  if (name == "planoconcave_flat_first" || name == "planoconcave") return LensShapeScenario::PlanoconcaveFlatFirst;
+  if (name == "negative_meniscus" || name == "neg_meniscus") return LensShapeScenario::NegativeMeniscus;
   return LensShapeScenario::BiconvexSymmetric;
 }
 
@@ -50,6 +53,9 @@ std::string lensShapeScenarioName(LensShapeScenario s) {
     case LensShapeScenario::PositiveMeniscus: return "positive_meniscus";
     case LensShapeScenario::BallLensSphere: return "ball_lens_sphere";
     case LensShapeScenario::BestFormAsphere: return "best_form_asphere";
+    case LensShapeScenario::BiconcaveSymmetric: return "biconcave_symmetric";
+    case LensShapeScenario::PlanoconcaveFlatFirst: return "planoconcave_flat_first";
+    case LensShapeScenario::NegativeMeniscus: return "negative_meniscus";
     case LensShapeScenario::BiconvexSymmetric:
     default: return "biconvex_symmetric";
   }
@@ -139,15 +145,21 @@ void LensShapeAtlasGhost3DSolver::buildShape() {
   // the focal length. q = 0 biconvex, +1 curved-first plano-convex, -1 flat-first plano-convex.
   double q = 0.0;
   bool conic_null = false;
+  bool diverging = false;
   switch (cfg_.scenario) {
     case LensShapeScenario::PlanoconvexCurvedFirst: q = 1.0; break;
     case LensShapeScenario::PlanoconvexFlatFirst: q = -1.0; break;
     case LensShapeScenario::PositiveMeniscus: q = 2.0; break;
     case LensShapeScenario::BallLensSphere: q = 0.0; break;
     case LensShapeScenario::BestFormAsphere: q = 1.0; conic_null = true; break;
+    case LensShapeScenario::BiconcaveSymmetric: q = 0.0; diverging = true; break;
+    case LensShapeScenario::PlanoconcaveFlatFirst: q = -1.0; diverging = true; break;
+    case LensShapeScenario::NegativeMeniscus: q = 2.0; diverging = true; break;
     case LensShapeScenario::BiconvexSymmetric:
     default: q = 0.0; break;
   }
+  // A diverging element is the same geometry driven by a negative signed power.
+  const double f_signed = diverging ? -f_target : f_target;
 
   double c1 = 0.0, c2 = 0.0;
   if (cfg_.scenario == LensShapeScenario::BallLensSphere) {
@@ -158,14 +170,15 @@ void LensShapeAtlasGhost3DSolver::buildShape() {
     thickness = 2.0 * radius;
   } else {
     // Thick-lens power is monotone in the bending s, so a Newton iteration converges in a few steps.
-    double s = 1.0 / (f_target * (n - 1.0));
+    // For a diverging form f_signed is negative and the solve simply lands on negative curvatures.
+    double s = 1.0 / (f_signed * (n - 1.0));
     const double half = (1.0 + q) * 0.5;
     const double ha2 = (q - 1.0) * 0.5;
     for (int it = 0; it < 60; ++it) {
       const double power = evalThickLensPower(s * half, s * ha2, thickness, n);
       if (std::abs(power) < 1.0e-16) break;
-      s *= (1.0 / f_target) / power;
-      if (std::abs(f_target - 1.0 / power) < 1.0e-12) break;
+      s *= (1.0 / f_signed) / power;
+      if (std::abs(f_signed - 1.0 / power) < 1.0e-12) break;
     }
     c1 = s * half;
     c2 = s * ha2;
@@ -187,8 +200,11 @@ void LensShapeAtlasGhost3DSolver::buildShape() {
   summary_.third_order_conic_k = evalSphericalNullingConic(n);
   summary_.solved_conic_k = 0.0;
 
-  // The clear aperture cannot exceed the sphere's own radius for the ball-lens form.
-  const double sphere_cap = (c1 > 1.0e-12) ? (1.0 / c1) : 1.0e9;
+  // The clear aperture cannot exceed the sphere's own radius for the ball-lens form, and for a
+  // diverging element it is bounded by the tighter of the two surface radii.
+  const double r_cap1 = (std::abs(c1) > 1.0e-12) ? (1.0 / std::abs(c1)) : 1.0e9;
+  const double r_cap2 = (std::abs(c2) > 1.0e-12) ? (1.0 / std::abs(c2)) : 1.0e9;
+  const double sphere_cap = std::min(r_cap1, r_cap2);
   const double aper = std::max(0.05, std::min(marginal_h * 1.06, sphere_cap * 0.98));
 
   auto buildSurface = [&](double c, bool toward_object) {
@@ -529,7 +545,9 @@ std::string LensShapeAtlasGhost3DSolver::shapeAtlasPlotJson() const {
   const LensShapeScenario all[] = {
       LensShapeScenario::BiconvexSymmetric, LensShapeScenario::PlanoconvexCurvedFirst,
       LensShapeScenario::PlanoconvexFlatFirst, LensShapeScenario::PositiveMeniscus,
-      LensShapeScenario::BallLensSphere, LensShapeScenario::BestFormAsphere};
+      LensShapeScenario::BallLensSphere, LensShapeScenario::BestFormAsphere,
+      LensShapeScenario::BiconcaveSymmetric, LensShapeScenario::PlanoconcaveFlatFirst,
+      LensShapeScenario::NegativeMeniscus};
   bool first = true;
   for (const auto sc : all) {
     LensShapeConfig c = cfg_;

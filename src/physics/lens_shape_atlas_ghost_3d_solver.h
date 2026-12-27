@@ -19,6 +19,11 @@ enum class LensShapeScenario : int {
   PositiveMeniscus = 3,       // q ~ +2 : both surfaces bow the same way
   BallLensSphere = 4,         // A full glass sphere: f = nR / (2(n-1))
   BestFormAsphere = 5,        // Conic-optimised surface that nulls third-order spherical aberration
+  // Diverging counterparts: the negative elements that sit in front of every ultrawide and
+  // telephoto phone group. Same tracer, negative focal length, opposite-signed aberration.
+  BiconcaveSymmetric = 6,     // q = 0  : the textbook diverging default
+  PlanoconcaveFlatFirst = 7,  // q = -1 : flat surface faces the object (the worst diverging form)
+  NegativeMeniscus = 8,       // q = +2 : both surfaces bow the same way, strongly diverging
 };
 
 enum class LensGlassKind : int {
