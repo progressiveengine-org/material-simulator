@@ -906,5 +906,20 @@
   "ui.m79_btn_p3": "Diamantes Mach",
   "ui.m79_btn_p4": "Cuña Arcoíris",
   "ui.m79_btn_p5": "Shadowgraph",
-  "ui.m79_reset": "Reiniciar Túnel"
+  "ui.m79_reset": "Reiniciar Túnel",
+  "showcase.dielectric_breakdown_42": "Laboratorio 3D de Ruptura Dieléctrica de Lichtenberg y Plasma (Rayo Capturado DBM en PMMA, Escalera de Jacob y Bobina Tesla 500 kV)",
+  "ui.m80_scen": "Escenario Dieléctrico de Alto Voltaje y Plasma",
+  "ui.m80_led": "Paleta LED de Museo / Iluminación de Plasma",
+  "ui.m80_view": "Cámara 3D de Laboratorio de Alto Voltaje",
+  "ui.m80_kv": "Voltaje Aplicado / Potencial de Haz (kV)",
+  "ui.m80_eta": "Exponente Fractal DBM eta (1.0 DLA -> 4.5 Rayo)",
+  "ui.m80_buoy": "Multiplicador de Flotabilidad Térmica del Arco",
+  "ui.m80_rate": "Velocidad de Pulso / Quemado (Hz)",
+  "ui.m80_plot": "Dimensión Fractal de Hausdorff en Vivo: log M(r) vs log(r) (Pendiente = D_f)",
+  "ui.m80_btn_p1": "PMMA Cian",
+  "ui.m80_btn_p2": "Escalera Jacob",
+  "ui.m80_btn_p3": "Tesla 500kV",
+  "ui.m80_btn_p4": "Nogal Pirografía",
+  "ui.m80_pulse": "Disparar Descarga HV",
+  "ui.m80_reset": "Regenerar Fractal"
 }

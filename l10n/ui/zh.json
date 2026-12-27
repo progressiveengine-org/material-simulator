@@ -906,5 +906,20 @@
   "ui.m79_btn_p3": "火箭马赫盘",
   "ui.m79_btn_p4": "彩虹激波楔",
   "ui.m79_btn_p5": "阴影法成像",
-  "ui.m79_reset": "重置风洞"
+  "ui.m79_reset": "重置风洞",
+  "showcase.dielectric_breakdown_42": "3D高压利希滕贝格介电击穿与等离子体实验室 (PMMA亚克力拉普拉斯DBM捕获闪电、雅各布天梯与500kV特斯拉线圈)",
+  "ui.m80_scen": "高压介电击穿与等离子体工况",
+  "ui.m80_led": "博物馆LED / 等离子体光色调色板",
+  "ui.m80_view": "3D高压实验室视角",
+  "ui.m80_kv": "施加电压 / 电子束电位 (kV)",
+  "ui.m80_eta": "DBM分形指数 eta (1.0 丛生DLA -> 4.5 闪电)",
+  "ui.m80_buoy": "热电弧浮力倍率",
+  "ui.m80_rate": "放电脉冲 / 灼烧速率 (Hz)",
+  "ui.m80_plot": "实时豪斯多夫分形维数标度：log M(r) 对 log(r) (斜率 = D_f)",
+  "ui.m80_btn_p1": "亚克力捕获闪电",
+  "ui.m80_btn_p2": "雅各布天梯",
+  "ui.m80_btn_p3": "500kV特斯拉",
+  "ui.m80_btn_p4": "胡桃木电灼",
+  "ui.m80_pulse": "触发高压放电",
+  "ui.m80_reset": "重新生长分形"
 }

@@ -906,5 +906,20 @@
   "ui.m79_btn_p3": "Mach Diamonds",
   "ui.m79_btn_p4": "Rainbow Wedge",
   "ui.m79_btn_p5": "Shadowgraph",
-  "ui.m79_reset": "Reset Wind Tunnel"
+  "ui.m79_reset": "Reset Wind Tunnel",
+  "showcase.dielectric_breakdown_42": "3D High-Voltage Lichtenberg Dielectric Breakdown & Plasma Lab (Laplace DBM Captured Lightning in PMMA, Jacob's Ladder & 500 kV Tesla Coil)",
+  "ui.m80_scen": "High-Voltage Dielectric & Plasma Scenario",
+  "ui.m80_led": "Museum LED / Plasma Illumination Palette",
+  "ui.m80_view": "3D HV Laboratory Camera",
+  "ui.m80_kv": "Applied Voltage / E-Beam Potential (kV)",
+  "ui.m80_eta": "DBM Fractal Exponent eta (1.0 Bushy DLA -> 4.5 Bolt)",
+  "ui.m80_buoy": "Thermal Arc Buoyancy Multiplier",
+  "ui.m80_rate": "Discharge Pulse / Burn Speed (Hz)",
+  "ui.m80_plot": "Live Hausdorff Fractal Dimension Scaling: log M(r) vs log(r) (Slope = D_f)",
+  "ui.m80_btn_p1": "PMMA Cyan",
+  "ui.m80_btn_p2": "Jacob's Ladder",
+  "ui.m80_btn_p3": "500kV Tesla",
+  "ui.m80_btn_p4": "Walnut Burn",
+  "ui.m80_pulse": "Trigger HV Discharge",
+  "ui.m80_reset": "Regrow Fractal"
 }

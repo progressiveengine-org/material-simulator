@@ -32201,6 +32201,534 @@ void syncSupersonicSchlieren3DPEScene(SupersonicSchlierenPeScene& pe_scene, cons
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 124 (Tab #80): 3D High-Voltage Lichtenberg Dielectric Breakdown & Plasma Lab
+//   - Single-draw-call batched glowing 3D lightning filament tubes (1,000+ DBM branches!)
+//   - Refractive crystal PMMA acrylic museum cube (PlanePair2.jpg beveled Fresnel & TIR tint!)
+//   - Diverging copper V-horn Jacob's Ladder + ribbed porcelain HV insulators + rising arc light
+//   - 500 kV Tesla coil spun-aluminum toroid + copper windings + grounded brass target sphere
+//   - Oiled walnut timber pyrography with live incandescent orange carbon-ember burning frontier!
+// ============================================================================
+namespace {
+
+const char* kLichtenbergTubeVS = R"(
+varying vec2 vUv;
+varying vec3 vCol;
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+void main() {
+  vUv = uv;
+  vCol = color;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kLichtenbergTubeFS = R"(
+precision highp float;
+uniform vec4 uArcParams;  // x=time, y=growth_progress(0..1), z=led_mode(0..3), w=scenario_id(0..3)
+varying vec2 vUv;         // x=birth_frac(0..1), y=intensity(0..2.5)
+varying vec3 vCol;        // r=is_ember(0..1), g=generation(0..1), b=thickness_norm
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+
+vec3 ledPalette(int mode) {
+  if (mode == 1) return vec3(0.58, 0.32, 1.00);  // Ultraviolet Tesla violet
+  if (mode == 2) return vec3(0.10, 0.92, 0.72);  // Emerald-aqua museum LED
+  if (mode == 3) return vec3(1.00, 0.66, 0.18);  // Warm golden-amber LED
+  return vec3(0.14, 0.74, 1.00);                 // Classic Bert Hickman electric sapphire-cyan!
+}
+
+void main() {
+  float tm = uArcParams.x;
+  float prog = uArcParams.y;
+  int led_mode = int(uArcParams.z + 0.5);
+  int scen = int(uArcParams.w + 0.5);
+
+  float birth = vUv.x;
+  float intens = vUv.y;
+  float is_ember = vCol.r;
+  float is_twig = vCol.g;
+
+  vec3 N = normalize(vNormalW);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  float core = pow(max(abs(dot(N, V)), 0.0), 0.72);
+
+  if (scen == 3 || is_ember > 0.5) {
+    // WOOD FRACTAL PYROGRAPHY: burned dark glowing charcoal tracks + blazing 1350 K ember frontier!
+    if (birth > prog + 0.03) discard;
+    float front_dist = abs(birth - prog);
+    float ember_hot = exp(-front_dist * 16.0);
+    float flicker = 0.85 + 0.15 * sin(tm * 36.0 + birth * 45.0);
+    vec3 char_col = vec3(0.10, 0.05, 0.03) + vec3(0.55, 0.12, 0.02) * exp(-max(0.0, prog - birth) * 3.5);
+    vec3 fire_col = mix(vec3(1.00, 0.36, 0.04), vec3(1.00, 0.92, 0.52), core) * ember_hot * flicker * 2.2;
+    gl_FragColor = vec4(char_col + fire_col, 0.96);
+    return;
+  }
+
+  if (scen == 0 && birth > prog + 0.02) discard;
+
+  vec3 base_hue = ledPalette(led_mode);
+  if (scen == 1) {
+    // Jacob's Ladder 8500 K thermal plasma arc: blazing blue-white core + lilac-orange ion sheath!
+    base_hue = vec3(0.52, 0.62, 1.00);
+  } else if (scen == 2) {
+    // 500 kV Tesla coil streamers: intense electric violet-indigo corona + blinding white core!
+    base_hue = mix(vec3(0.56, 0.36, 1.00), ledPalette(led_mode), 0.35);
+  }
+
+  // Traveling high-voltage discharge surge pulse zipping up the PMMA tree / crackling in air!
+  float pulse_pos = fract(tm * 0.55);
+  float pulse_wave = (scen == 0) ? exp(-abs(birth - pulse_pos) * 9.5) * 0.85 : (0.15 * sin(tm * 58.0 + birth * 22.0));
+  float shimmer = 0.93 + 0.07 * sin(tm * 32.0 + vWorldPos.y * 40.0 + vWorldPos.x * 25.0);
+
+  // Hot white-cyan incandescent plasma core blending smoothly into saturated electric halo
+  float core_boost = smoothstep(0.35, 0.95, core) * (0.45 + 0.45 * vCol.b + 0.35 * pulse_wave);
+  vec3 col = mix(base_hue, vec3(0.95, 0.99, 1.00), clamp(core_boost, 0.0, 0.95));
+  float lum = intens * (0.65 + 0.75 * core) * (1.0 + pulse_wave) * shimmer;
+  if (is_twig > 0.5) lum *= 0.82;
+  float alpha = clamp(lum * (0.55 + 0.45 * core), 0.14, 0.98);
+  gl_FragColor = vec4(col * lum, alpha);
+}
+)";
+
+// Crystal-clear Refractive PMMA Acrylic Museum Cube Shader (matches Bert Hickman PlanePair2.jpg!)
+const char* kPmmaCrystalVS = R"(
+varying vec2 vUv;
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+varying vec3 vLocalPos;
+void main() {
+  vUv = uv;
+  vLocalPos = position;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kPmmaCrystalFS = R"(
+precision highp float;
+uniform vec4 uPmmaParams;  // x=time, y=led_mode(0..3), z=pulse_glow, w=0
+varying vec2 vUv;
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+varying vec3 vLocalPos;
+
+void main() {
+  vec3 N = normalize(vNormalW);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  float ndv = abs(dot(N, V));
+  float fres = pow(1.0 - ndv, 3.0);
+
+  // Razor-sharp machined acrylic beveled edge reflection!
+  vec2 e = abs(vUv - 0.5);
+  float edge = smoothstep(0.455, 0.498, max(e.x, e.y));
+
+  int mode = int(uPmmaParams.y + 0.5);
+  vec3 led_c = (mode == 1) ? vec3(0.55, 0.30, 1.00)
+             : (mode == 2) ? vec3(0.10, 0.92, 0.72)
+             : (mode == 3) ? vec3(1.00, 0.65, 0.18)
+                           : vec3(0.12, 0.76, 1.00);
+
+  // Subtle internal TIR face highlights: icy LED tint on top face + warm gallery tungsten reflection on right face!
+  float top_face = smoothstep(0.65, 0.95, N.y);
+  float right_face = smoothstep(0.65, 0.95, N.x);
+  vec3 L1 = normalize(vec3(1.4, 1.8, 1.6));
+  float spec = pow(max(dot(reflect(-L1, N), V), 0.0), 96.0);
+
+  vec3 glass = led_c * (0.08 + 0.28 * top_face + 0.32 * fres)
+             + vec3(0.95, 0.58, 0.34) * right_face * (0.06 + 0.24 * fres)
+             + vec3(0.88, 0.96, 1.00) * (edge * 0.48 + spec * 0.85);
+
+  // Keep crystal interior ultra-clear (alpha 0.05..0.44) so the 3D fractal lightning shines cleanly inside!
+  float alpha = clamp(0.045 + 0.24 * fres + 0.28 * edge + 0.14 * top_face + 0.25 * spec, 0.04, 0.52);
+  gl_FragColor = vec4(glass, alpha);
+}
+)";
+
+// Single-draw-call batched 6-sided glowing 3D lightning cylinder tubes for all BreakdownSegments!
+void populateBatchedBreakdownGeo(
+    fs::BufferGeometry& geo, const std::vector<BreakdownSegment>& segs) {
+  std::vector<float> pos, nrm, uvs, cols;
+  std::vector<std::uint32_t> idx;
+  const std::size_t n_s = segs.size();
+  pos.reserve(n_s * 12 * 3);
+  nrm.reserve(n_s * 12 * 3);
+  uvs.reserve(n_s * 12 * 2);
+  cols.reserve(n_s * 12 * 3);
+  idx.reserve(n_s * 36);
+
+  constexpr int kSides = 6;
+  constexpr double kTwoPi = 6.28318530717958647692;
+
+  for (const auto& s : segs) {
+    const double ax = s.a[0], ay = s.a[1], az = s.a[2];
+    const double bx = s.b[0], by = s.b[1], bz = s.b[2];
+    const double dx = bx - ax, dy = by - ay, dz = bz - az;
+    const double len = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (len < 1.0e-5) continue;
+    const double tx = dx / len, ty = dy / len, tz = dz / len;
+    // Orthonormal cross basis (u, v) perpendicular to segment axis
+    double rx = (std::abs(ty) < 0.9) ? 0.0 : 1.0;
+    double ry = (std::abs(ty) < 0.9) ? 1.0 : 0.0;
+    double rz = 0.0;
+    double ux = ty * rz - tz * ry, uy = tz * rx - tx * rz, uz = tx * ry - ty * rx;
+    const double ul = std::max(std::sqrt(ux * ux + uy * uy + uz * uz), 1.0e-7);
+    ux /= ul; uy /= ul; uz /= ul;
+    const double vx = ty * uz - tz * uy, vy = tz * ux - tx * uz, vz = tx * uy - ty * ux;
+
+    const double r0 = std::max(0.0007, static_cast<double>(s.radius));
+    const double r1 = r0 * 0.84;
+    const float thick_n = std::clamp(s.radius / 0.0085f, 0.0f, 1.0f);
+    const float gen_f = (s.generation > 0) ? 1.0f : 0.0f;
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+
+    for (int end = 0; end < 2; ++end) {
+      const double cx = (end == 0) ? ax : bx;
+      const double cy = (end == 0) ? ay : by;
+      const double cz = (end == 0) ? az : bz;
+      const double rad = (end == 0) ? r0 : r1;
+      for (int k = 0; k < kSides; ++k) {
+        const double ang = kTwoPi * static_cast<double>(k) / static_cast<double>(kSides);
+        const double ca = std::cos(ang), sa = std::sin(ang);
+        const double nx = ux * ca + vx * sa;
+        const double ny = uy * ca + vy * sa;
+        const double nz = uz * ca + vz * sa;
+        pos.push_back(static_cast<float>(cx + nx * rad));
+        pos.push_back(static_cast<float>(cy + ny * rad));
+        pos.push_back(static_cast<float>(cz + nz * rad));
+        nrm.push_back(static_cast<float>(nx));
+        nrm.push_back(static_cast<float>(ny));
+        nrm.push_back(static_cast<float>(nz));
+        uvs.push_back(s.birth_frac);
+        uvs.push_back(s.intensity);
+        cols.push_back(s.heat_ember);
+        cols.push_back(gen_f);
+        cols.push_back(thick_n);
+      }
+    }
+    for (int k = 0; k < kSides; ++k) {
+      const std::uint32_t k1 = static_cast<std::uint32_t>((k + 1) % kSides);
+      const std::uint32_t a0 = base + static_cast<std::uint32_t>(k);
+      const std::uint32_t a1 = base + k1;
+      const std::uint32_t b0 = base + static_cast<std::uint32_t>(kSides + k);
+      const std::uint32_t b1 = base + static_cast<std::uint32_t>(kSides) + k1;
+      idx.insert(idx.end(), {a0, a1, b0, a1, b1, b0});
+    }
+  }
+
+  if (pos.empty()) {
+    // Degenerate tiny zero-area triangle during brief 90ms Jacob's Ladder quench reset (prevents empty VBO error!)
+    pos = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+    nrm = {0, 1, 0, 0, 1, 0, 0, 1, 0};
+    uvs = {0, 0, 0, 0, 0, 0};
+    cols = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+    idx = {0, 1, 2};
+  }
+  geo.setAttribute("position", fs::attr(std::move(pos), 3));
+  geo.setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo.setAttribute("uv", fs::attr(std::move(uvs), 2));
+  geo.setAttribute("color", fs::attr(std::move(cols), 3));
+  geo.setIndex(idx);
+  geo.computeBoundingSphere();
+}
+
+}  // namespace
+
+void setDielectricBreakdownCameraView(DielectricBreakdownPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // Macro close-up right inside the glowing fractal branches!
+    pe_scene.camera->position.set(0.42, 0.44, 0.62);
+    pe_scene.camera->lookAt(0.0, 0.38, 0.0);
+  } else if (pe_scene.view_mode == 2) {
+    // Overhead crystal & walnut pyrography plan view
+    pe_scene.camera->position.set(0.02, 1.38, 0.36);
+    pe_scene.camera->lookAt(0.0, 0.32, 0.0);
+  } else if (pe_scene.view_mode == 3) {
+    // Side elevation profile
+    pe_scene.camera->position.set(0.0, 0.42, 1.32);
+    pe_scene.camera->lookAt(0.0, 0.40, 0.0);
+  } else {
+    // 0: Iconic Bert Hickman 3/4 Dark-Gallery Corner Hero (showcasing crystal cube edges + fractal depth!)
+    pe_scene.camera->position.set(0.76, 0.62, 0.94);
+    pe_scene.camera->lookAt(0.0, 0.38, 0.0);
+  }
+  pe_scene.camera->updateProjectionMatrix();
+}
+
+DielectricBreakdownPeScene buildDielectricBreakdown3DPEScene(const DielectricBreakdown3DSolver& sim) {
+  DielectricBreakdownPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  // Deep obsidian museum gallery backdrop so electric plasma & cyan Lichtenberg trees blaze vividly!
+  out.scene->background = fs::Color(0x020307u);
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 10.0, 0.02, 40.0);
+
+  auto amb = fs::ambientLight(fs::Color(0x475569u), 0.28);
+  out.scene->add(amb);
+  auto key = fs::directionalLight(fs::Color(0xf8fafcu), 0.95);
+  key->position.set(1.6, 2.4, 2.0);
+  out.scene->add(key);
+  auto warm_rim = fs::directionalLight(fs::Color(0xffb878u), 0.65);
+  warm_rim->position.set(2.2, 0.5, -0.6);
+  out.scene->add(warm_rim);
+
+  out.arc_light = fs::pointLight(fs::Color(0x38bdf8u), 1.85, 2.6);
+  out.arc_light->position.set(0.0, 0.36, 0.14);
+  out.scene->add(out.arc_light);
+
+  out.led_light = fs::pointLight(fs::Color(0x0ea5e9u), 1.25, 1.8);
+  out.led_light->position.set(0.0, 0.09, 0.0);
+  out.scene->add(out.led_light);
+
+  const auto scen = sim.config().scenario;
+  out.rig_group = fs::make<fs::Group>();
+
+  // Gallery pedestal / high-voltage laboratory bench
+  {
+    fs::MaterialParams tb_p{};
+    tb_p.color = fs::Color(0x090d16u); tb_p.specular = fs::Color(0x334155u); tb_p.shininess = 56.0;
+    auto bench = fs::make<fs::Mesh>(fs::boxGeometry(2.6, 0.05, 1.9), fs::phong(tb_p));
+    bench->position.set(0.0, -0.025, 0.0);
+    out.rig_group->add(bench);
+  }
+
+  out.arc_params_u = fs::uniform(fs::Vector4(
+      sim.summary().sim_time_s,
+      sim.summary().growth_progress,
+      static_cast<double>(sim.config().led_color_mode),
+      static_cast<double>(scen)));
+  out.pmma_params_u = fs::uniform(fs::Vector4(
+      sim.summary().sim_time_s,
+      static_cast<double>(sim.config().led_color_mode),
+      1.0, 0.0));
+
+  if (scen == DielectricScenario::PmmaCapturedLightning) {
+    // Museum dark anodized LED pedestal base + glowing cyan light strip + grounded steel strike pin!
+    fs::MaterialParams bs_p{};
+    bs_p.color = fs::Color(0x111827u); bs_p.specular = fs::Color(0x64748bu); bs_p.shininess = 90.0;
+    auto ped = fs::make<fs::Mesh>(fs::boxGeometry(0.80, 0.06, 0.80), fs::phong(bs_p));
+    ped->position.set(0.0, 0.03, 0.0);
+    out.rig_group->add(ped);
+
+    fs::MaterialParams st_p{};
+    st_p.color = fs::Color(0x94a3b8u); st_p.specular = fs::Color(0xf8fafcu); st_p.shininess = 140.0;
+    // Sharp grounded steel puncture pin entering the bottom of the acrylic cube at (0, 0.08, 0)
+    auto pin = fs::make<fs::Mesh>(fs::cylinderGeometry(0.004, 0.015, 0.08, 16), fs::phong(st_p));
+    pin->position.set(0.0, 0.06, 0.0);
+    out.rig_group->add(pin);
+
+    // Crystal-clear refractive PMMA acrylic museum block enclosing the 3D Lichtenberg tree!
+    fs::MaterialParams pm_p{};
+    pm_p.transparent = true;
+    pm_p.depthWrite = false;
+    pm_p.side = fs::Side::Front;
+    auto pmma_mat = fs::shaderMaterial(
+        kPmmaCrystalVS, kPmmaCrystalFS,
+        {{"uPmmaParams", out.pmma_params_u}},
+        pm_p);
+    out.pmma_block_mesh = fs::make<fs::Mesh>(fs::boxGeometry(0.72, 0.66, 0.72), pmma_mat);
+    out.pmma_block_mesh->position.set(0.0, 0.39, 0.0);
+    // Add PMMA cube AFTER filament mesh so transparent crystal renders cleanly over glowing branches!
+  } else if (scen == DielectricScenario::JacobsLadderArc) {
+    // 15 kV High-Voltage Transformer Base + Dual Glazed Ribbed Ceramic Insulators + Diverging Copper V-Horns!
+    fs::MaterialParams bx_p{};
+    bx_p.color = fs::Color(0x1e293bu); bx_p.specular = fs::Color(0x64748bu); bx_p.shininess = 72.0;
+    auto xfmr = fs::make<fs::Mesh>(fs::boxGeometry(0.56, 0.08, 0.32), fs::phong(bx_p));
+    xfmr->position.set(0.0, 0.04, 0.0);
+    out.rig_group->add(xfmr);
+
+    // Ceramic glazed brown-ivory ribbed HV insulator stacks (left & right)
+    fs::MaterialParams cer_p{};
+    cer_p.color = fs::Color(0x7c4a2du); cer_p.specular = fs::Color(0xfef3c7u); cer_p.shininess = 135.0;
+    auto cer_mat = fs::phong(cer_p);
+    for (double sgn : {-1.0, 1.0}) {
+      auto core = fs::make<fs::Mesh>(fs::cylinderGeometry(0.018, 0.022, 0.10, 18), cer_mat);
+      core->position.set(sgn * 0.09, 0.09, 0.0);
+      out.rig_group->add(core);
+      for (int r = 0; r < 4; ++r) {
+        auto skirt = fs::make<fs::Mesh>(fs::cylinderGeometry(0.024, 0.036, 0.014, 20), cer_mat);
+        skirt->position.set(sgn * 0.09, 0.065 + r * 0.022, 0.0);
+        out.rig_group->add(skirt);
+      }
+    }
+
+    // Polished diverging copper V-horn rods matching exact solver gap x_half(y) = 0.022 + 0.155*(y-0.06)/0.59!
+    fs::MaterialParams cu_p{};
+    cu_p.color = fs::Color(0xd97736u); cu_p.specular = fs::Color(0xfff1d6u); cu_p.shininess = 155.0;
+    auto cu_mat = fs::phong(cu_p);
+    const double tilt = std::atan2(0.155, 0.59);
+    const double rod_len = std::hypot(0.155, 0.59) + 0.04;
+    for (double sgn : {-1.0, 1.0}) {
+      // Lower vertical feeder stub from insulator to bottom spark gap
+      auto feed = fs::make<fs::Mesh>(fs::cylinderGeometry(0.0085, 0.0085, 0.08, 16), cu_mat);
+      feed->rotation.set(0.0, 0.0, sgn * 1.15);
+      feed->position.set(sgn * 0.056, 0.08, 0.0);
+      out.rig_group->add(feed);
+
+      // Diverging upper V-horn rod
+      auto horn = fs::make<fs::Mesh>(fs::cylinderGeometry(0.0085, 0.0095, rod_len, 18), cu_mat);
+      horn->position.set(sgn * (0.022 + 0.5 * 0.155), 0.06 + 0.5 * 0.59, 0.0);
+      horn->rotation.set(0.0, 0.0, -sgn * tilt);
+      out.rig_group->add(horn);
+
+      // Polished copper corona ball tip at top of each horn
+      auto ball = fs::make<fs::Mesh>(fs::sphereGeometry(0.016, 16, 14), cu_mat);
+      ball->position.set(sgn * 0.181, 0.665, 0.0);
+      out.rig_group->add(ball);
+    }
+  } else if (scen == DielectricScenario::TeslaCoilToroid) {
+    // 500 kV Dual-Resonant Solid-State Tesla Coil (left x=-0.24) + Grounded Brass Target Sphere (right x=+0.46)!
+    fs::MaterialParams base_p{};
+    base_p.color = fs::Color(0x182132u); base_p.specular = fs::Color(0x64748bu); base_p.shininess = 80.0;
+    auto tbase = fs::make<fs::Mesh>(fs::cylinderGeometry(0.19, 0.21, 0.07, 32), fs::phong(base_p));
+    tbase->position.set(-0.24, 0.035, 0.0);
+    out.rig_group->add(tbase);
+
+    // Tall copper-wound secondary resonator coil
+    fs::MaterialParams sec_p{};
+    sec_p.color = fs::Color(0xb45324u); sec_p.specular = fs::Color(0xffd6a5u); sec_p.shininess = 110.0;
+    auto sec = fs::make<fs::Mesh>(fs::cylinderGeometry(0.068, 0.068, 0.44, 32), fs::phong(sec_p));
+    sec->position.set(-0.24, 0.29, 0.0);
+    out.rig_group->add(sec);
+
+    // Heavy bare copper primary coil rings around lower base
+    fs::MaterialParams pri_p{};
+    pri_p.color = fs::Color(0xe08938u); pri_p.specular = fs::Color(0xfff7edu); pri_p.shininess = 150.0;
+    auto pri_mat = fs::phong(pri_p);
+    for (int k = 0; k < 5; ++k) {
+      auto ring = fs::make<fs::Mesh>(fs::torusGeometry(0.105 + k * 0.014, 0.007, 10, 32), pri_mat);
+      ring->rotation.set(1.5707963, 0.0, 0.0);
+      ring->position.set(-0.24, 0.095 + k * 0.022, 0.0);
+      out.rig_group->add(ring);
+    }
+
+    // Gleaming spun-aluminum HV top toroid terminal!
+    fs::MaterialParams al_p{};
+    al_p.color = fs::Color(0xcbd5e1u); al_p.specular = fs::Color(0xffffffu); al_p.shininess = 165.0;
+    auto tor = fs::make<fs::Mesh>(fs::torusGeometry(0.115, 0.045, 22, 44), fs::phong(al_p));
+    tor->rotation.set(1.5707963, 0.0, 0.0);
+    tor->position.set(-0.24, 0.58, 0.0);
+    out.rig_group->add(tor);
+    auto cap = fs::make<fs::Mesh>(fs::cylinderGeometry(0.088, 0.088, 0.055, 28), fs::phong(al_p));
+    cap->position.set(-0.24, 0.58, 0.0);
+    out.rig_group->add(cap);
+
+    // Grounded polished brass target sphere on stainless ground rod at (+0.46, 0.52, 0)
+    fs::MaterialParams br_p{};
+    br_p.color = fs::Color(0xdca030u); br_p.specular = fs::Color(0xfffbebu); br_p.shininess = 160.0;
+    auto tsph = fs::make<fs::Mesh>(fs::sphereGeometry(0.062, 24, 20), fs::phong(br_p));
+    tsph->position.set(0.46, 0.52, 0.0);
+    out.rig_group->add(tsph);
+    auto post = fs::make<fs::Mesh>(fs::cylinderGeometry(0.012, 0.015, 0.48, 16), fs::phong(al_p));
+    post->position.set(0.46, 0.24, 0.0);
+    out.rig_group->add(post);
+  } else {
+    // Wet Dark Walnut Wood Slab + Dual Heavy Brass HV Electrode Spikes!
+    fs::MaterialParams wd_p{};
+    wd_p.color = fs::Color(0x4a2c18u); wd_p.specular = fs::Color(0x7c5438u); wd_p.shininess = 32.0;
+    auto slab = fs::make<fs::Mesh>(fs::boxGeometry(0.96, 0.11, 0.60), fs::phong(wd_p));
+    slab->position.set(0.0, 0.085, 0.0);
+    out.rig_group->add(slab);
+
+    fs::MaterialParams br_p{};
+    br_p.color = fs::Color(0xe5a93cu); br_p.specular = fs::Color(0xfffbebu); br_p.shininess = 150.0;
+    auto br_mat = fs::phong(br_p);
+    for (double sgn : {-1.0, 1.0}) {
+      auto nail = fs::make<fs::Mesh>(fs::cylinderGeometry(0.012, 0.004, 0.14, 16), br_mat);
+      nail->position.set(sgn * 0.395, 0.20, 0.0);
+      out.rig_group->add(nail);
+      auto cap = fs::make<fs::Mesh>(fs::sphereGeometry(0.020, 14, 12), br_mat);
+      cap->position.set(sgn * 0.395, 0.275, 0.0);
+      out.rig_group->add(cap);
+    }
+  }
+
+  out.scene->add(out.rig_group);
+
+  // Single-draw-call batched 3D glowing Lichtenberg / Plasma filament geometry!
+  {
+    auto fgeo = fs::make<fs::BufferGeometry>();
+    populateBatchedBreakdownGeo(*fgeo, sim.segments());
+    fs::MaterialParams mp{};
+    mp.transparent = true;
+    mp.depthTest = true;
+    mp.depthWrite = false;
+    mp.vertexColors = true;
+    mp.side = fs::Side::Double;
+    mp.blending = (scen == DielectricScenario::WoodFractalBurn) ? fs::Blending::Normal : fs::Blending::Additive;
+    auto fmat = fs::shaderMaterial(
+        kLichtenbergTubeVS, kLichtenbergTubeFS,
+        {{"uArcParams", out.arc_params_u}},
+        mp);
+    out.filament_mesh = fs::make<fs::Mesh>(fgeo, fmat);
+    out.scene->add(out.filament_mesh);
+  }
+
+  // Add translucent crystal PMMA cube AFTER filaments so alpha sorting renders glowing tree vividly inside!
+  if (out.pmma_block_mesh) {
+    out.scene->add(out.pmma_block_mesh);
+  }
+
+  setDielectricBreakdownCameraView(out, 0);
+  syncDielectricBreakdown3DPEScene(out, sim);
+  return out;
+}
+
+void syncDielectricBreakdown3DPEScene(DielectricBreakdownPeScene& pe_scene, const DielectricBreakdown3DSolver& sim) {
+  const auto& cfg = sim.config();
+  const auto& s = sim.summary();
+
+  if (pe_scene.arc_params_u) {
+    pe_scene.arc_params_u->value = fs::Vector4(
+        s.sim_time_s,
+        s.growth_progress,
+        static_cast<double>(cfg.led_color_mode),
+        static_cast<double>(cfg.scenario));
+  }
+  if (pe_scene.pmma_params_u) {
+    pe_scene.pmma_params_u->value = fs::Vector4(
+        s.sim_time_s,
+        static_cast<double>(cfg.led_color_mode),
+        1.0, 0.0);
+  }
+
+  // Rebuild dynamic batched filaments every frame for live Jacob's Ladder & Tesla Coil arcs!
+  if ((cfg.scenario == DielectricScenario::JacobsLadderArc || cfg.scenario == DielectricScenario::TeslaCoilToroid) &&
+      pe_scene.filament_mesh && pe_scene.filament_mesh->geometry) {
+    populateBatchedBreakdownGeo(*pe_scene.filament_mesh->geometry, sim.segments());
+  }
+
+  if (pe_scene.arc_light) {
+    if (cfg.scenario == DielectricScenario::JacobsLadderArc) {
+      pe_scene.arc_light->position.set(0.0, 0.12 + s.arc_height_frac * 0.58, 0.14);
+      pe_scene.arc_light->intensity = s.bridged_gap ? 2.4 : 0.08;
+      pe_scene.arc_light->color = fs::Color(0x93c5fdu);
+    } else if (cfg.scenario == DielectricScenario::TeslaCoilToroid) {
+      pe_scene.arc_light->position.set(0.12, 0.58, 0.18);
+      pe_scene.arc_light->intensity = 2.1 + 0.5 * std::sin(s.sim_time_s * 55.0);
+      pe_scene.arc_light->color = fs::Color(0xa78bfau);
+    } else if (cfg.scenario == DielectricScenario::WoodFractalBurn) {
+      pe_scene.arc_light->position.set(0.0, 0.28, 0.12);
+      pe_scene.arc_light->intensity = 1.65;
+      pe_scene.arc_light->color = fs::Color(0xf97316u);
+    } else {
+      const uint32_t led_hex[4] = {0x38bdf8u, 0xa78bfau, 0x34d399u, 0xfbbf24u};
+      pe_scene.arc_light->position.set(0.0, 0.38, 0.16);
+      pe_scene.arc_light->intensity = 1.75;
+      pe_scene.arc_light->color = fs::Color(led_hex[std::clamp(cfg.led_color_mode, 0, 3)]);
+      if (pe_scene.led_light) pe_scene.led_light->color = fs::Color(led_hex[std::clamp(cfg.led_color_mode, 0, 3)]);
+    }
+  }
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

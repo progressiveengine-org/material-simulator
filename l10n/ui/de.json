@@ -906,5 +906,20 @@
   "ui.m79_btn_p3": "Mach-Diamanten",
   "ui.m79_btn_p4": "Rainbow-Keil",
   "ui.m79_btn_p5": "Schattengrafik",
-  "ui.m79_reset": "Windkanal zurücksetzen"
+  "ui.m79_reset": "Windkanal zurücksetzen",
+  "showcase.dielectric_breakdown_42": "3D-Hochspannungs-Lichtenberg-Durchschlag & Plasmalabor (Laplace-DBM Gefangener Blitz in PMMA, Jakobsleiter & 500-kV-Teslaspule)",
+  "ui.m80_scen": "Hochspannungs-Dielektrikum & Plasmaszenario",
+  "ui.m80_led": "Museums-LED / Plasma-Farbpalette",
+  "ui.m80_view": "3D-Hochspannungslabor-Kamera",
+  "ui.m80_kv": "Angelegte Spannung / Elektronenstrahl-Potenzial (kV)",
+  "ui.m80_eta": "DBM-Fraktalexponent eta (1,0 DLA -> 4,5 Blitz)",
+  "ui.m80_buoy": "Thermischer Lichtbogen-Auftrieb",
+  "ui.m80_rate": "Entladungspuls- / Brenngeschwindigkeit (Hz)",
+  "ui.m80_plot": "Live-Hausdorff-Fraktaldimension: log M(r) gegen log(r) (Steigung = D_f)",
+  "ui.m80_btn_p1": "PMMA Cyan",
+  "ui.m80_btn_p2": "Jakobsleiter",
+  "ui.m80_btn_p3": "500kV Tesla",
+  "ui.m80_btn_p4": "Walnuss-Brand",
+  "ui.m80_pulse": "HV-Entladung auslösen",
+  "ui.m80_reset": "Fraktal neu wachsen"
 }

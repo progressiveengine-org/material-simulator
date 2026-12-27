@@ -148,6 +148,7 @@
     <button class="tab" data-tab="m249_meltdown_39" data-cat="ballistics" data-i18n="showcase.m249_meltdown_39">3D M249 SAW 700+ Round Rapid-Fire &amp; Suppressor Meltdown (4150 Barrel Droop, Inconel / 17-4PH / Titanium Blowout &amp; Handguard Fire)</button>
     <button class="tab" data-tab="smartphone_optics_40" data-cat="electromagnetism" data-i18n="showcase.smartphone_optics_40">3D Smartphone Multi-Element Aspheric &amp; Tetraprism Optics Lab (7P Gullwing, 5x 4-Bounce TIR, 120 deg Ultrawide, Sellmeier Dispersion &amp; AR Coating)</button>
     <button class="tab" data-tab="supersonic_schlieren_41" data-cat="fluids" data-i18n="showcase.supersonic_schlieren_41">3D Supersonic Wind-Tunnel &amp; Schlieren Shockwave Optics Lab (MUSCL-HLLC Mach 1.2-5.0, Bow Shock, Mach Diamonds &amp; Rainbow BOS)</button>
+    <button class="tab" data-tab="dielectric_breakdown_42" data-cat="electromagnetism" data-i18n="showcase.dielectric_breakdown_42">3D High-Voltage Lichtenberg Dielectric Breakdown &amp; Plasma Lab (Laplace DBM Captured Lightning in PMMA, Jacob's Ladder &amp; 500 kV Tesla Coil)</button>
   </nav>
 
   <main class="workspace">
@@ -3824,6 +3825,59 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m80" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m80_scen">High-Voltage Dielectric &amp; Plasma Scenario</span>
+          <select id="inp-m80-scen">
+            <option value="pmma_captured_lightning">3.5 MV Electron-Beam PMMA Acrylic Block (3D Captured Lightning Lichtenberg Tree)</option>
+            <option value="jacobs_ladder_arc">15 kV Jacob's Ladder (Buoyant Thermal Plasma Arc Climbing Diverging Copper V-Horns)</option>
+            <option value="tesla_coil_toroid">500 kV Dual-Resonant Tesla Coil (Spun-Aluminum Toroid &amp; Branching Air Leaders)</option>
+            <option value="wood_fractal_burn">2.5 kV Wet Walnut Wood Fractal Pyrography (Dual Encroaching Ember Trees)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m80_led">Museum LED / Plasma Illumination Palette</span>
+          <select id="inp-m80-led">
+            <option value="0">Electric Sapphire-Cyan (Classic Bert Hickman PMMA LED)</option>
+            <option value="1">Ultraviolet Tesla Corona (Deep Violet-Indigo)</option>
+            <option value="2">Emerald-Aqua Cryo Fluorescence</option>
+            <option value="3">Warm Solar Gold-Amber Illumination</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m80_view">3D HV Laboratory Camera</span>
+          <select id="inp-m80-view">
+            <option value="0">3/4 Obsidian Gallery Corner Hero (Crystal Bevels &amp; Full 3D Tree)</option>
+            <option value="1">Macro Inside Fractal Plasma Filaments Close-Up</option>
+            <option value="2">Overhead Plan View (Walnut Pyrography &amp; Top Crystal TIR)</option>
+            <option value="3">Front Elevation Profile (Jacob's Ladder &amp; Tesla Span)</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m80_kv">Applied Voltage / E-Beam Potential (kV)</span>: <strong id="val-m80-kv">3500</strong></span>
+          <input id="inp-m80-kv" type="range" min="2" max="5000" step="1" value="3500" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m80_eta">DBM Fractal Exponent eta (1.0 Bushy DLA -> 4.5 Bolt)</span>: <strong id="val-m80-eta">2.35</strong></span>
+          <input id="inp-m80-eta" type="range" min="1.00" max="4.50" step="0.05" value="2.35" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m80_buoy">Thermal Arc Buoyancy Multiplier</span>: <strong id="val-m80-buoy">1.00</strong></span>
+          <input id="inp-m80-buoy" type="range" min="0.40" max="2.40" step="0.10" value="1.00" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m80_rate">Discharge Pulse / Burn Speed (Hz)</span>: <strong id="val-m80-rate">1.20</strong></span>
+          <input id="inp-m80-rate" type="range" min="0.20" max="4.00" step="0.10" value="1.20" />
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m80_plot">Live Hausdorff Fractal Dimension Scaling: log M(r) vs log(r) (Slope = D_f)</span>
+          <canvas id="canvas-m80-plot" width="320" height="134" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#050811;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m80-p1" type="button" data-i18n="ui.m80_btn_p1">PMMA Cyan</button>
+          <button id="btn-m80-p2" type="button" data-i18n="ui.m80_btn_p2">Jacob's Ladder</button>
+          <button id="btn-m80-p3" type="button" data-i18n="ui.m80_btn_p3">500kV Tesla</button>
+          <button id="btn-m80-p4" type="button" data-i18n="ui.m80_btn_p4">Walnut Burn</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m80-pulse" type="button" class="primary" data-i18n="ui.m80_pulse">Trigger HV Discharge</button>
+          <button id="btn-m80-reset" type="button" data-i18n="ui.m80_reset">Regrow Fractal</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -3929,8 +3983,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=127"></script>
+  <script src="quasiray_webgpu.js?v=128"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=127"></script>
+  <script src="app.js?v=128"></script>
 </body>
 </html>

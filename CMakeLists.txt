@@ -117,6 +117,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/m249_meltdown_3d_solver.cpp
   src/physics/smartphone_optics_3d_solver.cpp
   src/physics/supersonic_schlieren_3d_solver.cpp
+  src/physics/dielectric_breakdown_3d_solver.cpp
   src/physics/implicit_fem_phase_field_3d.cpp
   src/physics/interactive_crt_v5_solver.cpp
   src/physics/inverse_calibration_solver.cpp
@@ -338,7 +339,8 @@ if(MS_TESTS)
       solar_surface_3d_test
       m249_meltdown_3d_test
       smartphone_optics_3d_test
-      supersonic_schlieren_3d_test)
+      supersonic_schlieren_3d_test
+      dielectric_breakdown_3d_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

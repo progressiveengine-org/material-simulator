@@ -1034,6 +1034,16 @@ struct Pe3DViewportApp {
   std::string last_sch_json = "{}";
   std::string last_sch_prof_json = "{}";
 
+  // Scene 124 (Tab #80): 3D High-Voltage Lichtenberg Dielectric Breakdown & Thermal Plasma Lab
+  std::string diel_scen = "pmma_captured_lightning";
+  double diel_kv = 3500.0, diel_eta = 2.35, diel_buoy = 1.0, diel_rate = 1.2;
+  int diel_led = 0, diel_view = 0;
+  uint32_t diel_seed = 1337u;
+  std::unique_ptr<ms::DielectricBreakdown3DSolver> diel_sim;
+  ms::DielectricBreakdownPeScene diel_pe{};
+  std::string last_diel_json = "{}";
+  std::string last_diel_plot_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -2805,6 +2815,30 @@ struct Pe3DViewportApp {
       orbit.target_yaw = 0.52; orbit.target_pitch = 0.12;
     } else {
       orbit.target_yaw = 0.08; orbit.target_pitch = 0.03;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
+  void rebuildDielectric42() {
+    ms::DielectricBreakdownConfig c{};
+    c.scenario = ms::parseDielectricScenario(diel_scen);
+    c.voltage_kv = std::clamp(diel_kv, 1.5, 5500.0);
+    c.eta_exponent = std::clamp(diel_eta, 0.8, 5.0);
+    c.buoyancy_scale = std::clamp(diel_buoy, 0.3, 2.5);
+    c.pulse_rate_hz = std::clamp(diel_rate, 0.15, 4.5);
+    c.led_color_mode = std::clamp(diel_led, 0, 3);
+    c.seed = diel_seed;
+    diel_sim = std::make_unique<ms::DielectricBreakdown3DSolver>(c);
+    diel_pe = ms::buildDielectricBreakdown3DPEScene(*diel_sim);
+    ms::setDielectricBreakdownCameraView(diel_pe, diel_view);
+    if (diel_view == 1) {
+      orbit.target_yaw = 0.58; orbit.target_pitch = 0.14;
+    } else if (diel_view == 2) {
+      orbit.target_yaw = 0.04; orbit.target_pitch = 1.18;
+    } else if (diel_view == 3) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 0.04;
+    } else {
+      orbit.target_yaw = 0.66; orbit.target_pitch = 0.24;
     }
     orbit.target_zoom = 1.0;
   }
@@ -4587,7 +4621,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 123:  // Scene 123 (Tab #79): 3D Supersonic Wind-Tunnel & Schlieren Shockwave Optics Lab!
-      default:
         if (!sch_sim) rebuildSchlieren41();
         if (sch_sim && sch_pe.scene) {
           if (!paused) {
@@ -4603,6 +4636,26 @@ struct Pe3DViewportApp {
             tx = 0.22; ty = 0.50; tz = 0.02; dist = 1.44;
           } else {
             tx = 0.0; ty = 0.50; tz = 0.0; dist = 1.58;
+          }
+        }
+        break;
+      case 124:  // Scene 124 (Tab #80): 3D High-Voltage Lichtenberg Dielectric Breakdown & Thermal Plasma Lab!
+      default:
+        if (!diel_sim) rebuildDielectric42();
+        if (diel_sim && diel_pe.scene) {
+          if (!paused) {
+            diel_sim->step(dt);
+            ms::syncDielectricBreakdown3DPEScene(diel_pe, *diel_sim);
+          }
+          sc = diel_pe.scene.get(); cam = diel_pe.camera.get();
+          if (diel_view == 1) {
+            tx = 0.0; ty = 0.38; tz = 0.0; dist = 0.78;
+          } else if (diel_view == 2) {
+            tx = 0.0; ty = 0.20; tz = 0.0; dist = 1.25;
+          } else if (diel_view == 3) {
+            tx = 0.0; ty = 0.38; tz = 0.0; dist = 1.32;
+          } else {
+            tx = 0.02; ty = 0.38; tz = 0.0; dist = (diel_scen == "tesla_coil_toroid") ? 1.42 : 1.22;
           }
         }
         break;
@@ -5426,6 +5479,10 @@ struct Pe3DViewportApp {
         title = "Gladstone-Dale Supersonic Optical Density Gradient & Shock Compression (Expansion Fan -> Ambient -> Rankine-Hugoniot Shock)"; unit = "rho/rho0"; lo = 0.40; mid = 1.80; hi = 4.50;
         grad = "linear-gradient(90deg,#0f172a,#38bdf8,#94a3b8,#f59e0b,#fef3c7)";
         break;
+      case 124:
+        title = "Dielectric Breakdown Electric Field & Plasma Channel Luminance (Corona Streamer -> Leader Trunk -> Arc Core)"; unit = "MV/m"; lo = 3.0; mid = 45.0; hi = 120.0;
+        grad = "linear-gradient(90deg,#020617,#1d4ed8,#06b6d4,#a78bfa,#f8fafc)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -5473,7 +5530,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 123);
+  const int next = std::clamp(scene_index, 0, 124);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -5633,6 +5690,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Crisp Schlieren optical wind-tunnel hero angle with subtle 3D model relief!
     g_app.orbit.target_yaw = 0.08;
     g_app.orbit.target_pitch = 0.03;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 124 && g_app.active_scene != 124) {
+    // Iconic Bert Hickman dark-gallery 3/4 corner framing of the crystal PMMA cube & 3D Lichtenberg tree!
+    g_app.orbit.target_yaw = 0.66;
+    g_app.orbit.target_pitch = 0.24;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -9690,6 +9752,63 @@ PE3D_EXPORT const char* pe3d_schlieren_profile_json() {
   if (!g_app.sch_sim) g_app.rebuildSchlieren41();
   g_app.last_sch_prof_json = g_app.sch_sim ? g_app.sch_sim->profileJson() : "{}";
   return g_app.last_sch_prof_json.c_str();
+}
+
+// Scene 124 (Tab #80): 3D High-Voltage Lichtenberg Dielectric Breakdown & Thermal Plasma Exports
+PE3D_EXPORT void pe3d_set_dielectric_params(
+    const char* scen, double kv, double eta, double buoy, double rate_hz,
+    int led_mode, int seed, int force_reset) {
+  const std::string ns = (scen && *scen) ? std::string(scen) : std::string("pmma_captured_lightning");
+  const uint32_t nseed = (seed > 0) ? static_cast<uint32_t>(seed) : 1337u;
+  const bool need_rebuild = (force_reset != 0) || !g_app.diel_sim || (ns != g_app.diel_scen) ||
+                            (std::abs(eta - g_app.diel_eta) > 0.08) || (nseed != g_app.diel_seed);
+  g_app.diel_scen = ns;
+  g_app.diel_kv = std::clamp(kv, 1.5, 5500.0);
+  g_app.diel_eta = std::clamp(eta, 0.8, 5.0);
+  g_app.diel_buoy = std::clamp(buoy, 0.3, 2.5);
+  g_app.diel_rate = std::clamp(rate_hz, 0.15, 4.5);
+  g_app.diel_led = std::clamp(led_mode, 0, 3);
+  g_app.diel_seed = nseed;
+  if (!g_app.ready) return;
+  if (need_rebuild) {
+    g_app.rebuildDielectric42();
+  } else {
+    ms::DielectricBreakdownConfig c{};
+    c.scenario = ms::parseDielectricScenario(g_app.diel_scen);
+    c.voltage_kv = g_app.diel_kv;
+    c.eta_exponent = g_app.diel_eta;
+    c.buoyancy_scale = g_app.diel_buoy;
+    c.pulse_rate_hz = g_app.diel_rate;
+    c.led_color_mode = g_app.diel_led;
+    c.seed = g_app.diel_seed;
+    g_app.diel_sim->updateLiveControls(c);
+    if (g_app.diel_pe.scene) ms::syncDielectricBreakdown3DPEScene(g_app.diel_pe, *g_app.diel_sim);
+  }
+}
+PE3D_EXPORT void pe3d_dielectric_pulse() {
+  if (!g_app.diel_sim) g_app.rebuildDielectric42();
+  if (!g_app.diel_sim) return;
+  g_app.diel_sim->triggerDischargePulse();
+  if (g_app.diel_pe.scene) ms::syncDielectricBreakdown3DPEScene(g_app.diel_pe, *g_app.diel_sim);
+}
+PE3D_EXPORT void pe3d_dielectric_set_view(int view_idx) {
+  g_app.diel_view = std::clamp(view_idx, 0, 3);
+  if (g_app.diel_pe.scene) ms::setDielectricBreakdownCameraView(g_app.diel_pe, g_app.diel_view);
+  if (g_app.diel_view == 1) { g_app.orbit.target_yaw = 0.58; g_app.orbit.target_pitch = 0.14; }
+  else if (g_app.diel_view == 2) { g_app.orbit.target_yaw = 0.04; g_app.orbit.target_pitch = 1.18; }
+  else if (g_app.diel_view == 3) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.04; }
+  else { g_app.orbit.target_yaw = 0.66; g_app.orbit.target_pitch = 0.24; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_dielectric_status_json() {
+  if (!g_app.diel_sim) g_app.rebuildDielectric42();
+  g_app.last_diel_json = g_app.diel_sim ? g_app.diel_sim->statusJson() : "{}";
+  return g_app.last_diel_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_dielectric_plot_json() {
+  if (!g_app.diel_sim) g_app.rebuildDielectric42();
+  g_app.last_diel_plot_json = g_app.diel_sim ? g_app.diel_sim->fractalPlotJson() : "{}";
+  return g_app.last_diel_plot_json.c_str();
 }
 
 }  // extern "C"

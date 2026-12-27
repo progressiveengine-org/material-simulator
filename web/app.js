@@ -126,6 +126,7 @@
     m249_meltdown_39: 121,
     smartphone_optics_40: 122,
     supersonic_schlieren_41: 123,
+    dielectric_breakdown_42: 124,
   };
 
   let pe3dDebounceTimer = 0;
@@ -401,6 +402,9 @@
     }
     if (activeTab === "supersonic_schlieren_41") {
       sc = 123;
+    }
+    if (activeTab === "dielectric_breakdown_42") {
+      sc = 124;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1494,6 +1498,19 @@
           ["string", "number", "number", "number", "number", "number", "number", "number"],
           [sc79, md79, ma79, ao79, np79, kn79, ga79, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "dielectric_breakdown_42") {
+        const sc80 = document.getElementById("inp-m80-scen").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const kv80 = pNum("inp-m80-kv", 3500.0);
+        const et80 = pNum("inp-m80-eta", 2.35);
+        const bu80 = pNum("inp-m80-buoy", 1.0);
+        const rt80 = pNum("inp-m80-rate", 1.2);
+        const ld80 = parseInt(document.getElementById("inp-m80-led").value, 10) || 0;
+        const sd80 = (typeof m80Seed === "number" ? m80Seed : 1337);
+        pe3dMod.ccall("pe3d_set_dielectric_params", null,
+          ["string", "number", "number", "number", "number", "number", "number", "number"],
+          [sc80, kv80, et80, bu80, rt80, ld80, sd80, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1504,7 +1521,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1513,7 +1530,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=127";
+  const WASM_VER = "v=128";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4807,6 +4824,7 @@
       document.getElementById("panel-m77").classList.toggle("hidden", activeTab !== "m249_meltdown_39");
       document.getElementById("panel-m78").classList.toggle("hidden", activeTab !== "smartphone_optics_40");
       document.getElementById("panel-m79").classList.toggle("hidden", activeTab !== "supersonic_schlieren_41");
+      document.getElementById("panel-m80").classList.toggle("hidden", activeTab !== "dielectric_breakdown_42");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -11237,6 +11255,116 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 124 (Tab #80): 3D High-Voltage Lichtenberg Dielectric Breakdown & Thermal Plasma Lab UI
+  let m80Seed = 1337;
+  function drawDielectricFractalPlot(pd) {
+    const cv = document.getElementById("canvas-m80-plot");
+    if (!cv || !pd || !pd.pts || !pd.pts.length) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#050811"; c.fillRect(0, 0, W, H);
+    const pts = pd.pts;
+    const pL = 28, pR = 14, pT = 20, pB = 18;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    const xs = pts.map((r) => r[0]), ys = pts.map((r) => r[1]);
+    const minX = Math.min(...xs), maxX = Math.max(minX + 0.2, ...xs);
+    const minY = Math.min(...ys), maxY = Math.max(minY + 0.2, ...ys);
+
+    // Subtle log-log grid
+    c.strokeStyle = "rgba(56,189,248,0.16)";
+    c.strokeRect(pL, pT, pw, ph);
+    // Plot measured log M(r) vs log(r) + linear regression line of slope D_f
+    c.beginPath();
+    pts.forEach((row, i) => {
+      const x = pL + ((row[0] - minX) / (maxX - minX)) * pw;
+      const y = pT + ph * (1.0 - (row[1] - minY) / (maxY - minY));
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    });
+    c.strokeStyle = "#38bdf8"; c.lineWidth = 2.0; c.stroke();
+    pts.forEach((row) => {
+      const x = pL + ((row[0] - minX) / (maxX - minX)) * pw;
+      const y = pT + ph * (1.0 - (row[1] - minY) / (maxY - minY));
+      c.fillStyle = "#e0f2fe";
+      c.beginPath(); c.arc(x, y, 3.0, 0, Math.PI * 2); c.fill();
+    });
+    c.fillStyle = "#e2e8f0"; c.font = "9.5px system-ui, sans-serif";
+    c.fillText(`Hausdorff D_f = ${Number(pd.df || 1.6).toFixed(2)} | DBM eta = ${Number(pd.eta || 2.35).toFixed(2)}`, 6, 13);
+    c.fillStyle = "#94a3b8"; c.font = "8.5px system-ui, sans-serif";
+    c.fillText("log(r)", pL + pw * 0.45, H - 4);
+    c.fillText("log M", 2, pT + 10);
+  }
+
+  function applyDielectricPreset(scen, kv, eta, buoy, rate, led, viewIdx, msg) {
+    document.getElementById("inp-m80-scen").value = scen;
+    document.getElementById("inp-m80-kv").value = String(kv);
+    document.getElementById("val-m80-kv").textContent = String(kv);
+    document.getElementById("inp-m80-eta").value = String(eta);
+    document.getElementById("val-m80-eta").textContent = Number(eta).toFixed(2);
+    document.getElementById("inp-m80-buoy").value = String(buoy);
+    document.getElementById("val-m80-buoy").textContent = Number(buoy).toFixed(2);
+    document.getElementById("inp-m80-rate").value = String(rate);
+    document.getElementById("val-m80-rate").textContent = Number(rate).toFixed(2);
+    document.getElementById("inp-m80-led").value = String(led);
+    document.getElementById("inp-m80-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("dielectric_breakdown_42", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_dielectric_set_view", null, ["number"], [viewIdx]);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m80-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m80-scen").value;
+    if (s === "jacobs_ladder_arc") applyDielectricPreset(s, 15, 2.35, 1.20, 1.2, 1, 3, "15 kV JACOB'S LADDER: Paschen air breakdown at narrow bottom gap -> buoyant 8500 K thermal plasma arc climbing diverging copper horns!");
+    else if (s === "tesla_coil_toroid") applyDielectricPreset(s, 500, 3.00, 1.00, 1.6, 1, 3, "500 kV RESONANT TESLA COIL: Spun-aluminum top toroid firing multi-branching violet-white 3D corona leaders to grounded brass sphere!");
+    else if (s === "wood_fractal_burn") applyDielectricPreset(s, 2.5, 2.05, 1.00, 1.3, 3, 2, "2.5 kV WALNUT WOOD PYROGRAPHY: Dual opposing fractal carbonized Lichtenberg trees burning toward each other with 1350 K ember tips!");
+    else applyDielectricPreset(s, 3500, 2.35, 1.00, 1.2, 0, 0, "3.5 MV PMMA CAPTURED LIGHTNING: Real 3D Laplace DBM (nabla^2 phi = 0, P ~ |E|^eta) fractal electron tree frozen inside crystal acrylic!");
+  });
+  document.getElementById("inp-m80-led").addEventListener("change", () => {
+    pushSlidersToPe3D("dielectric_breakdown_42", false);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m80-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m80-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_dielectric_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m80-kv", "inp-m80-eta", "inp-m80-buoy", "inp-m80-rate"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const v = parseFloat(document.getElementById(id).value);
+      document.getElementById(id.replace("inp-", "val-")).textContent = (id === "inp-m80-kv") ? String(Math.round(v)) : v.toFixed(2);
+      pushSlidersToPe3D("dielectric_breakdown_42", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m80-p1").addEventListener("click", () => {
+    applyDielectricPreset("pmma_captured_lightning", 3500, 2.35, 1.00, 1.2, 0, 0,
+      "3.5 MV PMMA CAPTURED LIGHTNING (BERT HICKMAN): Crystal acrylic cube with 1,000+ cyan 3D Laplace DBM dielectric fracture channels!");
+  });
+  document.getElementById("btn-m80-p2").addEventListener("click", () => {
+    applyDielectricPreset("jacobs_ladder_arc", 15, 2.35, 1.20, 1.2, 1, 3,
+      "15 kV JACOB'S LADDER PLASMA ARC: Buoyant 8500 K ionized channel climbing copper V-horns until top quench & bottom re-ignition!");
+  });
+  document.getElementById("btn-m80-p3").addEventListener("click", () => {
+    applyDielectricPreset("tesla_coil_toroid", 500, 3.00, 1.00, 1.6, 1, 3,
+      "500 kV TESLA COIL TOROID: Continuous crackling violet-white 3D leader bolts leaping to grounded brass target sphere!");
+  });
+  document.getElementById("btn-m80-p4").addEventListener("click", () => {
+    applyDielectricPreset("wood_fractal_burn", 2.5, 2.05, 1.00, 1.3, 3, 2,
+      "2.5 kV WALNUT FRACTAL PYROGRAPHY: Encroaching dual Lichtenberg trees burning incandescent 1350 K ember frontiers across timber!");
+  });
+  document.getElementById("btn-m80-pulse").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_dielectric_pulse", null, [], []);
+    showPe3DInspector("HIGH-VOLTAGE DISCHARGE SURGE TRIGGERED — PLASMA AVALANCHE PROPAGATING THROUGH DIELECTRIC!");
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m80-reset").addEventListener("click", () => {
+    m80Seed = ((m80Seed * 1664525 + 1013904223) >>> 0) % 99991 + 7;
+    simClockS = 0;
+    pushSlidersToPe3D("dielectric_breakdown_42", true);
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -12826,6 +12954,38 @@
     updateTelemetry(items, sev, banner);
   }
 
+  function renderTab80Dielectric42() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_dielectric_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_dielectric_plot_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.pts) drawDielectricFractalPlot(pd);
+
+    ctx.fillStyle = "#020307"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#38bdf8"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 124: 3D High-Voltage Lichtenberg Dielectric Breakdown & Thermal Plasma Lab", 22, 30);
+
+    const items = [
+      ["HV Breakdown Regime", `${s.scenario || "pmma_captured_lightning"} | Voltage: ${Number(s.voltage_kv ?? 3500).toFixed(1)} kV | E_max: ${Number(s.peak_e_mv_m ?? 95).toFixed(1)} MV/m`],
+      ["3D Laplace DBM Fractal", `Hausdorff D_f: ${Number(s.fractal_df ?? 1.65).toFixed(2)} | Exponent eta: ${Number(s.eta ?? 2.35).toFixed(2)} | Segments: ${s.segments ?? 0}`],
+      ["Plasma & Arc Dynamics", s.scenario === "jacobs_ladder_arc"
+        ? `Buoyant Rise: ${Number(s.arc_h_pct ?? 0).toFixed(0)}% | Arc T: ${Number(s.arc_temp_k ?? 8500).toFixed(0)} K | Quench Cycles: ${s.flashovers ?? 0}`
+        : `Channel T: ${Number(s.arc_temp_k ?? 14500).toFixed(0)} K | Total Path: ${Number(s.length_mm ?? 0).toFixed(0)} mm | Bridged: ${s.bridged ? "YES" : "TREE"}`],
+      ["Electrostatic Energy", `Released W = 0.5*C*V^2: ${Number(s.energy_j ?? 190).toFixed(1)} J | Surges: ${s.flashovers ?? 0}`],
+    ];
+    const sev = (s.bridged || Number(s.arc_temp_k ?? 0) > 6000) ? "warn" : "safe";
+    const banner = s.scenario === "jacobs_ladder_arc"
+      ? `15 kV BUOYANT THERMAL PLASMA ARC (${Number(s.arc_temp_k ?? 8500).toFixed(0)} K): RISING UP COPPER V-HORNS (${Number(s.arc_h_pct ?? 0).toFixed(0)}%)!`
+      : (s.scenario === "tesla_coil_toroid"
+        ? `500 kV TESLA COIL CORONA DISCHARGE: ${s.segments ?? 0} LIVE 3D BRANCHING LEADER SEGMENTS STRIKING TARGET SPHERE!`
+        : `3D LAPLACE DBM DIELECTRIC BREAKDOWN (D_f = ${Number(s.fractal_df ?? 1.65).toFixed(2)}, ${s.segments ?? 0} CHANNELS): HIGH-VOLTAGE FIELD SOLVED!`);
+    updateTelemetry(items, sev, banner);
+  }
+
   function renderTab79SupersonicSchlieren41() {
     let s = {};
     let pd = null;
@@ -12858,6 +13018,38 @@
       : (s.scenario === "capsule_reentry"
         ? `HYPERSONIC BLUNT RE-ENTRY (M=${Number(s.mach ?? 3.8).toFixed(2)}): DETACHED BOW SHOCK & ${Number(s.stag_temp_k ?? 1100).toFixed(0)} K STAGNATION PLASMA!`
         : `MUSCL-HLLC SUPERSONIC WIND TUNNEL (M=${Number(s.mach ?? 2.5).toFixed(2)}): LIVE GLADSTONE-DALE OPTICAL SCHLIEREN ACTIVE!`);
+    updateTelemetry(items, sev, banner);
+  }
+
+  function renderTab80Dielectric42() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_dielectric_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_dielectric_plot_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.pts) drawDielectricFractalPlot(pd);
+
+    ctx.fillStyle = "#020307"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#38bdf8"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 124: 3D High-Voltage Lichtenberg Dielectric Breakdown & Thermal Plasma Lab", 22, 30);
+
+    const items = [
+      ["HV Breakdown Regime", `${s.scenario || "pmma_captured_lightning"} | Voltage: ${Number(s.voltage_kv ?? 3500).toFixed(1)} kV | E_max: ${Number(s.peak_e_mv_m ?? 95).toFixed(1)} MV/m`],
+      ["3D Laplace DBM Fractal", `Hausdorff D_f: ${Number(s.fractal_df ?? 1.65).toFixed(2)} | Exponent eta: ${Number(s.eta ?? 2.35).toFixed(2)} | Segments: ${s.segments ?? 0}`],
+      ["Plasma & Arc Dynamics", s.scenario === "jacobs_ladder_arc"
+        ? `Buoyant Rise: ${Number(s.arc_h_pct ?? 0).toFixed(0)}% | Arc T: ${Number(s.arc_temp_k ?? 8500).toFixed(0)} K | Quench Cycles: ${s.flashovers ?? 0}`
+        : `Channel T: ${Number(s.arc_temp_k ?? 14500).toFixed(0)} K | Total Path: ${Number(s.length_mm ?? 0).toFixed(0)} mm | Bridged: ${s.bridged ? "YES" : "TREE"}`],
+      ["Electrostatic Energy", `Released W = 0.5*C*V^2: ${Number(s.energy_j ?? 190).toFixed(1)} J | Surges: ${s.flashovers ?? 0}`],
+    ];
+    const sev = (s.bridged || Number(s.arc_temp_k ?? 0) > 6000) ? "warn" : "safe";
+    const banner = s.scenario === "jacobs_ladder_arc"
+      ? `15 kV BUOYANT THERMAL PLASMA ARC (${Number(s.arc_temp_k ?? 8500).toFixed(0)} K): RISING UP COPPER V-HORNS (${Number(s.arc_h_pct ?? 0).toFixed(0)}%)!`
+      : (s.scenario === "tesla_coil_toroid"
+        ? `500 kV TESLA COIL CORONA DISCHARGE: ${s.segments ?? 0} LIVE 3D BRANCHING LEADER SEGMENTS STRIKING TARGET SPHERE!`
+        : `3D LAPLACE DBM DIELECTRIC BREAKDOWN (D_f = ${Number(s.fractal_df ?? 1.65).toFixed(2)}, ${s.segments ?? 0} CHANNELS): HIGH-VOLTAGE FIELD SOLVED!`);
     updateTelemetry(items, sev, banner);
   }
 
@@ -12980,6 +13172,7 @@
     else if (activeTab === "m249_meltdown_39") renderTab77M249Meltdown39();
     else if (activeTab === "smartphone_optics_40") renderTab78SmartphoneOptics40();
     else if (activeTab === "supersonic_schlieren_41") renderTab79SupersonicSchlieren41();
+    else if (activeTab === "dielectric_breakdown_42") renderTab80Dielectric42();
     else renderMillingEmMultiscale();
   }
 

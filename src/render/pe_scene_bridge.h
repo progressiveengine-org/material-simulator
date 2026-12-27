@@ -66,6 +66,7 @@
 #include "physics/m249_meltdown_3d_solver.h"
 #include "physics/smartphone_optics_3d_solver.h"
 #include "physics/supersonic_schlieren_3d_solver.h"
+#include "physics/dielectric_breakdown_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -1942,6 +1943,27 @@ struct SupersonicSchlierenPeScene {
 [[nodiscard]] SupersonicSchlierenPeScene buildSupersonicSchlieren3DPEScene(const SupersonicSchlieren3DSolver& sim);
 void syncSupersonicSchlieren3DPEScene(SupersonicSchlierenPeScene& pe_scene, const SupersonicSchlieren3DSolver& sim);
 void setSupersonicSchlierenCameraView(SupersonicSchlierenPeScene& pe_scene, int view_idx);
+
+/// Scene 124 (Tab #80): 3D High-Voltage Lichtenberg Dielectric Breakdown & Thermal Plasma Lab --
+/// Real 3D Laplace DBM (nabla^2 phi = 0, P ~ |E|^eta) fractal captured lightning permanently scarred inside
+/// refractive crystal PMMA acrylic, live buoyant thermal plasma Jacob's Ladder climbing diverging copper horns,
+/// 500 kV Tesla coil spun-aluminum toroid streamers & dual-electrode wet-walnut Lichtenberg pyrography!
+struct DielectricBreakdownPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> filament_mesh;
+  std::shared_ptr<fs::Mesh> pmma_block_mesh;
+  std::shared_ptr<fs::Group> rig_group;
+  fs::UniformPtr arc_params_u;    // (time, progress, led_mode, scenario_id)
+  fs::UniformPtr pmma_params_u;   // (time, led_mode, pulse_glow, 0)
+  std::shared_ptr<fs::Light> arc_light;
+  std::shared_ptr<fs::Light> led_light;
+  int view_mode = 0;  // 0=3/4 Gallery Hero, 1=Macro Fractal Branches, 2=Top-Down Crystal, 3=Side Elevation
+};
+
+[[nodiscard]] DielectricBreakdownPeScene buildDielectricBreakdown3DPEScene(const DielectricBreakdown3DSolver& sim);
+void syncDielectricBreakdown3DPEScene(DielectricBreakdownPeScene& pe_scene, const DielectricBreakdown3DSolver& sim);
+void setDielectricBreakdownCameraView(DielectricBreakdownPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
