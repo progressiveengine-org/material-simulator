@@ -966,5 +966,21 @@
   "ui.m83_btn_p3": "Efecto Tunel",
   "ui.m83_btn_p4": "Orbital 4f 3D",
   "ui.m83_launch": "Disparar Electron",
-  "ui.m83_reset": "Reiniciar Lab. Cuantico"
+  "ui.m83_reset": "Reiniciar Lab. Cuantico",
+  "showcase.sonoluminescence_cavitation_46": "Sonoluminiscencia 3D y Microchorro de Cavitacion (Keller-Miksis Estrella en Frasco 20,000 K y Erosion de Helice de Bronce)",
+  "ui.m84_scen": "Modo de Cavitacion Acustica y Sonoluminiscencia",
+  "ui.m84_gas": "Gas Atrapado en la Burbuja (gamma politropico)",
+  "ui.m84_view": "Camara Optica 3D de Alta Velocidad",
+  "ui.m84_atm": "Amplitud de Presion Acustica P_a (atm)",
+  "ui.m84_khz": "Frecuencia de Resonancia Ultrasonica f (kHz)",
+  "ui.m84_r0": "Radio de Equilibrio de Burbuja R_0 (um)",
+  "ui.m84_gam": "Distancia a la Pala gamma_s = d / R_max",
+  "ui.m84_tc": "Temperatura del Agua Desgasificada (deg C)",
+  "ui.m84_plot": "Ciclo Exacto Keller-Miksis R(t) (Cian) y Destello T_core(t) (Oro)",
+  "ui.m84_btn_p1": "Estrella en Frasco",
+  "ui.m84_btn_p2": "Microchorro Bronce",
+  "ui.m84_btn_p3": "Camaron Pistola",
+  "ui.m84_btn_p4": "Nube 40 kHz",
+  "ui.m84_flash": "Colapsar Destello!",
+  "ui.m84_reset": "Reiniciar Cavitacion"
 }

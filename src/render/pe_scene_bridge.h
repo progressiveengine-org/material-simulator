@@ -70,6 +70,7 @@
 #include "physics/soap_film_optics_3d_solver.h"
 #include "physics/black_hole_gr_3d_solver.h"
 #include "physics/quantum_wavepacket_3d_solver.h"
+#include "physics/sonoluminescence_cavitation_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -2027,6 +2028,28 @@ struct QuantumWavepacketPeScene {
 [[nodiscard]] QuantumWavepacketPeScene buildQuantumWavepacket3DPEScene(const QuantumWavepacket3DSolver& sim);
 void syncQuantumWavepacket3DPEScene(QuantumWavepacketPeScene& pe_scene, const QuantumWavepacket3DSolver& sim);
 void setQuantumWavepacketCameraView(QuantumWavepacketPeScene& pe_scene, int view_idx);
+
+/// Scene 128 (Tab #84): 3D Keller-Miksis Sonoluminescence ("Star in a Jar") & Plesset-Chapman Propeller Micro-Jet Lab!
+struct SonoluminescencePeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> bubble_mesh;
+  std::shared_ptr<fs::Mesh> flash_mesh;
+  std::shared_ptr<fs::Mesh> shock_mesh;
+  std::shared_ptr<fs::Mesh> jet_mesh;
+  std::shared_ptr<fs::Mesh> blade_mesh;
+  std::shared_ptr<fs::Mesh> flask_mesh;
+  std::shared_ptr<fs::Group> rig_group;
+  std::vector<std::shared_ptr<fs::Mesh>> cloud_bubbles;
+  fs::UniformPtr sono_params_u;   // (time, r_visual, flash_lum, temp_norm)
+  fs::UniformPtr sono_extra_u;    // (scenario_id, jet_progress, shock_r, pit_norm)
+  fs::UniformPtr sono_color_u;    // (flash_r, flash_g, flash_b, drive_phase)
+  int view_mode = 0;  // 0=Quartz Flask 3/4 Hero, 1=Star-in-a-Jar Macro, 2=Micro-Jet & Bronze Blade, 3=Top Standing Wave
+};
+
+[[nodiscard]] SonoluminescencePeScene buildSonoluminescence3DPEScene(const SonoluminescenceCavitation3DSolver& sim);
+void syncSonoluminescence3DPEScene(SonoluminescencePeScene& pe_scene, const SonoluminescenceCavitation3DSolver& sim);
+void setSonoluminescenceCameraView(SonoluminescencePeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

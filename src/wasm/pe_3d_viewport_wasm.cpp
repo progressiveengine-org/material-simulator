@@ -1074,6 +1074,16 @@ struct Pe3DViewportApp {
   std::string last_qm_json = "{}";
   std::string last_qm_plot_json = "{}";
 
+  // Scene 128 (Tab #84): 3D Keller-Miksis Sonoluminescence ("Star in a Jar") & Plesset-Chapman Propeller Micro-Jet Lab
+  std::string sono_scen = "star_in_a_jar";
+  std::string sono_gas = "argon";
+  double sono_atm = 1.35, sono_khz = 26.5, sono_r0 = 4.5, sono_gamma = 1.05, sono_tempc = 20.0;
+  int sono_view = 0;
+  std::unique_ptr<ms::SonoluminescenceCavitation3DSolver> sono_sim;
+  ms::SonoluminescencePeScene sono_pe{};
+  std::string last_sono_json = "{}";
+  std::string last_sono_plot_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -2948,6 +2958,31 @@ struct Pe3DViewportApp {
     orbit.target_zoom = 1.0;
   }
 
+  void rebuildSono46() {
+    ms::SonoluminescenceConfig c{};
+    c.scenario = ms::parseCavitationScenario(sono_scen);
+    c.gas = ms::parseCavitationGas(sono_gas);
+    c.drive_atm = std::clamp(sono_atm, 0.75, 1.65);
+    c.freq_khz = std::clamp(sono_khz, 15.0, 55.0);
+    c.r0_um = std::clamp(sono_r0, 1.8, 14.0);
+    c.standoff_gamma = std::clamp(sono_gamma, 0.60, 2.50);
+    c.water_temp_c = std::clamp(sono_tempc, 4.0, 65.0);
+    sono_sim = std::make_unique<ms::SonoluminescenceCavitation3DSolver>(c);
+    sono_pe = ms::buildSonoluminescence3DPEScene(*sono_sim);
+    const int eff_view = (c.scenario == ms::CavitationScenario::PropellerMicroJet && sono_view == 0) ? 2 : sono_view;
+    ms::setSonoluminescenceCameraView(sono_pe, eff_view);
+    if (eff_view == 1) {
+      orbit.target_yaw = 0.28; orbit.target_pitch = 0.08;
+    } else if (eff_view == 2) {
+      orbit.target_yaw = 0.54; orbit.target_pitch = 0.22;
+    } else if (eff_view == 3) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 1.38;
+    } else {
+      orbit.target_yaw = 0.30; orbit.target_pitch = 0.18;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
   void rebuildMpmTaylor() {
     if (const auto* al = ms::findSeedMaterial("al_6061_t6")) {
       ms::MlsMpm2DConfig cfg;
@@ -4802,7 +4837,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 127:  // Scene 127 (Tab #83): 3D Quantum Wavepacket TDSE, Double-Slit Decoherence, Tunneling & 3D Orbitals!
-      default:
         if (!qm_sim) rebuildQuantum45();
         if (qm_sim && qm_pe.scene) {
           if (!paused) {
@@ -4819,6 +4853,27 @@ struct Pe3DViewportApp {
             tx = 0.30; ty = 0.16; tz = 0.0; dist = 1.18;
           } else {
             tx = 0.0; ty = 0.12; tz = 0.0; dist = 1.66;
+          }
+        }
+        break;
+      case 128:  // Scene 128 (Tab #84): 3D Keller-Miksis Sonoluminescence & Plesset-Chapman Propeller Micro-Jet Lab!
+      default:
+        if (!sono_sim) rebuildSono46();
+        if (sono_sim && sono_pe.scene) {
+          if (!paused) {
+            sono_sim->step(dt);
+            ms::syncSonoluminescence3DPEScene(sono_pe, *sono_sim);
+          }
+          sc = sono_pe.scene.get(); cam = sono_pe.camera.get();
+          const bool is_prop = (sono_sim->config().scenario == ms::CavitationScenario::PropellerMicroJet);
+          if (is_prop || sono_view == 2) {
+            tx = 0.0; ty = 0.34; tz = 0.0; dist = 1.15;
+          } else if (sono_view == 1) {
+            tx = 0.0; ty = 0.56; tz = 0.0; dist = 0.84;
+          } else if (sono_view == 3) {
+            tx = 0.0; ty = 0.52; tz = 0.0; dist = 1.78;
+          } else {
+            tx = 0.0; ty = 0.54; tz = 0.0; dist = 1.56;
           }
         }
         break;
@@ -5658,6 +5713,10 @@ struct Pe3DViewportApp {
         title = "Quantum Complex Wavefunction Phase arg(psi) (-pi Violet -> 0 Cyan -> +pi Gold) & Probability Density |psi|^2"; unit = "rad"; lo = -3.1; mid = 0.0; hi = 3.1;
         grad = "linear-gradient(90deg,#06b6d4,#3b82f6,#a855f7,#ec4899,#f59e0b,#10b981,#06b6d4)";
         break;
+      case 128:
+        title = "Sonoluminescence Core Plasma Temperature & Bremsstrahlung Emission (300 K Water -> 5,000 K Shrimp -> 16,000 K Ar -> 25,000 K Xe)"; unit = "K"; lo = 300.0; mid = 12000.0; hi = 25000.0;
+        grad = "linear-gradient(90deg,#020617,#1e3a8a,#3b82f6,#38bdf8,#c4b5fd,#f8fafc)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -5705,7 +5764,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 127);
+  const int next = std::clamp(scene_index, 0, 128);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -5885,6 +5944,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // 3/4 Quantum Optics Bench framing showing wavepacket, gold double-slit wall & emerald phosphor screen!
     g_app.orbit.target_yaw = 0.22;
     g_app.orbit.target_pitch = 0.56;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 128 && g_app.active_scene != 128) {
+    // 3/4 Acoustic Quartz Levitation Flask & Twin PZT Transducers Star-in-a-Jar hero angle!
+    g_app.orbit.target_yaw = 0.30;
+    g_app.orbit.target_pitch = 0.18;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -10161,6 +10225,60 @@ PE3D_EXPORT const char* pe3d_quantum_detector_json() {
   if (!g_app.qm_sim) g_app.rebuildQuantum45();
   g_app.last_qm_plot_json = g_app.qm_sim ? g_app.qm_sim->detectorPlotJson() : "{}";
   return g_app.last_qm_plot_json.c_str();
+}
+
+// Scene 128 (Tab #84): 3D Keller-Miksis Sonoluminescence ("Star in a Jar") & Plesset-Chapman Propeller Micro-Jet Lab
+PE3D_EXPORT void pe3d_set_sono_params(
+    const char* scen, const char* gas, double drive_atm, double freq_khz, double r0_um, double gamma_s, double temp_c, int force_reset) {
+  const std::string ns = (scen != nullptr && scen[0] != '\0') ? std::string(scen) : std::string("star_in_a_jar");
+  const std::string ng = (gas != nullptr && gas[0] != '\0') ? std::string(gas) : std::string("argon");
+  const bool need_rebuild = (force_reset != 0) || !g_app.sono_sim || (ns != g_app.sono_scen);
+  g_app.sono_scen = ns;
+  g_app.sono_gas = ng;
+  g_app.sono_atm = std::clamp(drive_atm, 0.75, 1.65);
+  g_app.sono_khz = std::clamp(freq_khz, 15.0, 55.0);
+  g_app.sono_r0 = std::clamp(r0_um, 1.8, 14.0);
+  g_app.sono_gamma = std::clamp(gamma_s, 0.60, 2.50);
+  g_app.sono_tempc = std::clamp(temp_c, 4.0, 65.0);
+  if (!g_app.ready) return;
+  if (need_rebuild) {
+    g_app.rebuildSono46();
+  } else {
+    ms::SonoluminescenceConfig c{};
+    c.scenario = ms::parseCavitationScenario(g_app.sono_scen);
+    c.gas = ms::parseCavitationGas(g_app.sono_gas);
+    c.drive_atm = g_app.sono_atm;
+    c.freq_khz = g_app.sono_khz;
+    c.r0_um = g_app.sono_r0;
+    c.standoff_gamma = g_app.sono_gamma;
+    c.water_temp_c = g_app.sono_tempc;
+    g_app.sono_sim->updateLiveControls(c);
+    if (g_app.sono_pe.scene) ms::syncSonoluminescence3DPEScene(g_app.sono_pe, *g_app.sono_sim);
+  }
+}
+PE3D_EXPORT void pe3d_sono_trigger_flash() {
+  if (!g_app.sono_sim) { g_app.rebuildSono46(); return; }
+  g_app.sono_sim->triggerCollapsePulse();
+  if (g_app.sono_pe.scene) ms::syncSonoluminescence3DPEScene(g_app.sono_pe, *g_app.sono_sim);
+}
+PE3D_EXPORT void pe3d_sono_set_view(int view_idx) {
+  g_app.sono_view = std::clamp(view_idx, 0, 3);
+  if (g_app.sono_pe.scene) ms::setSonoluminescenceCameraView(g_app.sono_pe, g_app.sono_view);
+  if (g_app.sono_view == 1) { g_app.orbit.target_yaw = 0.28; g_app.orbit.target_pitch = 0.08; }
+  else if (g_app.sono_view == 2) { g_app.orbit.target_yaw = 0.54; g_app.orbit.target_pitch = 0.22; }
+  else if (g_app.sono_view == 3) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.38; }
+  else { g_app.orbit.target_yaw = 0.30; g_app.orbit.target_pitch = 0.18; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_sono_status_json() {
+  if (!g_app.sono_sim) g_app.rebuildSono46();
+  g_app.last_sono_json = g_app.sono_sim ? g_app.sono_sim->statusJson() : "{}";
+  return g_app.last_sono_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_sono_waveform_json() {
+  if (!g_app.sono_sim) g_app.rebuildSono46();
+  g_app.last_sono_plot_json = g_app.sono_sim ? g_app.sono_sim->waveformPlotJson() : "{}";
+  return g_app.last_sono_plot_json.c_str();
 }
 
 }  // extern "C"

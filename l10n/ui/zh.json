@@ -966,5 +966,21 @@
   "ui.m83_btn_p3": "量子隧穿",
   "ui.m83_btn_p4": "4f 轨道 3D",
   "ui.m83_launch": "发射新电子",
-  "ui.m83_reset": "重置量子实验室"
+  "ui.m83_reset": "重置量子实验室",
+  "showcase.sonoluminescence_cavitation_46": "3D 声致发光与空化微射流实验室（Keller-Miksis 瓶中之星 20,000 K 闪光与青铜螺旋桨蚀坑）",
+  "ui.m84_scen": "声学空化与声致发光实验模式",
+  "ui.m84_gas": "气泡内捕获气体种类（绝热指数 gamma）",
+  "ui.m84_view": "3D 高速光学摄影机视角",
+  "ui.m84_atm": "超声驱动声压幅值 P_a (atm)",
+  "ui.m84_khz": "超声共振频率 f (kHz)",
+  "ui.m84_r0": "气泡平衡半径 R_0 (um)",
+  "ui.m84_gam": "叶片无量纲距离 gamma_s = d / R_max",
+  "ui.m84_tc": "脱气水温 (°C)",
+  "ui.m84_plot": "精确 Keller-Miksis 半径 R(t)（青色）与皮秒核心温度 T(t)（金色）",
+  "ui.m84_btn_p1": "瓶中之星",
+  "ui.m84_btn_p2": "青铜微射流",
+  "ui.m84_btn_p3": "枪虾空化",
+  "ui.m84_btn_p4": "40 kHz 泡云",
+  "ui.m84_flash": "触发溃灭闪光！",
+  "ui.m84_reset": "重置空化实验室"
 }

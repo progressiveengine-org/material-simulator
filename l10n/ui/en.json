@@ -966,5 +966,21 @@
   "ui.m83_btn_p3": "Tunneling",
   "ui.m83_btn_p4": "4f Orbital 3D",
   "ui.m83_launch": "Fire New Electron",
-  "ui.m83_reset": "Reset Quantum Lab"
+  "ui.m83_reset": "Reset Quantum Lab",
+  "showcase.sonoluminescence_cavitation_46": "3D Sonoluminescence & Cavitation Micro-Jet Lab (Keller-Miksis Star-in-a-Jar 20,000 K Flash & Bronze Propeller Erosion)",
+  "ui.m84_scen": "Acoustic Cavitation & Sonoluminescence Mode",
+  "ui.m84_gas": "Trapped Cavity Gas Species (Polytropic gamma)",
+  "ui.m84_view": "3D High-Speed Optical Camera",
+  "ui.m84_atm": "Acoustic Driving Pressure Amplitude P_a (atm)",
+  "ui.m84_khz": "Ultrasonic Resonance Frequency f (kHz)",
+  "ui.m84_r0": "Equilibrium Bubble Radius R_0 (um)",
+  "ui.m84_gam": "Blade Standoff Distance gamma_s = d / R_max",
+  "ui.m84_tc": "Degassed Water Temperature (deg C)",
+  "ui.m84_plot": "Exact Keller-Miksis R(t) (Cyan) & Picosecond Flash T_core(t) (Gold)",
+  "ui.m84_btn_p1": "Star-in-a-Jar",
+  "ui.m84_btn_p2": "Bronze Micro-Jet",
+  "ui.m84_btn_p3": "Pistol Shrimp",
+  "ui.m84_btn_p4": "40 kHz Cloud",
+  "ui.m84_flash": "Snap Collapse Flash!",
+  "ui.m84_reset": "Reset Cavitation Lab"
 }

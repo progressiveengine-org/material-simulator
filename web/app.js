@@ -130,6 +130,7 @@
     soap_film_optics_43: 125,
     black_hole_gr_lensing_44: 126,
     quantum_wavepacket_45: 127,
+    sonoluminescence_cavitation_46: 128,
   };
 
   let pe3dDebounceTimer = 0;
@@ -417,6 +418,9 @@
     }
     if (activeTab === "quantum_wavepacket_45") {
       sc = 127;
+    }
+    if (activeTab === "sonoluminescence_cavitation_46") {
+      sc = 128;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1560,6 +1564,19 @@
           ["string", "number", "number", "number", "number", "number", "number"],
           [sc83, k83, v83, s83, d83, o83, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "sonoluminescence_cavitation_46") {
+        const sc84 = document.getElementById("inp-m84-scen").value;
+        const gs84 = document.getElementById("inp-m84-gas").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const a84 = pNum("inp-m84-atm", 1.35);
+        const f84 = pNum("inp-m84-khz", 26.5);
+        const r84 = pNum("inp-m84-r0", 4.5);
+        const g84 = pNum("inp-m84-gam", 1.05);
+        const t84 = pNum("inp-m84-tc", 20.0);
+        pe3dMod.ccall("pe3d_set_sono_params", null,
+          ["string", "string", "number", "number", "number", "number", "number", "number"],
+          [sc84, gs84, a84, f84, r84, g84, t84, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1570,7 +1587,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1579,7 +1596,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=131";
+  const WASM_VER = "v=132";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4877,6 +4894,7 @@
       document.getElementById("panel-m81").classList.toggle("hidden", activeTab !== "soap_film_optics_43");
       document.getElementById("panel-m82").classList.toggle("hidden", activeTab !== "black_hole_gr_lensing_44");
       document.getElementById("panel-m83").classList.toggle("hidden", activeTab !== "quantum_wavepacket_45");
+      document.getElementById("panel-m84").classList.toggle("hidden", activeTab !== "sonoluminescence_cavitation_46");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -11710,8 +11728,11 @@
   document.getElementById("inp-m83-orb").addEventListener("change", () => {
     document.getElementById("inp-m83-scen").value = "hydrogen_orbitals";
     document.getElementById("inp-m83-view").value = "3";
+    const sel = document.getElementById("inp-m83-orb");
+    const lbl = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : "Hydrogen Orbital";
     pushSlidersToPe3D("quantum_wavepacket_45", true);
     if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_quantum_set_view", null, ["number"], [3]);
+    showPe3DInspector(`3D VOLUMETRIC HYDROGEN ORBITAL: ${lbl} — exact 68-step GPU raymarched +/- phase probability cloud!`);
     forceTelemetryRefresh = true;
   });
   document.getElementById("inp-m83-dec").addEventListener("change", () => {
@@ -11750,6 +11771,119 @@
   document.getElementById("btn-m83-reset").addEventListener("click", () => {
     simClockS = 0;
     pushSlidersToPe3D("quantum_wavepacket_45", true);
+    forceTelemetryRefresh = true;
+  });
+
+  // Scene 128 (Tab #84): 3D Keller-Miksis Sonoluminescence ("Star in a Jar") & Bronze Propeller Micro-Jet UI
+  function drawSonoWaveformPlot(pd) {
+    const cv = document.getElementById("canvas-m84-plot");
+    if (!cv || !pd || !pd.pts || !pd.pts.length) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#020610"; c.fillRect(0, 0, W, H);
+    const pts = pd.pts;
+    const pL = 10, pR = 10, pT = 18, pB = 16;
+    const pw = W - pL - pR, ph = H - pT - pB;
+
+    // Gold picosecond temperature / Bremsstrahlung flash spike fill
+    c.beginPath();
+    pts.forEach((row, i) => {
+      const x = pL + (i / (pts.length - 1)) * pw;
+      const y = pT + ph * (1.0 - Math.min(1.0, Number(row[1] || 0)));
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    });
+    c.strokeStyle = "#fbbf24"; c.lineWidth = 1.6; c.stroke();
+
+    // Cyan Keller-Miksis bubble radius R(t) with violent collapse + decaying after-bounces!
+    c.beginPath();
+    pts.forEach((row, i) => {
+      const x = pL + (i / (pts.length - 1)) * pw;
+      const y = pT + ph * (1.0 - Math.min(1.0, Number(row[0] || 0)));
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    });
+    c.strokeStyle = "#38bdf8"; c.lineWidth = 2.0; c.stroke();
+
+    // Live animated phase cursor
+    const cx = pL + Math.max(0, Math.min(1, Number(pd.phase || 0))) * pw;
+    c.strokeStyle = "rgba(248,250,252,0.8)";
+    c.beginPath(); c.moveTo(cx, pT); c.lineTo(cx, pT + ph); c.stroke();
+
+    c.fillStyle = "#e2e8f0"; c.font = "9px system-ui, sans-serif";
+    c.fillText(`R_max=${Number(pd.r_max || 45).toFixed(1)} um | Peak Core T=${Math.round(Number(pd.peak_t || 16000))} K`, 8, 12);
+    c.fillStyle = "#38bdf8"; c.fillText("R(t)", W - 64, H - 3);
+    c.fillStyle = "#fbbf24"; c.fillText("T(t)", W - 34, H - 3);
+    c.fillStyle = "#94a3b8"; c.fillText("Acoustic Cycle (0 -> 1/f)", pL, H - 3);
+  }
+
+  function applySonoPreset(scen, gas, atm, khz, r0, gam, tc, viewIdx, msg) {
+    document.getElementById("inp-m84-scen").value = scen;
+    document.getElementById("inp-m84-gas").value = gas;
+    document.getElementById("inp-m84-atm").value = String(atm);
+    document.getElementById("val-m84-atm").textContent = Number(atm).toFixed(2);
+    document.getElementById("inp-m84-khz").value = String(khz);
+    document.getElementById("val-m84-khz").textContent = Number(khz).toFixed(1);
+    document.getElementById("inp-m84-r0").value = String(r0);
+    document.getElementById("val-m84-r0").textContent = Number(r0).toFixed(1);
+    document.getElementById("inp-m84-gam").value = String(gam);
+    document.getElementById("val-m84-gam").textContent = Number(gam).toFixed(2);
+    document.getElementById("inp-m84-tc").value = String(tc);
+    document.getElementById("val-m84-tc").textContent = String(Math.round(tc));
+    document.getElementById("inp-m84-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("sonoluminescence_cavitation_46", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_sono_set_view", null, ["number"], [viewIdx]);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m84-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m84-scen").value;
+    if (s === "propeller_microjet") applySonoPreset(s, "argon", 1.40, 26.5, 6.0, 0.90, 18, 2, "PLESSET-CHAPMAN BRONZE PROPELLER MICRO-JET: Asymmetric bubble collapse pierces >160 m/s liquid jet (>320 MPa) carving NAB marine bronze pits!");
+    else if (s === "pistol_shrimp_snap") applySonoPreset(s, "nitrogen", 1.46, 32.0, 8.0, 1.15, 24, 0, "ALPHEUS PISTOL SHRIMP CAVITATION SNAP: 210 dB acoustic shockwave & 4,700 K violet-white shrimpoluminescence flash!");
+    else if (s === "ultrasonic_bath") applySonoPreset(s, "argon", 1.38, 40.0, 3.5, 1.15, 22, 0, "40 kHz MULTI-BUBBLE ULTRASONIC CAVITATION CLOUD: 18 coupled microbubbles sparkling across standing-wave pressure antinodes!");
+    else applySonoPreset(s, "argon", 1.35, 26.5, 4.5, 1.05, 20, 0, "SINGLE-BUBBLE SONOLUMINESCENCE (STAR IN A JAR): Keller-Miksis Argon collapse heats core >18,000 K emitting picosecond blue-white flash!");
+  });
+  document.getElementById("inp-m84-gas").addEventListener("change", () => {
+    pushSlidersToPe3D("sonoluminescence_cavitation_46", false);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m84-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m84-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_sono_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m84-atm", "inp-m84-khz", "inp-m84-r0", "inp-m84-gam", "inp-m84-tc"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const v = parseFloat(document.getElementById(id).value);
+      const fmt = (id === "inp-m84-tc") ? String(Math.round(v)) : ((id === "inp-m84-khz" || id === "inp-m84-r0") ? v.toFixed(1) : v.toFixed(2));
+      document.getElementById(id.replace("inp-", "val-")).textContent = fmt;
+      pushSlidersToPe3D("sonoluminescence_cavitation_46", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m84-p1").addEventListener("click", () => {
+    applySonoPreset("star_in_a_jar", "argon", 1.35, 26.5, 4.5, 1.05, 20, 0,
+      "STAR IN A JAR (26.5 kHz, 1.35 atm Ar): Keller-Miksis violent collapse compresses microbubble >80x to >18,000 K picosecond Bremsstrahlung flash!");
+  });
+  document.getElementById("btn-m84-p2").addEventListener("click", () => {
+    applySonoPreset("propeller_microjet", "argon", 1.40, 26.5, 6.0, 0.90, 18, 2,
+      "MARINE BRONZE PROPELLER CAVITATION EROSION: Plesset-Chapman asymmetric collapse drives >160 m/s micro-jet above 275 MPa NAB yield strength!");
+  });
+  document.getElementById("btn-m84-p3").addEventListener("click", () => {
+    applySonoPreset("pistol_shrimp_snap", "nitrogen", 1.46, 32.0, 8.0, 1.15, 24, 0,
+      "PISTOL SHRIMP SHRIMPOLUMINESCENCE: Snapper claw jet cavitates into a 210 dB acoustic stun shockwave & 4,700 K plasma flash!");
+  });
+  document.getElementById("btn-m84-p4").addEventListener("click", () => {
+    applySonoPreset("ultrasonic_bath", "xenon", 1.40, 40.0, 3.5, 1.15, 20, 0,
+      "40 kHz XENON ULTRASONIC CAVITATION CLOUD: Multi-bubble acoustic levitation shimmering with synchronized >22,000 K micro-flashes!");
+  });
+  document.getElementById("btn-m84-flash").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_sono_trigger_flash", null, [], []);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m84-reset").addEventListener("click", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("sonoluminescence_cavitation_46", true);
     forceTelemetryRefresh = true;
   });
 
@@ -13535,6 +13669,36 @@
     updateTelemetry(items, sev, banner);
   }
 
+  function renderTab84Sono46() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_sono_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_sono_waveform_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.pts) drawSonoWaveformPlot(pd);
+
+    ctx.fillStyle = "#03060e"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#38bdf8"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 128: 3D Keller-Miksis Sonoluminescence & Bronze Propeller Micro-Jet Cavitation", 22, 30);
+
+    const items = [
+      ["Keller-Miksis Dynamics", `R_max: ${Number(s.r_max_um ?? 44).toFixed(1)} um -> R_min: ${Number(s.r_min_um ?? 0.55).toFixed(2)} um (${Number(s.comp_ratio ?? 78).toFixed(0)}x radial) | tau_R: ${Number(s.rayleigh_us ?? 3.9).toFixed(2)} us`],
+      ["Adiabatic Plasma Flash", `Peak Core T: ${Math.round(Number(s.peak_temp_k ?? 18000))} K (${String(s.gas || "argon").toUpperCase()}) | Collapse Mach: ${Number(s.mach ?? 1.8).toFixed(2)} | Pulse: ${Math.round(Number(s.fwhm_ps ?? 90))} ps`],
+      ["Micro-Jet & Bronze Pitting", `Jet v: ${Number(s.jet_ms ?? 155).toFixed(1)} m/s | Water-Hammer: ${Math.round(Number(s.hammer_mpa ?? 310))} MPa (NAB Yield ${Math.round(Number(s.yield_mpa ?? 275))} MPa) | Pits: ${s.pits ?? 0} (${Number(s.pit_um ?? 0).toFixed(1)} um)`],
+      ["Acoustic Shock Emission", `Shock SPL: ${Number(s.shock_db ?? 188).toFixed(1)} dB | Live R(t): ${Number(s.r_um ?? 4.5).toFixed(1)} um | Flash: ${(Number(s.flash ?? 0) * 100).toFixed(0)}%`],
+    ];
+    const sev = (s.scenario === "propeller_microjet" && Number(s.hammer_mpa ?? 0) > Number(s.yield_mpa ?? 275)) ? "warn" : "safe";
+    const banner = s.scenario === "propeller_microjet"
+      ? `BRONZE PROPELLER CAVITATION PITTING ACTIVE: ${Number(s.jet_ms ?? 160).toFixed(0)} m/s MICRO-JET (${Math.round(Number(s.hammer_mpa ?? 320))} MPa > 275 MPa NAB YIELD, DEPTH ${Number(s.pit_um ?? 10).toFixed(1)} um)!`
+      : (s.scenario === "pistol_shrimp_snap"
+        ? `ALPHEUS PISTOL SHRIMP CAVITATION SNAP: ${Number(s.shock_db ?? 210).toFixed(0)} dB SHOCKWAVE & ${Math.round(Number(s.peak_temp_k ?? 5000))} K SHRIMPOLUMINESCENCE FLASH!`
+        : `STAR-IN-A-JAR SONOLUMINESCENCE (${String(s.gas || "argon").toUpperCase()}): ${Number(s.comp_ratio ?? 75).toFixed(0)}x COLLAPSE -> ${Math.round(Number(s.peak_temp_k ?? 18000))} K PICOSECOND PLASMA FLASH!`);
+    updateTelemetry(items, sev, banner);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -13658,6 +13822,7 @@
     else if (activeTab === "soap_film_optics_43") renderTab81SoapFilm43();
     else if (activeTab === "black_hole_gr_lensing_44") renderTab82BlackHole44();
     else if (activeTab === "quantum_wavepacket_45") renderTab83Quantum45();
+    else if (activeTab === "sonoluminescence_cavitation_46") renderTab84Sono46();
     else renderMillingEmMultiscale();
   }
 

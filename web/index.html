@@ -152,6 +152,7 @@
     <button class="tab" data-tab="soap_film_optics_43" data-cat="fluids" data-i18n="showcase.soap_film_optics_43">3D Soap-Film Spectral Interference &amp; Bursting Lab (380-780 nm Airy-Fresnel, Marangoni Drainage, 120 deg Plateau Double-Bubble &amp; Culick Rim)</button>
     <button class="tab" data-tab="black_hole_gr_lensing_44" data-cat="electromagnetism" data-i18n="showcase.black_hole_gr_lensing_44">3D Kerr/Schwarzschild Black Hole GR Geodesic Raytracer (Doppler Novikov-Thorne Disk, Photon Ring, EHT 230 GHz M87* &amp; Einstein Rings)</button>
     <button class="tab" data-tab="quantum_wavepacket_45" data-cat="quantum" data-i18n="showcase.quantum_wavepacket_45">3D Quantum Wavepacket TDSE &amp; Hydrogen Orbitals Lab (Double-Slit Decoherence, Sub-Barrier Tunneling &amp; Volumetric 3d/4f Orbitals)</button>
+    <button class="tab" data-tab="sonoluminescence_cavitation_46" data-cat="fluids" data-i18n="showcase.sonoluminescence_cavitation_46">3D Sonoluminescence &amp; Cavitation Micro-Jet Lab (Keller-Miksis Star-in-a-Jar 20,000 K Flash &amp; Bronze Propeller Erosion)</button>
   </nav>
 
   <main class="workspace">
@@ -4034,6 +4035,61 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m84" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m84_scen">Acoustic Cavitation &amp; Sonoluminescence Mode</span>
+          <select id="inp-m84-scen">
+            <option value="star_in_a_jar">Single-Bubble Sonoluminescence ("Star in a Jar", 26.5 kHz Quartz Levitation Flask)</option>
+            <option value="propeller_microjet">Plesset-Chapman Asymmetric Micro-Jet &amp; Marine Bronze Propeller Pitting</option>
+            <option value="pistol_shrimp_snap">Alpheus Pistol Shrimp Cavitation Snap (210 dB Shock &amp; 4,700 K Flash)</option>
+            <option value="ultrasonic_bath">40 kHz Multi-Bubble Standing-Wave Ultrasonic Cavitation Cloud</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m84_gas">Trapped Cavity Gas Species (Polytropic gamma)</span>
+          <select id="inp-m84-gas">
+            <option value="argon">Argon (Ar, gamma=5/3 — Iconic 18,000 K Electric Blue-White SBSL)</option>
+            <option value="xenon">Xenon (Xe, gamma=5/3 — Ultra-Hot 24,000 K Ice-Blue Plasma)</option>
+            <option value="nitrogen">Nitrogen / Air (N2, gamma=7/5 — Dim 8,500 K Deep-Violet Flash)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m84_view">3D High-Speed Optical Camera</span>
+          <select id="inp-m84-view">
+            <option value="0">3/4 Borosilicate Quartz Flask &amp; Twin Piezo Transducers Hero</option>
+            <option value="1">Star-in-a-Jar Plasma Core &amp; Shockwave Macro</option>
+            <option value="2">Plesset-Chapman Micro-Jet &amp; Bronze Blade Pitting Close-Up</option>
+            <option value="3">Top-Down Acoustic Standing-Wave Rings</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m84_atm">Acoustic Driving Pressure Amplitude P_a (atm)</span>: <strong id="val-m84-atm">1.35</strong></span>
+          <input id="inp-m84-atm" type="range" min="0.80" max="1.60" step="0.02" value="1.35" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m84_khz">Ultrasonic Resonance Frequency f (kHz)</span>: <strong id="val-m84-khz">26.5</strong></span>
+          <input id="inp-m84-khz" type="range" min="18.0" max="50.0" step="0.5" value="26.5" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m84_r0">Equilibrium Bubble Radius R_0 (um)</span>: <strong id="val-m84-r0">4.5</strong></span>
+          <input id="inp-m84-r0" type="range" min="2.0" max="12.0" step="0.5" value="4.5" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m84_gam">Blade Standoff Distance gamma_s = d / R_max</span>: <strong id="val-m84-gam">1.05</strong></span>
+          <input id="inp-m84-gam" type="range" min="0.65" max="2.40" step="0.05" value="1.05" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m84_tc">Degassed Water Temperature (deg C)</span>: <strong id="val-m84-tc">20</strong></span>
+          <input id="inp-m84-tc" type="range" min="5" max="60" step="1" value="20" />
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m84_plot">Exact Keller-Miksis R(t) (Cyan) &amp; Picosecond Flash T_core(t) (Gold)</span>
+          <canvas id="canvas-m84-plot" width="320" height="128" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#020610;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m84-p1" type="button" data-i18n="ui.m84_btn_p1">Star-in-a-Jar</button>
+          <button id="btn-m84-p2" type="button" data-i18n="ui.m84_btn_p2">Bronze Micro-Jet</button>
+          <button id="btn-m84-p3" type="button" data-i18n="ui.m84_btn_p3">Pistol Shrimp</button>
+          <button id="btn-m84-p4" type="button" data-i18n="ui.m84_btn_p4">40 kHz Cloud</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m84-flash" type="button" data-i18n="ui.m84_flash">Snap Collapse Flash!</button>
+          <button id="btn-m84-reset" type="button" class="primary" data-i18n="ui.m84_reset">Reset Cavitation Lab</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -4139,8 +4195,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=131"></script>
+  <script src="quasiray_webgpu.js?v=132"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=131"></script>
+  <script src="app.js?v=132"></script>
 </body>
 </html>

@@ -966,5 +966,21 @@
   "ui.m83_btn_p3": "Tunneleffekt",
   "ui.m83_btn_p4": "4f-Orbital 3D",
   "ui.m83_launch": "Elektron starten",
-  "ui.m83_reset": "Quantenlabor Reset"
+  "ui.m83_reset": "Quantenlabor Reset",
+  "showcase.sonoluminescence_cavitation_46": "3D Sonolumineszenz & Kavitations-Mikrojet-Labor (Keller-Miksis Stern im Glas 20.000 K & Bronzepropeller-Erosion)",
+  "ui.m84_scen": "Akustischer Kavitations- & Sonolumineszenz-Modus",
+  "ui.m84_gas": "Eingeschlossenes Blasen-Gas (Polytropenexponent gamma)",
+  "ui.m84_view": "3D Hochgeschwindigkeits-Optikkamera",
+  "ui.m84_atm": "Akustische Antriebsdruck-Amplitude P_a (atm)",
+  "ui.m84_khz": "Ultraschall-Resonanzfrequenz f (kHz)",
+  "ui.m84_r0": "Gleichgewichts-Blasenradius R_0 (um)",
+  "ui.m84_gam": "Wandabstand zum Propellerblatt gamma_s = d / R_max",
+  "ui.m84_tc": "Entgaste Wassertemperatur (deg C)",
+  "ui.m84_plot": "Exaktes Keller-Miksis R(t) (Cyan) & Pikosekunden-Blitz T(t) (Gold)",
+  "ui.m84_btn_p1": "Stern im Glas",
+  "ui.m84_btn_p2": "Bronze-Mikrojet",
+  "ui.m84_btn_p3": "Knallkrebs",
+  "ui.m84_btn_p4": "40 kHz Wolke",
+  "ui.m84_flash": "Kollaps-Blitz!",
+  "ui.m84_reset": "Kavitation Reset"
 }

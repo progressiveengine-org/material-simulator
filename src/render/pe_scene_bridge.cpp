@@ -33858,13 +33858,13 @@ float evalOrbitalPsi(int preset, vec3 p) {
   } else if (preset == 1) {
     return 0.72 * r * exp(-0.48 * r) * ct;                                       // 2p_z
   } else if (preset == 2) {
-    return 0.14 * r * r * exp(-0.34 * r) * (3.0 * ct * ct - 1.0);                // 3d_{z^2}
+    return 0.088 * r * r * exp(-0.34 * r) * (3.0 * ct * ct - 1.0);               // 3d_{z^2}
   } else if (preset == 3) {
     return 0.28 * r * r * exp(-0.34 * r) * ct * xn;                              // 3d_{xz} cloverleaf
   } else if (preset == 4) {
-    return 0.032 * r * r * r * exp(-0.26 * r) * (5.0 * ct * ct * ct - 3.0 * ct); // 4f_{z^3} multi-ring!
+    return 0.0086 * r * r * r * exp(-0.26 * r) * (5.0 * ct * ct * ct - 3.0 * ct);// 4f_{z^3} multi-ring!
   }
-  return 0.095 * exp(-0.26 * r) * (p.x * p.y * p.z);                             // 4f_{xyz} 8-lobe octupole!
+  return 0.044 * exp(-0.26 * r) * (p.x * p.y * p.z);                             // 4f_{xyz} 8-lobe octupole!
 }
 
 void main() {
@@ -33888,8 +33888,8 @@ void main() {
 
   // Slowly rotate orbital azimuthally so full 3D lobed symmetry shines!
   float ca = cos(tm * 0.35), sa = sin(tm * 0.35);
-  // Bohr radius scaling adapted cleanly per principal quantum number n = 1..4
-  float bohr_scale = (preset == 0) ? 7.5 : ((preset == 1) ? 11.5 : ((preset <= 3) ? 18.0 : 25.0));
+  // Bohr radius scaling adapted cleanly per principal quantum number n = 1..4 so all lobes fit well inside R_vol!
+  float bohr_scale = (preset == 0) ? 7.5 : ((preset == 1) ? 11.5 : ((preset == 2) ? 21.5 : ((preset == 3) ? 18.0 : 34.0)));
 
   const int kSteps = 68;
   float dt = (t1 - t0) / float(kSteps);
@@ -34175,6 +34175,631 @@ void syncQuantumWavepacket3DPEScene(QuantumWavepacketPeScene& pe_scene, const Qu
         static_cast<double>(cfg.scenario),
         static_cast<double>(cfg.orbital_preset),
         cfg.which_way_detector ? 1.0 : 0.0);
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 128 (Tab #84): 3D Keller-Miksis Sonoluminescence ("Star in a Jar") &
+// Plesset-Chapman Bronze Ship Propeller Cavitation Micro-Jet Pitting Lab!
+// ============================================================================
+namespace {
+
+// Crystal Borosilicate Spherical Quartz Acoustic Levitation Flask Shader
+const char* kQuartzFlaskVS = R"(
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kQuartzFlaskFS = R"(
+precision highp float;
+uniform vec4 uSonoParams;  // x=time, y=r_visual, z=flash_lum, w=temp_norm
+uniform vec4 uSonoColor;   // rgb=flash color, a=drive_phase
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+
+void main() {
+  vec3 N = normalize(vNormalW);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  float ndv = abs(dot(N, V));
+  float fres = pow(1.0 - ndv, 3.2);
+
+  // Dual studio softbox highlights + sleek teal-sapphire internal water tint
+  vec3 L1 = normalize(vec3(0.65, 0.85, 0.65));
+  vec3 L2 = normalize(vec3(-0.75, 0.45, -0.55));
+  float spec1 = pow(max(dot(reflect(-L1, N), V), 0.0), 96.0);
+  float spec2 = pow(max(dot(reflect(-L2, N), V), 0.0), 48.0);
+
+  // Subtle internal acoustic standing-wave refraction bands + Star-in-a-Jar flash bounce!
+  float flash = uSonoParams.z;
+  float wave_band = 0.5 + 0.5 * sin(vWorldPos.y * 28.0 + uSonoColor.w * 6.28318);
+  vec3 glass_tint = mix(vec3(0.06, 0.18, 0.34), vec3(0.45, 0.80, 1.00), fres);
+  vec3 flash_bounce = uSonoColor.rgb * flash * (0.24 + 0.68 * fres);
+  vec3 col = glass_tint * (0.22 + 0.78 * fres)
+           + vec3(0.95, 0.98, 1.00) * (spec1 * 1.15 + spec2 * 0.45)
+           + flash_bounce
+           + vec3(0.15, 0.48, 0.82) * wave_band * fres * 0.14;
+  float alpha = clamp(0.10 + 0.54 * fres + spec1 * 0.65 + flash * fres * 0.25, 0.08, 0.82);
+  gl_FragColor = vec4(col, alpha);
+}
+)";
+
+// Deformable Cavitation Bubble & Plesset-Chapman Asymmetric Toroidal Micro-Jet Shader
+const char* kCavitationBubbleVS = R"(
+uniform vec4 uSonoParams;  // x=time, y=r_visual, z=flash_lum, w=temp_norm
+uniform vec4 uSonoExtra;   // x=scenario_id, y=jet_progress, z=shock_r, w=pit_norm
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+varying vec3 vLocalPos;
+
+void main() {
+  vec3 p = position;
+  int scen = int(uSonoExtra.x + 0.5);
+  float jp = clamp(uSonoExtra.y, 0.0, 1.0);
+  if (scen == 1) {
+    // True Plesset-Chapman asymmetric boundary collapse: top pole caves inward into a piercing micro-jet!
+    float r_xz = length(p.xz);
+    float jet_dent = exp(-r_xz * r_xz * 4.2) * smoothstep(-0.35, 0.85, p.y);
+    p.y -= jp * 1.48 * jet_dent;
+    // Slight equatorial toroidal bulge + flattened lower base near the rigid bronze blade!
+    float eq = 1.0 + 0.28 * jp * (1.0 - abs(p.y));
+    p.xz *= eq;
+    if (p.y < -0.55) {
+      p.y = mix(p.y, -0.55 - 0.12 * (1.0 - jp), jp * 0.65);
+    }
+  } else {
+    // Subtle capillary surface harmonic ripple during high-speed Keller-Miksis oscillations
+    float rip = 1.0 + 0.025 * sin(p.y * 8.0 + uSonoParams.x * 9.0) * sin(p.x * 7.0);
+    p *= rip;
+  }
+  vLocalPos = p;
+  vec4 wp = modelMatrix * vec4(p, 1.0);
+  vWorldPos = wp.xyz;
+  vNormalW = normalize(mat3(modelMatrix) * normalize(p + vec3(0.0, 0.0001, 0.0)));
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kCavitationBubbleFS = R"(
+precision highp float;
+uniform vec4 uSonoParams;  // x=time, y=r_visual, z=flash_lum, w=temp_norm
+uniform vec4 uSonoExtra;   // x=scenario_id, y=jet_progress, z=shock_r, w=pit_norm
+uniform vec4 uSonoColor;   // rgb=flash color, a=drive_phase
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+varying vec3 vLocalPos;
+
+void main() {
+  vec3 N = normalize(vNormalW);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  float ndv = abs(dot(N, V));
+  float fres = pow(1.0 - ndv, 2.2);
+
+  vec3 L1 = normalize(vec3(0.6, 0.9, 0.5));
+  float spec = pow(max(dot(reflect(-L1, N), V), 0.0), 72.0);
+
+  // Silvery water-vapor total-internal-reflection shell + blazing adiabatic plasma core inside!
+  float flash = uSonoParams.z;
+  float temp_n = uSonoParams.w;
+  vec3 shell = mix(vec3(0.18, 0.45, 0.72), vec3(0.86, 0.96, 1.00), fres);
+  // Subtle iridescent cavitation sheen on the water-vapor meniscus
+  vec3 irid = vec3(0.25 + 0.25 * sin(fres * 9.0), 0.55 + 0.25 * cos(fres * 7.0), 0.95) * fres * 0.35;
+  vec3 core_glow = uSonoColor.rgb * (0.28 + 1.85 * max(flash, temp_n * 0.65)) * (1.0 - 0.55 * fres);
+
+  vec3 col = shell * (0.35 + 0.75 * fres) + irid + core_glow + vec3(1.0) * spec * 1.15;
+  float alpha = clamp(0.38 + 0.52 * fres + 0.45 * flash + spec * 0.5, 0.32, 0.96);
+  gl_FragColor = vec4(col, alpha);
+}
+)";
+
+// Blinding Volumetric "Star in a Jar" Bremsstrahlung Plasma Flash + 6-Point Starburst Halo
+const char* kSonoFlashVS = R"(
+varying vec3 vWorldPos;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kSonoFlashFS = R"(
+precision highp float;
+uniform vec4 uSonoParams;  // x=time, y=r_visual, z=flash_lum, w=temp_norm
+uniform vec4 uSonoExtra;   // x=scenario_id, y=jet_progress, z=shock_r, w=pit_norm
+uniform vec4 uSonoColor;   // rgb=flash color, a=center_y
+varying vec3 vWorldPos;
+
+void main() {
+  vec3 center = vec3(0.0, uSonoColor.a, 0.0);
+  vec3 ro = cameraPosition - center;
+  vec3 rd = normalize(vWorldPos - cameraPosition);
+
+  // Closest distance from view ray to exact collapsing plasma pinprick at center
+  float t_near = max(0.0, -dot(ro, rd));
+  vec3 closest = ro + rd * t_near;
+  float d = length(closest);
+
+  float lum = max(uSonoParams.z, 0.26);
+  float core = exp(-d * d * 420.0) * (0.65 + 2.15 * lum);
+  float inner_halo = exp(-d * 11.5) * (0.30 + 1.35 * lum);
+  float outer_glow = exp(-d * 4.4) * (0.12 + 0.55 * lum);
+
+  // Optical camera-lens 6-point starburst diffraction spikes on brilliant Star-in-a-Jar flashes!
+  vec3 up = vec3(0.0, 1.0, 0.0);
+  vec3 right = normalize(cross(rd, up));
+  vec3 v_up = normalize(cross(right, rd));
+  float px = dot(closest, right);
+  float py = dot(closest, v_up);
+  float ang = atan(py, px);
+  float spike = pow(abs(cos(ang * 3.0)), 18.0) * exp(-d * 7.8) * smoothstep(0.30, 0.95, lum);
+
+  vec3 hot_white = vec3(0.97, 0.99, 1.00);
+  vec3 col = hot_white * (core + spike * 0.95) + uSonoColor.rgb * (inner_halo + outer_glow + spike * 0.65);
+  float a = clamp(core + inner_halo * 0.72 + outer_glow * 0.40 + spike * 0.65, 0.0, 0.98);
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(col, a);
+}
+)";
+
+// Expanding Spherical Acoustic Shockwave Compression Shell Shader
+const char* kAcousticShockVS = R"(
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kAcousticShockFS = R"(
+precision highp float;
+uniform vec4 uSonoExtra;  // x=scenario_id, y=jet_progress, z=shock_r, w=pit_norm
+uniform vec4 uSonoColor;  // rgb=flash color, a=center_y
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+
+void main() {
+  float sr = uSonoExtra.z;
+  if (sr <= 0.015 || sr >= 0.99) discard;
+  vec3 N = normalize(vNormalW);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  float fres = pow(1.0 - abs(dot(N, V)), 2.6);
+  float fade = sin(sr * 3.14159) * (1.0 - 0.55 * sr);
+  vec3 col = mix(uSonoColor.rgb, vec3(0.92, 0.98, 1.00), fres) * (0.75 + 1.1 * fres) * fade;
+  float alpha = clamp(fres * fade * 0.85, 0.0, 0.85);
+  if (alpha < 0.01) discard;
+  gl_FragColor = vec4(col, alpha);
+}
+)";
+
+// Nickel-Aluminum Bronze (NAB) Marine Ship Propeller Blade with Dynamic Cavitation Micro-Jet Pitting Shader!
+const char* kBronzePittingVS = R"(
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kBronzePittingFS = R"(
+precision highp float;
+uniform vec4 uSonoParams;  // x=time, y=r_visual, z=flash_lum, w=temp_norm
+uniform vec4 uSonoExtra;   // x=scenario_id, y=jet_progress, z=shock_r, w=pit_norm
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+varying vec2 vUv;
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+void main() {
+  vec3 N = normalize(vNormalW);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  vec3 L1 = normalize(vec3(0.55, 0.92, 0.48));
+  vec3 L2 = normalize(vec3(-0.65, 0.55, -0.50));
+
+  // Brushed Nickel-Aluminum Bronze (NAB) metallic sheen + subtle hydrodynamic machining grain
+  float grain = 0.94 + 0.06 * sin(vUv.x * 160.0 + sin(vUv.y * 24.0) * 2.5);
+  vec3 bronze_base = vec3(0.76, 0.53, 0.24) * grain;
+  vec3 bronze_spec = vec3(1.00, 0.85, 0.56);
+
+  // Cumulative cavitation pitting erosion zone right beneath micro-jet impact at world (0, *, 0)!
+  float r_imp = length(vWorldPos.xz);
+  float pit_lvl = clamp(uSonoExtra.w, 0.0, 1.0);
+  vec2 cell = floor(vWorldPos.xz * 48.0);
+  float rnd = hash21(cell);
+  vec2 f = fract(vWorldPos.xz * 48.0) - 0.5;
+  float crater = smoothstep(0.42, 0.14, length(f)) * step(0.48 - 0.34 * pit_lvl, rnd);
+  float pit_zone = exp(-r_imp * r_imp * 26.0) * (0.25 + 0.75 * pit_lvl);
+  float central_crater = smoothstep(0.10, 0.02, r_imp) * pit_lvl;
+  float total_pit = clamp(crater * pit_zone + central_crater * 0.85, 0.0, 1.0);
+
+  // Perturb normal slightly inside jagged eroded bronze pits
+  vec3 Np = normalize(N + vec3(f.x, 0.0, f.y) * total_pit * 1.4);
+  float diff1 = max(dot(Np, L1), 0.0);
+  float diff2 = max(dot(Np, L2), 0.0);
+  float sp1 = pow(max(dot(reflect(-L1, Np), V), 0.0), mix(58.0, 12.0, total_pit));
+  float sp2 = pow(max(dot(reflect(-L2, Np), V), 0.0), 28.0);
+
+  // Darkened corroded/spongy metal inside cavitation pits vs gleaming intact marine bronze
+  vec3 albedo = mix(bronze_base, vec3(0.16, 0.11, 0.07), total_pit * 0.82);
+  vec3 col = albedo * (0.20 + 0.78 * diff1 + 0.32 * diff2)
+           + bronze_spec * (sp1 * (1.05 - 0.75 * total_pit) + sp2 * 0.32);
+
+  // Pulsing radial water-hammer impact shock ring & plastic heating flash on micro-jet strike!
+  float sr = uSonoExtra.z;
+  float flash = uSonoParams.z;
+  float ring = exp(-pow((r_imp - sr * 0.42) / 0.032, 2.0)) * sin(clamp(sr, 0.0, 1.0) * 3.14159);
+  float impact_glow = exp(-r_imp * r_imp * 75.0) * max(flash, uSonoExtra.y * 0.65);
+  col += vec3(0.35, 0.88, 1.00) * ring * 1.15;
+  col += vec3(1.00, 0.58, 0.18) * impact_glow * (0.55 + 0.75 * pit_lvl);
+
+  // Subtle deep-ocean underwater caustic light on bronze surface
+  float caust = 0.5 + 0.5 * sin(vWorldPos.x * 16.0 + uSonoParams.x * 2.4) * cos(vWorldPos.z * 16.0 - uSonoParams.x * 1.9);
+  col += vec3(0.06, 0.22, 0.36) * caust * 0.20;
+  gl_FragColor = vec4(col, 1.0);
+}
+)";
+
+// Build a smooth, hydrodynamically pitched marine ship propeller blade mesh centered at (0, 0.18, 0)
+std::shared_ptr<fs::BufferGeometry> buildMarinePropellerBladeGeo() {
+  const int nx = 36, nz = 24;
+  std::vector<float> pos, nrm, uvs;
+  std::vector<std::uint32_t> idx;
+  pos.reserve(static_cast<std::size_t>((nx + 1) * (nz + 1) * 3));
+  nrm.reserve(static_cast<std::size_t>((nx + 1) * (nz + 1) * 3));
+  uvs.reserve(static_cast<std::size_t>((nx + 1) * (nz + 1) * 2));
+  idx.reserve(static_cast<std::size_t>(nx * nz * 6));
+
+  auto bladeHeight = [](double x, double z) -> double {
+    // Cambered hydrofoil cross-section + gentle helical pitch twist!
+    const double camber = 0.045 * std::cos(z * 2.4) * std::cos(x * 1.15);
+    const double twist = 0.065 * x * z;
+    return 0.18 + camber + twist;
+  };
+
+  for (int j = 0; j <= nz; ++j) {
+    const double v = static_cast<double>(j) / static_cast<double>(nz);
+    const double z = (v - 0.5) * 0.86;
+    for (int i = 0; i <= nx; ++i) {
+      const double u = static_cast<double>(i) / static_cast<double>(nx);
+      // Taper blade chord gently near tip & root into classic marine propeller silhouette
+      const double x_raw = (u - 0.5) * 1.28;
+      const double chord_scale = 0.72 + 0.32 * std::sin(u * 3.14159265);
+      const double z_cur = z * chord_scale;
+      const double y = bladeHeight(x_raw, z_cur);
+
+      const double eps = 0.01;
+      const double dhdx = (bladeHeight(x_raw + eps, z_cur) - bladeHeight(x_raw - eps, z_cur)) / (2.0 * eps);
+      const double dhdz = (bladeHeight(x_raw, z_cur + eps) - bladeHeight(x_raw, z_cur - eps)) / (2.0 * eps);
+      const double nlen = std::sqrt(dhdx * dhdx + 1.0 + dhdz * dhdz);
+
+      pos.insert(pos.end(), {static_cast<float>(x_raw), static_cast<float>(y), static_cast<float>(z_cur)});
+      nrm.insert(nrm.end(), {static_cast<float>(-dhdx / nlen), static_cast<float>(1.0 / nlen), static_cast<float>(-dhdz / nlen)});
+      uvs.insert(uvs.end(), {static_cast<float>(u), static_cast<float>(v)});
+    }
+  }
+  const int stride = nx + 1;
+  for (int j = 0; j < nz; ++j) {
+    for (int i = 0; i < nx; ++i) {
+      const std::uint32_t a = static_cast<std::uint32_t>(j * stride + i);
+      const std::uint32_t b = a + 1;
+      const std::uint32_t c = a + static_cast<std::uint32_t>(stride);
+      const std::uint32_t d = c + 1;
+      idx.insert(idx.end(), {a, c, b, b, c, d});
+    }
+  }
+  auto g = fs::make<fs::BufferGeometry>();
+  g->setAttribute("position", fs::attr(std::move(pos), 3));
+  g->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  g->setAttribute("uv", fs::attr(std::move(uvs), 2));
+  g->setIndex(idx);
+  g->computeBoundingSphere();
+  return g;
+}
+
+}  // namespace
+
+void setSonoluminescenceCameraView(SonoluminescencePeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // Macro close-up of the glowing Star-in-a-Jar plasma core & shockwave
+    pe_scene.camera->position.set(0.24, 0.62, 0.78);
+    pe_scene.camera->lookAt(0.0, 0.56, 0.0);
+  } else if (pe_scene.view_mode == 2) {
+    // Plesset-Chapman micro-jet & bronze propeller pitting hero macro
+    pe_scene.camera->position.set(0.58, 0.56, 0.96);
+    pe_scene.camera->lookAt(0.0, 0.34, 0.0);
+  } else if (pe_scene.view_mode == 3) {
+    // Top-down acoustic standing wave & shockwave rings
+    pe_scene.camera->position.set(0.0, 1.82, 0.32);
+    pe_scene.camera->lookAt(0.0, 0.52, 0.0);
+  } else {
+    // 0: 3/4 Acoustic Quartz Levitation Flask & Twin Transducer Studio Hero
+    pe_scene.camera->position.set(0.46, 0.80, 1.48);
+    pe_scene.camera->lookAt(0.0, 0.54, 0.0);
+  }
+  pe_scene.camera->updateProjectionMatrix();
+}
+
+SonoluminescencePeScene buildSonoluminescence3DPEScene(const SonoluminescenceCavitation3DSolver& sim) {
+  SonoluminescencePeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  const auto scen = sim.config().scenario;
+  out.scene->background = fs::Color((scen == CavitationScenario::PropellerMicroJet) ? 0x030c18u : 0x03060eu);
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 10.0, 0.02, 40.0);
+
+  auto amb = fs::ambientLight(fs::Color(0x94a3b8u), 0.38);
+  out.scene->add(amb);
+  auto key = fs::directionalLight(fs::Color(0xf8fafcu), 1.30);
+  key->position.set(1.4, 2.4, 1.6);
+  out.scene->add(key);
+  auto rim = fs::directionalLight(fs::Color(0x38bdf8u), 0.85);
+  rim->position.set(-1.6, 1.1, -1.4);
+  out.scene->add(rim);
+
+  const double center_y = (scen == CavitationScenario::PropellerMicroJet) ? 0.44 : 0.56;
+  out.sono_params_u = fs::uniform(fs::Vector4(0.0, 0.12, 0.8, 0.8));
+  out.sono_extra_u = fs::uniform(fs::Vector4(static_cast<double>(scen), 0.0, 0.2, 0.2));
+  out.sono_color_u = fs::uniform(fs::Vector4(0.32, 0.68, 1.0, center_y));
+
+  out.rig_group = fs::make<fs::Group>();
+
+  if (scen == CavitationScenario::PropellerMicroJet) {
+    // 1. Curved Nickel-Aluminum Bronze (NAB) Marine Ship Propeller Blade with Dynamic Pitting Shader!
+    fs::MaterialParams bp{};
+    bp.side = fs::Side::Double;
+    auto bmat = fs::shaderMaterial(
+        kBronzePittingVS, kBronzePittingFS,
+        {{"uSonoParams", out.sono_params_u}, {"uSonoExtra", out.sono_extra_u}},
+        bp);
+    out.blade_mesh = fs::make<fs::Mesh>(buildMarinePropellerBladeGeo(), bmat);
+    out.rig_group->add(out.blade_mesh);
+
+    // Bronze propeller root hub & shaft boss on left edge (-X)
+    fs::MaterialParams hub_p{};
+    hub_p.color = fs::Color(0xb88644u); hub_p.specular = fs::Color(0xfef08au); hub_p.shininess = 90.0;
+    auto hub = fs::make<fs::Mesh>(fs::cylinderGeometry(0.16, 0.19, 0.36, 36), fs::phong(hub_p));
+    hub->position.set(-0.68, 0.22, 0.0);
+    hub->rotation.set(0.0, 0.0, 1.5707963);
+    out.rig_group->add(hub);
+
+    // High-speed supersonic liquid micro-jet lance piercing vertically downward from inverted bubble into bronze!
+    fs::MaterialParams jp{};
+    jp.color = fs::Color(0x7dd3fcu); jp.emissive = fs::Color(0x38bdf8u);
+    jp.specular = fs::Color(0xffffffu); jp.shininess = 140.0;
+    jp.transparent = true; jp.opacity = 0.86; jp.blending = fs::Blending::Additive; jp.depthWrite = false;
+    out.jet_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.016, 0.044, 0.28, 24), fs::phong(jp));
+    out.jet_mesh->position.set(0.0, 0.33, 0.0);
+    out.rig_group->add(out.jet_mesh);
+  } else {
+    // Optical Lab Pedestal + Anodized Cradle + Borosilicate Acoustic Levitation Quartz Flask!
+    fs::MaterialParams base_p{};
+    base_p.color = fs::Color(0x0f172au); base_p.specular = fs::Color(0x64748bu); base_p.shininess = 85.0;
+    auto base = fs::make<fs::Mesh>(fs::cylinderGeometry(0.46, 0.54, 0.06, 48), fs::phong(base_p));
+    base->position.set(0.0, -0.01, 0.0);
+    out.rig_group->add(base);
+
+    // Twin vertical chrome support pillars cradling the piezo transducers
+    fs::MaterialParams metal_p{};
+    metal_p.color = fs::Color(0x94a3b8u); metal_p.specular = fs::Color(0xf8fafcu); metal_p.shininess = 120.0;
+    for (int side : {-1, 1}) {
+      auto post = fs::make<fs::Mesh>(fs::cylinderGeometry(0.022, 0.026, 0.58, 18), fs::phong(metal_p));
+      post->position.set(side * 0.64, 0.29, 0.0);
+      out.rig_group->add(post);
+
+      // Machined brass & white PZT-ceramic ultrasonic piezoelectric transducer horns at x = +/- 0.56!
+      fs::MaterialParams brass_p{};
+      brass_p.color = fs::Color(0xd99b26u); brass_p.specular = fs::Color(0xfef3c7u); brass_p.shininess = 110.0;
+      auto horn = fs::make<fs::Mesh>(fs::cylinderGeometry(0.072, 0.088, 0.08, 28), fs::phong(brass_p));
+      horn->rotation.set(0.0, 0.0, 1.5707963);
+      horn->position.set(side * 0.56, 0.56, 0.0);
+      out.rig_group->add(horn);
+
+      fs::MaterialParams pzt_p{};
+      pzt_p.color = fs::Color(0xe2e8f0u); pzt_p.specular = fs::Color(0xffffffu); pzt_p.shininess = 75.0;
+      auto pzt = fs::make<fs::Mesh>(fs::cylinderGeometry(0.082, 0.082, 0.055, 28), fs::phong(pzt_p));
+      pzt->rotation.set(0.0, 0.0, 1.5707963);
+      pzt->position.set(side * 0.63, 0.56, 0.0);
+      out.rig_group->add(pzt);
+    }
+
+    // Borosilicate glass flask neck collar at top
+    fs::MaterialParams neck_p{};
+    neck_p.color = fs::Color(0x1e293bu); neck_p.specular = fs::Color(0x94a3b8u); neck_p.shininess = 100.0;
+    auto neck = fs::make<fs::Mesh>(fs::cylinderGeometry(0.095, 0.115, 0.15, 32), fs::phong(neck_p));
+    neck->position.set(0.0, 1.14, 0.0);
+    out.rig_group->add(neck);
+    auto lip = fs::make<fs::Mesh>(fs::torusGeometry(0.10, 0.014, 12, 36), fs::phong(metal_p));
+    lip->rotation.set(1.5707963, 0.0, 0.0);
+    lip->position.set(0.0, 1.21, 0.0);
+    out.rig_group->add(lip);
+
+    if (scen == CavitationScenario::PistolShrimpSnap) {
+      // Translucent emerald-amber Alpheus snapping-claw nozzle launching a 30 m/s cavitation jet on -X!
+      fs::MaterialParams claw_p{};
+      claw_p.color = fs::Color(0xc2410cu); claw_p.emissive = fs::Color(0x431407u);
+      claw_p.specular = fs::Color(0xfed7aau); claw_p.shininess = 90.0;
+      auto upper_jaw = fs::make<fs::Mesh>(fs::cylinderGeometry(0.032, 0.11, 0.34, 24), fs::phong(claw_p));
+      upper_jaw->rotation.set(0.0, 0.0, -1.32);
+      upper_jaw->position.set(-0.32, 0.62, 0.0);
+      out.rig_group->add(upper_jaw);
+      auto lower_jaw = fs::make<fs::Mesh>(fs::cylinderGeometry(0.028, 0.095, 0.32, 24), fs::phong(claw_p));
+      lower_jaw->rotation.set(0.0, 0.0, -1.78);
+      lower_jaw->position.set(-0.32, 0.51, 0.0);
+      out.rig_group->add(lower_jaw);
+    }
+
+    // Subtle delicate equatorial standing-wave acoustic reticle ring inside the flask
+    fs::MaterialParams ret_p{};
+    ret_p.color = fs::Color(0x38bdf8u); ret_p.transparent = true; ret_p.opacity = 0.20;
+    auto reticle = fs::make<fs::Mesh>(fs::torusGeometry(0.28, 0.0022, 8, 64), fs::phong(ret_p));
+    reticle->rotation.set(1.5707963, 0.0, 0.0);
+    reticle->position.set(0.0, 0.56, 0.0);
+    out.rig_group->add(reticle);
+  }
+  out.scene->add(out.rig_group);
+
+  // 2. Primary Deformable Cavitation Bubble (or Plesset-Chapman Inverted Bubble!)
+  {
+    fs::MaterialParams bub_p{};
+    bub_p.transparent = true;
+    bub_p.depthWrite = false;
+    bub_p.side = fs::Side::Double;
+    auto bmat = fs::shaderMaterial(
+        kCavitationBubbleVS, kCavitationBubbleFS,
+        {{"uSonoParams", out.sono_params_u}, {"uSonoExtra", out.sono_extra_u}, {"uSonoColor", out.sono_color_u}},
+        bub_p);
+    out.bubble_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(1.0, 48, 32), bmat);
+    out.bubble_mesh->position.set(0.0, center_y, 0.0);
+    out.scene->add(out.bubble_mesh);
+
+    // Multi-Bubble Ultrasonic Cavitation Cloud (18 standing-wave microbubbles in UltrasonicBath mode!)
+    if (scen == CavitationScenario::UltrasonicBath) {
+      out.cloud_bubbles.reserve(18);
+      for (int k = 0; k < 18; ++k) {
+        const double ang = static_cast<double>(k) * 2.39996;  // Golden-angle Fibonacci distribution!
+        const double ring_r = 0.13 + 0.25 * std::sqrt((k + 0.5) / 18.0);
+        const double by = 0.56 + 0.24 * std::sin(static_cast<double>(k) * 1.37);
+        auto mb = fs::make<fs::Mesh>(fs::sphereGeometry(1.0, 20, 14), bmat);
+        mb->position.set(ring_r * std::cos(ang), by, ring_r * std::sin(ang));
+        const double sc = 0.022 + 0.024 * ((k % 3) * 0.5);
+        mb->scale.set(sc, sc, sc);
+        out.cloud_bubbles.push_back(mb);
+        out.scene->add(mb);
+      }
+    }
+  }
+
+  // 3. Blinding Volumetric "Star in a Jar" Bremsstrahlung Plasma Flash + 6-Point Starburst Halo!
+  {
+    fs::MaterialParams fp{};
+    fp.transparent = true;
+    fp.depthWrite = false;
+    fp.side = fs::Side::Back;
+    fp.blending = fs::Blending::Additive;
+    auto fmat = fs::shaderMaterial(
+        kSonoFlashVS, kSonoFlashFS,
+        {{"uSonoParams", out.sono_params_u}, {"uSonoExtra", out.sono_extra_u}, {"uSonoColor", out.sono_color_u}},
+        fp);
+    out.flash_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(0.42, 28, 20), fmat);
+    out.flash_mesh->position.set(0.0, center_y, 0.0);
+    out.scene->add(out.flash_mesh);
+  }
+
+  // 4. Expanding Spherical Acoustic Shockwave Compression Shell!
+  {
+    fs::MaterialParams sp{};
+    sp.transparent = true;
+    sp.depthWrite = false;
+    sp.side = fs::Side::Front;
+    sp.blending = fs::Blending::Additive;
+    auto smat = fs::shaderMaterial(
+        kAcousticShockVS, kAcousticShockFS,
+        {{"uSonoExtra", out.sono_extra_u}, {"uSonoColor", out.sono_color_u}},
+        sp);
+    out.shock_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(1.0, 36, 24), smat);
+    out.shock_mesh->position.set(0.0, center_y, 0.0);
+    out.scene->add(out.shock_mesh);
+  }
+
+  // 5. Outer Spherical Borosilicate Quartz Acoustic Levitation Flask (rendered last as transparent crystal envelope!)
+  if (scen != CavitationScenario::PropellerMicroJet) {
+    fs::MaterialParams gp{};
+    gp.transparent = true;
+    gp.depthWrite = false;
+    gp.side = fs::Side::Front;
+    auto gmat = fs::shaderMaterial(
+        kQuartzFlaskVS, kQuartzFlaskFS,
+        {{"uSonoParams", out.sono_params_u}, {"uSonoColor", out.sono_color_u}},
+        gp);
+    out.flask_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(0.54, 48, 32), gmat);
+    out.flask_mesh->position.set(0.0, 0.56, 0.0);
+    out.scene->add(out.flask_mesh);
+  }
+
+  setSonoluminescenceCameraView(out, (scen == CavitationScenario::PropellerMicroJet) ? 2 : 0);
+  syncSonoluminescence3DPEScene(out, sim);
+  return out;
+}
+
+void syncSonoluminescence3DPEScene(SonoluminescencePeScene& pe_scene, const SonoluminescenceCavitation3DSolver& sim) {
+  const auto& cfg = sim.config();
+  const auto& s = sim.summary();
+  const bool is_prop = (cfg.scenario == CavitationScenario::PropellerMicroJet);
+  const double center_y = is_prop ? 0.44 : 0.56;
+
+  // Map physical micrometer radius R(t) (0.5 .. 55 um) cleanly into visual optical-reticle scale (0.045 .. 0.24)
+  const double r_frac = std::clamp(s.current_r_um / std::max(s.r_max_um, 6.0), 0.04, 1.0);
+  const double r_vis = is_prop ? (0.11 + 0.14 * std::pow(r_frac, 0.55))
+                               : (0.036 + 0.175 * std::pow(r_frac, 0.52));
+  if (pe_scene.bubble_mesh) {
+    pe_scene.bubble_mesh->scale.set(r_vis, r_vis, r_vis);
+    pe_scene.bubble_mesh->position.set(0.0, center_y, 0.0);
+  }
+
+  // Plesset-Chapman micro-jet progress peaks dramatically during collapse (when r_frac drops below 0.65)!
+  const double jet_prog = is_prop ? std::clamp((0.88 - r_frac) / 0.72, 0.18, 1.0) : 0.0;
+  if (pe_scene.jet_mesh) {
+    const double jet_len = 0.08 + 0.26 * jet_prog;
+    pe_scene.jet_mesh->scale.set(0.75 + 0.55 * jet_prog, jet_len / 0.28, 0.75 + 0.55 * jet_prog);
+    pe_scene.jet_mesh->position.set(0.0, center_y - 0.5 * jet_len, 0.0);
+  }
+
+  // Expanding spherical acoustic shockwave shell
+  if (pe_scene.shock_mesh) {
+    const double sr = std::clamp(s.current_shock_r, 0.0, 1.0);
+    const double sh_rad = std::max(0.04, 0.05 + sr * (is_prop ? 0.44 : 0.47));
+    pe_scene.shock_mesh->scale.set(sh_rad, sh_rad, sh_rad);
+    pe_scene.shock_mesh->position.set(0.0, is_prop ? 0.23 : center_y, 0.0);
+  }
+
+  // Phase-staggered multi-bubble cloud breathing in UltrasonicBath mode
+  for (std::size_t i = 0; i < pe_scene.cloud_bubbles.size(); ++i) {
+    const double ph_i = std::fmod(s.cycle_phase + static_cast<double>(i) * 0.11, 1.0);
+    const auto smp = sim.sampleAtPhase(ph_i);
+    const double rf = std::clamp(smp.r_um / std::max(s.r_max_um, 6.0), 0.06, 1.0);
+    const double sc = 0.016 + 0.044 * std::pow(rf, 0.55);
+    pe_scene.cloud_bubbles[i]->scale.set(sc, sc, sc);
+  }
+
+  // Physical blackbody/Bremsstrahlung emission chromaticity per gas species & scenario!
+  double cr = 0.34, cg = 0.70, cb = 1.00;  // Argon 16,000 K electric sapphire-cyan Star-in-a-Jar!
+  if (cfg.scenario == CavitationScenario::PistolShrimpSnap) {
+    cr = 0.88; cg = 0.52; cb = 1.00;       // 4,700 K warm violet-magenta shrimpoluminescence!
+  } else if (cfg.gas == CavitationGas::Xenon) {
+    cr = 0.52; cg = 0.84; cb = 1.00;       // Xenon 24,000 K blinding ice-blue plasma!
+  } else if (cfg.gas == CavitationGas::Nitrogen) {
+    cr = 0.62; cg = 0.40; cb = 0.96;       // Nitrogen 8,500 K deep UV-violet glow!
+  }
+
+  const double temp_norm = std::clamp((s.current_temp_k - 1000.0) / 18000.0, 0.0, 1.0);
+  const double pit_norm = std::clamp(s.pit_depth_um / 180.0, 0.15, 1.0);
+  if (pe_scene.sono_params_u) {
+    pe_scene.sono_params_u->value = fs::Vector4(s.sim_time, r_vis, s.current_flash, temp_norm);
+  }
+  if (pe_scene.sono_extra_u) {
+    pe_scene.sono_extra_u->value = fs::Vector4(static_cast<double>(cfg.scenario), jet_prog, s.current_shock_r, pit_norm);
+  }
+  if (pe_scene.sono_color_u) {
+    pe_scene.sono_color_u->value = fs::Vector4(cr, cg, cb, center_y);
   }
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
