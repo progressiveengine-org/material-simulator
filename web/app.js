@@ -505,7 +505,14 @@
       const lo = document.getElementById("cb-min");
       const mid = document.getElementById("cb-mid");
       const hi = document.getElementById("cb-max");
-      if (t) t.textContent = `${cb.title} (${cb.unit})`;
+      // The colorbar is a single shared DOM block reused by every 3D lab, so a tab switch that
+      // fails to reach the native side would leave the previous lab's legend on screen. Write the
+      // full title unconditionally (never append), and blank it first so a stale string cannot
+      // survive a partial update.
+      if (t) {
+        t.textContent = "";
+        t.textContent = `${cb.title} (${cb.unit})`;
+      }
       if (g && cb.gradient) g.style.background = cb.gradient;
       if (lo) lo.textContent = String(cb.min);
       if (mid) mid.textContent = String(cb.mid);
@@ -1866,7 +1873,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=151";
+  const WASM_VER = "v=152";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;

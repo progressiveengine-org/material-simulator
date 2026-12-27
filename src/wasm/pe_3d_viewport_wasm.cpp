@@ -6644,7 +6644,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 144);
+  const int next = std::clamp(scene_index, 0, 145);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -6908,6 +6908,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
   } else if (next == 144 && g_app.active_scene != 144) {
     // 3/4 Twin Bloch Sphere Quantum Computing Hero!
     g_app.orbit.target_yaw = 0.50;
+    g_app.orbit.target_pitch = 0.36;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 145 && g_app.active_scene != 145) {
+    // 3/4 cutaway hero on the singlet with the meridional ray fan converging to the sensor.
+    g_app.orbit.target_yaw = 0.74;
     g_app.orbit.target_pitch = 0.36;
     g_app.orbit.target_zoom = 1.0;
   }
