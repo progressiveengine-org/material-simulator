@@ -160,6 +160,7 @@
     <button class="tab" data-tab="fluid_instabilities_lif_51" data-cat="fluids" data-i18n="showcase.fluid_instabilities_lif_51">3D Navier-Stokes Laser-Induced Fluorescence (LIF) Fluid Instabilities (Kelvin-Helmholtz, Rayleigh-Taylor, von Karman &amp; Jet)</button>
     <button class="tab" data-tab="gravitational_waves_chirp_52" data-cat="multiscale" data-i18n="showcase.gravitational_waves_chirp_52">3D LIGO Gravitational Waves, Binary Black Hole Inspiral, GW150914 Chirp &amp; GW170817 Kilonova Lab</button>
     <button class="tab" data-tab="acoustic_levitation_hologram_53" data-cat="acoustics" data-i18n="showcase.acoustic_levitation_hologram_53">3D Ultrasonic Phased-Array Acoustic Levitation, Gor'kov Trapping &amp; Phase Holography Lab</button>
+    <button class="tab" data-tab="belousov_zhabotinsky_3d_54" data-cat="multiscale" data-i18n="showcase.belousov_zhabotinsky_3d_54">3D Belousov-Zhabotinsky Chemical Spiral Waves &amp; Gray-Scott Turing Morphogenesis Petri Dish Lab</button>
   </nav>
 
   <main class="workspace">
@@ -4446,6 +4447,50 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m92" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m92_scen">Reaction-Diffusion Chemical / Morphogenesis System</span>
+          <select id="inp-m92-scen">
+            <option value="bz_spiral_waves">Belousov-Zhabotinsky Ferroin Counter-Rotating Spiral Waves (Oregonator PDE)</option>
+            <option value="bz_target_pacemaker">Belousov-Zhabotinsky Concentric Target Pacemaker Rings (Excitable Media)</option>
+            <option value="turing_coral_labyrinth">Gray-Scott 3D Turing Brain-Coral Labyrinth (F=0.037, k=0.060)</option>
+            <option value="turing_cell_mitosis">Gray-Scott Autocatalytic Chemical Cell Mitosis (F=0.029, k=0.062)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m92_view">3D Laboratory Petri Dish Camera</span>
+          <select id="inp-m92-view">
+            <option value="0" selected>3/4 Borosilicate Petri Dish Hero</option>
+            <option value="1">Top-Down Microscope Optical Axis</option>
+            <option value="2">Grazing 3D Turing Coral Relief Macro</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m92_feed">Gray-Scott Nutrient Feed Rate F</span>: <strong id="val-m92-feed">0.037</strong></span>
+          <input id="inp-m92-feed" type="range" min="0.014" max="0.070" step="0.001" value="0.037" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m92_kill">Gray-Scott Catalyst Kill Rate k</span>: <strong id="val-m92-kill">0.060</strong></span>
+          <input id="inp-m92-kill" type="range" min="0.045" max="0.072" step="0.001" value="0.060" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m92_eps">BZ Excitability Stiffness epsilon</span>: <strong id="val-m92-eps">0.022</strong></span>
+          <input id="inp-m92-eps" type="range" min="0.014" max="0.048" step="0.002" value="0.022" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m92_relief">3D Chemical / Morphogenesis Relief Depth</span>: <strong id="val-m92-relief">0.16</strong></span>
+          <input id="inp-m92-relief" type="range" min="0.00" max="0.30" step="0.02" value="0.16" />
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m92_plot">Oregonator / Gray-Scott (u, v) Chemical Phase-Space Limit Cycle</span>
+          <canvas id="canvas-m92-plot" width="320" height="106" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#03050b;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m92-p1" type="button" data-i18n="ui.m92_btn_p1">BZ Spirals</button>
+          <button id="btn-m92-p2" type="button" data-i18n="ui.m92_btn_p2">BZ Targets</button>
+          <button id="btn-m92-p3" type="button" data-i18n="ui.m92_btn_p3">Turing Coral</button>
+          <button id="btn-m92-p4" type="button" data-i18n="ui.m92_btn_p4">Cell Mitosis</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m92-drop" type="button" data-i18n="ui.m92_drop">Drop Catalyst Pipette!</button>
+          <button id="btn-m92-reset" type="button" class="primary" data-i18n="ui.m92_reset">Reset Petri Dish</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -4551,8 +4596,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=140"></script>
+  <script src="quasiray_webgpu.js?v=141"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=140"></script>
+  <script src="app.js?v=141"></script>
 </body>
 </html>

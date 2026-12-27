@@ -1088,5 +1088,19 @@
   "ui.m91_btn_p2": "Standing Wave",
   "ui.m91_btn_p3": "Bessel Vortex",
   "ui.m91_btn_p4": "Hologram",
-  "ui.m91_levitate": "Max Ultrasonic Levitation!"
+  "ui.m91_levitate": "Max Ultrasonic Levitation!",
+  "showcase.belousov_zhabotinsky_3d_54": "3D Belousov-Zhabotinsky Chemical Spiral Waves & Gray-Scott Turing Morphogenesis Petri Dish Lab",
+  "ui.m92_scen": "Reaction-Diffusion Chemical / Morphogenesis System",
+  "ui.m92_view": "3D Laboratory Petri Dish Camera",
+  "ui.m92_feed": "Gray-Scott Nutrient Feed Rate F",
+  "ui.m92_kill": "Gray-Scott Catalyst Kill Rate k",
+  "ui.m92_eps": "BZ Excitability Stiffness epsilon",
+  "ui.m92_relief": "3D Chemical / Morphogenesis Relief Depth",
+  "ui.m92_plot": "Oregonator / Gray-Scott (u, v) Chemical Phase-Space Limit Cycle",
+  "ui.m92_btn_p1": "BZ Spirals",
+  "ui.m92_btn_p2": "BZ Targets",
+  "ui.m92_btn_p3": "Turing Coral",
+  "ui.m92_btn_p4": "Cell Mitosis",
+  "ui.m92_drop": "Drop Catalyst Pipette!",
+  "ui.m92_reset": "Reset Petri Dish"
 }

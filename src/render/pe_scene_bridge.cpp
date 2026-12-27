@@ -37571,22 +37571,30 @@ void main() {
   float spec = pow(max(dot(reflect(-L, N), V), 0.0), 56.0);
   float fres = pow(max(0.0, 1.0 - abs(dot(N, V))), 3.0);
 
-  // Scientific pressure palette: deep cobalt troughs -> teal -> white-hot antinodes.
-  vec3 trough = vec3(0.02, 0.05, 0.30);
-  vec3 mid = vec3(0.05, 0.62, 0.86);
-  vec3 crest = vec3(0.98, 0.99, 1.00);
-  vec3 col = (u_norm < 0.55) ? mix(trough, mid, u_norm / 0.55)
-                            : mix(mid, crest, (u_norm - 0.55) / 0.45);
-  // Acoustic radiation force lit as a magenta-violet edge glow around the traps.
-  col += vec3(0.92, 0.20, 0.86) * pow(force, 2.1) * 0.55;
-  col += vec3(1.00, 0.93, 0.60) * grad * 0.18;
-  // Faint measurement grid so the wavelength is readable.
-  vec2 g = abs(fract(vUv * vec2(38.0, 22.0) + 0.5) - 0.5);
-  float grid = 1.0 - smoothstep(0.02, 0.06, min(g.x, g.y));
-  col = mix(col, vec3(0.55, 0.78, 1.00), grid * 0.10);
+  // High-contrast holographic ultrasonic pressure beam palette:
+  // Deep abyssal midnight background -> electric cobalt -> glowing cyan -> incandescent gold-white pressure foci,
+  // with crisp neon-magenta Gor'kov trapping rings where beads lock in!
+  float p_glow = pow(press, 0.72);
+  vec3 c0 = vec3(0.012, 0.022, 0.068);
+  vec3 c1 = vec3(0.03, 0.24, 0.78);
+  vec3 c2 = vec3(0.06, 0.86, 1.00);
+  vec3 c3 = vec3(1.00, 0.94, 0.65);
+  vec3 col = (p_glow < 0.35) ? mix(c0, c1, p_glow / 0.35)
+           : ((p_glow < 0.72) ? mix(c1, c2, (p_glow - 0.35) / 0.37)
+                              : mix(c2, c3, (p_glow - 0.72) / 0.28));
+  // Highlight Gor'kov trap wells (low U surrounded by high force gradient) in vibrant laser magenta!
+  float well_glow = pow(clamp(1.0 - u_norm, 0.0, 1.0), 2.4) * (0.35 + 0.65 * force);
+  col += vec3(0.95, 0.16, 0.82) * well_glow * 0.75;
+  col += vec3(0.95, 0.96, 1.00) * grad * 0.14;
+  // Subtle wavelength reticle grid
+  vec2 g = abs(fract(vUv * vec2(32.0, 16.0) + 0.5) - 0.5);
+  float grid = 1.0 - smoothstep(0.018, 0.055, min(g.x, g.y));
+  col = mix(col, vec3(0.32, 0.65, 1.00), grid * 0.14);
 
-  col += vec3(0.85, 0.95, 1.00) * (spec * 0.30 + fres * 0.10);
-  gl_FragColor = vec4(clamp(col, 0.0, 1.5), 1.0);
+  col += vec3(0.85, 0.95, 1.00) * (spec * 0.32 + fres * 0.14);
+  // Translucent glass-hologram alpha so beams glow dramatically above the 256 gold transducers!
+  float alpha = clamp(0.28 + 0.72 * p_glow + 0.45 * well_glow + 0.10 * grid, 0.28, 0.97);
+  gl_FragColor = vec4(clamp(col, 0.0, 1.5), alpha);
 }
 )";
 
@@ -37685,9 +37693,11 @@ AcousticLevitationPeScene buildAcousticLevitation3DPEScene(const AcousticLevitat
   out.plate_mesh = plate;
   out.array_group->add(plate);
 
-  // Subdivided acoustic pressure-relief sheet.
+  // Subdivided acoustic pressure-relief sheet (translucent holographic ultrasound beam!).
   fs::MaterialParams field_p{};
   field_p.side = fs::Side::Double;
+  field_p.transparent = true;
+  field_p.depthWrite = false;
   auto field_mat = fs::shaderMaterial(
       kAcFieldVS, kAcFieldFS,
       {{"uAcTex", fs::uniform(out.field_tex)}, {"uAcParams", out.ac_params_u}},
@@ -37740,6 +37750,251 @@ void syncAcousticLevitation3DPEScene(AcousticLevitationPeScene& pe_scene, const 
     const double sc = 0.85 + 0.30 * std::clamp(beads[i].gain - 0.6, 0.0, 0.7);
     b->scale.set(sc, sc, sc);
     b->visible = (beads[i].y > 0.002);
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 136 (Tab #92): 3D Belousov-Zhabotinsky Chemical Spiral Waves &
+// Gray-Scott Turing Morphogenesis Borosilicate Petri Dish Lab!
+// ============================================================================
+namespace {
+
+const char* kRdDishVS = R"(
+uniform sampler2D uDishTex;
+uniform vec4 uRdParams;  // x=time, y=scenario_id, z=relief_height, w=is_turing
+varying vec2 vUv;
+varying vec3 vWorldPos;
+
+void main() {
+  vUv = uv;
+  vec3 pos = position;
+  vec2 c = uv - vec2(0.5);
+  float r = length(c);
+  if (r < 0.492 && uRdParams.z > 0.001) {
+    vec4 f = texture2D(uDishTex, clamp(uv, vec2(0.004), vec2(0.996)));
+    float act = (uRdParams.w > 0.5) ? clamp(f.g * 2.5, 0.0, 1.0) : clamp(f.r, 0.0, 1.0);
+    float mask = smoothstep(0.492, 0.445, r);
+    pos.z += act * uRdParams.z * mask;
+  }
+  vec4 wp = modelMatrix * vec4(pos, 1.0);
+  vWorldPos = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kRdDishFS = R"(
+precision highp float;
+uniform sampler2D uDishTex;  // 160x160 GL_RGBA32F: R=u, G=v, B=grad, A=1
+uniform vec4 uRdParams;      // x=time, y=scenario_id, z=relief_height, w=is_turing
+varying vec2 vUv;
+varying vec3 vWorldPos;
+
+vec4 sampleRdBilinear(vec2 uv) {
+  float sz = 160.0;
+  vec2 p = clamp(uv, vec2(0.003), vec2(0.997)) * sz - vec2(0.5);
+  vec2 p0 = floor(p);
+  vec2 fr = p - p0;
+  vec2 uv0 = (clamp(p0, vec2(0.0), vec2(sz - 1.0)) + vec2(0.5)) / sz;
+  vec2 uv1 = (clamp(p0 + vec2(1.0), vec2(0.0), vec2(sz - 1.0)) + vec2(0.5)) / sz;
+  vec4 c00 = texture2D(uDishTex, vec2(uv0.x, uv0.y));
+  vec4 c10 = texture2D(uDishTex, vec2(uv1.x, uv0.y));
+  vec4 c01 = texture2D(uDishTex, vec2(uv0.x, uv1.y));
+  vec4 c11 = texture2D(uDishTex, vec2(uv1.x, uv1.y));
+  return mix(mix(c00, c10, fr.x), mix(c01, c11, fr.x), fr.y);
+}
+
+float rdHeight(vec2 uv, float is_turing) {
+  vec4 f = sampleRdBilinear(uv);
+  return (is_turing > 0.5) ? clamp(f.g * 2.5, 0.0, 1.0) : clamp(f.r, 0.0, 1.0);
+}
+
+void main() {
+  float rad = length(vUv - vec2(0.5));
+  if (rad > 0.492) discard;
+
+  int scen = int(uRdParams.y + 0.5);
+  float relief = uRdParams.z;
+  float is_turing = uRdParams.w;
+
+  vec4 f = sampleRdBilinear(vUv);
+  float u = clamp(f.r, 0.0, 1.0);
+  float v = clamp(f.g, 0.0, 1.0);
+  float gmag = clamp(f.b, 0.0, 1.5);
+
+  // Finite-difference 3D liquid/coral surface normal in world space (plane rotated -pi/2 X -> up is +Y!)
+  vec2 eps = vec2(1.0 / 160.0, 0.0);
+  float hx = rdHeight(vUv + eps.xy, is_turing) - rdHeight(vUv - eps.xy, is_turing);
+  float hz = rdHeight(vUv + eps.yx, is_turing) - rdHeight(vUv - eps.yx, is_turing);
+  float k_n = 3.2 + relief * 26.0;
+  vec3 N = normalize(vec3(-hx * k_n, 1.0, hz * k_n));
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  vec3 L1 = normalize(vec3(0.45, 0.92, 0.55));
+  vec3 L2 = normalize(vec3(-0.65, 0.65, -0.45));
+  float spec1 = pow(max(dot(reflect(-L1, N), V), 0.0), 64.0);
+  float spec2 = pow(max(dot(reflect(-L2, N), V), 0.0), 32.0);
+  float fres = pow(max(0.0, 1.0 - abs(dot(N, V))), 3.2);
+
+  vec3 col = vec3(0.05);
+  if (is_turing < 0.5) {
+    // Authentic Ferroin Redox Indicator Palette for Belousov-Zhabotinsky Oscillating Chemical Waves:
+    // Reduced Fe2+ deep ruby-crimson -> refractory violet tail -> blazing electric-cyan oxidized Fe3+ wavefront!
+    vec3 ruby_rest = vec3(0.26, 0.025, 0.070);
+    vec3 refrac_tail = vec3(0.58, 0.06, 0.28);
+    vec3 cyan_wave = vec3(0.04, 0.86, 1.00);
+    vec3 crest_white = vec3(0.92, 0.98, 1.00);
+
+    col = mix(ruby_rest, refrac_tail, smoothstep(0.05, 0.72, v));
+    float w_front = smoothstep(0.12, 0.88, u);
+    col = mix(col, cyan_wave, w_front);
+    col = mix(col, crest_white, smoothstep(0.65, 1.0, u) * 0.65 + clamp(gmag * 0.28, 0.0, 0.45));
+  } else if (scen == 2) {
+    // Gray-Scott 3D Brain-Coral Turing Labyrinth: Deep oceanic teal -> bioluminescent emerald -> warm golden coral ridges!
+    float h = clamp(v * 2.55, 0.0, 1.0);
+    vec3 c0 = vec3(0.015, 0.045, 0.095);
+    vec3 c1 = vec3(0.04, 0.48, 0.62);
+    vec3 c2 = vec3(0.12, 0.88, 0.58);
+    vec3 c3 = vec3(1.00, 0.82, 0.34);
+    col = (h < 0.35) ? mix(c0, c1, h / 0.35)
+        : ((h < 0.72) ? mix(c1, c2, (h - 0.35) / 0.37)
+                      : mix(c2, c3, (h - 0.72) / 0.28));
+    col += vec3(1.00, 0.95, 0.78) * clamp(gmag * 0.20, 0.0, 0.35);
+  } else {
+    // Gray-Scott Autocatalytic Cell Mitosis: Midnight agar -> electric magenta membranes -> glowing cyan nuclei!
+    float h = clamp(v * 2.65, 0.0, 1.0);
+    vec3 c0 = vec3(0.018, 0.024, 0.072);
+    vec3 c1 = vec3(0.76, 0.10, 0.56);
+    vec3 c2 = vec3(0.10, 0.90, 1.00);
+    col = (h < 0.52) ? mix(c0, c1, h / 0.52) : mix(c1, c2, (h - 0.52) / 0.48);
+    col += vec3(1.00, 0.88, 0.98) * clamp(gmag * 0.24, 0.0, 0.42);
+  }
+
+  // Wet meniscus rim reflection near the glass Petri dish wall!
+  float meniscus = smoothstep(0.455, 0.490, rad);
+  col += vec3(0.92, 0.97, 1.00) * (spec1 * 0.45 + spec2 * 0.20 + meniscus * 0.28);
+  col = mix(col, col * 1.15 + vec3(0.08, 0.14, 0.22), fres * 0.28);
+  gl_FragColor = vec4(clamp(col, 0.0, 1.45), 1.0);
+}
+)";
+
+}  // namespace
+
+void setReactionDiffusionCameraView(ReactionDiffusionPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 2);
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // Straight Top-Down Microscope Optical Axis (full Petri dish symmetry!)
+    pe_scene.camera->position.set(0.0, 3.05, 0.18);
+    pe_scene.camera->lookAt(0.0, 0.05, 0.0);
+  } else if (pe_scene.view_mode == 2) {
+    // Grazing 3D Turing Coral Relief Macro showing physical sculpted morphogenesis ridges!
+    pe_scene.camera->position.set(0.95, 0.88, 1.78);
+    pe_scene.camera->lookAt(0.0, 0.08, 0.0);
+  } else {
+    // 0: 3/4 Borosilicate Petri Dish Hero!
+    pe_scene.camera->position.set(1.25, 2.05, 1.95);
+    pe_scene.camera->lookAt(0.0, 0.05, 0.0);
+  }
+  pe_scene.camera->updateProjectionMatrix();
+}
+
+ReactionDiffusionPeScene buildReactionDiffusion3DPEScene(const ReactionDiffusion3DSolver& sim) {
+  ReactionDiffusionPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->background = fs::Color(0x03050bu);
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 10.0, 0.02, 40.0);
+
+  out.scene->add(fs::ambientLight(fs::Color(0x94a3b8u), 0.45));
+  auto key = fs::directionalLight(fs::Color(0xf8fafcu), 1.38);
+  key->position.set(1.8, 3.2, 1.8);
+  out.scene->add(key);
+  auto rim = fs::directionalLight(fs::Color(0x38bdf8u), 0.78);
+  rim->position.set(-2.0, 1.5, -1.6);
+  out.scene->add(rim);
+
+  // Live 160x160 GL_RGBA32F Chemical Concentration & Wavefront Texture!
+  {
+    std::vector<float> rgba = sim.dishTexRGBA();
+    out.dish_tex = fs::dataTextureFloat(
+        std::move(rgba), ReactionDiffusion3DSolver::kNx, ReactionDiffusion3DSolver::kNy, fs::PixelFormat::RGBA);
+    out.dish_tex->wrapS = fs::Wrapping::ClampToEdge;
+    out.dish_tex->wrapT = fs::Wrapping::ClampToEdge;
+    out.dish_tex->magFilter = fs::Filter::Nearest;
+    out.dish_tex->minFilter = fs::Filter::Nearest;
+    out.dish_tex->generateMipmaps = false;
+  }
+
+  out.rd_params_u = fs::uniform(fs::Vector4(0.0, 0.0, sim.config().relief_height, 0.0));
+  out.rig_group = fs::make<fs::Group>();
+
+  // 1. Matte dark anodized laboratory optical stage + circular microscope backlight ring + brass leveling feet
+  fs::MaterialParams tbl_p{};
+  tbl_p.color = fs::Color(0x0a101du); tbl_p.specular = fs::Color(0x475569u); tbl_p.shininess = 72.0;
+  auto stage = fs::make<fs::Mesh>(fs::cylinderGeometry(1.36, 1.44, 0.07, 64), fs::phong(tbl_p));
+  stage->position.set(0.0, -0.035, 0.0);
+  out.rig_group->add(stage);
+
+  fs::MaterialParams brass_p{};
+  brass_p.color = fs::Color(0xd99b26u); brass_p.specular = fs::Color(0xfef3c7u); brass_p.shininess = 120.0;
+  for (int i = 0; i < 4; ++i) {
+    const double a = static_cast<double>(i) * 1.5707963 + 0.7854;
+    auto foot = fs::make<fs::Mesh>(fs::cylinderGeometry(0.055, 0.068, 0.05, 18), fs::phong(brass_p));
+    foot->position.set(1.22 * std::cos(a), -0.095, 1.22 * std::sin(a));
+    out.rig_group->add(foot);
+  }
+
+  // Precision brushed brass vernier rim framing the Petri dish
+  auto bezel = fs::make<fs::Mesh>(fs::torusGeometry(1.13, 0.022, 14, 64), fs::phong(brass_p));
+  bezel->rotation.set(1.5707963, 0.0, 0.0);
+  bezel->position.set(0.0, 0.015, 0.0);
+  out.rig_group->add(bezel);
+
+  // Translucent Borosilicate Glass Petri Dish Rim Wall (top polished glass lip + outer glass sleeve!)
+  fs::MaterialParams glass_p{};
+  glass_p.color = fs::Color(0xcffafeu);
+  glass_p.specular = fs::Color(0xffffffu);
+  glass_p.shininess = 150.0;
+  glass_p.transparent = true;
+  glass_p.opacity = 0.34;
+  auto glass_lip = fs::make<fs::Mesh>(fs::torusGeometry(1.06, 0.020, 14, 64), fs::phong(glass_p));
+  glass_lip->rotation.set(1.5707963, 0.0, 0.0);
+  glass_lip->position.set(0.0, 0.16, 0.0);
+  out.rig_group->add(glass_lip);
+
+  auto glass_wall = fs::make<fs::Mesh>(fs::cylinderGeometry(1.065, 1.065, 0.16, 64, 1, true), fs::phong(glass_p));
+  glass_wall->position.set(0.0, 0.08, 0.0);
+  out.rig_group->add(glass_wall);
+
+  // 2. 160x160 3D Sculpted Chemical Reaction-Diffusion Surface inside the Borosilicate Dish!
+  fs::MaterialParams dm{};
+  dm.side = fs::Side::Double;
+  auto dmat = fs::shaderMaterial(
+      kRdDishVS, kRdDishFS,
+      {{"uDishTex", fs::uniform(out.dish_tex)}, {"uRdParams", out.rd_params_u}},
+      dm);
+  out.dish_mesh = fs::make<fs::Mesh>(fs::planeGeometry(2.12, 2.12, 160, 160), dmat);
+  out.dish_mesh->rotation.set(-1.5707963, 0.0, 0.0);
+  out.dish_mesh->position.set(0.0, 0.025, 0.0);
+  out.scene->add(out.dish_mesh);
+
+  out.scene->add(out.rig_group);
+  setReactionDiffusionCameraView(out, 0);
+  syncReactionDiffusion3DPEScene(out, sim);
+  return out;
+}
+
+void syncReactionDiffusion3DPEScene(ReactionDiffusionPeScene& pe_scene, const ReactionDiffusion3DSolver& sim) {
+  const auto& cfg = sim.config();
+  const auto& s = sim.summary();
+  if (pe_scene.dish_tex && pe_scene.dish_tex->floatData) {
+    *pe_scene.dish_tex->floatData = sim.dishTexRGBA();
+    pe_scene.dish_tex->needsUpdate();
+  }
+  const double is_turing = (cfg.scenario == ReactionDiffusionScenario::TuringCoralLabyrinth ||
+                            cfg.scenario == ReactionDiffusionScenario::TuringCellMitosis) ? 1.0 : 0.0;
+  if (pe_scene.rd_params_u) {
+    pe_scene.rd_params_u->value = fs::Vector4(
+        s.sim_time, static_cast<double>(cfg.scenario), cfg.relief_height, is_turing);
   }
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }

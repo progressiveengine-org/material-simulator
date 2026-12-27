@@ -138,6 +138,7 @@
     fluid_instabilities_lif_51: 133,
     gravitational_waves_chirp_52: 134,
     acoustic_levitation_hologram_53: 135,
+    belousov_zhabotinsky_3d_54: 136,
   };
 
   let pe3dDebounceTimer = 0;
@@ -449,6 +450,9 @@
     }
     if (activeTab === "acoustic_levitation_hologram_53") {
       sc = 135;
+    }
+    if (activeTab === "belousov_zhabotinsky_3d_54") {
+      sc = 136;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1693,6 +1697,17 @@
           ["string", "number", "number", "number", "number", "number", "number", "number"],
           [sc91, fq, pr, bd, rh, 0.0, rl, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "belousov_zhabotinsky_3d_54") {
+        const sc92 = document.getElementById("inp-m92-scen").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const ff = pNum("inp-m92-feed", 0.037);
+        const kk = pNum("inp-m92-kill", 0.060);
+        const ep = pNum("inp-m92-eps", 0.022);
+        const rl = pNum("inp-m92-relief", 0.16);
+        pe3dMod.ccall("pe3d_set_rd_params", null,
+          ["string", "number", "number", "number", "number", "number", "number"],
+          [sc92, ff, kk, ep, 1.0, rl, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1703,7 +1718,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52" || scope === "acoustic_levitation_hologram_53");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52" || scope === "acoustic_levitation_hologram_53" || scope === "belousov_zhabotinsky_3d_54");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1712,7 +1727,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=140";
+  const WASM_VER = "v=141";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -5018,6 +5033,7 @@
       document.getElementById("panel-m89").classList.toggle("hidden", activeTab !== "fluid_instabilities_lif_51");
       document.getElementById("panel-m90").classList.toggle("hidden", activeTab !== "gravitational_waves_chirp_52");
       document.getElementById("panel-m91").classList.toggle("hidden", activeTab !== "acoustic_levitation_hologram_53");
+      document.getElementById("panel-m92").classList.toggle("hidden", activeTab !== "belousov_zhabotinsky_3d_54");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -12795,12 +12811,114 @@
       "BESSEL VORTEX m = 1: helical phase front carries acoustic OAM, particles orbit the dark vortex core!");
   });
   document.getElementById("btn-m91-p4").addEventListener("click", () => {
-    applyAcPreset("holographic_multi_trap", 40, 3200, 0.72, 1050, 0.055, 2,
+    applyAcPreset("holographic_multi_trap", 40, 3200, 0.72, 1050, 0.055, 1,
       "PHASE HOLOGRAM: four foci trap eight beads at once, fully reconstructing the designed Gor'kov landscape!");
   });
   document.getElementById("btn-m91-levitate").addEventListener("click", () => {
     applyAcPreset("standing_wave_nodes", 40, 4200, 0.70, 1050, 0.090, 1,
       "MAXIMUM ULTRASONIC LEVITATION: 4200 Pa (165 dB SPL) yields a radiation-force margin far above unity!");
+  });
+
+  // Tab #92 (Scene 136): 3D Belousov-Zhabotinsky Chemical Spiral Waves & Gray-Scott Turing Morphogenesis Lab
+  function drawRdPhasePlot(pd) {
+    const cv = document.getElementById("canvas-m92-plot");
+    if (!cv || !pd || !pd.u) return;
+    const c2 = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c2.fillStyle = "#03050b"; c2.fillRect(0, 0, W, H);
+
+    const uu = pd.u || [];
+    const vv = pd.v || [];
+    if (uu.length > 1) {
+      c2.strokeStyle = "#06b6d4";
+      c2.lineWidth = 1.8;
+      c2.beginPath();
+      for (let i = 0; i < uu.length; ++i) {
+        const x = 8 + (i / (uu.length - 1)) * (W - 16);
+        const y = H - 10 - Math.max(0, Math.min(1, uu[i])) * (H * 0.68);
+        if (i === 0) c2.moveTo(x, y); else c2.lineTo(x, y);
+      }
+      c2.stroke();
+    }
+    if (vv.length > 1) {
+      c2.strokeStyle = "#f472b6";
+      c2.lineWidth = 1.6;
+      c2.beginPath();
+      for (let i = 0; i < vv.length; ++i) {
+        const x = 8 + (i / (vv.length - 1)) * (W - 16);
+        const y = H - 10 - Math.max(0, Math.min(1, vv[i])) * (H * 0.68);
+        if (i === 0) c2.moveTo(x, y); else c2.lineTo(x, y);
+      }
+      c2.stroke();
+    }
+    c2.fillStyle = "#cbd5e1";
+    c2.font = "10px monospace";
+    c2.fillText(`u(t) [cyan] & v(t) [pink] | lambda ${Number(pd.wl_mm ?? 6.0).toFixed(1)} mm | Active ${Number(pd.excited_pct ?? 18).toFixed(1)}%`, 8, 12);
+  }
+
+  function applyRdPreset(scen, f, k, eps, relief, viewIdx, msg) {
+    document.getElementById("inp-m92-scen").value = scen;
+    document.getElementById("inp-m92-feed").value = String(f);
+    document.getElementById("val-m92-feed").textContent = Number(f).toFixed(3);
+    document.getElementById("inp-m92-kill").value = String(k);
+    document.getElementById("val-m92-kill").textContent = Number(k).toFixed(3);
+    document.getElementById("inp-m92-eps").value = String(eps);
+    document.getElementById("val-m92-eps").textContent = Number(eps).toFixed(3);
+    document.getElementById("inp-m92-relief").value = String(relief);
+    document.getElementById("val-m92-relief").textContent = Number(relief).toFixed(2);
+    document.getElementById("inp-m92-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("belousov_zhabotinsky_3d_54", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_rd_set_view", null, ["number"], [viewIdx]);
+    if (msg) showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m92-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m92-scen").value;
+    if (s === "bz_target_pacemaker") applyRdPreset(s, 0.037, 0.060, 0.022, 0.08, 1, "BZ CONCENTRIC TARGET PACEMAKERS: Periodic Ferroin redox waves radiating across the Petri dish!");
+    else if (s === "turing_coral_labyrinth") applyRdPreset(s, 0.037, 0.060, 0.022, 0.22, 0, "GRAY-SCOTT 3D TURING BRAIN-CORAL (F=0.037, k=0.060): Spontaneous chemical morphogenesis into sculpted ridges!");
+    else if (s === "turing_cell_mitosis") applyRdPreset(s, 0.029, 0.062, 0.022, 0.20, 0, "GRAY-SCOTT AUTOCATALYTIC MITOSIS (F=0.029, k=0.062): Chemical droplets growing & dividing like living cells!");
+    else applyRdPreset(s, 0.037, 0.060, 0.022, 0.10, 0, "BELOUSOV-ZHABOTINSKY FERROIN SPIRAL WAVES: Self-sustaining counter-rotating Fe2+/Fe3+ redox rotors!");
+  });
+  document.getElementById("inp-m92-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m92-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_rd_set_view", null, ["number"], [v]);
+  });
+  ["inp-m92-feed", "inp-m92-kill", "inp-m92-eps", "inp-m92-relief"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const v = parseFloat(document.getElementById(id).value);
+      const fmt = (id === "inp-m92-relief") ? v.toFixed(2) : v.toFixed(3);
+      document.getElementById(id.replace("inp-", "val-")).textContent = fmt;
+      pushSlidersToPe3D("belousov_zhabotinsky_3d_54", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m92-p1").addEventListener("click", () => {
+    applyRdPreset("bz_spiral_waves", 0.037, 0.060, 0.022, 0.10, 0,
+      "BELOUSOV-ZHABOTINSKY FERROIN SPIRALS: Twin counter-rotating cyan Fe3+ chemical wavefronts on ruby Fe2+ bath!");
+  });
+  document.getElementById("btn-m92-p2").addEventListener("click", () => {
+    applyRdPreset("bz_target_pacemaker", 0.037, 0.060, 0.022, 0.08, 1,
+      "BZ TARGET PACEMAKER BULLSEYES: Twin pacemaker sites firing expanding concentric redox rings!");
+  });
+  document.getElementById("btn-m92-p3").addEventListener("click", () => {
+    applyRdPreset("turing_coral_labyrinth", 0.037, 0.060, 0.022, 0.22, 0,
+      "3D TURING BRAIN-CORAL MORPHOGENESIS: Gray-Scott PDE self-organizes sculpted bioluminescent labyrinth folds!");
+  });
+  document.getElementById("btn-m92-p4").addEventListener("click", () => {
+    applyRdPreset("turing_cell_mitosis", 0.029, 0.062, 0.022, 0.20, 0,
+      "AUTOCATALYTIC CELL MITOSIS (F=0.029, k=0.062): Self-replicating fluorescent chemical spots splitting in two!");
+  });
+  document.getElementById("btn-m92-drop").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_rd_seed_drop", null, [], []);
+    showPe3DInspector("CATALYST PIPETTE DROPLET SEEDED: New redox spiral singularity / Turing nucleation site injected!");
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m92-reset").addEventListener("click", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("belousov_zhabotinsky_3d_54", true);
+    forceTelemetryRefresh = true;
   });
 
   function renderTab39SparseFemDestruct8() {
@@ -14824,6 +14942,38 @@
     updateTelemetry(items, sev, banner);
   }
 
+  function renderTab92ReactionDiff54() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_rd_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_rd_plot_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.u) drawRdPhasePlot(pd);
+
+    ctx.fillStyle = "#03050b"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#06b6d4"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 136: 3D Belousov-Zhabotinsky Chemical Spirals & Gray-Scott Turing Morphogenesis", 22, 30);
+
+    const isTuring = (s.scenario === "turing_coral_labyrinth" || s.scenario === "turing_cell_mitosis");
+    const items = [
+      ["Chemical PDE Regime", `${isTuring ? "Gray-Scott Turing" : "Oregonator BZ Redox"} | Active Area: ${Number(s.excited_pct ?? 18).toFixed(1)}% | Steps: ${s.steps ?? 0}`],
+      ["Control Parameters", isTuring ? `Feed F: ${Number(s.feed_f ?? 0.037).toFixed(3)} | Kill k: ${Number(s.kill_k ?? 0.060).toFixed(3)} | D_u/D_v = 2.0` : `BZ Stiffness eps: ${Number(s.eps ?? 0.022).toFixed(3)} | Ferroin Fe2+/Fe3+ Indicator`],
+      ["Pattern Complexity", `Spatial Var: ${Number(s.variance ?? 0.02).toFixed(4)} | Wavefront |grad|: ${Number(s.grad ?? 0.04).toFixed(4)} | Wavelength: ${Number(s.wl_mm ?? 6.2).toFixed(1)} mm`],
+      ["Mean Concentrations", `Mean u: ${Number(s.mean_u ?? 0.3).toFixed(3)} | Mean v: ${Number(s.mean_v ?? 0.2).toFixed(3)} | Peak: ${Number(s.max_u ?? 0.95).toFixed(2)}`],
+    ];
+    const banner = s.scenario === "turing_coral_labyrinth"
+      ? `GRAY-SCOTT 3D TURING CORAL (F=${Number(s.feed_f ?? 0.037).toFixed(3)}, k=${Number(s.kill_k ?? 0.060).toFixed(3)}): LABYRINTH WAVELENGTH ${Number(s.wl_mm ?? 6.0).toFixed(1)} mm!`
+      : (s.scenario === "turing_cell_mitosis"
+        ? `AUTOCATALYTIC CELL MITOSIS: ${Number(s.excited_pct ?? 14).toFixed(1)}% LIVING CHEMICAL SPOTS DIVIDING IN 90 mm PETRI DISH!`
+        : (s.scenario === "bz_target_pacemaker"
+          ? `BELOUSOV-ZHABOTINSKY PACEMAKER RINGS: PERIODIC FERROIN REDOX WAVEFRONTS (${Number(s.wl_mm ?? 7.5).toFixed(1)} mm)!`
+          : `BELOUSOV-ZHABOTINSKY SPIRAL ROTORS: SELF-SUSTAINING Fe3+ CYAN WAVES (${Number(s.excited_pct ?? 15).toFixed(1)}% EXCITED)!`));
+    updateTelemetry(items, "safe", banner);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -14955,6 +15105,7 @@
     else if (activeTab === "fluid_instabilities_lif_51") renderTab89FluidLif51();
     else if (activeTab === "gravitational_waves_chirp_52") renderTab90GravWaves52();
     else if (activeTab === "acoustic_levitation_hologram_53") renderTab91Acoustic53();
+    else if (activeTab === "belousov_zhabotinsky_3d_54") renderTab92ReactionDiff54();
     else renderMillingEmMultiscale();
   }
 

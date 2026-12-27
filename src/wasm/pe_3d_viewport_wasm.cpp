@@ -1152,6 +1152,15 @@ struct Pe3DViewportApp {
   std::string last_ac_json = "{}";
   std::string last_ac_plot_json = "{}";
 
+  // Scene 136 (Tab #92): 3D Belousov-Zhabotinsky Chemical Spiral Waves & Gray-Scott Turing Morphogenesis Lab
+  std::string rd_scen = "bz_spiral_waves";
+  double rd_f = 0.037, rd_k = 0.060, rd_eps = 0.022, rd_diff = 1.0, rd_relief = 0.16;
+  int rd_view = 0;
+  std::unique_ptr<ms::ReactionDiffusion3DSolver> rd_sim;
+  ms::ReactionDiffusionPeScene rd_pe{};
+  std::string last_rd_json = "{}";
+  std::string last_rd_plot_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -3220,6 +3229,27 @@ struct Pe3DViewportApp {
     orbit.target_zoom = 1.0;
   }
 
+  void rebuildReactionDiff54() {
+    ms::ReactionDiffusionConfig c{};
+    c.scenario = ms::parseReactionDiffusionScenario(rd_scen);
+    c.feed_f = std::clamp(rd_f, 0.008, 0.085);
+    c.kill_k = std::clamp(rd_k, 0.040, 0.085);
+    c.bz_epsilon = std::clamp(rd_eps, 0.012, 0.055);
+    c.diffusion_scale = std::clamp(rd_diff, 0.5, 1.6);
+    c.relief_height = std::clamp(rd_relief, 0.0, 0.35);
+    rd_sim = std::make_unique<ms::ReactionDiffusion3DSolver>(c);
+    rd_pe = ms::buildReactionDiffusion3DPEScene(*rd_sim);
+    ms::setReactionDiffusionCameraView(rd_pe, rd_view);
+    if (rd_view == 1) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 1.44;
+    } else if (rd_view == 2) {
+      orbit.target_yaw = 0.48; orbit.target_pitch = 0.40;
+    } else {
+      orbit.target_yaw = 0.54; orbit.target_pitch = 0.78;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
   void rebuildMpmTaylor() {
     if (const auto* al = ms::findSeedMaterial("al_6061_t6")) {
       ms::MlsMpm2DConfig cfg;
@@ -5221,7 +5251,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 135:  // Scene 135 (Tab #91): 3D Ultrasonic Phased-Array Acoustic Levitation & Gor'kov Holography!
-      default:
         if (!ac_sim) rebuildAcoustic53();
         if (ac_sim && ac_pe.scene) {
           if (!paused) {
@@ -5231,6 +5260,19 @@ struct Pe3DViewportApp {
           sc = ac_pe.scene.get(); cam = ac_pe.camera.get();
           tx = 0.0; ty = 0.036; tz = 0.0;
           dist = (ac_view == 1) ? 0.175 : ((ac_view == 2) ? 0.205 : 0.195);
+        }
+        break;
+      case 136:  // Scene 136 (Tab #92): 3D Belousov-Zhabotinsky Chemical Spirals & Gray-Scott Turing Morphogenesis!
+      default:
+        if (!rd_sim) rebuildReactionDiff54();
+        if (rd_sim && rd_pe.scene) {
+          if (!paused) {
+            rd_sim->step(dt);
+            ms::syncReactionDiffusion3DPEScene(rd_pe, *rd_sim);
+          }
+          sc = rd_pe.scene.get(); cam = rd_pe.camera.get();
+          tx = 0.0; ty = 0.05; tz = 0.0;
+          dist = (rd_view == 1) ? 3.05 : ((rd_view == 2) ? 2.20 : 2.95);
         }
         break;
     }
@@ -6104,6 +6146,10 @@ struct Pe3DViewportApp {
         title = "Ultrasonic Acoustic Pressure Field |P| & Gor'kov Trap Potential (Deep Trough Cobalt <-> Antinode White-Hot)"; unit = "Pa"; lo = 0.0; mid = 2100.0; hi = 4200.0;
         grad = "linear-gradient(90deg,#050f2e,#0b3f8f,#0ea5e9,#67e8f9,#f8fafc,#fde047)";
         break;
+      case 136:
+        title = "Ferroin BZ Redox State & Turing Morphogen Concentration (Fe2+ Crimson / Substrate <-> Fe3+ Cyan / Coral Ridge Gold)"; unit = "mol/L"; lo = 0.0; mid = 0.5; hi = 1.0;
+        grad = "linear-gradient(90deg,#450a18,#9d174d,#06b6d4,#10b981,#fbbf24,#f8fafc)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -6151,7 +6197,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 135);
+  const int next = std::clamp(scene_index, 0, 136);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -6371,6 +6417,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // 3/4 Holographic Acoustic Bench: transducer array, pressure relief sheet & levitating beads.
     g_app.orbit.target_yaw = 0.52;
     g_app.orbit.target_pitch = 0.40;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 136 && g_app.active_scene != 136) {
+    // 3/4 Borosilicate Petri Dish Hero showing BZ Ferroin spirals & 3D Turing coral ridges!
+    g_app.orbit.target_yaw = 0.54;
+    g_app.orbit.target_pitch = 0.78;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -11066,6 +11117,56 @@ PE3D_EXPORT const char* pe3d_acoustic_plot_json() {
   if (!g_app.ac_sim) g_app.rebuildAcoustic53();
   g_app.last_ac_plot_json = g_app.ac_sim ? g_app.ac_sim->profilePlotJson() : "{}";
   return g_app.last_ac_plot_json.c_str();
+}
+
+// Scene 136 (Tab #92): 3D Belousov-Zhabotinsky Chemical Spirals & Gray-Scott Turing Morphogenesis exports!
+PE3D_EXPORT void pe3d_set_rd_params(
+    const char* scenario, double feed_f, double kill_k, double bz_eps, double diff_scale, double relief, int rebuild) {
+  const std::string next_scen = (scenario && scenario[0]) ? std::string(scenario) : g_app.rd_scen;
+  const bool scen_changed = (next_scen != g_app.rd_scen);
+  g_app.rd_scen = next_scen;
+  g_app.rd_f = std::clamp(feed_f, 0.008, 0.085);
+  g_app.rd_k = std::clamp(kill_k, 0.040, 0.085);
+  g_app.rd_eps = std::clamp(bz_eps, 0.012, 0.055);
+  g_app.rd_diff = std::clamp(diff_scale, 0.5, 1.6);
+  g_app.rd_relief = std::clamp(relief, 0.0, 0.35);
+  if (!g_app.rd_sim || rebuild != 0 || scen_changed) {
+    g_app.rebuildReactionDiff54();
+  } else {
+    ms::ReactionDiffusionConfig c = g_app.rd_sim->config();
+    c.feed_f = g_app.rd_f;
+    c.kill_k = g_app.rd_k;
+    c.bz_epsilon = g_app.rd_eps;
+    c.diffusion_scale = g_app.rd_diff;
+    c.relief_height = g_app.rd_relief;
+    g_app.rd_sim->updateLiveControls(c);
+    if (g_app.rd_pe.scene) ms::syncReactionDiffusion3DPEScene(g_app.rd_pe, *g_app.rd_sim);
+  }
+}
+PE3D_EXPORT void pe3d_rd_set_view(int view_idx) {
+  g_app.rd_view = std::clamp(view_idx, 0, 2);
+  if (g_app.rd_pe.scene) ms::setReactionDiffusionCameraView(g_app.rd_pe, g_app.rd_view);
+  if (g_app.rd_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.44; }
+  else if (g_app.rd_view == 2) { g_app.orbit.target_yaw = 0.48; g_app.orbit.target_pitch = 0.40; }
+  else { g_app.orbit.target_yaw = 0.54; g_app.orbit.target_pitch = 0.78; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT void pe3d_rd_seed_drop() {
+  if (!g_app.rd_sim) g_app.rebuildReactionDiff54();
+  if (g_app.rd_sim) {
+    g_app.rd_sim->seedCatalystDrop();
+    if (g_app.rd_pe.scene) ms::syncReactionDiffusion3DPEScene(g_app.rd_pe, *g_app.rd_sim);
+  }
+}
+PE3D_EXPORT const char* pe3d_rd_status_json() {
+  if (!g_app.rd_sim) g_app.rebuildReactionDiff54();
+  g_app.last_rd_json = g_app.rd_sim ? g_app.rd_sim->statusJson() : "{}";
+  return g_app.last_rd_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_rd_plot_json() {
+  if (!g_app.rd_sim) g_app.rebuildReactionDiff54();
+  g_app.last_rd_plot_json = g_app.rd_sim ? g_app.rd_sim->phasePlotJson() : "{}";
+  return g_app.last_rd_plot_json.c_str();
 }
 
 }  // extern "C"

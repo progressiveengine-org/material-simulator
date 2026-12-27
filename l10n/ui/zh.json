@@ -1088,5 +1088,19 @@
   "ui.m91_btn_p2": "驻波腔",
   "ui.m91_btn_p3": "贝塞尔涡旋",
   "ui.m91_btn_p4": "全息阵列",
-  "ui.m91_levitate": "最大声悬浮!"
+  "ui.m91_levitate": "最大声悬浮!",
+  "showcase.belousov_zhabotinsky_3d_54": "3D 别洛乌索夫-扎博京斯基化学螺旋波与格雷-斯科特图灵形态发生培养皿实验室",
+  "ui.m92_scen": "反应-扩散化学 / 形态发生系统",
+  "ui.m92_view": "3D 实验培养皿相机",
+  "ui.m92_feed": "Gray-Scott 营养供给率 F",
+  "ui.m92_kill": "Gray-Scott 催化剂衰减率 k",
+  "ui.m92_eps": "BZ 化学振荡刚度参数 epsilon",
+  "ui.m92_relief": "3D 化学形态浮雕深度",
+  "ui.m92_plot": "Oregonator / Gray-Scott (u, v) 化学相空间动态曲线",
+  "ui.m92_btn_p1": "BZ 螺旋波",
+  "ui.m92_btn_p2": "BZ 靶波",
+  "ui.m92_btn_p3": "图灵脑珊瑚",
+  "ui.m92_btn_p4": "细胞分裂",
+  "ui.m92_drop": "滴入催化剂!",
+  "ui.m92_reset": "重置培养皿"
 }

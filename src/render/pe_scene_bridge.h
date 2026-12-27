@@ -78,6 +78,7 @@
 #include "physics/fluid_instabilities_lif_3d_solver.h"
 #include "physics/gravitational_waves_3d_solver.h"
 #include "physics/acoustic_levitation_3d_solver.h"
+#include "physics/reaction_diffusion_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -2185,6 +2186,21 @@ struct AcousticLevitationPeScene {
 [[nodiscard]] AcousticLevitationPeScene buildAcousticLevitation3DPEScene(const AcousticLevitation3DSolver& sim);
 void syncAcousticLevitation3DPEScene(AcousticLevitationPeScene& pe_scene, const AcousticLevitation3DSolver& sim);
 void setAcousticLevitationCameraView(AcousticLevitationPeScene& pe_scene, int view_idx);
+
+/// Scene 136 (Tab #92): 3D Belousov-Zhabotinsky Chemical Spiral Waves & Gray-Scott Turing Morphogenesis Lab!
+struct ReactionDiffusionPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> dish_mesh;
+  std::shared_ptr<fs::Group> rig_group;
+  fs::TexturePtr dish_tex;
+  fs::UniformPtr rd_params_u;  // (time, scenario_id, relief_height, is_turing)
+  int view_mode = 0;           // 0=3/4 Petri Dish Hero, 1=Top-Down Microscope Axis, 2=Grazing 3D Turing Coral Macro
+};
+
+[[nodiscard]] ReactionDiffusionPeScene buildReactionDiffusion3DPEScene(const ReactionDiffusion3DSolver& sim);
+void syncReactionDiffusion3DPEScene(ReactionDiffusionPeScene& pe_scene, const ReactionDiffusion3DSolver& sim);
+void setReactionDiffusionCameraView(ReactionDiffusionPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

@@ -194,6 +194,9 @@ void AcousticLevitation3DSolver::rebuildField() {
   field_rgba_.assign(static_cast<std::size_t>(N) * 4, 0.0f);
 
   const double k = summary_.wavenumber;
+  // Normalize 256-element Green's sum so a single element at reference height y_ref = 0.035 m yields p0 / 256,
+  // giving realistic physical pressure in Pascals (~4000-8500 Pa at focus for p0 = 2500 Pa)!
+  const double array_norm = cfg_.pressure_pa * (0.035 / static_cast<double>(kTransducers)) * 2.6;
   double pmax = 1.0e-9;
   const bool standing = (cfg_.scenario == AcousticScenario::StandingWaveLevitator);
   for (int iy = 0; iy < kNy; ++iy) {
@@ -202,9 +205,9 @@ void AcousticLevitation3DSolver::rebuildField() {
       const double x = ((static_cast<double>(ix) + 0.5) / static_cast<double>(kNx) - 0.5) * field_w_;
       double re = 0.0, im = 0.0;
       if (standing) {
-        // Rigid reflector at y = H: P = 2 A(x) cos(k(H - y)) gives true node planes at H - (2m+1) lambda/4.
+        // Rigid reflector at y = H: P = 2 * p0 * A(x) * cos(k(H - y)) gives true physical Pascals & node planes!
         const double env = std::exp(-(x * x) / (0.055 * 0.055));
-        re = 2.0 * env * std::cos(k * (field_h_ - y));
+        re = 2.0 * cfg_.pressure_pa * env * std::cos(k * (field_h_ - y));
       } else {
         for (int i = 0; i < kTransducers; ++i) {
           const auto& t = trans_xz_[static_cast<std::size_t>(i)];
@@ -217,6 +220,8 @@ void AcousticLevitation3DSolver::rebuildField() {
           re += inv * obliq * std::cos(arg);
           im += inv * obliq * std::sin(arg);
         }
+        re *= array_norm;
+        im *= array_norm;
       }
       const int idx = iy * kNx + ix;
       pri[idx] = re;
@@ -283,7 +288,7 @@ void AcousticLevitation3DSolver::rebuildField() {
     }
   }
 
-  summary_.pressure_max_pa = pmax * cfg_.pressure_pa;
+  summary_.pressure_max_pa = pmax;
   summary_.gorkov_min_j = (umin < 1.0e29) ? umin : 0.0;
   summary_.gorkov_span_j = uspan;
 

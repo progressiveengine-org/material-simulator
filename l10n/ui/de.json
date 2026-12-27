@@ -1088,5 +1088,19 @@
   "ui.m91_btn_p2": "Stehwelle",
   "ui.m91_btn_p3": "Bessel-Wirbel",
   "ui.m91_btn_p4": "Hologramm",
-  "ui.m91_levitate": "Maximale Levitation!"
+  "ui.m91_levitate": "Maximale Levitation!",
+  "showcase.belousov_zhabotinsky_3d_54": "3D Belousov-Zhabotinsky-Spiralwellen & Gray-Scott-Turing-Morphogenese Petrischalen-Labor",
+  "ui.m92_scen": "Reaktions-Diffusions-Chemiesystem",
+  "ui.m92_view": "3D-Petrischalen-Kamera",
+  "ui.m92_feed": "Gray-Scott-Substrat-Zufuhrrate F",
+  "ui.m92_kill": "Gray-Scott-Katalysator-Abbaurate k",
+  "ui.m92_eps": "BZ-Erregbarkeitssteifigkeit epsilon",
+  "ui.m92_relief": "3D-Morphogenese-Relieftiefe",
+  "ui.m92_plot": "Oregonator- / Gray-Scott-(u, v)-Konzentrationsverlauf",
+  "ui.m92_btn_p1": "BZ-Spiralen",
+  "ui.m92_btn_p2": "BZ-Ringe",
+  "ui.m92_btn_p3": "Turing-Koralle",
+  "ui.m92_btn_p4": "Zellmitose",
+  "ui.m92_drop": "Katalysator tropfen!",
+  "ui.m92_reset": "Schale zuruecksetzen"
 }

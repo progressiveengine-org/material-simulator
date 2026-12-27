@@ -1088,5 +1088,19 @@
   "ui.m91_btn_p2": "Onda Estacionaria",
   "ui.m91_btn_p3": "Vortice Bessel",
   "ui.m91_btn_p4": "Holograma",
-  "ui.m91_levitate": "Levitacion Maxima!"
+  "ui.m91_levitate": "Levitacion Maxima!",
+  "showcase.belousov_zhabotinsky_3d_54": "3D Ondas Espirales Quimicas Belousov-Zhabotinsky y Morfogenesis de Turing Gray-Scott",
+  "ui.m92_scen": "Sistema Quimico de Reaccion-Difusion",
+  "ui.m92_view": "Camara de Placa de Petri 3D",
+  "ui.m92_feed": "Tasa de Alimentacion Gray-Scott F",
+  "ui.m92_kill": "Tasa de Extincion Gray-Scott k",
+  "ui.m92_eps": "Rigidez de Excitabilidad BZ epsilon",
+  "ui.m92_relief": "Profundidad de Relieve 3D de Morfogenesis",
+  "ui.m92_plot": "Dinamica Quimica (u, v) Oregonator / Gray-Scott",
+  "ui.m92_btn_p1": "Espirales BZ",
+  "ui.m92_btn_p2": "Anillos BZ",
+  "ui.m92_btn_p3": "Coral Turing",
+  "ui.m92_btn_p4": "Mitosis Celular",
+  "ui.m92_drop": "Gotear Catalizador!",
+  "ui.m92_reset": "Reiniciar Placa"
 }
