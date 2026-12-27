@@ -144,6 +144,7 @@
     <button class="tab" data-tab="airflow_smoke_cfd_35" data-cat="fluids" data-i18n="showcase.airflow_smoke_cfd_35">3D Navier-Stokes Air Masses &amp; Volumetric Smoke CFD (MAC Projection, Vorticity Confinement, Karman Wake &amp; Vortex Rings)</button>
     <button class="tab" data-tab="volcanic_lava_36" data-cat="fluids" data-i18n="showcase.volcanic_lava_36">3D Volcanic Lava Flow, Basalt Crust Cracking &amp; Ocean Quench (Bingham-Arrhenius, Blackbody Glow, Obsidian &amp; 3D Steam)</button>
     <button class="tab" data-tab="liquid_metals_37" data-cat="fluids" data-i18n="showcase.liquid_metals_37">3D Liquid Metals &amp; Hand-Melting Alloys (Mercury 140° Floating Steel, Gallium 29.8°C Palm Melt, Golden Cesium &amp; Ga+Al LME)</button>
+    <button class="tab" data-tab="solar_surface_38" data-cat="fluids" data-i18n="showcase.solar_surface_38">SOTA 3D Solar Photosphere, Sunspots &amp; Coronal MHD (DKIST Granules, Wilson Depression, SDO 171/304/131 A Loops &amp; X-Class Flare)</button>
   </nav>
 
   <main class="workspace">
@@ -3599,6 +3600,63 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m76" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m76_scen">3D Solar Surface &amp; Coronal MHD Experiment</span>
+          <select id="inp-m76-scen">
+            <option value="sunspot_coronal_loops">Active Region AR 3842: Bipolar 3200 G Sunspots, Wilson Depression &amp; 36 Coronal Magnetic Loops</option>
+            <option value="dkist_granulation_macro">DKIST 4m Ultra-Macro Photosphere: Boiling 1,000 km Granules &amp; Magnetic Bright Points</option>
+            <option value="xclass_flare_reconnection">X-Class Solar Flare: Petschek Magnetic Reconnection (20 MK), Twin Flare Ribbons &amp; CME</option>
+            <option value="limb_prominence_cme">Curved Solar Horizon Limb: Chromospheric Spicules &amp; Giant Helical Eruptive Prominence</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m76_band">Observatory Spectral Filter (DKIST / NASA SDO)</span>
+          <select id="inp-m76-band">
+            <option value="0">DKIST 4m Optical Continuum (5800 K True Blackbody + Corona)</option>
+            <option value="1">NASA SDO AIA 304 A (He II 50,000 K Crimson Chromosphere &amp; Prominences)</option>
+            <option value="2">NASA SDO AIA 171 A (Fe IX 1.0 MK Golden Silk Coronal Loops)</option>
+            <option value="3">NASA SDO AIA 131 A (Fe XXI 15 MK Extreme-UV Cyan Flare Plasma)</option>
+            <option value="4">NASA SDO HMI Magnetogram (+/-3500 G Magnetic Polarity + 3D Field Arcade)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m76_view">3D Solar Observatory Camera</span>
+          <select id="inp-m76-view">
+            <option value="0">3/4 Orbital Active Region Hero (Photosphere + Towering Magnetic Loops)</option>
+            <option value="1">DKIST 4m Overhead Macro (Boiling Cellular Voronoi Convection Granules)</option>
+            <option value="2">Grazing Curved Solar Limb (Spicules, Corona Halo &amp; Eruptive Prominence)</option>
+            <option value="3">Sunspot Wilson Depression Close-Up (Umbra 3600 K &amp; Evershed Penumbra)</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m76_b">Sunspot Magnetic Field Strength Bz (Gauss)</span>: <strong id="val-m76-b">3200</strong></span>
+          <input id="inp-m76-b" type="range" min="600" max="4600" step="100" value="3200" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m76_shear">Force-Free Magnetic Arcade Shear / Twist</span>: <strong id="val-m76-shear">0.65</strong></span>
+          <input id="inp-m76-shear" type="range" min="0" max="1.5" step="0.05" value="0.65" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m76_rate">Convection &amp; Alfven Plasma Tempo</span>: <strong id="val-m76-rate">1.0</strong></span>
+          <input id="inp-m76-rate" type="range" min="0.2" max="2.5" step="0.1" value="1.0" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m76_dens">Coronal Loop Plasma Emission Density</span>: <strong id="val-m76-dens">1.0</strong></span>
+          <input id="inp-m76-dens" type="range" min="0.2" max="2.0" step="0.1" value="1.0" />
+        </label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:12px;cursor:pointer;">
+          <span><input id="inp-m76-earth" type="checkbox" style="width:auto;" /> <span data-i18n="ui.m76_earth">Show True-to-Scale Earth Globe (12,742 km Reference)</span></span>
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m76_plot">Live GOES Soft X-Ray Flare Monitor (1-8 A Flux: B / C / M / X Class)</span>
+          <canvas id="canvas-m76-plot" width="320" height="134" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#0b1120;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m76-p1" type="button" data-i18n="ui.m76_btn_p1">Sunspots + Loops</button>
+          <button id="btn-m76-p2" type="button" data-i18n="ui.m76_btn_p2">DKIST Granules</button>
+          <button id="btn-m76-p3" type="button" data-i18n="ui.m76_btn_p3">X-Class Flare</button>
+          <button id="btn-m76-p4" type="button" data-i18n="ui.m76_btn_p4">Limb CME 304 A</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m76-flare" type="button" data-i18n="ui.m76_flare">Trigger X-Class Flare / CME!</button>
+          <button id="btn-m76-reset" type="button" class="primary" data-i18n="ui.m76_reset">Reset Solar MHD</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -3704,8 +3762,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=117"></script>
+  <script src="quasiray_webgpu.js?v=118"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=117"></script>
+  <script src="app.js?v=118"></script>
 </body>
 </html>

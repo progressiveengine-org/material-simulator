@@ -122,6 +122,7 @@
     airflow_smoke_cfd_35: 117,
     volcanic_lava_36: 118,
     liquid_metals_37: 119,
+    solar_surface_38: 120,
   };
 
   let pe3dDebounceTimer = 0;
@@ -385,6 +386,9 @@
     }
     if (activeTab === "liquid_metals_37") {
       sc = 119;
+    }
+    if (activeTab === "solar_surface_38") {
+      sc = 120;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1426,6 +1430,19 @@
           ["string", "number", "number", "number", "number", "number", "number", "number"],
           [sc75, tp75, im75, gm75, ld75, co75, ox75, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "solar_surface_38") {
+        const sc76 = document.getElementById("inp-m76-scen").value;
+        const bd76 = parseInt(document.getElementById("inp-m76-band").value, 10) || 0;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const b76 = pNum("inp-m76-b", 3200.0);
+        const sh76 = pNum("inp-m76-shear", 0.65);
+        const rt76 = pNum("inp-m76-rate", 1.0);
+        const dn76 = pNum("inp-m76-dens", 1.0);
+        const ea76 = document.getElementById("inp-m76-earth").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_sun38_params", null,
+          ["string", "number", "number", "number", "number", "number", "number", "number"],
+          [sc76, bd76, b76, sh76, rt76, dn76, ea76, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1436,7 +1453,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1445,7 +1462,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=117";
+  const WASM_VER = "v=118";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4735,6 +4752,7 @@
       document.getElementById("panel-m73").classList.toggle("hidden", activeTab !== "airflow_smoke_cfd_35");
       document.getElementById("panel-m74").classList.toggle("hidden", activeTab !== "volcanic_lava_36");
       document.getElementById("panel-m75").classList.toggle("hidden", activeTab !== "liquid_metals_37");
+      document.getElementById("panel-m76").classList.toggle("hidden", activeTab !== "solar_surface_38");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -10697,6 +10715,116 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 120 (Tab #76): SOTA 3D Solar Photosphere, Sunspots & Coronal MHD Lab UI
+  function drawSun38ProfileCanvas(pd) {
+    const cv = document.getElementById("canvas-m76-plot");
+    if (!cv || !pd || !pd.goes_log || !pd.goes_log.length) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#06080f"; c.fillRect(0, 0, W, H);
+    const arr = pd.goes_log;
+    const pL = 30, pR = 10, pT = 20, pB = 18;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    const minL = -7.0, maxL = -2.8;
+    // GOES B / C / M / X class reference thresholds (-7, -6, -5, -4)
+    const levels = [[-6.0, "C", "#38bdf8"], [-5.0, "M", "#f59e0b"], [-4.0, "X", "#ef4444"]];
+    c.font = "9px system-ui, sans-serif";
+    levels.forEach(([lv, lbl, col]) => {
+      const y = pT + ph * (1 - (lv - minL) / (maxL - minL));
+      c.strokeStyle = "rgba(148,163,184,0.22)";
+      c.beginPath(); c.moveTo(pL, y); c.lineTo(W - pR, y); c.stroke();
+      c.fillStyle = col; c.fillText(lbl, 8, y + 3);
+    });
+    // Live GOES 1-8 A log-flux curve
+    c.beginPath();
+    for (let i = 0; i < arr.length; i++) {
+      const x = pL + (i / Math.max(1, arr.length - 1)) * pw;
+      const v = Math.max(minL, Math.min(maxL, arr[i]));
+      const y = pT + ph * (1 - (v - minL) / (maxL - minL));
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    }
+    c.strokeStyle = (pd.goes_class && pd.goes_class.startsWith("X")) ? "#f87171" : "#facc15";
+    c.lineWidth = 2.0;
+    c.stroke();
+    c.fillStyle = "#e2e8f0";
+    c.font = "10px system-ui, sans-serif";
+    c.fillText(`GOES: ${pd.goes_class || "C1.4"}  |  Corona: ${Number(pd.corona_mk || 1.6).toFixed(1)} MK  |  Umbra: ${Number(pd.umbra_k || 3650).toFixed(0)} K`, pL, 12);
+  }
+
+  function applySun38Preset(scen, band, bG, shear, rate, dens, earthOn, viewIdx, msg) {
+    document.getElementById("inp-m76-scen").value = scen;
+    document.getElementById("inp-m76-band").value = String(band);
+    document.getElementById("inp-m76-b").value = String(bG);
+    document.getElementById("val-m76-b").textContent = String(bG);
+    document.getElementById("inp-m76-shear").value = String(shear);
+    document.getElementById("val-m76-shear").textContent = String(shear);
+    document.getElementById("inp-m76-rate").value = String(rate);
+    document.getElementById("val-m76-rate").textContent = String(rate);
+    document.getElementById("inp-m76-dens").value = String(dens);
+    document.getElementById("val-m76-dens").textContent = String(dens);
+    document.getElementById("inp-m76-earth").checked = !!earthOn;
+    document.getElementById("inp-m76-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("solar_surface_38", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_sun38_set_view", null, ["number"], [viewIdx]);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m76-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m76-scen").value;
+    if (s === "dkist_granulation_macro") applySun38Preset(s, 0, 900, 0.35, 1.1, 0.6, false, 1, "DKIST 4m ULTRA-MACRO: Boiling 1,000 km golden convection granules, dark intergranular lanes & kilogauss Magnetic Bright Points!");
+    else if (s === "xclass_flare_reconnection") applySun38Preset(s, 3, 3600, 1.15, 1.1, 1.3, false, 0, "X-CLASS SOLAR FLARE (AIA 131 A, 20 MK): Petschek magnetic reconnection flash, twin chromospheric flare ribbons & erupting flux rope!");
+    else if (s === "limb_prominence_cme") applySun38Preset(s, 1, 3200, 0.95, 1.0, 1.35, true, 2, "CURVED SOLAR LIMB (SDO AIA 304 A): Giant 40,000 km helical plasma prominence erupting off the fiery spicule horizon beside true-scale Earth!");
+    else applySun38Preset(s, 0, 3200, 0.65, 1.0, 1.1, false, 0, "ACTIVE REGION AR 3842: Bipolar 3200 G sunspot umbra (3600 K, -520 km Wilson depression) beneath 36 glowing 3D coronal magnetic loops!");
+  });
+  document.getElementById("inp-m76-band").addEventListener("change", () => {
+    pushSlidersToPe3D("solar_surface_38", false);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m76-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m76-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_sun38_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m76-earth").addEventListener("change", () => {
+    pushSlidersToPe3D("solar_surface_38", false);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m76-b", "inp-m76-shear", "inp-m76-rate", "inp-m76-dens"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("solar_surface_38", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m76-p1").addEventListener("click", () => {
+    applySun38Preset("sunspot_coronal_loops", 0, 3200, 0.65, 1.0, 1.1, false, 0,
+      "BIPOLAR SUNSPOTS & CORONAL LOOPS (DKIST + SDO): 3200 G umbra suppresses convection to 3600 K with -520 km Wilson depression!");
+  });
+  document.getElementById("btn-m76-p2").addEventListener("click", () => {
+    applySun38Preset("dkist_granulation_macro", 0, 900, 0.35, 1.1, 0.6, false, 1,
+      "DKIST 4m GRANULATION MACRO: Boiling 1,000 km cellular Rayleigh-Benard plasma domes & white-hot Magnetic Bright Points!");
+  });
+  document.getElementById("btn-m76-p3").addEventListener("click", () => {
+    applySun38Preset("xclass_flare_reconnection", 3, 3600, 1.15, 1.1, 1.3, false, 0,
+      "X-CLASS SOLAR FLARE (AIA 131 A, 20 MK): Petschek reconnection flash at loop apex igniting twin chromospheric flare ribbons!");
+  });
+  document.getElementById("btn-m76-p4").addEventListener("click", () => {
+    applySun38Preset("limb_prominence_cme", 1, 3200, 0.95, 1.0, 1.35, true, 2,
+      "CURVED SOLAR LIMB & CME (SDO AIA 304 A): Giant twisted helical prominence & spicule forest with 12,742 km Earth scale globe!");
+  });
+  document.getElementById("btn-m76-flare").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_sun38_flare", null, [], []);
+    showPe3DInspector("X-CLASS MAGNETIC RECONNECTION TRIGGERED! 20 MK apex flash, twin flare ribbons & helical CME prominence erupting!");
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m76-reset").addEventListener("click", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("solar_surface_38", true);
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -12203,6 +12331,32 @@
     updateTelemetry(items, sev, s.outcome || "GPU 3D SDF LIQUID METALS ACTIVE");
   }
 
+  function renderTab76SolarSurface38() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_sun38_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_sun38_profile_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.goes_log) drawSun38ProfileCanvas(pd);
+
+    ctx.fillStyle = "#06080f"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#fef08a"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 120: SOTA 3D Solar Photosphere, Sunspots & Coronal MHD (DKIST / NASA SDO)", 22, 30);
+
+    const items = [
+      ["Solar Active Region", `${s.scenario_name || "AR 3842"} | ${s.spectral_name || "DKIST 5800 K"} | t = ${Number(s.sim_time_s ?? 0).toFixed(1)} s`],
+      ["Photosphere & Sunspot", `Quiet: ${Number(s.quiet_temp_k ?? 5778).toFixed(0)} K | Umbra: ${Number(s.umbra_temp_k ?? 3650).toFixed(0)} K (${Number(s.flux_contrast_pct ?? 16).toFixed(1)}% flux) | Wilson: -${Number(s.wilson_depth_km ?? 520).toFixed(0)} km`],
+      ["Magnetoconvection", `Peak |Bz|: ${Number(s.peak_b_gauss ?? 3200).toFixed(0)} G | Evershed: ${Number(s.evershed_kms ?? 4.2).toFixed(1)} km/s | Granule Upflow: ${Number(s.granule_upflow_kms ?? 1.9).toFixed(2)} km/s`],
+      ["Coronal MHD & Alfven", `v_Alfven: ${Number(s.alfven_speed_kms ?? 1450).toFixed(0)} km/s | Corona T: ${Number(s.corona_temp_mk ?? 1.6).toFixed(1)} MK | Free E: ${Number(s.free_energy_e25j ?? 1.8).toFixed(2)}e25 J | Loops: ${s.active_loops ?? 36}`],
+      ["Flare & CME Prominence", `GOES Class: ${s.goes_class || "C1.4"} | CME Speed: ${Number(s.cme_speed_kms ?? 0).toFixed(0)} km/s | Prominence H: ${Number(s.prominence_height_km ?? 18000).toFixed(0)} km`],
+    ];
+    const sev = (s.goes_class && s.goes_class.startsWith("X")) ? "danger" : (s.flare_active ? "warn" : "safe");
+    updateTelemetry(items, sev, s.outcome || "SOTA 3D SOLAR MHD RAYMARCHER ACTIVE");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -12318,6 +12472,7 @@
     else if (activeTab === "airflow_smoke_cfd_35") renderTab73AirFluid35();
     else if (activeTab === "volcanic_lava_36") renderTab74VolcanicLava36();
     else if (activeTab === "liquid_metals_37") renderTab75LiquidMetals37();
+    else if (activeTab === "solar_surface_38") renderTab76SolarSurface38();
     else renderMillingEmMultiscale();
   }
 

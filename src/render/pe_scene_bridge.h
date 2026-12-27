@@ -89,6 +89,7 @@
 #include "physics/road_pavement_v3_solver.h"
 #include "physics/scene_builder_physics.h"
 #include "physics/shells_ropes_composites_solver.h"
+#include "physics/solar_surface_3d_solver.h"
 #include "physics/soft_fiber_rope_paper_3d_solver.h"
 #include "physics/soft_paper_textile_dem_solver.h"
 #include "physics/sparse_fem_modal_3d_solver.h"
@@ -1822,6 +1823,27 @@ struct LiquidMetalsPeScene {
 [[nodiscard]] LiquidMetalsPeScene buildLiquidMetals3DPEScene(const LiquidMetals3DSolver& sim);
 void syncLiquidMetals3DPEScene(LiquidMetalsPeScene& pe_scene, const LiquidMetals3DSolver& sim);
 void setLiquidMetalsCameraView(LiquidMetalsPeScene& pe_scene, int view_idx);
+
+/// Scene 120 (Tab #76): SOTA 3D Solar Surface, Sunspot Magnetoconvection & Coronal MHD Lab --
+/// Multi-Layer WebGL2 GPU Volumetric & Relief Raymarcher:
+///   1. Curved solar photosphere with 3D relief-mapped DKIST cellular Voronoi boiling granules & MBPs
+///   2. Bipolar 3200 G Sunspot Umbra (3600 K), 3D Wilson Depression (-550 km) & radial Evershed penumbra
+///   3. Chromospheric spicule forest + 36 volumetric multi-strand 3D coronal magnetic loops & eruptive CME
+///   4. Five real NASA SDO / DKIST spectral filters + optional true-to-scale 12,742 km Earth reference globe!
+struct SolarSurfacePeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> solar_volume_mesh;
+  fs::TexturePtr grid_state_tex;   // 96x96 GL_RGBA32F photosphere state (T_K, Bz_G, height, flare_ribbon)
+  fs::TexturePtr loop_state_tex;   // 36x2 GL_RGBA32F volumetric coronal loops & helical prominence strands
+  fs::UniformPtr sun_params_u;     // (time_s, scenarioMode, spectralBand, sunCurvRadius)
+  fs::UniformPtr sun_mhd_u;        // (flareIntensity, loopDensity, activityRate, showEarthScale)
+  int view_mode = 0;               // 0=3/4 Orbital Hero, 1=DKIST Overhead Macro, 2=Grazing Curved Limb, 3=Sunspot Close-Up
+};
+
+[[nodiscard]] SolarSurfacePeScene buildSolarSurface3DPEScene(const SolarSurface3DSolver& sim);
+void syncSolarSurface3DPEScene(SolarSurfacePeScene& pe_scene, const SolarSurface3DSolver& sim);
+void setSolarSurfaceCameraView(SolarSurfacePeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

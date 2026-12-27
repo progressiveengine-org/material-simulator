@@ -992,6 +992,17 @@ struct Pe3DViewportApp {
   std::string last_lm37_json = "{}";
   std::string last_lm37_prof_json = "{}";
 
+  // Scene 120 (Tab #76): SOTA 3D Solar Photosphere, Sunspot Magnetoconvection & Coronal MHD Lab
+  std::string sun38_scen = "sunspot_coronal_loops";
+  int sun38_band = 0;
+  double sun38_b = 3200.0, sun38_shear = 0.65, sun38_rate = 1.0, sun38_dens = 1.0;
+  bool sun38_earth = false;
+  int sun38_view = 0;
+  std::unique_ptr<ms::SolarSurface3DSolver> sun38_sim;
+  ms::SolarSurfacePeScene sun38_pe{};
+  std::string last_sun38_json = "{}";
+  std::string last_sun38_prof_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -2656,6 +2667,35 @@ struct Pe3DViewportApp {
       orbit.target_yaw = 0.24; orbit.target_pitch = 0.78;
     } else {
       orbit.target_yaw = 0.32; orbit.target_pitch = 0.48;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
+  void rebuildSun38() {
+    ms::SolarSurfaceConfig c{};
+    c.scenario = ms::parseSolarScenario(sun38_scen);
+    c.spectral_band = ms::parseSolarSpectralBand(sun38_band);
+    c.sunspot_b_gauss = std::clamp(sun38_b, 600.0, 4600.0);
+    c.magnetic_shear = std::clamp(sun38_shear, 0.0, 1.5);
+    c.activity_rate = std::clamp(sun38_rate, 0.2, 2.5);
+    c.loop_density = std::clamp(sun38_dens, 0.2, 2.0);
+    c.show_earth_scale = sun38_earth;
+    sun38_sim = std::make_unique<ms::SolarSurface3DSolver>(c);
+    // Warm up cleanly so X-class reconnection flash & eruptive limb prominence shine immediately!
+    const int warm = (c.scenario == ms::SolarScenarioKind::XClassFlareReconnection)
+                         ? 55
+                         : (c.scenario == ms::SolarScenarioKind::LimbProminenceCME ? 65 : 16);
+    for (int k = 0; k < warm; ++k) (void)sun38_sim->step(0.03);
+    sun38_pe = ms::buildSolarSurface3DPEScene(*sun38_sim);
+    ms::setSolarSurfaceCameraView(sun38_pe, sun38_view);
+    if (sun38_view == 1 || c.scenario == ms::SolarScenarioKind::DkistGranulationMacro) {
+      orbit.target_yaw = 0.10; orbit.target_pitch = 0.96;
+    } else if (sun38_view == 2 || c.scenario == ms::SolarScenarioKind::LimbProminenceCME) {
+      orbit.target_yaw = 0.14; orbit.target_pitch = 0.14;
+    } else if (sun38_view == 3) {
+      orbit.target_yaw = -0.35; orbit.target_pitch = 0.52;
+    } else {
+      orbit.target_yaw = 0.26; orbit.target_pitch = 0.42;
     }
     orbit.target_zoom = 1.0;
   }
@@ -4354,7 +4394,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 119:  // Scene 119 (Tab #75): 3D Liquid Metals & Hand-Melting Alloys Lab!
-      default:
         if (!lm37_sim) rebuildLm37();
         if (lm37_sim && lm37_pe.scene) {
           if (!paused) {
@@ -4376,6 +4415,26 @@ struct Pe3DViewportApp {
             ty = (lm37_scen == "oxide_film_trail") ? 0.045 : 0.07;
             tz = (lm37_scen == "oxide_film_trail") ? 0.015 : 0.0;
             dist = (lm37_scen == "four_metal_melt_race") ? 1.12 : ((lm37_scen == "oxide_film_trail") ? 0.56 : 1.02);
+          }
+        }
+        break;
+      case 120:  // Scene 120 (Tab #76): SOTA 3D Solar Photosphere, Sunspots & Coronal MHD!
+      default:
+        if (!sun38_sim) rebuildSun38();
+        if (sun38_sim && sun38_pe.scene) {
+          if (!paused) {
+            (void)sun38_sim->step(dt);
+            ms::syncSolarSurface3DPEScene(sun38_pe, *sun38_sim);
+          }
+          sc = sun38_pe.scene.get(); cam = sun38_pe.camera.get();
+          if (sun38_view == 1 || (sun38_view == 0 && sun38_scen == "dkist_granulation_macro")) {
+            tx = 0.0; ty = 0.02; tz = 0.0; dist = 1.48;
+          } else if (sun38_view == 2 || (sun38_view == 0 && sun38_scen == "limb_prominence_cme")) {
+            tx = 0.0; ty = 0.42; tz = 0.0; dist = 3.35;
+          } else if (sun38_view == 3) {
+            tx = -0.32; ty = 0.08; tz = -0.04; dist = 1.68;
+          } else {
+            tx = 0.0; ty = 0.28; tz = 0.0; dist = 2.68;
           }
         }
         break;
@@ -5183,6 +5242,10 @@ struct Pe3DViewportApp {
         title = "Liquid Metal Phase Scale (Hg -38.8 C | Golden Cs 28.5 C | Ga 29.76 C | Field's 62 C)"; unit = "C"; lo = 10.0; mid = 36.6; hi = 80.0;
         grad = "linear-gradient(90deg,#0284c7,#38bdf8,#f59e0b,#ef4444)";
         break;
+      case 120:
+        title = "Solar Photosphere & Corona Blackbody (3550 K Sunspot Umbra -> 5778 K Granules -> 20 MK Flare)"; unit = "K"; lo = 3500.0; mid = 5778.0; hi = 12000.0;
+        grad = "linear-gradient(90deg,#0c0402,#7c2d12,#ea580c,#facc15,#fef9c3,#bae6fd)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -5230,7 +5293,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 119);
+  const int next = std::clamp(scene_index, 0, 120);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -5370,6 +5433,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Macro studio 3/4 framing for Liquid Metals (Mercury, Gallium, Golden Cesium & Field's Metal)!
     g_app.orbit.target_yaw = 0.32;
     g_app.orbit.target_pitch = 0.48;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 120 && g_app.active_scene != 120) {
+    // SOTA 3/4 Solar Observatory framing for Bipolar Sunspots & 3D Coronal Magnetic Loops!
+    g_app.orbit.target_yaw = 0.26;
+    g_app.orbit.target_pitch = 0.42;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -9215,6 +9283,63 @@ PE3D_EXPORT const char* pe3d_lm37_profile_json() {
   if (!g_app.lm37_sim) g_app.rebuildLm37();
   g_app.last_lm37_prof_json = g_app.lm37_sim ? g_app.lm37_sim->profileJson() : "{}";
   return g_app.last_lm37_prof_json.c_str();
+}
+
+// Scene 120 (Tab #76): SOTA 3D Solar Photosphere, Sunspot Magnetoconvection & Coronal MHD Exports
+PE3D_EXPORT void pe3d_set_sun38_params(
+    const char* scen, int band, double b_gauss, double shear, double rate, double loop_dens,
+    int show_earth, int force_reset) {
+  const std::string ns = scen ? std::string(scen) : "sunspot_coronal_loops";
+  const bool need_rebuild = (force_reset != 0) || !g_app.sun38_sim || (ns != g_app.sun38_scen);
+  g_app.sun38_scen = ns;
+  g_app.sun38_band = std::clamp(band, 0, 4);
+  g_app.sun38_b = std::clamp(b_gauss, 600.0, 4600.0);
+  g_app.sun38_shear = std::clamp(shear, 0.0, 1.5);
+  g_app.sun38_rate = std::clamp(rate, 0.2, 2.5);
+  g_app.sun38_dens = std::clamp(loop_dens, 0.2, 2.0);
+  g_app.sun38_earth = (show_earth != 0);
+  if (!g_app.ready) return;
+  if (need_rebuild) {
+    g_app.rebuildSun38();
+  } else {
+    ms::SolarSurfaceConfig c{};
+    c.scenario = ms::parseSolarScenario(g_app.sun38_scen);
+    c.spectral_band = ms::parseSolarSpectralBand(g_app.sun38_band);
+    c.sunspot_b_gauss = g_app.sun38_b;
+    c.magnetic_shear = g_app.sun38_shear;
+    c.activity_rate = g_app.sun38_rate;
+    c.loop_density = g_app.sun38_dens;
+    c.show_earth_scale = g_app.sun38_earth;
+    g_app.sun38_sim->updateLiveControls(c);
+    if (g_app.sun38_pe.scene) ms::syncSolarSurface3DPEScene(g_app.sun38_pe, *g_app.sun38_sim);
+  }
+}
+PE3D_EXPORT void pe3d_sun38_flare() {
+  if (!g_app.sun38_sim) g_app.rebuildSun38();
+  if (!g_app.sun38_sim) return;
+  g_app.sun38_sim->triggerSolarFlareCME();
+  if (g_app.sun38_pe.scene) ms::syncSolarSurface3DPEScene(g_app.sun38_pe, *g_app.sun38_sim);
+}
+PE3D_EXPORT void pe3d_sun38_set_view(int view_idx) {
+  g_app.sun38_view = std::clamp(view_idx, 0, 3);
+  if (g_app.sun38_pe.scene) ms::setSolarSurfaceCameraView(g_app.sun38_pe, g_app.sun38_view);
+  if (g_app.sun38_view == 1) { g_app.orbit.target_yaw = 0.10; g_app.orbit.target_pitch = 0.96; }
+  else if (g_app.sun38_view == 2) { g_app.orbit.target_yaw = 0.14; g_app.orbit.target_pitch = 0.14; }
+  else if (g_app.sun38_view == 3) { g_app.orbit.target_yaw = -0.35; g_app.orbit.target_pitch = 0.52; }
+  else if (g_app.sun38_scen == "dkist_granulation_macro") { g_app.orbit.target_yaw = 0.10; g_app.orbit.target_pitch = 0.96; }
+  else if (g_app.sun38_scen == "limb_prominence_cme") { g_app.orbit.target_yaw = 0.14; g_app.orbit.target_pitch = 0.14; }
+  else { g_app.orbit.target_yaw = 0.26; g_app.orbit.target_pitch = 0.42; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_sun38_status_json() {
+  if (!g_app.sun38_sim) g_app.rebuildSun38();
+  g_app.last_sun38_json = g_app.sun38_sim ? g_app.sun38_sim->statusJson() : "{}";
+  return g_app.last_sun38_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_sun38_profile_json() {
+  if (!g_app.sun38_sim) g_app.rebuildSun38();
+  g_app.last_sun38_prof_json = g_app.sun38_sim ? g_app.sun38_sim->profileJson() : "{}";
+  return g_app.last_sun38_prof_json.c_str();
 }
 
 }  // extern "C"

@@ -842,5 +842,21 @@
   "ui.m75_btn_p4": "4-Metal Race",
   "ui.m75_btn_p5": "Palm Film Trail",
   "ui.m75_impact": "Drop Nut / Press Finger!",
-  "ui.m75_reset": "Reset Liquid Metals"
+  "ui.m75_reset": "Reset Liquid Metals",
+  "showcase.solar_surface_38": "SOTA 3D Solar Photosphere, Sunspots & Coronal MHD (DKIST Granules, Wilson Depression, SDO 171/304/131 A Loops & X-Class Flare)",
+  "ui.m76_scen": "3D Solar Surface & Coronal MHD Experiment",
+  "ui.m76_band": "Observatory Spectral Filter (DKIST / NASA SDO)",
+  "ui.m76_view": "3D Solar Observatory Camera",
+  "ui.m76_b": "Sunspot Magnetic Field Strength Bz (Gauss)",
+  "ui.m76_shear": "Force-Free Magnetic Arcade Shear / Twist",
+  "ui.m76_rate": "Convection & Alfven Plasma Tempo",
+  "ui.m76_dens": "Coronal Loop Plasma Emission Density",
+  "ui.m76_earth": "Show True-to-Scale Earth Globe (12,742 km Reference)",
+  "ui.m76_plot": "Live GOES Soft X-Ray Flare Monitor (1-8 A Flux: B / C / M / X Class)",
+  "ui.m76_btn_p1": "Sunspots + Loops",
+  "ui.m76_btn_p2": "DKIST Granules",
+  "ui.m76_btn_p3": "X-Class Flare",
+  "ui.m76_btn_p4": "Limb CME 304 A",
+  "ui.m76_flare": "Trigger X-Class Flare / CME!",
+  "ui.m76_reset": "Reset Solar MHD"
 }

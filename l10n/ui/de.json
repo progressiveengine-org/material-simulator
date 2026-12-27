@@ -842,5 +842,21 @@
   "ui.m75_btn_p4": "4-Metall-Rennen",
   "ui.m75_btn_p5": "Hand-Metallfilm",
   "ui.m75_impact": "Mutter fallen lassen!",
-  "ui.m75_reset": "Metalle zurücksetzen"
+  "ui.m75_reset": "Metalle zurücksetzen",
+  "showcase.solar_surface_38": "3D Sonnenoberfläche, Sonnenflecken & Korona-MHD (DKIST-Granulen, Wilson-Effekt, SDO 171/304/131 Å & X-Flare)",
+  "ui.m76_scen": "3D Sonnenphysik & Koronale MHD",
+  "ui.m76_band": "Spektralfilter (DKIST / NASA SDO)",
+  "ui.m76_view": "3D Sonnenobservatorium-Kamera",
+  "ui.m76_b": "Magnetfeldstärke Sonnenfleck Bz (Gauß)",
+  "ui.m76_shear": "Magnetische Scherung / Verdrillung",
+  "ui.m76_rate": "Konvektions- & Alfvén-Tempo",
+  "ui.m76_dens": "Koronale Bogendichte",
+  "ui.m76_earth": "Erde im echten Maßstab anzeigen (12.742 km)",
+  "ui.m76_plot": "GOES Röntgen-Flare-Monitor (1–8 Å: B / C / M / X)",
+  "ui.m76_btn_p1": "Flecken + Bögen",
+  "ui.m76_btn_p2": "DKIST Granulen",
+  "ui.m76_btn_p3": "X-Klasse Flare",
+  "ui.m76_btn_p4": "Sonnenrand 304 Å",
+  "ui.m76_flare": "X-Flare / CME auslösen!",
+  "ui.m76_reset": "Sonnen-MHD zurücksetzen"
 }

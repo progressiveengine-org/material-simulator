@@ -842,5 +842,21 @@
   "ui.m75_btn_p4": "Carrera 4 Metales",
   "ui.m75_btn_p5": "Película en Palma",
   "ui.m75_impact": "¡Soltar / Presionar!",
-  "ui.m75_reset": "Reiniciar Metales"
+  "ui.m75_reset": "Reiniciar Metales",
+  "showcase.solar_surface_38": "Superficie Solar 3D, Manchas y MHD Coronal (Gránulos DKIST, Depresión Wilson, Bucles SDO 171/304/131 Å y Fulguración X)",
+  "ui.m76_scen": "Experimento de Superficie Solar y MHD",
+  "ui.m76_band": "Filtro Espectral (DKIST / NASA SDO)",
+  "ui.m76_view": "Cámara de Observatorio Solar 3D",
+  "ui.m76_b": "Campo Magnético de Mancha Bz (Gauss)",
+  "ui.m76_shear": "Cizalla / Torsión de Arcada Magnética",
+  "ui.m76_rate": "Ritmo de Convección y Ondas Alfvén",
+  "ui.m76_dens": "Densidad de Emisión de Bucles Coronales",
+  "ui.m76_earth": "Mostrar Tierra a Escala Real (12.742 km)",
+  "ui.m76_plot": "Monitor GOES de Rayos X (1–8 Å: B / C / M / X)",
+  "ui.m76_btn_p1": "Manchas + Bucles",
+  "ui.m76_btn_p2": "Gránulos DKIST",
+  "ui.m76_btn_p3": "Fulguración X",
+  "ui.m76_btn_p4": "Limbo CME 304 Å",
+  "ui.m76_flare": "¡Disparar Fulguración X / CME!",
+  "ui.m76_reset": "Reiniciar MHD Solar"
 }
