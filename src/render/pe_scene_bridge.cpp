@@ -31466,16 +31466,17 @@ float safeTanh(float x) {
 }
 
 vec3 blackbodyPlasma(float t_kK) {
-  // Smooth physical plasma emission: dark red (0.8kK) -> orange (1.6kK) -> yellow-white (3.0kK) -> blue-white ion (5.5kK)
-  float x = clamp((t_kK - 0.55) / 4.8, 0.0, 1.0);
-  vec3 c1 = vec3(0.85, 0.14, 0.03);
-  vec3 c2 = vec3(1.00, 0.52, 0.10);
-  vec3 c3 = vec3(1.00, 0.93, 0.72);
-  vec3 c4 = vec3(0.76, 0.88, 1.00);
-  if (x < 0.30) return mix(vec3(0.0), c1, x / 0.30);
-  if (x < 0.62) return mix(c1, c2, (x - 0.30) / 0.32);
-  if (x < 0.86) return mix(c2, c3, (x - 0.62) / 0.24);
-  return mix(c3, c4, (x - 0.86) / 0.14);
+  // Calibrated for real Mach 2.5-5.0 shock-layer & rocket exhaust temperatures (0.40..1.65 kK):
+  // deep crimson -> blazing NASA Arc-Jet solar orange -> incandescent yellow-white -> electric ion white-blue!
+  float x = clamp((t_kK - 0.36) / 1.15, 0.0, 1.0);
+  vec3 c1 = vec3(0.88, 0.12, 0.02);
+  vec3 c2 = vec3(1.00, 0.48, 0.06);
+  vec3 c3 = vec3(1.00, 0.90, 0.58);
+  vec3 c4 = vec3(0.86, 0.94, 1.00);
+  if (x < 0.32) return mix(vec3(0.0), c1, x / 0.32);
+  if (x < 0.65) return mix(c1, c2, (x - 0.32) / 0.33);
+  if (x < 0.88) return mix(c2, c3, (x - 0.65) / 0.23);
+  return mix(c3, c4, (x - 0.88) / 0.12);
 }
 
 vec3 rainbowWheel(float ang) {
@@ -31558,29 +31559,29 @@ void main() {
     // Highlight fine wake vortices & shock lips with delicate blue-silver caustic rim
     col += vec3(0.08, 0.14, 0.22) * abs(caustic) * (1.0 - s_lum) * 0.4;
   } else {
-    // 3: HYPERSONIC STAGNATION PLASMA + INCANDESCENT MACH DIAMONDS + SCHLIEREN SHOCK RIDGES
-    float sch_ridge = safeTanh(gmag * gain * 0.16);
-    float sch_dir = safeTanh(grad_k * gain * 0.16);
-    vec3 base_dark = vec3(0.025, 0.035, 0.065) * mirror_illum;
-    // Subtle supersonic Mach backdrop (deep indigo -> teal shear layer -> shock ridge)
-    vec3 sch_bg = base_dark + vec3(0.12, 0.19, 0.28) * clamp(sch_ridge + 0.35 * sch_dir, 0.0, 1.0);
+    // 3: HYPERSONIC STAGNATION PLASMA + INCANDESCENT MACH DIAMONDS + CRISP DARK SCHLIEREN RIDGES
+    float sch_ridge = safeTanh(gmag * gain * 0.13);
+    float sch_dir = safeTanh(grad_k * gain * 0.12);
+    vec3 base_dark = vec3(0.018, 0.026, 0.052) * mirror_illum;
+    // Crisp dark aerospace chamber with subtle silver-blue Schlieren wavefront outline (no grey washout!)
+    vec3 sch_bg = base_dark + vec3(0.08, 0.14, 0.24) * clamp(sch_ridge * 0.65 + 0.25 * sch_dir, 0.0, 1.0);
     if (scen == 2) {
-      // Rocket / Afterburner exhaust: electric violet-blue supersonic stream + glowing amber/cyan Mach diamonds!
-      float jet_hot = smoothstep(0.42, 0.95, temp_kK) * smoothstep(0.75, 0.25, rho);
-      float diamond = smoothstep(0.92, 2.05, pres) * smoothstep(0.55, 1.35, temp_kK);
-      vec3 blue_core = vec3(0.28, 0.45, 1.00) * jet_hot * 0.55;
-      vec3 dia_glow = mix(vec3(1.00, 0.56, 0.16), vec3(0.86, 0.96, 1.00), smoothstep(1.35, 2.35, pres)) * diamond * 1.65;
+      // Rocket / Afterburner exhaust: electric violet-blue supersonic stream + blazing amber/cyan Mach diamonds!
+      float jet_hot = smoothstep(0.42, 0.95, temp_kK) * smoothstep(0.82, 0.32, rho);
+      float diamond = smoothstep(0.82, 1.55, pres) * smoothstep(0.55, 1.15, temp_kK);
+      vec3 blue_core = vec3(0.24, 0.44, 1.00) * jet_hot * 0.72;
+      vec3 dia_glow = mix(vec3(1.00, 0.46, 0.08), vec3(0.92, 0.98, 1.00), smoothstep(1.18, 1.95, pres)) * diamond * 1.95;
       col = sch_bg + blue_core + dia_glow;
     } else {
-      // Blunt capsule / hypersonic bullet / wedge: glowing ionized stagnation shock layer!
-      float heat = clamp((temp_kK - 0.34) / 1.85, 0.0, 1.0);
-      vec3 plasma = blackbodyPlasma(temp_kK * 1.65) * (0.45 + 1.25 * heat);
-      // Electric blue-violet ionization sheen right behind strong Mach 3+ bow shock
-      float ion_rim = smoothstep(2.2, 4.5, pres) * smoothstep(0.6, 2.4, temp_kK);
-      col = sch_bg + plasma + vec3(0.45, 0.62, 1.00) * ion_rim * 0.42;
-      col += vec3(0.85, 0.92, 1.00) * smoothstep(0.45, 0.95, sch_ridge) * 0.28;
+      // Blunt capsule / hypersonic bullet / wedge: fiery NASA Arc-Jet stagnation shock layer + ionized bow front!
+      float heat = clamp((temp_kK - 0.34) / 0.95, 0.0, 1.0);
+      vec3 plasma = blackbodyPlasma(temp_kK) * (0.35 + 1.35 * heat);
+      // Electric blue-violet ionization shock front right at peak Mach 3+ density jump
+      float ion_rim = smoothstep(2.2, 6.0, pres) * smoothstep(0.45, 0.95, sch_ridge);
+      col = sch_bg + plasma + vec3(0.42, 0.64, 1.00) * ion_rim * 0.58;
+      col += vec3(0.88, 0.94, 1.00) * smoothstep(0.65, 0.98, sch_ridge) * 0.22;
     }
-    col += grain * 0.25;
+    col += grain * 0.22;
   }
 
   // Darken silhouette smoothly inside immersed solid mask (3D metallic model sits directly in front!)
@@ -31636,12 +31637,12 @@ vec4 sampleBilinP(sampler2D tex, vec2 uv) {
 }
 
 void main() {
-  // vUv.x maps x_sim from -0.10 to +1.40 -> u in [0.225 .. 0.975]
-  float u_sim = mix(0.225, 0.975, vUv.x);
+  // vUv.x maps x_sim from -0.14 to +1.42 -> u in [0.205 .. 0.985]
+  float u_sim = mix(0.205, 0.985, vUv.x);
   // Radial coordinate from cylinder view normal (brightest along core axis, soft volumetric edge)
   vec3 V = normalize(cameraPosition - vWorldPos);
   float core = pow(max(abs(dot(normalize(vNormalW), V)), 0.0), 1.35);
-  float v_sim = 0.5 + (vUv.y - 0.5) * 0.24;
+  float v_sim = 0.5 + (vUv.y - 0.5) * 0.14;
 
   vec4 thm = sampleBilinP(uThermalTex, vec2(u_sim, v_sim));
   vec4 sch = sampleBilinP(uSchlierenTex, vec2(u_sim, v_sim));
@@ -31649,14 +31650,14 @@ void main() {
   float temp_kK = thm.g;
   float rho = sch.r;
 
-  float jet_mask = smoothstep(0.88, 0.45, rho) * smoothstep(0.45, 0.95, temp_kK);
-  float diamond = smoothstep(0.95, 1.95, pres) * jet_mask;
-  float axial_fade = smoothstep(0.0, 0.04, vUv.x) * (1.0 - smoothstep(0.75, 1.0, vUv.x));
+  float jet_mask = smoothstep(0.86, 0.42, rho) * smoothstep(0.45, 0.95, temp_kK);
+  float diamond = smoothstep(0.84, 1.55, pres) * jet_mask;
+  float axial_fade = smoothstep(0.0, 0.03, vUv.x) * (1.0 - smoothstep(0.82, 1.0, vUv.x));
   float shimmer = 0.94 + 0.06 * sin(uOpticsParams.w * 42.0 - vUv.x * 28.0);
 
-  vec3 col_core = vec3(0.32, 0.48, 1.00) * jet_mask * 0.45;
-  vec3 col_dia = mix(vec3(1.00, 0.54, 0.14), vec3(0.92, 0.97, 1.00), smoothstep(1.30, 2.25, pres)) * diamond * 1.45;
-  float mode_scale = (int(uOpticsParams.x + 0.5) == 3) ? 1.05 : 0.48;
+  vec3 col_core = vec3(0.26, 0.46, 1.00) * jet_mask * 0.55;
+  vec3 col_dia = mix(vec3(1.00, 0.48, 0.10), vec3(0.94, 0.98, 1.00), smoothstep(1.18, 1.95, pres)) * diamond * 1.75;
+  float mode_scale = (int(uOpticsParams.x + 0.5) == 3) ? 1.15 : 0.48;
   vec3 out_col = (col_core + col_dia) * core * axial_fade * shimmer * mode_scale;
   float alpha = clamp(length(out_col) * 0.85, 0.0, 0.88);
   if (alpha < 0.008) discard;
@@ -31775,7 +31776,8 @@ std::shared_ptr<fs::BufferGeometry> buildAxialLatheGeo(
       const std::uint32_t b = a + 1;
       const std::uint32_t c = a + static_cast<std::uint32_t>(stride);
       const std::uint32_t d = c + 1;
-      idx.insert(idx.end(), {a, c, b, b, c, d});
+      // Outward CCW winding matching analytical normal (-dr, dx*cos, dx*sin) -> crisp convex metallic specular!
+      idx.insert(idx.end(), {a, b, c, b, d, c});
     }
   }
   auto g = fs::make<fs::BufferGeometry>();
@@ -32053,37 +32055,37 @@ SupersonicSchlierenPeScene buildSupersonicSchlieren3DPEScene(const SupersonicSch
     sting->position.set(simX(0.39) + 0.30, 0.0, 0.0);
     out.model_group->add(sting);
   } else if (scen == SupersonicScenario::RocketMachDiamonds) {
-    // Sculpted Inconel-718 De Laval convergent-divergent rocket bell nozzle!
+    // Sculpted Inconel-718 De Laval convergent-divergent rocket bell nozzle matching R_exit = 0.072 m!
     std::vector<std::array<double, 2>> bell_prof;
     for (int k = 0; k <= 24; ++k) {
-      const double sx = -0.55 + 0.45 * (static_cast<double>(k) / 24.0);
-      const double t = std::clamp((sx - (-0.34)) / 0.24, -1.0, 1.0);
-      const double r_in = (sx < -0.34)
-                              ? (0.095 + 0.045 * t * t)
-                              : (0.095 + 0.040 * std::sin(0.5 * 3.14159265358979323846 * t));
-      const double r_out = (r_in + 0.055) * kS;
+      const double sx = -0.55 + 0.41 * (static_cast<double>(k) / 24.0);
+      const double t = std::clamp((sx - (-0.36)) / 0.22, -1.0, 1.0);
+      const double r_in = (sx < -0.36)
+                              ? (0.048 + 0.030 * t * t)
+                              : (0.048 + 0.024 * std::sin(0.5 * 3.14159265358979323846 * t));
+      const double r_out = (r_in + 0.042) * kS;
       bell_prof.push_back({simX(sx), r_out});
     }
-    bell_prof.push_back({simX(-0.10), 0.135 * kS});  // Nozzle exit lip inner rim
+    bell_prof.push_back({simX(-0.14), 0.072 * kS});  // Nozzle exit lip inner rim
     fs::MaterialParams inc_p{};
-    inc_p.color = fs::Color(0x475569u); inc_p.specular = fs::Color(0xf8fafcu); inc_p.shininess = 125.0;
+    inc_p.color = fs::Color(0x526175u); inc_p.specular = fs::Color(0xf8fafcu); inc_p.shininess = 135.0;
     auto bell_m = fs::make<fs::Mesh>(buildAxialLatheGeo(bell_prof, 40), fs::phong(inc_p));
     out.model_group->add(bell_m);
 
-    // Glowing cherry-orange exit lip & regenerative cooling bands
+    // Glowing cherry-orange exit lip & regenerative cooling band
     fs::MaterialParams lip_p{};
-    lip_p.color = fs::Color(0xf97316u); lip_p.emissive = fs::Color(0xc2410cu); lip_p.shininess = 80.0;
-    auto lip = fs::make<fs::Mesh>(fs::torusGeometry(0.145 * kS, 0.011, 12, 36), fs::phong(lip_p));
+    lip_p.color = fs::Color(0xf97316u); lip_p.emissive = fs::Color(0xea580cu); lip_p.shininess = 85.0;
+    auto lip = fs::make<fs::Mesh>(fs::torusGeometry(0.084 * kS, 0.009, 12, 36), fs::phong(lip_p));
     lip->rotation.set(0.0, 1.5707963, 0.0);
-    lip->position.set(simX(-0.102), 0.0, 0.0);
+    lip->position.set(simX(-0.142), 0.0, 0.0);
     out.model_group->add(lip);
 
     // 3D Volumetric Glowing Mach-Diamond Exhaust Plume cylinder floating out of the bell nozzle!
     std::vector<std::array<double, 2>> plume_prof;
-    for (int k = 0; k <= 36; ++k) {
-      const double u = static_cast<double>(k) / 36.0;
-      const double sx = -0.10 + 1.50 * u;
-      const double rad = (0.135 + 0.045 * u) * kS;
+    for (int k = 0; k <= 40; ++k) {
+      const double u = static_cast<double>(k) / 40.0;
+      const double sx = -0.14 + 1.56 * u;
+      const double rad = (0.076 + 0.028 * u) * kS;
       plume_prof.push_back({simX(sx), rad});
     }
     fs::MaterialParams pl_p{};
@@ -32117,15 +32119,15 @@ SupersonicSchlierenPeScene buildSupersonicSchlieren3DPEScene(const SupersonicSch
   if (scen != SupersonicScenario::RocketMachDiamonds) {
     const double beta = std::clamp(sim.summary().shock_angle_deg, 14.0, 58.0) * (3.14159265358979323846 / 180.0);
     const double nose_x = (scen == SupersonicScenario::BluntCapsuleReentry) ? simX(-0.04) : simX(-0.14);
-    const double cone_len = 0.85;
+    const double cone_len = 0.62;
     std::vector<std::array<double, 2>> cprof;
     for (int k = 0; k <= 20; ++k) {
       const double u = static_cast<double>(k) / 20.0;
       const double dx = cone_len * u;
       const double r = (scen == SupersonicScenario::BluntCapsuleReentry)
-                           ? (0.14 * std::sqrt(u) + dx * std::tan(beta * 0.72))
+                           ? (0.13 * std::sqrt(u) + dx * std::tan(beta * 0.68))
                            : (0.012 + dx * std::tan(beta));
-      cprof.push_back({nose_x + dx, std::min(r, 0.48)});
+      cprof.push_back({nose_x + dx, std::min(r, 0.39)});
     }
     fs::MaterialParams sc_p{};
     sc_p.transparent = true;

@@ -118,6 +118,7 @@ class SupersonicSchlieren3DSolver {
   // Immersed solid geometry & exact analytical outward surface normals
   std::vector<uint8_t> solid_;
   std::vector<uint8_t> near_solid_;
+  std::vector<float> wall_alpha_;  // Smooth sub-cell slip-wall projection weight (eliminates staircase Mach ripples!)
   std::vector<float> wall_nx_, wall_ny_;
 
   // GPU-ready optical textures

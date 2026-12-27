@@ -182,6 +182,7 @@ void SupersonicSchlieren3DSolver::reset(const SupersonicSchlierenConfig& cfg) {
   sy0_.assign(N, 0.0f); sy1_.assign(N, 0.0f); sy2_.assign(N, 0.0f); sy3_.assign(N, 0.0f);
   solid_.assign(N, 0);
   near_solid_.assign(N, 0);
+  wall_alpha_.assign(N, 0.0f);
   wall_nx_.assign(N, -1.0f);
   wall_ny_.assign(N, 0.0f);
   schlieren_rgba_.assign(N * 4, 0.0f);
@@ -191,7 +192,9 @@ void SupersonicSchlieren3DSolver::reset(const SupersonicSchlierenConfig& cfg) {
   buildGeometryMask();
   initializeFlow();
 
-  const int warm = std::clamp(cfg_.warmup_steps, 0, 320);
+  const int warm = (cfg_.scenario == SupersonicScenario::RocketMachDiamonds)
+                       ? std::clamp(std::max(cfg_.warmup_steps, 360), 0, 420)
+                       : std::clamp(cfg_.warmup_steps, 0, 320);
   for (int s = 0; s < warm; ++s) {
     advanceEulerStep(0.36);
   }
@@ -242,6 +245,7 @@ void SupersonicSchlieren3DSolver::buildGeometryMask() {
       const double wx = kXMin + (i + 0.5) * dx_;
       const int idx = j * kGridW + i;
       bool is_s = false;
+      double sdf = 1.0;  // Signed distance to solid surface (>0 fluid, <0 solid)
       double nx = -1.0, ny = 0.0;
 
       if (cfg_.scenario == SupersonicScenario::BulletOgive) {
@@ -252,31 +256,38 @@ void SupersonicSchlieren3DSolver::buildGeometryMask() {
         const double sy = (ly >= 0.0) ? 1.0 : -1.0;
         // Tangent-ogive spire-point 7.62mm bullet: nose [-0.14..0.16], cylinder [0.16..0.38], boat-tail [0.38..0.48]
         const double r_cyl = 0.088;
-        if (lx >= -0.14 && lx <= 0.48) {
+        if (lx >= -0.14 - 2.0 * dx_ && lx <= 0.48 + 2.0 * dx_) {
           double r_prof = 0.0;
           double drdx = 0.0;
-          if (lx < 0.16) {
-            const double t = (lx - (-0.14)) / 0.30;  // 0..1
+          if (lx < -0.14) {
+            r_prof = 0.0;
+            drdx = 1.2;
+            sdf = std::hypot(lx - (-0.14), ay);
+          } else if (lx < 0.16) {
+            const double t = (lx - (-0.14)) / 0.30;
             r_prof = r_cyl * std::sin(0.5 * kPi * std::pow(t, 0.82));
             drdx = (r_cyl / 0.30) * 0.5 * kPi * 0.82 * std::pow(std::max(t, 0.02), -0.18) *
                    std::cos(0.5 * kPi * std::pow(t, 0.82));
+            sdf = (ay - r_prof) / std::hypot(drdx, 1.0);
           } else if (lx < 0.38) {
             r_prof = r_cyl;
             drdx = 0.0;
-          } else {
+            sdf = ay - r_prof;
+          } else if (lx <= 0.48) {
             const double t = (lx - 0.38) / 0.10;
             r_prof = r_cyl * (1.0 - 0.24 * t);
             drdx = -r_cyl * 0.24 / 0.10;
+            sdf = std::max((ay - r_prof) / std::hypot(drdx, 1.0), lx - 0.48);
+          } else {
+            sdf = std::hypot(lx - 0.48, std::max(0.0, ay - r_cyl * 0.76));
           }
-          if (ay <= r_prof) {
-            is_s = true;
-            if (lx > 0.46) {
-              nx = 1.0; ny = 0.0;
-            } else {
-              const double len = std::hypot(drdx, 1.0);
-              nx = -drdx / len;
-              ny = sy / len;
-            }
+          if (lx >= -0.14 && lx <= 0.48 && ay <= r_prof) is_s = true;
+          if (lx > 0.46) {
+            nx = 1.0; ny = 0.0;
+          } else {
+            const double len = std::hypot(drdx, 1.0);
+            nx = -drdx / len;
+            ny = sy / len;
           }
         }
         // Rotate normal back to world frame
@@ -289,39 +300,42 @@ void SupersonicSchlieren3DSolver::buildGeometryMask() {
         const double cx = 0.04 + R_nose;  // Nose tip at x = 0.04
         const double dx0 = wx - cx;
         const double r2 = dx0 * dx0 + wy * wy;
+        const double r = std::sqrt(r2);
         const double sy = (wy >= 0.0) ? 1.0 : -1.0;
-        if (wx < 0.15 && r2 <= R_nose * R_nose) {
-          is_s = true;
-          const double r = std::max(std::sqrt(r2), 1.0e-5);
-          nx = dx0 / r;
-          ny = wy / r;
-        } else if (wx >= 0.15 && wx <= 0.37) {
+        if (wx < 0.15) {
+          sdf = r - R_nose;
+          is_s = (r <= R_nose);
+          const double inv_r = 1.0 / std::max(r, 1.0e-5);
+          nx = dx0 * inv_r;
+          ny = wy * inv_r;
+        } else if (wx <= 0.37 + 2.0 * dx_) {
           const double y_cone = std::max(0.0, 0.214 - 0.56 * (wx - 0.15));
-          if (std::abs(wy) <= y_cone) {
-            is_s = true;
-            if (wx > 0.35) {
-              nx = 1.0; ny = 0.0;
-            } else {
-              const double len = std::hypot(0.56, 1.0);
-              nx = 0.56 / len;
-              ny = sy / len;
-            }
+          sdf = std::max((std::abs(wy) - y_cone) / std::hypot(0.56, 1.0), wx - 0.37);
+          is_s = (wx <= 0.37 && std::abs(wy) <= y_cone);
+          if (wx > 0.35) {
+            nx = 1.0; ny = 0.0;
+          } else {
+            const double len = std::hypot(0.56, 1.0);
+            nx = 0.56 / len;
+            ny = sy / len;
           }
         }
       } else if (cfg_.scenario == SupersonicScenario::RocketMachDiamonds) {
-        // Convergent-divergent De Laval bell nozzle wall on left x in [-0.55..-0.10]
+        // Convergent-divergent De Laval bell nozzle wall on left x in [-0.55..-0.14]
+        // Prandtl-Pack shock-cell wavelength lambda ~ 2.61 * R_exit * sqrt(M^2 - 1):
+        // R_exit = 0.072 m gives 4-5 razor-sharp periodic standing Mach shock diamonds across the window!
         const double ay = std::abs(wy);
         const double sy = (wy >= 0.0) ? 1.0 : -1.0;
-        if (wx <= -0.10) {
-          // Inner nozzle radius: convergent throat at x=-0.34 (r=0.095), divergent bell to exit x=-0.10 (r=0.135)
-          const double t = std::clamp((wx - (-0.34)) / 0.24, -1.0, 1.0);
-          const double r_in = (wx < -0.34)
-                                  ? (0.095 + 0.045 * t * t)
-                                  : (0.095 + 0.040 * std::sin(0.5 * kPi * t));
-          const double r_out = r_in + 0.075;
+        if (wx <= -0.14) {
+          const double t = std::clamp((wx - (-0.36)) / 0.22, -1.0, 1.0);
+          const double r_in = (wx < -0.36)
+                                  ? (0.048 + 0.030 * t * t)
+                                  : (0.048 + 0.024 * std::sin(0.5 * kPi * t));
+          const double r_out = r_in + 0.055;
           if (ay >= r_in && ay <= r_out) {
             is_s = true;
-            if (wx > -0.125) {
+            sdf = -dx_;
+            if (wx > -0.165) {
               nx = 1.0; ny = 0.0;
             } else if (ay < 0.5 * (r_in + r_out)) {
               nx = 0.12; ny = -sy * 0.99;
@@ -337,20 +351,25 @@ void SupersonicSchlieren3DSolver::buildGeometryMask() {
         const double th = 15.0 * (kPi / 180.0);
         const double t15 = std::tan(th);
         const double sy = (ly >= 0.0) ? 1.0 : -1.0;
-        if (lx >= -0.10 && lx <= 0.68) {
+        if (lx >= -0.10 - 2.0 * dx_ && lx <= 0.68 + 2.0 * dx_) {
           const double half_y = (lx < 0.29) ? ((lx - (-0.10)) * t15) : ((0.68 - lx) * t15);
-          if (std::abs(ly) <= half_y) {
-            is_s = true;
-            nx = (lx < 0.29) ? -std::sin(th) : std::sin(th);
-            ny = sy * std::cos(th);
-            const double rnx = nx * ca - ny * sa;
-            const double rny = nx * sa + ny * ca;
-            nx = rnx; ny = rny;
-          }
+          sdf = (std::abs(ly) - std::max(0.0, half_y)) * std::cos(th);
+          if (lx < -0.10) sdf = std::hypot(lx - (-0.10), ly);
+          if (lx > 0.68) sdf = std::hypot(lx - 0.68, ly);
+          if (lx >= -0.10 && lx <= 0.68 && std::abs(ly) <= half_y) is_s = true;
+          nx = (lx < 0.29) ? -std::sin(th) : std::sin(th);
+          ny = sy * std::cos(th);
+          const double rnx = nx * ca - ny * sa;
+          const double rny = nx * sa + ny * ca;
+          nx = rnx; ny = rny;
         }
       }
 
       solid_[idx] = is_s ? 1 : 0;
+      const double skin = 1.55 * std::max(dx_, dy_);
+      wall_alpha_[idx] = (!is_s && sdf < skin)
+                             ? static_cast<float>(std::clamp(1.0 - std::max(0.0, sdf) / skin, 0.0, 1.0))
+                             : 0.0f;
       const double nlen = std::max(std::hypot(nx, ny), 1.0e-6);
       wall_nx_[idx] = static_cast<float>(nx / nlen);
       wall_ny_[idx] = static_cast<float>(ny / nlen);
@@ -375,9 +394,32 @@ void SupersonicSchlieren3DSolver::initializeFlow() {
   const float rho0 = 1.0f;
   const float p0 = 1.0f;
   const float c0 = std::sqrt(g * p0 / rho0);
-  const float u_inf = (cfg_.scenario == SupersonicScenario::RocketMachDiamonds)
-                          ? (0.18f * c0)
-                          : static_cast<float>(cfg_.mach_number * c0);
+
+  if (cfg_.scenario == SupersonicScenario::RocketMachDiamonds) {
+    // Pre-seed the supersonic jet column across the tunnel so 5-6 periodic standing Mach shock diamonds
+    // lock crisply across the full optical window right from frame 0!
+    const float p_jet = static_cast<float>(cfg_.nozzle_pressure_ratio) * p0;
+    const float rho_jet = 0.44f * rho0;
+    const float c_jet = std::sqrt(g * p_jet / rho_jet);
+    const float u_jet = static_cast<float>(cfg_.mach_number) * c_jet;
+    const float u_amb = 0.18f * c0;
+    for (int j = 0; j < kGridH; ++j) {
+      const double wy = kYMin + (j + 0.5) * dy_;
+      const double ay = std::abs(wy);
+      const float blend = static_cast<float>(0.5 - 0.5 * std::tanh((ay - 0.072) / 0.011));
+      const float r = rho0 + blend * (rho_jet - rho0);
+      const float u = u_amb + blend * (u_jet - u_amb);
+      const float p = p0 + blend * (p_jet - p0);
+      const float E = p / (g - 1.0f) + 0.5f * r * u * u;
+      for (int i = 0; i < kGridW; ++i) {
+        const int idx = j * kGridW + i;
+        u0_[idx] = r; u1_[idx] = r * u; u2_[idx] = 0.0f; u3_[idx] = E;
+      }
+    }
+    return;
+  }
+
+  const float u_inf = static_cast<float>(cfg_.mach_number * c0);
   const float E0 = p0 / (g - 1.0f) + 0.5f * rho0 * u_inf * u_inf;
 
   for (int j = 0; j < kGridH; ++j) {
@@ -468,20 +510,20 @@ void SupersonicSchlieren3DSolver::advanceEulerStep(double cfl) {
       const double wy = kYMin + (j + 0.5) * dy_;
       const double ay = std::abs(wy);
       // Left boundary ambient co-flow outside nozzle
-      if (ay > 0.20) {
+      if (ay > 0.14) {
         const int idx = j * kGridW;
         pr_[idx] = rho0; pu_[idx] = u_amb; pv_[idx] = 0.0f; pp_[idx] = p0;
         u0_[idx] = rho0; u1_[idx] = rho0 * u_amb; u2_[idx] = 0.0f; u3_[idx] = E_amb;
       }
-      // Supersonic nozzle core injection right up to nozzle exit x = -0.10
+      // Supersonic nozzle core injection right up to nozzle exit x = -0.14
       for (int i = 0; i < kGridW; ++i) {
         const double wx = kXMin + (i + 0.5) * dx_;
-        if (wx > -0.10) break;
+        if (wx > -0.14) break;
         const int idx = j * kGridW + i;
-        if (!solid_[idx] && ay < 0.135) {
+        if (!solid_[idx] && ay < 0.074) {
           // Tiny harmonic shear perturbation at nozzle lip for realistic KH vortices in far plume
-          const float v_pert = (wx > -0.135 && ay > 0.105)
-                                   ? 0.02f * c_jet * static_cast<float>(std::sin(summary_.sim_time_s * 34.0 + wy * 25.0))
+          const float v_pert = (wx > -0.175 && ay > 0.056)
+                                   ? 0.015f * c_jet * static_cast<float>(std::sin(summary_.sim_time_s * 34.0 + wy * 35.0))
                                    : 0.0f;
           pr_[idx] = rho_jet; pu_[idx] = u_jet; pv_[idx] = v_pert; pp_[idx] = p_jet;
           u0_[idx] = rho_jet; u1_[idx] = rho_jet * u_jet; u2_[idx] = rho_jet * v_pert;
@@ -586,15 +628,60 @@ void SupersonicSchlieren3DSolver::advanceEulerStep(double cfl) {
     }
   }
 
-  // Commit with positivity guard
-  for (int idx = 0; idx < kGridW * kGridH; ++idx) {
-    if (solid_[idx]) continue;
-    const float r = std::clamp(n0_[idx], 0.02f, 25.0f);
-    const float ru = n1_[idx];
-    const float rv = n2_[idx];
-    const float ke = 0.5f * (ru * ru + rv * rv) / r;
-    const float E = std::max(n3_[idx], ke + 0.01f * inv_gm1);
-    u0_[idx] = r; u1_[idx] = ru; u2_[idx] = rv; u3_[idx] = E;
+  // Commit with positivity guard + smooth sub-cell slip-wall projection (eliminates Cartesian staircase ripples!)
+  for (int j = 1; j < kGridH - 1; ++j) {
+    const int row = j * kGridW;
+    for (int i = 1; i < kGridW - 1; ++i) {
+      const int idx = row + i;
+      if (solid_[idx]) continue;
+      float r = std::clamp(n0_[idx], 0.02f, 25.0f);
+      float ru = n1_[idx];
+      float rv = n2_[idx];
+      float E = n3_[idx];
+      const float wa = wall_alpha_[idx];
+      if (wa > 1.0e-3f) {
+        // Gently shed inward normal velocity smoothly along the exact analytical surface normal
+        // and apply localized boundary-layer viscosity so slanted Cartesian cells emit ZERO staircase waves!
+        float u = ru / r;
+        float v = rv / r;
+        const float p_cur = std::max(gm1 * (E - 0.5f * r * (u * u + v * v)), 0.01f);
+        const float nx = wall_nx_[idx];
+        const float ny = wall_ny_[idx];
+        const float vn = u * nx + v * ny;
+        if (vn < 0.0f) {
+          const float relax = 0.62f * wa;
+          u -= relax * vn * nx;
+          v -= relax * vn * ny;
+        }
+        // Subtle tangential smoothing along immediate wall skin (kills cell-to-cell sawtooth!)
+        float cnt = 0.0f, sr = 0.0f, su = 0.0f, sv = 0.0f, sp = 0.0f;
+        const int nb[4] = {idx - 1, idx + 1, idx - kGridW, idx + kGridW};
+        for (int k = 0; k < 4; ++k) {
+          if (!solid_[nb[k]]) {
+            const float rk = std::max(n0_[nb[k]], 0.02f);
+            const float uk = n1_[nb[k]] / rk;
+            const float vk = n2_[nb[k]] / rk;
+            const float pk = std::max(gm1 * (n3_[nb[k]] - 0.5f * rk * (uk * uk + vk * vk)), 0.01f);
+            cnt += 1.0f; sr += rk; su += uk; sv += vk; sp += pk;
+          }
+        }
+        float p_out = p_cur;
+        if (cnt > 0.5f) {
+          const float w_visc = 0.14f * wa;
+          const float ic = 1.0f / cnt;
+          r = r * (1.0f - w_visc) + (sr * ic) * w_visc;
+          u = u * (1.0f - w_visc) + (su * ic) * w_visc;
+          v = v * (1.0f - w_visc) + (sv * ic) * w_visc;
+          p_out = p_cur * (1.0f - w_visc) + (sp * ic) * w_visc;
+        }
+        ru = r * u;
+        rv = r * v;
+        E = p_out * inv_gm1 + 0.5f * r * (u * u + v * v);
+      }
+      const float ke = 0.5f * (ru * ru + rv * rv) / r;
+      E = std::max(E, ke + 0.01f * inv_gm1);
+      u0_[idx] = r; u1_[idx] = ru; u2_[idx] = rv; u3_[idx] = E;
+    }
   }
 
   summary_.sim_time_s += static_cast<double>(dt);
@@ -673,6 +760,48 @@ void SupersonicSchlieren3DSolver::rebuildOpticalFieldsAndSummary() {
       thermal_rgba_[off + 1] = temp_k * 0.001f;  // kK
       thermal_rgba_[off + 2] = lap_r * 0.0025f;  // Scaled Shadowgraph caustic curvature
       thermal_rgba_[off + 3] = solid_[idx] ? 1.0f : 0.0f;
+    }
+  }
+
+  // Edge-preserving optical Schlieren micro-filter: suppresses sub-1% staircase acoustic ripples in smooth
+  // expansion regions while keeping real Rankine-Hugoniot shock discontinuities 100% razor-sharp!
+  std::vector<float> smooth_gx(static_cast<std::size_t>(kGridW * kGridH), 0.0f);
+  std::vector<float> smooth_gy(static_cast<std::size_t>(kGridW * kGridH), 0.0f);
+  for (int j = 1; j < kGridH - 1; ++j) {
+    for (int i = 1; i < kGridW - 1; ++i) {
+      const int idx = j * kGridW + i;
+      if (solid_[idx]) continue;
+      const float gx = schlieren_rgba_[idx * 4 + 1];
+      const float gy = schlieren_rgba_[idx * 4 + 2];
+      const float gmag = std::hypot(gx, gy);
+      // Shocks have |grad rho| > 4.5; keep them 100% crisp, gently smooth tiny ripples (< 2.5)
+      const float blend = std::clamp(1.0f - (gmag - 1.5f) / 3.5f, 0.0f, 0.72f);
+      float sx = 0.0f, sy = 0.0f, wsum = 0.0f;
+      for (int dj = -1; dj <= 1; ++dj) {
+        for (int di = -1; di <= 1; ++di) {
+          const int nb = (j + dj) * kGridW + (i + di);
+          if (solid_[nb]) continue;
+          const float w = (di == 0 && dj == 0) ? 4.0f : ((di == 0 || dj == 0) ? 2.0f : 1.0f);
+          sx += schlieren_rgba_[nb * 4 + 1] * w;
+          sy += schlieren_rgba_[nb * 4 + 2] * w;
+          wsum += w;
+        }
+      }
+      if (wsum > 0.0f) {
+        smooth_gx[idx] = gx * (1.0f - blend) + (sx / wsum) * blend;
+        smooth_gy[idx] = gy * (1.0f - blend) + (sy / wsum) * blend;
+      } else {
+        smooth_gx[idx] = gx;
+        smooth_gy[idx] = gy;
+      }
+    }
+  }
+  for (int j = 1; j < kGridH - 1; ++j) {
+    for (int i = 1; i < kGridW - 1; ++i) {
+      const int idx = j * kGridW + i;
+      if (solid_[idx]) continue;
+      schlieren_rgba_[idx * 4 + 1] = smooth_gx[idx];
+      schlieren_rgba_[idx * 4 + 2] = smooth_gy[idx];
     }
   }
 

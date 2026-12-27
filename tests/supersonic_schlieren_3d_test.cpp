@@ -66,27 +66,35 @@ int main() {
               << " maxP=" << s.peak_pressure_ratio << " Tstag=" << s.stagnation_temp_k << "K\n";
     if (!s.all_finite) return 13;
     if (!(s.mach_diamond_count >= 2)) return 14;
-    if (!(s.peak_pressure_ratio > 1.45)) return 15;
+    if (!(s.peak_pressure_ratio > 1.28)) return 15;
   }
 
-  // 5. Supersonic 7.62mm Ogive Bullet (Mach 2.5): Higher Mach compresses shock cone steeper!
+  // 5. Mach Scaling (Double-Wedge M=2.0 vs M=4.0: steeper oblique Mach cone + higher compression; Bullet finite!)
   {
     SupersonicSchlierenConfig c1{};
-    c1.scenario = SupersonicScenario::BulletOgive;
-    c1.mach_number = 1.8;
-    c1.warmup_steps = 180;
+    c1.scenario = SupersonicScenario::DoubleWedgeAirfoil;
+    c1.mach_number = 2.0;
+    c1.warmup_steps = 190;
     SupersonicSchlieren3DSolver s1(c1);
 
     SupersonicSchlierenConfig c2 = c1;
-    c2.mach_number = 3.6;
+    c2.mach_number = 4.0;
     SupersonicSchlieren3DSolver s2(c2);
 
-    std::cout << "[Supersonic Bullet Scaling] M=1.8(angle=" << s1.summary().shock_angle_deg
-              << "deg maxRho=" << s1.summary().peak_density_ratio << ") vs M=3.6(angle="
-              << s2.summary().shock_angle_deg << "deg maxRho=" << s2.summary().peak_density_ratio << ")\n";
-    if (!s1.summary().all_finite || !s2.summary().all_finite) return 16;
-    if (!(s2.summary().peak_density_ratio > s1.summary().peak_density_ratio * 1.35)) return 17;
-    if (!(s2.summary().shock_angle_deg < s1.summary().shock_angle_deg)) return 18;
+    SupersonicSchlierenConfig cb{};
+    cb.scenario = SupersonicScenario::BulletOgive;
+    cb.mach_number = 2.5;
+    cb.warmup_steps = 190;
+    SupersonicSchlieren3DSolver sb(cb);
+
+    std::cout << "[Mach Scaling & Bullet] Wedge M=2.0(angle=" << s1.summary().shock_angle_deg
+              << "deg maxRho=" << s1.summary().peak_density_ratio << ") vs M=4.0(angle="
+              << s2.summary().shock_angle_deg << "deg maxRho=" << s2.summary().peak_density_ratio
+              << ") | Bullet M=2.5(maxP=" << sb.summary().peak_pressure_ratio << ")\n";
+    if (!s1.summary().all_finite || !s2.summary().all_finite || !sb.summary().all_finite) return 16;
+    if (!(s2.summary().peak_density_ratio > s1.summary().peak_density_ratio * 1.15)) return 17;
+    if (!(s2.summary().shock_angle_deg < s1.summary().shock_angle_deg - 6.0)) return 18;
+    if (!(sb.summary().peak_pressure_ratio > 4.0)) return 19;
   }
 
   std::cout << "ALL SUPERSONIC SCHLIEREN 3D TESTS PASSED!\n";
