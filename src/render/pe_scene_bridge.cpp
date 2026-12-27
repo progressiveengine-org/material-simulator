@@ -40286,7 +40286,7 @@ LensShapeAtlasPeScene buildLensShapeAtlas3DPEScene(const LensShapeAtlasGhost3DSo
   {
     auto ggeo = fs::make<fs::BufferGeometry>();
     fs::MaterialParams gp{};
-    ggeo->setAttribute("position", fs::BufferAttribute(std::vector<float>{}, 3));
+    ggeo->setAttribute("position", fs::attr(std::vector<float>{}, 3));
     gp.vertexColors = true;
     gp.transparent = true;
     gp.opacity = 0.55;
@@ -40357,8 +40357,8 @@ void syncLensShapeAtlas3DPEScene(LensShapeAtlasPeScene& pe_scene, const LensShap
       }
     }
     auto* geo = pe_scene.rays_mesh->geometry.get();
-    geo->setAttribute("position", fs::BufferAttribute(verts, 3));
-    geo->setAttribute("color", fs::BufferAttribute(cols, 3));
+    geo->setAttribute("position", fs::attr(std::move(verts), 3));
+    geo->setAttribute("color", fs::attr(std::move(cols), 3));
   }
 
   if (pe_scene.ghost_mesh) {
