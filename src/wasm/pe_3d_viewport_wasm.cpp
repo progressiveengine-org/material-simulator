@@ -1114,6 +1114,16 @@ struct Pe3DViewportApp {
   std::string last_tok_json = "{}";
   std::string last_tok_plot_json = "{}";
 
+  // Scene 132 (Tab #88): 3D Crystal Optical Birefringence, Photoelastic Polariscope & Round-Brilliant Diamond Fire Lab
+  std::string cry_scen = "photoelastic_brazil_disk";
+  double cry_load = 3.2, cry_ana = 90.0, cry_thick = 24.0, cry_pav = 40.75, cry_axis = 45.4;
+  bool cry_rays = true;
+  int cry_view = 1;
+  std::unique_ptr<ms::CrystalBirefringence3DSolver> cry_sim;
+  ms::CrystalBirefringencePeScene cry_pe{};
+  std::string last_cry_json = "{}";
+  std::string last_cry_plot_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -3089,6 +3099,32 @@ struct Pe3DViewportApp {
     orbit.target_zoom = 1.0;
   }
 
+  void rebuildCrystal50() {
+    ms::CrystalBirefringenceConfig c{};
+    c.scenario = ms::parseCrystalScenario(cry_scen);
+    c.load_kn = std::clamp(cry_load, 0.1, 10.0);
+    c.analyzer_deg = std::clamp(cry_ana, 0.0, 180.0);
+    c.crystal_thick_mm = std::clamp(cry_thick, 4.0, 45.0);
+    c.pavilion_deg = std::clamp(cry_pav, 28.0, 48.0);
+    c.optic_axis_deg = std::clamp(cry_axis, 0.0, 90.0);
+    c.show_split_rays = cry_rays;
+    cry_sim = std::make_unique<ms::CrystalBirefringence3DSolver>(c);
+    cry_pe = ms::buildCrystalBirefringence3DPEScene(*cry_sim);
+    const int eff_view = (c.scenario == ms::CrystalOpticsScenario::CalciteDoubleRefract) ? 2
+                       : ((c.scenario == ms::CrystalOpticsScenario::DiamondSpectralFire) ? 3 : cry_view);
+    ms::setCrystalBirefringenceCameraView(cry_pe, eff_view);
+    if (eff_view == 1) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 0.04;
+    } else if (eff_view == 2) {
+      orbit.target_yaw = 0.14; orbit.target_pitch = 1.06;
+    } else if (eff_view == 3) {
+      orbit.target_yaw = 0.58; orbit.target_pitch = 0.34;
+    } else {
+      orbit.target_yaw = 0.30; orbit.target_pitch = 0.18;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
   void rebuildMpmTaylor() {
     if (const auto* al = ms::findSeedMaterial("al_6061_t6")) {
       ms::MlsMpm2DConfig cfg;
@@ -5027,7 +5063,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 131:  // Scene 131 (Tab #87): 3D ITER/SPARC Tokamak Magnetic Confinement Fusion Plasma Reactor!
-      default:
         if (!tok_sim) rebuildTokamak49();
         if (tok_sim && tok_pe.scene) {
           if (!paused) {
@@ -5043,6 +5078,27 @@ struct Pe3DViewportApp {
             tx = 0.0; ty = 0.18; tz = 0.0; dist = 1.38;
           } else {
             tx = 0.0; ty = 0.46; tz = 0.0; dist = 2.15;
+          }
+        }
+        break;
+      case 132:  // Scene 132 (Tab #88): 3D Crystal Optical Birefringence, Photoelastic Polariscope & Diamond Fire!
+      default:
+        if (!cry_sim) rebuildCrystal50();
+        if (cry_sim && cry_pe.scene) {
+          if (!paused) {
+            cry_sim->step(dt);
+            ms::syncCrystalBirefringence3DPEScene(cry_pe, *cry_sim);
+          }
+          sc = cry_pe.scene.get(); cam = cry_pe.camera.get();
+          const auto scen = cry_sim->config().scenario;
+          if (scen == ms::CrystalOpticsScenario::CalciteDoubleRefract || cry_view == 2) {
+            tx = 0.04; ty = 0.14; tz = 0.0; dist = 1.34;
+          } else if (scen == ms::CrystalOpticsScenario::DiamondSpectralFire || cry_view == 3) {
+            tx = 0.0; ty = 0.44; tz = 0.0; dist = 1.28;
+          } else if (scen == ms::CrystalOpticsScenario::PhotoelasticNotchedBar) {
+            tx = 0.0; ty = 0.45; tz = 0.0; dist = 1.66;
+          } else {
+            tx = 0.0; ty = 0.56; tz = 0.0; dist = 1.52;
           }
         }
         break;
@@ -5901,6 +5957,10 @@ struct Pe3DViewportApp {
         title = "D-T Tokamak Plasma Temperature & Optical Emission (10 MK Edge Balmer-Alpha Magenta -> 150 MK Burning Core -> 3.5 MeV Alphas)"; unit = "MK"; lo = 10.0; mid = 150.0; hi = 350.0;
         grad = "linear-gradient(90deg,#1e1b4b,#7e22ce,#ec4899,#f472b6,#fde047,#ffffff)";
         break;
+      case 132:
+        title = "CIE 1931 Michel-Levy Photoelastic Retardance & Crystal Dispersion (0 nm Black -> 1st White/Red -> 2nd Cyan/Gold -> 4th Order)"; unit = "nm"; lo = 0.0; mid = 1300.0; hi = 2600.0;
+        grad = "linear-gradient(90deg,#020617,#e2e8f0,#f59e0b,#dc2626,#4f46e5,#06b6d4,#22c55e,#eab308,#ec4899,#38bdf8)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -5948,7 +6008,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 131);
+  const int next = std::clamp(scene_index, 0, 132);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -6148,6 +6208,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Iconic 3/4 view looking directly into the 270-deg cutaway of the ITER/SPARC Tokamak & burning D-T plasma!
     g_app.orbit.target_yaw = 0.64;
     g_app.orbit.target_pitch = 0.42;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 132 && g_app.active_scene != 132) {
+    // Crisp straight-on Polariscope optical axis view of the Brazilian Disk Michel-Levy rainbow stress fringes!
+    g_app.orbit.target_yaw = 0.0;
+    g_app.orbit.target_pitch = 0.04;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -10644,6 +10709,55 @@ PE3D_EXPORT const char* pe3d_tokamak_plot_json() {
   if (!g_app.tok_sim) g_app.rebuildTokamak49();
   g_app.last_tok_plot_json = g_app.tok_sim ? g_app.tok_sim->lawsonPlotJson() : "{}";
   return g_app.last_tok_plot_json.c_str();
+}
+
+// Scene 132 (Tab #88): 3D Crystal Optical Birefringence, Photoelastic Polariscope & Diamond Spectral Fire
+PE3D_EXPORT void pe3d_set_crystal_params(
+    const char* scen, double load_kn, double ana_deg, double thick_mm, double pav_deg, double axis_deg, int show_rays, int force_reset) {
+  const std::string ns = (scen != nullptr && scen[0] != '\0') ? std::string(scen) : std::string("photoelastic_brazil_disk");
+  const bool need_rebuild = (force_reset != 0) || !g_app.cry_sim || (ns != g_app.cry_scen) ||
+                            (std::abs(pav_deg - g_app.cry_pav) > 0.25 && ns == "diamond_spectral_fire");
+  g_app.cry_scen = ns;
+  g_app.cry_load = std::clamp(load_kn, 0.1, 10.0);
+  g_app.cry_ana = std::clamp(ana_deg, 0.0, 180.0);
+  g_app.cry_thick = std::clamp(thick_mm, 4.0, 45.0);
+  g_app.cry_pav = std::clamp(pav_deg, 28.0, 48.0);
+  g_app.cry_axis = std::clamp(axis_deg, 0.0, 90.0);
+  g_app.cry_rays = (show_rays != 0);
+  if (!g_app.ready) return;
+  if (need_rebuild) {
+    g_app.rebuildCrystal50();
+  } else {
+    ms::CrystalBirefringenceConfig c{};
+    c.scenario = ms::parseCrystalScenario(g_app.cry_scen);
+    c.load_kn = g_app.cry_load;
+    c.analyzer_deg = g_app.cry_ana;
+    c.crystal_thick_mm = g_app.cry_thick;
+    c.pavilion_deg = g_app.cry_pav;
+    c.optic_axis_deg = g_app.cry_axis;
+    c.show_split_rays = g_app.cry_rays;
+    g_app.cry_sim->updateLiveControls(c);
+    if (g_app.cry_pe.scene) ms::syncCrystalBirefringence3DPEScene(g_app.cry_pe, *g_app.cry_sim);
+  }
+}
+PE3D_EXPORT void pe3d_crystal_set_view(int view_idx) {
+  g_app.cry_view = std::clamp(view_idx, 0, 3);
+  if (g_app.cry_pe.scene) ms::setCrystalBirefringenceCameraView(g_app.cry_pe, g_app.cry_view);
+  if (g_app.cry_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.04; }
+  else if (g_app.cry_view == 2) { g_app.orbit.target_yaw = 0.14; g_app.orbit.target_pitch = 1.06; }
+  else if (g_app.cry_view == 3) { g_app.orbit.target_yaw = 0.58; g_app.orbit.target_pitch = 0.34; }
+  else { g_app.orbit.target_yaw = 0.30; g_app.orbit.target_pitch = 0.18; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_crystal_status_json() {
+  if (!g_app.cry_sim) g_app.rebuildCrystal50();
+  g_app.last_cry_json = g_app.cry_sim ? g_app.cry_sim->statusJson() : "{}";
+  return g_app.last_cry_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_crystal_plot_json() {
+  if (!g_app.cry_sim) g_app.rebuildCrystal50();
+  g_app.last_cry_plot_json = g_app.cry_sim ? g_app.cry_sim->spectrumPlotJson() : "{}";
+  return g_app.last_cry_plot_json.c_str();
 }
 
 }  // extern "C"

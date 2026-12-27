@@ -36219,6 +36219,604 @@ void syncTokamakFusion3DPEScene(TokamakFusionPeScene& pe_scene, const TokamakPla
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 132 (Tab #88): 3D Crystal Optical Birefringence (Iceland Spar Calcite
+// Double Refraction), Photoelastic Stress-Optic Polariscope & Diamond Fire!
+// ============================================================================
+namespace {
+
+// Exact CIE 1931 Michel-Levy Crossed-Polarizer Photoelasticity Shader (Brazilian Disk & Kirsch Notched Beam!)
+const char* kPhotoelasticVS = R"(
+varying vec3 vLocalPos;
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+void main() {
+  vLocalPos = position;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kPhotoelasticFS = R"(
+precision highp float;
+uniform sampler2D uLevyTex;    // 256x1 GL_RGBA32F exact CIE 1931 Michel-Levy crossed-polarizer LUT (0..2600 nm)
+uniform vec4 uCryParams;       // x=time, y=scenario_id, z=load_kn, w=analyzer_rad
+uniform vec4 uCryExtra;        // x=shift_norm, y=malus_o, z=malus_e, w=brilliance
+varying vec3 vLocalPos;
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+
+vec3 sampleLevy(float gamma_nm) {
+  float g = gamma_nm;
+  if (g > 2600.0) {
+    // Authentic high-order (>4th order) photoelastic pastel pink-green repeating fringes near contact platens!
+    g = 1950.0 + mod(g - 1950.0, 620.0);
+  }
+  float u = clamp(g / 2600.0, 0.0, 1.0);
+  float fx = u * 255.0;
+  float x0 = floor(fx);
+  float fr = fx - x0;
+  vec3 c0 = texture2D(uLevyTex, vec2((x0 + 0.5) / 256.0, 0.5)).rgb;
+  vec3 c1 = texture2D(uLevyTex, vec2((min(x0 + 1.0, 255.0) + 0.5) / 256.0, 0.5)).rgb;
+  return mix(c0, c1, fr);
+}
+
+void main() {
+  int scen = int(uCryParams.y + 0.5);
+  float load_kn = uCryParams.z;
+  float ana = uCryParams.w;
+
+  float stress_diff = 0.0;
+  float princ_ang = 0.0;
+  if (scen == 3) {
+    // 4-Point Bending Polycarbonate Bar with Central Circular Hole (Kirsch K_t = 3.0 stress concentration!)
+    vec2 p = vLocalPos.xy / vec2(0.62, 0.22);
+    float r = length(p * vec2(1.0, 0.72));
+    float a_hole = 0.28;
+    if (r < a_hole) discard;
+    float r_n = a_hole / max(r, a_hole);
+    float r2 = r_n * r_n;
+    float r4 = r2 * r2;
+    float phi = atan(p.y, p.x);
+    // Bending moment M(x) peaks in middle span + Kirsch stress concentration around circular hole!
+    float bend = abs(p.y) * (1.0 - 0.35 * p.x * p.x);
+    float kirsch = (1.0 + 0.5 * r2 + 1.5 * r4 * cos(2.0 * phi)) * (0.45 + 0.85 * abs(sin(phi)));
+    // Plus localized contact fringes at loading pins
+    float pin1 = 0.14 / (length(p - vec2(-0.36, 0.98)) * length(p - vec2(-0.36, 0.98)) + 0.025);
+    float pin2 = 0.14 / (length(p - vec2( 0.36, 0.98)) * length(p - vec2( 0.36, 0.98)) + 0.025);
+    stress_diff = (bend * 1.45 + kirsch * 0.92 + (pin1 + pin2) * 0.25) * load_kn * 180.0;
+    princ_ang = phi;
+  } else {
+    // Exact Hertz-Frocht Diametrally Compressed Brazilian Disk (loads at top (0,+1) and bottom (0,-1))!
+    // Cylinder mesh rotated X=pi/2 -> disk face lies in local XZ plane (u = x/0.42, v = z/0.42)!
+    vec2 uv_d = vLocalPos.xz / 0.42;
+    float r2 = dot(uv_d, uv_d);
+    float r1_sq = uv_d.x * uv_d.x + (1.0 - uv_d.y) * (1.0 - uv_d.y) + 0.010;
+    float r2_sq = uv_d.x * uv_d.x + (1.0 + uv_d.y) * (1.0 + uv_d.y) + 0.010;
+    float frocht = max(1.0 - r2, 0.0) / max(r1_sq * r2_sq, 0.008);
+    stress_diff = frocht * load_kn * 410.0;
+    princ_ang = 0.5 * atan(2.0 * uv_d.x * uv_d.y, uv_d.y * uv_d.y - uv_d.x * uv_d.x + 0.001);
+  }
+
+  // Analyzer rotation continuously blends Dark-Field (crossed, ana=pi/2 -> zero-stress black) & Bright-Field (ana=0 -> white!)
+  float s_ana = sin(ana);
+  float c_ana = cos(ana);
+  float dark_w = s_ana * s_ana;
+  float bright_w = c_ana * c_ana;
+  // Subtle linear polariscope isoclinic extinction cross (dark brushes sweeping with analyzer angle!)
+  float s_iso = sin(2.0 * (princ_ang - ana));
+  float isoclinic = 0.28 + 0.72 * (s_iso * s_iso);
+
+  vec3 col_dark = sampleLevy(stress_diff) * mix(0.68, 1.0, isoclinic);
+  vec3 col_bright = vec3(1.0) - sampleLevy(stress_diff) * 0.88;
+  vec3 col = col_dark * dark_w + col_bright * bright_w;
+
+  // Glossy polycarbonate Fresnel edge specular highlight so the disk feels physically solid & glass-clear!
+  vec3 N = normalize(vNormalW);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  vec3 L = normalize(vec3(0.5, 0.9, 0.6));
+  float fres = pow(max(0.0, 1.0 - abs(dot(N, V))), 3.0);
+  float spec = pow(max(dot(reflect(-L, N), V), 0.0), 72.0);
+  col = col * (0.92 + 0.16 * fres) + vec3(0.95, 0.98, 1.00) * (spec * 0.45 + fres * 0.16);
+  gl_FragColor = vec4(clamp(col, 0.0, 1.25), 0.96);
+}
+)";
+
+// High-Contrast Optical Calibration Target Sheet underneath the Iceland Spar Calcite Crystal!
+const char* kCalibTargetVS = R"(
+varying vec3 vWorldPos;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kCalibTargetFS = R"(
+precision highp float;
+varying vec3 vWorldPos;
+
+float evalOpticalTarget(vec2 p) {
+  // High-contrast dark ink on crisp ivory optical test card:
+  // Concentric calibration bullseye rings + sharp crosshairs + precision parallel grating bars!
+  float r = length(p);
+  float rings = smoothstep(0.012, 0.004, abs(fract(r * 7.5 + 0.5) - 0.5) / 7.5) * step(r, 0.58);
+  float axis_x = smoothstep(0.011, 0.004, abs(p.y)) * step(abs(p.x), 0.68);
+  float axis_y = smoothstep(0.011, 0.004, abs(p.x)) * step(abs(p.y), 0.52);
+  // Thick bold resolution bars in upper & lower zones so Calcite double-image shift is unmistakable!
+  float bars = step(0.5, fract(p.x * 9.0)) * step(0.14, abs(p.y)) * step(abs(p.y), 0.25) * step(abs(p.x), 0.44);
+  return clamp(max(max(rings, bars), max(axis_x, axis_y)), 0.0, 1.0);
+}
+
+void main() {
+  float ink = evalOpticalTarget(vWorldPos.xz);
+  vec3 paper = vec3(0.88, 0.90, 0.92);
+  vec3 black_ink = vec3(0.04, 0.06, 0.10);
+  // Fine outer metric border
+  float border = smoothstep(0.015, 0.005, abs(max(abs(vWorldPos.x) - 0.72, abs(vWorldPos.z) - 0.54)));
+  vec3 col = mix(paper, black_ink, clamp(ink + border, 0.0, 1.0));
+  gl_FragColor = vec4(col, 1.0);
+}
+)";
+
+// Iceland Spar Calcite Rhombohedron Dual-Ray Birefringent Refraction Shader (Exact O-Ray + Shifted E-Ray + Malus's Law!)
+const char* kCalciteRhomboVS = R"(
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kCalciteRhomboFS = R"(
+precision highp float;
+uniform vec4 uCryParams;  // x=time, y=scenario_id, z=load_kn, w=analyzer_rad
+uniform vec4 uCryExtra;   // x=shift_world, y=malus_o, z=malus_e, w=brilliance
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+
+float evalOpticalTarget(vec2 p) {
+  float r = length(p);
+  float rings = smoothstep(0.012, 0.004, abs(fract(r * 7.5 + 0.5) - 0.5) / 7.5) * step(r, 0.58);
+  float axis_x = smoothstep(0.011, 0.004, abs(p.y)) * step(abs(p.x), 0.68);
+  float axis_y = smoothstep(0.011, 0.004, abs(p.x)) * step(abs(p.y), 0.52);
+  float bars = step(0.5, fract(p.x * 9.0)) * step(0.14, abs(p.y)) * step(abs(p.y), 0.25) * step(abs(p.x), 0.44);
+  return clamp(max(max(rings, bars), max(axis_x, axis_y)), 0.0, 1.0);
+}
+
+void main() {
+  vec3 N = normalize(vNormalW);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  vec3 I = -V;
+  // Refract ordinary ray through Iceland Spar (n_o = 1.658) down to target plane y = 0.02!
+  vec3 R_o = refract(I, N, 1.0 / 1.658);
+  float t_hit = (0.02 - vWorldPos.y) / min(R_o.y, -0.15);
+  vec2 hit_o = vWorldPos.xz + R_o.xz * clamp(t_hit, 0.0, 2.0);
+  // Extraordinary ray walks off laterally along the crystal's principal section (+X) by exact Huygens-Fresnel shift!
+  vec2 hit_e = hit_o - vec2(uCryExtra.x, uCryExtra.x * 0.22);
+
+  float ink_o = evalOpticalTarget(hit_o);
+  float ink_e = evalOpticalTarget(hit_e);
+
+  // Exact Malus's Law weighting: analyzer rotates smoothly between pure o-image, 50/50 doubled image, and pure e-image!
+  float w_o = uCryExtra.y;
+  float w_e = uCryExtra.z;
+  vec3 img_o = mix(vec3(0.88, 0.92, 0.96), vec3(0.02, 0.14, 0.28), ink_o);  // Subtle cyan tint on o-ray ink
+  vec3 img_e = mix(vec3(0.92, 0.89, 0.95), vec3(0.28, 0.03, 0.18), ink_e);  // Subtle magenta tint on e-ray ink
+  vec3 refr_col = img_o * w_o + img_e * w_e;
+
+  // Glossy crystal Fresnel reflection & sharp studio cleavage-facet specular highlights
+  float fres = pow(max(0.0, 1.0 - abs(dot(N, V))), 3.2);
+  vec3 L1 = normalize(vec3(0.65, 0.92, 0.55));
+  float spec = pow(max(dot(reflect(-L1, N), V), 0.0), 96.0);
+  vec3 col = mix(refr_col, vec3(0.84, 0.93, 1.00), fres * 0.62) + vec3(1.0) * spec * 1.15;
+  gl_FragColor = vec4(col, 0.94);
+}
+)";
+
+// 57-Facet Tolkowsky Round-Brilliant Cut Diamond Chromatic Dispersion & Internal TIR Fire Shader (n = 2.417)!
+const char* kDiamondFireVS = R"(
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+varying vec3 vLocalPos;
+void main() {
+  vLocalPos = position;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kDiamondFireFS = R"(
+precision highp float;
+uniform vec4 uCryParams;  // x=time, y=scenario_id, z=load_kn, w=analyzer_rad
+uniform vec4 uCryExtra;   // x=shift_world, y=malus_o, z=malus_e, w=brilliance
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+varying vec3 vLocalPos;
+
+float envSparkle(vec3 d, float tm) {
+  float a = atan(d.z, d.x) + tm * 0.45;
+  float el = d.y;
+  float s1 = pow(max(0.0, cos(a * 6.0) * cos(el * 9.0)), 6.0);
+  float s2 = pow(max(0.0, sin(a * 11.0 - el * 14.0)), 10.0);
+  float softbox = smoothstep(0.62, 0.96, d.y) * 0.95;
+  return clamp(softbox + s1 * 1.35 + s2 * 1.85, 0.0, 2.2);
+}
+
+void main() {
+  vec3 N = normalize(vNormalW);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  vec3 I = -V;
+  float tm = uCryParams.x;
+  float brill = clamp(uCryExtra.w, 0.15, 1.0);
+
+  // Diamond Schlick Fresnel F0 = ((2.417-1)/(2.417+1))^2 = 0.172 (4x higher brilliance than glass!)
+  float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+  float fres = 0.172 + 0.828 * pow(1.0 - ndv, 4.2);
+
+  // Separate R (n=2.41), G (n=2.425), B (n=2.454) chromatic refracted internal pavilion bounce directions!
+  vec3 r_red = reflect(refract(I, N, 1.0 / 2.410), normalize(vLocalPos + vec3(0.0, 0.4, 0.0)));
+  vec3 r_grn = reflect(refract(I, N, 1.0 / 2.428), normalize(vLocalPos + vec3(0.0, 0.4, 0.0)));
+  vec3 r_blu = reflect(refract(I, N, 1.0 / 2.455), normalize(vLocalPos + vec3(0.0, 0.4, 0.0)));
+
+  // High-dispersion prismatic rainbow "fire" bursts inside facets (dimmed if shallow/deep leaky cut!)
+  vec3 fire = vec3(envSparkle(r_red, tm), envSparkle(r_grn, tm + 0.08), envSparkle(r_blu, tm + 0.16)) * brill;
+  vec3 refl = vec3(envSparkle(reflect(I, N), tm * 0.5)) * vec3(0.92, 0.96, 1.00);
+  // Crisp facet edge gleam
+  vec3 L = normalize(vec3(0.55, 0.92, 0.65));
+  float spec = pow(max(dot(reflect(-L, N), V), 0.0), 120.0);
+
+  vec3 col = mix(fire * 1.15, refl * 1.10, fres) + vec3(1.0) * spec * 1.35;
+  gl_FragColor = vec4(clamp(col, 0.0, 1.6), 0.95);
+}
+)";
+
+// Build genuine skewed 78-deg/102-deg Iceland Spar Calcite Cleavage Rhombohedron (flat faceted normals!)
+std::shared_ptr<fs::BufferGeometry> buildCalciteRhombohedronGeo(double w, double h, double d, double shear_x) {
+  // 8 vertices of a skewed cleavage rhombohedron sitting on y = 0.025 .. 0.025 + h
+  const float x0 = static_cast<float>(-0.5 * w), x1 = static_cast<float>(0.5 * w);
+  const float y0 = 0.025f, y1 = static_cast<float>(0.025 + h);
+  const float z0 = static_cast<float>(-0.5 * d), z1 = static_cast<float>(0.5 * d);
+  const float sx = static_cast<float>(shear_x);
+  const float sz = static_cast<float>(shear_x * 0.28);
+  const float V[8][3] = {
+      {x0, y0, z0}, {x1, y0, z0}, {x1, y0, z1}, {x0, y0, z1},
+      {x0 + sx, y1, z0 + sz}, {x1 + sx, y1, z0 + sz}, {x1 + sx, y1, z1 + sz}, {x0 + sx, y1, z1 + sz}};
+  const int F[6][4] = {
+      {4, 7, 6, 5}, {0, 1, 2, 3}, {3, 2, 6, 7}, {1, 0, 4, 5}, {2, 1, 5, 6}, {0, 3, 7, 4}};
+  std::vector<float> pos, nrm;
+  std::vector<std::uint32_t> idx;
+  for (int f = 0; f < 6; ++f) {
+    const float* a = V[F[f][0]];
+    const float* b = V[F[f][1]];
+    const float* c = V[F[f][2]];
+    const float* q = V[F[f][3]];
+    const float ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const float vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const float nl = std::max(std::sqrt(nx * nx + ny * ny + nz * nz), 1.0e-6f);
+    nx /= nl; ny /= nl; nz /= nl;
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3u);
+    for (const float* p : {a, b, c, q}) {
+      pos.insert(pos.end(), {p[0], p[1], p[2]});
+      nrm.insert(nrm.end(), {nx, ny, nz});
+    }
+    idx.insert(idx.end(), {base, base + 1, base + 2, base, base + 2, base + 3});
+  }
+  auto g = fs::make<fs::BufferGeometry>();
+  g->setAttribute("position", fs::attr(std::move(pos), 3));
+  g->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  g->setIndex(idx);
+  g->computeBoundingSphere();
+  return g;
+}
+
+// Build crisp flat-faceted Tolkowsky Round-Brilliant Cut Diamond (Table + 16 Crown Facets + Girdle + 16 Pavilion Facets!)
+std::shared_ptr<fs::BufferGeometry> buildTolkowskyDiamondGeo(double radius, double pavilion_deg) {
+  const int n = 16;
+  const double r_table = radius * 0.56;
+  const double y_girdle = 0.0;
+  const double y_table = radius * 0.32;
+  const double y_culet = -radius * std::tan(std::clamp(pavilion_deg, 28.0, 48.0) * (3.14159265 / 180.0));
+
+  std::vector<float> pos, nrm;
+  std::vector<std::uint32_t> idx;
+  auto addTri = [&](const std::array<float, 3>& a, const std::array<float, 3>& b, const std::array<float, 3>& c) {
+    const float ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const float vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const float nl = std::max(std::sqrt(nx * nx + ny * ny + nz * nz), 1.0e-6f);
+    nx /= nl; ny /= nl; nz /= nl;
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3u);
+    for (const auto& p : {a, b, c}) {
+      pos.insert(pos.end(), {p[0], p[1], p[2]});
+      nrm.insert(nrm.end(), {nx, ny, nz});
+    }
+    idx.insert(idx.end(), {base, base + 1, base + 2});
+  };
+
+  const std::array<float, 3> top_c = {0.0f, static_cast<float>(y_table), 0.0f};
+  const std::array<float, 3> bot_c = {0.0f, static_cast<float>(y_culet), 0.0f};
+  for (int i = 0; i < n; ++i) {
+    const double a0 = (static_cast<double>(i) / n) * 2.0 * 3.14159265;
+    const double a1 = (static_cast<double>(i + 1) / n) * 2.0 * 3.14159265;
+    const double am = 0.5 * (a0 + a1);
+    const std::array<float, 3> t0 = {static_cast<float>(r_table * std::cos(a0)), static_cast<float>(y_table), static_cast<float>(r_table * std::sin(a0))};
+    const std::array<float, 3> t1 = {static_cast<float>(r_table * std::cos(a1)), static_cast<float>(y_table), static_cast<float>(r_table * std::sin(a1))};
+    const std::array<float, 3> g0 = {static_cast<float>(radius * std::cos(a0)), static_cast<float>(y_girdle), static_cast<float>(radius * std::sin(a0))};
+    const std::array<float, 3> g1 = {static_cast<float>(radius * std::cos(a1)), static_cast<float>(y_girdle), static_cast<float>(radius * std::sin(a1))};
+    const std::array<float, 3> gm = {static_cast<float>(radius * 0.80 * std::cos(am)), static_cast<float>(y_table * 0.54), static_cast<float>(radius * 0.80 * std::sin(am))};
+    // Flat table facet
+    addTri(top_c, t1, t0);
+    // Star + Bezel crown facets
+    addTri(t0, t1, gm);
+    addTri(t0, gm, g0);
+    addTri(t1, g1, gm);
+    addTri(gm, g1, g0);
+    // Deep pavilion facets down to culet!
+    addTri(g0, g1, bot_c);
+  }
+
+  auto g = fs::make<fs::BufferGeometry>();
+  g->setAttribute("position", fs::attr(std::move(pos), 3));
+  g->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  g->setIndex(idx);
+  g->computeBoundingSphere();
+  return g;
+}
+
+// Helper to create a glowing optical laser beam segment between two 3D points!
+std::shared_ptr<fs::Mesh> buildLaserSegmentMesh(
+    const std::array<float, 3>& a, const std::array<float, 3>& b, float radius, const fs::MaterialPtr& mat) {
+  const double dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+  const double len = std::sqrt(dx * dx + dy * dy + dz * dz);
+  if (len < 1.0e-4) return nullptr;
+  auto m = fs::make<fs::Mesh>(fs::cylinderGeometry(radius, radius, len, 8), mat);
+  m->position.set(0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1]), 0.5 * (a[2] + b[2]));
+  // Align local +Y axis along unit vector (dx, dy, dz)/len
+  const double ux = dx / len, uy = dy / len, uz = dz / len;
+  // Build orthonormal frame with Y = (ux, uy, uz)
+  const std::array<double, 3> ny = {ux, uy, uz};
+  const std::array<double, 3> ref = (std::abs(uy) < 0.92) ? std::array<double, 3>{0.0, 1.0, 0.0} : std::array<double, 3>{1.0, 0.0, 0.0};
+  const double tx_raw = ny[1] * ref[2] - ny[2] * ref[1];
+  const double ty_raw = ny[2] * ref[0] - ny[0] * ref[2];
+  const double tz_raw = ny[0] * ref[1] - ny[1] * ref[0];
+  const double tl = std::max(std::sqrt(tx_raw * tx_raw + ty_raw * ty_raw + tz_raw * tz_raw), 1.0e-6);
+  const std::array<double, 3> tz_v = {tx_raw / tl, ty_raw / tl, tz_raw / tl};
+  const std::array<double, 3> bx_v = {0.0, 0.0, 0.0};
+  setObjectFrameQuaternion(*m, bx_v, ny, tz_v);
+  return m;
+}
+
+}  // namespace
+
+void setCrystalBirefringenceCameraView(CrystalBirefringencePeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // Straight-on Polariscope Optical Axis (textbook photoelastic rainbow symmetry!)
+    pe_scene.camera->position.set(0.0, 0.56, 1.48);
+    pe_scene.camera->lookAt(0.0, 0.56, 0.0);
+  } else if (pe_scene.view_mode == 2) {
+    // High-angle top-down view looking directly through Iceland Spar Calcite at doubled grid!
+    pe_scene.camera->position.set(0.10, 1.24, 0.62);
+    pe_scene.camera->lookAt(0.04, 0.16, 0.0);
+  } else if (pe_scene.view_mode == 3) {
+    // Diamond Crown & Spectral Fire Close-Up Macro
+    pe_scene.camera->position.set(0.68, 0.88, 1.02);
+    pe_scene.camera->lookAt(0.0, 0.46, 0.0);
+  } else {
+    // 0: 3/4 Optical Bench Hero
+    pe_scene.camera->position.set(0.46, 0.72, 1.54);
+    pe_scene.camera->lookAt(0.0, 0.50, 0.0);
+  }
+  pe_scene.camera->updateProjectionMatrix();
+}
+
+CrystalBirefringencePeScene buildCrystalBirefringence3DPEScene(const CrystalBirefringence3DSolver& sim) {
+  CrystalBirefringencePeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->background = fs::Color(0x03050bu);
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 10.0, 0.02, 40.0);
+
+  auto amb = fs::ambientLight(fs::Color(0x94a3b8u), 0.44);
+  out.scene->add(amb);
+  auto key = fs::directionalLight(fs::Color(0xf8fafcu), 1.38);
+  key->position.set(1.5, 2.5, 1.8);
+  out.scene->add(key);
+  auto rim = fs::directionalLight(fs::Color(0x38bdf8u), 0.78);
+  rim->position.set(-1.6, 1.2, -1.4);
+  out.scene->add(rim);
+
+  // 256x1 GL_RGBA32F Exact CIE 1931 Michel-Levy Photoelastic Color Chart LUT
+  {
+    std::vector<float> lut = sim.michelLevyLutRGBA();
+    out.levy_tex = fs::dataTextureFloat(
+        std::move(lut), CrystalBirefringence3DSolver::kMichelLevyLutW, 1, fs::PixelFormat::RGBA);
+    out.levy_tex->wrapS = fs::Wrapping::ClampToEdge;
+    out.levy_tex->wrapT = fs::Wrapping::ClampToEdge;
+    out.levy_tex->magFilter = fs::Filter::Nearest;
+    out.levy_tex->minFilter = fs::Filter::Nearest;
+    out.levy_tex->generateMipmaps = false;
+  }
+
+  out.cry_params_u = fs::uniform(fs::Vector4(0.0, 0.0, 3.2, 1.5708));
+  out.cry_extra_u = fs::uniform(fs::Vector4(0.09, 0.5, 0.5, 0.94));
+  out.rig_group = fs::make<fs::Group>();
+  out.rays_group = fs::make<fs::Group>();
+
+  // Sleek dark obsidian optical studio baseplate
+  fs::MaterialParams base_p{};
+  base_p.color = fs::Color(0x0a101du); base_p.specular = fs::Color(0x475569u); base_p.shininess = 75.0;
+  auto base = fs::make<fs::Mesh>(fs::boxGeometry(2.2, 0.04, 1.6), fs::phong(base_p));
+  base->position.set(0.0, -0.02, 0.0);
+  out.rig_group->add(base);
+
+  fs::MaterialParams steel_p{};
+  steel_p.color = fs::Color(0x64748bu); steel_p.specular = fs::Color(0xf8fafcu); steel_p.shininess = 115.0;
+  fs::MaterialParams brass_p{};
+  brass_p.color = fs::Color(0xd99b26u); brass_p.specular = fs::Color(0xfef3c7u); brass_p.shininess = 110.0;
+
+  const auto scen = sim.config().scenario;
+  if (scen == CrystalOpticsScenario::PhotoelasticBrazilDisk || scen == CrystalOpticsScenario::PhotoelasticNotchedBar) {
+    // Machined Universal Testing Machine Polariscope Loading Frame + Specimen!
+    auto bot_platen = fs::make<fs::Mesh>(fs::boxGeometry(1.38, 0.08, 0.34), fs::phong(steel_p));
+    bot_platen->position.set(0.0, 0.10, 0.0);
+    out.rig_group->add(bot_platen);
+
+    const double top_y = (scen == CrystalOpticsScenario::PhotoelasticNotchedBar) ? 0.80 : 1.02;
+    auto top_platen = fs::make<fs::Mesh>(fs::boxGeometry(1.38, 0.08, 0.34), fs::phong(steel_p));
+    top_platen->position.set(0.0, top_y, 0.0);
+    out.rig_group->add(top_platen);
+
+    for (double sx : {-0.62, 0.62}) {
+      auto col = fs::make<fs::Mesh>(fs::cylinderGeometry(0.028, 0.028, top_y + 0.08, 20), fs::phong(steel_p));
+      col->position.set(sx, 0.5 * (top_y + 0.08), 0.0);
+      out.rig_group->add(col);
+    }
+
+    // Precision brass polarizer bezel ring behind specimen framing the optical aperture
+    auto pol_ring = fs::make<fs::Mesh>(fs::torusGeometry(0.54, 0.022, 14, 56), fs::phong(brass_p));
+    pol_ring->position.set(0.0, (scen == CrystalOpticsScenario::PhotoelasticNotchedBar) ? 0.45 : 0.56, -0.22);
+    out.rig_group->add(pol_ring);
+
+    fs::MaterialParams pp{};
+    pp.side = fs::Side::Double;
+    pp.transparent = true;
+    auto pmat = fs::shaderMaterial(
+        kPhotoelasticVS, kPhotoelasticFS,
+        {{"uLevyTex", fs::uniform(out.levy_tex)}, {"uCryParams", out.cry_params_u}, {"uCryExtra", out.cry_extra_u}},
+        pp);
+
+    if (scen == CrystalOpticsScenario::PhotoelasticNotchedBar) {
+      out.specimen_mesh = fs::make<fs::Mesh>(fs::boxGeometry(1.24, 0.44, 0.11), pmat);
+      out.specimen_mesh->position.set(0.0, 0.45, 0.0);
+      // 4-point bending steel contact rollers (2 bottom outer, 2 top inner)
+      for (double rx : {-0.48, 0.48}) {
+        auto r_bot = fs::make<fs::Mesh>(fs::cylinderGeometry(0.032, 0.032, 0.20, 18), fs::phong(brass_p));
+        r_bot->rotation.set(1.5707963, 0.0, 0.0);
+        r_bot->position.set(rx, 0.20, 0.0);
+        out.rig_group->add(r_bot);
+      }
+      for (double rx : {-0.22, 0.22}) {
+        auto r_top = fs::make<fs::Mesh>(fs::cylinderGeometry(0.032, 0.032, 0.20, 18), fs::phong(brass_p));
+        r_top->rotation.set(1.5707963, 0.0, 0.0);
+        r_top->position.set(rx, 0.70, 0.0);
+        out.rig_group->add(r_top);
+      }
+    } else {
+      // Polycarbonate Brazilian Disk standing vertically facing the polariscope camera!
+      out.specimen_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.42, 0.42, 0.12, 64), pmat);
+      out.specimen_mesh->rotation.set(1.5707963, 0.0, 0.0);
+      out.specimen_mesh->position.set(0.0, 0.56, 0.0);
+    }
+    out.scene->add(out.specimen_mesh);
+  } else if (scen == CrystalOpticsScenario::CalciteDoubleRefract) {
+    // 1. High-Contrast Optical Calibration Target Card resting at y = 0.015!
+    fs::MaterialParams tp{};
+    tp.side = fs::Side::Double;
+    auto tmat = fs::shaderMaterial(kCalibTargetVS, kCalibTargetFS, {}, tp);
+    auto card = fs::make<fs::Mesh>(fs::planeGeometry(1.55, 1.15), tmat);
+    card->rotation.set(-1.5707963, 0.0, 0.0);
+    card->position.set(0.0, 0.015, 0.0);
+    out.rig_group->add(card);
+
+    // 2. Natural Iceland Spar Calcite Cleavage Rhombohedron showing crisp DOUBLED optical target underneath!
+    fs::MaterialParams cp{};
+    cp.transparent = true;
+    cp.side = fs::Side::Front;
+    auto cmat = fs::shaderMaterial(
+        kCalciteRhomboVS, kCalciteRhomboFS,
+        {{"uCryParams", out.cry_params_u}, {"uCryExtra", out.cry_extra_u}},
+        cp);
+    out.specimen_mesh = fs::make<fs::Mesh>(buildCalciteRhombohedronGeo(0.56, 0.34, 0.44, 0.14), cmat);
+    out.scene->add(out.specimen_mesh);
+  } else {
+    // 57-Facet Tolkowsky Round-Brilliant Cut Diamond over Black Velvet Gemological Pedestal!
+    fs::MaterialParams ped_p{};
+    ped_p.color = fs::Color(0x0b0f1au); ped_p.specular = fs::Color(0x334155u); ped_p.shininess = 48.0;
+    auto ped = fs::make<fs::Mesh>(fs::cylinderGeometry(0.76, 0.82, 0.06, 56), fs::phong(ped_p));
+    ped->position.set(0.0, 0.03, 0.0);
+    out.rig_group->add(ped);
+
+    // Subtle brass jewelers prong cradle underneath culet
+    auto ring = fs::make<fs::Mesh>(fs::torusGeometry(0.18, 0.012, 10, 40), fs::phong(brass_p));
+    ring->rotation.set(1.5707963, 0.0, 0.0);
+    ring->position.set(0.0, 0.14, 0.0);
+    out.rig_group->add(ring);
+
+    fs::MaterialParams dp{};
+    dp.transparent = true;
+    dp.side = fs::Side::Double;
+    auto dmat = fs::shaderMaterial(
+        kDiamondFireVS, kDiamondFireFS,
+        {{"uCryParams", out.cry_params_u}, {"uCryExtra", out.cry_extra_u}},
+        dp);
+    out.specimen_mesh = fs::make<fs::Mesh>(buildTolkowskyDiamondGeo(0.36, sim.config().pavilion_deg), dmat);
+    out.specimen_mesh->position.set(0.0, 0.50, 0.0);
+    out.scene->add(out.specimen_mesh);
+  }
+
+  // Build glowing 3D laser ray segments for Calcite o/e split or Diamond 7-color spectral fire!
+  if (sim.config().show_split_rays && !sim.rayPaths().empty()) {
+    for (const auto& rp : sim.rayPaths()) {
+      fs::MaterialParams lp{};
+      const uint32_t hex = (static_cast<uint32_t>(std::clamp(rp.r, 0.0f, 1.0f) * 255.0f) << 16) |
+                           (static_cast<uint32_t>(std::clamp(rp.g, 0.0f, 1.0f) * 255.0f) << 8) |
+                           static_cast<uint32_t>(std::clamp(rp.b, 0.0f, 1.0f) * 255.0f);
+      lp.color = fs::Color(hex);
+      lp.emissive = fs::Color(hex);
+      lp.transparent = true;
+      lp.opacity = std::clamp(static_cast<double>(rp.intensity) * 0.85, 0.20, 0.92);
+      lp.blending = fs::Blending::Additive;
+      lp.depthWrite = false;
+      auto lmat = fs::phong(lp);
+      const float rad = (scen == CrystalOpticsScenario::CalciteDoubleRefract) ? 0.011f : 0.0065f;
+      if (auto s1 = buildLaserSegmentMesh(rp.p0, rp.p1, rad, lmat)) out.rays_group->add(s1);
+      if (auto s2 = buildLaserSegmentMesh(rp.p1, rp.p2, rad, lmat)) out.rays_group->add(s2);
+      if (auto s3 = buildLaserSegmentMesh(rp.p2, rp.p3, rad, lmat)) out.rays_group->add(s3);
+    }
+  }
+
+  out.scene->add(out.rig_group);
+  out.scene->add(out.rays_group);
+
+  const int def_v = (scen == CrystalOpticsScenario::CalciteDoubleRefract) ? 2
+                  : ((scen == CrystalOpticsScenario::DiamondSpectralFire) ? 3 : 1);
+  setCrystalBirefringenceCameraView(out, def_v);
+  syncCrystalBirefringence3DPEScene(out, sim);
+  return out;
+}
+
+void syncCrystalBirefringence3DPEScene(CrystalBirefringencePeScene& pe_scene, const CrystalBirefringence3DSolver& sim) {
+  const auto& cfg = sim.config();
+  const auto& s = sim.summary();
+  const double ana_rad = cfg.analyzer_deg * (3.14159265358979323846 / 180.0);
+  const double shift_world = std::clamp(s.image_shift_mm * 0.032, 0.015, 0.22);
+
+  if (pe_scene.cry_params_u) {
+    pe_scene.cry_params_u->value = fs::Vector4(s.sim_time, static_cast<double>(cfg.scenario), cfg.load_kn, ana_rad);
+  }
+  if (pe_scene.cry_extra_u) {
+    pe_scene.cry_extra_u->value = fs::Vector4(shift_world, s.malus_o_frac, s.malus_e_frac, s.diamond_brilliance);
+  }
+  if (pe_scene.specimen_mesh && cfg.scenario == CrystalOpticsScenario::DiamondSpectralFire) {
+    // Gentle jewelers turntable spin so 57 facets shimmer with spectral rainbow fire!
+    pe_scene.specimen_mesh->rotation.set(0.0, s.sim_time * 0.45, 0.0);
+  }
+  if (pe_scene.rays_group) {
+    pe_scene.rays_group->visible = cfg.show_split_rays;
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

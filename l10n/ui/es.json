@@ -1029,5 +1029,19 @@
   "ui.m87_btn_p3": "Pulso ELM",
   "ui.m87_btn_p4": "Kink q<2",
   "ui.m87_elm": "Disparar ELM!",
-  "ui.m87_reset": "Reiniciar Reactor"
+  "ui.m87_reset": "Reiniciar Reactor",
+  "showcase.crystal_birefringence_caustics_50": "3D Birrefringencia Cristalina, Polariscopio Fotoelastico y Fuego de Diamante Tolkowsky",
+  "ui.m88_scen": "Experimento de Optica Cristalina y Polariscopio",
+  "ui.m88_view": "Camara del Banco Optico 3D",
+  "ui.m88_load": "Carga de Compresion / Flexion F (kN)",
+  "ui.m88_ana": "Angulo del Analizador theta (0° Claro / 90° Cruzado Oscuro)",
+  "ui.m88_thick": "Espesor del Cristal / Probeta t (mm)",
+  "ui.m88_pav": "Angulo del Pabellon de Diamante Tolkowsky (Ideal 40.75°)",
+  "ui.m88_rays": "Mostrar Rayos 3D o/e y Fuego Espectral del Diamante",
+  "ui.m88_plot": "Carta de Retardo Michel-Levy CIE 1931 (0-2600 nm)",
+  "ui.m88_btn_p1": "Disco Brasil",
+  "ui.m88_btn_p2": "Calcita Doble",
+  "ui.m88_btn_p3": "Fuego Diamante",
+  "ui.m88_btn_p4": "Placa Kirsch",
+  "ui.m88_reset": "Reiniciar Optica"
 }

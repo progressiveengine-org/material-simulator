@@ -74,6 +74,7 @@
 #include "physics/superconductor_levitation_3d_solver.h"
 #include "physics/atmospheric_optics_aurora_3d_solver.h"
 #include "physics/tokamak_plasma_fusion_3d_solver.h"
+#include "physics/crystal_birefringence_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -2105,6 +2106,23 @@ struct TokamakFusionPeScene {
 [[nodiscard]] TokamakFusionPeScene buildTokamakFusion3DPEScene(const TokamakPlasmaFusion3DSolver& sim);
 void syncTokamakFusion3DPEScene(TokamakFusionPeScene& pe_scene, const TokamakPlasmaFusion3DSolver& sim);
 void setTokamakFusionCameraView(TokamakFusionPeScene& pe_scene, int view_idx);
+
+/// Scene 132 (Tab #88): 3D Crystal Optical Birefringence (Calcite Double Refraction), Photoelastic Polariscope & Diamond Fire!
+struct CrystalBirefringencePeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> specimen_mesh;
+  std::shared_ptr<fs::Group> rig_group;
+  std::shared_ptr<fs::Group> rays_group;
+  fs::TexturePtr levy_tex;
+  fs::UniformPtr cry_params_u;   // (time, scenario_id, load_kn, analyzer_rad)
+  fs::UniformPtr cry_extra_u;    // (shift_norm, malus_o, malus_e, brilliance)
+  int view_mode = 0;  // 0=3/4 Optical Bench Hero, 1=Front Polariscope Axis, 2=Top-Down Calcite Double Image, 3=Diamond Crown Macro
+};
+
+[[nodiscard]] CrystalBirefringencePeScene buildCrystalBirefringence3DPEScene(const CrystalBirefringence3DSolver& sim);
+void syncCrystalBirefringence3DPEScene(CrystalBirefringencePeScene& pe_scene, const CrystalBirefringence3DSolver& sim);
+void setCrystalBirefringenceCameraView(CrystalBirefringencePeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

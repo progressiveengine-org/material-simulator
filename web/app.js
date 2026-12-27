@@ -134,6 +134,7 @@
     superconductor_levitation_47: 129,
     atmospheric_optics_aurora_48: 130,
     tokamak_plasma_fusion_49: 131,
+    crystal_birefringence_caustics_50: 132,
   };
 
   let pe3dDebounceTimer = 0;
@@ -433,6 +434,9 @@
     }
     if (activeTab === "tokamak_plasma_fusion_49") {
       sc = 131;
+    }
+    if (activeTab === "crystal_birefringence_caustics_50") {
+      sc = 132;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1628,6 +1632,18 @@
           ["string", "number", "number", "number", "number", "number", "number", "number"],
           [sc87, bt87, ip87, ti87, ne87, ax87, ct87, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "crystal_birefringence_caustics_50") {
+        const sc88 = document.getElementById("inp-m88-scen").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const ld88 = pNum("inp-m88-load", 3.2);
+        const an88 = pNum("inp-m88-ana", 90.0);
+        const th88 = pNum("inp-m88-thick", 24.0);
+        const pv88 = pNum("inp-m88-pav", 40.75);
+        const ry88 = document.getElementById("inp-m88-rays").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_crystal_params", null,
+          ["string", "number", "number", "number", "number", "number", "number", "number"],
+          [sc88, ld88, an88, th88, pv88, 45.4, ry88, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1638,7 +1654,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1647,7 +1663,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=136";
+  const WASM_VER = "v=137";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4949,6 +4965,7 @@
       document.getElementById("panel-m85").classList.toggle("hidden", activeTab !== "superconductor_levitation_47");
       document.getElementById("panel-m86").classList.toggle("hidden", activeTab !== "atmospheric_optics_aurora_48");
       document.getElementById("panel-m87").classList.toggle("hidden", activeTab !== "tokamak_plasma_fusion_49");
+      document.getElementById("panel-m88").classList.toggle("hidden", activeTab !== "crystal_birefringence_caustics_50");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -12280,6 +12297,110 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 132 (Tab #88): 3D Crystal Optical Birefringence, Photoelastic Polariscope & Diamond Spectral Fire UI
+  function drawMichelLevyPlot(pd) {
+    const cv = document.getElementById("canvas-m88-plot");
+    if (!cv || !pd || !pd.swatches || !pd.swatches.length) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#020612"; c.fillRect(0, 0, W, H);
+    const sw = pd.swatches;
+    const pL = 10, pR = 10, pT = 18, pB = 22;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    const bw = pw / sw.length;
+    for (let i = 0; i < sw.length; ++i) {
+      const r = Math.round(Math.min(1, Number(sw[i][0] || 0)) * 255);
+      const g = Math.round(Math.min(1, Number(sw[i][1] || 0)) * 255);
+      const b = Math.round(Math.min(1, Number(sw[i][2] || 0)) * 255);
+      c.fillStyle = `rgb(${r},${g},${b})`;
+      c.fillRect(pL + i * bw, pT, Math.ceil(bw) + 1, ph);
+    }
+    // Order tick marks (1st, 2nd, 3rd, 4th order every 550 nm)
+    c.strokeStyle = "rgba(15,23,42,0.7)"; c.lineWidth = 1;
+    for (let ord = 1; ord <= 4; ++ord) {
+      const ox = pL + ((ord * 550) / 2600.0) * pw;
+      c.beginPath(); c.moveTo(ox, pT); c.lineTo(ox, pT + ph); c.stroke();
+      c.fillStyle = "#94a3b8"; c.font = "9px system-ui, sans-serif";
+      c.fillText(`${ord}N`, ox - 6, H - 5);
+    }
+    // Live peak fringe marker
+    const peakGam = Math.min(2600, Number(pd.fringe_n || 0) * 550);
+    const mx = pL + (peakGam / 2600.0) * pw;
+    c.strokeStyle = "#ffffff"; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(mx, pT - 3); c.lineTo(mx, pT + ph + 3); c.stroke();
+
+    c.fillStyle = "#e2e8f0"; c.font = "9px system-ui, sans-serif";
+    c.fillText(`CIE 1931 Michel-Levy Chart | Peak Order N = ${Number(pd.fringe_n || 0).toFixed(2)} | Malus O/E ${(Number(pd.malus_o || 0.5)*100).toFixed(0)}/${(Number(pd.malus_e || 0.5)*100).toFixed(0)}%`, 6, 12);
+    c.fillStyle = "#94a3b8"; c.fillText("0 nm", pL, H - 5);
+    c.fillText("2600 nm", W - 46, H - 5);
+  }
+
+  function applyCryPreset(scen, loadKn, anaDeg, thickMm, pavDeg, raysOn, viewIdx, msg) {
+    document.getElementById("inp-m88-scen").value = scen;
+    document.getElementById("inp-m88-load").value = String(loadKn);
+    document.getElementById("val-m88-load").textContent = Number(loadKn).toFixed(1);
+    document.getElementById("inp-m88-ana").value = String(Math.round(anaDeg));
+    document.getElementById("val-m88-ana").textContent = String(Math.round(anaDeg));
+    document.getElementById("inp-m88-thick").value = String(Math.round(thickMm));
+    document.getElementById("val-m88-thick").textContent = String(Math.round(thickMm));
+    document.getElementById("inp-m88-pav").value = String(pavDeg);
+    document.getElementById("val-m88-pav").textContent = Number(pavDeg).toFixed(2);
+    document.getElementById("inp-m88-rays").checked = !!raysOn;
+    document.getElementById("inp-m88-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("crystal_birefringence_caustics_50", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_crystal_set_view", null, ["number"], [viewIdx]);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m88-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m88-scen").value;
+    if (s === "calcite_double_refract") applyCryPreset(s, 3.2, 45, 28, 40.75, true, 2, "ICELAND SPAR CALCITE DOUBLE REFRACTION (n_o=1.658, n_e=1.486): 6.23° Poynting walk-off visibly doubles the optical target underneath!");
+    else if (s === "diamond_spectral_fire") applyCryPreset(s, 3.2, 90, 24, 40.75, true, 3, "57-FACET TOLKOWSKY IDEAL-CUT DIAMOND (n=2.417, 24.4° TIR): Dual pavilion reflections erupt into 7-wavelength prismatic rainbow fire!");
+    else if (s === "photoelastic_notched_bar") applyCryPreset(s, 3.6, 90, 20, 40.75, false, 1, "KIRSCH K_t=3.0 PHOTOELASTIC STRESS CONCENTRATION: Crossed-polarizer rainbow contours blazing around central circular hole!");
+    else applyCryPreset(s, 3.2, 90, 24, 40.75, false, 1, "CROSSED-POLARIZER PHOTOELASTIC BRAZILIAN DISK: Exact Hertz-Frocht stress field mapped via CIE 1931 Michel-Levy rainbow orders!");
+  });
+  document.getElementById("inp-m88-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m88-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_crystal_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m88-rays").addEventListener("change", () => {
+    pushSlidersToPe3D("crystal_birefringence_caustics_50", true);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m88-load", "inp-m88-ana", "inp-m88-thick", "inp-m88-pav"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const v = parseFloat(document.getElementById(id).value);
+      const fmt = (id === "inp-m88-ana" || id === "inp-m88-thick") ? String(Math.round(v)) : (id === "inp-m88-pav" ? v.toFixed(2) : v.toFixed(1));
+      document.getElementById(id.replace("inp-", "val-")).textContent = fmt;
+      pushSlidersToPe3D("crystal_birefringence_caustics_50", id === "inp-m88-pav");
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m88-p1").addEventListener("click", () => {
+    applyCryPreset("photoelastic_brazil_disk", 3.2, 90, 24, 40.75, false, 1,
+      "BRAZILIAN DISK PHOTOELASTICITY (DARK-FIELD 90°): Exact 5-order CIE 1931 Michel-Levy stress rainbows under diametral compression!");
+  });
+  document.getElementById("btn-m88-p2").addEventListener("click", () => {
+    applyCryPreset("calcite_double_refract", 3.2, 45, 28, 40.75, true, 2,
+      "ICELAND SPAR CALCITE (45° ANALYZER): 50/50 Malus split shows BOTH cyan o-image & walk-off-shifted magenta e-image through the rhombohedron!");
+  });
+  document.getElementById("btn-m88-p3").addEventListener("click", () => {
+    applyCryPreset("diamond_spectral_fire", 3.2, 90, 24, 40.75, true, 3,
+      "TOLKOWSKY ROUND-BRILLIANT DIAMOND (40.75° PAVILION): 24.4° critical TIR angle traps >91% light & disperses 7-wavelength rainbow fire!");
+  });
+  document.getElementById("btn-m88-p4").addEventListener("click", () => {
+    applyCryPreset("photoelastic_notched_bar", 3.6, 90, 20, 40.75, false, 1,
+      "4-POINT BENDING KIRSCH HOLE (K_t = 3.0): Stress-optic rainbow isochromatics concentrating sharply around the circular bore!");
+  });
+  document.getElementById("btn-m88-reset").addEventListener("click", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("crystal_birefringence_caustics_50", true);
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -14182,6 +14303,36 @@
     updateTelemetry(items, sev, banner);
   }
 
+  function renderTab88Crystal50() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_crystal_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_crystal_plot_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.swatches) drawMichelLevyPlot(pd);
+
+    ctx.fillStyle = "#03050b"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#38bdf8"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 132: 3D Crystal Birefringence, Photoelastic Polariscope & Diamond Spectral Fire", 22, 30);
+
+    const items = [
+      ["Calcite Birefringence", `n_o: ${Number(s.no ?? 1.658).toFixed(4)} | n_e: ${Number(s.ne ?? 1.486).toFixed(4)} | Walk-Off: ${Number(s.walkoff_deg ?? 6.23).toFixed(2)} deg | Shift: ${Number(s.shift_mm ?? 2.6).toFixed(2)} mm`],
+      ["Malus's Law Polarization", `O-Ray: ${Number(s.malus_o ?? 50).toFixed(0)}% | E-Ray: ${Number(s.malus_e ?? 50).toFixed(0)}% | Polariscope: ${s.dark_field ? "DARK-FIELD (CROSSED)" : "BRIGHT-FIELD"}`],
+      ["Photoelastic Stress-Optic", `Peak Shear tau_max: ${Number(s.shear_mpa ?? 15).toFixed(1)} MPa | Michel-Levy Order N: ${Number(s.fringe_n ?? 4.2).toFixed(2)}`],
+      ["Diamond TIR & Spectral Fire", `n_D: ${Number(s.dia_n ?? 2.418).toFixed(4)} | Disp: ${Number(s.dia_disp ?? 0.043).toFixed(4)} | TIR: ${Number(s.tir_deg ?? 24.4).toFixed(1)} deg | Brilliance: ${Number(s.brilliance ?? 92).toFixed(0)}%`],
+    ];
+    const sev = (s.scenario === "diamond_spectral_fire" && Number(s.brilliance ?? 90) < 55) ? "warn" : "safe";
+    const banner = s.scenario === "calcite_double_refract"
+      ? `ICELAND SPAR CALCITE DOUBLE REFRACTION (dn = -0.172, WALK-OFF ${Number(s.walkoff_deg ?? 6.23).toFixed(2)}°): ${Number(s.shift_mm ?? 3.0).toFixed(2)} mm LATERAL IMAGE SPLIT!`
+      : (s.scenario === "diamond_spectral_fire"
+        ? `57-FACET ROUND-BRILLIANT DIAMOND (TIR ${Number(s.tir_deg ?? 24.4).toFixed(1)}°, BRILLIANCE ${Number(s.brilliance ?? 92).toFixed(0)}%): ${Number(s.fire_deg ?? 3.8).toFixed(1)}° SPECTRAL RAINBOW FIRE!`
+        : `EXACT CIE 1931 PHOTOELASTIC POLARISCOPE (${s.dark_field ? "DARK-FIELD" : "BRIGHT-FIELD"}): PEAK SHEAR ${Number(s.shear_mpa ?? 15).toFixed(1)} MPa, FRINGE ORDER N = ${Number(s.fringe_n ?? 4.2).toFixed(2)}!`);
+    updateTelemetry(items, sev, banner);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -14309,6 +14460,7 @@
     else if (activeTab === "superconductor_levitation_47") renderTab85Supercond47();
     else if (activeTab === "atmospheric_optics_aurora_48") renderTab86Atmo48();
     else if (activeTab === "tokamak_plasma_fusion_49") renderTab87Tokamak49();
+    else if (activeTab === "crystal_birefringence_caustics_50") renderTab88Crystal50();
     else renderMillingEmMultiscale();
   }
 

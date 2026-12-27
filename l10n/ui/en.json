@@ -1029,5 +1029,19 @@
   "ui.m87_btn_p3": "ELM Burst",
   "ui.m87_btn_p4": "Kink q<2",
   "ui.m87_elm": "Trigger ELM Burst!",
-  "ui.m87_reset": "Reset Reactor"
+  "ui.m87_reset": "Reset Reactor",
+  "showcase.crystal_birefringence_caustics_50": "3D Crystal Birefringence, Photoelastic Stress Polariscope & Tolkowsky Diamond Fire Lab",
+  "ui.m88_scen": "Crystal Optics & Polariscope Experiment",
+  "ui.m88_view": "3D Optical Bench Camera",
+  "ui.m88_load": "Compressive / Bending Load F (kN)",
+  "ui.m88_ana": "Analyzer Polarizer Angle theta (0° Bright / 90° Crossed Dark)",
+  "ui.m88_thick": "Crystal / Specimen Thickness t (mm)",
+  "ui.m88_pav": "Tolkowsky Diamond Pavilion Cut Angle (Ideal 40.75°)",
+  "ui.m88_rays": "Show 3D Birefringent o/e Split & Spectral Fire Laser Rays",
+  "ui.m88_plot": "CIE 1931 Michel-Levy Birefringence Retardance Chart (0-2600 nm)",
+  "ui.m88_btn_p1": "Brazil Disk",
+  "ui.m88_btn_p2": "Calcite Double",
+  "ui.m88_btn_p3": "Diamond Fire",
+  "ui.m88_btn_p4": "Kirsch Hole",
+  "ui.m88_reset": "Reset Optics Lab"
 }

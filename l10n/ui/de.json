@@ -1029,5 +1029,19 @@
   "ui.m87_btn_p3": "ELM-Ausbruch",
   "ui.m87_btn_p4": "Kink q<2",
   "ui.m87_elm": "ELM ausloesen!",
-  "ui.m87_reset": "Reaktor Reset"
+  "ui.m87_reset": "Reaktor Reset",
+  "showcase.crystal_birefringence_caustics_50": "3D Kristall-Doppelbrechung, Spannungsoptik-Polariskop & Tolkowsky-Diamantfeuer",
+  "ui.m88_scen": "Kristalloptik- & Polariskop-Experiment",
+  "ui.m88_view": "3D-Optikbank-Kamera",
+  "ui.m88_load": "Druck- / Biegekraft F (kN)",
+  "ui.m88_ana": "Analysator-Winkel theta (0° Hell- / 90° Dunkelfeld)",
+  "ui.m88_thick": "Kristall- / Probendicke t (mm)",
+  "ui.m88_pav": "Tolkowsky-Diamant-Pavillonwinkel (Ideal 40.75°)",
+  "ui.m88_rays": "3D-o/e-Doppelbrechung & Spektralfeuer-Laserstrahlen zeigen",
+  "ui.m88_plot": "CIE-1931-Michel-Levy-Farbtafel der Gangunterschiede (0-2600 nm)",
+  "ui.m88_btn_p1": "Spannungsscheibe",
+  "ui.m88_btn_p2": "Kalzit doppelt",
+  "ui.m88_btn_p3": "Diamantfeuer",
+  "ui.m88_btn_p4": "Kirsch-Loch",
+  "ui.m88_reset": "Optik zuruecksetzen"
 }

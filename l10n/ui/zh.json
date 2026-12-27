@@ -1029,5 +1029,19 @@
   "ui.m87_btn_p3": "ELM 爆发",
   "ui.m87_btn_p4": "扭曲破裂 q<2",
   "ui.m87_elm": "触发 ELM 丝状爆发！",
-  "ui.m87_reset": "重置聚变堆"
+  "ui.m87_reset": "重置聚变堆",
+  "showcase.crystal_birefringence_caustics_50": "3D 晶体双折射、光弹性应力偏光镜与托尔科夫斯基钻石火彩实验室",
+  "ui.m88_scen": "晶体光学与偏光镜实验",
+  "ui.m88_view": "3D 光学平台相机",
+  "ui.m88_load": "压缩 / 弯曲载荷 F (kN)",
+  "ui.m88_ana": "检偏器角度 theta (0° 亮场 / 90° 正交暗场)",
+  "ui.m88_thick": "晶体 / 试样厚度 t (mm)",
+  "ui.m88_pav": "托尔科夫斯基钻石亭部切角 (理想 40.75°)",
+  "ui.m88_rays": "显示 3D 双折射 o/e 分束与钻石光谱火彩激光",
+  "ui.m88_plot": "CIE 1931 米歇尔-列维双折射光程差干涉色表 (0-2600 nm)",
+  "ui.m88_btn_p1": "巴西圆盘",
+  "ui.m88_btn_p2": "方解石双像",
+  "ui.m88_btn_p3": "钻石火彩",
+  "ui.m88_btn_p4": "基尔什圆孔",
+  "ui.m88_reset": "重置光学台"
 }
