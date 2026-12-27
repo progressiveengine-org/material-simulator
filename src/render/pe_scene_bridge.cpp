@@ -37999,6 +37999,239 @@ void syncReactionDiffusion3DPEScene(ReactionDiffusionPeScene& pe_scene, const Re
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 137 (Tab #93): 3D CERN LHC CMS Detector, 3.8 T Relativistic Solenoid
+// Helical Tracking, ECAL/HCAL Calorimeter Towers & Higgs Boson (H -> 4l) Lab!
+// ============================================================================
+namespace {
+
+// Build a clean 6-sided smooth 3D tubular helix mesh along a relativistic particle trajectory!
+std::shared_ptr<fs::BufferGeometry> buildLhcHelixTubeGeo(const std::vector<std::array<float, 3>>& pts, float rad) {
+  if (pts.size() < 2) return nullptr;
+  constexpr int kSides = 6;
+  std::vector<float> pos, nrm;
+  std::vector<std::uint32_t> idx;
+  pos.reserve(pts.size() * kSides * 3);
+  nrm.reserve(pts.size() * kSides * 3);
+  idx.reserve((pts.size() - 1) * kSides * 6);
+
+  for (std::size_t i = 0; i < pts.size(); ++i) {
+    const auto& p = pts[i];
+    const auto& p_prev = (i > 0) ? pts[i - 1] : pts[i];
+    const auto& p_next = (i + 1 < pts.size()) ? pts[i + 1] : pts[i];
+    float tx = p_next[0] - p_prev[0], ty = p_next[1] - p_prev[1], tz = p_next[2] - p_prev[2];
+    const float tl = std::max(std::sqrt(tx * tx + ty * ty + tz * tz), 1.0e-5f);
+    tx /= tl; ty /= tl; tz /= tl;
+
+    // Reference axis perpendicular to tangent
+    const float rx = (std::abs(tz) < 0.90f) ? 0.0f : 1.0f;
+    const float ry = 0.0f;
+    const float rz = (std::abs(tz) < 0.90f) ? 1.0f : 0.0f;
+    float ux = ty * rz - tz * ry, uy = tz * rx - tx * rz, uz = tx * ry - ty * rx;
+    const float ul = std::max(std::sqrt(ux * ux + uy * uy + uz * uz), 1.0e-5f);
+    ux /= ul; uy /= ul; uz /= ul;
+    const float vx = ty * uz - tz * uy, vy = tz * ux - tx * uz, vz = tx * uy - ty * ux;
+
+    for (int s = 0; s < kSides; ++s) {
+      const float ang = static_cast<float>(s) * (6.2831853f / kSides);
+      const float ca = std::cos(ang), sa = std::sin(ang);
+      const float nx = ca * ux + sa * vx;
+      const float ny = ca * uy + sa * vy;
+      const float nz = ca * uz + sa * vz;
+      pos.insert(pos.end(), {p[0] + rad * nx, p[1] + rad * ny, p[2] + rad * nz});
+      nrm.insert(nrm.end(), {nx, ny, nz});
+    }
+    if (i > 0) {
+      const std::uint32_t b0 = static_cast<std::uint32_t>((i - 1) * kSides);
+      const std::uint32_t b1 = static_cast<std::uint32_t>(i * kSides);
+      for (int s = 0; s < kSides; ++s) {
+        const std::uint32_t sn = static_cast<std::uint32_t>((s + 1) % kSides);
+        idx.insert(idx.end(), {b0 + s, b1 + s, b1 + sn, b0 + s, b1 + sn, b0 + sn});
+      }
+    }
+  }
+  auto g = fs::make<fs::BufferGeometry>();
+  g->setAttribute("position", fs::attr(std::move(pos), 3));
+  g->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  g->setIndex(idx);
+  g->computeBoundingSphere();
+  return g;
+}
+
+}  // namespace
+
+void setLhcHiggsCalorimeterCameraView(LhcHiggsCalorimeterPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 2);
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // R-Phi Transverse Beam-Axis Endcap View (textbook CERN CMS cyclotron helix symmetry!)
+    pe_scene.camera->position.set(0.0, 0.0, 6.40);
+    pe_scene.camera->lookAt(0.0, 0.0, 0.0);
+  } else if (pe_scene.view_mode == 2) {
+    // Rho-Z Longitudinal Side Calorimeter Profile
+    pe_scene.camera->position.set(6.25, 0.55, 0.15);
+    pe_scene.camera->lookAt(0.0, 0.0, 0.0);
+  } else {
+    // 0: 3/4 CMS Architectural Cutaway Hero looking straight inside the 3.8 T Solenoid & Higgs tracks!
+    pe_scene.camera->position.set(4.15, 2.35, 4.65);
+    pe_scene.camera->lookAt(0.0, 0.0, 0.0);
+  }
+  pe_scene.camera->updateProjectionMatrix();
+}
+
+LhcHiggsCalorimeterPeScene buildLhcHiggsCalorimeter3DPEScene(const LhcHiggsCalorimeter3DSolver& sim) {
+  LhcHiggsCalorimeterPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->background = fs::Color(0x03050bu);
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 10.0, 0.05, 80.0);
+
+  out.scene->add(fs::ambientLight(fs::Color(0x94a3b8u), 0.52));
+  auto key = fs::directionalLight(fs::Color(0xf8fafcu), 1.35);
+  key->position.set(4.5, 5.5, 5.0);
+  out.scene->add(key);
+  auto rim = fs::directionalLight(fs::Color(0x38bdf8u), 0.85);
+  rim->position.set(-4.0, 2.5, -4.0);
+  out.scene->add(rim);
+
+  out.detector_group = fs::make<fs::Group>();
+  out.tracks_group = fs::make<fs::Group>();
+  out.towers_group = fs::make<fs::Group>();
+
+  const bool cut = sim.config().cutaway_barrel;
+  const double th_start = cut ? 0.65 : 0.0;
+  const double th_len = cut ? 4.45 : 6.2831853;  // ~255-deg cutaway exposing interior tracks cleanly to 3/4 camera!
+
+  // 1. Central LHC Titanium Beam Pipe + Animated Opposing 13.6 TeV Proton Bunches + Vertex Flash!
+  fs::MaterialParams pipe_p{};
+  pipe_p.color = fs::Color(0x94a3b8u); pipe_p.specular = fs::Color(0xffffffu); pipe_p.shininess = 130.0;
+  auto pipe = fs::make<fs::Mesh>(fs::cylinderGeometry(0.036, 0.036, 5.2, 20), fs::phong(pipe_p));
+  pipe->rotation.set(1.5707963, 0.0, 0.0);
+  out.detector_group->add(pipe);
+
+  fs::MaterialParams bunch_p{};
+  bunch_p.color = fs::Color(0x38bdf8u); bunch_p.emissive = fs::Color(0x0ea5e9u);
+  bunch_p.transparent = true; bunch_p.opacity = 0.92; bunch_p.blending = fs::Blending::Additive;
+  out.bunch_a_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.048, 0.048, 0.42, 12), fs::phong(bunch_p));
+  out.bunch_a_mesh->rotation.set(1.5707963, 0.0, 0.0);
+  out.bunch_b_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.048, 0.048, 0.42, 12), fs::phong(bunch_p));
+  out.bunch_b_mesh->rotation.set(1.5707963, 0.0, 0.0);
+  out.scene->add(out.bunch_a_mesh);
+  out.scene->add(out.bunch_b_mesh);
+
+  fs::MaterialParams flash_p{};
+  flash_p.color = fs::Color(0xffffffu); flash_p.emissive = fs::Color(0x67e8f9u);
+  flash_p.transparent = true; flash_p.opacity = 0.90; flash_p.blending = fs::Blending::Additive; flash_p.depthWrite = false;
+  out.vertex_flash_mesh = fs::make<fs::Mesh>(fs::sphereGeometry(0.11, 20, 16), fs::phong(flash_p));
+  out.scene->add(out.vertex_flash_mesh);
+
+  // 2. Concentric CMS Sub-Detector Cutaway Barrels (Silicon Tracker -> ECAL -> HCAL -> 3.8T Solenoid -> Red Muon Yoke!)
+  auto addBarrel = [&](double r, double len, uint32_t col, uint32_t emis, double op) {
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(col);
+    mp.emissive = fs::Color(emis);
+    mp.specular = fs::Color(0xe2e8f0u);
+    mp.shininess = 90.0;
+    mp.transparent = true;
+    mp.opacity = op;
+    mp.side = fs::Side::Double;
+    mp.depthWrite = false;
+    auto m = fs::make<fs::Mesh>(fs::cylinderGeometry(r, r, len, 48, 1, true, th_start, th_len), fs::phong(mp));
+    m->rotation.set(1.5707963, 0.0, 0.0);
+    out.detector_group->add(m);
+  };
+  addBarrel(0.84, 3.0, 0x1d4ed8u, 0x0b2559u, 0.14);  // Inner Silicon Tracker (Sapphire)
+  addBarrel(1.18, 3.5, 0x059669u, 0x064e3bu, 0.16);  // ECAL PbWO4 Crystal Barrel (Emerald)
+  addBarrel(1.56, 3.8, 0xd97706u, 0x451a03u, 0.16);  // HCAL Brass Calorimeter (Amber)
+  addBarrel(1.94, 4.1, 0x64748bu, 0x1e293bu, 0.24);  // 3.8 T Superconducting Solenoid Cryostat (Steel)
+
+  // Iconic CMS Crimson Iron Muon Return Yoke Wheel Rings (5 segmented structural wheels!)
+  fs::MaterialParams yoke_p{};
+  yoke_p.color = fs::Color(0x991b1bu); yoke_p.emissive = fs::Color(0x3f0909u);
+  yoke_p.specular = fs::Color(0xfecacau); yoke_p.shininess = 95.0;
+  yoke_p.transparent = true; yoke_p.opacity = 0.42; yoke_p.side = fs::Side::Double;
+  for (double z_w : {-1.85, -0.92, 0.0, 0.92, 1.85}) {
+    auto wheel = fs::make<fs::Mesh>(fs::cylinderGeometry(2.44, 2.44, 0.44, 48, 1, true, th_start, th_len), fs::phong(yoke_p));
+    wheel->rotation.set(1.5707963, 0.0, 0.0);
+    wheel->position.set(0.0, 0.0, z_w);
+    out.detector_group->add(wheel);
+  }
+  // Fine circular detector endcap guide rings at z = +-1.95
+  fs::MaterialParams ring_p{};
+  ring_p.color = fs::Color(0x38bdf8u); ring_p.emissive = fs::Color(0x0284c7u);
+  ring_p.transparent = true; ring_p.opacity = 0.48;
+  for (double z_e : {-1.85, 1.85}) {
+    auto r1 = fs::make<fs::Mesh>(fs::torusGeometry(1.18, 0.014, 8, 56), fs::phong(ring_p));
+    r1->position.set(0.0, 0.0, z_e);
+    out.detector_group->add(r1);
+    auto r2 = fs::make<fs::Mesh>(fs::torusGeometry(2.44, 0.022, 8, 56), fs::phong(ring_p));
+    r2->position.set(0.0, 0.0, z_e);
+    out.detector_group->add(r2);
+  }
+
+  // 3. Build 3D Relativistic Curved Helical Particle Tracks!
+  for (const auto& tr : sim.tracks()) {
+    uint32_t col = 0xfbbf24u;
+    float rad = 0.012f;
+    if (tr.kind == ParticleKind::Muon) { col = 0xff1e56u; rad = 0.028f; }
+    else if (tr.kind == ParticleKind::Electron) { col = 0x10b981u; rad = 0.026f; }
+    else if (tr.kind == ParticleKind::NeutrinoMet) { col = 0xd946efu; rad = 0.030f; }
+    else if (tr.is_signal_lepton) { col = 0xf59e0bu; rad = 0.020f; }
+    else { col = (tr.charge > 0) ? 0xfbbf24u : 0x38bdf8u; rad = 0.010f; }
+
+    auto geo = buildLhcHelixTubeGeo(tr.points, rad);
+    if (!geo) continue;
+    fs::MaterialParams tp{};
+    tp.color = fs::Color(col);
+    tp.emissive = fs::Color(col);
+    tp.transparent = true;
+    tp.opacity = tr.is_signal_lepton ? 0.96 : 0.72;
+    tp.blending = fs::Blending::Additive;
+    tp.depthWrite = false;
+    out.tracks_group->add(fs::make<fs::Mesh>(geo, fs::phong(tp)));
+  }
+
+  // 4. Build 3D Glowing ECAL (Emerald PbWO4) & HCAL (Amber Brass) Energy-Deposit Calorimeter Towers!
+  for (const auto& tw : sim.towers()) {
+    const double h = std::clamp(0.16 + tw.energy_gev * 0.022, 0.16, 1.05);
+    const double w = tw.is_ecal ? 0.11 : 0.15;
+    fs::MaterialParams mp{};
+    mp.color = fs::Color(tw.is_ecal ? 0x10b981u : 0xf59e0bu);
+    mp.emissive = fs::Color(tw.is_ecal ? 0x34d399u : 0xf97316u);
+    mp.transparent = true;
+    mp.opacity = 0.90;
+    auto box = fs::make<fs::Mesh>(fs::boxGeometry(w, h, w), fs::phong(mp));
+    const double rx = tw.radial_dir[0], ry = tw.radial_dir[1];
+    box->position.set(tw.base_pos[0] + rx * (0.5 * h), tw.base_pos[1] + ry * (0.5 * h), tw.base_pos[2]);
+    // Rotate local +Y along radial direction (rx, ry, 0) in XY transverse plane!
+    box->rotation.set(0.0, 0.0, std::atan2(ry, rx) - 1.5707963);
+    out.towers_group->add(box);
+  }
+
+  out.scene->add(out.detector_group);
+  out.scene->add(out.tracks_group);
+  out.scene->add(out.towers_group);
+
+  setLhcHiggsCalorimeterCameraView(out, 0);
+  syncLhcHiggsCalorimeter3DPEScene(out, sim);
+  return out;
+}
+
+void syncLhcHiggsCalorimeter3DPEScene(LhcHiggsCalorimeterPeScene& pe_scene, const LhcHiggsCalorimeter3DSolver& sim) {
+  const double t = sim.summary().sim_time;
+  // Smooth periodic relativistic proton bunch crossing every 1.8 s along +-Z beamline!
+  const double cyc = std::fmod(t, 1.8) / 1.8;
+  const double z_off = (1.0 - cyc) * 2.4;
+  if (pe_scene.bunch_a_mesh && pe_scene.bunch_b_mesh) {
+    pe_scene.bunch_a_mesh->position.set(0.0, 0.0,  z_off);
+    pe_scene.bunch_b_mesh->position.set(0.0, 0.0, -z_off);
+  }
+  if (pe_scene.vertex_flash_mesh) {
+    const double pulse = 0.78 + 0.55 * std::exp(-std::pow((cyc - 0.92) * 14.0, 2.0));
+    pe_scene.vertex_flash_mesh->scale.set(pulse, pulse, pulse);
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

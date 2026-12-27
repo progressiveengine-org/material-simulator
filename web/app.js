@@ -139,6 +139,7 @@
     gravitational_waves_chirp_52: 134,
     acoustic_levitation_hologram_53: 135,
     belousov_zhabotinsky_3d_54: 136,
+    lhc_higgs_calorimeter_55: 137,
   };
 
   let pe3dDebounceTimer = 0;
@@ -453,6 +454,9 @@
     }
     if (activeTab === "belousov_zhabotinsky_3d_54") {
       sc = 136;
+    }
+    if (activeTab === "lhc_higgs_calorimeter_55") {
+      sc = 137;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1708,6 +1712,17 @@
           ["string", "number", "number", "number", "number", "number", "number"],
           [sc92, ff, kk, ep, 1.0, rl, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "lhc_higgs_calorimeter_55") {
+        const sc93 = document.getElementById("inp-m93-scen").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const bz = pNum("inp-m93-bz", 3.8);
+        const sq = pNum("inp-m93-sqrts", 13.6);
+        const pt = pNum("inp-m93-ptcut", 1.5);
+        const ct = document.getElementById("inp-m93-cut").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_lhc_params", null,
+          ["string", "number", "number", "number", "number", "number"],
+          [sc93, bz, sq, pt, ct, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1718,7 +1733,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52" || scope === "acoustic_levitation_hologram_53" || scope === "belousov_zhabotinsky_3d_54");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52" || scope === "acoustic_levitation_hologram_53" || scope === "belousov_zhabotinsky_3d_54" || scope === "lhc_higgs_calorimeter_55");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1727,7 +1742,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=141";
+  const WASM_VER = "v=142";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -5034,6 +5049,7 @@
       document.getElementById("panel-m90").classList.toggle("hidden", activeTab !== "gravitational_waves_chirp_52");
       document.getElementById("panel-m91").classList.toggle("hidden", activeTab !== "acoustic_levitation_hologram_53");
       document.getElementById("panel-m92").classList.toggle("hidden", activeTab !== "belousov_zhabotinsky_3d_54");
+      document.getElementById("panel-m93").classList.toggle("hidden", activeTab !== "lhc_higgs_calorimeter_55");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -12921,6 +12937,106 @@
     forceTelemetryRefresh = true;
   });
 
+  // Tab #93 (Scene 137): 3D CERN LHC CMS Detector, 3.8 T Solenoid & Higgs Boson (H -> 4l) Event Lab
+  function drawLhcMassPlot(pd) {
+    const cv = document.getElementById("canvas-m93-plot");
+    if (!cv || !pd || !pd.bins) return;
+    const c2 = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c2.fillStyle = "#03050b"; c2.fillRect(0, 0, W, H);
+
+    const bins = pd.bins;
+    let bmax = 10.0;
+    for (const v of bins) bmax = Math.max(bmax, v);
+    const bw = (W - 18) / bins.length;
+    for (let i = 0; i < bins.length; ++i) {
+      const m = 71.0 + i * 2.0;
+      const bh = (bins[i] / bmax) * (H - 28);
+      const isHiggs = (m >= 121 && m <= 129);
+      const isZ = (m >= 87 && m <= 95);
+      c2.fillStyle = isHiggs ? "#ff1e56" : (isZ ? "#38bdf8" : "#334155");
+      c2.fillRect(9 + i * bw, H - 14 - bh, Math.max(1.5, bw - 1), bh);
+    }
+    // Live reconstructed event mass marker (if inside 70..180 GeV window!)
+    const em = Number(pd.event_mass ?? 125.1);
+    if (em >= 70 && em <= 180) {
+      const ex = 9 + ((em - 70) / 110) * (W - 18);
+      c2.strokeStyle = "#fde047";
+      c2.lineWidth = 1.8;
+      c2.beginPath(); c2.moveTo(ex, 16); c2.lineTo(ex, H - 14); c2.stroke();
+    }
+    c2.fillStyle = "#cbd5e1";
+    c2.font = "10px monospace";
+    c2.fillText("70", 8, H - 3);
+    c2.fillText("Z 91", 66, H - 3);
+    c2.fillStyle = "#fda4af";
+    c2.fillText("H 125.1 GeV", 148, H - 3);
+    c2.fillStyle = "#cbd5e1";
+    c2.fillText("180 GeV", W - 48, H - 3);
+    c2.fillText(`CMS 4-Lepton Mass | Event M = ${em.toFixed(1)} GeV`, 8, 12);
+  }
+
+  function applyLhcPreset(scen, bz, sqrts, ptcut, cut, viewIdx, msg) {
+    document.getElementById("inp-m93-scen").value = scen;
+    document.getElementById("inp-m93-bz").value = String(bz);
+    document.getElementById("val-m93-bz").textContent = Number(bz).toFixed(1);
+    document.getElementById("inp-m93-sqrts").value = String(sqrts);
+    document.getElementById("val-m93-sqrts").textContent = Number(sqrts).toFixed(1);
+    document.getElementById("inp-m93-ptcut").value = String(ptcut);
+    document.getElementById("val-m93-ptcut").textContent = Number(ptcut).toFixed(1);
+    document.getElementById("inp-m93-cut").checked = !!cut;
+    document.getElementById("inp-m93-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("lhc_higgs_calorimeter_55", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_lhc_set_view", null, ["number"], [viewIdx]);
+    if (msg) showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m93-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m93-scen").value;
+    if (s === "higgs_2e2mu_ecal") applyLhcPreset(s, 3.8, 13.6, 1.5, true, 0, "HIGGS BOSON H -> ZZ* -> 2e 2mu (125.1 GeV): Emerald PbWO4 ECAL crystal towers + 2 crimson muons!");
+    else if (s === "top_antitop_dijet") applyLhcPreset(s, 3.8, 13.6, 1.5, true, 0, "TOP-ANTITOP PAIR (t t-bar): 4 collimated hadronic HCAL jet towers + isolated muon + violet MET neutrino!");
+    else if (s === "pbpb_qgp_heavy_ion") applyLhcPreset(s, 3.8, 5.0, 1.0, true, 1, "5.02 TeV Pb-Pb HEAVY-ION QGP SPLASH: 96 relativistic charged hadrons curling in the 3.8 T CMS solenoid!");
+    else applyLhcPreset(s, 3.8, 13.6, 1.5, true, 0, "HIGGS BOSON GOLDEN CHANNEL H -> ZZ* -> 4mu (M_H = 125.1 GeV): 4 penetrating crimson muons hitting outer chambers!");
+  });
+  document.getElementById("inp-m93-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m93-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_lhc_set_view", null, ["number"], [v]);
+  });
+  document.getElementById("inp-m93-cut").addEventListener("change", () => {
+    pushSlidersToPe3D("lhc_higgs_calorimeter_55", true);
+  });
+  ["inp-m93-bz", "inp-m93-sqrts", "inp-m93-ptcut"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const v = parseFloat(document.getElementById(id).value);
+      document.getElementById(id.replace("inp-", "val-")).textContent = v.toFixed(1);
+      pushSlidersToPe3D("lhc_higgs_calorimeter_55", true);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m93-p1").addEventListener("click", () => {
+    applyLhcPreset("higgs_4mu_golden", 3.8, 13.6, 1.5, true, 0,
+      "HIGGS GOLDEN CHANNEL H -> 4mu (125.1 GeV): Exact 4-vector invariant mass reconstruction & 3.8 T cyclotron tracking!");
+  });
+  document.getElementById("btn-m93-p2").addEventListener("click", () => {
+    applyLhcPreset("higgs_2e2mu_ecal", 3.8, 13.6, 1.5, true, 0,
+      "HIGGS H -> 2e 2mu (125.1 GeV): Blazing emerald PbWO4 ECAL electromagnetic showers + 2 penetrating muons!");
+  });
+  document.getElementById("btn-m93-p3").addEventListener("click", () => {
+    applyLhcPreset("top_antitop_dijet", 3.8, 13.6, 1.5, true, 0,
+      "TOP-ANTITOP QUARK EVENT: 4 high-pT hadronic jets lighting up brass HCAL towers + 58 GeV missing-E_T neutrino!");
+  });
+  document.getElementById("btn-m93-p4").addEventListener("click", () => {
+    applyLhcPreset("pbpb_qgp_heavy_ion", 3.8, 5.0, 1.0, true, 1,
+      "5.02 TeV Pb-Pb HEAVY-ION QGP SPLASH: 96 curved charged particle tracks in the transverse R-Phi CMS plane!");
+  });
+  document.getElementById("btn-m93-collide").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_lhc_next_collision", null, [], []);
+    showPe3DInspector("NEXT LHC BUNCH CROSSING TRIGGERED: New relativistic 4-momentum collision reconstructed!");
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -14974,6 +15090,37 @@
     updateTelemetry(items, "safe", banner);
   }
 
+  function renderTab93LhcHiggs55() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_lhc_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_lhc_plot_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.bins) drawLhcMassPlot(pd);
+
+    ctx.fillStyle = "#03050b"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#ff1e56"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 137: 3D CERN LHC CMS Detector, 3.8 T Solenoid Tracks & Higgs Boson (H -> 4l, 125.1 GeV)", 22, 30);
+
+    const items = [
+      ["Invariant Mass M_inv", `Reconstructed M: ${Number(s.inv_mass ?? 125.1).toFixed(2)} GeV | Z1: ${Number(s.z1 ?? 91.2).toFixed(1)} GeV | Z2*: ${Number(s.z2 ?? 27.6).toFixed(1)} GeV`],
+      ["CMS 3.8 T Solenoid", `B_z: ${Number(s.bz ?? 3.8).toFixed(1)} T | sqrt(s): ${Number(s.sqrts ?? 13.6).toFixed(1)} TeV | Mean Helix R: ${Number(s.helix_r ?? 24).toFixed(1)} m`],
+      ["ECAL / HCAL Towers", `ECAL PbWO4: ${Number(s.ecal ?? 0).toFixed(1)} GeV | HCAL Brass: ${Number(s.hcal ?? 0).toFixed(1)} GeV | MET: ${Number(s.met ?? 2.5).toFixed(1)} GeV`],
+      ["Tracks & Muon Yoke", `Tracks: ${s.tracks ?? 28} | Muon Chamber Hits: ${s.muons ?? 4} | Lead p_T: ${Number(s.lead_pt ?? 45).toFixed(1)} GeV/c | Event #${s.seed ?? 2012}`],
+    ];
+    const banner = s.scenario === "higgs_2e2mu_ecal"
+      ? `HIGGS BOSON CANDIDATE H -> 2e 2mu: M_4l = ${Number(s.inv_mass ?? 125.1).toFixed(2)} GeV | ECAL PbWO4 = ${Number(s.ecal ?? 40).toFixed(1)} GeV!`
+      : (s.scenario === "top_antitop_dijet"
+        ? `TOP-ANTITOP EVENT (t t-bar): HCAL JETS = ${Number(s.hcal ?? 140).toFixed(1)} GeV | MISSING E_T (NEUTRINO) = ${Number(s.met ?? 58).toFixed(1)} GeV!`
+        : (s.scenario === "pbpb_qgp_heavy_ion"
+          ? `5.02 TeV Pb-Pb QUARK-GLUON PLASMA SPLASH: ${s.tracks ?? 96} CURVED RELATIVISTIC TRACKS IN ${Number(s.bz ?? 3.8).toFixed(1)} T SOLENOID!`
+          : `HIGGS BOSON DISCOVERY CHANNEL H -> 4mu: EXACT M_4mu = ${Number(s.inv_mass ?? 125.1).toFixed(2)} GeV (${s.muons ?? 4} MUON CHAMBER HITS)!`));
+    updateTelemetry(items, "safe", banner);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -15106,6 +15253,7 @@
     else if (activeTab === "gravitational_waves_chirp_52") renderTab90GravWaves52();
     else if (activeTab === "acoustic_levitation_hologram_53") renderTab91Acoustic53();
     else if (activeTab === "belousov_zhabotinsky_3d_54") renderTab92ReactionDiff54();
+    else if (activeTab === "lhc_higgs_calorimeter_55") renderTab93LhcHiggs55();
     else renderMillingEmMultiscale();
   }
 

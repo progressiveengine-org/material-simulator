@@ -1161,6 +1161,16 @@ struct Pe3DViewportApp {
   std::string last_rd_json = "{}";
   std::string last_rd_plot_json = "{}";
 
+  // Scene 137 (Tab #93): 3D CERN LHC CMS Detector, 3.8 T Relativistic Solenoid & Higgs Boson (H -> 4l) Lab
+  std::string lhc_scen = "higgs_4mu_golden";
+  double lhc_bz = 3.8, lhc_sqrts = 13.6, lhc_ptcut = 1.5;
+  int lhc_seed = 2012, lhc_view = 0;
+  bool lhc_cut = true;
+  std::unique_ptr<ms::LhcHiggsCalorimeter3DSolver> lhc_sim;
+  ms::LhcHiggsCalorimeterPeScene lhc_pe{};
+  std::string last_lhc_json = "{}";
+  std::string last_lhc_plot_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -3250,6 +3260,27 @@ struct Pe3DViewportApp {
     orbit.target_zoom = 1.0;
   }
 
+  void rebuildLhcHiggs55() {
+    ms::LhcConfig c{};
+    c.scenario = ms::parseLhcScenario(lhc_scen);
+    c.solenoid_bz_t = std::clamp(lhc_bz, 0.5, 6.0);
+    c.beam_energy_tev = std::clamp(lhc_sqrts, 5.0, 14.0);
+    c.pt_cut_gev = std::clamp(lhc_ptcut, 0.5, 15.0);
+    c.event_seed = lhc_seed;
+    c.cutaway_barrel = lhc_cut;
+    lhc_sim = std::make_unique<ms::LhcHiggsCalorimeter3DSolver>(c);
+    lhc_pe = ms::buildLhcHiggsCalorimeter3DPEScene(*lhc_sim);
+    ms::setLhcHiggsCalorimeterCameraView(lhc_pe, lhc_view);
+    if (lhc_view == 1) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 0.0;
+    } else if (lhc_view == 2) {
+      orbit.target_yaw = 1.54; orbit.target_pitch = 0.09;
+    } else {
+      orbit.target_yaw = 0.72; orbit.target_pitch = 0.36;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
   void rebuildMpmTaylor() {
     if (const auto* al = ms::findSeedMaterial("al_6061_t6")) {
       ms::MlsMpm2DConfig cfg;
@@ -5263,7 +5294,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 136:  // Scene 136 (Tab #92): 3D Belousov-Zhabotinsky Chemical Spirals & Gray-Scott Turing Morphogenesis!
-      default:
         if (!rd_sim) rebuildReactionDiff54();
         if (rd_sim && rd_pe.scene) {
           if (!paused) {
@@ -5273,6 +5303,19 @@ struct Pe3DViewportApp {
           sc = rd_pe.scene.get(); cam = rd_pe.camera.get();
           tx = 0.0; ty = 0.05; tz = 0.0;
           dist = (rd_view == 1) ? 3.05 : ((rd_view == 2) ? 2.20 : 2.95);
+        }
+        break;
+      case 137:  // Scene 137 (Tab #93): 3D CERN LHC CMS Detector, 3.8 T Solenoid & Higgs Boson (H -> 4l) Event!
+      default:
+        if (!lhc_sim) rebuildLhcHiggs55();
+        if (lhc_sim && lhc_pe.scene) {
+          if (!paused) {
+            lhc_sim->step(dt);
+            ms::syncLhcHiggsCalorimeter3DPEScene(lhc_pe, *lhc_sim);
+          }
+          sc = lhc_pe.scene.get(); cam = lhc_pe.camera.get();
+          tx = 0.0; ty = 0.0; tz = 0.0;
+          dist = (lhc_view == 1) ? 6.45 : ((lhc_view == 2) ? 6.25 : 6.65);
         }
         break;
     }
@@ -6150,6 +6193,10 @@ struct Pe3DViewportApp {
         title = "Ferroin BZ Redox State & Turing Morphogen Concentration (Fe2+ Crimson / Substrate <-> Fe3+ Cyan / Coral Ridge Gold)"; unit = "mol/L"; lo = 0.0; mid = 0.5; hi = 1.0;
         grad = "linear-gradient(90deg,#450a18,#9d174d,#06b6d4,#10b981,#fbbf24,#f8fafc)";
         break;
+      case 137:
+        title = "CMS Sub-Detector Particle ID & Calorimeter Energy (Hadron Cyan/Gold | ECAL e+- Emerald | HCAL Jet Amber | Muon Crimson | MET Violet)"; unit = "GeV"; lo = 0.0; mid = 62.5; hi = 125.1;
+        grad = "linear-gradient(90deg,#38bdf8,#10b981,#fbbf24,#f97316,#ff1e56,#d946ef)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -6197,7 +6244,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 136);
+  const int next = std::clamp(scene_index, 0, 137);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -6422,6 +6469,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // 3/4 Borosilicate Petri Dish Hero showing BZ Ferroin spirals & 3D Turing coral ridges!
     g_app.orbit.target_yaw = 0.54;
     g_app.orbit.target_pitch = 0.78;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 137 && g_app.active_scene != 137) {
+    // 3/4 CERN CMS Architectural Cutaway Hero looking straight inside the 3.8 T Solenoid!
+    g_app.orbit.target_yaw = 0.72;
+    g_app.orbit.target_pitch = 0.36;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -11167,6 +11219,41 @@ PE3D_EXPORT const char* pe3d_rd_plot_json() {
   if (!g_app.rd_sim) g_app.rebuildReactionDiff54();
   g_app.last_rd_plot_json = g_app.rd_sim ? g_app.rd_sim->phasePlotJson() : "{}";
   return g_app.last_rd_plot_json.c_str();
+}
+
+// Scene 137 (Tab #93): 3D CERN LHC CMS Detector, 3.8 T Solenoid & Higgs Boson (H -> 4l) exports!
+PE3D_EXPORT void pe3d_set_lhc_params(
+    const char* scenario, double bz_t, double sqrts_tev, double pt_cut, int cutaway, int rebuild) {
+  const std::string next_scen = (scenario && scenario[0]) ? std::string(scenario) : g_app.lhc_scen;
+  g_app.lhc_scen = next_scen;
+  g_app.lhc_bz = std::clamp(bz_t, 0.5, 6.0);
+  g_app.lhc_sqrts = std::clamp(sqrts_tev, 5.0, 14.0);
+  g_app.lhc_ptcut = std::clamp(pt_cut, 0.5, 15.0);
+  g_app.lhc_cut = (cutaway != 0);
+  (void)rebuild;
+  g_app.rebuildLhcHiggs55();
+}
+PE3D_EXPORT void pe3d_lhc_set_view(int view_idx) {
+  g_app.lhc_view = std::clamp(view_idx, 0, 2);
+  if (g_app.lhc_pe.scene) ms::setLhcHiggsCalorimeterCameraView(g_app.lhc_pe, g_app.lhc_view);
+  if (g_app.lhc_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.0; }
+  else if (g_app.lhc_view == 2) { g_app.orbit.target_yaw = 1.54; g_app.orbit.target_pitch = 0.09; }
+  else { g_app.orbit.target_yaw = 0.72; g_app.orbit.target_pitch = 0.36; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT void pe3d_lhc_next_collision() {
+  g_app.lhc_seed += 137;
+  g_app.rebuildLhcHiggs55();
+}
+PE3D_EXPORT const char* pe3d_lhc_status_json() {
+  if (!g_app.lhc_sim) g_app.rebuildLhcHiggs55();
+  g_app.last_lhc_json = g_app.lhc_sim ? g_app.lhc_sim->statusJson() : "{}";
+  return g_app.last_lhc_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_lhc_plot_json() {
+  if (!g_app.lhc_sim) g_app.rebuildLhcHiggs55();
+  g_app.last_lhc_plot_json = g_app.lhc_sim ? g_app.lhc_sim->massSpectrumPlotJson() : "{}";
+  return g_app.last_lhc_plot_json.c_str();
 }
 
 }  // extern "C"

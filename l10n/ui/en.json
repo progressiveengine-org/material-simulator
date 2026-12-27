@@ -1102,5 +1102,18 @@
   "ui.m92_btn_p3": "Turing Coral",
   "ui.m92_btn_p4": "Cell Mitosis",
   "ui.m92_drop": "Drop Catalyst Pipette!",
-  "ui.m92_reset": "Reset Petri Dish"
+  "ui.m92_reset": "Reset Petri Dish",
+  "showcase.lhc_higgs_calorimeter_55": "3D CERN LHC CMS Detector, 3.8 T Relativistic Solenoid Tracks & Higgs Boson (H -> 4l, 125.1 GeV) Lab",
+  "ui.m93_scen": "CERN LHC Run-3 Collision Channel",
+  "ui.m93_view": "3D CMS Detector Camera",
+  "ui.m93_bz": "Superconducting Solenoid Field B_z (Tesla) [CMS = 3.8 T]",
+  "ui.m93_sqrts": "LHC Center-of-Mass Energy sqrt(s) (TeV)",
+  "ui.m93_ptcut": "Track p_T Reconstruction Cut (GeV/c)",
+  "ui.m93_cut": "270° Solenoid & Muon Yoke Cutaway (View Inner Tracks)",
+  "ui.m93_plot": "CERN 4-Lepton Invariant Mass Spectrum (Z 91.2 GeV & Higgs 125.1 GeV)",
+  "ui.m93_btn_p1": "H -> 4mu",
+  "ui.m93_btn_p2": "H -> 2e2mu",
+  "ui.m93_btn_p3": "Top-Antitop",
+  "ui.m93_btn_p4": "Pb-Pb QGP",
+  "ui.m93_collide": "Collide Next Bunch!"
 }

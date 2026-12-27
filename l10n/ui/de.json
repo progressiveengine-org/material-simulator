@@ -1102,5 +1102,18 @@
   "ui.m92_btn_p3": "Turing-Koralle",
   "ui.m92_btn_p4": "Zellmitose",
   "ui.m92_drop": "Katalysator tropfen!",
-  "ui.m92_reset": "Schale zuruecksetzen"
+  "ui.m92_reset": "Schale zuruecksetzen",
+  "showcase.lhc_higgs_calorimeter_55": "3D CERN LHC CMS-Detektor, 3.8 T Solenoid-Spuren & Higgs-Boson-Zerfall (H -> 4l, 125.1 GeV)",
+  "ui.m93_scen": "CERN LHC Run-3 Kollisionskanal",
+  "ui.m93_view": "3D-CMS-Detektorkamera",
+  "ui.m93_bz": "Supraleitendes Solenoidfeld B_z (Tesla) [CMS = 3.8 T]",
+  "ui.m93_sqrts": "LHC Schwerpunktsenergie sqrt(s) (TeV)",
+  "ui.m93_ptcut": "Spur-Transversalimpuls-Schnitt p_T (GeV/c)",
+  "ui.m93_cut": "270°-Schnitt durch Solenoid & Myonjoch",
+  "ui.m93_plot": "CERN 4-Leptonen-Invariantmassenspektrum (Z 91.2 & Higgs 125.1 GeV)",
+  "ui.m93_btn_p1": "H -> 4mu",
+  "ui.m93_btn_p2": "H -> 2e2mu",
+  "ui.m93_btn_p3": "Top-Antitop",
+  "ui.m93_btn_p4": "Pb-Pb QGP",
+  "ui.m93_collide": "Naechstes Paket kollidieren!"
 }

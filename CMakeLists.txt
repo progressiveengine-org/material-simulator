@@ -130,6 +130,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/gravitational_waves_3d_solver.cpp
   src/physics/acoustic_levitation_3d_solver.cpp
   src/physics/reaction_diffusion_3d_solver.cpp
+  src/physics/lhc_higgs_calorimeter_3d_solver.cpp
   src/physics/implicit_fem_phase_field_3d.cpp
   src/physics/interactive_crt_v5_solver.cpp
   src/physics/inverse_calibration_solver.cpp
@@ -364,7 +365,8 @@ if(MS_TESTS)
       fluid_instabilities_lif_3d_test
       gravitational_waves_3d_test
       acoustic_levitation_3d_test
-      reaction_diffusion_3d_test)
+      reaction_diffusion_3d_test
+      lhc_higgs_calorimeter_3d_test)
     add_executable(ms_${t} tests/${t}.cpp)
     target_link_libraries(ms_${t} PRIVATE pe_physics_mat)
     target_compile_options(ms_${t} PRIVATE ${MS_WARN})

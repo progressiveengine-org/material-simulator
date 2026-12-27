@@ -79,6 +79,7 @@
 #include "physics/gravitational_waves_3d_solver.h"
 #include "physics/acoustic_levitation_3d_solver.h"
 #include "physics/reaction_diffusion_3d_solver.h"
+#include "physics/lhc_higgs_calorimeter_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -2201,6 +2202,23 @@ struct ReactionDiffusionPeScene {
 [[nodiscard]] ReactionDiffusionPeScene buildReactionDiffusion3DPEScene(const ReactionDiffusion3DSolver& sim);
 void syncReactionDiffusion3DPEScene(ReactionDiffusionPeScene& pe_scene, const ReactionDiffusion3DSolver& sim);
 void setReactionDiffusionCameraView(ReactionDiffusionPeScene& pe_scene, int view_idx);
+
+/// Scene 137 (Tab #93): 3D CERN LHC CMS Detector, 3.8 T Relativistic Solenoid Tracks & Higgs Boson (H -> 4l) Lab!
+struct LhcHiggsCalorimeterPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Group> detector_group;
+  std::shared_ptr<fs::Group> tracks_group;
+  std::shared_ptr<fs::Group> towers_group;
+  std::shared_ptr<fs::Mesh> bunch_a_mesh;
+  std::shared_ptr<fs::Mesh> bunch_b_mesh;
+  std::shared_ptr<fs::Mesh> vertex_flash_mesh;
+  int view_mode = 0;  // 0=3/4 CMS Cutaway Hero, 1=R-Phi Transverse Beam Axis, 2=Rho-Z Side Calorimeter Profile
+};
+
+[[nodiscard]] LhcHiggsCalorimeterPeScene buildLhcHiggsCalorimeter3DPEScene(const LhcHiggsCalorimeter3DSolver& sim);
+void syncLhcHiggsCalorimeter3DPEScene(LhcHiggsCalorimeterPeScene& pe_scene, const LhcHiggsCalorimeter3DSolver& sim);
+void setLhcHiggsCalorimeterCameraView(LhcHiggsCalorimeterPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

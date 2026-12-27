@@ -190,6 +190,7 @@ jobs:
             src/physics/gravitational_waves_3d_solver.cpp \
             src/physics/acoustic_levitation_3d_solver.cpp \
             src/physics/reaction_diffusion_3d_solver.cpp \
+            src/physics/lhc_higgs_calorimeter_3d_solver.cpp \
             external/progressive-engine/src/physics/pe_destructible_world.cpp \
             external/progressive-engine/src/physics/pe_glass_fracture.cpp \
             src/physics/vv_benchmark_suite.cpp \

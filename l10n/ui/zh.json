@@ -1102,5 +1102,18 @@
   "ui.m92_btn_p3": "图灵脑珊瑚",
   "ui.m92_btn_p4": "细胞分裂",
   "ui.m92_drop": "滴入催化剂!",
-  "ui.m92_reset": "重置培养皿"
+  "ui.m92_reset": "重置培养皿",
+  "showcase.lhc_higgs_calorimeter_55": "3D CERN LHC CMS 探测器、3.8 T 螺线管相对论螺旋径迹与希格斯玻色子 (125.1 GeV) 实验室",
+  "ui.m93_scen": "CERN LHC Run-3 对撞物理道",
+  "ui.m93_view": "3D CMS 探测器相机",
+  "ui.m93_bz": "超导螺线管磁场 B_z (特斯拉) [CMS = 3.8 T]",
+  "ui.m93_sqrts": "LHC 质心对撞能量 sqrt(s) (TeV)",
+  "ui.m93_ptcut": "径迹横动量重建阈值 p_T (GeV/c)",
+  "ui.m93_cut": "270° 螺线管与缪子磁轭剖视 (观察内部径迹)",
+  "ui.m93_plot": "CERN 四轻子不变质量谱 (Z 91.2 GeV 与 希格斯 125.1 GeV 共振峰)",
+  "ui.m93_btn_p1": "H -> 4mu",
+  "ui.m93_btn_p2": "H -> 2e2mu",
+  "ui.m93_btn_p3": "顶夸克对",
+  "ui.m93_btn_p4": "铅离子 QGP",
+  "ui.m93_collide": "触发下一束团对撞!"
 }
