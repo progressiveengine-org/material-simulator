@@ -4363,7 +4363,8 @@ struct Pe3DViewportApp {
           } else if (lm37_view == 3) {
             tx = 0.0; ty = 0.09; tz = 0.0; dist = 0.62;
           } else {
-            tx = 0.0; ty = 0.07; tz = 0.0; dist = 1.02;
+            tx = 0.0; ty = 0.07; tz = 0.0;
+            dist = (lm37_scen == "four_metal_melt_race") ? 1.12 : 1.02;
           }
         }
         break;

@@ -27757,8 +27757,31 @@ float mapMetalField(vec3 p, out float outTint, out float outLiq) {
   outLiq = 1.0;
   int cnt = int(uLmParams.z + 0.5);
   float mode = uLmParams.y;
-  float kBlend = (mode > 0.5 && mode < 1.5) ? 0.017 : 0.026;
 
+  // Four-Metal Melt Race: keep each metal's smooth-min field strictly isolated so Hg, golden Cs, Ga & Field's never bridge!
+  if (mode > 2.5) {
+    float d0 = 1e6, d1 = 1e6, d2 = 1e6, d3 = 1e6;
+    float l0 = 1.0, l1 = 1.0, l2 = 1.0, l3 = 1.0;
+    for (int i = 0; i < 24; ++i) {
+      if (i >= cnt) break;
+      vec4 b0 = texelFetch(uBlobTex, ivec2(i, 0), 0);
+      if (b0.w <= 0.001) continue;
+      vec4 b1 = texelFetch(uBlobTex, ivec2(i, 1), 0);
+      float di = evalOneBlob(p, b0, b1);
+      float tid = b1.z;
+      if (tid < 0.5) { d0 = sminPoly(d0, di, 0.018); l0 = b1.y; }
+      else if (tid < 1.5) { d1 = sminPoly(d1, di, 0.018); l1 = b1.y; }
+      else if (tid < 2.5) { d2 = sminPoly(d2, di, 0.018); l2 = b1.y; }
+      else { d3 = sminPoly(d3, di, 0.018); l3 = b1.y; }
+    }
+    d = d0; outTint = 0.0; outLiq = l0;
+    if (d1 < d) { d = d1; outTint = 1.0; outLiq = l1; }
+    if (d2 < d) { d = d2; outTint = 2.0; outLiq = l2; }
+    if (d3 < d) { d = d3; outTint = 3.0; outLiq = l3; }
+    return d;
+  }
+
+  float kBlend = (mode > 0.5 && mode < 1.5) ? 0.014 : 0.026;
   for (int i = 0; i < 48; ++i) {
     if (i >= cnt) break;
     vec4 b0 = texelFetch(uBlobTex, ivec2(i, 0), 0);
@@ -27769,7 +27792,6 @@ float mapMetalField(vec3 p, out float outTint, out float outLiq) {
       outTint = b1.z;
       outLiq = b1.y;
     }
-    // Smooth-min liquid neck / coalescence bridge (keep distinct 4-metal specimens separate when far apart!)
     d = sminPoly(d, di, kBlend);
   }
   return d;
@@ -27995,7 +28017,7 @@ LiquidMetalsPeScene buildLiquidMetals3DPEScene(const LiquidMetals3DSolver& sim) 
     rp.color = fs::Color(0x1e293bu);
     rp.emissive = fs::Color(0xf59e0bu);
     rp.emissiveIntensity = 1.1;
-    out.hotplate_ring_mesh = fs::make<fs::Mesh>(fs::torusGeometry(0.45, 0.008, 12, 48), fs::phong(rp));
+    out.hotplate_ring_mesh = fs::make<fs::Mesh>(fs::torusGeometry(0.51, 0.008, 12, 56), fs::phong(rp));
     out.hotplate_ring_mesh->rotation.x = 1.57079632679;
     out.hotplate_ring_mesh->position.set(0.0, 0.004, 0.0);
     out.scene->add(out.hotplate_ring_mesh);
@@ -28066,9 +28088,15 @@ LiquidMetalsPeScene buildLiquidMetals3DPEScene(const LiquidMetals3DSolver& sim) 
     out.al_finger_probe->position.set(0.0, 0.27, 0.0);
     out.lme_rig_group->add(out.al_finger_probe);
 
+    fs::MaterialParams cr_p{};
+    cr_p.color = fs::Color(0xe2e8f0u); cr_p.specular = fs::Color(0xffffffu); cr_p.shininess = 165.0;
+    cr_p.emissive = fs::Color(0x1e293bu); cr_p.emissiveIntensity = 0.28; cr_p.map = metal_tex;
+    auto crumb_mat = fs::phong(cr_p);
+    crumb_mat->patch = createMetallicIblBumpPatch(0.90, 0.20, 0.10);
     out.al_crumb_meshes.reserve(LiquidMetals3DSolver::kMaxCrumbs);
     for (int c = 0; c < LiquidMetals3DSolver::kMaxCrumbs; ++c) {
-      auto cm = fs::make<fs::Mesh>(fs::boxGeometry(0.018, 0.015, 0.016), al_mat);
+      auto cm = fs::make<fs::Mesh>(fs::boxGeometry(0.022, 0.016, 0.019), crumb_mat);
+      cm->castShadow = true; cm->receiveShadow = true;
       cm->visible = false;
       out.lme_rig_group->add(cm);
       out.al_crumb_meshes.push_back(std::move(cm));
@@ -28090,7 +28118,7 @@ LiquidMetalsPeScene buildLiquidMetals3DPEScene(const LiquidMetals3DSolver& sim) 
     out.lm_params_u = fs::uniform(fs::Vector4(0.0, static_cast<double>(sim.config().scenario), 24.0, sim.config().plate_temp_c));
     out.lm_bolt_u = fs::uniform(fs::Vector4(0.0, 0.08, 0.052, 0.029));
 
-    const double bx = 1.06, by = 0.34, bz = 0.88;
+    const double bx = 1.24, by = 0.34, bz = 0.94;
     std::map<std::string, fs::UniformPtr> umap;
     umap["uBlobTex"] = fs::uniform(out.blob_state_tex);
     umap["uBoxMin"] = fs::uniform(fs::Vector3(-0.5 * bx, 0.0, -0.5 * bz));

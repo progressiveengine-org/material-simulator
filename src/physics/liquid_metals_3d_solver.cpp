@@ -172,20 +172,22 @@ void LiquidMetals3DSolver::initMercuryShatterFloat() {
   pool.temp_c = static_cast<float>(cfg_.plate_temp_c);
   pool.tint = LiquidMetalTint::MercuryChrome;
 
-  // 26 surrounding liquid mercury beads on the glass dish that splash outward & roll back to coalesce!
+  // 26 surrounding liquid mercury beads on the glass dish that splash outward & orbit/coalesce!
   for (int i = 1; i <= 26; ++i) {
     auto& b = blobs_[i];
-    const double ang = (static_cast<double>(i - 1) / 26.0) * 2.0 * kPi + (nextRand01(rng_) - 0.5) * 0.25;
-    const double dist = 0.16 + nextRand01(rng_) * 0.20;
-    const double rad = 0.017 + nextRand01(rng_) * 0.024;
+    const double ang = (static_cast<double>(i - 1) / 26.0) * 2.0 * kPi + (nextRand01(rng_) - 0.5) * 0.22;
+    const double dist = 0.18 + nextRand01(rng_) * 0.19;
+    const double rad = 0.017 + nextRand01(rng_) * 0.022;
     b.active = true;
     b.x = static_cast<float>(std::cos(ang) * dist);
     b.z = static_cast<float>(std::sin(ang) * dist);
     b.radius = static_cast<float>(rad);
     b.flatten_y = bondFlatten(rad, kRhoHg, 0.486 * cfg_.surface_tension_mul);
     b.y = b.radius * b.flatten_y;
-    b.vx = static_cast<float>(std::cos(ang) * (0.18 + nextRand01(rng_) * 0.24) * cfg_.impact_energy);
-    b.vz = static_cast<float>(std::sin(ang) * (0.18 + nextRand01(rng_) * 0.24) * cfg_.impact_energy);
+    const double rad_spd = (0.14 + nextRand01(rng_) * 0.22) * cfg_.impact_energy;
+    const double tan_spd = ((i % 2 == 0) ? 1.0 : -1.0) * (0.06 + nextRand01(rng_) * 0.10);
+    b.vx = static_cast<float>(std::cos(ang) * rad_spd - std::sin(ang) * tan_spd);
+    b.vz = static_cast<float>(std::sin(ang) * rad_spd + std::cos(ang) * tan_spd);
     b.liquid_frac = 1.0f;
     b.temp_c = static_cast<float>(cfg_.plate_temp_c);
     b.osc_amp = 0.18f;
@@ -238,10 +240,10 @@ void LiquidMetals3DSolver::initFourMetalRace() {
     const char* sym; const char* nm; double tm, rho, gam, lf, cp, x; LiquidMetalTint tint;
   };
   const SpecDef defs[4] = {
-      {"Hg", "Mercury (-38.8 C)", -38.83, 13534.0, 0.486, 11.4, 139.0, -0.31, LiquidMetalTint::MercuryChrome},
-      {"Cs", "Golden Cesium (28.5 C)", 28.44, 1930.0, 0.070, 15.7, 242.0, -0.105, LiquidMetalTint::CesiumGold},
-      {"Ga", "Gallium (29.76 C)", 29.76, 5910.0, 0.718, 80.1, 371.0, +0.105, LiquidMetalTint::GalliumBlue},
-      {"Bi-In-Sn", "Field's Metal (62.0 C)", 62.0, 7880.0, 0.410, 42.0, 230.0, +0.31, LiquidMetalTint::FieldsPlatinum},
+      {"Hg", "Mercury (-38.8 C)", -38.83, 13534.0, 0.486, 11.4, 139.0, -0.375, LiquidMetalTint::MercuryChrome},
+      {"Cs", "Golden Cesium (28.5 C)", 28.44, 1930.0, 0.070, 15.7, 242.0, -0.125, LiquidMetalTint::CesiumGold},
+      {"Ga", "Gallium (29.76 C)", 29.76, 5910.0, 0.718, 80.1, 371.0, +0.125, LiquidMetalTint::GalliumBlue},
+      {"Bi-In-Sn", "Field's Metal (62.0 C)", 62.0, 7880.0, 0.410, 42.0, 230.0, +0.375, LiquidMetalTint::FieldsPlatinum},
   };
 
   int bi = 0;
@@ -267,13 +269,13 @@ void LiquidMetals3DSolver::initFourMetalRace() {
     }
     specimens_.push_back(sp);
 
-    // Core ingot + 5 spreading puddle blobs per metal (24 blobs total!)
+    // Core ingot + 5 spreading puddle blobs per metal (24 blobs total, cleanly separated across the thermal plate!)
     auto& core = blobs_[bi++];
     core.active = true;
     core.is_ingot_core = (sp.liquid_frac < 0.99);
     core.x = static_cast<float>(sp.center_x);
     core.z = 0.0f;
-    core.radius = 0.068f;
+    core.radius = 0.058f;
     core.flatten_y = (sp.liquid_frac > 0.5) ? 0.42f : 0.92f;
     core.y = core.radius * core.flatten_y;
     core.liquid_frac = static_cast<float>(sp.liquid_frac);
@@ -285,9 +287,9 @@ void LiquidMetals3DSolver::initFourMetalRace() {
       const double ang = (static_cast<double>(s) / 5.0) * 2.0 * kPi + 0.35 * m;
       sb.active = true;
       sb.is_ingot_core = false;
-      sb.x = static_cast<float>(sp.center_x + std::cos(ang) * 0.048);
-      sb.z = static_cast<float>(std::sin(ang) * 0.048);
-      sb.radius = 0.030f;
+      sb.x = static_cast<float>(sp.center_x + std::cos(ang) * 0.036);
+      sb.z = static_cast<float>(std::sin(ang) * 0.036);
+      sb.radius = 0.024f;
       sb.flatten_y = 0.44f;
       sb.y = sb.radius * sb.flatten_y;
       sb.liquid_frac = static_cast<float>(sp.liquid_frac);
@@ -459,17 +461,17 @@ void LiquidMetals3DSolver::stepMercuryDynamics(double dt) {
   for (int i = 0; i < kMaxBlobs; ++i) {
     auto& b = blobs_[i];
     if (!b.active) continue;
-    // Slight concave Petri-dish restoring gravity pulls rolling mercury beads gently toward center so they coalesce!
+    // Gentle concave Petri-dish restoring pull keeps beads dancing & coalescing without collapsing everything into blob 0
     const double r_dish = std::hypot(b.x, b.z);
     if (i > 0) {
-      b.vx += static_cast<float>(-b.x * 0.42 * dt);
-      b.vz += static_cast<float>(-b.z * 0.42 * dt);
+      b.vx += static_cast<float>(-b.x * 0.12 * dt);
+      b.vz += static_cast<float>(-b.z * 0.12 * dt);
     } else {
       b.vx *= 0.85f; b.vz *= 0.85f;
     }
     b.vy -= static_cast<float>(kGravity * dt);
-    b.vx *= static_cast<float>(1.0 - 0.38 * dt);
-    b.vz *= static_cast<float>(1.0 - 0.38 * dt);
+    b.vx *= static_cast<float>(1.0 - 0.16 * dt);
+    b.vz *= static_cast<float>(1.0 - 0.16 * dt);
 
     b.x += b.vx * fdt;
     b.y += b.vy * fdt;
@@ -518,12 +520,18 @@ void LiquidMetals3DSolver::stepMercuryDynamics(double dt) {
           const double v1 = std::pow(static_cast<double>(blobs_[i].radius), 3.0);
           const double v2 = std::pow(static_cast<double>(blobs_[j].radius), 3.0);
           const double vtot = v1 + v2;
-          // Prevent central pool from swallowing every single bead immediately so visual diversity stays lively
-          if (i == 0 && vtot > std::pow(0.155, 3.0)) {
-            // Soft elastic capillary bounce off full central pool
+          // Preserve lively multi-scale chrome beads orbiting the central floating-nut mercury pillow
+          const bool cap_hit = (i == 0 && vtot > std::pow(0.1355, 3.0)) || (i > 0 && vtot > std::pow(0.048, 3.0));
+          if (cap_hit) {
             const double inv = 1.0 / std::max(1e-4, dist);
-            blobs_[j].vx += static_cast<float>(dx * inv * 0.16);
-            blobs_[j].vz += static_cast<float>(dz * inv * 0.16);
+            const double nx = dx * inv, nz = dz * inv;
+            const double sep = (touch - dist) + 0.006;
+            blobs_[j].x += static_cast<float>(nx * sep);
+            blobs_[j].z += static_cast<float>(nz * sep);
+            blobs_[j].vx = static_cast<float>(nx * 0.20 - nz * 0.08);
+            blobs_[j].vz = static_cast<float>(nz * 0.20 + nx * 0.08);
+            blobs_[j].osc_amp = 0.24f;
+            blobs_[i].osc_amp = std::max(blobs_[i].osc_amp, 0.16f);
             continue;
           }
           blobs_[i].x = static_cast<float>((blobs_[i].x * v1 + blobs_[j].x * v2) / vtot);
@@ -563,20 +571,22 @@ void LiquidMetals3DSolver::stepGalliumLME(double dt) {
     lme_bend_m_ = clampD((applied_mpa / std::max(10.0, lme_strength_mpa_)) * 0.012, 0.0, 0.018);
     if (applied_mpa >= lme_strength_mpa_) {
       lme_fractured_ = true;
-      // Shatter embrittled intergranular Aluminum zone into 26 brittle metallic crumbs (like dry cracker!)
+      // Shatter embrittled intergranular Aluminum zone into 28 brittle metallic crumbs scattered across the lab plate!
       for (int c = 0; c < kMaxCrumbs; ++c) {
         auto& cr = crumbs_[c];
+        const double ang = (static_cast<double>(c) / kMaxCrumbs) * 2.0 * kPi + (nextRand01(rng_) - 0.5) * 0.35;
+        const double spd = 0.24 + nextRand01(rng_) * 0.56;
         cr.active = true;
-        cr.x = static_cast<float>((nextRand01(rng_) - 0.5) * 0.08);
-        cr.y = 0.145f + static_cast<float>((nextRand01(rng_) - 0.5) * 0.03);
-        cr.z = static_cast<float>((nextRand01(rng_) - 0.5) * 0.075);
-        cr.vx = static_cast<float>((nextRand01(rng_) - 0.5) * 0.45);
-        cr.vy = static_cast<float>(0.08 + nextRand01(rng_) * 0.35);
-        cr.vz = static_cast<float>((nextRand01(rng_) - 0.5) * 0.42);
+        cr.x = static_cast<float>(std::cos(ang) * (0.02 + nextRand01(rng_) * 0.06));
+        cr.y = 0.148f + static_cast<float>((nextRand01(rng_) - 0.5) * 0.025);
+        cr.z = static_cast<float>(std::sin(ang) * (0.02 + nextRand01(rng_) * 0.05));
+        cr.vx = static_cast<float>(std::cos(ang) * spd);
+        cr.vy = static_cast<float>(0.18 + nextRand01(rng_) * 0.42);
+        cr.vz = static_cast<float>(std::sin(ang) * spd * 1.15);
         cr.rx = static_cast<float>(nextRand01(rng_) * 6.28);
         cr.ry = static_cast<float>(nextRand01(rng_) * 6.28);
         cr.rz = static_cast<float>(nextRand01(rng_) * 6.28);
-        cr.size = 0.011f + static_cast<float>(nextRand01(rng_) * 0.014);
+        cr.size = 0.015f + static_cast<float>(nextRand01(rng_) * 0.013);
       }
       // Liquid gallium droplets fall down onto lab table through the snapped beam!
       for (int i = 0; i < 6; ++i) {
@@ -597,8 +607,8 @@ void LiquidMetals3DSolver::stepGalliumLME(double dt) {
       cr.rx += cr.vx * 8.0f * fdt; cr.ry += cr.vz * 8.0f * fdt;
       if (cr.y < cr.size * 0.5f) {
         cr.y = cr.size * 0.5f;
-        cr.vy = -cr.vy * 0.20f;
-        cr.vx *= 0.72f; cr.vz *= 0.72f;
+        cr.vy = -cr.vy * 0.28f;
+        cr.vx *= 0.80f; cr.vz *= 0.80f;
       }
     }
     for (int i = 0; i < 6; ++i) {
@@ -629,7 +639,7 @@ void LiquidMetals3DSolver::stepFourMetalRace(double dt) {
     core.liquid_frac = fl;
     core.temp_c = static_cast<float>(sp.temp_c);
     core.flatten_y = 0.92f - 0.52f * fl;
-    core.radius = 0.068f + 0.022f * fl;
+    core.radius = 0.058f + 0.016f * fl;
     core.y = core.radius * core.flatten_y;
     core.osc_phase += static_cast<float>(dt * 12.0);
     core.osc_amp = std::max(0.0f, core.osc_amp - static_cast<float>(dt * 0.5));
@@ -637,10 +647,10 @@ void LiquidMetals3DSolver::stepFourMetalRace(double dt) {
     for (int s = 0; s < 5; ++s) {
       auto& sb = blobs_[bi++];
       const double ang = (static_cast<double>(s) / 5.0) * 2.0 * kPi + 0.35 * m + 0.08 * std::sin(sim_time_s_ + s);
-      const double spread = 0.028 + 0.052 * fl;
+      const double spread = 0.020 + 0.032 * fl;
       sb.x = static_cast<float>(sp.center_x + std::cos(ang) * spread);
       sb.z = static_cast<float>(std::sin(ang) * spread);
-      sb.radius = static_cast<float>(0.015 + 0.024 * fl);
+      sb.radius = static_cast<float>(0.013 + 0.019 * fl);
       sb.flatten_y = 0.44f + 0.25f * (1.0f - fl);
       sb.y = sb.radius * sb.flatten_y;
       sb.liquid_frac = fl;
