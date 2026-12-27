@@ -4469,7 +4469,7 @@ struct Pe3DViewportApp {
           if (sun38_view == 1 || (sun38_view == 0 && sun38_scen == "dkist_granulation_macro")) {
             tx = 0.0; ty = 0.02; tz = 0.0; dist = 1.24;
           } else if (sun38_view == 2 || (sun38_view == 0 && sun38_scen == "limb_prominence_cme")) {
-            tx = 0.0; ty = 0.46; tz = 0.0; dist = 2.68;
+            tx = 0.0; ty = 0.56; tz = 0.0; dist = 3.05;
           } else if (sun38_view == 3) {
             tx = -0.34; ty = 0.08; tz = -0.04; dist = 1.46;
           } else {

@@ -28908,30 +28908,30 @@ vec3 solarPhotospherePalette(vec2 xz, vec4 grid, float band, float muLimb, vec4 
   // Luminous white-gold facular brightening around active-region pores (real photospheric plage!)
   float faculae = smoothstep(140.0, 680.0, bAbs) * quietFac * gran.y * (0.4 + 0.6 * (1.0 - muLimb));
 
-  // Effective radiative brightness temperature T_eff (3650 K umbra .. 4650 K lanes .. 5800 K domes .. 6550 K hot plumes/MBPs)
-  float tQuiet = 5480.0 + gran.x * 1120.0 - gran.y * 1020.0 + gran.z * 1150.0 + faculae * 980.0;
-  float tPen   = 4180.0 + penFib * 1720.0;
-  float tUmb   = 3580.0 + bridgeDots * 2250.0;
+  // Effective radiative brightness temperature T_eff (3550 K umbra .. 4500 K lanes .. 5650 K amber body .. 6450 K hot crests/MBPs)
+  float tQuiet = 5160.0 + gran.x * 1240.0 - gran.y * 1280.0 + gran.z * 1350.0 + faculae * 980.0;
+  float tPen   = 4080.0 + penFib * 1780.0;
+  float tUmb   = 3550.0 + bridgeDots * 2450.0;
 
   float tEff = mix(tQuiet, tPen, pen);
   tEff = mix(tEff, tUmb, umb);
   // Subtle physical coupling to the live 96x96 C++ radiative solver temperature field
-  tEff = mix(tEff, tempK + (gran.x - 0.52) * 850.0 - gran.y * 780.0, 0.18 * quietFac);
+  tEff = mix(tEff, tempK - 260.0 + (gran.x - 0.52) * 920.0 - gran.y * 900.0, 0.18 * quietFac);
 
   float u = clamp((tEff - 3550.0) / 2950.0, 0.0, 1.35);
 
-  // Calibrated directly to NSF DKIST first-light & first-sunspot color response (radiant cream-white peaks, honey-amber body,
-  // deep warm burnt-mahogany lanes -- NEVER flat yellow paint or cold black ink!)
-  vec3 k0 = vec3(0.008, 0.0010, 0.0002);  // 3600 K deep velvety umbra
-  vec3 k1 = vec3(0.115, 0.014, 0.0010);   // 4500 K rich burnt-mahogany downflow lanes & dark penumbral channels
-  vec3 k2 = vec3(0.66, 0.165, 0.007);     // 5250 K glowing copper-amber penumbral fibrils & granule shoulders
-  vec3 k3 = vec3(1.68, 0.72, 0.075);      // 5800 K radiant honey-gold boiling plasma body
-  vec3 k4 = vec3(4.35, 3.25, 1.58);       // 6450 K blazing incandescent cream-white granule cores, light bridge & MBPs!
+  // Calibrated directly to NSF DKIST first-light & first-sunspot photos: deep espresso-mahogany lanes, rich glowing
+  // honey-amber/burnt-orange plasma bodies, and blazing incandescent cream-white ONLY on the hottest ~15% granule crests & MBPs!
+  vec3 k0 = vec3(0.006, 0.0008, 0.0001);  // 3600 K deep velvety umbra
+  vec3 k1 = vec3(0.085, 0.010, 0.0006);   // 4450 K rich roasted espresso-mahogany downflow lanes
+  vec3 k2 = vec3(0.46, 0.098, 0.0035);    // 5200 K fiery burnt-orange penumbral fibrils & granule shoulders
+  vec3 k3 = vec3(1.24, 0.44, 0.026);      // 5778 K rich caramelized honey-gold boiling plasma body
+  vec3 k4 = vec3(3.85, 2.75, 1.18);       // 6450 K blazing incandescent cream-white granule peak cores, light bridge & MBPs!
 
-  vec3 col = mix(k0, k1, smoothstep(0.02, 0.25, u));
-  col = mix(col, k2, smoothstep(0.22, 0.52, u));
-  col = mix(col, k3, smoothstep(0.48, 0.80, u));
-  col = mix(col, k4, smoothstep(0.76, 1.12, u));
+  vec3 col = mix(k0, k1, smoothstep(0.02, 0.28, u));
+  col = mix(col, k2, smoothstep(0.24, 0.56, u));
+  col = mix(col, k3, smoothstep(0.50, 0.84, u));
+  col = mix(col, k4, smoothstep(0.80, 1.16, u));
 
   col *= limbDark * limbTint;
   // Twin X-class incandescent blue-white flare ribbons (visible even in white-light X10+ superflares!)
@@ -29014,12 +29014,12 @@ void main() {
   float tEarth = 1e9;
   vec3 earthCol = vec3(0.0);
   if (showEarth) {
-    vec3 earthPos = (mode > 2.5) ? vec3(0.96, 0.68, 0.14) : vec3(1.04, 0.72, 0.22);
-    earthCol = shadeEarthScaleGlobe(ro, rd, earthPos, 0.245, sunC, uSunParams.x, tEarth);
+    vec3 earthPos = (mode > 2.5) ? vec3(1.06, 0.76, 0.12) : vec3(1.04, 0.72, 0.22);
+    earthCol = shadeEarthScaleGlobe(ro, rd, earthPos, 0.235, sunC, uSunParams.x, tEarth);
   }
 
-  // 2. Intersect curved solar corona atmosphere (R + 2.85) and photosphere relief shell!
-  vec2 hitAtmo = intersectSphere(ro, rd, sunC, R + 2.85);
+  // 2. Intersect tight active corona shell (R + 2.10) for smooth zero-stipple volumetric loop integration!
+  vec2 hitAtmo = intersectSphere(ro, rd, sunC, R + 2.10);
   vec2 hitPhotHi = intersectSphere(ro, rd, sunC, R + 0.05);
   vec2 hitPhotLo = intersectSphere(ro, rd, sunC, R - 0.10);
 
@@ -29097,18 +29097,19 @@ void main() {
   float tMaxVol = min(tSurf, tEarth);
   vec3 baseCol = (tEarth < tSurf) ? earthCol : surfCol;
 
-  // 4. 56-Step IGN Volumetric Corona, Dense Hair-Fine Spicules, Multi-Strand TRACE Loops, Open Magnetic Fans & Giant Prominence!
+  // 4. 72-Step Smooth Zero-Stipple IGN Volumetric Corona, Hair-Fine Spicules, Multi-Strand TRACE Loops & Giant Prominence!
   vec3 coronaAccum = vec3(0.0);
   if (hitAtmo.y > 0.0) {
     float tv0 = max(0.0, hitAtmo.x);
     float tv1 = min(hitAtmo.y, tMaxVol);
     if (tv1 > tv0 + 0.005) {
-      const int kSteps = 56;
+      const int kSteps = 72;
       float ds = (tv1 - tv0) / float(kSteps);
       float jitter = sIgn(gl_FragCoord.xy);
 
       float modeLoopMul = (mode > 0.5 && mode < 1.5) ? 0.08 : 1.0;
       bool isLimbMode = (mode > 2.5);
+      bool isFlareMode = (mode > 1.5 && mode < 2.5);
       vec3 limbAtmoTint = (band > 2.5 && band < 3.5) ? vec3(0.14, 0.88, 1.25)
                         : (band > 1.5 && band < 2.5 ? vec3(1.55, 1.12, 0.20)
                         : (band > 0.5 && band < 1.5 ? vec3(2.25, 0.42, 0.05)
@@ -29122,23 +29123,23 @@ void main() {
         vec3 dp = p - sunC;
         float rLen = length(dp);
         float alt = rLen - R;
-        if (alt < -0.02 || alt > 2.85) continue;
+        if (alt < -0.02 || alt > 2.15) continue;
 
         vec3 radN = dp / max(rLen, 1e-4);
         vec2 xz = radN.xz * R;
 
         // 4A. Optically-thin radial solar corona + sweeping open magnetic fan plumes flanking the active region!
-        float diskAtten = hitSurf ? 0.12 : 1.0;
+        float diskAtten = hitSurf ? 0.08 : (band > 1.5 && band < 2.5 ? 0.48 : 0.75);
         float angAz = atan(dp.z, dp.x);
-        float streamer = 0.58 + 0.58 * sRidgeFbm2(vec2(angAz * 6.5, alt * 1.15 - t * 0.08));
-        float atmoEmit = exp(-alt * 3.2) * 0.16 * streamer * diskAtten;
+        float streamer = 0.55 + 0.55 * sRidgeFbm2(vec2(angAz * 6.5, alt * 1.15 - t * 0.08));
+        float atmoEmit = exp(-alt * 3.8) * 0.12 * streamer * diskAtten;
 
         // Open sweeping coronal fan rays streaming off left & right flanks of the active region (EXACT TRACE look!)
-        if (modeLoopMul > 0.3 && abs(xz.y) < 0.90 && alt < 2.1) {
+        if (modeLoopMul > 0.3 && abs(xz.y) < 0.90 && alt < 1.85) {
           float fanL = smoothstep(-0.35, -0.78, xz.x) * exp(-pow((xz.y + 0.10) / (0.28 + alt * 0.35), 2.0));
           float fanR = smoothstep(+0.35, +0.78, xz.x) * exp(-pow((xz.y - 0.10) / (0.28 + alt * 0.35), 2.0));
           float fanRay = sRidgeFbm2(vec2((abs(xz.x) - alt * 0.72) * 14.0, xz.y * 18.0 - t * 0.18));
-          float fanEmit = (fanL + fanR) * pow(fanRay, 2.0) * exp(-alt * 1.55) * (hitSurf ? 0.28 : 0.78) * 0.36;
+          float fanEmit = (fanL + fanR) * pow(fanRay, 2.0) * exp(-alt * 1.55) * (hitSurf ? 0.32 : 0.92) * 0.44;
           coronaAccum += limbAtmoTint * fanEmit * ds;
         }
 
@@ -29146,20 +29147,21 @@ void main() {
         if (alt < 0.16 && band < 3.5) {
           float spTilt = alt * 0.55 * sin(xz.x * 9.0);
           float spBlade = sRidgeFbm2(vec2((xz.x + spTilt) * 68.0, xz.y * 68.0 + t * 0.45));
-          float spMask = smoothstep(0.32, 0.88, spBlade) * exp(-alt * 19.5) * (hitSurf ? 0.16 : 1.65);
+          float spMask = smoothstep(0.32, 0.88, spBlade) * exp(-alt * 19.5) * (hitSurf ? 0.16 : 1.75);
           vec3 spCol = (band > 2.5) ? vec3(0.24, 1.15, 1.48)
                      : (band > 1.5 ? vec3(2.1, 1.55, 0.32) : vec3(2.85, 0.36, 0.04));
-          coronaAccum += spCol * spMask * 0.72 * ds;
+          coronaAccum += spCol * spMask * 0.76 * ds;
         }
         coronaAccum += limbAtmoTint * atmoEmit * ds;
 
-        // 4B. 36 Razor-Thin Multi-Strand NASA TRACE / SDO Magnetic Coronal Loops & Colossal Dripping Helical Prominence!
-        if (modeLoopMul > 0.05 && abs(xz.x) < 1.55 && abs(xz.y) < 1.25 && alt < 2.65) {
+        // 4B. 36 Silky Smooth Multi-Strand NASA TRACE / SDO Magnetic Coronal Loops & Full-Frame Helical Prominence!
+        if (modeLoopMul > 0.05 && abs(xz.x) < 1.55 && abs(xz.y) < 1.25 && alt < 2.10) {
           for (int i = 0; i < 36; ++i) {
             vec4 l0 = texelFetch(uLoopTex, ivec2(i, 0), 0);
             vec4 l1 = texelFetch(uLoopTex, ivec2(i, 1), 0);
             bool isProm = (i >= 26);
-            float apexH = l1.x * (isProm && isLimbMode ? 1.58 : (isLimbMode ? 1.18 : 1.0));
+            // Frame entire monumental helical prominence arch cleanly from footpoint to apex in Limb CME mode!
+            float apexH = l1.x * (isProm && isLimbMode ? 0.96 : (isLimbMode ? 0.82 : 1.0));
             if (apexH <= 0.01 || alt > apexH + 0.14) continue;
 
             vec2 footA = l0.xy;
@@ -29172,7 +29174,7 @@ void main() {
             float sinP = sin(param * kSunPi);
             float hArch = apexH * pow(max(sinP, 0.0), 0.78);
             float dy = alt - hArch;
-            if (abs(dy) > (isProm ? 0.16 : 0.085)) continue;
+            if (abs(dy) > (isProm ? 0.16 : 0.095)) continue;
 
             vec2 abDir = ab * inversesqrt(ab2);
             vec2 perp = vec2(-abDir.y, abDir.x);
@@ -29180,42 +29182,40 @@ void main() {
             float shearOff = l1.y * 0.24 * sin(2.0 * kSunPi * param);
             vec2 archXZ = mix(footA, footB, param) + perp * shearOff;
             if (isProm) {
-              // Dramatic braided helical prominence flux rope + wispy turbulent plasma curtains & coronal rain!
               float helPhase = param * 15.0 - t * 2.1 + float(i) * 1.15;
-              float promW = isLimbMode ? 0.082 : 0.058;
+              float promW = isLimbMode ? 0.078 : 0.058;
               archXZ += perp * (cos(helPhase) * promW * sinP);
-              dy -= sin(helPhase) * (promW * 0.85) * sinP;
+              dy -= sin(helPhase) * (promW * 0.82) * sinP;
             }
 
             float dLat = length(xz - archXZ);
             float dTube2 = dLat * dLat + dy * dy;
-            // Hair-fine razor-sharp magnetic loop fibers (EXACT TRACE 171 A resolution -- zero blurry fog wall!)
-            float tubeR = isProm ? ((isLimbMode ? 0.020 : 0.015) + 0.009 * sinP)
-                                 : (0.0046 + 0.0034 * sinP);
+            // Smooth Nyquist-safe magnetic loop strands (razor-sharp continuous silk threads -- ZERO dotted stippling!)
+            float minR = max(0.0068, ds * 0.16);
+            float tubeR = isProm ? ((isLimbMode ? 0.022 : 0.016) + 0.009 * sinP)
+                                 : max(minR, 0.0062 + 0.0038 * sinP);
             if (dTube2 > tubeR * tubeR * 9.0) continue;
 
-            float pulse = 0.58 + 0.42 * sin(param * 22.0 - t * (isProm ? 2.4 : 4.5) + float(i) * 2.3);
-            // Multi-thread silky plasma fiber striations inside each loop bundle!
-            float fiber = 0.25 + 0.75 * pow(0.5 + 0.5 * sin(dLat * 360.0 + dy * 290.0 + param * 16.0 + float(i) * 3.7), 1.8);
-            float coreSharp = exp(-dTube2 / (1.45 * tubeR * tubeR));
-            float outerHalo = 0.22 * exp(-dTube2 / (5.5 * tubeR * tubeR));
-            // Blindingly bright incandescent magnetic footpoint moss bursts anchoring into the solar surface!
-            float footMoss = 1.0 + 1.85 * exp(-min(param, 1.0 - param) * 14.0);
-            float promGain = isProm ? (isLimbMode ? 1.85 : 1.15) : 0.82;
+            float pulse = 0.62 + 0.38 * sin(param * 22.0 - t * (isProm ? 2.4 : 4.5) + float(i) * 2.3);
+            float fiber = 0.36 + 0.64 * pow(0.5 + 0.5 * sin(dLat * 260.0 + dy * 220.0 + param * 14.0 + float(i) * 3.7), 1.5);
+            float coreSharp = exp(-dTube2 / (1.65 * tubeR * tubeR));
+            float outerHalo = 0.24 * exp(-dTube2 / (5.5 * tubeR * tubeR));
+            float footMoss = 1.0 + 1.95 * exp(-min(param, 1.0 - param) * 14.0);
+            float bandBoost = (band > 1.5 && band < 2.5) ? 1.48 : 1.0;
+            float promGain = isProm ? (isLimbMode ? 1.75 : 1.15) : (0.95 * bandBoost);
             if (isProm && isLimbMode) {
-              // Fine wispy turbulent tearing & dripping coronal rain knots along the giant limb prominence!
               float wisp = sRidgeFbm2(vec2(param * 18.0 - t * 0.4, alt * 12.0 + float(i) * 1.9));
-              fiber *= (0.45 + 1.05 * wisp);
+              fiber *= (0.48 + 1.02 * wisp);
             }
             float emitW = (coreSharp * fiber + outerHalo) * pulse * footMoss * l1.w * modeLoopMul * promGain;
 
             vec3 lCol = coronaLoopColor(l1.z, isProm, band);
-            coronaAccum += lCol * emitW * ds * 1.18;
+            coronaAccum += lCol * emitW * ds * 1.22;
           }
         }
 
-        // 4C. Diamond-Bright Petschek Reconnection X-Point Core during X-Class Solar Flare!
-        if (flare > 0.08 && modeLoopMul > 0.25) {
+        // 4C. Diamond-Bright Petschek Reconnection X-Point Core (in X-Class Flare mode -- never blocks Limb Prominence!)
+        if (flare > 0.08 && !isLimbMode && modeLoopMul > 0.25) {
           float dxp = length(p - xPointPos);
           float flashCore = exp(-dxp * dxp * 52.0) * flare * 2.1 + exp(-dxp * 7.5) * flare * 0.16;
           vec3 fCol = (band > 2.5 && band < 3.5) ? vec3(0.55, 2.55, 3.45) : vec3(2.8, 2.5, 3.4);
@@ -29225,9 +29225,9 @@ void main() {
     }
   }
 
-  // 5. Composite radiative surface/Earth + silky multi-strand corona + authentic NASA SDO optical X-flare diffraction spikes!
+  // 5. Composite radiative surface/Earth + silky multi-strand corona + NASA SDO optical X-flare diffraction spikes!
   vec3 col = baseCol + coronaAccum * (0.55 + 0.45 * loopDens);
-  if (flare > 0.18 && abs(mode - 1.0) > 0.5) {
+  if (flare > 0.18 && mode > 1.5 && mode < 2.5) {
     vec3 toApex = normalize(vec3(0.0, 0.72 + 0.24 * flare, 0.0) - ro);
     vec3 rightV = normalize(cross(vec3(0.0, 1.0, 0.0), toApex));
     vec3 upV = cross(toApex, rightV);
