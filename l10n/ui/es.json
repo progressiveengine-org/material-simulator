@@ -1043,5 +1043,20 @@
   "ui.m88_btn_p2": "Calcita Doble",
   "ui.m88_btn_p3": "Fuego Diamante",
   "ui.m88_btn_p4": "Placa Kirsch",
-  "ui.m88_reset": "Reiniciar Optica"
+  "ui.m88_reset": "Reiniciar Optica",
+  "showcase.fluid_instabilities_lif_51": "3D Inestabilidades Navier-Stokes LIF (Kelvin-Helmholtz, Rayleigh-Taylor, von Karman y Chorro Laser)",
+  "ui.m89_scen": "Regimen de Inestabilidad Hidrodinamica Navier-Stokes",
+  "ui.m89_viz": "Paleta Optica LIF / PIV",
+  "ui.m89_view": "Camara del Canal Optico 3D",
+  "ui.m89_speed": "Velocidad de Flujo / Cizalla U_0 (m/s)",
+  "ui.m89_atwood": "Contraste de Densidad Atwood (Rayleigh-Taylor) A",
+  "ui.m89_vort": "Confinamiento de Vorticidad epsilon",
+  "ui.m89_relief": "Profundidad de Relieve 3D de Vorticidad",
+  "ui.m89_plot": "Oscilacion de Estela v(t) y Enstrofia en Vivo",
+  "ui.m89_btn_p1": "Kelvin-Helmholtz",
+  "ui.m89_btn_p2": "Rayleigh-Taylor",
+  "ui.m89_btn_p3": "von Karman",
+  "ui.m89_btn_p4": "Chorro Laser",
+  "ui.m89_pulse": "Inyectar Dipolo!",
+  "ui.m89_reset": "Reiniciar Canal"
 }

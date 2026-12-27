@@ -1043,5 +1043,20 @@
   "ui.m88_btn_p2": "Calcite Double",
   "ui.m88_btn_p3": "Diamond Fire",
   "ui.m88_btn_p4": "Kirsch Hole",
-  "ui.m88_reset": "Reset Optics Lab"
+  "ui.m88_reset": "Reset Optics Lab",
+  "showcase.fluid_instabilities_lif_51": "3D Navier-Stokes Laser-Induced Fluorescence (LIF) Fluid Instabilities (Kelvin-Helmholtz, Rayleigh-Taylor, von Karman & Jet)",
+  "ui.m89_scen": "Navier-Stokes Hydrodynamic Instability Regime",
+  "ui.m89_viz": "Optical LIF / PIV Visualization Palette",
+  "ui.m89_view": "3D Optical Flume Camera",
+  "ui.m89_speed": "Inflow / Shear Velocity U_0 (m/s)",
+  "ui.m89_atwood": "Rayleigh-Taylor Atwood Density Contrast A",
+  "ui.m89_vort": "Vorticity Confinement Strength epsilon",
+  "ui.m89_relief": "3D Vorticity-Sculpted Relief Depth",
+  "ui.m89_plot": "Live Downstream Wake Oscillation v(t) & Enstrophy Time Series",
+  "ui.m89_btn_p1": "Kelvin-Helmholtz",
+  "ui.m89_btn_p2": "Rayleigh-Taylor",
+  "ui.m89_btn_p3": "von Karman",
+  "ui.m89_btn_p4": "Laser Jet",
+  "ui.m89_pulse": "Inject Vortex Dipole!",
+  "ui.m89_reset": "Reset Flume"
 }

@@ -1043,5 +1043,20 @@
   "ui.m88_btn_p2": "Kalzit doppelt",
   "ui.m88_btn_p3": "Diamantfeuer",
   "ui.m88_btn_p4": "Kirsch-Loch",
-  "ui.m88_reset": "Optik zuruecksetzen"
+  "ui.m88_reset": "Optik zuruecksetzen",
+  "showcase.fluid_instabilities_lif_51": "3D Navier-Stokes LIF-Stroemungsinstabilitaeten (Kelvin-Helmholtz, Rayleigh-Taylor, von Karman & Freistrahl)",
+  "ui.m89_scen": "Navier-Stokes-Instabilitaetsregime",
+  "ui.m89_viz": "Optische LIF- / PIV-Farbpalette",
+  "ui.m89_view": "3D-Optikkanal-Kamera",
+  "ui.m89_speed": "Anstroem- / Schergeschwindigkeit U_0 (m/s)",
+  "ui.m89_atwood": "Rayleigh-Taylor-Atwood-Dichtekontrast A",
+  "ui.m89_vort": "Wirbel-Confinement-Staerke epsilon",
+  "ui.m89_relief": "3D-Wirbelrelief-Tiefe",
+  "ui.m89_plot": "Live-Nachlaufschwingung v(t) & Enstrophie-Zeitreihe",
+  "ui.m89_btn_p1": "Kelvin-Helmholtz",
+  "ui.m89_btn_p2": "Rayleigh-Taylor",
+  "ui.m89_btn_p3": "von Karman",
+  "ui.m89_btn_p4": "Laserstrahl",
+  "ui.m89_pulse": "Wirbeldipol injizieren!",
+  "ui.m89_reset": "Kanal zuruecksetzen"
 }

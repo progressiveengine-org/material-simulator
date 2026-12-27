@@ -36271,15 +36271,15 @@ void main() {
   float stress_diff = 0.0;
   float princ_ang = 0.0;
   if (scen == 3) {
-    // 4-Point Bending Polycarbonate Bar with Central Circular Hole (Kirsch K_t = 3.0 stress concentration!)
+    // 4-Point Bending Polycarbonate Bar with True Circular Central Hole (Kirsch K_t = 3.0 stress concentration!)
     vec2 p = vLocalPos.xy / vec2(0.62, 0.22);
-    float r = length(p * vec2(1.0, 0.72));
-    float a_hole = 0.28;
-    if (r < a_hole) discard;
-    float r_n = a_hole / max(r, a_hole);
+    float r_circ = length(vLocalPos.xy);
+    float a_circ = 0.095;
+    if (r_circ < a_circ) discard;
+    float r_n = a_circ / max(r_circ, a_circ);
     float r2 = r_n * r_n;
     float r4 = r2 * r2;
-    float phi = atan(p.y, p.x);
+    float phi = atan(vLocalPos.y, vLocalPos.x);
     // Bending moment M(x) peaks in middle span + Kirsch stress concentration around circular hole!
     float bend = abs(p.y) * (1.0 - 0.35 * p.x * p.x);
     float kirsch = (1.0 + 0.5 * r2 + 1.5 * r4 * cos(2.0 * phi)) * (0.45 + 0.85 * abs(sin(phi)));
@@ -36813,6 +36813,315 @@ void syncCrystalBirefringence3DPEScene(CrystalBirefringencePeScene& pe_scene, co
   }
   if (pe_scene.rays_group) {
     pe_scene.rays_group->visible = cfg.show_split_rays;
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 133 (Tab #89): 3D Navier-Stokes Laser-Induced Fluorescence (LIF)
+// Fluid Instabilities & Vortex Dynamics Optical Flume Lab!
+// ============================================================================
+namespace {
+
+const char* kLifFluidVS = R"(
+uniform sampler2D uFluidTex;
+uniform vec4 uLifParams;  // x=time, y=scenario_id, z=viz_mode, w=relief_height
+varying vec2 vUv;
+varying vec3 vWorldPos;
+
+vec4 sampleFieldNear(vec2 uv) {
+  vec2 c = clamp(uv, vec2(0.004), vec2(0.996));
+  return texture2D(uFluidTex, c);
+}
+
+void main() {
+  vUv = uv;
+  vec3 pos = position;
+  vec4 f = sampleFieldNear(uv);
+  float relief = uLifParams.w;
+  if (f.a >= -0.25 && relief > 0.001) {
+    float vort = clamp(abs(f.b), 0.0, 1.4);
+    float mix_glow = 4.0 * clamp(f.r, 0.0, 1.0) * clamp(f.g, 0.0, 1.0);
+    float spd = clamp(f.a, 0.0, 1.6);
+    float h = (vort * 0.58 + mix_glow * 0.28 + spd * 0.14) * relief;
+    pos.z += h;
+  }
+  vec4 wp = modelMatrix * vec4(pos, 1.0);
+  vWorldPos = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kLifFluidFS = R"(
+precision highp float;
+uniform sampler2D uFluidTex;  // 160x96 GL_RGBA32F: R=dye_a, G=dye_b, B=signed_omega, A=speed (or -1 solid)
+uniform vec4 uLifParams;      // x=time, y=scenario_id, z=viz_mode, w=relief_height
+varying vec2 vUv;
+varying vec3 vWorldPos;
+
+vec4 sampleFluidBilinear(vec2 uv) {
+  vec2 sz = vec2(160.0, 96.0);
+  vec2 p = clamp(uv, vec2(0.003), vec2(0.997)) * sz - vec2(0.5);
+  vec2 p0 = floor(p);
+  vec2 fr = p - p0;
+  vec2 uv0 = (clamp(p0, vec2(0.0), sz - vec2(1.0)) + vec2(0.5)) / sz;
+  vec2 uv1 = (clamp(p0 + vec2(1.0), vec2(0.0), sz - vec2(1.0)) + vec2(0.5)) / sz;
+  vec4 c00 = texture2D(uFluidTex, vec2(uv0.x, uv0.y));
+  vec4 c10 = texture2D(uFluidTex, vec2(uv1.x, uv0.y));
+  vec4 c01 = texture2D(uFluidTex, vec2(uv0.x, uv1.y));
+  vec4 c11 = texture2D(uFluidTex, vec2(uv1.x, uv1.y));
+  return mix(mix(c00, c10, fr.x), mix(c01, c11, fr.x), fr.y);
+}
+
+float heightSample(vec2 uv) {
+  vec4 f = sampleFluidBilinear(uv);
+  if (f.a < -0.25) return 0.0;
+  return abs(f.b) * 0.65 + (f.r + f.g) * 0.22 + clamp(f.a, 0.0, 1.6) * 0.15;
+}
+
+void main() {
+  vec4 f = sampleFluidBilinear(vUv);
+  if (f.a < -0.22) discard;
+
+  int scen = int(uLifParams.y + 0.5);
+  int viz = int(uLifParams.z + 0.5);
+  float relief = uLifParams.w;
+
+  float da = clamp(f.r, 0.0, 1.0);
+  float db = clamp(f.g, 0.0, 1.0);
+  float om = f.b;
+  float om_abs = abs(om);
+  float spd = clamp(f.a, 0.0, 2.0);
+
+  // Finite-difference fluid gradients for 3D wet surface relief & Schlieren optics!
+  vec2 dx = vec2(1.0 / 160.0, 0.0);
+  vec2 dy = vec2(0.0, 1.0 / 96.0);
+  float hx = heightSample(vUv + dx) - heightSample(vUv - dx);
+  float hy = heightSample(vUv + dy) - heightSample(vUv - dy);
+  float dgx = (sampleFluidBilinear(vUv + dx).g - sampleFluidBilinear(vUv - dx).g) +
+              (sampleFluidBilinear(vUv + dx).r - sampleFluidBilinear(vUv - dx).r);
+  float dgy = (sampleFluidBilinear(vUv + dy).g - sampleFluidBilinear(vUv - dy).g) +
+              (sampleFluidBilinear(vUv + dy).r - sampleFluidBilinear(vUv - dy).r);
+  float grad_mag = clamp(length(vec2(dgx, dgy)) * 3.8, 0.0, 1.5);
+
+  vec3 N = normalize(vec3(-hx * (2.6 + relief * 14.0), -hy * (2.6 + relief * 14.0), 1.0));
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  vec3 L1 = normalize(vec3(0.35, 0.88, 0.85));
+  vec3 L2 = normalize(vec3(-0.65, 0.45, 0.72));
+  float spec1 = pow(max(dot(reflect(-L1, N), V), 0.0), 64.0);
+  float spec2 = pow(max(dot(reflect(-L2, N), V), 0.0), 36.0);
+  float fres = pow(max(0.0, 1.0 - abs(dot(N, V))), 3.0);
+
+  vec3 col = vec3(0.015, 0.028, 0.060);
+  if (viz == 1) {
+    // PIV Signed Vorticity Mode: fiery crimson/amber (+CCW) vs electric cobalt/cyan (-CW) on deep obsidian!
+    vec3 pos_col = mix(vec3(0.75, 0.08, 0.06), vec3(1.00, 0.88, 0.28), clamp(om * 1.15, 0.0, 1.0));
+    vec3 neg_col = mix(vec3(0.04, 0.24, 0.88), vec3(0.28, 0.96, 1.00), clamp(-om * 1.15, 0.0, 1.0));
+    float w_pos = smoothstep(0.04, 0.95, om);
+    float w_neg = smoothstep(0.04, 0.95, -om);
+    col = vec3(0.012, 0.018, 0.036) + pos_col * w_pos * 1.25 + neg_col * w_neg * 1.25;
+    // Faint white dye filament contours overlaid for clarity
+    col += vec3(0.72, 0.86, 1.00) * grad_mag * 0.14;
+  } else if (viz == 2) {
+    // Kinetic Velocity & Enstrophy Thermal Glow
+    float t = clamp(spd * 0.85 + om_abs * 0.35, 0.0, 1.0);
+    vec3 c0 = vec3(0.02, 0.03, 0.12);
+    vec3 c1 = vec3(0.24, 0.08, 0.65);
+    vec3 c2 = vec3(0.95, 0.28, 0.22);
+    vec3 c3 = vec3(1.00, 0.95, 0.68);
+    col = (t < 0.35) ? mix(c0, c1, t / 0.35) : ((t < 0.72) ? mix(c1, c2, (t - 0.35) / 0.37) : mix(c2, c3, (t - 0.72) / 0.28));
+  } else if (viz == 3) {
+    // Optical Schlieren / Shadowgraph Density-Gradient Ridges!
+    float ridge = clamp(grad_mag * 1.15 + om_abs * 0.45, 0.0, 1.2);
+    col = mix(vec3(0.04, 0.07, 0.12), vec3(0.84, 0.94, 1.00), clamp(ridge, 0.0, 1.0));
+    col += vec3(0.18, 0.65, 1.00) * clamp(om_abs - 0.25, 0.0, 1.0) * 0.45;
+  } else {
+    // 0: Dual-Laser LIF Fluorescence (APS Gallery of Fluid Motion Aesthetic!)
+    float interface_glow = clamp(4.0 * da * db, 0.0, 1.0);
+    if (scen == 1) {
+      // Rayleigh-Taylor: Molten Golden-Amber heavy plumes plunging into Deep Electric Sapphire-Cyan light water!
+      vec3 light_fluid = mix(vec3(0.018, 0.055, 0.18), vec3(0.04, 0.56, 0.92), clamp(da * (0.55 + 0.55 * spd + 0.45 * om_abs), 0.0, 1.0));
+      vec3 heavy_fluid = mix(vec3(0.32, 0.10, 0.02), vec3(1.00, 0.68, 0.10), clamp(db * (0.68 + 0.45 * om_abs), 0.0, 1.0));
+      col = light_fluid * (1.0 - db * 0.85) + heavy_fluid * db;
+      col += vec3(1.00, 0.96, 0.82) * (interface_glow * 0.48 + grad_mag * 0.20 + om_abs * 0.16);
+    } else if (scen == 0) {
+      // Kelvin-Helmholtz: Fluorescein Emerald-Cyan lower stream vs Rhodamine-B Laser Magenta/Amber upper stream!
+      vec3 bot_col = mix(vec3(0.015, 0.10, 0.18), vec3(0.04, 0.92, 0.98), clamp(da * (0.62 + 0.45 * om_abs), 0.0, 1.0));
+      vec3 top_col = mix(vec3(0.18, 0.02, 0.14), vec3(1.00, 0.18, 0.56), clamp(db * (0.68 + 0.45 * om_abs), 0.0, 1.0));
+      col = bot_col * da + top_col * db;
+      // Luminous white-gold shear vortex eye & crisp swirling boundary interface!
+      col += vec3(1.00, 0.88, 0.58) * (interface_glow * 0.55 + om_abs * 0.28 + grad_mag * 0.18);
+    } else {
+      // von Karman Street & Submerged Jet: Deep abyssal water illuminated by blazing Dual-Dye LIF streaks!
+      vec3 base_water = vec3(0.012, 0.022, 0.052) + vec3(0.02, 0.07, 0.16) * clamp(om_abs * 0.75, 0.0, 1.0);
+      vec3 cyan_dye = vec3(0.04, 0.95, 1.00) * pow(da, 0.78) * 1.25;
+      vec3 mag_dye  = vec3(1.00, 0.20, 0.58) * pow(db, 0.78) * 1.25;
+      vec3 core_mix = vec3(1.00, 0.94, 0.72) * (interface_glow * 0.65 + om_abs * clamp(da + db, 0.0, 1.0) * 0.38);
+      col = base_water + cyan_dye + mag_dye + core_mix;
+    }
+  }
+
+  // Wet optical liquid specular sheen + subtle 532 nm Nd:YAG green laser top-edge scatter
+  float top_laser = exp(-max(0.0, 1.0 - vUv.y) * 26.0) * 0.16;
+  col += vec3(0.92, 0.97, 1.00) * (spec1 * 0.42 + spec2 * 0.18) + vec3(0.12, 0.98, 0.48) * top_laser;
+  col = mix(col, col * 1.18 + vec3(0.06, 0.12, 0.18), fres * 0.30);
+
+  // Subtle dark border vignette right inside the aluminum flume gasket
+  float edge = smoothstep(0.0, 0.018, vUv.x) * smoothstep(0.0, 0.018, 1.0 - vUv.x) *
+               smoothstep(0.0, 0.024, vUv.y) * smoothstep(0.0, 0.024, 1.0 - vUv.y);
+  col *= (0.45 + 0.55 * edge);
+  gl_FragColor = vec4(clamp(col, 0.0, 1.45), 1.0);
+}
+)";
+
+}  // namespace
+
+void setFluidInstabilitiesLifCameraView(FluidInstabilitiesLifPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 2);
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // Straight-On Front LIF Optical Gallery View (razor-sharp APS Gallery of Fluid Motion composition!)
+    pe_scene.camera->position.set(0.0, 0.72, 1.98);
+    pe_scene.camera->lookAt(0.0, 0.72, 0.0);
+  } else if (pe_scene.view_mode == 2) {
+    // Oblique Grazing 3D Vorticity-Relief Macro highlighting swirling fluid topography!
+    pe_scene.camera->position.set(1.08, 0.96, 1.38);
+    pe_scene.camera->lookAt(-0.04, 0.72, 0.0);
+  } else {
+    // 0: 3/4 Optical Flume Hero showing tank hardware, Nd:YAG laser head & 3D fluid relief!
+    pe_scene.camera->position.set(0.42, 0.86, 2.02);
+    pe_scene.camera->lookAt(0.0, 0.72, 0.0);
+  }
+  pe_scene.camera->updateProjectionMatrix();
+}
+
+FluidInstabilitiesLifPeScene buildFluidInstabilitiesLif3DPEScene(const FluidInstabilitiesLif3DSolver& sim) {
+  FluidInstabilitiesLifPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->background = fs::Color(0x03060eu);
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 10.0, 0.02, 40.0);
+
+  auto amb = fs::ambientLight(fs::Color(0x94a3b8u), 0.42);
+  out.scene->add(amb);
+  auto key = fs::directionalLight(fs::Color(0xf8fafcu), 1.32);
+  key->position.set(1.6, 2.4, 2.2);
+  out.scene->add(key);
+  auto rim = fs::directionalLight(fs::Color(0x22d3eeu), 0.72);
+  rim->position.set(-1.8, 1.2, 1.0);
+  out.scene->add(rim);
+
+  // Live 160x96 GL_RGBA32F Navier-Stokes Dual-Dye + Vorticity Texture!
+  {
+    std::vector<float> rgba = sim.fieldTexRGBA();
+    out.fluid_tex = fs::dataTextureFloat(
+        std::move(rgba), FluidInstabilitiesLif3DSolver::kNx, FluidInstabilitiesLif3DSolver::kNy, fs::PixelFormat::RGBA);
+    out.fluid_tex->wrapS = fs::Wrapping::ClampToEdge;
+    out.fluid_tex->wrapT = fs::Wrapping::ClampToEdge;
+    out.fluid_tex->magFilter = fs::Filter::Nearest;
+    out.fluid_tex->minFilter = fs::Filter::Nearest;
+    out.fluid_tex->generateMipmaps = false;
+  }
+
+  out.lif_params_u = fs::uniform(fs::Vector4(0.0, 0.0, 0.0, 0.14));
+  out.rig_group = fs::make<fs::Group>();
+
+  // 1. Matte dark anodized optical breadboard table
+  fs::MaterialParams tbl_p{};
+  tbl_p.color = fs::Color(0x0b1220u); tbl_p.specular = fs::Color(0x475569u); tbl_p.shininess = 68.0;
+  auto table = fs::make<fs::Mesh>(fs::boxGeometry(2.75, 0.05, 1.35), fs::phong(tbl_p));
+  table->position.set(0.0, -0.025, 0.0);
+  out.rig_group->add(table);
+
+  // 2. Machined Aluminum Optical Flume Tank Frame (aperture 2.00 x 1.20 centered at y = 0.72)
+  fs::MaterialParams alu_p{};
+  alu_p.color = fs::Color(0x475569u); alu_p.specular = fs::Color(0xe2e8f0u); alu_p.shininess = 110.0;
+  fs::MaterialParams brass_p{};
+  brass_p.color = fs::Color(0xd99b26u); brass_p.specular = fs::Color(0xfef3c7u); brass_p.shininess = 115.0;
+  fs::MaterialParams steel_p{};
+  steel_p.color = fs::Color(0x94a3b8u); steel_p.specular = fs::Color(0xffffffu); steel_p.shininess = 140.0;
+
+  constexpr double kW = 2.00;
+  constexpr double kH = 1.20;
+  constexpr double kCy = 0.72;
+  // Support pedestals connecting tank bottom rail (y=0.10) to optical table (y=0.0)
+  for (double sx : {-0.88, 0.88}) {
+    auto foot = fs::make<fs::Mesh>(fs::cylinderGeometry(0.042, 0.052, 0.10, 18), fs::phong(brass_p));
+    foot->position.set(sx, 0.05, 0.0);
+    out.rig_group->add(foot);
+  }
+  auto rail_bot = fs::make<fs::Mesh>(fs::boxGeometry(kW + 0.09, 0.042, 0.16), fs::phong(alu_p));
+  rail_bot->position.set(0.0, kCy - 0.5 * kH - 0.021, 0.0);
+  out.rig_group->add(rail_bot);
+  auto rail_top = fs::make<fs::Mesh>(fs::boxGeometry(kW + 0.09, 0.042, 0.16), fs::phong(alu_p));
+  rail_top->position.set(0.0, kCy + 0.5 * kH + 0.021, 0.0);
+  out.rig_group->add(rail_top);
+  for (double sx : {-0.5 * kW - 0.024, 0.5 * kW + 0.024}) {
+    auto rail_side = fs::make<fs::Mesh>(fs::boxGeometry(0.048, kH + 0.084, 0.16), fs::phong(alu_p));
+    rail_side->position.set(sx, kCy, 0.0);
+    out.rig_group->add(rail_side);
+  }
+
+  // Dark optical rear backplate behind fluid sheet
+  fs::MaterialParams back_p{};
+  back_p.color = fs::Color(0x04070fu); back_p.shininess = 20.0;
+  auto backplate = fs::make<fs::Mesh>(fs::boxGeometry(kW + 0.02, kH + 0.02, 0.015), fs::phong(back_p));
+  backplate->position.set(0.0, kCy, -0.055);
+  out.rig_group->add(backplate);
+
+  // 3. Overhead 532 nm Nd:YAG Laser-Sheet Emitter Head + glowing emerald diode + subtle laser curtain!
+  auto laser_head = fs::make<fs::Mesh>(fs::boxGeometry(0.32, 0.075, 0.12), fs::phong(alu_p));
+  laser_head->position.set(0.0, kCy + 0.5 * kH + 0.11, 0.0);
+  out.rig_group->add(laser_head);
+  fs::MaterialParams diode_p{};
+  diode_p.color = fs::Color(0x22c55eu); diode_p.emissive = fs::Color(0x10b981u);
+  auto diode = fs::make<fs::Mesh>(fs::boxGeometry(0.22, 0.016, 0.04), fs::phong(diode_p));
+  diode->position.set(0.0, kCy + 0.5 * kH + 0.068, 0.0);
+  out.rig_group->add(diode);
+
+  // 4. Scenario Hardware: Machined Stainless-Steel Cylinder (von Karman) & Brass Convergent Nozzle (Jet)!
+  out.cyl_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.114, 0.114, 0.26, 40), fs::phong(steel_p));
+  out.cyl_mesh->rotation.set(1.5707963, 0.0, 0.0);
+  out.cyl_mesh->position.set((0.235 - 0.5) * kW, kCy, 0.02);
+  out.scene->add(out.cyl_mesh);
+
+  out.nozzle_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.048, 0.078, 0.16, 24), fs::phong(brass_p));
+  out.nozzle_mesh->rotation.set(0.0, 0.0, -1.5707963);
+  out.nozzle_mesh->position.set(-0.5 * kW + 0.04, kCy, 0.02);
+  out.scene->add(out.nozzle_mesh);
+
+  // 5. 3D Vorticity-Sculpted Luminous LIF Fluid Surface (144x88 subdivided mesh)!
+  fs::MaterialParams fm{};
+  fm.side = fs::Side::Double;
+  auto fmat = fs::shaderMaterial(
+      kLifFluidVS, kLifFluidFS,
+      {{"uFluidTex", fs::uniform(out.fluid_tex)}, {"uLifParams", out.lif_params_u}},
+      fm);
+  out.fluid_mesh = fs::make<fs::Mesh>(fs::planeGeometry(kW, kH, 144, 88), fmat);
+  out.fluid_mesh->position.set(0.0, kCy, 0.0);
+  out.scene->add(out.fluid_mesh);
+
+  out.scene->add(out.rig_group);
+  setFluidInstabilitiesLifCameraView(out, 0);
+  syncFluidInstabilitiesLif3DPEScene(out, sim);
+  return out;
+}
+
+void syncFluidInstabilitiesLif3DPEScene(FluidInstabilitiesLifPeScene& pe_scene, const FluidInstabilitiesLif3DSolver& sim) {
+  const auto& cfg = sim.config();
+  const auto& s = sim.summary();
+  if (pe_scene.fluid_tex) {
+    pe_scene.fluid_tex->floatData = sim.fieldTexRGBA();
+    pe_scene.fluid_tex->needsUpdate();
+  }
+  if (pe_scene.lif_params_u) {
+    pe_scene.lif_params_u->value = fs::Vector4(
+        s.sim_time, static_cast<double>(cfg.scenario), static_cast<double>(cfg.viz_mode), cfg.relief_height);
+  }
+  if (pe_scene.cyl_mesh) {
+    pe_scene.cyl_mesh->visible = (cfg.scenario == FluidInstabilityScenario::VonKarmanVortexStreet);
+  }
+  if (pe_scene.nozzle_mesh) {
+    pe_scene.nozzle_mesh->visible = (cfg.scenario == FluidInstabilityScenario::SubmergedTurbulentJet);
   }
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }

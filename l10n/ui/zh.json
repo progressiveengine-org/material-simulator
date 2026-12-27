@@ -1043,5 +1043,20 @@
   "ui.m88_btn_p2": "方解石双像",
   "ui.m88_btn_p3": "钻石火彩",
   "ui.m88_btn_p4": "基尔什圆孔",
-  "ui.m88_reset": "重置光学台"
+  "ui.m88_reset": "重置光学台",
+  "showcase.fluid_instabilities_lif_51": "3D 纳维-斯托克斯激光诱导荧光(LIF)流体不稳定性 (开尔文-亥姆霍兹、瑞利-泰勒、卡门涡街与射流)",
+  "ui.m89_scen": "纳维-斯托克斯流体动力学不稳定性模式",
+  "ui.m89_viz": "光学 LIF / PIV 可视化色板",
+  "ui.m89_view": "3D 光学水槽相机",
+  "ui.m89_speed": "来流 / 剪切速度 U_0 (m/s)",
+  "ui.m89_atwood": "瑞利-泰勒阿特伍德密度对比数 A",
+  "ui.m89_vort": "涡量约束强度 epsilon",
+  "ui.m89_relief": "3D 涡量浮雕深度",
+  "ui.m89_plot": "实时尾流横向速度振荡 v(t) 与拟涡能曲线",
+  "ui.m89_btn_p1": "开尔文-亥姆霍兹",
+  "ui.m89_btn_p2": "瑞利-泰勒",
+  "ui.m89_btn_p3": "卡门涡街",
+  "ui.m89_btn_p4": "激光射流",
+  "ui.m89_pulse": "注入涡偶极子!",
+  "ui.m89_reset": "重置水槽"
 }

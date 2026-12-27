@@ -1124,6 +1124,15 @@ struct Pe3DViewportApp {
   std::string last_cry_json = "{}";
   std::string last_cry_plot_json = "{}";
 
+  // Scene 133 (Tab #89): 3D Navier-Stokes Laser-Induced Fluorescence (LIF) Fluid Instabilities Lab
+  std::string lif_scen = "kelvin_helmholtz_shear";
+  double lif_speed = 1.45, lif_atwood = 0.52, lif_vort = 2.6, lif_visc = 0.00018, lif_relief = 0.14;
+  int lif_viz = 0, lif_view = 0;
+  std::unique_ptr<ms::FluidInstabilitiesLif3DSolver> lif_sim;
+  ms::FluidInstabilitiesLifPeScene lif_pe{};
+  std::string last_lif_json = "{}";
+  std::string last_lif_plot_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -3125,6 +3134,28 @@ struct Pe3DViewportApp {
     orbit.target_zoom = 1.0;
   }
 
+  void rebuildFluidLif51() {
+    ms::FluidInstabilitiesConfig c{};
+    c.scenario = ms::parseFluidInstabilityScenario(lif_scen);
+    c.flow_speed = std::clamp(lif_speed, 0.4, 2.8);
+    c.atwood_number = std::clamp(lif_atwood, 0.10, 0.85);
+    c.vorticity_conf = std::clamp(lif_vort, 0.0, 6.0);
+    c.viscosity_nu = std::clamp(lif_visc, 2.0e-5, 0.008);
+    c.viz_mode = std::clamp(lif_viz, 0, 3);
+    c.relief_height = std::clamp(lif_relief, 0.0, 0.35);
+    lif_sim = std::make_unique<ms::FluidInstabilitiesLif3DSolver>(c);
+    lif_pe = ms::buildFluidInstabilitiesLif3DPEScene(*lif_sim);
+    ms::setFluidInstabilitiesLifCameraView(lif_pe, lif_view);
+    if (lif_view == 1) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 0.0;
+    } else if (lif_view == 2) {
+      orbit.target_yaw = 0.64; orbit.target_pitch = 0.16;
+    } else {
+      orbit.target_yaw = 0.21; orbit.target_pitch = 0.08;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
   void rebuildMpmTaylor() {
     if (const auto* al = ms::findSeedMaterial("al_6061_t6")) {
       ms::MlsMpm2DConfig cfg;
@@ -5082,7 +5113,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 132:  // Scene 132 (Tab #88): 3D Crystal Optical Birefringence, Photoelastic Polariscope & Diamond Fire!
-      default:
         if (!cry_sim) rebuildCrystal50();
         if (cry_sim && cry_pe.scene) {
           if (!paused) {
@@ -5100,6 +5130,19 @@ struct Pe3DViewportApp {
           } else {
             tx = 0.0; ty = 0.56; tz = 0.0; dist = 1.52;
           }
+        }
+        break;
+      case 133:  // Scene 133 (Tab #89): 3D Navier-Stokes LIF Fluid Instabilities & Vortex Dynamics Optical Flume!
+      default:
+        if (!lif_sim) rebuildFluidLif51();
+        if (lif_sim && lif_pe.scene) {
+          if (!paused) {
+            lif_sim->step(dt);
+            ms::syncFluidInstabilitiesLif3DPEScene(lif_pe, *lif_sim);
+          }
+          sc = lif_pe.scene.get(); cam = lif_pe.camera.get();
+          tx = 0.0; ty = 0.72; tz = 0.0;
+          dist = (lif_view == 2) ? 1.72 : 2.02;
         }
         break;
     }
@@ -5961,6 +6004,10 @@ struct Pe3DViewportApp {
         title = "CIE 1931 Michel-Levy Photoelastic Retardance & Crystal Dispersion (0 nm Black -> 1st White/Red -> 2nd Cyan/Gold -> 4th Order)"; unit = "nm"; lo = 0.0; mid = 1300.0; hi = 2600.0;
         grad = "linear-gradient(90deg,#020617,#e2e8f0,#f59e0b,#dc2626,#4f46e5,#06b6d4,#22c55e,#eab308,#ec4899,#38bdf8)";
         break;
+      case 133:
+        title = "Navier-Stokes Dual-Laser LIF Dye Concentration & Signed Vorticity omega_z (Fluorescein Cyan <-> Mixing Core <-> Rhodamine Magenta/Amber)"; unit = "1/s"; lo = -1.5; mid = 0.0; hi = 1.5;
+        grad = "linear-gradient(90deg,#0284c7,#06b6d4,#0f172a,#f8fafc,#f59e0b,#ec4899)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -6008,7 +6055,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 132);
+  const int next = std::clamp(scene_index, 0, 133);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -6213,6 +6260,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Crisp straight-on Polariscope optical axis view of the Brazilian Disk Michel-Levy rainbow stress fringes!
     g_app.orbit.target_yaw = 0.0;
     g_app.orbit.target_pitch = 0.04;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 133 && g_app.active_scene != 133) {
+    // 3/4 Optical Flume Hero showing Nd:YAG laser sheet & 3D vorticity-sculpted LIF billows!
+    g_app.orbit.target_yaw = 0.21;
+    g_app.orbit.target_pitch = 0.08;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -10758,6 +10810,58 @@ PE3D_EXPORT const char* pe3d_crystal_plot_json() {
   if (!g_app.cry_sim) g_app.rebuildCrystal50();
   g_app.last_cry_plot_json = g_app.cry_sim ? g_app.cry_sim->spectrumPlotJson() : "{}";
   return g_app.last_cry_plot_json.c_str();
+}
+
+// Scene 133 (Tab #89): 3D Navier-Stokes LIF Fluid Instabilities & Vortex Dynamics exports!
+PE3D_EXPORT void pe3d_set_fluid_lif_params(
+    const char* scenario, double flow_speed, double atwood, double vort_conf, double visc, int viz_mode, double relief, int rebuild) {
+  const std::string next_scen = (scenario && scenario[0]) ? std::string(scenario) : g_app.lif_scen;
+  const bool scen_changed = (next_scen != g_app.lif_scen);
+  g_app.lif_scen = next_scen;
+  g_app.lif_speed = std::clamp(flow_speed, 0.4, 2.8);
+  g_app.lif_atwood = std::clamp(atwood, 0.10, 0.85);
+  g_app.lif_vort = std::clamp(vort_conf, 0.0, 6.0);
+  g_app.lif_visc = std::clamp(visc, 2.0e-5, 0.008);
+  g_app.lif_viz = std::clamp(viz_mode, 0, 3);
+  g_app.lif_relief = std::clamp(relief, 0.0, 0.35);
+  if (!g_app.lif_sim || rebuild != 0 || scen_changed) {
+    g_app.rebuildFluidLif51();
+  } else {
+    ms::FluidInstabilitiesConfig c = g_app.lif_sim->config();
+    c.flow_speed = g_app.lif_speed;
+    c.atwood_number = g_app.lif_atwood;
+    c.vorticity_conf = g_app.lif_vort;
+    c.viscosity_nu = g_app.lif_visc;
+    c.viz_mode = g_app.lif_viz;
+    c.relief_height = g_app.lif_relief;
+    g_app.lif_sim->updateLiveControls(c);
+    if (g_app.lif_pe.scene) ms::syncFluidInstabilitiesLif3DPEScene(g_app.lif_pe, *g_app.lif_sim);
+  }
+}
+PE3D_EXPORT void pe3d_fluid_lif_set_view(int view_idx) {
+  g_app.lif_view = std::clamp(view_idx, 0, 2);
+  if (g_app.lif_pe.scene) ms::setFluidInstabilitiesLifCameraView(g_app.lif_pe, g_app.lif_view);
+  if (g_app.lif_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.0; }
+  else if (g_app.lif_view == 2) { g_app.orbit.target_yaw = 0.64; g_app.orbit.target_pitch = 0.16; }
+  else { g_app.orbit.target_yaw = 0.21; g_app.orbit.target_pitch = 0.08; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT void pe3d_fluid_lif_pulse() {
+  if (!g_app.lif_sim) g_app.rebuildFluidLif51();
+  if (g_app.lif_sim) {
+    g_app.lif_sim->injectPerturbationPulse();
+    if (g_app.lif_pe.scene) ms::syncFluidInstabilitiesLif3DPEScene(g_app.lif_pe, *g_app.lif_sim);
+  }
+}
+PE3D_EXPORT const char* pe3d_fluid_lif_status_json() {
+  if (!g_app.lif_sim) g_app.rebuildFluidLif51();
+  g_app.last_lif_json = g_app.lif_sim ? g_app.lif_sim->statusJson() : "{}";
+  return g_app.last_lif_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_fluid_lif_plot_json() {
+  if (!g_app.lif_sim) g_app.rebuildFluidLif51();
+  g_app.last_lif_plot_json = g_app.lif_sim ? g_app.lif_sim->waveformPlotJson() : "{}";
+  return g_app.last_lif_plot_json.c_str();
 }
 
 }  // extern "C"

@@ -135,6 +135,7 @@
     atmospheric_optics_aurora_48: 130,
     tokamak_plasma_fusion_49: 131,
     crystal_birefringence_caustics_50: 132,
+    fluid_instabilities_lif_51: 133,
   };
 
   let pe3dDebounceTimer = 0;
@@ -437,6 +438,9 @@
     }
     if (activeTab === "crystal_birefringence_caustics_50") {
       sc = 132;
+    }
+    if (activeTab === "fluid_instabilities_lif_51") {
+      sc = 133;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1644,6 +1648,18 @@
           ["string", "number", "number", "number", "number", "number", "number", "number"],
           [sc88, ld88, an88, th88, pv88, 45.4, ry88, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "fluid_instabilities_lif_51") {
+        const sc89 = document.getElementById("inp-m89-scen").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const sp89 = pNum("inp-m89-speed", 1.45);
+        const at89 = pNum("inp-m89-atwood", 0.52);
+        const vo89 = pNum("inp-m89-vort", 2.6);
+        const vz89 = parseInt(document.getElementById("inp-m89-viz").value, 10) || 0;
+        const rl89 = pNum("inp-m89-relief", 0.14);
+        pe3dMod.ccall("pe3d_set_fluid_lif_params", null,
+          ["string", "number", "number", "number", "number", "number", "number", "number"],
+          [sc89, sp89, at89, vo89, 0.00018, vz89, rl89, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1654,7 +1670,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1663,7 +1679,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=137";
+  const WASM_VER = "v=138";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4966,6 +4982,7 @@
       document.getElementById("panel-m86").classList.toggle("hidden", activeTab !== "atmospheric_optics_aurora_48");
       document.getElementById("panel-m87").classList.toggle("hidden", activeTab !== "tokamak_plasma_fusion_49");
       document.getElementById("panel-m88").classList.toggle("hidden", activeTab !== "crystal_birefringence_caustics_50");
+      document.getElementById("panel-m89").classList.toggle("hidden", activeTab !== "fluid_instabilities_lif_51");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -12401,6 +12418,123 @@
     forceTelemetryRefresh = true;
   });
 
+  // Tab #89 (Scene 133): 3D Navier-Stokes LIF Fluid Instabilities & Vortex Dynamics Optical Flume Lab
+  function drawLifWaveformPlot(pd) {
+    const cv = document.getElementById("canvas-m89-plot");
+    if (!cv || !pd || !pd.wake) return;
+    const c2 = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c2.fillStyle = "#020612"; c2.fillRect(0, 0, W, H);
+
+    // Subtle zero line
+    c2.strokeStyle = "rgba(148,163,184,0.22)";
+    c2.lineWidth = 1;
+    c2.beginPath(); c2.moveTo(10, H * 0.56); c2.lineTo(W - 10, H * 0.56); c2.stroke();
+
+    const wake = pd.wake;
+    if (wake.length > 1) {
+      let peak = 0.25;
+      for (const v of wake) peak = Math.max(peak, Math.abs(v));
+      c2.strokeStyle = "#22d3ee";
+      c2.lineWidth = 1.8;
+      c2.beginPath();
+      for (let i = 0; i < wake.length; ++i) {
+        const x = 10 + (i / Math.max(1, wake.length - 1)) * (W - 20);
+        const y = H * 0.56 - (wake[i] / peak) * (H * 0.34);
+        if (i === 0) c2.moveTo(x, y); else c2.lineTo(x, y);
+      }
+      c2.stroke();
+    }
+    const enst = pd.enst || [];
+    if (enst.length > 1) {
+      let emax = 0.01;
+      for (const e of enst) emax = Math.max(emax, e);
+      c2.strokeStyle = "#f472b6";
+      c2.lineWidth = 1.4;
+      c2.beginPath();
+      for (let i = 0; i < enst.length; ++i) {
+        const x = 10 + (i / Math.max(1, enst.length - 1)) * (W - 20);
+        const y = H - 12 - (enst[i] / emax) * (H * 0.62);
+        if (i === 0) c2.moveTo(x, y); else c2.lineTo(x, y);
+      }
+      c2.stroke();
+    }
+
+    c2.fillStyle = "#cbd5e1";
+    c2.font = "10px monospace";
+    c2.fillText(`Wake v(t) [cyan] & Enstrophy [pink] | St=${Number(pd.st ?? 0.21).toFixed(2)} Re=${Math.round(Number(pd.re ?? 300))}`, 8, 13);
+  }
+
+  function applyLifPreset(scen, speed, atwood, vort, viz, relief, viewIdx, msg) {
+    document.getElementById("inp-m89-scen").value = scen;
+    document.getElementById("inp-m89-speed").value = String(speed);
+    document.getElementById("val-m89-speed").textContent = Number(speed).toFixed(2);
+    document.getElementById("inp-m89-atwood").value = String(atwood);
+    document.getElementById("val-m89-atwood").textContent = Number(atwood).toFixed(2);
+    document.getElementById("inp-m89-vort").value = String(vort);
+    document.getElementById("val-m89-vort").textContent = Number(vort).toFixed(1);
+    document.getElementById("inp-m89-viz").value = String(viz);
+    document.getElementById("inp-m89-relief").value = String(relief);
+    document.getElementById("val-m89-relief").textContent = Number(relief).toFixed(2);
+    document.getElementById("inp-m89-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("fluid_instabilities_lif_51", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_fluid_lif_set_view", null, ["number"], [viewIdx]);
+    if (msg) showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m89-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m89-scen").value;
+    if (s === "rayleigh_taylor_plume") applyLifPreset(s, 1.35, 0.56, 2.4, 0, 0.14, 0, "RAYLEIGH-TAYLOR INSTABILITY (A = 0.56): Heavy amber fluid plunging into sapphire water forming mushroom plumes!");
+    else if (s === "von_karman_vortex_street") applyLifPreset(s, 1.50, 0.52, 2.8, 0, 0.14, 0, "BENARD-VON KARMAN VORTEX STREET: Alternating counter-rotating cyan & magenta eddies shedding off the steel cylinder!");
+    else if (s === "submerged_turbulent_jet") applyLifPreset(s, 1.65, 0.52, 2.8, 0, 0.16, 0, "COAXIAL SUBMERGED LASER JET: High-momentum fluorescent dye jet rolling into vortex rings & sinuous turbulence!");
+    else applyLifPreset(s, 1.45, 0.52, 2.6, 0, 0.14, 0, "KELVIN-HELMHOLTZ SHEAR BILLOWS: Counter-flowing Fluorescein cyan & Rhodamine magenta curling into Cat's-Eye vortices!");
+  });
+  document.getElementById("inp-m89-viz").addEventListener("change", () => {
+    pushSlidersToPe3D("fluid_instabilities_lif_51", false);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m89-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m89-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_fluid_lif_set_view", null, ["number"], [v]);
+  });
+  ["inp-m89-speed", "inp-m89-atwood", "inp-m89-vort", "inp-m89-relief"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const v = parseFloat(document.getElementById(id).value);
+      const fmt = (id === "inp-m89-vort") ? v.toFixed(1) : v.toFixed(2);
+      document.getElementById(id.replace("inp-", "val-")).textContent = fmt;
+      pushSlidersToPe3D("fluid_instabilities_lif_51", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m89-p1").addEventListener("click", () => {
+    applyLifPreset("kelvin_helmholtz_shear", 1.45, 0.52, 2.6, 0, 0.14, 0,
+      "KELVIN-HELMHOLTZ SHEAR BILLOWS: Exact MacCormack + Vorticity Confinement dual-dye Cat's-Eye vortex roll-up!");
+  });
+  document.getElementById("btn-m89-p2").addEventListener("click", () => {
+    applyLifPreset("rayleigh_taylor_plume", 1.35, 0.58, 2.4, 0, 0.14, 0,
+      "RAYLEIGH-TAYLOR MUSHROOM PLUMES (A = 0.58): Boussinesq gravity plunges heavy molten-amber fluid into sapphire water!");
+  });
+  document.getElementById("btn-m89-p3").addEventListener("click", () => {
+    applyLifPreset("von_karman_vortex_street", 1.50, 0.52, 2.8, 0, 0.14, 0,
+      "BENARD-VON KARMAN VORTEX STREET: Alternating twin-dye eddies shedding off the stainless cylinder at Strouhal St ~ 0.21!");
+  });
+  document.getElementById("btn-m89-p4").addEventListener("click", () => {
+    applyLifPreset("submerged_turbulent_jet", 1.65, 0.52, 2.8, 0, 0.16, 0,
+      "SUBMERGED COAXIAL LASER JET: High-speed fluorescent jet erupting from the brass nozzle into rolling vortex rings!");
+  });
+  document.getElementById("btn-m89-pulse").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_fluid_lif_pulse", null, [], []);
+    showPe3DInspector("VORTEX DIPOLE PULSE INJECTED: Counter-rotating fluid impulse perturbing the LIF shear layer!");
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m89-reset").addEventListener("click", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("fluid_instabilities_lif_51", true);
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -14333,6 +14467,37 @@
     updateTelemetry(items, sev, banner);
   }
 
+  function renderTab89FluidLif51() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_fluid_lif_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_fluid_lif_plot_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.wake) drawLifWaveformPlot(pd);
+
+    ctx.fillStyle = "#03060e"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#22d3ee"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 133: 3D Navier-Stokes LIF Fluid Instabilities (MacCormack + Vorticity Confinement)", 22, 30);
+
+    const items = [
+      ["Flow Regime & Re", `Re: ${Math.round(Number(s.re ?? 1500))} | Strouhal St: ${Number(s.strouhal ?? 0.21).toFixed(3)} | f_shed: ${Number(s.freq_hz ?? 1.6).toFixed(2)} Hz`],
+      ["Vorticity & Enstrophy", `Max |omega|: ${Number(s.max_vort ?? 0.65).toFixed(2)} 1/s | Enstrophy: ${Number(s.enstrophy ?? 0.012).toFixed(4)} | Steps: ${s.steps ?? 0}`],
+      ["Mixing & Energy", `LIF Mixing: ${Number(s.mixing_pct ?? 22).toFixed(1)}% | Kinetic Energy: ${Number(s.ke ?? 0.5).toFixed(3)} J/kg | Atwood A: ${Number(s.atwood ?? 0.52).toFixed(2)}`],
+      ["Incompressibility", `RMS |div u|: ${Number(s.max_div ?? 0.004).toFixed(4)} | Wake v_rms: ${Number(s.wake_rms ?? 0.12).toFixed(3)} m/s | Solver: 160x96 MacCormack`],
+    ];
+    const banner = s.scenario === "rayleigh_taylor_plume"
+      ? `RAYLEIGH-TAYLOR GRAVITY INSTABILITY (A = ${Number(s.atwood ?? 0.52).toFixed(2)}): HEAVY AMBER MUSHROOM PLUMES, MIXING ${Number(s.mixing_pct ?? 20).toFixed(1)}%!`
+      : (s.scenario === "von_karman_vortex_street"
+        ? `BENARD-VON KARMAN VORTEX STREET (Re = ${Math.round(Number(s.re ?? 1500))}): ALTERNATING EDDIES AT STROUHAL St = ${Number(s.strouhal ?? 0.21).toFixed(2)}!`
+        : (s.scenario === "submerged_turbulent_jet"
+          ? `COAXIAL LASER-SHEET JET: VORTEX RING PAIRING & ENTRAINMENT (MAX |omega| = ${Number(s.max_vort ?? 0.8).toFixed(2)} 1/s)!`
+          : `KELVIN-HELMHOLTZ SHEAR BILLOWS: DUAL-DYE CAT'S-EYE VORTEX ROLL-UP (MIXING ${Number(s.mixing_pct ?? 22).toFixed(1)}%)!`));
+    updateTelemetry(items, "safe", banner);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -14461,6 +14626,7 @@
     else if (activeTab === "atmospheric_optics_aurora_48") renderTab86Atmo48();
     else if (activeTab === "tokamak_plasma_fusion_49") renderTab87Tokamak49();
     else if (activeTab === "crystal_birefringence_caustics_50") renderTab88Crystal50();
+    else if (activeTab === "fluid_instabilities_lif_51") renderTab89FluidLif51();
     else renderMillingEmMultiscale();
   }
 

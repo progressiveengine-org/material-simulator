@@ -157,6 +157,7 @@
     <button class="tab" data-tab="atmospheric_optics_aurora_48" data-cat="electromagnetism" data-i18n="showcase.atmospheric_optics_aurora_48">3D Atmospheric Optics &amp; Volumetric Aurora Borealis Lab (42/51 deg Double Rainbow, 22 deg Ice Sundogs &amp; 557.7/630 nm Curtains)</button>
     <button class="tab" data-tab="tokamak_plasma_fusion_49" data-cat="quantum" data-i18n="showcase.tokamak_plasma_fusion_49">3D ITER/SPARC Tokamak Magnetic Fusion Plasma Lab (Bosch-Hale D-T Ignition Q&gt;10, D-Coils, Tungsten Divertor &amp; Kink Disruption)</button>
     <button class="tab" data-tab="crystal_birefringence_caustics_50" data-cat="electromagnetism" data-i18n="showcase.crystal_birefringence_caustics_50">3D Crystal Birefringence, Photoelastic Stress Polariscope &amp; Diamond Spectral Fire (Calcite Double Image, Michel-Levy &amp; TIR)</button>
+    <button class="tab" data-tab="fluid_instabilities_lif_51" data-cat="fluids" data-i18n="showcase.fluid_instabilities_lif_51">3D Navier-Stokes Laser-Induced Fluorescence (LIF) Fluid Instabilities (Kelvin-Helmholtz, Rayleigh-Taylor, von Karman &amp; Jet)</button>
   </nav>
 
   <main class="workspace">
@@ -4295,6 +4296,58 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m89" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m89_scen">Navier-Stokes Hydrodynamic Instability Regime</span>
+          <select id="inp-m89-scen">
+            <option value="kelvin_helmholtz_shear">Kelvin-Helmholtz Counter-Flow Shear Billows (Dual-Dye Cat's-Eye Vortices)</option>
+            <option value="rayleigh_taylor_plume">Rayleigh-Taylor Gravity Instability (Atwood Heavy-Over-Light Mushroom Plumes)</option>
+            <option value="von_karman_vortex_street">Benard-von Karman Cylinder Vortex Street (Alternating Shedding &amp; Strouhal St)</option>
+            <option value="submerged_turbulent_jet">Coaxial Submerged Fluorescent Laser Jet (Vortex-Ring Pairing &amp; Entrainment)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m89_viz">Optical LIF / PIV Visualization Palette</span>
+          <select id="inp-m89-viz">
+            <option value="0" selected>Dual-Laser LIF Fluorescence (Fluorescein Cyan + Rhodamine Magenta/Amber)</option>
+            <option value="1">PIV Signed Vorticity omega_z (+CCW Crimson / -CW Cobalt)</option>
+            <option value="2">Kinetic Flow Speed &amp; Enstrophy Thermal Glow</option>
+            <option value="3">Optical Schlieren / Shadowgraph Density-Gradient Ridges</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m89_view">3D Optical Flume Camera</span>
+          <select id="inp-m89-view">
+            <option value="0" selected>3/4 Optical Flume Hero (Nd:YAG Laser Head &amp; 3D Relief)</option>
+            <option value="1">Front LIF Gallery Axis (APS Gallery of Fluid Motion View)</option>
+            <option value="2">Oblique Grazing 3D Vorticity-Relief Macro</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m89_speed">Inflow / Shear Velocity U_0 (m/s)</span>: <strong id="val-m89-speed">1.45</strong></span>
+          <input id="inp-m89-speed" type="range" min="0.40" max="2.60" step="0.05" value="1.45" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m89_atwood">Rayleigh-Taylor Atwood Density Contrast A</span>: <strong id="val-m89-atwood">0.52</strong></span>
+          <input id="inp-m89-atwood" type="range" min="0.10" max="0.85" step="0.02" value="0.52" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m89_vort">Vorticity Confinement Strength epsilon</span>: <strong id="val-m89-vort">2.6</strong></span>
+          <input id="inp-m89-vort" type="range" min="0.0" max="5.5" step="0.2" value="2.6" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m89_relief">3D Vorticity-Sculpted Relief Depth</span>: <strong id="val-m89-relief">0.14</strong></span>
+          <input id="inp-m89-relief" type="range" min="0.00" max="0.30" step="0.02" value="0.14" />
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m89_plot">Live Downstream Wake Oscillation v(t) &amp; Enstrophy Time Series</span>
+          <canvas id="canvas-m89-plot" width="320" height="106" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#020612;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m89-p1" type="button" data-i18n="ui.m89_btn_p1">Kelvin-Helmholtz</button>
+          <button id="btn-m89-p2" type="button" data-i18n="ui.m89_btn_p2">Rayleigh-Taylor</button>
+          <button id="btn-m89-p3" type="button" data-i18n="ui.m89_btn_p3">von Karman</button>
+          <button id="btn-m89-p4" type="button" data-i18n="ui.m89_btn_p4">Laser Jet</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m89-pulse" type="button" data-i18n="ui.m89_pulse">Inject Vortex Dipole!</button>
+          <button id="btn-m89-reset" type="button" class="primary" data-i18n="ui.m89_reset">Reset Flume</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -4400,8 +4453,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=137"></script>
+  <script src="quasiray_webgpu.js?v=138"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=137"></script>
+  <script src="app.js?v=138"></script>
 </body>
 </html>

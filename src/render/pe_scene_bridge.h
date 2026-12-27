@@ -75,6 +75,7 @@
 #include "physics/atmospheric_optics_aurora_3d_solver.h"
 #include "physics/tokamak_plasma_fusion_3d_solver.h"
 #include "physics/crystal_birefringence_3d_solver.h"
+#include "physics/fluid_instabilities_lif_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -2123,6 +2124,23 @@ struct CrystalBirefringencePeScene {
 [[nodiscard]] CrystalBirefringencePeScene buildCrystalBirefringence3DPEScene(const CrystalBirefringence3DSolver& sim);
 void syncCrystalBirefringence3DPEScene(CrystalBirefringencePeScene& pe_scene, const CrystalBirefringence3DSolver& sim);
 void setCrystalBirefringenceCameraView(CrystalBirefringencePeScene& pe_scene, int view_idx);
+
+/// Scene 133 (Tab #89): 3D Navier-Stokes Laser-Induced Fluorescence (LIF) Fluid Instabilities & Vortex Dynamics Lab!
+struct FluidInstabilitiesLifPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> fluid_mesh;
+  std::shared_ptr<fs::Mesh> cyl_mesh;
+  std::shared_ptr<fs::Mesh> nozzle_mesh;
+  std::shared_ptr<fs::Group> rig_group;
+  fs::TexturePtr fluid_tex;
+  fs::UniformPtr lif_params_u;  // (time, scenario_id, viz_mode, relief_height)
+  int view_mode = 0;  // 0=3/4 Optical Flume Hero, 1=Front LIF Gallery Axis, 2=Oblique Vorticity-Relief Macro
+};
+
+[[nodiscard]] FluidInstabilitiesLifPeScene buildFluidInstabilitiesLif3DPEScene(const FluidInstabilitiesLif3DSolver& sim);
+void syncFluidInstabilitiesLif3DPEScene(FluidInstabilitiesLifPeScene& pe_scene, const FluidInstabilitiesLif3DSolver& sim);
+void setFluidInstabilitiesLifCameraView(FluidInstabilitiesLifPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
