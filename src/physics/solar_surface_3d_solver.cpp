@@ -291,10 +291,10 @@ void SolarSurface3DSolver::updateCoronalLoopsAndFlare(double dt) {
     const double shear_boost = clampD(0.55 + 0.65 * cfg_.magnetic_shear, 0.4, 1.5);
     flare_intensity_ = clampD(rise * decay * b_boost * shear_boost, 0.0, 1.25);
 
-    // Eruptive prominence / CME helical flux rope lifts off at 500-1,500 km/s then cycles smoothly!
-    const double acc = (ft < 4.5) ? (0.35 * shear_boost) : -0.18;
-    cme_vel_ = clampD(cme_vel_ + acc * dt * rate, -0.35, 1.15);
-    cme_lift_ = clampD(cme_lift_ + cme_vel_ * dt * rate, 0.0, 2.2);
+    // Eruptive prominence / CME helical flux rope lifts off smoothly inside the observatory viewport!
+    const double acc = (ft < 4.2) ? (0.32 * shear_boost) : -0.18;
+    cme_vel_ = clampD(cme_vel_ + acc * dt * rate, -0.30, 0.95);
+    cme_lift_ = clampD(cme_lift_ + cme_vel_ * dt * rate * 0.42, 0.0, 0.85);
 
     if (ft > 16.0) {
       if (cfg_.scenario == SolarScenarioKind::XClassFlareReconnection ||
@@ -326,15 +326,15 @@ void SolarSurface3DSolver::updateCoronalLoopsAndFlare(double dt) {
     if (lp.is_prominence) {
       const int k = i - 26;
       const double spread = (static_cast<double>(k) / 9.0 - 0.5);
-      const double base_h = 0.88 + 0.32 * std::cos(spread * 2.2) + 0.06 * (k % 3);
-      const double erupt_mul = (cfg_.scenario == SolarScenarioKind::LimbProminenceCME) ? 1.15 : 0.78;
+      const double base_h = 0.68 + 0.34 * std::cos(spread * 2.2) + 0.05 * (k % 3);
+      const double erupt_mul = (cfg_.scenario == SolarScenarioKind::LimbProminenceCME) ? 0.92 : 0.68;
       lp.apex_h = static_cast<float>((base_h + cme_lift_ * erupt_mul) * breathe);
-      lp.shear_twist = static_cast<float>(0.68 + 0.55 * cfg_.magnetic_shear + 0.38 * cme_lift_ + 0.16 * spread);
+      lp.shear_twist = static_cast<float>(0.68 + 0.55 * cfg_.magnetic_shear + 0.35 * cme_lift_ + 0.16 * spread);
       lp.temp_mk = static_cast<float>(0.07 + 4.8 * flare_intensity_);
-      lp.brightness = static_cast<float>((0.90 + 0.85 * flare_intensity_) * cfg_.loop_density);
+      lp.brightness = static_cast<float>((0.88 + 0.65 * flare_intensity_) * cfg_.loop_density);
     } else {
       const double span = std::hypot(lp.bx - lp.ax, lp.bz - lp.az);
-      const double base_h = clampD(span * (0.48 + 0.36 * std::sin(i * 1.37) * 0.5 + 0.20), 0.26, 1.28);
+      const double base_h = clampD(span * (0.44 + 0.34 * std::sin(i * 1.37) * 0.5 + 0.18), 0.24, 1.12);
       lp.apex_h = static_cast<float>(base_h * breathe * (1.0 + 0.12 * flare_intensity_));
       lp.shear_twist = static_cast<float>(0.42 * cfg_.magnetic_shear * (1.0 - 0.35 * flare_intensity_) + 0.12 * std::sin(i * 2.1));
       // Inner low-lying post-flare loops glow super-hot (10-22 MK) during reconnection!
