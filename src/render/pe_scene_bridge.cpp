@@ -38554,6 +38554,354 @@ void syncOrigamiAuxetic3DPEScene(OrigamiAuxeticPeScene& pe_scene, const OrigamiA
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 139 (Tab #95): 3D Earthquake Seismic P/S/Rayleigh Waves &
+// Taipei-101 660-Ton Tuned-Mass-Damper (TMD) + Base-Isolation Skyscraper Lab!
+// ============================================================================
+namespace {
+
+constexpr double kSeisLeftX = -1.62;
+constexpr double kSeisRightX = 1.62;
+constexpr double kSeisFloorH = 0.30;   // 12 floors * 0.30 = 3.60 scene units tall!
+constexpr double kSeisTowerW = 0.88;
+constexpr double kSeisDispScale = 0.24;
+
+void uploadSeismicGroundMesh(fs::BufferGeometry& geo, const SeismicTmdSkyscraper3DSolver& sim) {
+  constexpr int kNx = 56;
+  constexpr int kNz = 34;
+  constexpr double kW = 9.2;
+  constexpr double kD = 5.6;
+  std::vector<float> pos, col;
+  std::vector<std::uint32_t> idx;
+  pos.reserve(static_cast<std::size_t>((kNx + 1) * (kNz + 1) * 3));
+  col.reserve(static_cast<std::size_t>((kNx + 1) * (kNz + 1) * 3));
+  idx.reserve(static_cast<std::size_t>(kNx * kNz * 6));
+
+  for (int j = 0; j <= kNz; ++j) {
+    const double wz = -0.5 * kD + kD * (static_cast<double>(j) / static_cast<double>(kNz));
+    for (int i = 0; i <= kNx; ++i) {
+      const double wx = -0.5 * kW + kW * (static_cast<double>(i) / static_cast<double>(kNx));
+      const double wy = sim.seismicSurfaceY(wx, wz);
+      pos.insert(pos.end(), {static_cast<float>(wx), static_cast<float>(wy), static_cast<float>(wz)});
+
+      // Color seismic wavefield: deep obsidian crust -> cyan P-wave trough -> glowing amber-crimson Rayleigh crest!
+      const double u = std::clamp(wy / 0.14, -1.0, 1.0);
+      float r = 0.08f, g = 0.12f, b = 0.20f;
+      if (u >= 0.0) {
+        const float t = static_cast<float>(u);
+        r = 0.10f + 0.86f * t;
+        g = 0.14f + 0.42f * t * (1.0f - 0.5f * t);
+        b = 0.22f * (1.0f - 0.75f * t);
+      } else {
+        const float t = static_cast<float>(-u);
+        r = 0.06f * (1.0f - 0.4f * t);
+        g = 0.16f + 0.56f * t;
+        b = 0.28f + 0.68f * t;
+      }
+      col.insert(col.end(), {r, g, b});
+    }
+  }
+  const int stride = kNx + 1;
+  for (int j = 0; j < kNz; ++j) {
+    for (int i = 0; i < kNx; ++i) {
+      const std::uint32_t a = static_cast<std::uint32_t>(j * stride + i);
+      const std::uint32_t b = a + 1;
+      const std::uint32_t c = a + static_cast<std::uint32_t>(stride);
+      const std::uint32_t d = c + 1;
+      idx.insert(idx.end(), {a, c, b, b, c, d});
+    }
+  }
+  geo.setAttribute("position", fs::attr(std::move(pos), 3));
+  geo.setAttribute("color", fs::attr(std::move(col), 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+}
+
+void uploadSeismicFramesAndCables(fs::BufferGeometry& geo, const SeismicTmdSkyscraper3DSolver& sim) {
+  std::vector<OrigamiStrut3D> segs;
+  segs.reserve(130);
+
+  const double g_vis = std::clamp(sim.summary().ground_disp_m * kSeisDispScale, -0.30, 0.30);
+  const auto& bx = sim.bareFloorsX();
+  const auto& px = sim.protFloorsX();
+  const auto& bs = sim.bareStoryStress01();
+  const auto& ps = sim.protStoryStress01();
+  const double pb_vis = std::clamp(sim.protBaseX() * kSeisDispScale, -0.55, 0.55);
+  const double hw = 0.44 * kSeisTowerW;
+
+  auto pushTowerCols = [&](double cx, double base_x, const std::array<double, 12>& fx,
+                           const std::array<double, 12>& st, double y_off, bool is_prot) {
+    for (int f = 0; f < 12; ++f) {
+      const double x0 = cx + g_vis + ((f == 0) ? base_x : std::clamp(fx[static_cast<std::size_t>(f - 1)] * kSeisDispScale, -0.82, 0.82));
+      const double x1 = cx + g_vis + std::clamp(fx[static_cast<std::size_t>(f)] * kSeisDispScale, -0.82, 0.82);
+      const double y0 = y_off + static_cast<double>(f) * kSeisFloorH;
+      const double y1 = y0 + kSeisFloorH;
+      const float s = static_cast<float>(st[static_cast<std::size_t>(f)]);
+      // material_kind: 2 (amber->crimson) when stressed > 0.35, 1 (cool cyan-blue) when calm!
+      const int mk = (s > 0.32f || !is_prot) ? 2 : 1;
+      for (double dx : {-hw, hw}) {
+        for (double dz : {-hw, hw}) {
+          segs.push_back({{static_cast<float>(x0 + dx), static_cast<float>(y0), static_cast<float>(dz)},
+                          {static_cast<float>(x1 + dx), static_cast<float>(y1), static_cast<float>(dz)},
+                          0.028f, s, mk});
+        }
+      }
+    }
+  };
+
+  pushTowerCols(kSeisLeftX, 0.0, bx, bs, 0.14, false);
+  const double right_y0 = sim.config().base_isolation ? 0.30 : 0.14;
+  pushTowerCols(kSeisRightX, pb_vis, px, ps, right_y0, true);
+
+  // Add 4 visible tensioned steel suspension cables holding the 660-ton Taipei-101 golden TMD pendulum inside the top atrium!
+  if (sim.config().tmd_enabled) {
+    const double roof_x = kSeisRightX + g_vis + std::clamp(px[11] * kSeisDispScale, -0.82, 0.82);
+    const double roof_y = right_y0 + 12.0 * kSeisFloorH - 0.04;
+    const double stroke_vis = std::clamp(sim.summary().tmd_stroke_m * 0.16, -0.34, 0.34);
+    const double pend_len = 0.72;
+    const double pend_x = roof_x + stroke_vis;
+    const double pend_y = roof_y - std::sqrt(std::max(0.16, pend_len * pend_len - stroke_vis * stroke_vis));
+    for (double dx : {-0.26, 0.26}) {
+      for (double dz : {-0.26, 0.26}) {
+        segs.push_back({{static_cast<float>(roof_x + dx), static_cast<float>(roof_y), static_cast<float>(dz)},
+                        {static_cast<float>(pend_x + 0.10 * (dx > 0 ? 1 : -1)), static_cast<float>(pend_y + 0.18), static_cast<float>(0.10 * (dz > 0 ? 1 : -1))},
+                        0.014f, 0.15f, 0});
+      }
+    }
+  }
+
+  uploadOrigamiStrutsGeometry(geo, segs);
+}
+
+}  // namespace
+
+void setSeismicTmdCameraView(SeismicTmdPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 2);
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // Pure Front Elevation Sway Duel (Left Bare vs Right TMD/Isolated)
+    pe_scene.camera->position.set(0.0, 2.05, 6.85);
+    pe_scene.camera->lookAt(0.0, 1.85, 0.0);
+  } else if (pe_scene.view_mode == 2) {
+    // Tight Macro into Right Tower Upper Glass Atrium & 660-Ton Golden Pendulum Sphere!
+    pe_scene.camera->position.set(2.45, 3.35, 2.35);
+    pe_scene.camera->lookAt(kSeisRightX, 3.15, 0.0);
+  } else {
+    // 0: 3/4 Urban Seismic Hero framing both 12-story skyscrapers + rippling seismic earth crust!
+    pe_scene.camera->position.set(2.85, 2.85, 6.35);
+    pe_scene.camera->lookAt(0.0, 1.80, 0.0);
+  }
+  pe_scene.camera->updateProjectionMatrix();
+}
+
+SeismicTmdPeScene buildSeismicTmd3DPEScene(const SeismicTmdSkyscraper3DSolver& sim) {
+  SeismicTmdPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->background = fs::Color(0x050914u);
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 10.0, 0.05, 90.0);
+
+  out.scene->add(fs::ambientLight(fs::Color(0x94a3b8u), 0.56));
+  auto key = fs::directionalLight(fs::Color(0xfffbebu), 1.45);
+  key->position.set(5.5, 8.0, 6.0);
+  out.scene->add(key);
+  auto rim = fs::directionalLight(fs::Color(0x38bdf8u), 0.90);
+  rim->position.set(-5.0, 3.5, -4.5);
+  out.scene->add(rim);
+
+  // 1. Live 3D Displaced Seismic P/S/Rayleigh Soil Wavefield Crust!
+  {
+    auto ggeo = fs::make<fs::BufferGeometry>();
+    fs::MaterialParams gp{};
+    gp.vertexColors = true;
+    gp.specular = fs::Color(0x475569u);
+    gp.shininess = 32.0;
+    gp.side = fs::Side::Double;
+    out.ground_mesh = fs::make<fs::Mesh>(ggeo, fs::phong(gp));
+    out.scene->add(out.ground_mesh);
+  }
+
+  // 2. Dynamic Merged Structural Columns & Golden TMD Suspension Cables (1 draw call!)
+  {
+    auto fgeo = fs::make<fs::BufferGeometry>();
+    fs::MaterialParams fp{};
+    fp.vertexColors = true;
+    fp.specular = fs::Color(0xf8fafcu);
+    fp.shininess = 110.0;
+    out.frame_mesh = fs::make<fs::Mesh>(fgeo, fs::phong(fp));
+    out.scene->add(out.frame_mesh);
+  }
+
+  // Shared Architectural Materials
+  fs::MaterialParams slab_bare_p{};
+  slab_bare_p.color = fs::Color(0x475569u); slab_bare_p.specular = fs::Color(0xcbd5e1u); slab_bare_p.shininess = 75.0;
+  auto slab_bare_mat = fs::phong(slab_bare_p);
+
+  fs::MaterialParams slab_prot_p{};
+  slab_prot_p.color = fs::Color(0x1e3a5fu); slab_prot_p.specular = fs::Color(0x93c5fdu); slab_prot_p.shininess = 95.0;
+  auto slab_prot_mat = fs::phong(slab_prot_p);
+
+  fs::MaterialParams glass_bare_p{};
+  glass_bare_p.color = fs::Color(0xf97316u); glass_bare_p.emissive = fs::Color(0x431407u);
+  glass_bare_p.specular = fs::Color(0xfef08au); glass_bare_p.shininess = 135.0;
+  glass_bare_p.transparent = true; glass_bare_p.opacity = 0.42;
+  auto glass_bare_mat = fs::phong(glass_bare_p);
+
+  fs::MaterialParams glass_prot_p{};
+  glass_prot_p.color = fs::Color(0x0ea5e9u); glass_prot_p.emissive = fs::Color(0x0c4a6eu);
+  glass_prot_p.specular = fs::Color(0xe0f2feu); glass_prot_p.shininess = 155.0;
+  glass_prot_p.transparent = true; glass_prot_p.opacity = 0.40;
+  auto glass_prot_mat = fs::phong(glass_prot_p);
+
+  fs::MaterialParams glass_atrium_p{};
+  glass_atrium_p.color = fs::Color(0xbae6fdu); glass_atrium_p.specular = fs::Color(0xffffffu); glass_atrium_p.shininess = 160.0;
+  glass_atrium_p.transparent = true; glass_atrium_p.opacity = 0.16; glass_atrium_p.depthWrite = false;
+  auto glass_atrium_mat = fs::phong(glass_atrium_p);
+
+  fs::MaterialParams spire_p{};
+  spire_p.color = fs::Color(0xcbd5e1u); spire_p.specular = fs::Color(0xffffffu); spire_p.shininess = 140.0;
+  auto spire_mat = fs::phong(spire_p);
+
+  fs::MaterialParams beacon_p{};
+  beacon_p.color = fs::Color(0xff1e56u); beacon_p.emissive = fs::Color(0xef4444u);
+  auto beacon_mat = fs::phong(beacon_p);
+
+  // 3. Build 12 Story Floorplates + Glazed Facades for BOTH Twin Skyscrapers!
+  auto buildFloorGroup = [&](bool is_prot, int f) {
+    auto grp = fs::make<fs::Group>();
+    auto slab = fs::make<fs::Mesh>(fs::boxGeometry(kSeisTowerW, 0.048, kSeisTowerW), is_prot ? slab_prot_mat : slab_bare_mat);
+    grp->add(slab);
+    const bool is_atrium = (is_prot && f >= 8 && sim.config().tmd_enabled);
+    // Skip solid inner curtain core inside the upper glass TMD atrium so the gleaming 660-ton golden ball is 100% unobstructed!
+    auto facade = fs::make<fs::Mesh>(
+        fs::boxGeometry(kSeisTowerW * 0.90, kSeisFloorH - 0.055, kSeisTowerW * 0.90),
+        is_atrium ? glass_atrium_mat : (is_prot ? glass_prot_mat : glass_bare_mat));
+    facade->position.set(0.0, -0.5 * kSeisFloorH + 0.025, 0.0);
+    grp->add(facade);
+    return grp;
+  };
+  for (int f = 0; f < 12; ++f) {
+    auto bf = buildFloorGroup(false, f);
+    out.scene->add(bf);
+    out.bare_floors.push_back(std::move(bf));
+    auto pf = buildFloorGroup(true, f);
+    out.scene->add(pf);
+    out.prot_floors.push_back(std::move(pf));
+  }
+
+  // Twin Rooftop Architectural Crowns & Spires
+  auto makeSpire = [&]() {
+    auto sp = fs::make<fs::Group>();
+    auto crown = fs::make<fs::Mesh>(fs::boxGeometry(0.56, 0.14, 0.56), spire_mat);
+    crown->position.set(0.0, 0.07, 0.0);
+    sp->add(crown);
+    auto mast = fs::make<fs::Mesh>(fs::cylinderGeometry(0.015, 0.045, 0.65, 12), spire_mat);
+    mast->position.set(0.0, 0.44, 0.0);
+    sp->add(mast);
+    auto tip = fs::make<fs::Mesh>(fs::sphereGeometry(0.036, 12, 10), beacon_mat);
+    tip->position.set(0.0, 0.78, 0.0);
+    sp->add(tip);
+    return sp;
+  };
+  out.bare_spire = makeSpire();
+  out.prot_spire = makeSpire();
+  out.scene->add(out.bare_spire);
+  out.scene->add(out.prot_spire);
+
+  // 4. Right-Tower Base Mat & 4 Glowing Emerald Lead-Rubber Bearing (LRB) Seismic Isolators!
+  fs::MaterialParams base_p{};
+  base_p.color = fs::Color(0x334155u); base_p.specular = fs::Color(0x94a3b8u); base_p.shininess = 70.0;
+  auto left_pad = fs::make<fs::Mesh>(fs::boxGeometry(1.12, 0.16, 1.12), fs::phong(base_p));
+  left_pad->position.set(kSeisLeftX, 0.06, 0.0);
+  out.scene->add(left_pad);
+
+  out.prot_base_mat = fs::make<fs::Mesh>(fs::boxGeometry(1.12, 0.14, 1.12), fs::phong(base_p));
+  out.scene->add(out.prot_base_mat);
+
+  out.lrb_group = fs::make<fs::Group>();
+  fs::MaterialParams lrb_p{};
+  lrb_p.color = fs::Color(0x10b981u); lrb_p.emissive = fs::Color(0x059669u);
+  lrb_p.specular = fs::Color(0xa7f3d0u); lrb_p.shininess = 120.0;
+  auto lrb_mat = fs::phong(lrb_p);
+  for (double dx : {-0.38, 0.38}) {
+    for (double dz : {-0.38, 0.38}) {
+      auto pad = fs::make<fs::Mesh>(fs::cylinderGeometry(0.11, 0.12, 0.18, 18), lrb_mat);
+      pad->position.set(kSeisRightX + dx, 0.11, dz);
+      out.lrb_group->add(pad);
+    }
+  }
+  out.lrb_group->visible = sim.config().base_isolation;
+  out.scene->add(out.lrb_group);
+
+  // 5. HERO CENTERPIECE: Taipei-101 660-Ton Gleaming Golden Tuned-Mass-Damper Pendulum Sphere!
+  fs::MaterialParams gold_p{};
+  gold_p.color = fs::Color(0xfbbf24u);
+  gold_p.emissive = fs::Color(0x92400eu);
+  gold_p.specular = fs::Color(0xffffffu);
+  gold_p.shininess = 165.0;
+  out.tmd_sphere = fs::make<fs::Mesh>(fs::sphereGeometry(0.24, 28, 22), fs::phong(gold_p));
+  out.tmd_sphere->visible = sim.config().tmd_enabled;
+  out.scene->add(out.tmd_sphere);
+
+  setSeismicTmdCameraView(out, 0);
+  syncSeismicTmd3DPEScene(out, sim);
+  return out;
+}
+
+void syncSeismicTmd3DPEScene(SeismicTmdPeScene& pe_scene, const SeismicTmdSkyscraper3DSolver& sim) {
+  if (pe_scene.ground_mesh && pe_scene.ground_mesh->geometry) {
+    uploadSeismicGroundMesh(*pe_scene.ground_mesh->geometry, sim);
+  }
+  if (pe_scene.frame_mesh && pe_scene.frame_mesh->geometry) {
+    uploadSeismicFramesAndCables(*pe_scene.frame_mesh->geometry, sim);
+  }
+
+  const double g_vis = std::clamp(sim.summary().ground_disp_m * kSeisDispScale, -0.30, 0.30);
+  const auto& bx = sim.bareFloorsX();
+  const auto& px = sim.protFloorsX();
+  const double right_y0 = sim.config().base_isolation ? 0.30 : 0.14;
+  const double pb_vis = std::clamp(sim.protBaseX() * kSeisDispScale, -0.55, 0.55);
+
+  for (int f = 0; f < 12; ++f) {
+    const std::size_t uf = static_cast<std::size_t>(f);
+    if (uf < pe_scene.bare_floors.size() && pe_scene.bare_floors[uf]) {
+      const double x = kSeisLeftX + g_vis + std::clamp(bx[uf] * kSeisDispScale, -0.82, 0.82);
+      pe_scene.bare_floors[uf]->position.set(x, 0.14 + static_cast<double>(f + 1) * kSeisFloorH, 0.0);
+    }
+    if (uf < pe_scene.prot_floors.size() && pe_scene.prot_floors[uf]) {
+      const double x = kSeisRightX + g_vis + std::clamp(px[uf] * kSeisDispScale, -0.82, 0.82);
+      pe_scene.prot_floors[uf]->position.set(x, right_y0 + static_cast<double>(f + 1) * kSeisFloorH, 0.0);
+    }
+  }
+  if (pe_scene.bare_spire) {
+    pe_scene.bare_spire->position.set(
+        kSeisLeftX + g_vis + std::clamp(bx[11] * kSeisDispScale, -0.82, 0.82),
+        0.14 + 12.0 * kSeisFloorH + 0.02, 0.0);
+  }
+  if (pe_scene.prot_spire) {
+    pe_scene.prot_spire->position.set(
+        kSeisRightX + g_vis + std::clamp(px[11] * kSeisDispScale, -0.82, 0.82),
+        right_y0 + 12.0 * kSeisFloorH + 0.02, 0.0);
+  }
+  if (pe_scene.prot_base_mat) {
+    pe_scene.prot_base_mat->position.set(kSeisRightX + g_vis + pb_vis, sim.config().base_isolation ? 0.24 : 0.07, 0.0);
+  }
+  if (pe_scene.lrb_group) {
+    pe_scene.lrb_group->visible = sim.config().base_isolation;
+    pe_scene.lrb_group->position.set(g_vis + 0.5 * pb_vis, 0.0, 0.0);
+  }
+  if (pe_scene.tmd_sphere) {
+    pe_scene.tmd_sphere->visible = sim.config().tmd_enabled;
+    const double roof_x = kSeisRightX + g_vis + std::clamp(px[11] * kSeisDispScale, -0.82, 0.82);
+    const double roof_y = right_y0 + 12.0 * kSeisFloorH - 0.04;
+    const double stroke_vis = std::clamp(sim.summary().tmd_stroke_m * 0.16, -0.34, 0.34);
+    const double pend_len = 0.72;
+    const double pend_y = roof_y - std::sqrt(std::max(0.16, pend_len * pend_len - stroke_vis * stroke_vis));
+    pe_scene.tmd_sphere->position.set(roof_x + stroke_vis, pend_y, 0.0);
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

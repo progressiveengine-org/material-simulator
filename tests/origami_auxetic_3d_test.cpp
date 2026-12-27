@@ -15,7 +15,7 @@ int main() {
     cfg.sector_angle_deg = 60.0;
     cfg.auto_actuate = false;
     OrigamiAuxetic3DSolver sim(cfg);
-    const auto& s = sim.summary();
+    const auto s = sim.summary();
     assert(s.all_finite);
     assert(s.max_rigid_err < 1.0e-11);
     assert(s.poisson_ratio < -0.25 && s.poisson_ratio > -3.5);
@@ -68,7 +68,7 @@ int main() {
     cfg.deploy_01 = 0.90;  // Strong uniaxial tension!
     cfg.auto_actuate = false;
     OrigamiAuxetic3DSolver sim(cfg);
-    const auto& s = sim.summary();
+    const auto s = sim.summary();
     assert(s.all_finite);
     assert(s.axial_strain_pct > 15.0);
     assert(s.lateral_strain_pct > 2.0);     // Auxetic EXPANDS laterally under tension!

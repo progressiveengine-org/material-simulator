@@ -1128,5 +1128,20 @@
   "ui.m94_btn_p2": "Kresling 跳变",
   "ui.m94_btn_p3": "拉胀 nu<0",
   "ui.m94_btn_p4": "拉胀 vs 蜂窝",
-  "ui.m94_snap": "触发双稳态跳变!"
+  "ui.m94_snap": "触发双稳态跳变!",
+  "showcase.seismic_tmd_skyscraper_57": "3D 地震波传播与台北101 660吨调谐质量阻尼器 (TMD) + 铅芯橡胶基底隔震摩天大楼实验室",
+  "ui.m95_scen": "抗震结构保护基准场景",
+  "ui.m95_view": "3D 地震摩天大楼相机视角",
+  "ui.m95_pga": "地面峰值加速度 PGA (g)",
+  "ui.m95_freq": "地震主频 (Hz) [第一自振频率 f1 = 0.80 Hz]",
+  "ui.m95_mu": "TMD 质量比 mu = m_tmd / M1*",
+  "ui.m95_tune": "Den Hartog 调谐频率倍率",
+  "ui.m95_tmd": "660吨金色 TMD 阻尼球",
+  "ui.m95_iso": "LRB 基底隔震支座",
+  "ui.m95_plot": "Den Hartog 频响函数 |H(f/f1)| (无保护红线 vs 保护蓝线)",
+  "ui.m95_btn_p1": "660吨TMD对决",
+  "ui.m95_btn_p2": "LRB基底隔震",
+  "ui.m95_btn_p3": "9级隔震+TMD",
+  "ui.m95_btn_p4": "失谐TMD警示",
+  "ui.m95_shock": "触发 8.2 级强余震!"
 }

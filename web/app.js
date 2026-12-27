@@ -141,6 +141,7 @@
     belousov_zhabotinsky_3d_54: 136,
     lhc_higgs_calorimeter_55: 137,
     origami_auxetic_metamaterial_56: 138,
+    seismic_tmd_skyscraper_57: 139,
   };
 
   let pe3dDebounceTimer = 0;
@@ -461,6 +462,9 @@
     }
     if (activeTab === "origami_auxetic_metamaterial_56") {
       sc = 138;
+    }
+    if (activeTab === "seismic_tmd_skyscraper_57") {
+      sc = 139;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1738,6 +1742,19 @@
           ["string", "number", "number", "number", "number", "number", "number"],
           [sc94, dp, al, st, 6, au, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "seismic_tmd_skyscraper_57") {
+        const sc95 = document.getElementById("inp-m95-scen").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const pg = pNum("inp-m95-pga", 0.45);
+        const fr = pNum("inp-m95-freq", 0.80);
+        const mu = pNum("inp-m95-mu", 0.06);
+        const tn = pNum("inp-m95-tune", 1.00);
+        const io = document.getElementById("inp-m95-iso").checked ? 1 : 0;
+        const tm = document.getElementById("inp-m95-tmd").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_seismic_params", null,
+          ["string", "number", "number", "number", "number", "number", "number", "number"],
+          [sc95, pg, fr, mu, tn, io, tm, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1748,7 +1765,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52" || scope === "acoustic_levitation_hologram_53" || scope === "belousov_zhabotinsky_3d_54" || scope === "lhc_higgs_calorimeter_55" || scope === "origami_auxetic_metamaterial_56");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52" || scope === "acoustic_levitation_hologram_53" || scope === "belousov_zhabotinsky_3d_54" || scope === "lhc_higgs_calorimeter_55" || scope === "origami_auxetic_metamaterial_56" || scope === "seismic_tmd_skyscraper_57");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1757,7 +1774,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=143";
+  const WASM_VER = "v=144";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -5066,6 +5083,7 @@
       document.getElementById("panel-m92").classList.toggle("hidden", activeTab !== "belousov_zhabotinsky_3d_54");
       document.getElementById("panel-m93").classList.toggle("hidden", activeTab !== "lhc_higgs_calorimeter_55");
       document.getElementById("panel-m94").classList.toggle("hidden", activeTab !== "origami_auxetic_metamaterial_56");
+      document.getElementById("panel-m95").classList.toggle("hidden", activeTab !== "seismic_tmd_skyscraper_57");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -13115,8 +13133,8 @@
     const hdr = sc === "kresling_bistable"
       ? "Kresling Double-Well Strain Energy U(h) [mJ]"
       : (sc === "miura_solar_array"
-        ? "Miura-Ori Negative Poisson nu_xy < 0 (Cyan) vs Metal (Gold)"
-        : "Lateral eps_x vs Axial eps_y: Auxetic Cyan vs Honeycomb Gold");
+        ? "Miura Poisson nu_xy < 0 (Cyan) vs Metal"
+        : "eps_x vs eps_y: Auxetic Cyan vs Hex Gold");
     c2.fillText(hdr, 8, 11);
   }
 
@@ -13179,6 +13197,118 @@
   document.getElementById("btn-m94-snap").addEventListener("click", () => {
     if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_origami_snap", null, [], []);
     showPe3DInspector("BISTABLE SNAP-THROUGH / DEPLOYMENT PULSE TRIGGERED!");
+    forceTelemetryRefresh = true;
+  });
+
+  // Tab #95 (Scene 139): 3D Earthquake Seismic Waves & Taipei-101 660-Ton TMD + Base-Isolation Skyscraper Lab
+  function drawSeismicFrfPlot(pd) {
+    const cv = document.getElementById("canvas-m95-plot");
+    if (!cv || !pd || !pd.samples || !pd.samples.length) return;
+    const c2 = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c2.fillStyle = "#050914"; c2.fillRect(0, 0, W, H);
+
+    const pts = pd.samples;
+    const toX = (g) => 10 + ((g - 0.25) / 1.55) * (W - 20);
+    const toY = (m) => (H - 14) - (Math.min(26.0, m) / 26.0) * (H - 28);
+
+    // Unprotected Bare Tower FRF (tall crimson resonant spike at g = 1.0!)
+    c2.strokeStyle = "#ef4444"; c2.lineWidth = 1.8;
+    c2.beginPath();
+    pts.forEach((p, i) => {
+      const px = toX(p.g), py = toY(p.bare);
+      if (i === 0) c2.moveTo(px, py); else c2.lineTo(px, py);
+    });
+    c2.stroke();
+
+    // Protected TMD / Base-Isolated FRF (flat twin-peak Den Hartog suppression!)
+    c2.strokeStyle = "#22d3ee"; c2.lineWidth = 2.2;
+    c2.beginPath();
+    pts.forEach((p, i) => {
+      const px = toX(p.g), py = toY(p.prot);
+      if (i === 0) c2.moveTo(px, py); else c2.lineTo(px, py);
+    });
+    c2.stroke();
+
+    // Current earthquake forcing frequency marker
+    const curG = Math.max(0.25, Math.min(1.80, Number(pd.cur_g ?? 1.0)));
+    const gx = toX(curG);
+    c2.strokeStyle = "#fde047"; c2.lineWidth = 1.5;
+    c2.beginPath(); c2.moveTo(gx, 14); c2.lineTo(gx, H - 14); c2.stroke();
+
+    c2.fillStyle = "#cbd5e1"; c2.font = "10px monospace";
+    c2.fillText("Den Hartog FRF |H(f/f1)|: Bare Red vs TMD/Iso Cyan", 8, 11);
+    c2.fillText("0.3f1", 8, H - 2);
+    c2.fillStyle = "#fde047";
+    c2.fillText("f1 Resonance", toX(1.0) - 28, H - 2);
+    c2.fillStyle = "#cbd5e1";
+    c2.fillText("1.8f1", W - 36, H - 2);
+  }
+
+  function applySeismicPreset(scen, pga, freq, mu, tune, isoOn, tmdOn, viewIdx, msg) {
+    document.getElementById("inp-m95-scen").value = scen;
+    document.getElementById("inp-m95-pga").value = String(pga);
+    document.getElementById("val-m95-pga").textContent = Number(pga).toFixed(2);
+    document.getElementById("inp-m95-freq").value = String(freq);
+    document.getElementById("val-m95-freq").textContent = Number(freq).toFixed(2);
+    document.getElementById("inp-m95-mu").value = String(mu);
+    document.getElementById("val-m95-mu").textContent = Number(mu).toFixed(2);
+    document.getElementById("inp-m95-tune").value = String(tune);
+    document.getElementById("val-m95-tune").textContent = Number(tune).toFixed(2);
+    document.getElementById("inp-m95-iso").checked = !!isoOn;
+    document.getElementById("inp-m95-tmd").checked = !!tmdOn;
+    document.getElementById("inp-m95-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("seismic_tmd_skyscraper_57", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_seismic_set_view", null, ["number"], [viewIdx]);
+    if (msg) showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m95-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m95-scen").value;
+    if (s === "base_isolation_lrb") applySeismicPreset(s, 0.50, 0.80, 0.06, 1.00, true, false, 1, "LEAD-RUBBER BEARING (LRB) BASE ISOLATION: Emerald bearings shift period to 3.0 s & slash story shear > 95%!");
+    else if (s === "combined_super_tower") applySeismicPreset(s, 0.85, 0.80, 0.08, 1.00, true, true, 0, "Mw 9.0 TOHOKU MEGATHRUST: Combined LRB Base Isolation + 660-Ton Golden TMD holds right skyscraper rock-steady!");
+    else if (s === "detuned_tmd_warning") applySeismicPreset(s, 0.45, 0.80, 0.06, 0.55, false, true, 1, "DETUNED TMD WARNING (0.55x): Mistuned pendulum loses Den Hartog anti-resonance & drift triples!");
+    else applySeismicPreset(s, 0.45, 0.80, 0.06, 1.00, false, true, 0, "TAIPEI-101 660-TON GOLDEN TMD DUEL: Optimal Den Hartog pendulum swings out of phase & cuts resonant drift > 70%!");
+  });
+  document.getElementById("inp-m95-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m95-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_seismic_set_view", null, ["number"], [v]);
+  });
+  ["inp-m95-tmd", "inp-m95-iso"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      pushSlidersToPe3D("seismic_tmd_skyscraper_57", true);
+      forceTelemetryRefresh = true;
+    });
+  });
+  ["inp-m95-pga", "inp-m95-freq", "inp-m95-mu", "inp-m95-tune"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const v = parseFloat(document.getElementById(id).value);
+      document.getElementById(id.replace("inp-", "val-")).textContent = v.toFixed(2);
+      pushSlidersToPe3D("seismic_tmd_skyscraper_57", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m95-p1").addEventListener("click", () => {
+    applySeismicPreset("tmd_resonance_duel", 0.45, 0.80, 0.06, 1.00, false, true, 0,
+      "TAIPEI-101 660-TON GOLDEN TMD DUEL: Optimal Den Hartog pendulum cuts resonant skyscraper drift by > 70%!");
+  });
+  document.getElementById("btn-m95-p2").addEventListener("click", () => {
+    applySeismicPreset("base_isolation_lrb", 0.50, 0.80, 0.06, 1.00, true, false, 1,
+      "LRB ELASTOMERIC BASE ISOLATION: Ground surges under emerald rubber pads while the glass skyscraper stays upright!");
+  });
+  document.getElementById("btn-m95-p3").addEventListener("click", () => {
+    applySeismicPreset("combined_super_tower", 0.85, 0.80, 0.08, 1.00, true, true, 0,
+      "Mw 9.0 MEGATHRUST SUPER-TOWER: Dual Base Isolation + 660-Ton Golden Pendulum TMD neutralizes extreme shaking!");
+  });
+  document.getElementById("btn-m95-p4").addEventListener("click", () => {
+    applySeismicPreset("detuned_tmd_warning", 0.45, 0.80, 0.06, 0.55, false, true, 1,
+      "DETUNED PENDULUM (0.55x f_opt): Demonstrates why exact Den Hartog frequency matching is critical in supertall design!");
+  });
+  document.getElementById("btn-m95-shock").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_seismic_aftershock", null, [], []);
+    showPe3DInspector("Mw 8.2 SEISMIC AFTERSHOCK PULSE INJECTED INTO BOTH 12-STORY SKYSCRAPERS!");
     forceTelemetryRefresh = true;
   });
 
@@ -15300,6 +15430,37 @@
     updateTelemetry(items, s.neg_stiffness ? "warn" : "safe", banner);
   }
 
+  function renderTab95SeismicTmd57() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_seismic_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_seismic_plot_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.samples) drawSeismicFrfPlot(pd);
+
+    ctx.fillStyle = "#050914"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#fbbf24"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 139: 3D Earthquake Seismic Waves & Taipei-101 660-Ton TMD + Base-Isolation Skyscraper Lab", 22, 30);
+
+    const red = Number(s.reduction_pct ?? 70.0);
+    const items = [
+      ["Peak Roof Sway", `Bare Tower: ${Number(s.bare_peak ?? 2.4).toFixed(2)} m | Protected: ${Number(s.prot_peak ?? 0.65).toFixed(2)} m (-${red.toFixed(1)}%)`],
+      ["Interstory Drift (IDR)", `Bare Max IDR: ${Number(s.bare_idr ?? 6.5).toFixed(2)}% | Protected: ${Number(s.prot_idr ?? 1.6).toFixed(2)}%`],
+      ["660-Ton Golden TMD", `Peak Stroke: ${Number(s.tmd_peak ?? 2.1).toFixed(2)} m | Den Hartog f_opt: ${Number(s.f_opt ?? 0.943).toFixed(3)} | z_opt: ${Number(s.z_opt ?? 0.146).toFixed(3)}`],
+      ["Seismic Wavefield", `PGA: ${Number(s.pga_g ?? 0.45).toFixed(2)} g | Freq: ${Number(s.freq_hz ?? 0.80).toFixed(2)} Hz (f1 = ${Number(s.f1 ?? 0.80).toFixed(2)} Hz) | LRB: ${Number(s.iso_disp ?? 0).toFixed(2)} m`],
+    ];
+    const sc = s.scenario || "tmd_resonance_duel";
+    const banner = sc === "detuned_tmd_warning"
+      ? `DETUNED TMD WARNING: DRIFT REDUCTION DROPPED TO ${red.toFixed(1)}% (BARE ${Number(s.bare_peak ?? 2.4).toFixed(2)} m vs PROT ${Number(s.prot_peak ?? 1.9).toFixed(2)} m)!`
+      : (sc === "base_isolation_lrb"
+        ? `LRB BASE ISOLATION ACTIVE (T_iso = 3.0 s): STRUCTURAL DRIFT CUT BY ${red.toFixed(1)}% (IDR ${Number(s.bare_idr ?? 6.5).toFixed(2)}% -> ${Number(s.prot_idr ?? 0.2).toFixed(2)}%)!`
+        : `TAIPEI-101 660-TON GOLDEN TMD ACTIVE: PEAK SKYSCRAPER DRIFT CUT BY ${red.toFixed(1)}% (PENDULUM STROKE ${Number(s.tmd_peak ?? 2.1).toFixed(2)} m)!`);
+    updateTelemetry(items, red < 35.0 ? "warn" : "safe", banner);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -15434,6 +15595,7 @@
     else if (activeTab === "belousov_zhabotinsky_3d_54") renderTab92ReactionDiff54();
     else if (activeTab === "lhc_higgs_calorimeter_55") renderTab93LhcHiggs55();
     else if (activeTab === "origami_auxetic_metamaterial_56") renderTab94OrigamiAuxetic56();
+    else if (activeTab === "seismic_tmd_skyscraper_57") renderTab95SeismicTmd57();
     else renderMillingEmMultiscale();
   }
 

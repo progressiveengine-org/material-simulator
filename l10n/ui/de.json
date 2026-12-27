@@ -1128,5 +1128,20 @@
   "ui.m94_btn_p2": "Kresling Snap",
   "ui.m94_btn_p3": "Auxetik nu<0",
   "ui.m94_btn_p4": "Auxetik vs Wabe",
-  "ui.m94_snap": "Zustand umschnappen!"
+  "ui.m94_snap": "Zustand umschnappen!",
+  "showcase.seismic_tmd_skyscraper_57": "3D Erdbebenwellen & Taipei-101 660-Tonnen Schwingungstilger (TMD) + Basisisolation Hochhaus-Labor",
+  "ui.m95_scen": "Erdbeben-Schutz-Benchmark",
+  "ui.m95_view": "3D-Hochhaus-Kamera",
+  "ui.m95_pga": "Bodenbeschleunigung PGA (g)",
+  "ui.m95_freq": "Dominante Erdbebenfrequenz (Hz) [f1 = 0.80 Hz]",
+  "ui.m95_mu": "TMD-Massenverhaeltnis mu = m_tmd / M1*",
+  "ui.m95_tune": "Den-Hartog-Frequenzabstimmung",
+  "ui.m95_tmd": "660-t Gold-TMD",
+  "ui.m95_iso": "LRB-Basisisolation",
+  "ui.m95_plot": "Den-Hartog-Frequenzgang |H(f/f1)| (Ungeschuetzt Rot vs Geschuetzt Cyan)",
+  "ui.m95_btn_p1": "660t TMD Duell",
+  "ui.m95_btn_p2": "LRB Isolation",
+  "ui.m95_btn_p3": "Mw 9.0 Iso+TMD",
+  "ui.m95_btn_p4": "Verstimmter TMD",
+  "ui.m95_shock": "Mw 8.2 Nachbeben ausloesen!"
 }

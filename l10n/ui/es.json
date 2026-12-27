@@ -1128,5 +1128,20 @@
   "ui.m94_btn_p2": "Kresling Snap",
   "ui.m94_btn_p3": "Auxetico nu<0",
   "ui.m94_btn_p4": "Auxetico vs Panal",
-  "ui.m94_snap": "Conmutar Estado!"
+  "ui.m94_snap": "Conmutar Estado!",
+  "showcase.seismic_tmd_skyscraper_57": "Ondas Sismicas 3D y Rascacielos con Amortiguador de Masa 660t Taipei-101 (TMD) + Aislamiento Basal",
+  "ui.m95_scen": "Escenario de Proteccion Sismica",
+  "ui.m95_view": "Camara 3D de Rascacielos Sismico",
+  "ui.m95_pga": "Aceleracion Maxima del Suelo PGA (g)",
+  "ui.m95_freq": "Frecuencia Sismica Dominante (Hz) [f1 = 0.80 Hz]",
+  "ui.m95_mu": "Relacion de Masa TMD mu = m_tmd / M1*",
+  "ui.m95_tune": "Multiplicador de Sintonizacion Den Hartog",
+  "ui.m95_tmd": "Pendulo Dorado 660t TMD",
+  "ui.m95_iso": "Aislamiento Basal LRB",
+  "ui.m95_plot": "Funcion de Respuesta en Frecuencia Den Hartog |H(f/f1)|",
+  "ui.m95_btn_p1": "Duelo 660t TMD",
+  "ui.m95_btn_p2": "Aislamiento LRB",
+  "ui.m95_btn_p3": "Mw 9.0 Iso+TMD",
+  "ui.m95_btn_p4": "TMD Desajustado",
+  "ui.m95_shock": "Activar Replica Mw 8.2!"
 }

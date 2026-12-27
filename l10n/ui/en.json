@@ -1128,5 +1128,20 @@
   "ui.m94_btn_p2": "Kresling Snap",
   "ui.m94_btn_p3": "Auxetic nu<0",
   "ui.m94_btn_p4": "Auxetic vs Hex",
-  "ui.m94_snap": "Snap / Toggle State!"
+  "ui.m94_snap": "Snap / Toggle State!",
+  "showcase.seismic_tmd_skyscraper_57": "3D Earthquake Seismic Waves & Taipei-101 660-Ton Tuned-Mass-Damper (TMD) + Base-Isolation Skyscraper Lab",
+  "ui.m95_scen": "Earthquake Seismic Protection Benchmark",
+  "ui.m95_view": "3D Seismic Skyscraper Camera",
+  "ui.m95_pga": "Peak Ground Acceleration PGA (g)",
+  "ui.m95_freq": "Dominant Earthquake Frequency (Hz) [f1 = 0.80 Hz]",
+  "ui.m95_mu": "TMD Mass Ratio mu = m_tmd / M1*",
+  "ui.m95_tune": "Den Hartog Frequency Tuning Multiplier",
+  "ui.m95_tmd": "660-Ton Golden TMD",
+  "ui.m95_iso": "LRB Base Isolation",
+  "ui.m95_plot": "Den Hartog Frequency Response Function |H(f/f1)| (Bare Crimson vs Protected Cyan)",
+  "ui.m95_btn_p1": "660t TMD Duel",
+  "ui.m95_btn_p2": "LRB Isolation",
+  "ui.m95_btn_p3": "Mw 9.0 Iso+TMD",
+  "ui.m95_btn_p4": "Detuned TMD",
+  "ui.m95_shock": "Trigger Mw 8.2 Aftershock!"
 }

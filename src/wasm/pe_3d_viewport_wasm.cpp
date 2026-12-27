@@ -1181,6 +1181,16 @@ struct Pe3DViewportApp {
   std::string last_ori_json = "{}";
   std::string last_ori_plot_json = "{}";
 
+  // Scene 139 (Tab #95): 3D Earthquake Seismic Waves & Taipei-101 660-Ton Tuned-Mass-Damper + Base-Isolation Lab
+  std::string seis_scen = "tmd_resonance_duel";
+  double seis_pga = 0.45, seis_freq = 0.80, seis_mu = 0.06, seis_tune = 1.00;
+  bool seis_iso = false, seis_tmd = true;
+  int seis_view = 0;
+  std::unique_ptr<ms::SeismicTmdSkyscraper3DSolver> seis_sim;
+  ms::SeismicTmdPeScene seis_pe{};
+  std::string last_seis_json = "{}";
+  std::string last_seis_plot_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -3315,6 +3325,28 @@ struct Pe3DViewportApp {
     orbit.target_zoom = 1.0;
   }
 
+  void rebuildSeismic57() {
+    ms::SeismicTmdConfig c{};
+    c.scenario = ms::parseSeismicTmdScenario(seis_scen);
+    c.earthquake_pga_g = std::clamp(seis_pga, 0.10, 1.20);
+    c.quake_freq_hz = std::clamp(seis_freq, 0.35, 1.80);
+    c.tmd_mass_ratio = std::clamp(seis_mu, 0.02, 0.12);
+    c.tmd_tuning_mul = std::clamp(seis_tune, 0.50, 1.60);
+    c.base_isolation = seis_iso;
+    c.tmd_enabled = seis_tmd;
+    seis_sim = std::make_unique<ms::SeismicTmdSkyscraper3DSolver>(c);
+    seis_pe = ms::buildSeismicTmd3DPEScene(*seis_sim);
+    ms::setSeismicTmdCameraView(seis_pe, seis_view);
+    if (seis_view == 1) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 0.04;
+    } else if (seis_view == 2) {
+      orbit.target_yaw = 0.35; orbit.target_pitch = 0.10;
+    } else {
+      orbit.target_yaw = 0.42; orbit.target_pitch = 0.18;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
   void rebuildMpmTaylor() {
     if (const auto* al = ms::findSeedMaterial("al_6061_t6")) {
       ms::MlsMpm2DConfig cfg;
@@ -5352,7 +5384,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 138:  // Scene 138 (Tab #94): 3D Miura-Ori Space Solar Array, Kresling Bistable & Auxetic Metamaterial!
-      default:
         if (!ori_sim) rebuildOrigami56();
         if (ori_sim && ori_pe.scene) {
           if (!paused) {
@@ -5363,6 +5394,23 @@ struct Pe3DViewportApp {
           tx = 0.0; ty = 0.0; tz = 0.0;
           const bool is_compare = (ori_sim->config().scenario == ms::OrigamiMetamaterialScenario::HoneycombCompare);
           dist = (ori_view == 1) ? (is_compare ? 5.25 : 4.55) : ((ori_view == 2) ? 4.75 : 4.85);
+        }
+        break;
+      case 139:  // Scene 139 (Tab #95): 3D Earthquake Seismic Waves & Taipei-101 660-Ton TMD Skyscraper Lab!
+      default:
+        if (!seis_sim) rebuildSeismic57();
+        if (seis_sim && seis_pe.scene) {
+          if (!paused) {
+            seis_sim->step(dt);
+            ms::syncSeismicTmd3DPEScene(seis_pe, *seis_sim);
+          }
+          sc = seis_pe.scene.get(); cam = seis_pe.camera.get();
+          if (seis_view == 2) {
+            tx = 1.62; ty = 3.15; tz = 0.0; dist = 2.55;
+          } else {
+            tx = 0.0; ty = 1.80; tz = 0.0;
+            dist = (seis_view == 1) ? 6.85 : 6.95;
+          }
         }
         break;
     }
@@ -6248,6 +6296,10 @@ struct Pe3DViewportApp {
         title = "Origami Crease Strain & Metamaterial Poisson Regime (Auxetic Cobalt nu<0 | Miura PV Sapphire | Kresling Gold -> Snap Barrier Crimson)"; unit = "nu"; lo = -1.5; mid = 0.0; hi = 1.0;
         grad = "linear-gradient(90deg,#0284c7,#38bdf8,#eab308,#f97316,#ef4444)";
         break;
+      case 139:
+        title = "Seismic Interstory Drift Ratio & Crust Wavefield (LRB Emerald / Calm Cyan <-> Resonance Amber <-> Structural Yield Crimson)"; unit = "% IDR"; lo = 0.0; mid = 1.6; hi = 3.2;
+        grad = "linear-gradient(90deg,#10b981,#38bdf8,#fbbf24,#f97316,#ef4444)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -6295,7 +6347,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 138);
+  const int next = std::clamp(scene_index, 0, 139);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -6530,6 +6582,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // 3/4 NASA Miura-Ori Space Solar Array & Auxetic Metamaterial Hero!
     g_app.orbit.target_yaw = 0.66;
     g_app.orbit.target_pitch = 0.48;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 139 && g_app.active_scene != 139) {
+    // 3/4 Twin 12-Story Seismic Skyscraper Hero (Bare vs Taipei-101 660-Ton Golden TMD)!
+    g_app.orbit.target_yaw = 0.42;
+    g_app.orbit.target_pitch = 0.18;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -11361,6 +11418,55 @@ PE3D_EXPORT const char* pe3d_origami_plot_json() {
   if (!g_app.ori_sim) g_app.rebuildOrigami56();
   g_app.last_ori_plot_json = g_app.ori_sim ? g_app.ori_sim->mechanicsPlotJson() : "{}";
   return g_app.last_ori_plot_json.c_str();
+}
+
+// Scene 139 (Tab #95): 3D Earthquake Seismic Waves & Taipei-101 660-Ton TMD + Base-Isolation exports!
+PE3D_EXPORT void pe3d_set_seismic_params(
+    const char* scenario, double pga_g, double freq_hz, double mu_ratio, double tune_mul, int iso_on, int tmd_on, int rebuild) {
+  const std::string next_scen = (scenario && scenario[0]) ? std::string(scenario) : g_app.seis_scen;
+  const bool scen_changed = (next_scen != g_app.seis_scen);
+  g_app.seis_scen = next_scen;
+  g_app.seis_pga = std::clamp(pga_g, 0.10, 1.20);
+  g_app.seis_freq = std::clamp(freq_hz, 0.35, 1.80);
+  g_app.seis_mu = std::clamp(mu_ratio, 0.02, 0.12);
+  g_app.seis_tune = std::clamp(tune_mul, 0.50, 1.60);
+  g_app.seis_iso = (iso_on != 0);
+  g_app.seis_tmd = (tmd_on != 0);
+  if (!g_app.seis_sim || rebuild != 0 || scen_changed) {
+    g_app.rebuildSeismic57();
+  } else {
+    ms::SeismicTmdConfig c = g_app.seis_sim->config();
+    c.earthquake_pga_g = g_app.seis_pga;
+    c.quake_freq_hz = g_app.seis_freq;
+    c.tmd_mass_ratio = g_app.seis_mu;
+    c.tmd_tuning_mul = g_app.seis_tune;
+    c.base_isolation = g_app.seis_iso;
+    c.tmd_enabled = g_app.seis_tmd;
+    g_app.seis_sim->updateLiveControls(c);
+    if (g_app.seis_pe.scene) ms::syncSeismicTmd3DPEScene(g_app.seis_pe, *g_app.seis_sim);
+  }
+}
+PE3D_EXPORT void pe3d_seismic_set_view(int view_idx) {
+  g_app.seis_view = std::clamp(view_idx, 0, 2);
+  if (g_app.seis_pe.scene) ms::setSeismicTmdCameraView(g_app.seis_pe, g_app.seis_view);
+  if (g_app.seis_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.04; }
+  else if (g_app.seis_view == 2) { g_app.orbit.target_yaw = 0.35; g_app.orbit.target_pitch = 0.10; }
+  else { g_app.orbit.target_yaw = 0.42; g_app.orbit.target_pitch = 0.18; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT void pe3d_seismic_aftershock() {
+  if (!g_app.seis_sim) g_app.rebuildSeismic57();
+  if (g_app.seis_sim) g_app.seis_sim->triggerAftershock();
+}
+PE3D_EXPORT const char* pe3d_seismic_status_json() {
+  if (!g_app.seis_sim) g_app.rebuildSeismic57();
+  g_app.last_seis_json = g_app.seis_sim ? g_app.seis_sim->statusJson() : "{}";
+  return g_app.last_seis_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_seismic_plot_json() {
+  if (!g_app.seis_sim) g_app.rebuildSeismic57();
+  g_app.last_seis_plot_json = g_app.seis_sim ? g_app.seis_sim->frfPlotJson() : "{}";
+  return g_app.last_seis_plot_json.c_str();
 }
 
 }  // extern "C"

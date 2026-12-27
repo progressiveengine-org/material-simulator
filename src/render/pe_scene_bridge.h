@@ -81,6 +81,7 @@
 #include "physics/reaction_diffusion_3d_solver.h"
 #include "physics/lhc_higgs_calorimeter_3d_solver.h"
 #include "physics/origami_auxetic_3d_solver.h"
+#include "physics/seismic_tmd_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -2238,6 +2239,26 @@ struct OrigamiAuxeticPeScene {
 [[nodiscard]] OrigamiAuxeticPeScene buildOrigamiAuxetic3DPEScene(const OrigamiAuxetic3DSolver& sim);
 void syncOrigamiAuxetic3DPEScene(OrigamiAuxeticPeScene& pe_scene, const OrigamiAuxetic3DSolver& sim);
 void setOrigamiAuxeticCameraView(OrigamiAuxeticPeScene& pe_scene, int view_idx);
+
+/// Scene 139 (Tab #95): 3D Earthquake Seismic Waves & Taipei-101 660-Ton Tuned-Mass-Damper (TMD) + Base-Isolation Lab!
+struct SeismicTmdPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> ground_mesh;
+  std::shared_ptr<fs::Mesh> frame_mesh;  // Dynamic slanted structural columns + TMD cables (1 draw call!)
+  std::vector<std::shared_ptr<fs::Group>> bare_floors;
+  std::vector<std::shared_ptr<fs::Group>> prot_floors;
+  std::shared_ptr<fs::Group> bare_spire;
+  std::shared_ptr<fs::Group> prot_spire;
+  std::shared_ptr<fs::Mesh> prot_base_mat;
+  std::shared_ptr<fs::Group> lrb_group;
+  std::shared_ptr<fs::Mesh> tmd_sphere;
+  int view_mode = 0;  // 0=3/4 Twin Towers Hero, 1=Front Elevation Sway Duel, 2=Atrium Macro (660-Ton Golden TMD)
+};
+
+[[nodiscard]] SeismicTmdPeScene buildSeismicTmd3DPEScene(const SeismicTmdSkyscraper3DSolver& sim);
+void syncSeismicTmd3DPEScene(SeismicTmdPeScene& pe_scene, const SeismicTmdSkyscraper3DSolver& sim);
+void setSeismicTmdCameraView(SeismicTmdPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
