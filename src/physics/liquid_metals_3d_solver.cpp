@@ -40,6 +40,7 @@ LiquidMetalScenario parseLiquidMetalScenario(std::string_view name) noexcept {
   if (name == "mercury_shatter_float" || name == "mercury") return LiquidMetalScenario::MercuryShatterFloat;
   if (name == "gallium_aluminum_lme" || name == "lme") return LiquidMetalScenario::GalliumAluminumLME;
   if (name == "four_metal_melt_race" || name == "race") return LiquidMetalScenario::FourMetalMeltRace;
+  if (name == "oxide_film_trail" || name == "film" || name == "trail") return LiquidMetalScenario::OxideFilmTrail;
   return LiquidMetalScenario::GalliumHandMelt;
 }
 
@@ -72,6 +73,11 @@ void LiquidMetals3DSolver::reset(const LiquidMetalsConfig& cfg) {
   blobs_.assign(kMaxBlobs, LiquidMetalBlob3D{});
   specimens_.clear();
   crumbs_.assign(kMaxCrumbs, AlCrumb3D{});
+  film_thick_.assign(static_cast<std::size_t>(kFilmN * kFilmN), 0.0f);
+  film_crease_.assign(static_cast<std::size_t>(kFilmN * kFilmN), 0.0f);
+  film_fresh_.assign(static_cast<std::size_t>(kFilmN * kFilmN), 0.0f);
+  film_rgba_.assign(static_cast<std::size_t>(kFilmN * kFilmN * 4), 0u);
+  smear_boost_ = 0.0;
 
   if (cfg_.scenario == LiquidMetalScenario::GalliumHandMelt) {
     initGalliumHandMelt();
@@ -79,8 +85,10 @@ void LiquidMetals3DSolver::reset(const LiquidMetalsConfig& cfg) {
     initMercuryShatterFloat();
   } else if (cfg_.scenario == LiquidMetalScenario::GalliumAluminumLME) {
     initGalliumAluminumLME();
-  } else {
+  } else if (cfg_.scenario == LiquidMetalScenario::FourMetalMeltRace) {
     initFourMetalRace();
+  } else {
+    initOxideFilmTrail();
   }
 
   // Record exact initial liquid/solid metal volume for conservation audit!
@@ -99,6 +107,16 @@ void LiquidMetals3DSolver::updateLiveControls(const LiquidMetalsConfig& cfg) {
   cfg_.surface_tension_mul = clampD(cfg_.surface_tension_mul, 0.3, 2.5);
   cfg_.finger_load_n = clampD(cfg_.finger_load_n, 2.0, 50.0);
   cfg_.coalesce_enabled = cfg.coalesce_enabled;
+  cfg_.oxide_skin_enabled = cfg.oxide_skin_enabled;
+}
+
+double LiquidMetals3DSolver::palmSurfaceY(double x, double z) const noexcept {
+  // Analytical cupped palm hollow surface matching sdOpenHand(p) in kLiquidMetalFS!
+  const double dx = x + 0.015;
+  const double dz = z - 0.002;
+  const double r2 = std::min(0.028, dx * dx + dz * dz);
+  const double cup_y = 0.231 - std::sqrt(std::max(0.004, 0.18 * 0.18 - r2));
+  return clampD(cup_y, 0.050, 0.060);
 }
 
 void LiquidMetals3DSolver::initGalliumHandMelt() {
@@ -299,6 +317,100 @@ void LiquidMetals3DSolver::initFourMetalRace() {
   }
 }
 
+void LiquidMetals3DSolver::initOxideFilmTrail() {
+  // Side-by-side comparison right on a sculpted 36.6 C warm human palm:
+  //   - Specimen 0: Gallium (Ga, Tm = 29.76 C) forms instant ~2.4 nm Ga2O3 oxide skin in air -> sticky metallic grey film trail!
+  //   - Specimen 1: Mercury (Hg, Tm = -38.83 C) forms NO adhesive oxide skin -> rolls cleanly leaving ZERO stain on skin!
+  MetalRaceSpecimen ga{};
+  ga.symbol = "Ga";
+  ga.name = "Gallium (Ga2O3 Oxide Skin)";
+  ga.melt_temp_c = 29.76;
+  ga.density_kgm3 = 5910.0;
+  ga.gamma_nm = 0.718;
+  ga.latent_kjkg = 80.1;
+  ga.cp_jkgk = 371.0;
+  ga.temp_c = std::max(34.0, cfg_.plate_temp_c);
+  ga.liquid_frac = (ga.temp_c >= ga.melt_temp_c) ? 1.0 : 0.0;
+  ga.enthalpy_jkg = (ga.liquid_frac > 0.5)
+                        ? (ga.cp_jkgk * (ga.temp_c - ga.melt_temp_c) + ga.latent_kjkg * 1000.0)
+                        : (ga.cp_jkgk * (ga.temp_c - ga.melt_temp_c));
+  ga.tint = LiquidMetalTint::GalliumBlue;
+  specimens_.push_back(ga);
+
+  MetalRaceSpecimen hg{};
+  hg.symbol = "Hg";
+  hg.name = "Mercury (Zero Oxide Film)";
+  hg.melt_temp_c = -38.83;
+  hg.density_kgm3 = kRhoHg;
+  hg.gamma_nm = 0.486;
+  hg.latent_kjkg = 11.4;
+  hg.cp_jkgk = 139.0;
+  hg.temp_c = cfg_.plate_temp_c;
+  hg.liquid_frac = 1.0;
+  hg.enthalpy_jkg = hg.cp_jkgk * (hg.temp_c - hg.melt_temp_c) + hg.latent_kjkg * 1000.0;
+  hg.tint = LiquidMetalTint::MercuryChrome;
+  specimens_.push_back(hg);
+
+  // Blobs 0..5: Main rolling Gallium droplet + 5 oxide-pinned trailing smear lobes along the warm palm hollow!
+  const double gx0 = -0.075, gz0 = +0.025;
+  const double gy0 = palmSurfaceY(gx0, gz0);
+  for (int i = 0; i < 6; ++i) {
+    auto& b = blobs_[i];
+    b.active = true;
+    b.is_ingot_core = (i == 0 && ga.liquid_frac < 0.95);
+    b.x = static_cast<float>(gx0 - i * 0.006);
+    b.z = static_cast<float>(gz0);
+    b.radius = (i == 0) ? 0.036f : static_cast<float>(0.026 - 0.003 * i);
+    b.flatten_y = cfg_.oxide_skin_enabled ? 0.36f : 0.78f;
+    b.y = static_cast<float>(gy0 + b.radius * b.flatten_y * 0.78);
+    b.liquid_frac = static_cast<float>(ga.liquid_frac);
+    b.temp_c = static_cast<float>(ga.temp_c);
+    b.tint = LiquidMetalTint::GalliumBlue;
+  }
+
+  // Blob 6: Clean chrome Mercury reference bead rolling parallel on the outer palm edge (ZERO smear trail!)
+  {
+    auto& b = blobs_[6];
+    const double hx = -0.065, hz = -0.064;
+    b.active = true;
+    b.x = static_cast<float>(hx);
+    b.z = static_cast<float>(hz);
+    b.radius = 0.024f;
+    b.flatten_y = 0.78f;
+    b.y = static_cast<float>(palmSurfaceY(hx, hz) + b.radius * b.flatten_y * 0.82);
+    b.liquid_frac = 1.0f;
+    b.temp_c = static_cast<float>(hg.temp_c);
+    b.tint = LiquidMetalTint::MercuryChrome;
+  }
+}
+
+void LiquidMetals3DSolver::depositFilmStamp(double wx, double wz, double rad, double intensity) {
+  const double inv_dx = static_cast<double>(kFilmN - 1) / (kFilmMaxX - kFilmMinX);
+  const double inv_dz = static_cast<double>(kFilmN - 1) / (kFilmMaxZ - kFilmMinZ);
+  const int ix0 = std::max(0, static_cast<int>(std::floor((wx - rad - kFilmMinX) * inv_dx)));
+  const int ix1 = std::min(kFilmN - 1, static_cast<int>(std::ceil((wx + rad - kFilmMinX) * inv_dx)));
+  const int iz0 = std::max(0, static_cast<int>(std::floor((wz - rad - kFilmMinZ) * inv_dz)));
+  const int iz1 = std::min(kFilmN - 1, static_cast<int>(std::ceil((wz + rad - kFilmMinZ) * inv_dz)));
+  const double inv_r2 = 1.0 / std::max(1e-6, rad * rad);
+
+  for (int iz = iz0; iz <= iz1; ++iz) {
+    const double pz = kFilmMinZ + (static_cast<double>(iz) / (kFilmN - 1)) * (kFilmMaxZ - kFilmMinZ);
+    for (int ix = ix0; ix <= ix1; ++ix) {
+      const double px = kFilmMinX + (static_cast<double>(ix) / (kFilmN - 1)) * (kFilmMaxX - kFilmMinX);
+      const double d2 = (px - wx) * (px - wx) + (pz - wz) * (pz - wz);
+      if (d2 >= rad * rad) continue;
+      // Soft core + slightly heightened pinned coffee-ring oxide edge where Ga2O3 skin ruptures!
+      const double u = std::sqrt(d2 * inv_r2);
+      const double prof = (1.0 - u * u) * (0.78 + 0.38 * std::exp(-std::pow((u - 0.68) / 0.22, 2.0)));
+      const std::size_t idx = static_cast<std::size_t>(iz * kFilmN + ix);
+      const float add = static_cast<float>(intensity * prof);
+      film_thick_[idx] = clampF(film_thick_[idx] + add * (1.0f - 0.55f * film_thick_[idx]), 0.0f, 1.0f);
+      film_crease_[idx] = clampF(film_crease_[idx] + add * 1.15f * (1.0f - 0.45f * film_crease_[idx]), 0.0f, 1.0f);
+      film_fresh_[idx] = clampF(film_fresh_[idx] + add * 1.45f, 0.0f, 1.0f);
+    }
+  }
+}
+
 void LiquidMetals3DSolver::triggerImpactOrPress() {
   if (cfg_.scenario == LiquidMetalScenario::MercuryShatterFloat) {
     // Drop steel nut again & shatter big central mercury pool into 24-36 bouncing mirror beads (conserving volume!)
@@ -349,6 +461,11 @@ void LiquidMetals3DSolver::triggerImpactOrPress() {
     // Apply firm finger press onto embrittled Aluminum beam!
     cfg_.finger_load_n = std::max(cfg_.finger_load_n, 28.0);
     if (lme_pen_mm_ < 4.5) lme_pen_mm_ = 5.5;
+  } else if (cfg_.scenario == LiquidMetalScenario::OxideFilmTrail) {
+    // Vigorous palm tilt & rub sweep -> stretches fresh silvery-grey Ga2O3 oxide smear across the palm!
+    smear_boost_ = 1.65 * cfg_.impact_energy;
+    blobs_[0].osc_amp = 0.28f;
+    blobs_[6].osc_amp = 0.26f;
   } else {
     // Warm-palm heat pulse / shake ripples across molten droplets!
     for (auto& b : blobs_) {
@@ -659,6 +776,105 @@ void LiquidMetals3DSolver::stepFourMetalRace(double dt) {
   }
 }
 
+void LiquidMetals3DSolver::stepOxideFilmTrail(double dt) {
+  auto& ga = specimens_[0];
+  auto& hg = specimens_[1];
+  stepStefanEnthalpy(ga, dt, 4400.0);
+  hg.temp_c = cfg_.plate_temp_c;
+  hg.liquid_frac = 1.0;
+
+  smear_boost_ = std::max(0.0, smear_boost_ - 0.75 * dt);
+  const float fl = static_cast<float>(ga.liquid_frac);
+  const bool sticky_oxide = cfg_.oxide_skin_enabled && (fl > 0.35f);
+
+  // Smooth organic palm-rocking figure-8 sweep across the cupped warm palm hollow!
+  const double rate = (0.72 + 0.55 * smear_boost_) * (0.65 + 0.35 * cfg_.impact_energy);
+  const double ph = sim_time_s_ * rate;
+  const double prev_gx = blobs_[0].x;
+  const double prev_gz = blobs_[0].z;
+
+  // Target path of main Gallium drop across center/upper palm (frozen in place if solidified below 29.76 C!)
+  if (fl > 0.25f) {
+    const double tgt_gx = -0.015 + 0.082 * std::sin(ph * 1.15 - 0.6);
+    const double tgt_gz = +0.022 + 0.044 * std::sin(ph * 2.30) * 0.85 + 0.012 * std::cos(ph * 0.85);
+    const double follow = sticky_oxide ? 3.2 : 6.2;  // Oxide skin adds subtle sticky drag vs effortless HCl rolling!
+    blobs_[0].x += static_cast<float>((tgt_gx - blobs_[0].x) * clampD(follow * dt, 0.0, 1.0));
+    blobs_[0].z += static_cast<float>((tgt_gz - blobs_[0].z) * clampD(follow * dt, 0.0, 1.0));
+  }
+  const double vx = (blobs_[0].x - prev_gx) / std::max(1e-4, dt);
+  const double vz = (blobs_[0].z - prev_gz) / std::max(1e-4, dt);
+  const double spd = std::hypot(vx, vz);
+
+  blobs_[0].is_ingot_core = (fl < 0.95f);
+  blobs_[0].liquid_frac = fl;
+  blobs_[0].temp_c = static_cast<float>(ga.temp_c);
+  blobs_[0].radius = sticky_oxide ? 0.036f : 0.032f;
+  // In air: Ga2O3 oxide skin pins low receding contact angle -> flat smeared droplet; in HCl: snaps into crisp sphere!
+  const float target_fy = (fl < 0.5f) ? 0.90f : (sticky_oxide ? 0.37f : 0.78f);
+  blobs_[0].flatten_y += (target_fy - blobs_[0].flatten_y) * static_cast<float>(clampD(7.0 * dt, 0.0, 1.0));
+  blobs_[0].y = static_cast<float>(palmSurfaceY(blobs_[0].x, blobs_[0].z) + blobs_[0].radius * blobs_[0].flatten_y * 0.76);
+  blobs_[0].osc_phase += static_cast<float>(dt * 15.0);
+  blobs_[0].osc_amp = std::max(0.0f, blobs_[0].osc_amp - static_cast<float>(dt * 0.7));
+
+  // Trailing comet-tail lobes: stretched out behind moving Ga when Ga2O3 oxide skin pins the contact line;
+  // snap tightly back into the main chrome sphere the instant HCl strips the oxide skin!
+  for (int i = 1; i <= 5; ++i) {
+    auto& tb = blobs_[i];
+    const auto& lead = blobs_[i - 1];
+    const double lag = sticky_oxide ? clampD(7.5 * dt, 0.0, 1.0) : clampD(22.0 * dt, 0.0, 1.0);
+    const double back_x = sticky_oxide ? (-vx * 0.042 * (0.6 + 0.15 * i)) : 0.0;
+    const double back_z = sticky_oxide ? (-vz * 0.042 * (0.6 + 0.15 * i)) : 0.0;
+    tb.x += static_cast<float>((lead.x + back_x - tb.x) * lag);
+    tb.z += static_cast<float>((lead.z + back_z - tb.z) * lag);
+    const float tr = sticky_oxide ? static_cast<float>((0.027 - 0.0034 * i) * fl) : static_cast<float>(0.010 * fl);
+    tb.radius += (tr - tb.radius) * static_cast<float>(clampD(9.0 * dt, 0.0, 1.0));
+    tb.flatten_y = sticky_oxide ? 0.30f : 0.75f;
+    tb.y = static_cast<float>(palmSurfaceY(tb.x, tb.z) + tb.radius * tb.flatten_y * 0.70);
+    tb.liquid_frac = fl;
+    tb.temp_c = static_cast<float>(ga.temp_c);
+  }
+
+  // Reference bare Mercury bead (Blob 6) rolling parallel along the outer palm edge: crisp 140-deg chrome bead, ZERO film!
+  {
+    auto& mb = blobs_[6];
+    const double tgt_hx = -0.025 + 0.072 * std::sin(ph * 1.15 - 0.35);
+    const double tgt_hz = -0.068 + 0.012 * std::cos(ph * 1.85);
+    mb.x += static_cast<float>((tgt_hx - mb.x) * clampD(6.5 * dt, 0.0, 1.0));
+    mb.z += static_cast<float>((tgt_hz - mb.z) * clampD(6.5 * dt, 0.0, 1.0));
+    mb.radius = 0.024f;
+    mb.flatten_y = 0.78f;
+    mb.y = static_cast<float>(palmSurfaceY(mb.x, mb.z) + mb.radius * mb.flatten_y * 0.80);
+    mb.osc_phase += static_cast<float>(dt * 18.0);
+    mb.osc_amp = std::max(0.0f, mb.osc_amp - static_cast<float>(dt * 0.8));
+  }
+
+  // Deposit persistent silvery-grey Ga2O3 oxide film along rolling Gallium trajectory in Air (or dissolve cleanly in HCl!)
+  if (sticky_oxide) {
+    const double dep = clampD((0.18 + 3.2 * spd) * dt * (1.0 + 0.5 * smear_boost_), 0.0, 0.35);
+    depositFilmStamp(blobs_[0].x, blobs_[0].z, blobs_[0].radius * 1.08, dep);
+    depositFilmStamp(blobs_[2].x, blobs_[2].z, blobs_[2].radius * 1.15, dep * 0.72);
+    depositFilmStamp(blobs_[4].x, blobs_[4].z, blobs_[4].radius * 1.20, dep * 0.52);
+  }
+
+  // Update fresh sheen oxidation decay & HCl acid stripping + pack GPU RGBA8 texture
+  const float fresh_decay = static_cast<float>(std::exp(-0.38 * dt));
+  const float hcl_strip = cfg_.oxide_skin_enabled ? 1.0f : static_cast<float>(std::exp(-2.2 * dt));
+  const std::size_t n2 = static_cast<std::size_t>(kFilmN * kFilmN);
+  for (std::size_t i = 0; i < n2; ++i) {
+    film_fresh_[i] *= fresh_decay;
+    if (!cfg_.oxide_skin_enabled) {
+      film_thick_[i] *= hcl_strip;
+      film_crease_[i] *= static_cast<float>(std::exp(-1.5 * dt));
+      film_fresh_[i] *= hcl_strip;
+    }
+    const std::size_t o = i * 4u;
+    film_rgba_[o + 0u] = static_cast<std::uint8_t>(clampF(film_thick_[i], 0.0f, 1.0f) * 255.0f);
+    film_rgba_[o + 1u] = static_cast<std::uint8_t>(clampF(film_crease_[i], 0.0f, 1.0f) * 255.0f);
+    film_rgba_[o + 2u] = static_cast<std::uint8_t>(clampF(film_fresh_[i], 0.0f, 1.0f) * 255.0f);
+    film_rgba_[o + 3u] = 255u;
+  }
+}
+
 LiquidMetalsSummary LiquidMetals3DSolver::step(double dt_s) {
   const double dt = clampD(dt_s, 1e-4, 0.035);
   sim_time_s_ += dt;
@@ -668,8 +884,10 @@ LiquidMetalsSummary LiquidMetals3DSolver::step(double dt_s) {
     stepMercuryDynamics(dt);
   } else if (cfg_.scenario == LiquidMetalScenario::GalliumAluminumLME) {
     stepGalliumLME(dt);
-  } else {
+  } else if (cfg_.scenario == LiquidMetalScenario::FourMetalMeltRace) {
     stepFourMetalRace(dt);
+  } else {
+    stepOxideFilmTrail(dt);
   }
   updateSummary();
   return summary_;
@@ -719,6 +937,28 @@ void LiquidMetals3DSolver::updateSummary() {
   summary_.al_crumb_count = active_crumbs;
   summary_.melted_metal_count = melted_cnt;
 
+  // Quantify persistent Ga2O3 oxide smear thickness & stained palm area (Scenario 4)
+  double max_film = 0.0;
+  int stained_cells = 0;
+  for (float f : film_thick_) {
+    if (f > max_film) max_film = f;
+    if (f > 0.08f) ++stained_cells;
+  }
+  // Map macro studio palm scale (~2.6x life-size) back to realistic human palm cm2!
+  const double cell_cm2 = ((kFilmMaxX - kFilmMinX) * (kFilmMaxZ - kFilmMinZ) / (kFilmN * kFilmN)) * (10000.0 / (2.6 * 2.6));
+  summary_.oxide_film_nm = max_film * 32.0;  // 0..32 nm multi-layer Ga2O3 + micro-Ga smear coating
+  summary_.stained_area_cm2 = static_cast<double>(stained_cells) * cell_cm2;
+  summary_.hg_trail_nm = 0.0;
+  if (cfg_.scenario == LiquidMetalScenario::OxideFilmTrail) {
+    const bool sticky = cfg_.oxide_skin_enabled && sp0.liquid_frac > 0.35;
+    summary_.receding_angle_deg = sticky ? 38.0 : 152.0;
+    summary_.oxide_yield_nm = sticky ? 0.50 : 0.00;
+    summary_.contact_angle_deg = sticky ? 52.0 : 152.0;
+  } else {
+    summary_.receding_angle_deg = summary_.contact_angle_deg;
+    summary_.oxide_yield_nm = 0.0;
+  }
+
   if (cfg_.scenario == LiquidMetalScenario::GalliumHandMelt) {
     summary_.scenario_name = "Gallium Crystal (Ga, Tm = 29.76 C) Melting From Hand Heat (36.6 C)";
     if (sp0.liquid_frac <= 0.01) {
@@ -742,7 +982,7 @@ void LiquidMetals3DSolver::updateSummary() {
     summary_.outcome = lme_fractured_
                            ? "GALLIUM EMBRITTLED AL GRAIN BOUNDARIES (-93% STRENGTH) -> SNAPPED LIKE A DRY CRACKER!"
                            : "LIQUID GALLIUM PENETRATING AL GRAIN BOUNDARIES -> WATCH STRENGTH DROP BELOW FINGER FORCE!";
-  } else {
+  } else if (cfg_.scenario == LiquidMetalScenario::FourMetalMeltRace) {
     summary_.scenario_name = "4-Metal Melt Race: Hg (-38.8 C) | Golden Cs (28.5 C) | Ga (29.76 C) | Field's (62 C)";
     summary_.phase_regime = "MULTI-ALLOY PHASE DIAGRAM COMPARISON";
     if (cfg_.plate_temp_c < 28.0) {
@@ -752,11 +992,23 @@ void LiquidMetals3DSolver::updateSummary() {
     } else {
       summary_.outcome = "AT HOT TEA TEMP (>62 C): ALL 4 METALS INCLUDING FIELD'S EUTECTIC (Bi-In-Sn) MELT COMPLETELY!";
     }
+  } else {
+    summary_.scenario_name = "Warm Human Palm (36.6 C): Sticky Ga2O3 Oxide Film Stain vs Clean Bare Mercury (Hg)";
+    if (!cfg_.oxide_skin_enabled) {
+      summary_.phase_regime = "HCl OXIDE-STRIPPED MODE (BARE Ga, theta = 152 deg, ZERO STAIN)";
+      summary_.outcome = "HCl DISSOLVED Ga2O3 OXIDE SKIN -> GALLIUM SNAPS INTO CLEAN MIRROR SPHERE & LEAVES ZERO FILM!";
+    } else if (sp0.liquid_frac < 0.35) {
+      summary_.phase_regime = "SOLID GALLIUM ON COOL SKIN (NO SMEAR BELOW 29.76 C)";
+      summary_.outcome = "WARM PALM TO 36.6 C SO GALLIUM MELTS & COATS SKIN WITH METALLIC Ga2O3 OXIDE FILM!";
+    } else {
+      summary_.phase_regime = "AIR O2 -> NATIVE Ga2O3 SKIN (0.50 N/m) PAINTING METALLIC FILM ON PALM";
+      summary_.outcome = "GALLIUM OXIDE SKIN SMEARS SILVERY-GREY FILM INTO PALM CREASES -- WHILE MERCURY BESIDE IT LEAVES 0.0 nm!";
+    }
   }
 }
 
 std::string LiquidMetals3DSolver::statusJson() const {
-  char buf[1024];
+  char buf[1280];
   std::snprintf(
       buf, sizeof(buf),
       "{\"sim_time_s\":%.2f,\"scenario_name\":\"%s\",\"phase_regime\":\"%s\",\"outcome\":\"%s\","
@@ -765,7 +1017,9 @@ std::string LiquidMetals3DSolver::statusJson() const {
       "\"total_mass_g\":%.1f,\"mass_error_pct\":%.2f,\"active_droplets\":%d,\"coalesce_events\":%d,"
       "\"bolt_submerged_pct\":%.1f,\"bolt_floating\":%s,"
       "\"lme_diffusion_mm\":%.2f,\"al_strength_mpa\":%.1f,\"al_strength_pct\":%.1f,"
-      "\"al_beam_fractured\":%s,\"al_crumb_count\":%d,\"melted_metal_count\":%d}",
+      "\"al_beam_fractured\":%s,\"al_crumb_count\":%d,\"melted_metal_count\":%d,"
+      "\"oxide_film_nm\":%.1f,\"stained_area_cm2\":%.2f,\"receding_angle_deg\":%.0f,"
+      "\"oxide_yield_nm\":%.2f,\"hg_trail_nm\":%.1f,\"oxide_skin_enabled\":%s}",
       summary_.sim_time_s, summary_.scenario_name.c_str(), summary_.phase_regime.c_str(),
       summary_.outcome.c_str(), summary_.plate_temp_c, summary_.metal_temp_c,
       summary_.liquid_fraction_pct, summary_.contact_angle_deg, summary_.surface_tension_mnm,
@@ -774,7 +1028,9 @@ std::string LiquidMetals3DSolver::statusJson() const {
       summary_.bolt_submerged_pct, summary_.bolt_floating ? "true" : "false",
       summary_.lme_diffusion_mm, summary_.al_strength_mpa, summary_.al_strength_pct,
       summary_.al_beam_fractured ? "true" : "false", summary_.al_crumb_count,
-      summary_.melted_metal_count);
+      summary_.melted_metal_count,
+      summary_.oxide_film_nm, summary_.stained_area_cm2, summary_.receding_angle_deg,
+      summary_.oxide_yield_nm, summary_.hg_trail_nm, cfg_.oxide_skin_enabled ? "true" : "false");
   return std::string(buf);
 }
 

@@ -834,11 +834,13 @@
   "ui.m75_gam": "Surface Tension Multiplier (Mercury 486 mN/m, Ga 718 mN/m)",
   "ui.m75_load": "Finger Bend Force on Embrittled Al Beam (N)",
   "ui.m75_coal": "Droplet Coalescence (Smooth-Min Merge)",
+  "ui.m75_oxide": "Native Ga2O3 Oxide Skin in Air (Metallic Palm Film; Uncheck = HCl Clean)",
   "ui.m75_plot": "Live Phase Diagram: Melting Point Tm vs Metal Temp & Liquid Fraction (%)",
   "ui.m75_btn_p1": "Ga Palm Melt",
   "ui.m75_btn_p2": "Mercury + Nut",
   "ui.m75_btn_p3": "Ga + Al Snap",
   "ui.m75_btn_p4": "4-Metal Race",
+  "ui.m75_btn_p5": "Palm Film Trail",
   "ui.m75_impact": "Drop Nut / Press Finger!",
   "ui.m75_reset": "Reset Liquid Metals"
 }

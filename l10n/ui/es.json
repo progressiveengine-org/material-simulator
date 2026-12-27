@@ -834,11 +834,13 @@
   "ui.m75_gam": "Factor de Tensión Superficial (Hg 486, Ga 718 mN/m)",
   "ui.m75_load": "Fuerza del Dedo sobre Viga de Al (N)",
   "ui.m75_coal": "Coalescencia de Gotas (Fusión)",
+  "ui.m75_oxide": "Piel de Óxido Ga₂O₃ en Aire (Película en Palma; sin marcar = HCl)",
   "ui.m75_plot": "Diagrama de Fases: Punto de Fusión Tm y Fracción Líquida (%)",
   "ui.m75_btn_p1": "Galio en Mano",
   "ui.m75_btn_p2": "Mercurio + Tuerca",
   "ui.m75_btn_p3": "Ga + Al Fragilidad",
   "ui.m75_btn_p4": "Carrera 4 Metales",
+  "ui.m75_btn_p5": "Película en Palma",
   "ui.m75_impact": "¡Soltar / Presionar!",
   "ui.m75_reset": "Reiniciar Metales"
 }

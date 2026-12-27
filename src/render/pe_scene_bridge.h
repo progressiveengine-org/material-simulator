@@ -1811,8 +1811,10 @@ struct LiquidMetalsPeScene {
   std::vector<std::shared_ptr<fs::Mesh>> al_crumb_meshes;
   std::shared_ptr<fs::Mesh> liquid_metal_sdf_mesh;
   fs::TexturePtr blob_state_tex;
+  fs::TexturePtr film_trail_tex;
   fs::UniformPtr lm_params_u;
   fs::UniformPtr lm_bolt_u;
+  fs::UniformPtr lm_film_u;
   int view_mode = 0;  // 0=3/4 Studio Macro Hero, 1=Low 140-deg Meniscus Angle, 2=Top-Down Coalescence, 3=Close-Up Detail
 };
 

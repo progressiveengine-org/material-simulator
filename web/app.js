@@ -1421,9 +1421,10 @@
         const gm75 = pNum("inp-m75-gam", 1.0);
         const ld75 = pNum("inp-m75-load", 18.0);
         const co75 = document.getElementById("inp-m75-coal").checked ? 1 : 0;
+        const ox75 = document.getElementById("inp-m75-oxide").checked ? 1 : 0;
         pe3dMod.ccall("pe3d_set_lm37_params", null,
-          ["string", "number", "number", "number", "number", "number", "number"],
-          [sc75, tp75, im75, gm75, ld75, co75, immediate ? 1 : 0]);
+          ["string", "number", "number", "number", "number", "number", "number", "number"],
+          [sc75, tp75, im75, gm75, ld75, co75, ox75, immediate ? 1 : 0]);
       }
     };
 
@@ -1444,7 +1445,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=114";
+  const WASM_VER = "v=115";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -10613,7 +10614,7 @@
     c.textAlign = "left";
   }
 
-  function applyLm37Preset(scen, temp, imp, gam, loadN, coal, viewIdx, msg) {
+  function applyLm37Preset(scen, temp, imp, gam, loadN, coal, viewIdx, msg, oxideOn = true) {
     document.getElementById("inp-m75-scen").value = scen;
     document.getElementById("inp-m75-temp").value = String(temp);
     document.getElementById("val-m75-temp").textContent = String(temp);
@@ -10624,10 +10625,11 @@
     document.getElementById("inp-m75-load").value = String(loadN);
     document.getElementById("val-m75-load").textContent = String(loadN);
     document.getElementById("inp-m75-coal").checked = !!coal;
+    document.getElementById("inp-m75-oxide").checked = !!oxideOn;
     document.getElementById("inp-m75-view").value = String(viewIdx);
     simClockS = 0;
     pushSlidersToPe3D("liquid_metals_37", true);
-    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_lm37_set_view", null, ["number"], [viewIdx]);
+    if (pe3dReady && pe3dMod && scen !== "oxide_film_trail") pe3dMod.ccall("pe3d_lm37_set_view", null, ["number"], [viewIdx]);
     showPe3DInspector(msg);
     forceTelemetryRefresh = true;
   }
@@ -10637,6 +10639,7 @@
     if (s === "mercury_shatter_float") applyLm37Preset(s, 22.0, 1.1, 1.0, 18, true, 0, "LIQUID MERCURY (13.53 g/cm3, 140 deg): Steel nut floats at 58% draft while shattered chrome beads coalesce!");
     else if (s === "gallium_aluminum_lme") applyLm37Preset(s, 36.6, 1.0, 1.0, 18, true, 0, "GALLIUM + ALUMINUM LME: Liquid Ga diffuses along Al grain boundaries -> strong beam crumbles like a dry cracker!");
     else if (s === "four_metal_melt_race") applyLm37Preset(s, 36.6, 1.0, 1.0, 18, true, 0, "4-METAL MELT RACE AT 36.6 C (PALM HEAT): Hg (-38.8 C), Golden Cs (28.5 C) & Ga (29.8 C) melt; Field's (62 C) stays solid!");
+    else if (s === "oxide_film_trail") applyLm37Preset(s, 36.6, 1.1, 1.0, 18, true, 0, "PALM OXIDE FILM TRAIL: Gallium forms a sticky Ga2O3 skin in air leaving silvery-grey stain in palm creases -- while Mercury leaves 0.0 nm!", true);
     else applyLm37Preset(s, 36.6, 1.0, 1.0, 18, true, 0, "GALLIUM HAND-MELT (Tm = 29.76 C): Solid faceted Gallium ingot melting from 36.6 C human palm heat into liquid mirror!");
   });
   document.getElementById("inp-m75-view").addEventListener("change", () => {
@@ -10646,6 +10649,14 @@
   });
   document.getElementById("inp-m75-coal").addEventListener("change", () => {
     pushSlidersToPe3D("liquid_metals_37", false);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m75-oxide").addEventListener("change", () => {
+    pushSlidersToPe3D("liquid_metals_37", false);
+    const ox = document.getElementById("inp-m75-oxide").checked;
+    showPe3DInspector(ox
+      ? "AIR (21% O2): Native Ga2O3 oxide skin (0.50 N/m) active -> smears metallic grey film into palm skin creases!"
+      : "HCl ACID WASH: Ga2O3 oxide skin dissolved -> Gallium snaps into clean non-wetting chrome sphere (152 deg) with ZERO stain!");
     forceTelemetryRefresh = true;
   });
   ["inp-m75-temp", "inp-m75-imp", "inp-m75-gam", "inp-m75-load"].forEach((id) => {
@@ -10670,6 +10681,10 @@
   document.getElementById("btn-m75-p4").addEventListener("click", () => {
     applyLm37Preset("four_metal_melt_race", 36.6, 1.0, 1.0, 18, true, 0,
       "4-METAL MELT RACE (36.6 C): Hg, Golden Cesium (28.5 C) & Gallium (29.8 C) melt in hand; raise slider to 75 C to melt Field's Metal!");
+  });
+  document.getElementById("btn-m75-p5").addEventListener("click", () => {
+    applyLm37Preset("oxide_film_trail", 36.6, 1.1, 1.0, 18, true, 0,
+      "PALM OXIDE FILM TRAIL: Gallium Ga2O3 oxide skin stains warm palm creases metallic grey, while bare Mercury beside it leaves 0.0 nm!", true);
   });
   document.getElementById("btn-m75-imp").addEventListener("click", () => {
     if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_lm37_impact", null, [], []);
@@ -12182,6 +12197,7 @@
       ["Capillary & Surface Tension", `gamma: ${Number(s.surface_tension_mnm ?? 718).toFixed(0)} mN/m | Contact: ${Number(s.contact_angle_deg ?? 128).toFixed(0)} deg | Bond Bo: ${Number(s.bond_number ?? 0).toFixed(2)}`],
       ["Mercury Beads & Buoyancy", `Active Drops: ${s.active_droplets ?? 0} | Merges: ${s.coalesce_events ?? 0} | Mass Err: ${Number(s.mass_error_pct ?? 0).toFixed(2)}% | Nut Draft: ${Number(s.bolt_submerged_pct ?? 0).toFixed(1)}%`],
       ["Ga + Al Embrittlement (LME)", `Diffusion: ${Number(s.lme_diffusion_mm ?? 0).toFixed(2)} mm | Al Strength: ${Number(s.al_strength_mpa ?? 276).toFixed(0)} MPa (${Number(s.al_strength_pct ?? 100).toFixed(0)}%) | Crumbs: ${s.al_crumb_count ?? 0}`],
+      ["Palm Oxide Film (Ga2O3 vs Hg)", `Ga Film: ${Number(s.oxide_film_nm ?? 0).toFixed(1)} nm | Stained Skin: ${Number(s.stained_area_cm2 ?? 0).toFixed(1)} cm2 | Receding: ${Number(s.receding_angle_deg ?? 128).toFixed(0)} deg | Hg Trail: ${Number(s.hg_trail_nm ?? 0).toFixed(1)} nm`],
     ];
     const sev = s.al_beam_fractured ? "danger" : (s.liquid_fraction_pct > 50 ? "warn" : "safe");
     updateTelemetry(items, sev, s.outcome || "GPU 3D SDF LIQUID METALS ACTIVE");

@@ -3553,6 +3553,7 @@ G01 X-110 Y20 Z-24</textarea>
             <option value="mercury_shatter_float">Liquid Mercury (Hg, 13.53 g/cm3, 140 deg): Shatter Beads, Coalescence &amp; Floating Steel Nut</option>
             <option value="gallium_aluminum_lme">Gallium + Aluminum 6061-T6 Liquid Metal Embrittlement (Crumbles Like Cracker!)</option>
             <option value="four_metal_melt_race">4-Metal Melt Race: Hg (-38.8 C) | Golden Cs (28.5 C) | Ga (29.8 C) | Field's Metal (62 C)</option>
+            <option value="oxide_film_trail">Warm Human Palm (36.6 C): Sticky Ga2O3 Metallic Film Stain vs Clean Bare Mercury &amp; HCl Wash</option>
           </select>
         </label>
         <label class="field"><span data-i18n="ui.m75_view">3D Camera Framing</span>
@@ -3578,6 +3579,9 @@ G01 X-110 Y20 Z-24</textarea>
         <label class="field" style="flex-direction:row;align-items:center;gap:12px;cursor:pointer;">
           <span><input id="inp-m75-coal" type="checkbox" checked style="width:auto;" /> <span data-i18n="ui.m75_coal">Droplet Coalescence (Smooth-Min Merge)</span></span>
         </label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:12px;cursor:pointer;">
+          <span><input id="inp-m75-oxide" type="checkbox" checked style="width:auto;" /> <span data-i18n="ui.m75_oxide">Native Ga2O3 Oxide Skin in Air (Metallic Palm Film; Uncheck = HCl Clean)</span></span>
+        </label>
         <div class="field">
           <span data-i18n="ui.m75_plot">Live Phase Diagram: Melting Point Tm vs Metal Temp &amp; Liquid Fraction (%)</span>
           <canvas id="canvas-m75-plot" width="320" height="134" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#0b1120;"></canvas>
@@ -3587,6 +3591,7 @@ G01 X-110 Y20 Z-24</textarea>
           <button id="btn-m75-p2" type="button" data-i18n="ui.m75_btn_p2">Mercury + Nut</button>
           <button id="btn-m75-p3" type="button" data-i18n="ui.m75_btn_p3">Ga + Al Snap</button>
           <button id="btn-m75-p4" type="button" data-i18n="ui.m75_btn_p4">4-Metal Race</button>
+          <button id="btn-m75-p5" type="button" data-i18n="ui.m75_btn_p5">Palm Film Trail</button>
         </div>
         <div class="action-row builder-actions">
           <button id="btn-m75-imp" type="button" data-i18n="ui.m75_impact">Drop Nut / Press Finger!</button>
@@ -3699,8 +3704,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=114"></script>
+  <script src="quasiray_webgpu.js?v=115"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=114"></script>
+  <script src="app.js?v=115"></script>
 </body>
 </html>

@@ -985,6 +985,7 @@ struct Pe3DViewportApp {
   std::string lm37_scen = "gallium_hand_melt";
   double lm37_temp = 36.6, lm37_imp = 1.0, lm37_gam = 1.0, lm37_load = 18.0;
   bool lm37_coal = true;
+  bool lm37_oxide = true;
   int lm37_view = 0;
   std::unique_ptr<ms::LiquidMetals3DSolver> lm37_sim;
   ms::LiquidMetalsPeScene lm37_pe{};
@@ -2634,11 +2635,14 @@ struct Pe3DViewportApp {
     c.surface_tension_mul = std::clamp(lm37_gam, 0.3, 2.5);
     c.finger_load_n = std::clamp(lm37_load, 2.0, 50.0);
     c.coalesce_enabled = lm37_coal;
+    c.oxide_skin_enabled = lm37_oxide;
     lm37_sim = std::make_unique<ms::LiquidMetals3DSolver>(c);
-    // Warm up cleanly so melting Gallium, floating steel nut on Mercury, LME diffusion & 4-metal race shine immediately!
-    const int warm = (c.scenario == ms::LiquidMetalScenario::FourMetalMeltRace)
-                         ? 110
-                         : (c.scenario == ms::LiquidMetalScenario::GalliumAluminumLME ? 72 : 52);
+    // Warm up cleanly so melting Gallium, floating steel nut on Mercury, LME diffusion, 4-metal race & palm film trail shine immediately!
+    const int warm = (c.scenario == ms::LiquidMetalScenario::OxideFilmTrail)
+                         ? 145
+                         : (c.scenario == ms::LiquidMetalScenario::FourMetalMeltRace
+                                ? 110
+                                : (c.scenario == ms::LiquidMetalScenario::GalliumAluminumLME ? 72 : 52));
     for (int k = 0; k < warm; ++k) (void)lm37_sim->step(0.025);
     lm37_pe = ms::buildLiquidMetals3DPEScene(*lm37_sim);
     ms::setLiquidMetalsCameraView(lm37_pe, lm37_view);
@@ -2648,6 +2652,8 @@ struct Pe3DViewportApp {
       orbit.target_yaw = 0.0; orbit.target_pitch = 1.32;
     } else if (lm37_view == 3) {
       orbit.target_yaw = 0.45; orbit.target_pitch = 0.26;
+    } else if (c.scenario == ms::LiquidMetalScenario::OxideFilmTrail) {
+      orbit.target_yaw = 0.16; orbit.target_pitch = 0.68;
     } else {
       orbit.target_yaw = 0.32; orbit.target_pitch = 0.48;
     }
@@ -4363,8 +4369,10 @@ struct Pe3DViewportApp {
           } else if (lm37_view == 3) {
             tx = 0.0; ty = 0.09; tz = 0.0; dist = 0.62;
           } else {
-            tx = 0.0; ty = 0.07; tz = 0.0;
-            dist = (lm37_scen == "four_metal_melt_race") ? 1.12 : 1.02;
+            tx = 0.0;
+            ty = (lm37_scen == "oxide_film_trail") ? 0.05 : 0.07;
+            tz = (lm37_scen == "oxide_film_trail") ? 0.02 : 0.0;
+            dist = (lm37_scen == "four_metal_melt_race") ? 1.12 : ((lm37_scen == "oxide_film_trail") ? 0.96 : 1.02);
           }
         }
         break;
@@ -9153,7 +9161,7 @@ PE3D_EXPORT const char* pe3d_lava36_profile_json() {
 // Scene 119 (Tab #75): 3D Liquid Metals & Hand-Melting Alloys Exports
 PE3D_EXPORT void pe3d_set_lm37_params(
     const char* scen, double temp_c, double imp, double gam, double finger_n,
-    int coal_on, int force_reset) {
+    int coal_on, int oxide_on, int force_reset) {
   const std::string ns = scen ? std::string(scen) : "gallium_hand_melt";
   const bool need_rebuild = (force_reset != 0) || !g_app.lm37_sim || (ns != g_app.lm37_scen);
   g_app.lm37_scen = ns;
@@ -9162,6 +9170,7 @@ PE3D_EXPORT void pe3d_set_lm37_params(
   g_app.lm37_gam = std::clamp(gam, 0.3, 2.5);
   g_app.lm37_load = std::clamp(finger_n, 2.0, 50.0);
   g_app.lm37_coal = (coal_on != 0);
+  g_app.lm37_oxide = (oxide_on != 0);
   if (!g_app.ready) return;
   if (need_rebuild) {
     g_app.rebuildLm37();
@@ -9173,6 +9182,7 @@ PE3D_EXPORT void pe3d_set_lm37_params(
     c.surface_tension_mul = g_app.lm37_gam;
     c.finger_load_n = g_app.lm37_load;
     c.coalesce_enabled = g_app.lm37_coal;
+    c.oxide_skin_enabled = g_app.lm37_oxide;
     g_app.lm37_sim->updateLiveControls(c);
     if (g_app.lm37_pe.scene) ms::syncLiquidMetals3DPEScene(g_app.lm37_pe, *g_app.lm37_sim);
   }
@@ -9189,6 +9199,7 @@ PE3D_EXPORT void pe3d_lm37_set_view(int view_idx) {
   if (g_app.lm37_view == 1) { g_app.orbit.target_yaw = 0.22; g_app.orbit.target_pitch = 0.12; }
   else if (g_app.lm37_view == 2) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.32; }
   else if (g_app.lm37_view == 3) { g_app.orbit.target_yaw = 0.45; g_app.orbit.target_pitch = 0.26; }
+  else if (g_app.lm37_scen == "oxide_film_trail") { g_app.orbit.target_yaw = 0.16; g_app.orbit.target_pitch = 0.68; }
   else { g_app.orbit.target_yaw = 0.32; g_app.orbit.target_pitch = 0.48; }
   g_app.orbit.target_zoom = 1.0;
 }

@@ -89,6 +89,31 @@ int main() {
           "20C must melt only Hg (1/4), 36.6C palm heat must melt Hg+Cs+Ga (3/4), and 75C tea must melt all 4 including Field's Metal (4/4)");
   }
 
-  std::printf("[PASS] liquid_metals_3d_test: Gallium hand-melting Stefan plateau, Mercury Archimedes steel float & volume-conserving coalescence, Ga+Al LME brittle fracture & 4-metal race verified!\n");
+  // 5. Native Ga2O3 Oxide Skin Metallic Film Trail on Warm Palm (Air O2) vs Zero-Trail HCl Wash & Bare Mercury!
+  {
+    LiquidMetalsConfig air{};
+    air.scenario = LiquidMetalScenario::OxideFilmTrail;
+    air.plate_temp_c = 36.6;
+    air.oxide_skin_enabled = true;
+    LiquidMetals3DSolver sim_air(air);
+
+    LiquidMetalsConfig hcl = air;
+    hcl.oxide_skin_enabled = false;
+    LiquidMetals3DSolver sim_hcl(hcl);
+
+    LiquidMetalsSummary sa{}, sh{};
+    for (int i = 0; i < 140; ++i) {
+      sa = sim_air.step(0.025);
+      sh = sim_hcl.step(0.025);
+    }
+    std::printf("  [Ga2O3 Palm Film Trail] Air(film=%.1fnm area=%.2fcm2 rec=%.0fdeg Hg=%.1fnm) vs HCl(film=%.1fnm area=%.2fcm2 rec=%.0fdeg)\n",
+                sa.oxide_film_nm, sa.stained_area_cm2, sa.receding_angle_deg, sa.hg_trail_nm,
+                sh.oxide_film_nm, sh.stained_area_cm2, sh.receding_angle_deg);
+    check(sa.oxide_film_nm > 10.0 && sa.stained_area_cm2 > 3.0 && sa.receding_angle_deg < 55.0 &&
+              sa.hg_trail_nm < 0.01 && sh.oxide_film_nm < 0.5 && sh.receding_angle_deg > 135.0,
+          "Gallium in air must deposit a persistent metallic Ga2O3 palm film trail with low receding angle while HCl & Mercury leave zero film");
+  }
+
+  std::printf("[PASS] liquid_metals_3d_test: Gallium hand-melting Stefan plateau, Mercury Archimedes steel float & volume-conserving coalescence, Ga+Al LME brittle fracture, 4-metal race & Ga2O3 palm oxide-film trail verified!\n");
   return 0;
 }

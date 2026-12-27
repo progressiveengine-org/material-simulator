@@ -29,6 +29,7 @@ enum class LiquidMetalScenario : std::uint8_t {
   MercuryShatterFloat = 1,   // Mercury (486 mN/m, 140 deg) shattering into mirror beads, coalescing & floating a steel nut!
   GalliumAluminumLME = 2,    // Liquid Gallium diffusing into Al 6061-T6 grain boundaries -> snaps like cracker under finger!
   FourMetalMeltRace = 3,     // Side-by-side melt race: Hg (-38.8 C) | Golden Cs (28.5 C) | Ga (29.76 C) | Field's (62 C)!
+  OxideFilmTrail = 4,        // Native Ga2O3 oxide skin leaves persistent metallic smear film on warm palm vs clean bare Hg & HCl wash!
 };
 
 enum class LiquidMetalTint : std::uint8_t {
@@ -45,6 +46,7 @@ struct LiquidMetalsConfig {
   double surface_tension_mul = 1.0;// Surface tension scaling (for testing high-gamma bead cohesion)
   double finger_load_n = 18.0;     // Applied finger bend load on Al beam in LME scenario (N)
   bool coalesce_enabled = true;    // Allow liquid metal droplets to merge back together upon contact
+  bool oxide_skin_enabled = true;  // True = Air (21% O2) forms sticky Ga2O3 oxide film on palm; False = HCl bath strips oxide!
 };
 
 struct LiquidMetalBlob3D {
@@ -115,6 +117,13 @@ struct LiquidMetalsSummary {
 
   // 4-Metal Race count
   int melted_metal_count = 1;
+
+  // Native Ga2O3 oxide skin & persistent palm smear film metrics (Scenario 4: OxideFilmTrail)
+  double oxide_film_nm = 0.0;        // Peak deposited Ga2O3 + micro-Ga metallic stain thickness on palm skin (nm)
+  double stained_area_cm2 = 0.0;     // Palm skin area coated by persistent silvery-grey oxide smear (cm2)
+  double receding_angle_deg = 128.0; // Low ~38 deg sticky pinned Ga2O3 in air vs ~152 deg oxide-free Ga in HCl!
+  double oxide_yield_nm = 0.0;       // Cabrera-Mott Ga2O3 surface yield stress (0.50 N/m in air vs 0.00 N/m in HCl)
+  double hg_trail_nm = 0.0;          // Reference bare Mercury trail on same palm (always 0.0 nm -- non-wetting!)
 };
 
 [[nodiscard]] LiquidMetalScenario parseLiquidMetalScenario(std::string_view name) noexcept;
@@ -123,7 +132,12 @@ class LiquidMetals3DSolver {
  public:
   static constexpr int kMaxBlobs = 48;
   static constexpr int kMaxCrumbs = 28;
+  static constexpr int kFilmN = 128;
   static constexpr double kDishRadius = 0.42;
+  static constexpr double kFilmMinX = -0.22;
+  static constexpr double kFilmMaxX = +0.26;
+  static constexpr double kFilmMinZ = -0.18;
+  static constexpr double kFilmMaxZ = +0.20;
 
   explicit LiquidMetals3DSolver(const LiquidMetalsConfig& cfg = {});
 
@@ -138,6 +152,8 @@ class LiquidMetals3DSolver {
   [[nodiscard]] const std::vector<LiquidMetalBlob3D>& blobs() const noexcept { return blobs_; }
   [[nodiscard]] const std::vector<MetalRaceSpecimen>& specimens() const noexcept { return specimens_; }
   [[nodiscard]] const std::vector<AlCrumb3D>& crumbs() const noexcept { return crumbs_; }
+  [[nodiscard]] const std::vector<std::uint8_t>& filmRgba() const noexcept { return film_rgba_; }
+  [[nodiscard]] double palmSurfaceY(double x, double z) const noexcept;
   [[nodiscard]] double boltPosY() const noexcept { return bolt_y_; }
   [[nodiscard]] double boltTiltRad() const noexcept { return bolt_tilt_; }
   [[nodiscard]] double lmeBeamBendM() const noexcept { return lme_bend_m_; }
@@ -150,12 +166,15 @@ class LiquidMetals3DSolver {
   void initMercuryShatterFloat();
   void initGalliumAluminumLME();
   void initFourMetalRace();
+  void initOxideFilmTrail();
 
   void stepStefanEnthalpy(MetalRaceSpecimen& sp, double dt, double heat_coeff);
   void stepGalliumHandMelt(double dt);
   void stepMercuryDynamics(double dt);
   void stepGalliumLME(double dt);
   void stepFourMetalRace(double dt);
+  void stepOxideFilmTrail(double dt);
+  void depositFilmStamp(double wx, double wz, double rad, double intensity);
   void updateSummary();
 
   LiquidMetalsConfig cfg_{};
@@ -163,6 +182,11 @@ class LiquidMetals3DSolver {
   std::vector<LiquidMetalBlob3D> blobs_;
   std::vector<MetalRaceSpecimen> specimens_;
   std::vector<AlCrumb3D> crumbs_;
+  std::vector<float> film_thick_;   // kFilmN * kFilmN persistent Ga2O3 oxide film thickness (0..1 -> 0..32 nm)
+  std::vector<float> film_crease_;  // kFilmN * kFilmN stubborn dermal-crease trapped grey oxide stain (0..1)
+  std::vector<float> film_fresh_;   // kFilmN * kFilmN freshly sheared mirror-silver metallic streak (0..1)
+  std::vector<std::uint8_t> film_rgba_;
+  double smear_boost_ = 0.0;
 
   double sim_time_s_ = 0.0;
   double init_vol_m3_ = 0.0;

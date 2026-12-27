@@ -27672,10 +27672,12 @@ void main() {
 const char* const kLiquidMetalFS = R"GLSL(
 varying vec3 vWorldPos;
 uniform sampler2D uBlobTex;   // 48x2 RGBA32F (Nearest): row0=(x,y,z,R), row1=(+/-flattenY, liqFrac, tintId, osc)
+uniform sampler2D uFilmTex;   // 128x128 RGBA8 (Linear): persistent Ga2O3 oxide film stain on warm human palm!
 uniform vec3 uBoxMin;
 uniform vec3 uBoxMax;
-uniform vec4 uLmParams;       // x=time_s, y=scenarioMode(0..3), z=blobCount, w=plateTempC
+uniform vec4 uLmParams;       // x=time_s, y=scenarioMode(0..4), z=blobCount, w=plateTempC
 uniform vec4 uLmBolt;         // x=boltActive(0/1), y=boltY, z=boltRadius, w=boltHalfH
+uniform vec4 uLmFilm;         // x=filmMinX, y=filmMinZ, z=1/(maxX-minX), w=1/(maxZ-minZ)
 
 vec2 intersectLmBox(vec3 ro, vec3 rd, vec3 bmin, vec3 bmax) {
   vec3 srd = vec3(
@@ -27724,6 +27726,71 @@ float sdRoundBox3(vec3 p, vec3 b, float r) {
   return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r;
 }
 
+float sdTaperCap(vec3 p, vec3 a, vec3 b, float ra, float rb) {
+  vec3 pa = p - a;
+  vec3 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+  return length(pa - ba * h) - mix(ra, rb, h);
+}
+
+float sdEllipFast(vec3 p, vec3 r) {
+  float k0 = length(p / r);
+  float k1 = length(p / (r * r));
+  return (k0 * (k0 - 1.0)) / max(k1, 1e-4);
+}
+
+// Sculpted anatomical open right human palm (resting palm-up on the dark optical lab table at y = 0)
+float sdOpenHand(vec3 p) {
+  float dBound = length(p - vec3(-0.02, 0.045, 0.03)) - 0.48;
+  if (dBound > 0.08) return dBound;
+
+  // Palm body + thenar (thumb-base) mound + hypothenar (pinky-side heel) + knuckle pad
+  float dPalm = sdEllipFast(p - vec3(-0.030, 0.026, 0.0), vec3(0.145, 0.031, 0.116));
+  dPalm = sminPoly(dPalm, sdEllipFast(p - vec3(-0.055, 0.034, 0.072), vec3(0.082, 0.026, 0.048)), 0.028);
+  dPalm = sminPoly(dPalm, sdTaperCap(p, vec3(-0.125, 0.032, -0.072), vec3(0.055, 0.032, -0.078), 0.029, 0.026), 0.026);
+  dPalm = sminPoly(dPalm, sdTaperCap(p, vec3(0.078, 0.031, -0.070), vec3(0.086, 0.031, 0.072), 0.025, 0.026), 0.022);
+
+  // Subtle anatomical cupped hollow in the palm center (exact match to palmSurfaceY in C++!)
+  float dCup = -(length(p - vec3(-0.015, 0.231, 0.002)) - 0.180);
+  dPalm = smaxPoly(dPalm, dCup, 0.016);
+
+  // Tapered wrist & forearm cuff entering cleanly from left (-x)
+  vec3 qw = p - vec3(-0.255, 0.031, 0.0);
+  qw.y *= 1.38;
+  float dWrist = sdTaperCap(qw, vec3(-0.115, 0.0, 0.0), vec3(0.115, 0.0, 0.0), 0.058, 0.068) * 0.72;
+  dPalm = sminPoly(dPalm, dWrist, 0.026);
+  dPalm = smaxPoly(dPalm, -(p.x + 0.365), 0.014);
+
+  // Five gently curved, anatomically proportioned tapered fingers (thumb + index, middle, ring, pinky)
+  float dThumb = sminPoly(
+      sdTaperCap(p, vec3(-0.035, 0.036, 0.095), vec3(0.045, 0.042, 0.158), 0.028, 0.023),
+      sdTaperCap(p, vec3(0.045, 0.042, 0.158), vec3(0.130, 0.056, 0.200), 0.023, 0.018), 0.009);
+  float dIndex = sminPoly(
+      sdTaperCap(p, vec3(0.092, 0.033, 0.068), vec3(0.190, 0.041, 0.080), 0.021, 0.018),
+      sdTaperCap(p, vec3(0.190, 0.041, 0.080), vec3(0.278, 0.058, 0.090), 0.018, 0.014), 0.008);
+  float dMiddle = sminPoly(
+      sdTaperCap(p, vec3(0.102, 0.033, 0.020), vec3(0.212, 0.042, 0.023), 0.022, 0.018),
+      sdTaperCap(p, vec3(0.212, 0.042, 0.023), vec3(0.310, 0.060, 0.026), 0.018, 0.014), 0.008);
+  float dRing = sminPoly(
+      sdTaperCap(p, vec3(0.095, 0.033, -0.028), vec3(0.198, 0.041, -0.035), 0.021, 0.017),
+      sdTaperCap(p, vec3(0.198, 0.041, -0.035), vec3(0.288, 0.058, -0.042), 0.017, 0.013), 0.008);
+  float dPinky = sminPoly(
+      sdTaperCap(p, vec3(0.080, 0.032, -0.072), vec3(0.165, 0.040, -0.084), 0.018, 0.015),
+      sdTaperCap(p, vec3(0.165, 0.040, -0.084), vec3(0.236, 0.056, -0.096), 0.015, 0.011), 0.007);
+
+  float dFingers = min(dThumb, min(min(dIndex, dMiddle), min(dRing, dPinky)));
+  float dHand = sminPoly(dPalm, dFingers, 0.013);
+  return smaxPoly(dHand, -(p.y - 0.0015), 0.012);
+}
+
+vec3 calcHandNormal(vec3 p) {
+  const float e = 0.0018;
+  return normalize(vec3(
+      sdOpenHand(p + vec3(e, 0.0, 0.0)) - sdOpenHand(p - vec3(e, 0.0, 0.0)),
+      sdOpenHand(p + vec3(0.0, e, 0.0)) - sdOpenHand(p - vec3(0.0, e, 0.0)),
+      sdOpenHand(p + vec3(0.0, 0.0, e)) - sdOpenHand(p - vec3(0.0, 0.0, e))));
+}
+
 float evalOneBlob(vec3 p, vec4 b0, vec4 b1) {
   vec3 q = p - b0.xyz;
   float r = b0.w;
@@ -27757,6 +27824,23 @@ float mapMetalField(vec3 p, out float outTint, out float outLiq) {
   outLiq = 1.0;
   int cnt = int(uLmParams.z + 0.5);
   float mode = uLmParams.y;
+
+  // Scenario 4 (OxideFilmTrail): keep rolling Gallium smear (tint 1) strictly separate from clean Mercury reference (tint 0)!
+  if (mode > 3.5) {
+    float dGa = 1e6, dHg = 1e6;
+    float lGa = 1.0, lHg = 1.0;
+    for (int i = 0; i < 12; ++i) {
+      if (i >= cnt) break;
+      vec4 b0 = texelFetch(uBlobTex, ivec2(i, 0), 0);
+      if (b0.w <= 0.001) continue;
+      vec4 b1 = texelFetch(uBlobTex, ivec2(i, 1), 0);
+      float di = evalOneBlob(p, b0, b1);
+      if (b1.z > 0.5) { dGa = sminPoly(dGa, di, 0.018); lGa = b1.y; }
+      else { dHg = min(dHg, di); lHg = b1.y; }
+    }
+    if (dHg < dGa) { outTint = 0.0; outLiq = lHg; return dHg; }
+    outTint = 1.0; outLiq = lGa; return dGa;
+  }
 
   // Four-Metal Melt Race: keep each metal's smooth-min field strictly isolated so Hg, golden Cs, Ga & Field's never bridge!
   if (mode > 2.5) {
@@ -27849,6 +27933,78 @@ vec3 sampleChromeStudio(vec3 R, float plateTempC) {
   return col;
 }
 
+// Subsurface-scattered warm human palm skin + anatomical palmar creases + metallic Ga2O3 oxide film stain!
+vec3 shadePalmWithOxideFilm(vec3 pos, vec3 N, vec3 V, float plateTempC) {
+  // Sleek dark lab-coat sleeve cuff on the wrist edge (-0.365..-0.300)
+  float cuffMask = 1.0 - smoothstep(-0.312, -0.292, pos.x);
+  vec3 Lkey = normalize(vec3(-0.42, 0.85, 0.34));
+  vec3 Lrim = normalize(vec3(0.65, 0.45, -0.55));
+  vec3 Hkey = normalize(Lkey + V);
+
+  // Anatomical palmar creases (life line, head line, heart line & finger joint creases)
+  float topMask = smoothstep(0.32, 0.82, N.y);
+  float cLife = exp(-pow(abs(length(pos.xz - vec2(-0.068, 0.102)) - 0.095) / 0.0038, 2.0))
+              * smoothstep(-0.145, -0.075, pos.x) * smoothstep(0.055, -0.015, pos.x);
+  float cHead = exp(-pow(abs(pos.z - (0.012 - 0.16 * (pos.x + 0.01))) / 0.0035, 2.0))
+              * smoothstep(-0.085, -0.030, pos.x) * smoothstep(0.085, 0.035, pos.x);
+  float cHeart = exp(-pow(abs(pos.x - (0.056 - 0.25 * pos.z * pos.z)) / 0.0034, 2.0))
+               * smoothstep(-0.088, -0.050, pos.z) * smoothstep(0.082, 0.040, pos.z);
+  float cJoint = (exp(-pow(abs(pos.x - 0.195) / 0.0036, 2.0)) + exp(-pow(abs(pos.x - 0.105) / 0.0042, 2.0)) * 0.72)
+               * smoothstep(0.075, 0.115, pos.x);
+  float crease = clamp(cLife * 0.95 + cHead * 0.88 + cHeart * 0.88 + cJoint * 0.52, 0.0, 1.0) * topMask;
+
+  // Microscopic dermal skin ridges & skin-pore texture
+  float ridges = 0.5 + 0.5 * sin(pos.x * 360.0 + sin(pos.z * 95.0) * 2.2) * cos(pos.z * 320.0 + pos.x * 58.0);
+  vec3 Nskin = normalize(N + vec3(0.045 * (ridges - 0.5), 0.0, 0.045 * (crease - 0.3)));
+
+  // Warm living skin albedo with soft hemoglobin subsurface wrap scattering
+  vec3 skinAlb = mix(vec3(0.75, 0.54, 0.44), vec3(0.81, 0.53, 0.44), smoothstep(-0.14, 0.18, pos.x) * 0.55);
+  skinAlb *= (1.0 - 0.24 * crease - 0.04 * (1.0 - ridges));
+
+  float ndl = dot(Nskin, Lkey);
+  float wrapDiff = clamp((ndl + 0.52) / 1.52, 0.0, 1.0);
+  float sssBand = exp(-pow((ndl + 0.05) / 0.42, 2.0)) * 0.28;
+  vec3 sssTint = vec3(0.86, 0.36, 0.24);
+  float rim = pow(1.0 - max(dot(Nskin, V), 0.0), 3.0) * max(dot(Nskin, Lrim), 0.0);
+  float skinSpec = pow(max(dot(Nskin, Hkey), 0.0), 26.0) * 0.16;
+  float handAO = clamp(0.45 + 0.55 * smoothstep(0.0, 0.032, pos.y), 0.45, 1.0);
+
+  vec3 skinCol = (skinAlb * (0.24 + 0.92 * wrapDiff) + sssTint * sssBand + vec3(0.95, 0.82, 0.74) * (skinSpec + 0.16 * rim)) * handAO;
+
+  // Sample persistent GPU Ga2O3 oxide smear film texture (R=filmThick, G=creaseStain, B=freshMirrorSheen)!
+  vec2 fuv = (pos.xz - uLmFilm.xy) * uLmFilm.zw;
+  float inMap = step(0.004, fuv.x) * step(fuv.x, 0.996) * step(0.004, fuv.y) * step(fuv.y, 0.996);
+  vec4 fTex = texture(uFilmTex, clamp(fuv, 0.0, 1.0)) * inMap * topMask * (1.0 - cuffMask);
+  float fThick = fTex.r;
+  float fCrease = fTex.g;
+  float fFresh = fTex.b;
+
+  if (fThick > 0.015 || fCrease > 0.015) {
+    // Gallium oxide film settles darker & denser inside palmar creases and skin micro-grooves!
+    float grooveBoost = 0.72 + 0.38 * (1.0 - ridges) + 0.85 * crease;
+    float stainCov = clamp(fThick * grooveBoost + fCrease * crease * 0.82, 0.0, 0.95);
+    float sheen = clamp(fThick * 0.62 + fFresh * 0.55, 0.0, 0.90);
+
+    vec3 Rfilm = reflect(-V, Nskin);
+    vec3 studioRef = sampleChromeStudio(Rfilm, plateTempC);
+    // Oxidized graphite-silver Ga2O3 base + gleaming bluish-silver mirror reflection where fresh!
+    vec3 matteOxide = mix(vec3(0.22, 0.25, 0.30), vec3(0.44, 0.49, 0.56), fFresh) * (0.35 + 0.75 * max(ndl, 0.0));
+    vec3 mirrorOxide = studioRef * vec3(0.76, 0.83, 0.93) * (0.45 + 0.55 * pow(1.0 - max(dot(Nskin, V), 0.0), 3.0));
+    vec3 filmCol = mix(matteOxide, mirrorOxide, sheen * 0.68) * (1.0 - 0.30 * crease);
+    skinCol = mix(skinCol, filmCol, stainCov);
+  }
+
+  // Velvet ambient-occlusion shadow directly beneath rolling Gallium & Mercury droplets on the palm
+  float dMetalHover = mapMetalDistOnly(pos + vec3(0.0, 0.010, 0.0));
+  float dropAO = mix(0.28, 1.0, smoothstep(-0.002, 0.032, dMetalHover));
+  skinCol *= dropAO;
+
+  // Dark slate woven cuff at the wrist end
+  float weave = 0.92 + 0.08 * sin(pos.x * 420.0) * sin(pos.z * 420.0);
+  vec3 cuffCol = vec3(0.09, 0.11, 0.15) * weave * (0.35 + 0.85 * max(ndl, 0.0)) * handAO;
+  return mix(skinCol, cuffCol, cuffMask);
+}
+
 void main() {
   vec3 ro = cameraPosition;
   vec3 rd = normalize(vWorldPos - cameraPosition);
@@ -27856,6 +28012,8 @@ void main() {
   float tStart = max(0.0, boxHit.x);
   float tEnd = boxHit.y;
   if (tEnd <= tStart + 1e-4) discard;
+
+  bool hasHand = (uLmParams.y > 3.5);
 
   // Analytic occlusion against floating steel hex nut (Mercury scenario) so meniscus wraps accurately around steel!
   float tSolid = 1e9;
@@ -27865,28 +28023,31 @@ void main() {
   float tFloor = (rd.y < -1e-5 && ro.y > 0.0) ? (-ro.y / rd.y) : 1e9;
   float tLimit = min(tEnd, min(tSolid, tFloor + 0.002));
 
-  // Primary sphere-tracing march to exact SDF liquid-metal surface!
+  // Primary sphere-tracing march to exact SDF liquid-metal (and open human palm in Scenario 4)!
   float t = tStart;
-  bool hit = false;
+  int hitKind = 0;  // 0 = miss, 1 = liquid/solid metal, 2 = sculpted warm human palm!
   float hitTint = 0.0;
   float hitLiq = 1.0;
-  for (int step = 0; step < 52; ++step) {
+  for (int step = 0; step < 64; ++step) {
     vec3 p = ro + rd * t;
-    float d = mapMetalField(p, hitTint, hitLiq);
-    if (d < 0.00075) {
-      hit = true;
+    float dM = mapMetalField(p, hitTint, hitLiq);
+    float dH = hasHand ? sdOpenHand(p) : 1e6;
+    float d = min(dM, dH);
+    if (d < 0.00080) {
+      hitKind = (dM <= dH + 0.0003) ? 1 : 2;
       break;
     }
     t += max(d * 0.88, 0.0022);
     if (t > tLimit) break;
   }
 
-  if (!hit) {
-    // Velvet contact ambient occlusion shadow on the table directly under overhanging 140-deg mercury/gallium drops!
+  if (hitKind == 0) {
+    // Velvet contact ambient occlusion shadow on the table directly under overhanging drops and/or open palm!
     if (tFloor < tEnd && tFloor < tSolid && tFloor > tStart) {
       vec3 fp = ro + rd * tFloor;
       float dHover = mapMetalDistOnly(fp + vec3(0.0, 0.016, 0.0));
-      float sh = 1.0 - smoothstep(-0.006, 0.048, dHover);
+      if (hasHand) dHover = min(dHover, sdOpenHand(fp + vec3(0.0, 0.018, 0.0)));
+      float sh = 1.0 - smoothstep(-0.006, 0.052, dHover);
       if (sh > 0.01) {
         gl_FragColor = linearToOutputTexel(vec4(0.01, 0.015, 0.025, sh * 0.68));
         return;
@@ -27896,8 +28057,20 @@ void main() {
   }
 
   vec3 pos = ro + rd * t;
-  vec3 N = calcMetalNormal(pos);
   vec3 V = -rd;
+
+  // Sculpted warm human palm + metallic Ga2O3 oxide film shading!
+  if (hitKind == 2) {
+    vec3 Nh = calcHandNormal(pos);
+    vec3 hcol = shadePalmWithOxideFilm(pos, Nh, V, uLmParams.w);
+    #ifdef TONE_MAPPING
+      hcol = toneMapping(hcol);
+    #endif
+    gl_FragColor = linearToOutputTexel(vec4(hcol, 1.0));
+    return;
+  }
+
+  vec3 N = calcMetalNormal(pos);
   vec3 R = reflect(rd, N);
 
   // Subtle crystalline brushed micro-facet roughness when solid (liq < 0.5), pure liquid mirror when melted (liq -> 1)!
@@ -27905,25 +28078,32 @@ void main() {
   float ndv = max(dot(N, V), 0.0);
   vec3 fresnel = F0 + (vec3(1.0) - F0) * pow(1.0 - ndv, 5.0);
 
-  // 1-Bounce Secondary Inter-Droplet Self-Reflection (droplets reflect inside neighboring chrome pools!)
+  // 1-Bounce Secondary Inter-Droplet & Warm Palm Self-Reflection!
   vec3 envCol = sampleChromeStudio(R, uLmParams.w);
   {
     float t2 = 0.006;
-    bool hit2 = false;
+    int hit2Kind = 0;
     float tint2 = 0.0, liq2 = 1.0;
     for (int s2 = 0; s2 < 18; ++s2) {
       vec3 p2 = pos + R * t2;
-      float d2 = mapMetalField(p2, tint2, liq2);
-      if (d2 < 0.0014) { hit2 = true; break; }
+      float d2M = mapMetalField(p2, tint2, liq2);
+      float d2H = hasHand ? sdOpenHand(p2) : 1e6;
+      float d2 = min(d2M, d2H);
+      if (d2 < 0.0016) { hit2Kind = (d2M <= d2H) ? 1 : 2; break; }
       t2 += max(d2 * 0.9, 0.004);
       if (t2 > 0.45) break;
     }
-    if (hit2) {
+    if (hit2Kind == 1) {
       vec3 p2 = pos + R * t2;
       vec3 N2 = calcMetalNormal(p2);
       vec3 R2 = reflect(R, N2);
       vec3 F0_2 = metalBaseF0(tint2);
       envCol = sampleChromeStudio(R2, uLmParams.w) * F0_2 * 0.86;
+    } else if (hit2Kind == 2) {
+      // Warm living human palm & silvery oxide smear reflected right inside the shiny underside of the liquid metal!
+      vec3 p2 = pos + R * t2;
+      vec3 N2h = calcHandNormal(p2);
+      envCol = shadePalmWithOxideFilm(p2, N2h, -R, uLmParams.w) * 1.15;
     } else if (uLmBolt.x > 0.5) {
       float tNut2 = hitNutCylY(pos + N * 0.003, R, uLmBolt.y, uLmBolt.z, uLmBolt.w);
       if (tNut2 < 0.45) {
@@ -27940,8 +28120,9 @@ void main() {
   float diff = max(dot(N, Lkey), 0.0);
   float specSharp = pow(max(dot(N, Hkey), 0.0), mix(180.0, 42.0, solidFac)) * mix(1.25, 0.55, solidFac);
 
-  // Subtle ambient occlusion in tight tucked-under meniscus crevices near y = 0
-  float ao = clamp(0.48 + 0.52 * smoothstep(0.0, 0.028, pos.y), 0.45, 1.0);
+  // Subtle ambient occlusion in tight tucked-under meniscus crevices
+  float baseY = hasHand ? 0.050 : 0.0;
+  float ao = clamp(0.48 + 0.52 * smoothstep(baseY, baseY + 0.028, pos.y), 0.45, 1.0);
   vec3 col = envCol * fresnel * mix(1.0, 0.72, solidFac) * ao
            + F0 * (0.22 * diff * solidFac + specSharp * 0.55) * ao;
 
@@ -28115,16 +28296,32 @@ LiquidMetalsPeScene buildLiquidMetals3DPEScene(const LiquidMetals3DSolver& sim) 
     out.blob_state_tex->generateMipmaps = false;
     out.blob_state_tex->flipY = false;
 
+    std::vector<std::uint8_t> init_film(static_cast<std::size_t>(LiquidMetals3DSolver::kFilmN * LiquidMetals3DSolver::kFilmN * 4), 0u);
+    out.film_trail_tex = fs::dataTexture(std::move(init_film), LiquidMetals3DSolver::kFilmN, LiquidMetals3DSolver::kFilmN, fs::PixelFormat::RGBA);
+    out.film_trail_tex->srgb = false;
+    out.film_trail_tex->wrapS = fs::Wrapping::ClampToEdge;
+    out.film_trail_tex->wrapT = fs::Wrapping::ClampToEdge;
+    out.film_trail_tex->magFilter = fs::Filter::Linear;
+    out.film_trail_tex->minFilter = fs::Filter::Linear;
+    out.film_trail_tex->generateMipmaps = false;
+    out.film_trail_tex->flipY = false;
+
     out.lm_params_u = fs::uniform(fs::Vector4(0.0, static_cast<double>(sim.config().scenario), 24.0, sim.config().plate_temp_c));
     out.lm_bolt_u = fs::uniform(fs::Vector4(0.0, 0.08, 0.052, 0.029));
+    out.lm_film_u = fs::uniform(fs::Vector4(
+        LiquidMetals3DSolver::kFilmMinX, LiquidMetals3DSolver::kFilmMinZ,
+        1.0 / (LiquidMetals3DSolver::kFilmMaxX - LiquidMetals3DSolver::kFilmMinX),
+        1.0 / (LiquidMetals3DSolver::kFilmMaxZ - LiquidMetals3DSolver::kFilmMinZ)));
 
     const double bx = 1.24, by = 0.34, bz = 0.94;
     std::map<std::string, fs::UniformPtr> umap;
     umap["uBlobTex"] = fs::uniform(out.blob_state_tex);
+    umap["uFilmTex"] = fs::uniform(out.film_trail_tex);
     umap["uBoxMin"] = fs::uniform(fs::Vector3(-0.5 * bx, 0.0, -0.5 * bz));
     umap["uBoxMax"] = fs::uniform(fs::Vector3(+0.5 * bx, by, +0.5 * bz));
     umap["uLmParams"] = out.lm_params_u;
     umap["uLmBolt"] = out.lm_bolt_u;
+    umap["uLmFilm"] = out.lm_film_u;
 
     fs::MaterialParams mp{};
     mp.transparent = true;
@@ -28221,6 +28418,14 @@ void syncLiquidMetals3DPEScene(LiquidMetalsPeScene& pe_scene, const LiquidMetals
     }
     if (pe_scene.lm_bolt_u) {
       pe_scene.lm_bolt_u->value = fs::Vector4(is_hg ? 1.0 : 0.0, sim.boltPosY(), 0.052, 0.029);
+    }
+  }
+  if (pe_scene.film_trail_tex && pe_scene.film_trail_tex->data && sc == LiquidMetalScenario::OxideFilmTrail) {
+    const auto& src = sim.filmRgba();
+    auto& dst = *pe_scene.film_trail_tex->data;
+    if (dst.size() == src.size()) {
+      std::copy(src.begin(), src.end(), dst.begin());
+      pe_scene.film_trail_tex->needsUpdate();
     }
   }
 
