@@ -982,5 +982,21 @@
   "ui.m84_btn_p3": "Knallkrebs",
   "ui.m84_btn_p4": "40 kHz Wolke",
   "ui.m84_flash": "Kollaps-Blitz!",
-  "ui.m84_reset": "Kavitation Reset"
+  "ui.m84_reset": "Kavitation Reset",
+  "showcase.superconductor_levitation_47": "3D Typ-II-Supraleiter Quantenlevitation & Moebius-Flussverankerung (YBCO 77 K, Abrikosow-Wirbel & 92 K Quench)",
+  "ui.m85_scen": "Quantenlevitations- & Flussverankerungs-Strecke",
+  "ui.m85_mat": "Typ-II-Supraleiter-Keramik (Kritische T_c)",
+  "ui.m85_view": "3D Kryolabor-Kamera",
+  "ui.m85_temp": "Kryo-Temperatur T (K) [77 K = Fluessigstickstoff]",
+  "ui.m85_field": "Halbach-Magnetfeld B_0 (Tesla)",
+  "ui.m85_gap": "Eingefrorener Schwebeabstand h_fc (mm)",
+  "ui.m85_spd": "Gleitgeschwindigkeit auf der Bahn",
+  "ui.m85_flux": "Quantisierte Abrikosow-Flussschlaeuche (Phi_0 = h/2e) anzeigen",
+  "ui.m85_plot": "Bean-Magnetisierungs-Hystereseschleife M(H) (kollabiert bei T_c!)",
+  "ui.m85_btn_p1": "Moebius 77 K",
+  "ui.m85_btn_p2": "Ueberkopf",
+  "ui.m85_btn_p3": "Maglev-Ring",
+  "ui.m85_btn_p4": "Quench >92 K",
+  "ui.m85_ln2": "In LN2 kuehlen (77 K)",
+  "ui.m85_quench": "Aufwaermen (Quench)!"
 }

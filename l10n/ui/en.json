@@ -982,5 +982,21 @@
   "ui.m84_btn_p3": "Pistol Shrimp",
   "ui.m84_btn_p4": "40 kHz Cloud",
   "ui.m84_flash": "Snap Collapse Flash!",
-  "ui.m84_reset": "Reset Cavitation Lab"
+  "ui.m84_reset": "Reset Cavitation Lab",
+  "showcase.superconductor_levitation_47": "3D Type-II Superconductor Quantum Levitation & Mobius Flux Pinning (YBCO 77 K, Abrikosov Vortices & 92 K Quench)",
+  "ui.m85_scen": "Quantum Levitation & Flux Pinning Track",
+  "ui.m85_mat": "Type-II Superconductor Ceramic (Critical T_c)",
+  "ui.m85_view": "3D Cryogenic Lab Camera",
+  "ui.m85_temp": "Puck Cryogenic Temperature T (K) [77 K = LN2]",
+  "ui.m85_field": "Halbach Rail Surface Field B_0 (Tesla)",
+  "ui.m85_gap": "Field-Cooled Quantum Lock Gap h_fc (mm)",
+  "ui.m85_spd": "Track Gliding Velocity",
+  "ui.m85_flux": "Render Quantized Abrikosov Flux-Pinning Tubes (Phi_0 = h/2e)",
+  "ui.m85_plot": "Bean Critical-State Magnetization Hysteresis Loop M(H) (Collapses at T_c!)",
+  "ui.m85_btn_p1": "Mobius 77 K",
+  "ui.m85_btn_p2": "Upside-Down",
+  "ui.m85_btn_p3": "Maglev Ring",
+  "ui.m85_btn_p4": "Quench >92 K",
+  "ui.m85_ln2": "Dip in LN2 (77 K)",
+  "ui.m85_quench": "Warm to Quench!"
 }

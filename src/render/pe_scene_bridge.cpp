@@ -34416,8 +34416,8 @@ void main() {
 
   // Brushed Nickel-Aluminum Bronze (NAB) metallic sheen + subtle hydrodynamic machining grain
   float grain = 0.94 + 0.06 * sin(vUv.x * 160.0 + sin(vUv.y * 24.0) * 2.5);
-  vec3 bronze_base = vec3(0.76, 0.53, 0.24) * grain;
-  vec3 bronze_spec = vec3(1.00, 0.85, 0.56);
+  vec3 bronze_base = vec3(0.60, 0.38, 0.16) * grain;
+  vec3 bronze_spec = vec3(1.00, 0.84, 0.52);
 
   // Cumulative cavitation pitting erosion zone right beneath micro-jet impact at world (0, *, 0)!
   float r_imp = length(vWorldPos.xz);
@@ -34801,6 +34801,486 @@ void syncSonoluminescence3DPEScene(SonoluminescencePeScene& pe_scene, const Sono
   if (pe_scene.sono_color_u) {
     pe_scene.sono_color_u->value = fs::Vector4(cr, cg, cb, center_y);
   }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 129 (Tab #85): 3D Type-II Superconductor (YBCO 77 K / BSCCO / MgB2)
+// Meissner Quantum Levitation, 3D Mobius Neodymium Track & Abrikosov Flux Pinning!
+// ============================================================================
+namespace {
+
+// Mirror-Chrome N52 Neodymium-Iron-Boron Triple-Rail Halbach Magnetic Track Shader
+const char* kNeodymiumRailVS = R"(
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kNeodymiumRailFS = R"(
+precision highp float;
+uniform vec4 uScParams;  // x=time, y=jc_frac, z=frost_norm, w=field_t
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+varying vec2 vUv;
+
+void main() {
+  vec3 N = normalize(vNormalW);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  vec3 L1 = normalize(vec3(0.55, 0.92, 0.50));
+  vec3 L2 = normalize(vec3(-0.70, 0.45, -0.55));
+  float ndv = abs(dot(N, V));
+  float fres = pow(1.0 - ndv, 3.0);
+
+  // Segmented N52 neodymium block seams + triple-rail Halbach polarity banding across width vUv.y
+  float seg = smoothstep(0.92, 0.98, abs(cos(vUv.x * 160.0)));
+  float w_abs = abs(vUv.y - 0.5) * 2.0;  // 0 at center stripe, 1 at outer rails
+  vec3 chrome = mix(vec3(0.58, 0.64, 0.72), vec3(0.90, 0.94, 0.98), fres);
+  // Center gold-brass Halbach South-pole collector rail + outer sapphire-tinted North-pole rails
+  vec3 center_gold = vec3(0.84, 0.68, 0.34);
+  vec3 outer_blue = vec3(0.26, 0.52, 0.88);
+  vec3 albedo = (w_abs < 0.28) ? mix(center_gold, chrome, 0.35)
+              : ((w_abs > 0.74) ? mix(outer_blue, chrome, 0.55) : chrome);
+  albedo *= (1.0 - 0.28 * seg);
+
+  float d1 = max(dot(N, L1), 0.0);
+  float d2 = max(dot(N, L2), 0.0);
+  float sp1 = pow(max(dot(reflect(-L1, N), V), 0.0), 84.0);
+  float sp2 = pow(max(dot(reflect(-L2, N), V), 0.0), 42.0);
+  // Subtle metallic studio environment horizon reflection
+  vec3 R = reflect(-V, N);
+  vec3 env = mix(vec3(0.06, 0.10, 0.18), vec3(0.42, 0.60, 0.82), smoothstep(-0.2, 0.8, R.y));
+
+  vec3 col = albedo * (0.28 + 0.62 * d1 + 0.24 * d2) + env * (0.28 + 0.45 * fres)
+           + vec3(0.98, 0.99, 1.00) * (sp1 * 1.15 + sp2 * 0.48);
+  gl_FragColor = vec4(col, 1.0);
+}
+)";
+
+// Frosted 77 K Sintered YBCO Ceramic Superconductor Puck + Superconducting Meissner Aura Shader!
+const char* kYbcoPuckVS = R"(
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+varying vec3 vLocalPos;
+void main() {
+  vLocalPos = position;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kYbcoPuckFS = R"(
+precision highp float;
+uniform vec4 uScParams;  // x=time, y=jc_frac, z=frost_norm, w=field_t
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+varying vec3 vLocalPos;
+
+float hash31(vec3 p) {
+  p = fract(p * vec3(127.1, 311.7, 74.7));
+  p += dot(p, p.yzx + 19.19);
+  return fract((p.x + p.y) * p.z);
+}
+
+void main() {
+  vec3 N = normalize(vNormalW);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  vec3 L1 = normalize(vec3(0.60, 0.90, 0.55));
+  float ndv = abs(dot(N, V));
+  float fres = pow(1.0 - ndv, 2.4);
+
+  // Dark matte charcoal-black sintered YBa2Cu3O7 ceramic substrate
+  vec3 ceramic = vec3(0.09, 0.10, 0.12);
+  // Crystalline hoarfrost rime ice layer that coats the puck at 77 K and melts smoothly when warmed!
+  float frost = clamp(uScParams.z, 0.0, 1.0);
+  float grain = hash31(floor(vLocalPos * 140.0));
+  float ice_mask = clamp(frost * (0.68 + 0.45 * grain), 0.0, 1.0);
+  vec3 frost_col = mix(vec3(0.76, 0.88, 0.98), vec3(0.95, 0.98, 1.00), grain);
+  vec3 albedo = mix(ceramic, frost_col, ice_mask);
+
+  float diff = max(dot(N, L1), 0.0);
+  float spec = pow(max(dot(reflect(-L1, N), V), 0.0), mix(18.0, 64.0, ice_mask));
+
+  // Vivid electric sapphire-cyan Meissner superconducting diamagnetic rim glow (vanishes upon quench!)
+  float sc_glow = clamp(uScParams.y * 3.8, 0.0, 1.0);
+  float pulse = 0.85 + 0.15 * sin(uScParams.x * 5.0);
+  vec3 meissner = vec3(0.12, 0.82, 1.00) * (0.28 + 1.25 * fres) * sc_glow * pulse;
+
+  vec3 col = albedo * (0.30 + 0.72 * diff) + vec3(0.92, 0.97, 1.00) * spec * (0.35 + 0.55 * ice_mask) + meissner;
+  gl_FragColor = vec4(col, 1.0);
+}
+)";
+
+// Quantized Abrikosov Flux-Pinning Vortex Tubes Shader (Phi_0 = h / 2e)
+const char* kAbrikosovFluxVS = R"(
+varying vec2 vUv;
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+void main() {
+  vUv = uv;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)";
+
+const char* kAbrikosovFluxFS = R"(
+precision highp float;
+uniform vec4 uScParams;  // x=time, y=jc_frac, z=frost_norm, w=field_t
+varying vec2 vUv;
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+
+void main() {
+  float sc_lvl = clamp(uScParams.y * 4.5, 0.0, 1.0);
+  if (sc_lvl < 0.02) discard;
+  vec3 N = normalize(vNormalW);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  float core = pow(max(abs(dot(N, V)), 0.0), 0.7);
+  float wave = 0.65 + 0.35 * sin(vUv.y * 18.0 - uScParams.x * 7.5);
+  float end_fade = sin(clamp(vUv.y, 0.0, 1.0) * 3.14159);
+  vec3 col = mix(vec3(0.05, 0.68, 1.00), vec3(0.75, 0.98, 1.00), core) * wave * (0.7 + 0.9 * sc_lvl);
+  float alpha = clamp(core * (0.35 + 0.65 * end_fade) * sc_lvl * 0.88, 0.0, 0.92);
+  gl_FragColor = vec4(col, alpha);
+}
+)";
+
+// Build a watertight, solid thick 3D Mobius Neodymium Ribbon Strip (144 segments, 4 beveled faces!)
+std::shared_ptr<fs::BufferGeometry> buildMobiusNeodymiumRailGeo(double width, double half_thick) {
+  const int n_seg = 144;
+  // 4-point cross section in (binormal, normal) plane: top-left, top-right, bottom-right, bottom-left
+  const double hw = 0.5 * width;
+  const double prof[4][2] = {{-hw, +half_thick}, {+hw, +half_thick}, {+hw, -half_thick}, {-hw, -half_thick}};
+  const double fnrm[4][2] = {{0.0, +1.0}, {+1.0, 0.0}, {0.0, -1.0}, {-1.0, 0.0}};
+
+  std::vector<float> pos, nrm, uvs;
+  std::vector<std::uint32_t> idx;
+  pos.reserve(static_cast<std::size_t>((n_seg + 1) * 4 * 2 * 3));
+  nrm.reserve(static_cast<std::size_t>((n_seg + 1) * 4 * 2 * 3));
+  uvs.reserve(static_cast<std::size_t>((n_seg + 1) * 4 * 2 * 2));
+  idx.reserve(static_cast<std::size_t>(n_seg * 4 * 6));
+
+  auto addFaceStrip = [&](int f_idx) {
+    const int p0_i = f_idx;
+    const int p1_i = (f_idx + 1) % 4;
+    const std::uint32_t base_v = static_cast<std::uint32_t>(pos.size() / 3u);
+    for (int s = 0; s <= n_seg; ++s) {
+      const double u = (static_cast<double>(s) / static_cast<double>(n_seg)) * 2.0 * 3.14159265358979323846;
+      std::array<double, 3> c{}, t{}, n{}, b{};
+      evalMobiusTrackFrame(u, c, t, n, b);
+      const double nx = b[0] * fnrm[f_idx][0] + n[0] * fnrm[f_idx][1];
+      const double ny = b[1] * fnrm[f_idx][0] + n[1] * fnrm[f_idx][1];
+      const double nz = b[2] * fnrm[f_idx][0] + n[2] * fnrm[f_idx][1];
+      const float uf = static_cast<float>(s) / static_cast<float>(n_seg);
+      for (int k = 0; k < 2; ++k) {
+        const int pi = (k == 0) ? p0_i : p1_i;
+        const double px = c[0] + b[0] * prof[pi][0] + n[0] * prof[pi][1];
+        const double py = c[1] + b[1] * prof[pi][0] + n[1] * prof[pi][1];
+        const double pz = c[2] + b[2] * prof[pi][0] + n[2] * prof[pi][1];
+        pos.insert(pos.end(), {static_cast<float>(px), static_cast<float>(py), static_cast<float>(pz)});
+        nrm.insert(nrm.end(), {static_cast<float>(nx), static_cast<float>(ny), static_cast<float>(nz)});
+        uvs.insert(uvs.end(), {uf, (k == 0) ? 0.0f : 1.0f});
+      }
+    }
+    for (int s = 0; s < n_seg; ++s) {
+      const std::uint32_t a = base_v + static_cast<std::uint32_t>(s * 2);
+      const std::uint32_t b = a + 1;
+      const std::uint32_t c = a + 2;
+      const std::uint32_t d = a + 3;
+      idx.insert(idx.end(), {a, b, c, b, d, c});
+    }
+  };
+  for (int f = 0; f < 4; ++f) addFaceStrip(f);
+
+  auto g = fs::make<fs::BufferGeometry>();
+  g->setAttribute("position", fs::attr(std::move(pos), 3));
+  g->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  g->setAttribute("uv", fs::attr(std::move(uvs), 2));
+  g->setIndex(idx);
+  g->computeBoundingSphere();
+  return g;
+}
+
+// Convert orthonormal right-handed frame (X=binormal, Y=normal, Z=tangent) cleanly into a unit quaternion (x,y,z,w)!
+void setObjectFrameQuaternion(
+    fs::Object3D& obj, const std::array<double, 3>& bx, const std::array<double, 3>& ny, const std::array<double, 3>& tz) {
+  // Ensure right-handed determinant (+1): X = cross(Y, Z)
+  const double xx = ny[1] * tz[2] - ny[2] * tz[1];
+  const double xy = ny[2] * tz[0] - ny[0] * tz[2];
+  const double xz = ny[0] * tz[1] - ny[1] * tz[0];
+  (void)bx;
+  // Rotation matrix columns: col0=(xx,xy,xz), col1=(ny0,ny1,ny2), col2=(tz0,tz1,tz2)
+  const double m00 = xx,    m01 = ny[0], m02 = tz[0];
+  const double m10 = xy,    m11 = ny[1], m12 = tz[1];
+  const double m20 = xz,    m21 = ny[2], m22 = tz[2];
+  const double tr = m00 + m11 + m22;
+  double qw = 1.0, qx = 0.0, qy = 0.0, qz = 0.0;
+  if (tr > 0.0) {
+    const double s = std::sqrt(tr + 1.0) * 2.0;
+    qw = 0.25 * s;
+    qx = (m21 - m12) / s;
+    qy = (m02 - m20) / s;
+    qz = (m10 - m01) / s;
+  } else if (m00 > m11 && m00 > m22) {
+    const double s = std::sqrt(std::max(1.0 + m00 - m11 - m22, 1.0e-12)) * 2.0;
+    qw = (m21 - m12) / s;
+    qx = 0.25 * s;
+    qy = (m01 + m10) / s;
+    qz = (m02 + m20) / s;
+  } else if (m11 > m22) {
+    const double s = std::sqrt(std::max(1.0 + m11 - m00 - m22, 1.0e-12)) * 2.0;
+    qw = (m02 - m20) / s;
+    qx = (m01 + m10) / s;
+    qy = 0.25 * s;
+    qz = (m12 + m21) / s;
+  } else {
+    const double s = std::sqrt(std::max(1.0 + m22 - m00 - m11, 1.0e-12)) * 2.0;
+    qw = (m10 - m01) / s;
+    qx = (m02 + m20) / s;
+    qy = (m12 + m21) / s;
+    qz = 0.25 * s;
+  }
+  const double qlen = std::sqrt(qx * qx + qy * qy + qz * qz + qw * qw);
+  const double inv = (qlen > 1.0e-9) ? (1.0 / qlen) : 1.0;
+  obj.quaternion.x = qx * inv;
+  obj.quaternion.y = qy * inv;
+  obj.quaternion.z = qz * inv;
+  obj.quaternion.w = qw * inv;
+}
+
+}  // namespace
+
+void setSuperconductorCameraView(SuperconductorPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // Macro close-up of YBCO puck & glowing Abrikosov flux-pinning tubes
+    pe_scene.camera->position.set(0.55, 0.56, 0.72);
+    pe_scene.camera->lookAt(0.0, 0.44, 0.0);
+  } else if (pe_scene.view_mode == 2) {
+    // Dramatic low-angle shot looking up at inverted upside-down suspension!
+    pe_scene.camera->position.set(0.42, 0.36, 0.96);
+    pe_scene.camera->lookAt(0.0, 0.54, 0.0);
+  } else if (pe_scene.view_mode == 3) {
+    // Top-down Mobius track & Meissner overview
+    pe_scene.camera->position.set(0.0, 2.05, 0.38);
+    pe_scene.camera->lookAt(0.0, 0.40, 0.0);
+  } else {
+    // 0: 3/4 Mobius Quantum Levitation Hero
+    pe_scene.camera->position.set(0.62, 0.88, 1.44);
+    pe_scene.camera->lookAt(0.0, 0.42, 0.0);
+  }
+  pe_scene.camera->updateProjectionMatrix();
+}
+
+SuperconductorPeScene buildSuperconductor3DPEScene(const SuperconductorLevitation3DSolver& sim) {
+  SuperconductorPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->background = fs::Color(0x040812u);
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 10.0, 0.02, 40.0);
+
+  auto amb = fs::ambientLight(fs::Color(0x94a3b8u), 0.44);
+  out.scene->add(amb);
+  auto key = fs::directionalLight(fs::Color(0xf8fafcu), 1.35);
+  key->position.set(1.5, 2.6, 1.8);
+  out.scene->add(key);
+  auto rim = fs::directionalLight(fs::Color(0x38bdf8u), 0.85);
+  rim->position.set(-1.6, 1.2, -1.5);
+  out.scene->add(rim);
+
+  out.sc_params_u = fs::uniform(fs::Vector4(0.0, 0.2, 1.0, 0.58));
+  out.rig_group = fs::make<fs::Group>();
+
+  // Sleek dark obsidian cryogenic laboratory optical bench table at y = 0
+  {
+    fs::MaterialParams tb_p{};
+    tb_p.color = fs::Color(0x0b1220u); tb_p.specular = fs::Color(0x475569u); tb_p.shininess = 78.0;
+    auto table = fs::make<fs::Mesh>(fs::boxGeometry(2.4, 0.04, 1.8), fs::phong(tb_p));
+    table->position.set(0.0, -0.02, 0.0);
+    out.rig_group->add(table);
+  }
+
+  fs::MaterialParams rail_p{};
+  rail_p.side = fs::Side::Double;
+  auto rail_mat = fs::shaderMaterial(
+      kNeodymiumRailVS, kNeodymiumRailFS, {{"uScParams", out.sc_params_u}}, rail_p);
+
+  fs::MaterialParams post_p{};
+  post_p.color = fs::Color(0x1e293bu); post_p.specular = fs::Color(0x94a3b8u); post_p.shininess = 96.0;
+
+  const auto scen = sim.config().scenario;
+  if (scen == SuperconductorScenario::MobiusTrack) {
+    // 1. Gleaming 3D Solid Thick N52 Neodymium Mobius Strip Track!
+    auto mobius = fs::make<fs::Mesh>(buildMobiusNeodymiumRailGeo(0.145, 0.014), rail_mat);
+    out.rig_group->add(mobius);
+
+    // 3 dark titanium optical stanchion pillars supporting the elevated Mobius track
+    for (int k = 0; k < 3; ++k) {
+      const double u = static_cast<double>(k) * (2.0 * 3.14159265 / 3.0) + 0.35;
+      std::array<double, 3> c{}, t{}, n{}, b{};
+      evalMobiusTrackFrame(u, c, t, n, b);
+      const double ph = std::max(0.12, c[1] - 0.03);
+      auto post = fs::make<fs::Mesh>(fs::cylinderGeometry(0.018, 0.026, ph, 20), fs::phong(post_p));
+      post->position.set(c[0], 0.5 * ph, c[2]);
+      out.rig_group->add(post);
+    }
+  } else if (scen == SuperconductorScenario::InvertedSuspension) {
+    // Heavy overhead N52 Neodymium Halbach Magnet Block suspended from machined steel C-gantry at y = 0.72!
+    auto mag = fs::make<fs::Mesh>(fs::boxGeometry(0.46, 0.08, 0.32), rail_mat);
+    mag->position.set(0.0, 0.76, 0.0);
+    out.rig_group->add(mag);
+
+    auto col = fs::make<fs::Mesh>(fs::cylinderGeometry(0.032, 0.042, 0.92, 24), fs::phong(post_p));
+    col->position.set(-0.48, 0.46, 0.0);
+    out.rig_group->add(col);
+    auto arm = fs::make<fs::Mesh>(fs::boxGeometry(0.56, 0.055, 0.08), fs::phong(post_p));
+    arm->position.set(-0.22, 0.89, 0.0);
+    out.rig_group->add(arm);
+    auto stem = fs::make<fs::Mesh>(fs::cylinderGeometry(0.036, 0.036, 0.12, 24), fs::phong(post_p));
+    stem->position.set(0.0, 0.84, 0.0);
+    out.rig_group->add(stem);
+  } else if (scen == SuperconductorScenario::CircularMaglev) {
+    // Gleaming High-Speed Circular N52 Halbach Ring Track (R = 0.58 m)
+    auto ring = fs::make<fs::Mesh>(fs::torusGeometry(0.58, 0.045, 16, 96), rail_mat);
+    ring->rotation.set(1.5707963, 0.0, 0.0);
+    ring->position.set(0.0, 0.20, 0.0);
+    out.rig_group->add(ring);
+    for (int k = 0; k < 4; ++k) {
+      const double a = k * 1.5707963;
+      auto leg = fs::make<fs::Mesh>(fs::cylinderGeometry(0.02, 0.026, 0.18, 18), fs::phong(post_p));
+      leg->position.set(0.58 * std::cos(a), 0.09, 0.58 * std::sin(a));
+      out.rig_group->add(leg);
+    }
+  } else {
+    // ThermalQuenchLab: precision planar Halbach magnet bed (y = 0.16)
+    auto bed = fs::make<fs::Mesh>(fs::boxGeometry(0.68, 0.09, 0.56), rail_mat);
+    bed->position.set(0.0, 0.115, 0.0);
+    out.rig_group->add(bed);
+    auto plinth = fs::make<fs::Mesh>(fs::boxGeometry(0.76, 0.07, 0.64), fs::phong(post_p));
+    plinth->position.set(0.0, 0.035, 0.0);
+    out.rig_group->add(plinth);
+  }
+  out.scene->add(out.rig_group);
+
+  // 2. Frosted Cryogenic 77 K YBCO Superconductor Puck Group (orients cleanly to Mobius track normal!)
+  {
+    out.puck_group = fs::make<fs::Group>();
+    fs::MaterialParams yp{};
+    auto ymat = fs::shaderMaterial(kYbcoPuckVS, kYbcoPuckFS, {{"uScParams", out.sc_params_u}}, yp);
+    auto disk = fs::make<fs::Mesh>(fs::cylinderGeometry(0.088, 0.088, 0.042, 40), ymat);
+    out.puck_group->add(disk);
+
+    // Sleek brushed-copper/brass cryostat retention band around the ceramic disk perimeter
+    fs::MaterialParams band_p{};
+    band_p.color = fs::Color(0xd99b26u); band_p.specular = fs::Color(0xfef3c7u); band_p.shininess = 115.0;
+    auto band = fs::make<fs::Mesh>(fs::torusGeometry(0.088, 0.008, 12, 40), fs::phong(band_p));
+    band->rotation.set(1.5707963, 0.0, 0.0);
+    out.puck_group->add(band);
+
+    // Bright cyan Meissner phase halo ring framing the superconducting disk
+    fs::MaterialParams halo_p{};
+    halo_p.color = fs::Color(0x38bdf8u); halo_p.emissive = fs::Color(0x0ea5e9u);
+    halo_p.transparent = true; halo_p.opacity = 0.65; halo_p.blending = fs::Blending::Additive; halo_p.depthWrite = false;
+    auto halo = fs::make<fs::Mesh>(fs::torusGeometry(0.098, 0.0045, 8, 40), fs::phong(halo_p));
+    halo->rotation.set(1.5707963, 0.0, 0.0);
+    out.puck_group->add(halo);
+    out.scene->add(out.puck_group);
+  }
+
+  // 3. 14 Quantized Abrikosov Flux-Pinning Vortex Tubes bridging air gap between puck & rail!
+  {
+    out.flux_group = fs::make<fs::Group>();
+    fs::MaterialParams fp{};
+    fp.transparent = true;
+    fp.depthWrite = false;
+    fp.side = fs::Side::Double;
+    fp.blending = fs::Blending::Additive;
+    auto fmat = fs::shaderMaterial(kAbrikosovFluxVS, kAbrikosovFluxFS, {{"uScParams", out.sc_params_u}}, fp);
+    for (int k = 0; k < 14; ++k) {
+      const double rad = (k < 2) ? 0.015 : ((k < 7) ? 0.042 : 0.068);
+      const double ang = static_cast<double>(k) * 2.39996;
+      auto tube = fs::make<fs::Mesh>(fs::cylinderGeometry(0.0042, 0.0052, 1.0, 10), fmat);
+      tube->position.set(rad * std::cos(ang), 0.0, rad * std::sin(ang));
+      out.flux_group->add(tube);
+    }
+    out.scene->add(out.flux_group);
+  }
+
+  // 4. 160 Billowing Sinking Cryogenic LN2 Condensation Mist Puffs (fs::Points with soft volumetric cloud shader!)
+  {
+    out.mist_points = fs::make<fs::Points>(
+        fs::make<fs::BufferGeometry>(), createVolumetricPlumeMaterial(32.0, false, "sc47_ln2_mist"));
+    out.mist_points->renderOrder = 14;
+    out.mist_points->frustumCulled = false;
+    out.scene->add(out.mist_points);
+  }
+
+  setSuperconductorCameraView(out, (scen == SuperconductorScenario::InvertedSuspension) ? 2 : 0);
+  syncSuperconductor3DPEScene(out, sim);
+  return out;
+}
+
+void syncSuperconductor3DPEScene(SuperconductorPeScene& pe_scene, const SuperconductorLevitation3DSolver& sim) {
+  const auto& cfg = sim.config();
+  const auto& s = sim.summary();
+
+  const double frost_norm = std::clamp((135.0 - s.temperature_k) / 58.0, 0.0, 1.0);
+  if (pe_scene.sc_params_u) {
+    pe_scene.sc_params_u->value = fs::Vector4(s.sim_time, s.jc_fraction, frost_norm, cfg.field_tesla);
+  }
+
+  if (pe_scene.puck_group) {
+    pe_scene.puck_group->position.set(s.puck_pos[0], s.puck_pos[1], s.puck_pos[2]);
+    setObjectFrameQuaternion(*pe_scene.puck_group, s.puck_binormal, s.puck_normal, s.puck_tangent);
+  }
+
+  if (pe_scene.flux_group) {
+    const bool show_flux = cfg.show_flux_tubes && s.is_superconducting && (s.levitation_gap_mm > 2.5);
+    pe_scene.flux_group->visible = show_flux;
+    if (show_flux) {
+      const double mx = 0.5 * (s.puck_pos[0] + s.rail_anchor[0]);
+      const double my = 0.5 * (s.puck_pos[1] + s.rail_anchor[1]);
+      const double mz = 0.5 * (s.puck_pos[2] + s.rail_anchor[2]);
+      const double dx = s.puck_pos[0] - s.rail_anchor[0];
+      const double dy = s.puck_pos[1] - s.rail_anchor[1];
+      const double dz = s.puck_pos[2] - s.rail_anchor[2];
+      const double span = std::max(0.02, std::sqrt(dx * dx + dy * dy + dz * dz) - 0.02);
+      pe_scene.flux_group->position.set(mx, my, mz);
+      setObjectFrameQuaternion(*pe_scene.flux_group, s.puck_binormal, s.puck_normal, s.puck_tangent);
+      pe_scene.flux_group->scale.set(1.0, span, 1.0);
+    }
+  }
+
+  if (pe_scene.mist_points && pe_scene.mist_points->geometry) {
+    const auto& mi = sim.mistParticles();
+    std::vector<float> pos, col;
+    pos.reserve(mi.size() * 3u);
+    col.reserve(mi.size() * 3u);
+    const float cold = static_cast<float>(frost_norm);
+    for (const auto& p : mi) {
+      const float fade = std::clamp(1.0f - (p.age / std::max(p.life, 0.1f)), 0.0f, 1.0f) * (0.25f + 0.75f * cold);
+      pos.push_back(p.x);
+      pos.push_back(p.y);
+      pos.push_back(p.z);
+      col.push_back(0.76f * fade);
+      col.push_back(0.90f * fade);
+      col.push_back(1.00f * fade);
+    }
+    pe_scene.mist_points->geometry->setAttribute("position", fs::attr(std::move(pos), 3));
+    pe_scene.mist_points->geometry->setAttribute("color", fs::attr(std::move(col), 3));
+    pe_scene.mist_points->geometry->computeBoundingSphere();
+  }
+
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 

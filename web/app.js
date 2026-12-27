@@ -131,6 +131,7 @@
     black_hole_gr_lensing_44: 126,
     quantum_wavepacket_45: 127,
     sonoluminescence_cavitation_46: 128,
+    superconductor_levitation_47: 129,
   };
 
   let pe3dDebounceTimer = 0;
@@ -421,6 +422,9 @@
     }
     if (activeTab === "sonoluminescence_cavitation_46") {
       sc = 128;
+    }
+    if (activeTab === "superconductor_levitation_47") {
+      sc = 129;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1577,6 +1581,20 @@
           ["string", "string", "number", "number", "number", "number", "number", "number"],
           [sc84, gs84, a84, f84, r84, g84, t84, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "superconductor_levitation_47") {
+        const sc85 = document.getElementById("inp-m85-scen").value;
+        const mt85 = document.getElementById("inp-m85-mat").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const t85 = pNum("inp-m85-temp", 77.0);
+        const b85 = pNum("inp-m85-field", 0.58);
+        const g85 = pNum("inp-m85-gap", 20.0);
+        const v85 = pNum("inp-m85-spd", 1.05);
+        const fl85 = document.getElementById("inp-m85-flux").checked ? 1 : 0;
+        const warm85 = (sc85 === "thermal_quench_lab") ? 1.8 : 0.12;
+        pe3dMod.ccall("pe3d_set_sc_params", null,
+          ["string", "string", "number", "number", "number", "number", "number", "number", "number"],
+          [sc85, mt85, t85, b85, g85, v85, warm85, fl85, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1587,7 +1605,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1596,7 +1614,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=133";
+  const WASM_VER = "v=134";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4895,6 +4913,7 @@
       document.getElementById("panel-m82").classList.toggle("hidden", activeTab !== "black_hole_gr_lensing_44");
       document.getElementById("panel-m83").classList.toggle("hidden", activeTab !== "quantum_wavepacket_45");
       document.getElementById("panel-m84").classList.toggle("hidden", activeTab !== "sonoluminescence_cavitation_46");
+      document.getElementById("panel-m85").classList.toggle("hidden", activeTab !== "superconductor_levitation_47");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -11887,6 +11906,122 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 129 (Tab #85): 3D Type-II YBCO Superconductor Quantum Levitation, Mobius Track & Quench UI
+  function drawSuperconductorHysteresisPlot(pd) {
+    const cv = document.getElementById("canvas-m85-plot");
+    if (!cv || !pd || !pd.up || !pd.dn) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#020612"; c.fillRect(0, 0, W, H);
+    const pL = 16, pR = 12, pT = 18, pB = 16;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    const cx = pL + pw * 0.5, cy = pT + ph * 0.5;
+
+    // Axes H (horizontal) & M (vertical)
+    c.strokeStyle = "rgba(148,163,184,0.35)"; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(pL, cy); c.lineTo(pL + pw, cy); c.moveTo(cx, pT); c.lineTo(cx, pT + ph); c.stroke();
+
+    const toXY = (pt) => [cx + Number(pt[0] || 0) * (pw * 0.46), cy - Number(pt[1] || 0) * (ph * 0.45)];
+    if (pd.sc) {
+      c.beginPath();
+      pd.up.forEach((pt, i) => { const [x, y] = toXY(pt); if (i === 0) c.moveTo(x, y); else c.lineTo(x, y); });
+      pd.dn.forEach((pt) => { const [x, y] = toXY(pt); c.lineTo(x, y); });
+      c.closePath();
+      c.fillStyle = "rgba(56, 189, 248, 0.22)";
+      c.fill();
+    }
+    const strokeBranch = (arr, col) => {
+      c.beginPath();
+      arr.forEach((pt, i) => { const [x, y] = toXY(pt); if (i === 0) c.moveTo(x, y); else c.lineTo(x, y); });
+      c.strokeStyle = col; c.lineWidth = 2.0; c.stroke();
+    };
+    strokeBranch(pd.up, pd.sc ? "#38bdf8" : "#ef4444");
+    strokeBranch(pd.dn, pd.sc ? "#a855f7" : "#ef4444");
+
+    c.fillStyle = "#e2e8f0"; c.font = "9px system-ui, sans-serif";
+    c.fillText(`T = ${Number(pd.temp_k || 77).toFixed(1)} K / T_c = ${Number(pd.tc_k || 92).toFixed(0)} K — ${pd.sc ? "SUPERCONDUCTING LOCK" : "QUENCHED (NORMAL)"}`, 8, 12);
+    c.fillStyle = "#94a3b8"; c.fillText("H_ext (T)", W - 48, H - 3);
+    c.fillText("M (Bean Loop)", pL, H - 3);
+  }
+
+  function applyScPreset(scen, mat, tempK, fieldT, gapMm, spd, fluxOn, viewIdx, msg) {
+    document.getElementById("inp-m85-scen").value = scen;
+    document.getElementById("inp-m85-mat").value = mat;
+    document.getElementById("inp-m85-temp").value = String(Math.round(tempK));
+    document.getElementById("val-m85-temp").textContent = String(Math.round(tempK));
+    document.getElementById("inp-m85-field").value = String(fieldT);
+    document.getElementById("val-m85-field").textContent = Number(fieldT).toFixed(2);
+    document.getElementById("inp-m85-gap").value = String(Math.round(gapMm));
+    document.getElementById("val-m85-gap").textContent = String(Math.round(gapMm));
+    document.getElementById("inp-m85-spd").value = String(spd);
+    document.getElementById("val-m85-spd").textContent = Number(spd).toFixed(2);
+    document.getElementById("inp-m85-flux").checked = !!fluxOn;
+    document.getElementById("inp-m85-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("superconductor_levitation_47", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_sc_set_view", null, ["number"], [viewIdx]);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m85-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m85-scen").value;
+    if (s === "inverted_suspension") applyScPreset(s, "ybco", 77, 0.65, 22, 0.0, true, 2, "UPSIDE-DOWN QUANTUM SUSPENSION: 77 K YBCO puck hangs beneath N52 Halbach magnet locked by ~190B quantized Abrikosov flux tubes!");
+    else if (s === "circular_maglev") applyScPreset(s, "bscco_2223", 77, 0.72, 18, 1.85, true, 0, "HIGH-SPEED BSCCO-2223 MAGLEV FLYWHEEL (T_c=108 K): Frictionless superconducting ring gliding with cryogenic LN2 mist ribbon!");
+    else if (s === "thermal_quench_lab") applyScPreset(s, "ybco", 86, 0.58, 22, 0.0, true, 0, "THERMAL QUENCH LAB (77 K -> 92 K): Watch J_c(T), Bean hysteresis loop & Abrikosov vortices collapse as YBCO warms past T_c = 92 K!");
+    else applyScPreset(s, "ybco", 77, 0.58, 20, 1.05, true, 0, "3D NEODYMIUM MOBIUS QUANTUM LEVITATION TRACK: Frosted 77 K YBCO puck glides effortlessly right-side up & upside-down!");
+  });
+  document.getElementById("inp-m85-mat").addEventListener("change", () => {
+    pushSlidersToPe3D("superconductor_levitation_47", false);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m85-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m85-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_sc_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m85-flux").addEventListener("change", () => {
+    pushSlidersToPe3D("superconductor_levitation_47", false);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m85-temp", "inp-m85-field", "inp-m85-gap", "inp-m85-spd"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const v = parseFloat(document.getElementById(id).value);
+      const fmt = (id === "inp-m85-temp" || id === "inp-m85-gap") ? String(Math.round(v)) : v.toFixed(2);
+      document.getElementById(id.replace("inp-", "val-")).textContent = fmt;
+      pushSlidersToPe3D("superconductor_levitation_47", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m85-p1").addEventListener("click", () => {
+    applyScPreset("mobius_track", "ybco", 77, 0.58, 20, 1.05, true, 0,
+      "3D MOBIUS QUANTUM LEVITATION (YBCO 77 K): Frosted puck traverses the 180-deg twisted Neodymium strip locked by Abrikosov vortices!");
+  });
+  document.getElementById("btn-m85-p2").addEventListener("click", () => {
+    applyScPreset("inverted_suspension", "ybco", 77, 0.65, 22, 0.0, true, 2,
+      "INVERTED QUANTUM LOCKING: Abrikosov flux pinning holds the frosted 77 K YBCO ceramic disk suspended upside-down against gravity!");
+  });
+  document.getElementById("btn-m85-p3").addEventListener("click", () => {
+    applyScPreset("circular_maglev", "bscco_2223", 77, 0.72, 18, 1.85, true, 0,
+      "BSCCO-2223 HIGH-SPEED MAGLEV RING (T_c=108 K): Zero-friction Halbach ring levitation trailing cold sinking LN2 condensation vapor!");
+  });
+  document.getElementById("btn-m85-p4").addEventListener("click", () => {
+    applyScPreset("thermal_quench_lab", "ybco", 95, 0.58, 22, 0.0, true, 0,
+      "THERMAL QUENCH (> 92 K T_c): Superconductivity breaks down — Bean M(H) hysteresis collapses to zero & puck drops onto Halbach bed!");
+  });
+  document.getElementById("btn-m85-ln2").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_sc_dip_ln2", null, [], []);
+    document.getElementById("inp-m85-temp").value = "77";
+    document.getElementById("val-m85-temp").textContent = "77";
+    showPe3DInspector("RE-COOLED IN 77 K LIQUID NITROGEN: Meissner diamagnetism & Abrikosov flux pinning restored!");
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m85-quench").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_sc_trigger_quench", null, [], []);
+    showPe3DInspector("THERMAL QUENCH TRIGGERED: Warming YBCO rapidly past T_c = 92 K...");
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -13699,6 +13834,36 @@
     updateTelemetry(items, sev, banner);
   }
 
+  function renderTab85Supercond47() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_sc_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_sc_hysteresis_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.up) drawSuperconductorHysteresisPlot(pd);
+
+    ctx.fillStyle = "#040812"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#38bdf8"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 129: 3D Type-II Superconductor Quantum Levitation & Mobius Flux Pinning", 22, 30);
+
+    const items = [
+      ["Superconducting Phase", `${String(s.material || "ybco").toUpperCase()} | T: ${Number(s.temp_k ?? 77).toFixed(1)} K / T_c: ${Number(s.tc_k ?? 92).toFixed(0)} K | J_c(T): ${Number(s.jc_pct ?? 16.4).toFixed(1)}% J_c0`],
+      ["Abrikosov Flux Pinning", `Trapped Vortices: ${Number(s.vortices_b ?? 187).toFixed(1)}B Phi_0 | Stiffness k_z: ${Number(s.kz_nm ?? 55).toFixed(1)} N/m`],
+      ["Quantum Levitation State", `Air Gap: ${Number(s.gap_mm ?? 20).toFixed(1)} mm | Orientation: ${s.upside_down ? "UPSIDE-DOWN LOCK!" : "UPRIGHT"} | Force: ${Number(s.force_n ?? 0.47).toFixed(2)} N`],
+      ["Critical Fields H_c1 / H_c2", `mu_0 H_c1: ${Number(s.hc1_mt ?? 7.5).toFixed(1)} mT | mu_0 H_c2: ${Number(s.hc2_t ?? 36).toFixed(1)} T | Status: ${s.quenched ? "QUENCHED (NORMAL)" : "SHUBNIKOV MIXED"}`],
+    ];
+    const sev = s.quenched ? "danger" : (s.upside_down ? "warn" : "safe");
+    const banner = s.quenched
+      ? `SUPERCONDUCTOR QUENCHED (T = ${Number(s.temp_k ?? 95).toFixed(1)} K >= T_c ${Number(s.tc_k ?? 92).toFixed(0)} K): ABRIKOSOV FLUX LOCK LOST — PUCK DROPPED!`
+      : (s.upside_down
+        ? `UPSIDE-DOWN QUANTUM FLUX PINNING ACTIVE (${Number(s.vortices_b ?? 187).toFixed(0)}B ABRIKOSOV VORTICES): SUSPENDED AT ${Number(s.gap_mm ?? 24).toFixed(1)} mm AGAINST GRAVITY!`
+        : `TYPE-II SUPERCONDUCTOR QUANTUM LOCKING (${String(s.material || "ybco").toUpperCase()} @ ${Number(s.temp_k ?? 77).toFixed(1)} K): k_z = ${Number(s.kz_nm ?? 55).toFixed(1)} N/m, GAP ${Number(s.gap_mm ?? 20).toFixed(1)} mm!`);
+    updateTelemetry(items, sev, banner);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -13823,6 +13988,7 @@
     else if (activeTab === "black_hole_gr_lensing_44") renderTab82BlackHole44();
     else if (activeTab === "quantum_wavepacket_45") renderTab83Quantum45();
     else if (activeTab === "sonoluminescence_cavitation_46") renderTab84Sono46();
+    else if (activeTab === "superconductor_levitation_47") renderTab85Supercond47();
     else renderMillingEmMultiscale();
   }
 

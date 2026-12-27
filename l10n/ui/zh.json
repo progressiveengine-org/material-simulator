@@ -982,5 +982,21 @@
   "ui.m84_btn_p3": "枪虾空化",
   "ui.m84_btn_p4": "40 kHz 泡云",
   "ui.m84_flash": "触发溃灭闪光！",
-  "ui.m84_reset": "重置空化实验室"
+  "ui.m84_reset": "重置空化实验室",
+  "showcase.superconductor_levitation_47": "3D 第二类超导体量子悬浮与莫比乌斯磁通钉扎（YBCO 77 K、阿布里科索夫磁通涡旋与 92 K 失超）",
+  "ui.m85_scen": "量子悬浮与磁通钉扎轨道模式",
+  "ui.m85_mat": "第二类超导陶瓷材料（临界温度 T_c）",
+  "ui.m85_view": "3D 低温实验室摄影机视角",
+  "ui.m85_temp": "超导块低温温度 T (K) [77 K = 液氮]",
+  "ui.m85_field": "钕铁硼海尔贝克轨道磁场 B_0 (Tesla)",
+  "ui.m85_gap": "场冷量子锁定气隙 h_fc (mm)",
+  "ui.m85_spd": "轨道无摩擦滑行速度",
+  "ui.m85_flux": "显示量子化阿布里科索夫磁通管 (Phi_0 = h/2e)",
+  "ui.m85_plot": "Bean 临界态磁滞回线 M(H)（超过 T_c 时坍缩为零！）",
+  "ui.m85_btn_p1": "莫比乌斯 77 K",
+  "ui.m85_btn_p2": "倒挂悬浮",
+  "ui.m85_btn_p3": "磁浮环",
+  "ui.m85_btn_p4": "失超 >92 K",
+  "ui.m85_ln2": "浸入液氮 (77 K)",
+  "ui.m85_quench": "升温失超！"
 }

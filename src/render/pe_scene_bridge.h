@@ -71,6 +71,7 @@
 #include "physics/black_hole_gr_3d_solver.h"
 #include "physics/quantum_wavepacket_3d_solver.h"
 #include "physics/sonoluminescence_cavitation_3d_solver.h"
+#include "physics/superconductor_levitation_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -2050,6 +2051,22 @@ struct SonoluminescencePeScene {
 [[nodiscard]] SonoluminescencePeScene buildSonoluminescence3DPEScene(const SonoluminescenceCavitation3DSolver& sim);
 void syncSonoluminescence3DPEScene(SonoluminescencePeScene& pe_scene, const SonoluminescenceCavitation3DSolver& sim);
 void setSonoluminescenceCameraView(SonoluminescencePeScene& pe_scene, int view_idx);
+
+/// Scene 129 (Tab #85): 3D Type-II YBCO Superconductor Meissner Quantum Levitation, Mobius Flux Pinning & LN2 Quench Lab!
+struct SuperconductorPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Group> puck_group;
+  std::shared_ptr<fs::Group> flux_group;
+  std::shared_ptr<fs::Group> rig_group;
+  std::shared_ptr<fs::Points> mist_points;
+  fs::UniformPtr sc_params_u;   // (time, jc_frac, frost_norm, field_t)
+  int view_mode = 0;  // 0=3/4 Mobius Hero, 1=Macro Quantum Lock, 2=Inverted Low Angle, 3=Top Track Overview
+};
+
+[[nodiscard]] SuperconductorPeScene buildSuperconductor3DPEScene(const SuperconductorLevitation3DSolver& sim);
+void syncSuperconductor3DPEScene(SuperconductorPeScene& pe_scene, const SuperconductorLevitation3DSolver& sim);
+void setSuperconductorCameraView(SuperconductorPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

@@ -1084,6 +1084,17 @@ struct Pe3DViewportApp {
   std::string last_sono_json = "{}";
   std::string last_sono_plot_json = "{}";
 
+  // Scene 129 (Tab #85): 3D Type-II YBCO Superconductor Meissner Quantum Levitation, Mobius Flux Pinning & LN2 Quench Lab
+  std::string sc_scen = "mobius_track";
+  std::string sc_mat = "ybco";
+  double sc_tempk = 77.0, sc_field = 0.58, sc_gap = 20.0, sc_speed = 1.05, sc_warm = 0.25;
+  bool sc_flux = true;
+  int sc_view = 0;
+  std::unique_ptr<ms::SuperconductorLevitation3DSolver> sc_sim;
+  ms::SuperconductorPeScene sc_pe{};
+  std::string last_sc_json = "{}";
+  std::string last_sc_plot_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -2983,6 +2994,32 @@ struct Pe3DViewportApp {
     orbit.target_zoom = 1.0;
   }
 
+  void rebuildSupercond47() {
+    ms::SuperconductorConfig c{};
+    c.scenario = ms::parseSuperconductorScenario(sc_scen);
+    c.material = ms::parseSuperconductorMaterial(sc_mat);
+    c.temperature_k = std::clamp(sc_tempk, 10.0, 140.0);
+    c.field_tesla = std::clamp(sc_field, 0.10, 1.25);
+    c.cooling_gap_mm = std::clamp(sc_gap, 6.0, 42.0);
+    c.track_speed = std::clamp(sc_speed, 0.0, 3.0);
+    c.warming_k_per_s = std::clamp(sc_warm, 0.0, 6.0);
+    c.show_flux_tubes = sc_flux;
+    sc_sim = std::make_unique<ms::SuperconductorLevitation3DSolver>(c);
+    sc_pe = ms::buildSuperconductor3DPEScene(*sc_sim);
+    const int eff_view = (c.scenario == ms::SuperconductorScenario::InvertedSuspension && sc_view == 0) ? 2 : sc_view;
+    ms::setSuperconductorCameraView(sc_pe, eff_view);
+    if (eff_view == 1) {
+      orbit.target_yaw = 0.62; orbit.target_pitch = 0.24;
+    } else if (eff_view == 2) {
+      orbit.target_yaw = 0.36; orbit.target_pitch = 0.04;
+    } else if (eff_view == 3) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 1.36;
+    } else {
+      orbit.target_yaw = 0.42; orbit.target_pitch = 0.36;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
   void rebuildMpmTaylor() {
     if (const auto* al = ms::findSeedMaterial("al_6061_t6")) {
       ms::MlsMpm2DConfig cfg;
@@ -4857,7 +4894,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 128:  // Scene 128 (Tab #84): 3D Keller-Miksis Sonoluminescence & Plesset-Chapman Propeller Micro-Jet Lab!
-      default:
         if (!sono_sim) rebuildSono46();
         if (sono_sim && sono_pe.scene) {
           if (!paused) {
@@ -4874,6 +4910,30 @@ struct Pe3DViewportApp {
             tx = 0.0; ty = 0.52; tz = 0.0; dist = 1.78;
           } else {
             tx = 0.0; ty = 0.54; tz = 0.0; dist = 1.56;
+          }
+        }
+        break;
+      case 129:  // Scene 129 (Tab #85): 3D Type-II YBCO Superconductor Meissner Quantum Levitation & Mobius Track!
+      default:
+        if (!sc_sim) rebuildSupercond47();
+        if (sc_sim && sc_pe.scene) {
+          if (!paused) {
+            sc_sim->step(dt);
+            ms::syncSuperconductor3DPEScene(sc_pe, *sc_sim);
+          }
+          sc = sc_pe.scene.get(); cam = sc_pe.camera.get();
+          const auto scen = sc_sim->config().scenario;
+          if (sc_view == 1) {
+            const auto& pp = sc_sim->summary().puck_pos;
+            tx = pp[0]; ty = pp[1]; tz = pp[2]; dist = 0.78;
+          } else if (scen == ms::SuperconductorScenario::InvertedSuspension || sc_view == 2) {
+            tx = 0.0; ty = 0.54; tz = 0.0; dist = 1.12;
+          } else if (scen == ms::SuperconductorScenario::ThermalQuenchLab) {
+            tx = 0.0; ty = 0.24; tz = 0.0; dist = 1.05;
+          } else if (sc_view == 3) {
+            tx = 0.0; ty = 0.40; tz = 0.0; dist = 1.98;
+          } else {
+            tx = 0.0; ty = 0.42; tz = 0.0; dist = 1.66;
           }
         }
         break;
@@ -5717,6 +5777,10 @@ struct Pe3DViewportApp {
         title = "Sonoluminescence Core Plasma Temperature & Bremsstrahlung Emission (300 K Water -> 5,000 K Shrimp -> 16,000 K Ar -> 25,000 K Xe)"; unit = "K"; lo = 300.0; mid = 12000.0; hi = 25000.0;
         grad = "linear-gradient(90deg,#020617,#1e3a8a,#3b82f6,#38bdf8,#c4b5fd,#f8fafc)";
         break;
+      case 129:
+        title = "Type-II Superconductor Phase & Temperature (20 K Deep SC -> 77 K LN2 Quantum Lock -> 92 K YBCO T_c Quench -> 120 K Normal)"; unit = "K"; lo = 20.0; mid = 77.0; hi = 120.0;
+        grad = "linear-gradient(90deg,#06b6d4,#38bdf8,#93c5fd,#f8fafc,#f59e0b,#ef4444)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -5764,7 +5828,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 128);
+  const int next = std::clamp(scene_index, 0, 129);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -5949,6 +6013,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // 3/4 Acoustic Quartz Levitation Flask & Twin PZT Transducers Star-in-a-Jar hero angle!
     g_app.orbit.target_yaw = 0.30;
     g_app.orbit.target_pitch = 0.18;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 129 && g_app.active_scene != 129) {
+    // Sweeping 3/4 view of the gleaming 3D Neodymium Mobius Track & frosted 77 K YBCO puck!
+    g_app.orbit.target_yaw = 0.42;
+    g_app.orbit.target_pitch = 0.36;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -10279,6 +10348,68 @@ PE3D_EXPORT const char* pe3d_sono_waveform_json() {
   if (!g_app.sono_sim) g_app.rebuildSono46();
   g_app.last_sono_plot_json = g_app.sono_sim ? g_app.sono_sim->waveformPlotJson() : "{}";
   return g_app.last_sono_plot_json.c_str();
+}
+
+// Scene 129 (Tab #85): 3D Type-II YBCO Superconductor Meissner Quantum Levitation, Mobius Flux Pinning & Quench Lab
+PE3D_EXPORT void pe3d_set_sc_params(
+    const char* scen, const char* mat, double temp_k, double field_t, double gap_mm, double speed, double warm_kps, int show_flux, int force_reset) {
+  const std::string ns = (scen != nullptr && scen[0] != '\0') ? std::string(scen) : std::string("mobius_track");
+  const std::string nm = (mat != nullptr && mat[0] != '\0') ? std::string(mat) : std::string("ybco");
+  const bool need_rebuild = (force_reset != 0) || !g_app.sc_sim || (ns != g_app.sc_scen);
+  g_app.sc_scen = ns;
+  g_app.sc_mat = nm;
+  g_app.sc_tempk = std::clamp(temp_k, 10.0, 140.0);
+  g_app.sc_field = std::clamp(field_t, 0.10, 1.25);
+  g_app.sc_gap = std::clamp(gap_mm, 6.0, 42.0);
+  g_app.sc_speed = std::clamp(speed, 0.0, 3.0);
+  g_app.sc_warm = std::clamp(warm_kps, 0.0, 6.0);
+  g_app.sc_flux = (show_flux != 0);
+  if (!g_app.ready) return;
+  if (need_rebuild) {
+    g_app.rebuildSupercond47();
+  } else {
+    ms::SuperconductorConfig c{};
+    c.scenario = ms::parseSuperconductorScenario(g_app.sc_scen);
+    c.material = ms::parseSuperconductorMaterial(g_app.sc_mat);
+    c.temperature_k = g_app.sc_tempk;
+    c.field_tesla = g_app.sc_field;
+    c.cooling_gap_mm = g_app.sc_gap;
+    c.track_speed = g_app.sc_speed;
+    c.warming_k_per_s = g_app.sc_warm;
+    c.show_flux_tubes = g_app.sc_flux;
+    g_app.sc_sim->updateLiveControls(c);
+    if (g_app.sc_pe.scene) ms::syncSuperconductor3DPEScene(g_app.sc_pe, *g_app.sc_sim);
+  }
+}
+PE3D_EXPORT void pe3d_sc_dip_ln2() {
+  if (!g_app.sc_sim) { g_app.rebuildSupercond47(); return; }
+  g_app.sc_sim->dipInLiquidNitrogen();
+  g_app.sc_tempk = g_app.sc_sim->summary().temperature_k;
+  if (g_app.sc_pe.scene) ms::syncSuperconductor3DPEScene(g_app.sc_pe, *g_app.sc_sim);
+}
+PE3D_EXPORT void pe3d_sc_trigger_quench() {
+  if (!g_app.sc_sim) { g_app.rebuildSupercond47(); return; }
+  g_app.sc_sim->triggerThermalQuench();
+  if (g_app.sc_pe.scene) ms::syncSuperconductor3DPEScene(g_app.sc_pe, *g_app.sc_sim);
+}
+PE3D_EXPORT void pe3d_sc_set_view(int view_idx) {
+  g_app.sc_view = std::clamp(view_idx, 0, 3);
+  if (g_app.sc_pe.scene) ms::setSuperconductorCameraView(g_app.sc_pe, g_app.sc_view);
+  if (g_app.sc_view == 1) { g_app.orbit.target_yaw = 0.62; g_app.orbit.target_pitch = 0.24; }
+  else if (g_app.sc_view == 2) { g_app.orbit.target_yaw = 0.36; g_app.orbit.target_pitch = 0.04; }
+  else if (g_app.sc_view == 3) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.36; }
+  else { g_app.orbit.target_yaw = 0.42; g_app.orbit.target_pitch = 0.36; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_sc_status_json() {
+  if (!g_app.sc_sim) g_app.rebuildSupercond47();
+  g_app.last_sc_json = g_app.sc_sim ? g_app.sc_sim->statusJson() : "{}";
+  return g_app.last_sc_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_sc_hysteresis_json() {
+  if (!g_app.sc_sim) g_app.rebuildSupercond47();
+  g_app.last_sc_plot_json = g_app.sc_sim ? g_app.sc_sim->hysteresisPlotJson() : "{}";
+  return g_app.last_sc_plot_json.c_str();
 }
 
 }  // extern "C"

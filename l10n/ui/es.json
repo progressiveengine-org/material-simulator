@@ -982,5 +982,21 @@
   "ui.m84_btn_p3": "Camaron Pistola",
   "ui.m84_btn_p4": "Nube 40 kHz",
   "ui.m84_flash": "Colapsar Destello!",
-  "ui.m84_reset": "Reiniciar Cavitacion"
+  "ui.m84_reset": "Reiniciar Cavitacion",
+  "showcase.superconductor_levitation_47": "Superconductor Tipo II 3D: Levitacion Cuantica y Pista de Mobius (YBCO 77 K, Vortices de Abrikosov y Quench 92 K)",
+  "ui.m85_scen": "Pista de Levitacion Cuantica y Anclaje de Flujo",
+  "ui.m85_mat": "Ceramica Superconductora Tipo II (T_c Critica)",
+  "ui.m85_view": "Camara 3D del Laboratorio Criogenico",
+  "ui.m85_temp": "Temperatura Criogenica del Disco T (K) [77 K = LN2]",
+  "ui.m85_field": "Campo Magnetico Halbach B_0 (Tesla)",
+  "ui.m85_gap": "Altura de Bloqueo Cuantico h_fc (mm)",
+  "ui.m85_spd": "Velocidad de Deslizamiento",
+  "ui.m85_flux": "Mostrar Tubos de Flujo Cuantizados de Abrikosov (Phi_0 = h/2e)",
+  "ui.m85_plot": "Lazo de Histeresis Magnetica de Bean M(H) (Colapsa en T_c!)",
+  "ui.m85_btn_p1": "Mobius 77 K",
+  "ui.m85_btn_p2": "Boca Abajo",
+  "ui.m85_btn_p3": "Anillo Maglev",
+  "ui.m85_btn_p4": "Quench >92 K",
+  "ui.m85_ln2": "Enfriar en LN2 (77 K)",
+  "ui.m85_quench": "Calentar (Quench)!"
 }
