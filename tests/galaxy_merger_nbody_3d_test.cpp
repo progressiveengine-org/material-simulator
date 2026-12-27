@@ -21,7 +21,7 @@ int main() {
     GalaxyMergerConfig cfg{};
     cfg.scenario = GalaxyMergerScenario::AntennaeTidalTails;
     cfg.dyn_friction = 0.0;
-    GalaxyMergerNBody3DSolver sim(cfg, 0);
+    GalaxyMergerNBody3DSolver sim(cfg);
     for (int i = 0; i < 120; ++i) sim.step(0.025);
     const auto s = sim.summary();
     assert(s.all_finite);
