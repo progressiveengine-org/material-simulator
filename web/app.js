@@ -124,6 +124,7 @@
     liquid_metals_37: 119,
     solar_surface_38: 120,
     m249_meltdown_39: 121,
+    smartphone_optics_40: 122,
   };
 
   let pe3dDebounceTimer = 0;
@@ -393,6 +394,9 @@
     }
     if (activeTab === "m249_meltdown_39") {
       sc = 121;
+    }
+    if (activeTab === "smartphone_optics_40") {
+      sc = 122;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1460,6 +1464,19 @@
           ["string", "number", "number", "number", "number", "number", "number", "number"],
           [sc77, al77, rd77, rp77, sp77, wn77, cu77, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "smartphone_optics_40") {
+        const sc78 = document.getElementById("inp-m78-scen").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const fn78 = pNum("inp-m78-fnum", 1.78);
+        const fi78 = pNum("inp-m78-field", 0.0);
+        const fo78 = pNum("inp-m78-focus", 0.0);
+        const ar78 = document.getElementById("inp-m78-ar").checked ? 1 : 0;
+        const gh78 = document.getElementById("inp-m78-ghost").checked ? 1 : 0;
+        const sp78 = document.getElementById("inp-m78-spec").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_optics_params", null,
+          ["string", "number", "number", "number", "number", "number", "number", "number"],
+          [sc78, fn78, fi78, fo78, ar78, gh78, sp78, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1470,7 +1487,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1479,7 +1496,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=123";
+  const WASM_VER = "v=124";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4771,6 +4788,7 @@
       document.getElementById("panel-m75").classList.toggle("hidden", activeTab !== "liquid_metals_37");
       document.getElementById("panel-m76").classList.toggle("hidden", activeTab !== "solar_surface_38");
       document.getElementById("panel-m77").classList.toggle("hidden", activeTab !== "m249_meltdown_39");
+      document.getElementById("panel-m78").classList.toggle("hidden", activeTab !== "smartphone_optics_40");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -10957,6 +10975,136 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 122 (Tab #78): 3D Smartphone Multi-Element Aspheric & Tetraprism Computational Optics Lab UI
+  function drawOpticsSpotCanvas(sd) {
+    const cv = document.getElementById("canvas-m78-plot");
+    if (!cv || !sd || !sd.spectral || !sd.spectral.length) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#080b12"; c.fillRect(0, 0, W, H);
+    const sp = sd.spectral;
+    const wlColors = { 435.8: "#8b5cf6", 486.1: "#3b82f6", 532.0: "#10b981", 587.6: "#eab308", 615.0: "#f97316", 656.3: "#ef4444", 695.0: "#b91c1c" };
+    // Left half: Chromatic Longitudinal Focus Shift z(lambda) vs CMOS sensor plane (z = 0)
+    const pL = 28, pR = 128, pT = 20, pB = 18;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    const maxDz = Math.max(60, ...sp.map((r) => Math.abs(r[1]) * 1.25));
+    const xZero = pL + pw * 0.5;
+    c.strokeStyle = "rgba(148,163,184,0.35)";
+    c.setLineDash([3, 3]);
+    c.beginPath(); c.moveTo(xZero, pT); c.lineTo(xZero, pT + ph); c.stroke();
+    c.setLineDash([]);
+    c.beginPath();
+    sp.forEach((row, idx) => {
+      const y = pT + (idx / Math.max(1, sp.length - 1)) * ph;
+      const x = xZero + Math.max(-1, Math.min(1, row[1] / maxDz)) * (pw * 0.46);
+      if (idx === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    });
+    c.strokeStyle = "#38bdf8"; c.lineWidth = 1.8; c.stroke();
+    sp.forEach((row, idx) => {
+      const y = pT + (idx / Math.max(1, sp.length - 1)) * ph;
+      const x = xZero + Math.max(-1, Math.min(1, row[1] / maxDz)) * (pw * 0.46);
+      const col = wlColors[row[0]] || "#22c55e";
+      c.fillStyle = col;
+      c.beginPath(); c.arc(x, y, 3.2, 0, Math.PI * 2); c.fill();
+      if (idx === 0 || idx === sp.length - 1 || idx === Math.floor(sp.length / 2)) {
+        c.fillStyle = "#94a3b8"; c.font = "8.5px system-ui, sans-serif";
+        c.fillText(`${Math.round(row[0])}`, 2, y + 3);
+      }
+    });
+    // Right half: Live Spot Diagram vs Airy Diffraction Disk Circle!
+    const cx = W - 62, cy = H * 0.54, boxR = 44;
+    c.strokeStyle = "rgba(148,163,184,0.22)";
+    c.strokeRect(cx - boxR, cy - boxR, boxR * 2, boxR * 2);
+    const scaleUm = Math.max(18, Number(sd.rms_um || 10) * 2.2, Number(sd.airy_um || 3) * 2.5);
+    const airyR = Math.min(boxR - 2, (Number(sd.airy_um || 2.5) * 0.5 / scaleUm) * boxR);
+    c.strokeStyle = "#f8fafc"; c.lineWidth = 1.2;
+    c.beginPath(); c.arc(cx, cy, Math.max(2.5, airyR), 0, Math.PI * 2); c.stroke();
+    sp.forEach((row) => {
+      const col = wlColors[row[0]] || "#22c55e";
+      const rPx = Math.min(boxR - 2, (Number(row[2] || 2) / scaleUm) * boxR);
+      const dyPx = Math.max(-boxR + 4, Math.min(boxR - 4, (Number(row[3] || 0) / scaleUm) * boxR));
+      c.strokeStyle = col; c.lineWidth = 1.3;
+      c.beginPath(); c.arc(cx, cy - dyPx, Math.max(1.8, rPx), 0, Math.PI * 2); c.stroke();
+    });
+    c.fillStyle = "#e2e8f0"; c.font = "9.5px system-ui, sans-serif";
+    c.fillText(`LCA: ${Number(sd.lca_um || 0).toFixed(1)} um | RMS: ${Number(sd.rms_um || 0).toFixed(1)} um`, 6, 12);
+    c.fillStyle = "#94a3b8"; c.font = "8.5px system-ui, sans-serif";
+    c.fillText("Sensor Plane", xZero - 24, H - 4);
+    c.fillText(`Airy ${Number(sd.airy_um || 2.4).toFixed(1)}um`, cx - 28, H - 4);
+  }
+
+  function applyOpticsPreset(scen, fnum, fieldDeg, focusMm, arOn, ghostsOn, specOn, viewIdx, msg) {
+    document.getElementById("inp-m78-scen").value = scen;
+    document.getElementById("inp-m78-fnum").value = String(fnum);
+    document.getElementById("val-m78-fnum").textContent = Number(fnum).toFixed(2);
+    document.getElementById("inp-m78-field").value = String(fieldDeg);
+    document.getElementById("val-m78-field").textContent = String(fieldDeg);
+    document.getElementById("inp-m78-focus").value = String(focusMm);
+    document.getElementById("val-m78-focus").textContent = Number(focusMm).toFixed(2);
+    document.getElementById("inp-m78-ar").checked = !!arOn;
+    document.getElementById("inp-m78-ghost").checked = !!ghostsOn;
+    document.getElementById("inp-m78-spec").checked = !!specOn;
+    document.getElementById("inp-m78-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("smartphone_optics_40", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_optics_set_view", null, ["number"], [viewIdx]);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m78-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m78-scen").value;
+    if (s === "tetraprism_5x_tele") applyOpticsPreset(s, 2.8, 0, 0.0, true, false, true, 0, "5x FOLDED TETRAPRISM TELEPHOTO: Light bounces 4x via Total Internal Reflection inside solid H-LaK (n=1.85) glass!");
+    else if (s === "ultrawide_120_retro") applyOpticsPreset(s, 2.2, 22, 0.0, true, false, true, 0, "13mm 120-DEG ULTRAWIDE RETROFOCUS 6P: Wide negative meniscus front dome captures extreme off-axis rays!");
+    else if (s === "periscope_90_tele") applyOpticsPreset(s, 3.0, 0, 0.0, true, false, true, 0, "90-DEG PERISCOPE TELEPHOTO: 45-deg H-LaK prism folds vertical camera entry sideways into the smartphone chassis!");
+    else if (s === "spherical_singlet_control") applyOpticsPreset(s, 1.78, 0, 0.0, false, true, true, 1, "UNCORRECTED SPHERICAL SINGLET: Classic spherical aberration caustic + 103 um rainbow chromatic focal spread!");
+    else applyOpticsPreset(s, 1.78, 0, 0.0, true, false, true, 0, "FLAGSHIP 7P ASPHERIC GULLWING MAIN: COP + OKP4/EP5000 stack achieves 3.4 um polychromatic focus across 16 surfaces!");
+  });
+  document.getElementById("inp-m78-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m78-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_optics_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m78-ar", "inp-m78-ghost", "inp-m78-spec"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      pushSlidersToPe3D("smartphone_optics_40", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  ["inp-m78-fnum", "inp-m78-field", "inp-m78-focus"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const v = parseFloat(document.getElementById(id).value);
+      document.getElementById(id.replace("inp-", "val-")).textContent = (id === "inp-m78-field") ? String(Math.round(v)) : v.toFixed(2);
+      pushSlidersToPe3D("smartphone_optics_40", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m78-p1").addEventListener("click", () => {
+    applyOpticsPreset("gullwing_7p_main", 1.78, 0, 0.0, true, false, true, 0,
+      "7P ASPHERIC GULLWING MAIN (f/1.78): Iconic M/W-shaped COP + OKP4/EP5000 field-flattening lenses -> razor focus on CMOS!");
+  });
+  document.getElementById("btn-m78-p2").addEventListener("click", () => {
+    applyOpticsPreset("tetraprism_5x_tele", 2.8, 0, 0.0, true, false, true, 0,
+      "5x TETRAPRISM TELEPHOTO (f/2.8): 4-bounce Total Internal Reflection inside solid n=1.85 H-LaK glass extends optical path!");
+  });
+  document.getElementById("btn-m78-p3").addEventListener("click", () => {
+    applyOpticsPreset("ultrawide_120_retro", 2.2, 22, 0.0, true, false, true, 0,
+      "120-DEG ULTRAWIDE RETROFOCUS 6P: Wide sweeping negative front meniscus funneling 22-deg off-axis beams onto CMOS!");
+  });
+  document.getElementById("btn-m78-p4").addEventListener("click", () => {
+    applyOpticsPreset("periscope_90_tele", 3.0, 0, 0.0, true, false, true, 0,
+      "90-DEG PERISCOPE TELEPHOTO: Vertical top entry -> 45-deg TIR prism fold -> horizontal 4-element telephoto barrel!");
+  });
+  document.getElementById("btn-m78-p5").addEventListener("click", () => {
+    applyOpticsPreset("spherical_singlet_control", 1.78, 0, 0.0, false, true, true, 1,
+      "SPHERICAL SINGLET CONTROL (UNCOATED): Massive spherical aberration caustic, ghost reflections & rainbow LCA!");
+  });
+  document.getElementById("btn-m78-reset").addEventListener("click", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("smartphone_optics_40", true);
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -12515,6 +12663,37 @@
     updateTelemetry(items, sev, s.outcome || "M249 SAW THERMOMECHANICAL MELTDOWN ACTIVE");
   }
 
+  function renderTab78SmartphoneOptics40() {
+    let s = {};
+    let sd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_optics_status_json", "string", [], []) || "{}");
+        sd = JSON.parse(pe3dMod.ccall("pe3d_optics_spot_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (sd && sd.spectral) drawOpticsSpotCanvas(sd);
+
+    ctx.fillStyle = "#070a12"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#7dd3fc"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 122: 3D Smartphone Multi-Element Aspheric, Gullwing & Tetraprism Computational Optics Lab", 22, 30);
+
+    const items = [
+      ["Optical Architecture", `${s.scenario || "7P Gullwing Main"} | Elements: ${s.elements ?? 7} (${s.surfaces ?? 16} surf) | TIR Bounces: ${s.tir_bounces ?? 0}`],
+      ["Materials & Aperture", `${s.materials || "COP + OKP4 + EP5000"} | f/${Number(s.f_number ?? 1.78).toFixed(2)} | EFL: ${Number(s.focal_mm ?? 6.2).toFixed(1)} mm`],
+      ["Sharpness & Diffraction", `RMS Spot: ${Number(s.rms_um ?? 3.4).toFixed(2)} um | Airy Disk: ${Number(s.airy_um ?? 2.4).toFixed(2)} um | MTF50: ${Number(s.mtf50 ?? 85).toFixed(0)} lp/mm`],
+      ["Chromatic & Field Control", `Longitudinal CA: ${Number(s.lca_um ?? 29.9).toFixed(1)} um | Lateral CA: ${Number(s.tca_um ?? 0.0).toFixed(1)} um | CRA: ${Number(s.cra_deg ?? 0.0).toFixed(1)} deg`],
+      ["AR Coating & Throughput", `Transmission: ${Number(s.trans_pct ?? 94.0).toFixed(1)}% (${s.ar_coated ? "MgF2/TiO2 AR" : "Bare Fresnel"}) | Ghost Flare: ${Number(s.ghost_pct ?? 0.0).toFixed(2)}% | Focused: ${s.rays_focused ?? 77} rays`],
+    ];
+    const sev = (Number(s.rms_um ?? 0) > 35 || !s.ar_coated) ? "warn" : "safe";
+    const banner = s.tir_bounces === 4
+      ? "5x TETRAPRISM 4-BOUNCE TIR ACTIVE: FOLDING 12.5 mm GLASS PATH INSIDE ULTRA-THIN SMARTPHONE MODULE!"
+      : (Number(s.rms_um ?? 10) < 8.0
+        ? "DIFFRACTION-GRADE ASPHERIC GULLWING FOCUS: 7-WAVELENGTH SELLMEIER DISPERSION CONVERGING ON CMOS!"
+        : "LIVE SPECTRAL RAYTRACE ACTIVE: INSPECT SPHERICAL CAUSTIC, CHROMATIC LCA & AR COATING THROUGHPUT!");
+    updateTelemetry(items, sev, banner);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -12632,6 +12811,7 @@
     else if (activeTab === "liquid_metals_37") renderTab75LiquidMetals37();
     else if (activeTab === "solar_surface_38") renderTab76SolarSurface38();
     else if (activeTab === "m249_meltdown_39") renderTab77M249Meltdown39();
+    else if (activeTab === "smartphone_optics_40") renderTab78SmartphoneOptics40();
     else renderMillingEmMultiscale();
   }
 

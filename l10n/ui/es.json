@@ -874,5 +874,21 @@
   "ui.m77_btn_p3": "Chispas Ti",
   "ui.m77_btn_p4": "Sin Supresor",
   "ui.m77_burst": "¡Cargar +200 Más!",
-  "ui.m77_reset": "Reiniciar M249"
+  "ui.m77_reset": "Reiniciar M249",
+  "showcase.smartphone_optics_40": "Óptica 3D de cámaras de smartphone: 7P asférica Gullwing, tetraprisma 5x (4x TIR), gran angular 120°, dispersión Sellmeier y capa AR",
+  "ui.m78_scen": "Arquitectura de lente de smartphone",
+  "ui.m78_view": "Cámara de laboratorio óptico 3D",
+  "ui.m78_fnum": "Apertura de diafragma (f/#)",
+  "ui.m78_field": "Ángulo de campo incidente (°)",
+  "ui.m78_focus": "Desplazamiento VCM / sensor (mm)",
+  "ui.m78_ar": "Recubrimiento AR multicapa MgF2/TiO2",
+  "ui.m78_ghost": "Trazar reflejos fantasma de Fresnel",
+  "ui.m78_spec": "Espectro Sellmeier de 7 longitudes (435-695 nm)",
+  "ui.m78_plot": "Desplazamiento focal cromático z(λ) y disco Airy (um)",
+  "ui.m78_btn_p1": "7P Gullwing",
+  "ui.m78_btn_p2": "5x Tetraprisma",
+  "ui.m78_btn_p3": "120° Gran Ang.",
+  "ui.m78_btn_p4": "90° Periscopio",
+  "ui.m78_btn_p5": "Aberr. esférica",
+  "ui.m78_reset": "Reiniciar óptica"
 }

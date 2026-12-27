@@ -3,14 +3,14 @@
 // Injects Cross-Origin-Opener-Policy & Cross-Origin-Embedder-Policy headers on same-origin
 // navigations and WASM pthread worker scripts (matching DriveSim / Progressive Engine fs::ThreadPool)
 // so SharedArrayBuffer & Emscripten pthreads work natively on GitHub Pages.
-const CACHE_NAME = "material-simulator-v10-coi-119";
+const CACHE_NAME = "material-simulator-v10-coi-120";
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./styles.css?v=29",
-  "./app.js?v=123",
+  "./app.js?v=124",
   "./webgpu_mpm_compute.js?v=28",
-  "./quasiray_webgpu.js?v=123",
+  "./quasiray_webgpu.js?v=124",
   "./physics_audio.js?v=28",
   "./hp_worker.js",
   "./manifest.webmanifest",

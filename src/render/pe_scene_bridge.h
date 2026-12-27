@@ -64,6 +64,7 @@
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/lab_curve_fitting_studio_solver.h"
 #include "physics/m249_meltdown_3d_solver.h"
+#include "physics/smartphone_optics_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -1888,6 +1889,32 @@ struct M249MeltdownPeScene {
 [[nodiscard]] M249MeltdownPeScene buildM249Meltdown3DPEScene(const M249Meltdown3DSolver& sim);
 void syncM249Meltdown3DPEScene(M249MeltdownPeScene& pe_scene, const M249Meltdown3DSolver& sim);
 void setM249MeltdownCameraView(M249MeltdownPeScene& pe_scene, int view_idx);
+
+/// Scene 122 (Tab #78): 3D Smartphone Multi-Element Aspheric & Tetraprism Computational Optics Lab --
+/// Exact half-cutaway 3D even-asphere gullwing lenses (7P Main, 5x 4-Bounce Tetraprism, 120-deg Ultrawide,
+/// 90-deg Periscope, Spherical Control), custom GLSL physical glass + iridescent MgF2/TiO2 AR coating shader,
+/// single-draw-call batched 7-wavelength volumetric laser rays, copper VCM actuator, 6-blade iris & CMOS die!
+struct SmartphoneOpticsPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Group> barrel_group;
+  std::shared_ptr<fs::Group> sensor_group;
+  std::shared_ptr<fs::Mesh> stop_top_blade;
+  std::shared_ptr<fs::Mesh> stop_bot_blade;
+  std::shared_ptr<fs::Mesh> rays_mesh;
+  std::shared_ptr<fs::Mesh> cmos_die_mesh;
+  std::vector<fs::UniformPtr> glass_param_uniforms;
+  fs::UniformPtr beam_time_u;
+  fs::UniformPtr cmos_spot_u;
+  fs::UniformPtr cmos_time_u;
+  double z_center_mm = 4.5;
+  double scale = 0.10;
+  int view_mode = 0;  // 0=3/4 Cutaway Hero, 1=Zemax Side Profile, 2=CMOS Focus Macro, 3=Front AR Glass Hero
+};
+
+[[nodiscard]] SmartphoneOpticsPeScene buildSmartphoneOptics3DPEScene(const SmartphoneOptics3DSolver& sim);
+void syncSmartphoneOptics3DPEScene(SmartphoneOpticsPeScene& pe_scene, const SmartphoneOptics3DSolver& sim);
+void setSmartphoneOpticsCameraView(SmartphoneOpticsPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

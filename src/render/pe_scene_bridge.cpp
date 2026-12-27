@@ -30571,6 +30571,835 @@ void syncM249Meltdown3DPEScene(M249MeltdownPeScene& pe_scene, const M249Meltdown
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 122 (Tab #78): 3D Smartphone Multi-Element Aspheric & Tetraprism Computational Optics Lab
+//   - Precision Half-Section 3D Cutaway Even-Aspheric Gullwing Lenses (COP, OKP4, EP5000, N-BK7, H-LaK)
+//   - Exact 4-Bounce Solid H-LaK Glass Tetraprism (68/46/46/68 deg TIR) & 90-deg Periscope Fold Prism
+//   - Custom GLSL Physical Glass + Multi-Layer MgF2/TiO2 Iridescent AR Coating Shader (`kOpticsGlassFS`)
+//   - Single-Draw-Call Batched 7-Wavelength Volumetric Spectral Laser Beams (`kOpticsBeamFS`)
+//   - Iridescent Silicon Bayer CMOS Sensor Die with Live Spectral Caustic Focal Spot (`kCmosSensorFS`)
+// ============================================================================
+namespace {
+
+const char* const kOpticsGlassVS = R"GLSL(
+varying vec3 vWorldPos;
+varying vec3 vWorldNorm;
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vWorldNorm = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)GLSL";
+
+const char* const kOpticsGlassFS = R"GLSL(
+varying vec3 vWorldPos;
+varying vec3 vWorldNorm;
+varying vec2 vUv;
+uniform vec4 uGlassTint;     // rgb = glass body tint, w = refractive index nd (1.52 .. 1.85)
+uniform vec4 uOpticsParams;  // x = time_s, y = ar_coated (0/1), z = is_ir_cut (0/1), w = is_prism (0/1)
+
+void main() {
+  vec3 N = normalize(vWorldNorm) * (gl_FrontFacing ? 1.0 : -1.0);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  float ndotv = max(dot(N, V), 0.001);
+
+  float nd = uGlassTint.w;
+  float arCoated = uOpticsParams.y;
+  float isIrCut = uOpticsParams.z;
+  float isPrism = uOpticsParams.w;
+  float isCutFace = smoothstep(0.82, 0.96, vUv.x);
+
+  // Exact Schlick Fresnel reflection from real refractive index n_d
+  float r0 = (nd - 1.0) / (nd + 1.0);
+  r0 = r0 * r0;
+  float fres = r0 + (1.0 - r0) * pow(1.0 - ndotv, 4.2);
+
+  // Quarter-wave multi-layer MgF2 / TiO2 AR coating thin-film interference sheen (emerald-cyan -> violet-magenta!)
+  float phase = (1.0 - ndotv) * 4.8 + nd * 1.4;
+  vec3 arSheen = mix(vec3(0.14, 0.92, 0.72), vec3(0.72, 0.24, 1.00), 0.5 + 0.5 * sin(phase));
+  if (isIrCut > 0.5) {
+    // Dichroic IR-Cut glass filter: vivid cyan-sapphire / magenta interference reflection!
+    arSheen = mix(vec3(0.08, 0.72, 1.00), vec3(0.95, 0.20, 0.62), smoothstep(0.15, 0.85, 1.0 - ndotv));
+  }
+
+  // Dual darkroom optical lab studio softbox specular reflections
+  vec3 L1 = normalize(vec3(0.45, 0.82, 0.58));
+  vec3 L2 = normalize(vec3(-0.62, 0.52, 0.60));
+  vec3 H1 = normalize(L1 + V);
+  vec3 H2 = normalize(L2 + V);
+  float spec1 = pow(max(dot(N, H1), 0.0), 140.0);
+  float spec2 = pow(max(dot(N, H2), 0.0), 96.0);
+
+  vec3 bodyCol = uGlassTint.rgb * (0.28 + 0.42 * ndotv);
+  vec3 reflCol = (arCoated > 0.5)
+      ? mix(vec3(0.75, 0.88, 1.00), arSheen, 0.72) * (0.45 + 1.55 * fres)
+      : vec3(1.00, 0.98, 0.95) * (0.65 + 2.25 * fres);
+
+  // Crisp polished cutaway cross-section profile highlight so EVERY gullwing M/W wave pops razor-sharp!
+  float rimEdge = smoothstep(0.90, 1.00, vUv.y) + isCutFace * (0.65 + 0.55 * (1.0 - abs(vUv.y - 0.5) * 1.6));
+  vec3 cutGlow = mix(uGlassTint.rgb, vec3(0.78, 0.94, 1.00), 0.62) * rimEdge * 0.85;
+  vec3 specCol = ((arCoated > 0.5) ? mix(vec3(1.0), arSheen, 0.45) : vec3(1.0)) * (spec1 * 1.45 + spec2 * 0.75);
+
+  if (isPrism > 0.5) {
+    // High-index H-LaK (n=1.85) Tetraprism / Periscope diamond clarity + internal TIR mirror facet gleam!
+    bodyCol = vec3(0.24, 0.68, 0.88) * (0.22 + 0.35 * (1.0 - ndotv));
+    reflCol *= 1.15;
+  }
+
+  vec3 col = bodyCol + reflCol * (isCutFace > 0.5 ? 0.55 : 0.92) + cutGlow + specCol;
+  float alpha = clamp(
+      (isPrism > 0.5 ? 0.14 : 0.18) + fres * (arCoated > 0.5 ? 0.44 : 0.62) + isCutFace * 0.34 + (spec1 + spec2) * 0.48,
+      0.14, 0.82);
+
+  #ifdef TONE_MAPPING
+    col = toneMapping(col);
+  #endif
+  gl_FragColor = linearToOutputTexel(vec4(col, alpha));
+}
+)GLSL";
+
+const char* const kOpticsBeamVS = R"GLSL(
+varying vec3 vWorldPos;
+varying vec3 vWorldNorm;
+varying vec3 vCol;
+varying vec2 vUv;
+void main() {
+  vCol = color;
+  vUv = uv;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vWorldNorm = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)GLSL";
+
+const char* const kOpticsBeamFS = R"GLSL(
+varying vec3 vWorldPos;
+varying vec3 vWorldNorm;
+varying vec3 vCol;
+varying vec2 vUv;
+uniform vec4 uBeamTime;  // x = time_s
+
+void main() {
+  vec3 N = normalize(vWorldNorm);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  float center = pow(max(abs(dot(N, V)), 0.0), 1.45);
+  // Subtle coherent photon wave pulse traveling along the optical axis through every lens & TIR bounce!
+  float pulse = 0.88 + 0.16 * sin(vUv.x * 14.0 - uBeamTime.x * 6.5);
+  vec3 core = mix(vCol, vec3(1.0, 0.98, 0.94), 0.36 * center * center);
+  vec3 col = core * (0.24 + 1.12 * center) * pulse;
+  float alpha = clamp(0.18 + 0.78 * center, 0.0, 0.95);
+  #ifdef TONE_MAPPING
+    col = toneMapping(col);
+  #endif
+  gl_FragColor = linearToOutputTexel(vec4(col, alpha));
+}
+)GLSL";
+
+const char* const kCmosSensorVS = R"GLSL(
+varying vec3 vWorldPos;
+varying vec3 vWorldNorm;
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vWorldNorm = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)GLSL";
+
+const char* const kCmosSensorFS = R"GLSL(
+varying vec3 vWorldPos;
+varying vec3 vWorldNorm;
+varying vec2 vUv;
+uniform vec4 uCmosSpot;  // x = spotY_mm, y = rms_um, z = lca_um, w = tca_um
+uniform vec4 uCmosTime;  // x = time_s, y = full_spectrum (0/1)
+
+void main() {
+  vec3 N = normalize(vWorldNorm);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  float ndotv = max(dot(N, V), 0.001);
+
+  // Outer gold bond-wire readout pad frame surrounding the active Bayer silicon pixel array
+  float border = max(smoothstep(0.09, 0.05, min(vUv.x, 1.0 - vUv.x)),
+                     smoothstep(0.09, 0.05, min(vUv.y, 1.0 - vUv.y)));
+  vec3 goldPad = vec3(0.86, 0.64, 0.22) * (0.45 + 0.55 * ndotv);
+
+  // Microscopic Quad-Bayer RGB microlens grid diffraction iridescence across the silicon die
+  float gx = sin(vUv.x * 190.0) * 0.5 + 0.5;
+  float gy = sin(vUv.y * 190.0) * 0.5 + 0.5;
+  float microGrid = 0.84 + 0.16 * gx * gy;
+  vec3 irid = 0.5 + 0.5 * cos(vec3(0.0, 2.09, 4.18) + (1.0 - ndotv) * 6.5 + (vUv.x + vUv.y) * 4.0);
+  vec3 silicon = (vec3(0.05, 0.08, 0.15) + irid * 0.12 * pow(1.0 - ndotv, 1.6)) * microGrid;
+
+  // Live Blazing Spectral Focal Caustic Spot centered at exact ray-traced image height on the CMOS die!
+  float spotV = clamp(0.5 + uCmosSpot.x / 6.8, 0.08, 0.92);
+  vec2 dSpot = vec2(vUv.x - 0.5, vUv.y - spotV);
+  float sig = clamp(0.014 + uCmosSpot.y * 0.0018, 0.014, 0.18);
+  float core = exp(-dot(dSpot, dSpot) / (2.0 * sig * sig));
+  // Chromatic fringe spread (blue vs red displacement when spherical/chromatic aberration is high!)
+  float cOff = clamp(uCmosSpot.z * 0.00025 + uCmosSpot.w * 0.0005, 0.0, 0.08);
+  vec2 dBlue = dSpot + vec2(0.0, +cOff);
+  vec2 dRed  = dSpot + vec2(0.0, -cOff);
+  float gBlue = exp(-dot(dBlue, dBlue) / (2.0 * sig * sig * 1.45));
+  float gRed  = exp(-dot(dRed, dRed)   / (2.0 * sig * sig * 1.45));
+  vec3 spotCol = (uCmosTime.y > 0.5)
+      ? (vec3(0.25, 0.55, 1.8) * gBlue + vec3(1.8, 0.35, 0.15) * gRed + vec3(2.8, 2.6, 2.2) * core)
+      : (vec3(0.35, 2.8, 0.85) * core * 1.4);
+
+  vec3 col = mix(silicon + spotCol * (0.75 + 0.35 * (0.018 / sig)), goldPad, border);
+  #ifdef TONE_MAPPING
+    col = toneMapping(col);
+  #endif
+  gl_FragColor = linearToOutputTexel(vec4(col, 1.0));
+}
+)GLSL";
+
+// Build exact 180-deg back-half-cutaway 3D revolved lens geometry directly from the C++ even-asphere equation!
+std::shared_ptr<fs::BufferGeometry> buildAsphericHalfLensGeo(
+    const AsphericSurface& s_front, const AsphericSurface& s_back, double z_center_mm, double sc) {
+  constexpr int kRad = 22;
+  constexpr int kPhi = 26;
+  constexpr double kPi = 3.14159265358979323846;
+
+  const double r_max = std::max(s_front.aperture_r_mm, s_back.aperture_r_mm);
+  std::vector<float> pos, nrm, uvs;
+  std::vector<std::uint32_t> idx;
+
+  auto pushV = [&](double sx, double sy, double sz, double nx, double ny, double nz, double u, double v) -> std::uint32_t {
+    const auto id = static_cast<std::uint32_t>(pos.size() / 3);
+    pos.push_back(static_cast<float>(sx)); pos.push_back(static_cast<float>(sy)); pos.push_back(static_cast<float>(sz));
+    const double nl = std::sqrt(nx * nx + ny * ny + nz * nz);
+    const double inv = (nl > 1e-12) ? (1.0 / nl) : 1.0;
+    nrm.push_back(static_cast<float>(nx * inv)); nrm.push_back(static_cast<float>(ny * inv)); nrm.push_back(static_cast<float>(nz * inv));
+    uvs.push_back(static_cast<float>(u)); uvs.push_back(static_cast<float>(v));
+    return id;
+  };
+  auto pushQuad = [&](std::uint32_t a, std::uint32_t b, std::uint32_t c, std::uint32_t d) {
+    idx.push_back(a); idx.push_back(b); idx.push_back(c);
+    idx.push_back(a); idx.push_back(c); idx.push_back(d);
+  };
+
+  auto addRevolvedSurface = [&](const AsphericSurface& s, bool is_back) {
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+    for (int ir = 0; ir <= kRad; ++ir) {
+      const double fr = static_cast<double>(ir) / static_cast<double>(kRad);
+      const double r = fr * r_max;
+      double sag = 0.0, dsdr = 0.0;
+      SmartphoneOptics3DSolver::evalAsphericSag(s, std::min(r, s.aperture_r_mm), sag, dsdr);
+      const double x_sc = (s.z0_mm + sag - z_center_mm) * sc;
+      for (int ip = 0; ip <= kPhi; ++ip) {
+        const double phi = 0.5 * kPi + kPi * (static_cast<double>(ip) / static_cast<double>(kPhi));
+        const double cp = std::cos(phi);  // <= 0 (back half-shell Z <= 0!)
+        const double sp = std::sin(phi);  // +1 .. -1 (vertical Y)
+        const double y_sc = 0.46 + r * sp * sc;
+        const double z_sc = r * cp * sc;
+        double nx = is_back ? 1.0 : -1.0;
+        double ny = (is_back ? -dsdr : dsdr) * sp;
+        double nz = (is_back ? -dsdr : dsdr) * cp;
+        pushV(x_sc, y_sc, z_sc, nx, ny, nz, 0.0, fr);
+      }
+    }
+    const std::uint32_t stride = static_cast<std::uint32_t>(kPhi + 1);
+    for (int ir = 0; ir < kRad; ++ir) {
+      for (int ip = 0; ip < kPhi; ++ip) {
+        const std::uint32_t a = base + static_cast<std::uint32_t>(ir) * stride + static_cast<std::uint32_t>(ip);
+        const std::uint32_t b = a + stride;
+        const std::uint32_t c = b + 1u;
+        const std::uint32_t d = a + 1u;
+        if (is_back) pushQuad(a, b, c, d);
+        else         pushQuad(a, d, c, b);
+      }
+    }
+  };
+
+  addRevolvedSurface(s_front, false);
+  addRevolvedSurface(s_back, true);
+
+  // Outer cylindrical lens flange rim connecting front aperture to back aperture across phi in [pi/2, 3*pi/2]
+  {
+    double sag_f = 0.0, sag_b = 0.0, dummy = 0.0;
+    SmartphoneOptics3DSolver::evalAsphericSag(s_front, s_front.aperture_r_mm, sag_f, dummy);
+    SmartphoneOptics3DSolver::evalAsphericSag(s_back, s_back.aperture_r_mm, sag_b, dummy);
+    const double xf = (s_front.z0_mm + sag_f - z_center_mm) * sc;
+    const double xb = (s_back.z0_mm + sag_b - z_center_mm) * sc;
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+    for (int ip = 0; ip <= kPhi; ++ip) {
+      const double phi = 0.5 * kPi + kPi * (static_cast<double>(ip) / static_cast<double>(kPhi));
+      const double cp = std::cos(phi), sp = std::sin(phi);
+      const double y_sc = 0.46 + r_max * sp * sc;
+      const double z_sc = r_max * cp * sc;
+      pushV(xf, y_sc, z_sc, 0.0, sp, cp, 0.25, 1.0);
+      pushV(xb, y_sc, z_sc, 0.0, sp, cp, 0.25, 1.0);
+    }
+    for (int ip = 0; ip < kPhi; ++ip) {
+      const std::uint32_t a = base + static_cast<std::uint32_t>(ip * 2);
+      pushQuad(a, a + 1u, a + 3u, a + 2u);
+    }
+  }
+
+  // Polished planar cross-section cutaway cap on Z = 0 facing the viewer (uv.x = 1.0 -> gleaming gullwing profile!)
+  for (double y_sign : {+1.0, -1.0}) {
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+    for (int ir = 0; ir <= kRad; ++ir) {
+      const double fr = static_cast<double>(ir) / static_cast<double>(kRad);
+      const double r = fr * r_max;
+      double sag_f = 0.0, sag_b = 0.0, dummy = 0.0;
+      SmartphoneOptics3DSolver::evalAsphericSag(s_front, std::min(r, s_front.aperture_r_mm), sag_f, dummy);
+      SmartphoneOptics3DSolver::evalAsphericSag(s_back, std::min(r, s_back.aperture_r_mm), sag_b, dummy);
+      const double xf = (s_front.z0_mm + sag_f - z_center_mm) * sc;
+      const double xb = (s_back.z0_mm + sag_b - z_center_mm) * sc;
+      const double y_sc = 0.46 + y_sign * r * sc;
+      pushV(xf, y_sc, 0.0, 0.0, 0.0, 1.0, 1.0, fr);
+      pushV(xb, y_sc, 0.0, 0.0, 0.0, 1.0, 1.0, fr);
+    }
+    for (int ir = 0; ir < kRad; ++ir) {
+      const std::uint32_t a = base + static_cast<std::uint32_t>(ir * 2);
+      if (y_sign > 0.0) pushQuad(a, a + 1u, a + 3u, a + 2u);
+      else              pushQuad(a, a + 2u, a + 3u, a + 1u);
+    }
+  }
+
+  auto geo = fs::make<fs::BufferGeometry>();
+  geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  geo->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo->setAttribute("uv", fs::attr(std::move(uvs), 2));
+  geo->setIndex(idx);
+  geo->computeBoundingSphere();
+  return geo;
+}
+
+// Build exact 3D extruded glass prism mesh for either the 4-Bounce Tetraprism or 90-deg Right-Angle Periscope!
+std::shared_ptr<fs::BufferGeometry> buildExtrudedGlassPrismGeo(
+    const std::vector<std::array<double, 2>>& poly_zy_mm, double z_center_mm, double half_depth_mm, double sc) {
+  std::vector<float> pos, nrm, uvs;
+  std::vector<std::uint32_t> idx;
+  auto pushV = [&](double sx, double sy, double sz, double nx, double ny, double nz, double u, double v) -> std::uint32_t {
+    const auto id = static_cast<std::uint32_t>(pos.size() / 3);
+    pos.push_back(static_cast<float>(sx)); pos.push_back(static_cast<float>(sy)); pos.push_back(static_cast<float>(sz));
+    const double nl = std::sqrt(nx * nx + ny * ny + nz * nz);
+    const double inv = (nl > 1e-12) ? (1.0 / nl) : 1.0;
+    nrm.push_back(static_cast<float>(nx * inv)); nrm.push_back(static_cast<float>(ny * inv)); nrm.push_back(static_cast<float>(nz * inv));
+    uvs.push_back(static_cast<float>(u)); uvs.push_back(static_cast<float>(v));
+    return id;
+  };
+
+  const double z_back = -half_depth_mm * sc;
+  const double z_front = +0.008;  // Sliced cleanly open at Z ≈ 0 so all internal TIR rays shine vividly inside!
+  const std::size_t n = poly_zy_mm.size();
+
+  // Compute polygon centroid for fan triangulation of front & back cutaway faces
+  double cz = 0.0, cy = 0.0;
+  for (const auto& p : poly_zy_mm) { cz += p[0]; cy += p[1]; }
+  cz /= static_cast<double>(n); cy /= static_cast<double>(n);
+
+  // Back cap (Z = z_back) and Front polished cutaway face (Z = z_front, uv.x = 1.0!)
+  for (int side = 0; side < 2; ++side) {
+    const double zs = (side == 0) ? z_back : z_front;
+    const double nz = (side == 0) ? -1.0 : +1.0;
+    const double u_tag = (side == 0) ? 0.15 : 1.0;
+    const std::uint32_t cid = pushV((cz - z_center_mm) * sc, 0.46 + cy * sc, zs, 0.0, 0.0, nz, u_tag, 0.2);
+    std::vector<std::uint32_t> ring;
+    for (const auto& p : poly_zy_mm) {
+      ring.push_back(pushV((p[0] - z_center_mm) * sc, 0.46 + p[1] * sc, zs, 0.0, 0.0, nz, u_tag, 0.98));
+    }
+    for (std::size_t i = 0; i < n; ++i) {
+      const std::uint32_t a = ring[i], b = ring[(i + 1) % n];
+      if (side == 1) { idx.push_back(cid); idx.push_back(a); idx.push_back(b); }
+      else           { idx.push_back(cid); idx.push_back(b); idx.push_back(a); }
+    }
+  }
+
+  // Polished TIR mirror & refraction side facets
+  for (std::size_t i = 0; i < n; ++i) {
+    const auto& p0 = poly_zy_mm[i];
+    const auto& p1 = poly_zy_mm[(i + 1) % n];
+    const double ex = p1[0] - p0[0], ey = p1[1] - p0[1];
+    const double nx = ey, ny = -ex;
+    const std::uint32_t a = pushV((p0[0] - z_center_mm) * sc, 0.46 + p0[1] * sc, z_back,  nx, ny, 0.0, 0.0, 0.5);
+    const std::uint32_t b = pushV((p1[0] - z_center_mm) * sc, 0.46 + p1[1] * sc, z_back,  nx, ny, 0.0, 0.0, 0.5);
+    const std::uint32_t c = pushV((p1[0] - z_center_mm) * sc, 0.46 + p1[1] * sc, z_front, nx, ny, 0.0, 0.0, 1.0);
+    const std::uint32_t d = pushV((p0[0] - z_center_mm) * sc, 0.46 + p0[1] * sc, z_front, nx, ny, 0.0, 0.0, 1.0);
+    idx.push_back(a); idx.push_back(b); idx.push_back(c);
+    idx.push_back(a); idx.push_back(c); idx.push_back(d);
+  }
+
+  auto geo = fs::make<fs::BufferGeometry>();
+  geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  geo->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo->setAttribute("uv", fs::attr(std::move(uvs), 2));
+  geo->setIndex(idx);
+  geo->computeBoundingSphere();
+  return geo;
+}
+
+// Build single-draw-call batched 6-sided volumetric cylindrical laser filaments for ALL traced spectral rays + ghosts!
+void populateBatchedOpticalRaysGeo(
+    fs::BufferGeometry& geo, const std::vector<TracedOpticalRay>& rays, double z_center_mm, double sc) {
+  constexpr int kSides = 6;
+  constexpr double kTwoPi = 6.28318530717958647692;
+  std::vector<float> pos, nrm, col, uvs;
+  std::vector<std::uint32_t> idx;
+
+  for (const auto& ray : rays) {
+    if (ray.points_mm.size() < 2) continue;
+    const double rad = ray.is_ghost ? 0.0022 : 0.0036;
+    const double gain = ray.is_ghost ? std::clamp(ray.transmittance * 1.65, 0.14, 0.55)
+                                     : std::clamp(0.45 + 0.72 * ray.transmittance, 0.35, 1.25);
+    const float cr = static_cast<float>(ray.rgb[0] * gain);
+    const float cg = static_cast<float>(ray.rgb[1] * gain);
+    const float cb = static_cast<float>(ray.rgb[2] * gain);
+
+    double cum_len = 0.0;
+    for (std::size_t s = 0; s + 1 < ray.points_mm.size(); ++s) {
+      const auto& a_mm = ray.points_mm[s];
+      const auto& b_mm = ray.points_mm[s + 1];
+      const double ax = (a_mm[2] - z_center_mm) * sc, ay = 0.46 + a_mm[1] * sc, az = a_mm[0] * sc;
+      const double bx = (b_mm[2] - z_center_mm) * sc, by = 0.46 + b_mm[1] * sc, bz = b_mm[0] * sc;
+      const double dx = bx - ax, dy = by - ay, dz = bz - az;
+      const double seg_l = std::sqrt(dx * dx + dy * dy + dz * dz);
+      if (seg_l < 1e-5) continue;
+      const double tx = dx / seg_l, ty = dy / seg_l, tz = dz / seg_l;
+      // Robust orthonormal frame (u, v) perpendicular to beam direction t
+      double ux = 0.0, uy = 0.0, uz = 1.0;
+      if (std::abs(tz) > 0.90) { ux = 0.0; uy = 1.0; uz = 0.0; }
+      // v = normalize(cross(t, u)), u = cross(v, t)
+      double vx = ty * uz - tz * uy, vy = tz * ux - tx * uz, vz = tx * uy - ty * ux;
+      const double vl = std::sqrt(vx * vx + vy * vy + vz * vz);
+      vx /= vl; vy /= vl; vz /= vl;
+      ux = vy * tz - vz * ty; uy = vz * tx - vx * tz; uz = vx * ty - vy * tx;
+
+      const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+      for (int k = 0; k < kSides; ++k) {
+        const double ang = kTwoPi * static_cast<double>(k) / static_cast<double>(kSides);
+        const double ca = std::cos(ang), sa = std::sin(ang);
+        const double nx = ux * ca + vx * sa;
+        const double ny = uy * ca + vy * sa;
+        const double nz = uz * ca + vz * sa;
+        // Start ring vertex
+        pos.push_back(static_cast<float>(ax + nx * rad));
+        pos.push_back(static_cast<float>(ay + ny * rad));
+        pos.push_back(static_cast<float>(az + nz * rad));
+        nrm.push_back(static_cast<float>(nx)); nrm.push_back(static_cast<float>(ny)); nrm.push_back(static_cast<float>(nz));
+        col.push_back(cr); col.push_back(cg); col.push_back(cb);
+        uvs.push_back(static_cast<float>(cum_len * 3.0)); uvs.push_back(0.0f);
+        // End ring vertex
+        pos.push_back(static_cast<float>(bx + nx * rad));
+        pos.push_back(static_cast<float>(by + ny * rad));
+        pos.push_back(static_cast<float>(bz + nz * rad));
+        nrm.push_back(static_cast<float>(nx)); nrm.push_back(static_cast<float>(ny)); nrm.push_back(static_cast<float>(nz));
+        col.push_back(cr); col.push_back(cg); col.push_back(cb);
+        uvs.push_back(static_cast<float>((cum_len + seg_l) * 3.0)); uvs.push_back(1.0f);
+      }
+      for (int k = 0; k < kSides; ++k) {
+        const std::uint32_t k0 = base + static_cast<std::uint32_t>(k * 2);
+        const std::uint32_t k1 = base + static_cast<std::uint32_t>(((k + 1) % kSides) * 2);
+        idx.push_back(k0); idx.push_back(k0 + 1u); idx.push_back(k1 + 1u);
+        idx.push_back(k0); idx.push_back(k1 + 1u); idx.push_back(k1);
+      }
+      cum_len += seg_l;
+    }
+  }
+
+  if (pos.empty()) {
+    pos = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+    nrm = {0, 1, 0, 0, 1, 0, 0, 1, 0};
+    col = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+    uvs = {0, 0, 0, 0, 0, 0};
+    idx = {0, 1, 2};
+  }
+  geo.setAttribute("position", fs::attr(std::move(pos), 3));
+  geo.setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo.setAttribute("color", fs::attr(std::move(col), 3));
+  geo.setAttribute("uv", fs::attr(std::move(uvs), 2));
+  geo.setIndex(idx);
+  geo.computeBoundingSphere();
+}
+
+// Half-cutaway outer titanium camera chassis barrel (Z <= 0 half-cylinder shell)
+std::shared_ptr<fs::BufferGeometry> buildHalfCylinderShellGeo(
+    double x0, double x1, double r_in, double r_out, double y_axis) {
+  constexpr int kPhi = 28;
+  constexpr double kPi = 3.14159265358979323846;
+  std::vector<float> pos, nrm, uvs;
+  std::vector<std::uint32_t> idx;
+  auto pushV = [&](double sx, double sy, double sz, double nx, double ny, double nz) -> std::uint32_t {
+    const auto id = static_cast<std::uint32_t>(pos.size() / 3);
+    pos.push_back(static_cast<float>(sx)); pos.push_back(static_cast<float>(sy)); pos.push_back(static_cast<float>(sz));
+    const double nl = std::sqrt(nx * nx + ny * ny + nz * nz);
+    const double inv = (nl > 1e-12) ? (1.0 / nl) : 1.0;
+    nrm.push_back(static_cast<float>(nx * inv)); nrm.push_back(static_cast<float>(ny * inv)); nrm.push_back(static_cast<float>(nz * inv));
+    uvs.push_back(static_cast<float>(sx * 2.0)); uvs.push_back(static_cast<float>(sy * 2.0));
+    return id;
+  };
+  auto pushQ = [&](std::uint32_t a, std::uint32_t b, std::uint32_t c, std::uint32_t d) {
+    idx.push_back(a); idx.push_back(b); idx.push_back(c);
+    idx.push_back(a); idx.push_back(c); idx.push_back(d);
+  };
+
+  auto addCyl = [&](double r, double n_sign) {
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+    for (int i = 0; i <= kPhi; ++i) {
+      const double phi = 0.5 * kPi + kPi * static_cast<double>(i) / static_cast<double>(kPhi);
+      const double cp = std::cos(phi), sp = std::sin(phi);
+      pushV(x0, y_axis + r * sp, r * cp, 0.0, sp * n_sign, cp * n_sign);
+      pushV(x1, y_axis + r * sp, r * cp, 0.0, sp * n_sign, cp * n_sign);
+    }
+    for (int i = 0; i < kPhi; ++i) {
+      const std::uint32_t a = base + static_cast<std::uint32_t>(i * 2);
+      if (n_sign > 0.0) pushQ(a, a + 1u, a + 3u, a + 2u);
+      else              pushQ(a, a + 2u, a + 3u, a + 1u);
+    }
+  };
+  addCyl(r_out, +1.0);
+  addCyl(r_in, -1.0);
+
+  // Front & rear annular rings
+  for (int end = 0; end < 2; ++end) {
+    const double xe = (end == 0) ? x0 : x1;
+    const double nx = (end == 0) ? -1.0 : +1.0;
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+    for (int i = 0; i <= kPhi; ++i) {
+      const double phi = 0.5 * kPi + kPi * static_cast<double>(i) / static_cast<double>(kPhi);
+      const double cp = std::cos(phi), sp = std::sin(phi);
+      pushV(xe, y_axis + r_in * sp, r_in * cp, nx, 0.0, 0.0);
+      pushV(xe, y_axis + r_out * sp, r_out * cp, nx, 0.0, 0.0);
+    }
+    for (int i = 0; i < kPhi; ++i) {
+      const std::uint32_t a = base + static_cast<std::uint32_t>(i * 2);
+      if (end == 1) pushQ(a, a + 1u, a + 3u, a + 2u);
+      else          pushQ(a, a + 2u, a + 3u, a + 1u);
+    }
+  }
+
+  // Top & bottom Z=0 cutaway metallic wall faces
+  for (double ys : {+1.0, -1.0}) {
+    const std::uint32_t a = pushV(x0, y_axis + ys * r_in,  0.0, 0.0, 0.0, 1.0);
+    const std::uint32_t b = pushV(x1, y_axis + ys * r_in,  0.0, 0.0, 0.0, 1.0);
+    const std::uint32_t c = pushV(x1, y_axis + ys * r_out, 0.0, 0.0, 0.0, 1.0);
+    const std::uint32_t d = pushV(x0, y_axis + ys * r_out, 0.0, 0.0, 0.0, 1.0);
+    if (ys > 0.0) pushQ(a, b, c, d);
+    else          pushQ(a, d, c, b);
+  }
+
+  auto geo = fs::make<fs::BufferGeometry>();
+  geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  geo->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo->setAttribute("uv", fs::attr(std::move(uvs), 2));
+  geo->setIndex(idx);
+  geo->computeBoundingSphere();
+  return geo;
+}
+
+}  // namespace
+
+void setSmartphoneOpticsCameraView(SmartphoneOpticsPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+}
+
+SmartphoneOpticsPeScene buildSmartphoneOptics3DPEScene(const SmartphoneOptics3DSolver& sim) {
+  SmartphoneOpticsPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_smartphone_optics_122";
+  out.scene->background = fs::Color(0x070a12u);
+
+  const auto& s = sim.summary();
+  const auto& surfs = sim.surfaces();
+  const auto& prism = sim.prism();
+
+  out.scale = 0.10;
+  out.z_center_mm = 0.5 * s.total_track_mm;
+
+  // Clean darkroom optical laboratory lighting so anodized titanium, copper VCM coil, AR glass & lasers shine!
+  setupStudioLightingRig(*out.scene, 0.0, 0.45, 0.0, 2.2, true);
+  out.scene->add(fs::hemisphereLight(fs::Color(0xdbeafeu), fs::Color(0x111827u), 0.78));
+  auto key_l = fs::directionalLight(fs::Color(0xf1f5f9u), 1.15);
+  key_l->position.set(0.85, 1.65, 1.45);
+  out.scene->add(key_l);
+  auto rim_l = fs::directionalLight(fs::Color(0x60a5fau), 0.85);
+  rim_l->position.set(-1.10, 0.95, -0.85);
+  out.scene->add(rim_l);
+
+  auto metal_tex = proceduralBrushedMetalTexture();
+  auto bread_tex = proceduralOpticalBreadboardTexture();
+
+  // 1. Dark Anodized Precision Optical Breadboard Table (y <= 0)
+  {
+    fs::MaterialParams bp{};
+    bp.color = fs::Color(0x161b24u); bp.specular = fs::Color(0x475569u); bp.shininess = 44.0; bp.map = bread_tex;
+    auto bench = fs::make<fs::Mesh>(fs::boxGeometry(2.85, 0.06, 1.55), fs::phong(bp));
+    bench->position.set(0.0, -0.03, 0.0);
+    bench->receiveShadow = true;
+    out.scene->add(bench);
+
+    // Sleek brushed-aluminum optical rail mount cradle holding the smartphone camera module cleanly above the bench
+    fs::MaterialParams rp{};
+    rp.color = fs::Color(0x28313eu); rp.specular = fs::Color(0x94a3b8u); rp.shininess = 85.0; rp.map = metal_tex;
+    auto rail_mat = fs::phong(rp);
+    const double mod_len = std::max(0.85, s.total_track_mm * out.scale + 0.18);
+    auto rail = fs::make<fs::Mesh>(fs::boxGeometry(mod_len, 0.042, 0.24), rail_mat);
+    rail->position.set(0.0, 0.021, -0.10);
+    rail->receiveShadow = true;
+    out.scene->add(rail);
+  }
+
+  // 2. Half-Cutaway Anodized Titanium Smartphone Camera Module Chassis + Wound Copper VCM Autofocus Coil!
+  out.barrel_group = fs::make<fs::Group>();
+  {
+    fs::MaterialParams ti_p{};
+    ti_p.color = fs::Color(0x272d38u); ti_p.specular = fs::Color(0xcbd5e1u); ti_p.shininess = 96.0; ti_p.map = metal_tex;
+    auto ti_mat = fs::phong(ti_p);
+    ti_mat->patch = createMetallicIblBumpPatch(0.86, 0.22, 0.08);
+
+    fs::MaterialParams baffle_p{};
+    baffle_p.color = fs::Color(0x11141au); baffle_p.specular = fs::Color(0x334155u); baffle_p.shininess = 24.0;
+    auto baffle_mat = fs::phong(baffle_p);
+
+    fs::MaterialParams cu_p{};
+    cu_p.color = fs::Color(0xc86d32u); cu_p.specular = fs::Color(0xffd6a5u); cu_p.shininess = 140.0; cu_p.map = metal_tex;
+    auto copper_mat = fs::phong(cu_p);
+    copper_mat->patch = createMetallicIblBumpPatch(0.92, 0.18, 0.08);
+
+    double r_max_mm = 2.6;
+    for (const auto& sf : surfs) r_max_mm = std::max(r_max_mm, sf.aperture_r_mm);
+    const double x_start = (surfs.empty() ? 0.0 : (surfs.front().z0_mm - 0.35) - out.z_center_mm) * out.scale;
+    const double x_end = ((prism.active && prism.is_tetraprism) ? (prism.exit_z_mm + 0.25) : (s.total_track_mm - 0.25) - out.z_center_mm) * out.scale;
+    const double r_in = (r_max_mm + 0.16) * out.scale;
+    const double r_out = r_in + 0.048;
+
+    // Main half-cutaway space-black titanium camera barrel shell
+    auto main_barrel = fs::make<fs::Mesh>(buildHalfCylinderShellGeo(x_start, x_end, r_in, r_out, 0.46), ti_mat);
+    main_barrel->castShadow = true;
+    out.barrel_group->add(main_barrel);
+
+    // Chamfered bright-titanium sapphire camera bump bezel ring around front entrance aperture!
+    if (!(prism.active && !prism.is_tetraprism)) {
+      fs::MaterialParams bz_p{};
+      bz_p.color = fs::Color(0x64748bu); bz_p.specular = fs::Color(0xf8fafcu); bz_p.shininess = 135.0;
+      auto bz_mat = fs::phong(bz_p);
+      auto bezel = fs::make<fs::Mesh>(buildHalfCylinderShellGeo(x_start - 0.045, x_start + 0.015, r_in - 0.02, r_out + 0.025, 0.46), bz_mat);
+      out.barrel_group->add(bezel);
+    }
+
+    // Gleaming wound copper VCM (Voice-Coil Motor) autofocus electromagnetic coil wrapping the lens carrier!
+    const double vcm_x0 = x_start + (x_end - x_start) * 0.22;
+    const double vcm_x1 = x_start + (x_end - x_start) * 0.56;
+    auto vcm_coil = fs::make<fs::Mesh>(buildHalfCylinderShellGeo(vcm_x0, vcm_x1, r_out + 0.004, r_out + 0.032, 0.46), copper_mat);
+    out.barrel_group->add(vcm_coil);
+
+    // Internal matte-black anti-glare stepped baffle ridges separating lens elements
+    for (std::size_t i = 0; i + 1 < surfs.size(); i += 2) {
+      const double bx = (surfs[i].z0_mm - out.z_center_mm) * out.scale;
+      const double r_ap = (surfs[i].aperture_r_mm + 0.02) * out.scale;
+      if (r_ap < r_in - 0.01) {
+        auto baf = fs::make<fs::Mesh>(buildHalfCylinderShellGeo(bx - 0.008, bx + 0.008, r_ap, r_in + 0.002, 0.46), baffle_mat);
+        out.barrel_group->add(baf);
+      }
+    }
+
+    // Dynamic Mechanical Iris Aperture Diaphragm blades at stop_z_mm (close inward as f/1.4 -> f/8.0!)
+    const double stop_x = (s.stop_z_mm - out.z_center_mm) * out.scale;
+    out.stop_top_blade = fs::make<fs::Mesh>(fs::boxGeometry(0.012, 0.16, 0.14), baffle_mat);
+    out.stop_top_blade->position.set(stop_x, 0.46 + 0.26, -0.07);
+    out.barrel_group->add(out.stop_top_blade);
+    out.stop_bot_blade = fs::make<fs::Mesh>(fs::boxGeometry(0.012, 0.16, 0.14), baffle_mat);
+    out.stop_bot_blade->position.set(stop_x, 0.46 - 0.26, -0.07);
+    out.barrel_group->add(out.stop_bot_blade);
+
+    // 3. Exact Half-Section 3D Even-Aspheric Lenses (L1..L7 + Dichroic IR-Cut Filter!)
+    auto makeGlassMat = [&](OpticalMaterialKind mat_kind, bool is_ir, bool is_pr) {
+      fs::Vector4 tint(0.62, 0.86, 0.98, 1.5311);
+      switch (mat_kind) {
+        case OpticalMaterialKind::CopZeonex:   tint = fs::Vector4(0.60, 0.88, 1.00, 1.5311); break;  // Crystal clear COP
+        case OpticalMaterialKind::Okp4Flint:   tint = fs::Vector4(0.86, 0.68, 0.98, 1.6355); break;  // Subtle amethyst OKP4 flint
+        case OpticalMaterialKind::Ep5000Flint: tint = fs::Vector4(0.98, 0.80, 0.56, 1.6610); break;  // Warm champagne EP5000 flint
+        case OpticalMaterialKind::NBk7Glass:   tint = fs::Vector4(0.25, 0.78, 0.98, 1.5168); break;  // Dichroic IR-Cut / N-BK7
+        case OpticalMaterialKind::HLakPrism:   tint = fs::Vector4(0.46, 0.94, 0.96, 1.8503); break;  // High-index diamond H-LaK
+        default: break;
+      }
+      auto param_u = fs::uniform(fs::Vector4(0.0, sim.config().ar_coated ? 1.0 : 0.0, is_ir ? 1.0 : 0.0, is_pr ? 1.0 : 0.0));
+      out.glass_param_uniforms.push_back(param_u);
+      std::map<std::string, fs::UniformPtr> umap;
+      umap["uGlassTint"] = fs::uniform(tint);
+      umap["uOpticsParams"] = param_u;
+      fs::MaterialParams mp{};
+      mp.transparent = true;
+      mp.depthTest = true;
+      mp.depthWrite = false;
+      mp.side = fs::Side::Double;
+      mp.blending = fs::Blending::Normal;
+      mp.toneMapped = true;
+      mp.name = is_pr ? "optics_glass_prism" : "optics_glass_lens";
+      return fs::shaderMaterial(kOpticsGlassVS, kOpticsGlassFS, std::move(umap), mp);
+    };
+
+    for (std::size_t i = 0; i + 1 < surfs.size(); i += 2) {
+      const auto& sf = surfs[i];
+      const auto& sb = surfs[i + 1];
+      if (sf.mat_after == OpticalMaterialKind::Air) continue;
+      auto lgeo = buildAsphericHalfLensGeo(sf, sb, out.z_center_mm, out.scale);
+      auto lmat = makeGlassMat(sf.mat_after, sf.is_ir_cut, false);
+      auto lmesh = fs::make<fs::Mesh>(std::move(lgeo), std::move(lmat));
+      lmesh->renderOrder = 8;
+      out.barrel_group->add(std::move(lmesh));
+    }
+
+    // 4. Exact 3D Solid H-LaK Glass Tetraprism (4-Bounce TIR!) or 90-deg Right-Angle Periscope Prism!
+    if (prism.active) {
+      std::vector<std::array<double, 2>> poly;
+      if (prism.is_tetraprism) {
+        // Faceted solid H-LaK glass Tetraprism enclosing all 4 exact TIR bounce mirrors (68/46/46/68 deg)!
+        poly = {
+            {3.90, -1.50},
+            {4.65, -1.85},
+            {12.10, -1.85},
+            {13.363, -1.10},
+            {13.363, +1.50},
+            {12.60, +1.85},
+            {5.40, +1.85},
+            {3.90, +1.25},
+        };
+      } else {
+        // Classic 45-deg Right-Angle Periscope Glass Prism (top entry y=+1.95, 45-deg hypotenuse, right exit z=2.15!)
+        poly = {
+            {-0.35, +1.95},
+            {+2.15, +1.95},
+            {+2.15, -1.95},
+        };
+      }
+      auto pgeo = buildExtrudedGlassPrismGeo(poly, out.z_center_mm, prism.half_width_mm, out.scale);
+      auto pmat = makeGlassMat(prism.mat, false, true);
+      auto pmesh = fs::make<fs::Mesh>(std::move(pgeo), std::move(pmat));
+      pmesh->renderOrder = 8;
+      out.barrel_group->add(std::move(pmesh));
+    }
+  }
+  out.scene->add(out.barrel_group);
+
+  // 5. Rear Gold-Plated Sensor PCB + Iridescent Silicon Bayer CMOS Image Sensor Die!
+  out.sensor_group = fs::make<fs::Group>();
+  {
+    fs::MaterialParams pcb_p{};
+    pcb_p.color = fs::Color(0x0f3b2bu); pcb_p.specular = fs::Color(0x86efacu); pcb_p.shininess = 58.0;
+    auto pcb = fs::make<fs::Mesh>(fs::boxGeometry(0.036, 0.84, 0.84), fs::phong(pcb_p));
+    pcb->position.set(0.030, 0.46, 0.0);
+    pcb->castShadow = true;
+    out.sensor_group->add(pcb);
+
+    fs::MaterialParams ceramic_p{};
+    ceramic_p.color = fs::Color(0x1e2430u); ceramic_p.specular = fs::Color(0x94a3b8u); ceramic_p.shininess = 75.0;
+    auto ceramic = fs::make<fs::Mesh>(fs::boxGeometry(0.022, 0.72, 0.72), fs::phong(ceramic_p));
+    ceramic->position.set(0.008, 0.46, 0.0);
+    out.sensor_group->add(ceramic);
+
+    out.cmos_spot_u = fs::uniform(fs::Vector4(0.0, 4.0, 20.0, 0.0));
+    out.cmos_time_u = fs::uniform(fs::Vector4(0.0, 1.0, 0.0, 0.0));
+    std::map<std::string, fs::UniformPtr> umap;
+    umap["uCmosSpot"] = out.cmos_spot_u;
+    umap["uCmosTime"] = out.cmos_time_u;
+    fs::MaterialParams cp{};
+    cp.transparent = false;
+    cp.depthTest = true;
+    cp.depthWrite = true;
+    cp.side = fs::Side::Double;
+    cp.toneMapped = true;
+    cp.name = "optics_cmos_silicon_die";
+    auto cmos_mat = fs::shaderMaterial(kCmosSensorVS, kCmosSensorFS, std::move(umap), cp);
+    out.cmos_die_mesh = fs::make<fs::Mesh>(fs::planeGeometry(0.68, 0.68), std::move(cmos_mat));
+    out.cmos_die_mesh->rotation.y = -1.5707963;  // Normal faces -X toward the incoming optical rays!
+    out.cmos_die_mesh->position.set(-0.005, 0.46, 0.0);
+    out.sensor_group->add(out.cmos_die_mesh);
+  }
+  out.scene->add(out.sensor_group);
+
+  // 6. Single-Draw-Call Batched 7-Wavelength Volumetric Spectral Laser Beams (`kOpticsBeamFS`)!
+  {
+    auto rgeo = fs::make<fs::BufferGeometry>();
+    populateBatchedOpticalRaysGeo(*rgeo, sim.rays(), out.z_center_mm, out.scale);
+    out.beam_time_u = fs::uniform(fs::Vector4(0.0, 0.0, 0.0, 0.0));
+    std::map<std::string, fs::UniformPtr> umap;
+    umap["uBeamTime"] = out.beam_time_u;
+    fs::MaterialParams mp{};
+    mp.transparent = true;
+    mp.depthTest = true;
+    mp.depthWrite = false;
+    mp.vertexColors = true;
+    mp.side = fs::Side::Double;
+    mp.blending = fs::Blending::Additive;
+    mp.toneMapped = true;
+    mp.name = "optics_spectral_laser_beams";
+    auto bmat = fs::shaderMaterial(kOpticsBeamVS, kOpticsBeamFS, std::move(umap), mp);
+    out.rays_mesh = fs::make<fs::Mesh>(std::move(rgeo), std::move(bmat));
+    out.rays_mesh->renderOrder = 14;
+    out.rays_mesh->frustumCulled = false;
+    out.scene->add(out.rays_mesh);
+  }
+
+  out.camera = fs::perspectiveCamera(36.0, 16.0 / 10.0, 0.02, 30.0);
+  out.camera->position.set(0.30, 0.62, 1.55);
+  out.camera->lookAt(0.0, 0.46, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+  syncSmartphoneOptics3DPEScene(out, sim);
+  return out;
+}
+
+void syncSmartphoneOptics3DPEScene(SmartphoneOpticsPeScene& pe_scene, const SmartphoneOptics3DSolver& sim) {
+  const auto& cfg = sim.config();
+  const auto& s = sim.summary();
+
+  // Position CMOS sensor assembly at exact live focus_shift_mm!
+  if (pe_scene.sensor_group) {
+    const double sx = (s.sensor_z_mm - pe_scene.z_center_mm) * pe_scene.scale;
+    pe_scene.sensor_group->position.set(sx, 0.0, 0.0);
+  }
+
+  // Update dynamic 6-blade mechanical iris aperture opening as f/# changes (f/1.4 <-> f/8.0)!
+  const double stop_r_sc = s.stop_radius_mm * pe_scene.scale;
+  if (pe_scene.stop_top_blade) {
+    pe_scene.stop_top_blade->position.y = 0.46 + stop_r_sc + 0.080;
+  }
+  if (pe_scene.stop_bot_blade) {
+    pe_scene.stop_bot_blade->position.y = 0.46 - stop_r_sc - 0.080;
+  }
+
+  // Update AR-coating visual iridescence state across all glass lens & prism materials
+  for (auto& u : pe_scene.glass_param_uniforms) {
+    if (u) {
+      const auto cur = std::get<fs::Vector4>(u->value);
+      u->value = fs::Vector4(s.sim_time_s, cfg.ar_coated ? 1.0 : 0.0, cur.z, cur.w);
+    }
+  }
+
+  // Update single-draw-call batched spectral laser rays geometry
+  if (pe_scene.rays_mesh && pe_scene.rays_mesh->geometry) {
+    populateBatchedOpticalRaysGeo(*pe_scene.rays_mesh->geometry, sim.rays(), pe_scene.z_center_mm, pe_scene.scale);
+  }
+  if (pe_scene.beam_time_u) {
+    pe_scene.beam_time_u->value = fs::Vector4(s.sim_time_s, 0.0, 0.0, 0.0);
+  }
+
+  // Compute live centroid of focused rays on CMOS sensor die so the blazing caustic glow tracks field angle!
+  double spot_y = 0.0;
+  int cnt = 0;
+  for (const auto& r : sim.rays()) {
+    if (r.reached_sensor && !r.is_ghost) { spot_y += r.sensor_y_mm; ++cnt; }
+  }
+  if (cnt > 0) spot_y /= static_cast<double>(cnt);
+  if (pe_scene.cmos_spot_u) {
+    pe_scene.cmos_spot_u->value = fs::Vector4(spot_y, s.rms_spot_um, s.lca_um, s.tca_um);
+  }
+  if (pe_scene.cmos_time_u) {
+    pe_scene.cmos_time_u->value = fs::Vector4(s.sim_time_s, cfg.full_spectrum ? 1.0 : 0.0, 0.0, 0.0);
+  }
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

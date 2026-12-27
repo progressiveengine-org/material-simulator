@@ -874,5 +874,21 @@
   "ui.m77_btn_p3": "Ti Sparks",
   "ui.m77_btn_p4": "Bare M249",
   "ui.m77_burst": "Feed +200 Belt!",
-  "ui.m77_reset": "Reset M249"
+  "ui.m77_reset": "Reset M249",
+  "showcase.smartphone_optics_40": "3D Smartphone Multi-Element Aspheric & Tetraprism Optics Lab (7P Gullwing, 5x 4-Bounce TIR, 120 deg Ultrawide, Sellmeier Dispersion & AR Coating)",
+  "ui.m78_scen": "Smartphone Camera Lens Architecture",
+  "ui.m78_view": "3D Optical Lab Camera",
+  "ui.m78_fnum": "Aperture Stop (f/#)",
+  "ui.m78_field": "Incident Field Angle (deg)",
+  "ui.m78_focus": "VCM Focus / Sensor Shift (mm)",
+  "ui.m78_ar": "Multi-Layer MgF2/TiO2 AR Coating",
+  "ui.m78_ghost": "Trace Stray-Light Fresnel Ghost Flare",
+  "ui.m78_spec": "7-Wavelength Sellmeier Spectrum (435-695 nm)",
+  "ui.m78_plot": "Live Chromatic Focus Shift z(lambda) & Airy Spot Diagnostic (um)",
+  "ui.m78_btn_p1": "7P Gullwing",
+  "ui.m78_btn_p2": "5x Tetraprism",
+  "ui.m78_btn_p3": "120° Ultrawide",
+  "ui.m78_btn_p4": "90° Periscope",
+  "ui.m78_btn_p5": "Spherical Aberr.",
+  "ui.m78_reset": "Reset Optics Lab"
 }

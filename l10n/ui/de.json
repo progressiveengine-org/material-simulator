@@ -874,5 +874,21 @@
   "ui.m77_btn_p3": "Titan-Funken",
   "ui.m77_btn_p4": "Ohne Dämpfer",
   "ui.m77_burst": "+200 Schuss nachführen!",
-  "ui.m77_reset": "M249 zurücksetzen"
+  "ui.m77_reset": "M249 zurücksetzen",
+  "showcase.smartphone_optics_40": "3D-Smartphone-Kameraoptik: 7P-Gullwing-Asphären, 5x-Tetraprisma (4x TIR), 120°-Ultraweitwinkel, Sellmeier-Dispersion & AR-Vergütung",
+  "ui.m78_scen": "Smartphone-Objektivarchitektur",
+  "ui.m78_view": "3D-Optiklabor-Kamera",
+  "ui.m78_fnum": "Blendenöffnung (f/#)",
+  "ui.m78_field": "Einfallswinkel / Bildfeld (°)",
+  "ui.m78_focus": "VCM-Fokus / Sensorversatz (mm)",
+  "ui.m78_ar": "Mehrschicht-MgF2/TiO2-AR-Vergütung",
+  "ui.m78_ghost": "Streulicht-Fresnel-Geisterbilder",
+  "ui.m78_spec": "7-Wellenlängen-Sellmeier-Spektrum (435-695 nm)",
+  "ui.m78_plot": "Chromatische Fokusverschiebung z(λ) & Airy-Scheibe (µm)",
+  "ui.m78_btn_p1": "7P Gullwing",
+  "ui.m78_btn_p2": "5x Tetraprisma",
+  "ui.m78_btn_p3": "120° Weitwinkel",
+  "ui.m78_btn_p4": "90° Periskop",
+  "ui.m78_btn_p5": "Sphär. Aberr.",
+  "ui.m78_reset": "Optik zurücksetzen"
 }

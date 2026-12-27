@@ -1014,6 +1014,16 @@ struct Pe3DViewportApp {
   std::string last_m249_json = "{}";
   std::string last_m249_prof_json = "{}";
 
+  // Scene 122 (Tab #78): 3D Smartphone Multi-Element Aspheric & Tetraprism Computational Optics Lab
+  std::string opt_scen = "gullwing_7p_main";
+  double opt_fnum = 1.78, opt_field = 0.0, opt_focus = 0.0;
+  bool opt_ar = true, opt_ghost = false, opt_spec = true;
+  int opt_view = 0;
+  std::unique_ptr<ms::SmartphoneOptics3DSolver> opt_sim;
+  ms::SmartphoneOpticsPeScene opt_pe{};
+  std::string last_opt_json = "{}";
+  std::string last_opt_spot_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -2736,6 +2746,30 @@ struct Pe3DViewportApp {
       orbit.target_yaw = 0.24; orbit.target_pitch = 0.20;
     } else {
       orbit.target_yaw = 0.34; orbit.target_pitch = 0.21;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
+  void rebuildOptics40() {
+    ms::SmartphoneOpticsConfig c{};
+    c.scenario = ms::parseSmartphoneOpticsScenario(opt_scen);
+    c.f_number = std::clamp(opt_fnum, 1.4, 8.0);
+    c.field_angle_deg = std::clamp(opt_field, -35.0, 35.0);
+    c.focus_shift_mm = std::clamp(opt_focus, -0.60, 0.60);
+    c.ar_coated = opt_ar;
+    c.show_ghosts = opt_ghost;
+    c.full_spectrum = opt_spec;
+    opt_sim = std::make_unique<ms::SmartphoneOptics3DSolver>(c);
+    opt_pe = ms::buildSmartphoneOptics3DPEScene(*opt_sim);
+    ms::setSmartphoneOpticsCameraView(opt_pe, opt_view);
+    if (opt_view == 1) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 0.02;
+    } else if (opt_view == 2) {
+      orbit.target_yaw = -0.45; orbit.target_pitch = 0.14;
+    } else if (opt_view == 3) {
+      orbit.target_yaw = -1.18; orbit.target_pitch = 0.16;
+    } else {
+      orbit.target_yaw = 0.30; orbit.target_pitch = 0.18;
     }
     orbit.target_zoom = 1.0;
   }
@@ -4478,7 +4512,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 121:  // Scene 121 (Tab #77): 3D M249 SAW 700+ Round Rapid-Fire & Suppressor Meltdown!
-      default:
         if (!m249_sim) rebuildM249();
         if (m249_sim && m249_pe.scene) {
           if (!paused) {
@@ -4494,6 +4527,28 @@ struct Pe3DViewportApp {
             tx = 0.44; ty = 0.25; tz = 0.0; dist = 0.58;
           } else {
             tx = 0.16; ty = 0.24; tz = 0.0; dist = 1.14;
+          }
+        }
+        break;
+      case 122:  // Scene 122 (Tab #78): 3D Smartphone Multi-Element Aspheric & Tetraprism Optics Lab!
+      default:
+        if (!opt_sim) rebuildOptics40();
+        if (opt_sim && opt_pe.scene) {
+          if (!paused) {
+            opt_sim->step(dt);
+            ms::syncSmartphoneOptics3DPEScene(opt_pe, *opt_sim);
+          }
+          sc = opt_pe.scene.get(); cam = opt_pe.camera.get();
+          const bool long_fold = (opt_scen == "tetraprism_5x_tele" || opt_scen == "periscope_90_tele");
+          if (opt_view == 1) {
+            tx = 0.0; ty = 0.46; tz = 0.0; dist = long_fold ? 2.15 : 1.56;
+          } else if (opt_view == 2) {
+            const double sx = (opt_sim->summary().sensor_z_mm - opt_pe.z_center_mm) * opt_pe.scale;
+            tx = sx - 0.12; ty = 0.46; tz = 0.0; dist = 0.72;
+          } else if (opt_view == 3) {
+            tx = -0.30; ty = 0.46; tz = 0.0; dist = 1.05;
+          } else {
+            tx = 0.02; ty = 0.46; tz = 0.0; dist = long_fold ? 2.22 : 1.62;
           }
         }
         break;
@@ -5309,6 +5364,10 @@ struct Pe3DViewportApp {
         title = "4150 CMV Barrel & Suppressor Blackbody Temperature (Blue Oxide 300 C -> Cherry 550 C -> Yellow-White 1050 C)"; unit = "C"; lo = 22.0; mid = 620.0; hi = 1150.0;
         grad = "linear-gradient(90deg,#1e293b,#3b82f6,#7f1d1d,#dc2626,#f97316,#fef08a)";
         break;
+      case 122:
+        title = "Visible Spectral Dispersion (435 nm g-Violet -> 486 nm F-Blue -> 532 nm Green -> 587 nm d-Yellow -> 656 nm C-Red)"; unit = "nm"; lo = 435.0; mid = 565.0; hi = 695.0;
+        grad = "linear-gradient(90deg,#6d28d9,#2563eb,#10b981,#eab308,#f97316,#dc2626)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -5356,7 +5415,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 121);
+  const int next = std::clamp(scene_index, 0, 122);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -5506,6 +5565,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Tactical 3/4 range framing looking directly at the M249 SAW, glowing barrel & suppressor!
     g_app.orbit.target_yaw = 0.38;
     g_app.orbit.target_pitch = 0.24;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 122 && g_app.active_scene != 122) {
+    // 3/4 precision optical cutaway framing for 7P Gullwing, Tetraprism & spectral rays!
+    g_app.orbit.target_yaw = 0.30;
+    g_app.orbit.target_pitch = 0.18;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -9464,6 +9528,55 @@ PE3D_EXPORT const char* pe3d_m249_profile_json() {
   if (!g_app.m249_sim) g_app.rebuildM249();
   g_app.last_m249_prof_json = g_app.m249_sim ? g_app.m249_sim->profileJson() : "{}";
   return g_app.last_m249_prof_json.c_str();
+}
+
+// Scene 122 (Tab #78): 3D Smartphone Multi-Element Aspheric & Tetraprism Computational Optics Exports
+PE3D_EXPORT void pe3d_set_optics_params(
+    const char* scen, double fnum, double field_deg, double focus_mm,
+    int ar_on, int ghosts_on, int full_spec, int force_reset) {
+  const std::string ns = (scen && *scen) ? std::string(scen) : std::string("gullwing_7p_main");
+  const bool need_rebuild = (force_reset != 0) || !g_app.opt_sim || (ns != g_app.opt_scen);
+  g_app.opt_scen = ns;
+  g_app.opt_fnum = std::clamp(fnum, 1.4, 8.0);
+  g_app.opt_field = std::clamp(field_deg, -35.0, 35.0);
+  g_app.opt_focus = std::clamp(focus_mm, -0.60, 0.60);
+  g_app.opt_ar = (ar_on != 0);
+  g_app.opt_ghost = (ghosts_on != 0);
+  g_app.opt_spec = (full_spec != 0);
+  if (!g_app.ready) return;
+  if (need_rebuild) {
+    g_app.rebuildOptics40();
+  } else {
+    ms::SmartphoneOpticsConfig c{};
+    c.scenario = ms::parseSmartphoneOpticsScenario(g_app.opt_scen);
+    c.f_number = g_app.opt_fnum;
+    c.field_angle_deg = g_app.opt_field;
+    c.focus_shift_mm = g_app.opt_focus;
+    c.ar_coated = g_app.opt_ar;
+    c.show_ghosts = g_app.opt_ghost;
+    c.full_spectrum = g_app.opt_spec;
+    g_app.opt_sim->updateLiveControls(c);
+    if (g_app.opt_pe.scene) ms::syncSmartphoneOptics3DPEScene(g_app.opt_pe, *g_app.opt_sim);
+  }
+}
+PE3D_EXPORT void pe3d_optics_set_view(int view_idx) {
+  g_app.opt_view = std::clamp(view_idx, 0, 3);
+  if (g_app.opt_pe.scene) ms::setSmartphoneOpticsCameraView(g_app.opt_pe, g_app.opt_view);
+  if (g_app.opt_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.02; }
+  else if (g_app.opt_view == 2) { g_app.orbit.target_yaw = -0.45; g_app.orbit.target_pitch = 0.14; }
+  else if (g_app.opt_view == 3) { g_app.orbit.target_yaw = -1.18; g_app.orbit.target_pitch = 0.16; }
+  else { g_app.orbit.target_yaw = 0.30; g_app.orbit.target_pitch = 0.18; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_optics_status_json() {
+  if (!g_app.opt_sim) g_app.rebuildOptics40();
+  g_app.last_opt_json = g_app.opt_sim ? g_app.opt_sim->statusJson() : "{}";
+  return g_app.last_opt_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_optics_spot_json() {
+  if (!g_app.opt_sim) g_app.rebuildOptics40();
+  g_app.last_opt_spot_json = g_app.opt_sim ? g_app.opt_sim->spotDiagramJson() : "{}";
+  return g_app.last_opt_spot_json.c_str();
 }
 
 }  // extern "C"
