@@ -825,5 +825,20 @@
   "ui.m74_btn_p3": "Ozean-Kontakt",
   "ui.m74_btn_p4": "Damm-Überlauf",
   "ui.m74_surge": "Eruptionsstoß!",
-  "ui.m74_reset": "Lava zurücksetzen"
+  "ui.m74_reset": "Lava zurücksetzen",
+  "showcase.liquid_metals_37": "3D Flüssigmetalle & Hand-schmelzende Legierungen (Quecksilber 140° schwimmender Stahl, Gallium 29,8°C, Gold-Cäsium & Ga+Al LME)",
+  "ui.m75_scen": "3D Flüssigmetall- & Niedrigschmelz-Experiment",
+  "ui.m75_view": "3D-Kameraperspektive",
+  "ui.m75_temp": "Platten- / Handtemperatur (°C: 20 Raum | 36,6 Hand | 75 Tee)",
+  "ui.m75_imp": "Aufprall- / Zerstäubungsenergie",
+  "ui.m75_gam": "Oberflächenspannung-Faktor (Hg 486, Ga 718 mN/m)",
+  "ui.m75_load": "Fingerdruck auf versprödeten Al-Balken (N)",
+  "ui.m75_coal": "Tropfen-Koaleszenz (Verschmelzen)",
+  "ui.m75_plot": "Phasendiagramm: Schmelzpunkt Tm & Flüssiganteil (%)",
+  "ui.m75_btn_p1": "Ga-Handschmelze",
+  "ui.m75_btn_p2": "Quecksilber + Mutter",
+  "ui.m75_btn_p3": "Ga + Al Bruch",
+  "ui.m75_btn_p4": "4-Metall-Rennen",
+  "ui.m75_impact": "Mutter fallen lassen!",
+  "ui.m75_reset": "Metalle zurücksetzen"
 }

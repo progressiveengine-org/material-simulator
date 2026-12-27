@@ -70,6 +70,7 @@
 #include "physics/wood_combustion_longterm_3d_solver.h"
 #include "physics/air_fluid_3d_solver.h"
 #include "physics/volcanic_lava_3d_solver.h"
+#include "physics/liquid_metals_3d_solver.h"
 #include "physics/implicit_fem_phase_field_3d.h"
 #include "physics/interactive_crt_v5_solver.h"
 #include "physics/inverse_calibration_solver.h"
@@ -979,6 +980,16 @@ struct Pe3DViewportApp {
   ms::VolcanicLavaPeScene lava36_pe{};
   std::string last_lava36_json = "{}";
   std::string last_lava36_prof_json = "{}";
+
+  // Scene 119 (Tab #75): 3D Liquid Metals & Hand-Melting Alloys Lab (Hg, Ga, Golden Cs, Field's Metal)
+  std::string lm37_scen = "gallium_hand_melt";
+  double lm37_temp = 36.6, lm37_imp = 1.0, lm37_gam = 1.0, lm37_load = 18.0;
+  bool lm37_coal = true;
+  int lm37_view = 0;
+  std::unique_ptr<ms::LiquidMetals3DSolver> lm37_sim;
+  ms::LiquidMetalsPeScene lm37_pe{};
+  std::string last_lm37_json = "{}";
+  std::string last_lm37_prof_json = "{}";
 
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
@@ -2611,6 +2622,34 @@ struct Pe3DViewportApp {
       orbit.target_yaw = 0.0; orbit.target_pitch = 1.30;
     } else {
       orbit.target_yaw = 0.36; orbit.target_pitch = 0.46;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
+  void rebuildLm37() {
+    ms::LiquidMetalsConfig c{};
+    c.scenario = ms::parseLiquidMetalScenario(lm37_scen);
+    c.plate_temp_c = std::clamp(lm37_temp, 5.0, 90.0);
+    c.impact_energy = std::clamp(lm37_imp, 0.2, 2.5);
+    c.surface_tension_mul = std::clamp(lm37_gam, 0.3, 2.5);
+    c.finger_load_n = std::clamp(lm37_load, 2.0, 50.0);
+    c.coalesce_enabled = lm37_coal;
+    lm37_sim = std::make_unique<ms::LiquidMetals3DSolver>(c);
+    // Warm up cleanly so melting Gallium, floating steel nut on Mercury, LME diffusion & 4-metal race shine immediately!
+    const int warm = (c.scenario == ms::LiquidMetalScenario::FourMetalMeltRace)
+                         ? 110
+                         : (c.scenario == ms::LiquidMetalScenario::GalliumAluminumLME ? 72 : 52);
+    for (int k = 0; k < warm; ++k) (void)lm37_sim->step(0.025);
+    lm37_pe = ms::buildLiquidMetals3DPEScene(*lm37_sim);
+    ms::setLiquidMetalsCameraView(lm37_pe, lm37_view);
+    if (lm37_view == 1) {
+      orbit.target_yaw = 0.22; orbit.target_pitch = 0.12;
+    } else if (lm37_view == 2) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 1.32;
+    } else if (lm37_view == 3) {
+      orbit.target_yaw = 0.45; orbit.target_pitch = 0.26;
+    } else {
+      orbit.target_yaw = 0.32; orbit.target_pitch = 0.48;
     }
     orbit.target_zoom = 1.0;
   }
@@ -4290,7 +4329,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 118:  // Scene 118 (Tab #74): 3D Thermo-Viscoplastic Volcanic Lava Flow & Ocean Quench Lab!
-      default:
         if (!lava36_sim) rebuildLava36();
         if (lava36_sim && lava36_pe.scene) {
           if (!paused) {
@@ -4306,6 +4344,26 @@ struct Pe3DViewportApp {
             tx = -0.05; ty = 0.55; tz = 0.0; dist = 5.45;
           } else {
             tx = -0.10; ty = 0.65; tz = 0.0; dist = 5.15;
+          }
+        }
+        break;
+      case 119:  // Scene 119 (Tab #75): 3D Liquid Metals & Hand-Melting Alloys Lab!
+      default:
+        if (!lm37_sim) rebuildLm37();
+        if (lm37_sim && lm37_pe.scene) {
+          if (!paused) {
+            (void)lm37_sim->step(dt);
+            ms::syncLiquidMetals3DPEScene(lm37_pe, *lm37_sim);
+          }
+          sc = lm37_pe.scene.get(); cam = lm37_pe.camera.get();
+          if (lm37_view == 1) {
+            tx = 0.0; ty = 0.06; tz = 0.0; dist = 0.88;
+          } else if (lm37_view == 2) {
+            tx = 0.0; ty = 0.04; tz = 0.0; dist = 1.05;
+          } else if (lm37_view == 3) {
+            tx = 0.0; ty = 0.09; tz = 0.0; dist = 0.62;
+          } else {
+            tx = 0.0; ty = 0.07; tz = 0.0; dist = 1.02;
           }
         }
         break;
@@ -5109,6 +5167,10 @@ struct Pe3DViewportApp {
         title = "Volcanic Basalt Blackbody Temperature (Obsidian Crust -> 1180 C Molten Core)"; unit = "C"; lo = 350.0; mid = 820.0; hi = 1200.0;
         grad = "linear-gradient(90deg,#111827,#7f1d1d,#dc2626,#f97316,#fef08a)";
         break;
+      case 119:
+        title = "Liquid Metal Phase Scale (Hg -38.8 C | Golden Cs 28.5 C | Ga 29.76 C | Field's 62 C)"; unit = "C"; lo = 10.0; mid = 36.6; hi = 80.0;
+        grad = "linear-gradient(90deg,#0284c7,#38bdf8,#f59e0b,#ef4444)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -5156,7 +5218,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 118);
+  const int next = std::clamp(scene_index, 0, 119);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -5291,6 +5353,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Drone 3/4 volcanic flank framing for 3D Lava Flow & Ocean Quench!
     g_app.orbit.target_yaw = 0.36;
     g_app.orbit.target_pitch = 0.46;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 119 && g_app.active_scene != 119) {
+    // Macro studio 3/4 framing for Liquid Metals (Mercury, Gallium, Golden Cesium & Field's Metal)!
+    g_app.orbit.target_yaw = 0.32;
+    g_app.orbit.target_pitch = 0.48;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -9080,6 +9147,59 @@ PE3D_EXPORT const char* pe3d_lava36_profile_json() {
   if (!g_app.lava36_sim) g_app.rebuildLava36();
   g_app.last_lava36_prof_json = g_app.lava36_sim ? g_app.lava36_sim->profileJson() : "{}";
   return g_app.last_lava36_prof_json.c_str();
+}
+
+// Scene 119 (Tab #75): 3D Liquid Metals & Hand-Melting Alloys Exports
+PE3D_EXPORT void pe3d_set_lm37_params(
+    const char* scen, double temp_c, double imp, double gam, double finger_n,
+    int coal_on, int force_reset) {
+  const std::string ns = scen ? std::string(scen) : "gallium_hand_melt";
+  const bool need_rebuild = (force_reset != 0) || !g_app.lm37_sim || (ns != g_app.lm37_scen);
+  g_app.lm37_scen = ns;
+  g_app.lm37_temp = std::clamp(temp_c, 5.0, 90.0);
+  g_app.lm37_imp = std::clamp(imp, 0.2, 2.5);
+  g_app.lm37_gam = std::clamp(gam, 0.3, 2.5);
+  g_app.lm37_load = std::clamp(finger_n, 2.0, 50.0);
+  g_app.lm37_coal = (coal_on != 0);
+  if (!g_app.ready) return;
+  if (need_rebuild) {
+    g_app.rebuildLm37();
+  } else {
+    ms::LiquidMetalsConfig c{};
+    c.scenario = ms::parseLiquidMetalScenario(g_app.lm37_scen);
+    c.plate_temp_c = g_app.lm37_temp;
+    c.impact_energy = g_app.lm37_imp;
+    c.surface_tension_mul = g_app.lm37_gam;
+    c.finger_load_n = g_app.lm37_load;
+    c.coalesce_enabled = g_app.lm37_coal;
+    g_app.lm37_sim->updateLiveControls(c);
+    if (g_app.lm37_pe.scene) ms::syncLiquidMetals3DPEScene(g_app.lm37_pe, *g_app.lm37_sim);
+  }
+}
+PE3D_EXPORT void pe3d_lm37_impact() {
+  if (!g_app.lm37_sim) g_app.rebuildLm37();
+  if (!g_app.lm37_sim) return;
+  g_app.lm37_sim->triggerImpactOrPress();
+  if (g_app.lm37_pe.scene) ms::syncLiquidMetals3DPEScene(g_app.lm37_pe, *g_app.lm37_sim);
+}
+PE3D_EXPORT void pe3d_lm37_set_view(int view_idx) {
+  g_app.lm37_view = std::clamp(view_idx, 0, 3);
+  if (g_app.lm37_pe.scene) ms::setLiquidMetalsCameraView(g_app.lm37_pe, g_app.lm37_view);
+  if (g_app.lm37_view == 1) { g_app.orbit.target_yaw = 0.22; g_app.orbit.target_pitch = 0.12; }
+  else if (g_app.lm37_view == 2) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.32; }
+  else if (g_app.lm37_view == 3) { g_app.orbit.target_yaw = 0.45; g_app.orbit.target_pitch = 0.26; }
+  else { g_app.orbit.target_yaw = 0.32; g_app.orbit.target_pitch = 0.48; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT const char* pe3d_lm37_status_json() {
+  if (!g_app.lm37_sim) g_app.rebuildLm37();
+  g_app.last_lm37_json = g_app.lm37_sim ? g_app.lm37_sim->statusJson() : "{}";
+  return g_app.last_lm37_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_lm37_profile_json() {
+  if (!g_app.lm37_sim) g_app.rebuildLm37();
+  g_app.last_lm37_prof_json = g_app.lm37_sim ? g_app.lm37_sim->profileJson() : "{}";
+  return g_app.last_lm37_prof_json.c_str();
 }
 
 }  // extern "C"

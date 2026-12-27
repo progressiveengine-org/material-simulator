@@ -102,6 +102,7 @@
 #include "physics/wood_combustion_longterm_3d_solver.h"
 #include "physics/air_fluid_3d_solver.h"
 #include "physics/volcanic_lava_3d_solver.h"
+#include "physics/liquid_metals_3d_solver.h"
 #include "physics/tree_blast_wave_3d_solver.h"
 #include "physics/urban_blast_wave_3d_solver.h"
 #include "physics/underground_blast_3d_solver.h"
@@ -1792,6 +1793,32 @@ struct VolcanicLavaPeScene {
 [[nodiscard]] VolcanicLavaPeScene buildVolcanicLava3DPEScene(const VolcanicLava3DSolver& sim);
 void syncVolcanicLava3DPEScene(VolcanicLavaPeScene& pe_scene, const VolcanicLava3DSolver& sim);
 void setVolcanicLavaCameraView(VolcanicLavaPeScene& pe_scene, int view_idx);
+
+/// Scene 119 (Tab #75): 3D Liquid Metals & Hand-Melting Alloys Lab --
+/// True GPU 3D SDF Smooth-Min Metaball Raymarcher (GL_RGBA32F DataTexture) with High-Contrast Studio
+/// Chrome Reflections, 1-Bounce Inter-Droplet Self-Reflections, 140-deg Non-Wetting Mercury Pillows,
+/// Melting Crystalline Gallium Ingot, Golden Cesium, Floating Steel Nut & Ga+Al LME Brittle Beam!
+struct LiquidMetalsPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> hotplate_ring_mesh;
+  std::shared_ptr<fs::Mesh> glass_dish_rim;
+  std::shared_ptr<fs::Mesh> steel_nut_mesh;
+  std::shared_ptr<fs::Group> lme_rig_group;
+  std::shared_ptr<fs::Mesh> al_beam_left;
+  std::shared_ptr<fs::Mesh> al_beam_right;
+  std::shared_ptr<fs::Mesh> al_finger_probe;
+  std::vector<std::shared_ptr<fs::Mesh>> al_crumb_meshes;
+  std::shared_ptr<fs::Mesh> liquid_metal_sdf_mesh;
+  fs::TexturePtr blob_state_tex;
+  fs::UniformPtr lm_params_u;
+  fs::UniformPtr lm_bolt_u;
+  int view_mode = 0;  // 0=3/4 Studio Macro Hero, 1=Low 140-deg Meniscus Angle, 2=Top-Down Coalescence, 3=Close-Up Detail
+};
+
+[[nodiscard]] LiquidMetalsPeScene buildLiquidMetals3DPEScene(const LiquidMetals3DSolver& sim);
+void syncLiquidMetals3DPEScene(LiquidMetalsPeScene& pe_scene, const LiquidMetals3DSolver& sim);
+void setLiquidMetalsCameraView(LiquidMetalsPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

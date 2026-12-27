@@ -825,5 +825,20 @@
   "ui.m74_btn_p3": "Lava al Océano",
   "ui.m74_btn_p4": "Dique de Lava",
   "ui.m74_surge": "¡Pulso Eruptivo!",
-  "ui.m74_reset": "Reiniciar Lava"
+  "ui.m74_reset": "Reiniciar Lava",
+  "showcase.liquid_metals_37": "3D Metales Líquidos y Aleaciones que Funden en la Mano (Mercurio 140° Acero Flotante, Galio 29.8°C, Cesio Dorado y Ga+Al LME)",
+  "ui.m75_scen": "Experimento 3D de Metales Líquidos y Bajo Punto de Fusión",
+  "ui.m75_view": "Encuadre de Cámara 3D",
+  "ui.m75_temp": "Temperatura de Placa / Palma (°C: 20 Sala | 36.6 Mano | 75 Té)",
+  "ui.m75_imp": "Energía de Impacto / Dispersión",
+  "ui.m75_gam": "Factor de Tensión Superficial (Hg 486, Ga 718 mN/m)",
+  "ui.m75_load": "Fuerza del Dedo sobre Viga de Al (N)",
+  "ui.m75_coal": "Coalescencia de Gotas (Fusión)",
+  "ui.m75_plot": "Diagrama de Fases: Punto de Fusión Tm y Fracción Líquida (%)",
+  "ui.m75_btn_p1": "Galio en Mano",
+  "ui.m75_btn_p2": "Mercurio + Tuerca",
+  "ui.m75_btn_p3": "Ga + Al Fragilidad",
+  "ui.m75_btn_p4": "Carrera 4 Metales",
+  "ui.m75_impact": "¡Soltar / Presionar!",
+  "ui.m75_reset": "Reiniciar Metales"
 }

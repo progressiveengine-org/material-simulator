@@ -121,6 +121,7 @@
     wood_burning_34: 116,
     airflow_smoke_cfd_35: 117,
     volcanic_lava_36: 118,
+    liquid_metals_37: 119,
   };
 
   let pe3dDebounceTimer = 0;
@@ -381,6 +382,9 @@
     }
     if (activeTab === "volcanic_lava_36") {
       sc = 118;
+    }
+    if (activeTab === "liquid_metals_37") {
+      sc = 119;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1409,6 +1413,18 @@
           ["string", "number", "number", "number", "number", "number", "number", "number"],
           [sc74, tp74, si74, rt74, sl74, dm74, oc74, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "liquid_metals_37") {
+        const sc75 = document.getElementById("inp-m75-scen").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const tp75 = pNum("inp-m75-temp", 36.6);
+        const im75 = pNum("inp-m75-imp", 1.0);
+        const gm75 = pNum("inp-m75-gam", 1.0);
+        const ld75 = pNum("inp-m75-load", 18.0);
+        const co75 = document.getElementById("inp-m75-coal").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_lm37_params", null,
+          ["string", "number", "number", "number", "number", "number", "number"],
+          [sc75, tp75, im75, gm75, ld75, co75, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1419,7 +1435,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1428,7 +1444,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=112";
+  const WASM_VER = "v=113";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -4717,6 +4733,7 @@
       document.getElementById("panel-m72").classList.toggle("hidden", activeTab !== "wood_burning_34");
       document.getElementById("panel-m73").classList.toggle("hidden", activeTab !== "airflow_smoke_cfd_35");
       document.getElementById("panel-m74").classList.toggle("hidden", activeTab !== "volcanic_lava_36");
+      document.getElementById("panel-m75").classList.toggle("hidden", activeTab !== "liquid_metals_37");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -10560,6 +10577,111 @@
     forceTelemetryRefresh = true;
   });
 
+  // Scene 119 (Tab #75): 3D Liquid Metals & Hand-Melting Alloys Lab UI
+  function drawLm37ProfileCanvas(pd, plateTemp) {
+    const cv = document.getElementById("canvas-m75-plot");
+    if (!cv || !pd || !pd.metals || !pd.metals.length) return;
+    const c = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c.fillStyle = "#080d16"; c.fillRect(0, 0, W, H);
+    const ms = pd.metals;
+    const pL = 16, pR = 12, pT = 22, pB = 22;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    const n = ms.length;
+    const bw = Math.min(54, (pw / Math.max(1, n)) * 0.62);
+    const gap = pw / Math.max(1, n);
+    c.font = "10px system-ui, sans-serif";
+    c.fillStyle = "#94a3b8";
+    c.fillText(`Plate: ${Number(plateTemp || 36.6).toFixed(1)} C   |   Bar = Liquid Fraction (%)`, pL, 13);
+    for (let i = 0; i < n; i++) {
+      const m = ms[i];
+      const cx = pL + gap * (i + 0.5);
+      const x = cx - bw * 0.5;
+      const fl = Math.max(0, Math.min(1, m.fl || 0));
+      const bh = fl * ph;
+      c.fillStyle = "rgba(148,163,184,0.12)";
+      c.fillRect(x, pT, bw, ph);
+      const col = m.sym === "Cs" ? "#f59e0b" : (m.sym === "Hg" ? "#e2e8f0" : (m.sym === "Ga" ? "#38bdf8" : "#cbd5e1"));
+      c.fillStyle = col;
+      c.fillRect(x, pT + ph - bh, bw, bh);
+      c.fillStyle = "#e2e8f0";
+      c.textAlign = "center";
+      c.fillText(`${m.sym} (${Number(m.tm).toFixed(0)}C)`, cx, H - 6);
+      c.fillStyle = fl > 0.5 ? "#080d16" : "#94a3b8";
+      c.fillText(`${Math.round(fl * 100)}%`, cx, pT + ph - Math.max(6, bh * 0.5 - 3));
+    }
+    c.textAlign = "left";
+  }
+
+  function applyLm37Preset(scen, temp, imp, gam, loadN, coal, viewIdx, msg) {
+    document.getElementById("inp-m75-scen").value = scen;
+    document.getElementById("inp-m75-temp").value = String(temp);
+    document.getElementById("val-m75-temp").textContent = String(temp);
+    document.getElementById("inp-m75-imp").value = String(imp);
+    document.getElementById("val-m75-imp").textContent = String(imp);
+    document.getElementById("inp-m75-gam").value = String(gam);
+    document.getElementById("val-m75-gam").textContent = String(gam);
+    document.getElementById("inp-m75-load").value = String(loadN);
+    document.getElementById("val-m75-load").textContent = String(loadN);
+    document.getElementById("inp-m75-coal").checked = !!coal;
+    document.getElementById("inp-m75-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("liquid_metals_37", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_lm37_set_view", null, ["number"], [viewIdx]);
+    showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m75-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m75-scen").value;
+    if (s === "mercury_shatter_float") applyLm37Preset(s, 22.0, 1.1, 1.0, 18, true, 0, "LIQUID MERCURY (13.53 g/cm3, 140 deg): Steel nut floats at 58% draft while shattered chrome beads coalesce!");
+    else if (s === "gallium_aluminum_lme") applyLm37Preset(s, 36.6, 1.0, 1.0, 18, true, 0, "GALLIUM + ALUMINUM LME: Liquid Ga diffuses along Al grain boundaries -> strong beam crumbles like a dry cracker!");
+    else if (s === "four_metal_melt_race") applyLm37Preset(s, 36.6, 1.0, 1.0, 18, true, 0, "4-METAL MELT RACE AT 36.6 C (PALM HEAT): Hg (-38.8 C), Golden Cs (28.5 C) & Ga (29.8 C) melt; Field's (62 C) stays solid!");
+    else applyLm37Preset(s, 36.6, 1.0, 1.0, 18, true, 0, "GALLIUM HAND-MELT (Tm = 29.76 C): Solid faceted Gallium ingot melting from 36.6 C human palm heat into liquid mirror!");
+  });
+  document.getElementById("inp-m75-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m75-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_lm37_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("inp-m75-coal").addEventListener("change", () => {
+    pushSlidersToPe3D("liquid_metals_37", false);
+    forceTelemetryRefresh = true;
+  });
+  ["inp-m75-temp", "inp-m75-imp", "inp-m75-gam", "inp-m75-load"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById(id.replace("inp-", "val-")).textContent = document.getElementById(id).value;
+      pushSlidersToPe3D("liquid_metals_37", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m75-p1").addEventListener("click", () => {
+    applyLm37Preset("gallium_hand_melt", 36.6, 1.0, 1.0, 18, true, 0,
+      "GALLIUM PALM MELT (Tm = 29.76 C): Watch the solid crystalline Gallium ingot collapse into a mirror chrome puddle at 36.6 C!");
+  });
+  document.getElementById("btn-m75-p2").addEventListener("click", () => {
+    applyLm37Preset("mercury_shatter_float", 22.0, 1.2, 1.0, 18, true, 0,
+      "LIQUID MERCURY (13.53 g/cm3, 486 mN/m): Machined steel hex nut floats on dense mercury while 140-deg chrome beads coalesce!");
+  });
+  document.getElementById("btn-m75-p3").addEventListener("click", () => {
+    applyLm37Preset("gallium_aluminum_lme", 36.6, 1.0, 1.0, 22, true, 0,
+      "GALLIUM + ALUMINUM 6061-T6 LME: Intergranular diffusion drops Al strength >90% -> snaps into metallic crumbs under finger load!");
+  });
+  document.getElementById("btn-m75-p4").addEventListener("click", () => {
+    applyLm37Preset("four_metal_melt_race", 36.6, 1.0, 1.0, 18, true, 0,
+      "4-METAL MELT RACE (36.6 C): Hg, Golden Cesium (28.5 C) & Gallium (29.8 C) melt in hand; raise slider to 75 C to melt Field's Metal!");
+  });
+  document.getElementById("btn-m75-imp").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_lm37_impact", null, [], []);
+    showPe3DInspector("IMPULSE TRIGGERED: Shattered mercury beads / pressed finger onto embrittled Aluminum beam!");
+    forceTelemetryRefresh = true;
+  });
+  document.getElementById("btn-m75-reset").addEventListener("click", () => {
+    simClockS = 0;
+    pushSlidersToPe3D("liquid_metals_37", true);
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -12039,6 +12161,32 @@
     updateTelemetry(items, sev, s.outcome || "3D THERMO-VISCOPLASTIC LAVA FLOW ACTIVE");
   }
 
+  function renderTab75LiquidMetals37() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_lm37_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_lm37_profile_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.metals) drawLm37ProfileCanvas(pd, s.plate_temp_c);
+
+    ctx.fillStyle = "#080d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 119: 3D Liquid Metals & Hand-Melting Alloys (Mercury, Gallium, Golden Cesium & Field's Metal)", 22, 30);
+
+    const items = [
+      ["Liquid Metal Experiment", `${s.scenario_name || "Gallium Palm Melt"} | ${s.phase_regime || "MELTING"} | t = ${Number(s.sim_time_s ?? 0).toFixed(1)} s`],
+      ["Stefan Melting & Phase", `Plate: ${Number(s.plate_temp_c ?? 36.6).toFixed(1)} C | Metal T: ${Number(s.metal_temp_c ?? 29.8).toFixed(2)} C | Liquid: ${Number(s.liquid_fraction_pct ?? 0).toFixed(1)}%`],
+      ["Capillary & Surface Tension", `gamma: ${Number(s.surface_tension_mnm ?? 718).toFixed(0)} mN/m | Contact: ${Number(s.contact_angle_deg ?? 128).toFixed(0)} deg | Bond Bo: ${Number(s.bond_number ?? 0).toFixed(2)}`],
+      ["Mercury Beads & Buoyancy", `Active Drops: ${s.active_droplets ?? 0} | Merges: ${s.coalesce_events ?? 0} | Mass Err: ${Number(s.mass_error_pct ?? 0).toFixed(2)}% | Nut Draft: ${Number(s.bolt_submerged_pct ?? 0).toFixed(1)}%`],
+      ["Ga + Al Embrittlement (LME)", `Diffusion: ${Number(s.lme_diffusion_mm ?? 0).toFixed(2)} mm | Al Strength: ${Number(s.al_strength_mpa ?? 276).toFixed(0)} MPa (${Number(s.al_strength_pct ?? 100).toFixed(0)}%) | Crumbs: ${s.al_crumb_count ?? 0}`],
+    ];
+    const sev = s.al_beam_fractured ? "danger" : (s.liquid_fraction_pct > 50 ? "warn" : "safe");
+    updateTelemetry(items, sev, s.outcome || "GPU 3D SDF LIQUID METALS ACTIVE");
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -12153,6 +12301,7 @@
     else if (activeTab === "wood_burning_34") renderTab72Wood34();
     else if (activeTab === "airflow_smoke_cfd_35") renderTab73AirFluid35();
     else if (activeTab === "volcanic_lava_36") renderTab74VolcanicLava36();
+    else if (activeTab === "liquid_metals_37") renderTab75LiquidMetals37();
     else renderMillingEmMultiscale();
   }
 

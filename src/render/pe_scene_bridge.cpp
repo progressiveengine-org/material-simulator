@@ -27648,6 +27648,557 @@ void syncVolcanicLava3DPEScene(VolcanicLavaPeScene& pe_scene, const VolcanicLava
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 119 (Tab #75): 3D Liquid Metals & Hand-Melting Alloys Lab
+// True GPU 3D SDF Smooth-Min Metaball Raymarcher (GL_RGBA32F DataTexture)
+// Features:
+//   - High-contrast HDR Studio Softbox + Horizon Chrome Reflections (Hg / Ga / Golden Cs / Field's)
+//   - 1-Bounce Secondary Inter-Droplet Self-Reflection (mercury beads reflect inside neighboring pools!)
+//   - Non-wetting 140-deg tucked-under mercury meniscus + velvet contact AO shadow on lab table
+//   - Smooth crystal-ingot-to-liquid-puddle Stefan phase morphing (faceted solid Ga/Cs melting from 36.6 C palm heat!)
+//   - Exact analytic occlusion against floating steel hex nut (Archimedes 58.2% draft on Hg)
+// ============================================================================
+namespace {
+
+const char* const kLiquidMetalVS = R"GLSL(
+varying vec3 vWorldPos;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)GLSL";
+
+const char* const kLiquidMetalFS = R"GLSL(
+varying vec3 vWorldPos;
+uniform sampler2D uBlobTex;   // 48x2 RGBA32F (Nearest): row0=(x,y,z,R), row1=(+/-flattenY, liqFrac, tintId, osc)
+uniform vec3 uBoxMin;
+uniform vec3 uBoxMax;
+uniform vec4 uLmParams;       // x=time_s, y=scenarioMode(0..3), z=blobCount, w=plateTempC
+uniform vec4 uLmBolt;         // x=boltActive(0/1), y=boltY, z=boltRadius, w=boltHalfH
+
+vec2 intersectLmBox(vec3 ro, vec3 rd, vec3 bmin, vec3 bmax) {
+  vec3 srd = vec3(
+      abs(rd.x) < 1e-6 ? (rd.x >= 0.0 ? 1e-6 : -1e-6) : rd.x,
+      abs(rd.y) < 1e-6 ? (rd.y >= 0.0 ? 1e-6 : -1e-6) : rd.y,
+      abs(rd.z) < 1e-6 ? (rd.z >= 0.0 ? 1e-6 : -1e-6) : rd.z);
+  vec3 invD = 1.0 / srd;
+  vec3 t0 = (bmin - ro) * invD;
+  vec3 t1 = (bmax - ro) * invD;
+  vec3 tsm = min(t0, t1);
+  vec3 tbg = max(t0, t1);
+  return vec2(max(max(tsm.x, tsm.y), tsm.z), min(min(tbg.x, tbg.y), tbg.z));
+}
+
+float hitNutCylY(vec3 ro, vec3 rd, float cy, float r, float hh) {
+  float best = 1e9;
+  vec2 oc = ro.xz;
+  float a = dot(rd.xz, rd.xz);
+  float b = dot(oc, rd.xz);
+  float c = dot(oc, oc) - r * r;
+  float disc = b * b - a * c;
+  if (disc > 0.0 && a > 1e-6) {
+    float t = (-b - sqrt(disc)) / a;
+    if (t > 0.0 && abs((ro.y + rd.y * t) - cy) <= hh) best = min(best, t);
+  }
+  if (abs(rd.y) > 1e-6) {
+    float tTop = (cy + hh - ro.y) / rd.y;
+    if (tTop > 0.0 && length(ro.xz + rd.xz * tTop) <= r) best = min(best, tTop);
+    float tBot = (cy - hh - ro.y) / rd.y;
+    if (tBot > 0.0 && length(ro.xz + rd.xz * tBot) <= r) best = min(best, tBot);
+  }
+  return best;
+}
+
+float sminPoly(float a, float b, float k) {
+  float h = max(k - abs(a - b), 0.0) / max(k, 1e-5);
+  return min(a, b) - h * h * k * 0.25;
+}
+
+float smaxPoly(float a, float b, float k) {
+  return -sminPoly(-a, -b, k);
+}
+
+float sdRoundBox3(vec3 p, vec3 b, float r) {
+  vec3 q = abs(p) - b;
+  return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r;
+}
+
+float evalOneBlob(vec3 p, vec4 b0, vec4 b1) {
+  vec3 q = p - b0.xyz;
+  float r = b0.w;
+  bool isIngot = (b1.x < 0.0);
+  float fy = abs(b1.x);
+  float liq = b1.y;
+  float osc = b1.w;
+
+  // Non-wetting liquid metal droplet / convex pillow with Rayleigh-Lamb quadrupole ripples!
+  vec3 rad = vec3(r * (1.0 + osc * 0.14), max(0.006, r * fy * (1.0 - osc * 0.22)), r * (1.0 + osc * 0.14));
+  float k0 = length(q / rad);
+  float k1 = length(q / (rad * rad));
+  float dEllip = (k0 * (k0 - 1.0)) / max(k1, 1e-4);
+  // Tucked-under 140-deg non-wetting contact floor bevel (flat bottom resting on glass/slate table)
+  float dFloor = -(p.y - 0.0012);
+  float dDrop = smaxPoly(dEllip, dFloor, r * 0.22);
+
+  if (!isIngot || liq > 0.98) return dDrop;
+
+  // Faceted crystalline metallic ingot (orthorhombic Gallium / golden Cesium / Field's bar) that melts smoothly into dDrop!
+  vec3 qb = vec3(q.x, q.y - r * 0.08 * (1.0 - liq), q.z);
+  float dBox = sdRoundBox3(qb, vec3(r * 0.78, r * 0.66, r * 0.64), r * 0.14);
+  float dFacet = (abs(qb.x) * 0.72 + abs(qb.z) * 0.72 + max(qb.y, 0.0) * 0.95 - r * 1.06) * 0.62;
+  float dCrystal = smaxPoly(dBox, dFacet, r * 0.08);
+  return mix(dCrystal, dDrop, smoothstep(0.04, 0.96, liq));
+}
+
+float mapMetalField(vec3 p, out float outTint, out float outLiq) {
+  float d = 1e6;
+  outTint = 0.0;
+  outLiq = 1.0;
+  int cnt = int(uLmParams.z + 0.5);
+  float mode = uLmParams.y;
+  float kBlend = (mode > 0.5 && mode < 1.5) ? 0.017 : 0.026;
+
+  for (int i = 0; i < 48; ++i) {
+    if (i >= cnt) break;
+    vec4 b0 = texelFetch(uBlobTex, ivec2(i, 0), 0);
+    if (b0.w <= 0.001) continue;
+    vec4 b1 = texelFetch(uBlobTex, ivec2(i, 1), 0);
+    float di = evalOneBlob(p, b0, b1);
+    if (di < d) {
+      outTint = b1.z;
+      outLiq = b1.y;
+    }
+    // Smooth-min liquid neck / coalescence bridge (keep distinct 4-metal specimens separate when far apart!)
+    d = sminPoly(d, di, kBlend);
+  }
+  return d;
+}
+
+float mapMetalDistOnly(vec3 p) {
+  float t0, l0;
+  return mapMetalField(p, t0, l0);
+}
+
+vec3 calcMetalNormal(vec3 p) {
+  const float e = 0.0014;
+  return normalize(vec3(
+      mapMetalDistOnly(p + vec3(e, 0.0, 0.0)) - mapMetalDistOnly(p - vec3(e, 0.0, 0.0)),
+      mapMetalDistOnly(p + vec3(0.0, e, 0.0)) - mapMetalDistOnly(p - vec3(0.0, e, 0.0)),
+      mapMetalDistOnly(p + vec3(0.0, 0.0, e)) - mapMetalDistOnly(p - vec3(0.0, 0.0, e))));
+}
+
+vec3 metalBaseF0(float tintId) {
+  if (tintId < 0.5) return vec3(0.96, 0.97, 0.99);  // Mercury Hg: pure brilliant chrome mirror!
+  if (tintId < 1.5) return vec3(0.84, 0.91, 0.99);  // Gallium Ga: cool bluish-silver liquid mirror!
+  if (tintId < 2.5) return vec3(1.00, 0.80, 0.34);  // Cesium Cs: lustrous liquid champagne-gold!
+  return vec3(0.86, 0.84, 0.79);                    // Field's Metal Bi-In-Sn: warm pewter-platinum!
+}
+
+// High-contrast photographic studio softbox environment map -> instant unmistakable liquid chrome & gold!
+vec3 sampleChromeStudio(vec3 R, float plateTempC) {
+  vec3 r = normalize(R);
+  vec3 col = vec3(0.028, 0.036, 0.052);
+  if (r.y > 0.0) {
+    // Deep twilight studio dome
+    col = mix(vec3(0.07, 0.10, 0.16), vec3(0.025, 0.035, 0.060), pow(r.y, 0.55));
+    // Softbox #1: Crisp overhead-left key studio strip light (sharp bright rectangle!)
+    vec2 uv1 = r.xz / max(r.y, 0.12);
+    float box1 = smoothstep(0.68, 0.52, abs(uv1.x + 0.55)) * smoothstep(0.42, 0.28, abs(uv1.y - 0.15));
+    col += vec3(3.60, 3.65, 3.85) * box1 * smoothstep(0.05, 0.22, r.y);
+    // Softbox #2: Warm-tinted right accent strip light (gives gorgeous metallic dual-tone edge!)
+    float box2 = smoothstep(0.55, 0.40, abs(uv1.x - 0.85)) * smoothstep(0.52, 0.36, abs(uv1.y + 0.25));
+    col += vec3(2.45, 2.25, 1.98) * box2 * smoothstep(0.04, 0.20, r.y);
+    // Crisp dark studio structural mullions & high-contrast horizon rim light!
+    float horizon = exp(-abs(r.y) * 14.0);
+    col += vec3(0.85, 0.92, 1.05) * horizon * (0.45 + 0.55 * smoothstep(-0.3, 0.6, r.x));
+  } else {
+    // Lower reflection: dark slate optical lab table + subtle glowing thermal ring reflection!
+    float g = smoothstep(-0.02, -0.35, r.y);
+    vec2 floorP = r.xz / max(-r.y, 0.12);
+    float grid = smoothstep(0.92, 0.98, max(abs(sin(floorP.x * 10.0)), abs(sin(floorP.y * 10.0))));
+    col = mix(vec3(0.14, 0.18, 0.24), vec3(0.035, 0.045, 0.065), g) + vec3(0.06, 0.08, 0.11) * grid;
+    // Subtle thermal ring glow reflected under overhanging 140-deg meniscus edge!
+    float hot01 = clamp((plateTempC - 18.0) / 55.0, 0.0, 1.0);
+    vec3 heatRingCol = mix(vec3(0.08, 0.55, 0.95), mix(vec3(1.0, 0.52, 0.10), vec3(1.0, 0.18, 0.05), clamp((plateTempC - 40.0) / 35.0, 0.0, 1.0)), hot01);
+    float ringBand = exp(-abs(r.y + 0.24) * 10.0);
+    col += heatRingCol * ringBand * 0.42;
+  }
+  return col;
+}
+
+void main() {
+  vec3 ro = cameraPosition;
+  vec3 rd = normalize(vWorldPos - cameraPosition);
+  vec2 boxHit = intersectLmBox(ro, rd, uBoxMin, uBoxMax);
+  float tStart = max(0.0, boxHit.x);
+  float tEnd = boxHit.y;
+  if (tEnd <= tStart + 1e-4) discard;
+
+  // Analytic occlusion against floating steel hex nut (Mercury scenario) so meniscus wraps accurately around steel!
+  float tSolid = 1e9;
+  if (uLmBolt.x > 0.5) {
+    tSolid = min(tSolid, hitNutCylY(ro, rd, uLmBolt.y, uLmBolt.z, uLmBolt.w));
+  }
+  float tFloor = (rd.y < -1e-5 && ro.y > 0.0) ? (-ro.y / rd.y) : 1e9;
+  float tLimit = min(tEnd, min(tSolid, tFloor + 0.002));
+
+  // Primary sphere-tracing march to exact SDF liquid-metal surface!
+  float t = tStart;
+  bool hit = false;
+  float hitTint = 0.0;
+  float hitLiq = 1.0;
+  for (int step = 0; step < 52; ++step) {
+    vec3 p = ro + rd * t;
+    float d = mapMetalField(p, hitTint, hitLiq);
+    if (d < 0.00075) {
+      hit = true;
+      break;
+    }
+    t += max(d * 0.88, 0.0022);
+    if (t > tLimit) break;
+  }
+
+  if (!hit) {
+    // Velvet contact ambient occlusion shadow on the table directly under overhanging 140-deg mercury/gallium drops!
+    if (tFloor < tEnd && tFloor < tSolid && tFloor > tStart) {
+      vec3 fp = ro + rd * tFloor;
+      float dHover = mapMetalDistOnly(fp + vec3(0.0, 0.016, 0.0));
+      float sh = 1.0 - smoothstep(-0.006, 0.048, dHover);
+      if (sh > 0.01) {
+        gl_FragColor = linearToOutputTexel(vec4(0.01, 0.015, 0.025, sh * 0.68));
+        return;
+      }
+    }
+    discard;
+  }
+
+  vec3 pos = ro + rd * t;
+  vec3 N = calcMetalNormal(pos);
+  vec3 V = -rd;
+  vec3 R = reflect(rd, N);
+
+  // Subtle crystalline brushed micro-facet roughness when solid (liq < 0.5), pure liquid mirror when melted (liq -> 1)!
+  vec3 F0 = metalBaseF0(hitTint);
+  float ndv = max(dot(N, V), 0.0);
+  vec3 fresnel = F0 + (vec3(1.0) - F0) * pow(1.0 - ndv, 5.0);
+
+  // 1-Bounce Secondary Inter-Droplet Self-Reflection (droplets reflect inside neighboring chrome pools!)
+  vec3 envCol = sampleChromeStudio(R, uLmParams.w);
+  {
+    float t2 = 0.006;
+    bool hit2 = false;
+    float tint2 = 0.0, liq2 = 1.0;
+    for (int s2 = 0; s2 < 18; ++s2) {
+      vec3 p2 = pos + R * t2;
+      float d2 = mapMetalField(p2, tint2, liq2);
+      if (d2 < 0.0014) { hit2 = true; break; }
+      t2 += max(d2 * 0.9, 0.004);
+      if (t2 > 0.45) break;
+    }
+    if (hit2) {
+      vec3 p2 = pos + R * t2;
+      vec3 N2 = calcMetalNormal(p2);
+      vec3 R2 = reflect(R, N2);
+      vec3 F0_2 = metalBaseF0(tint2);
+      envCol = sampleChromeStudio(R2, uLmParams.w) * F0_2 * 0.86;
+    } else if (uLmBolt.x > 0.5) {
+      float tNut2 = hitNutCylY(pos + N * 0.003, R, uLmBolt.y, uLmBolt.z, uLmBolt.w);
+      if (tNut2 < 0.45) {
+        // Dark machined steel nut reflected right inside the shiny mercury meniscus!
+        envCol = vec3(0.14, 0.17, 0.21) + vec3(0.32, 0.36, 0.42) * max(0.0, R.y + 0.4);
+      }
+    }
+  }
+
+  // Slight satin crystalline diffuse shimmer on solid unmelted ingots (vanishes to 100% liquid mirror upon melting!)
+  float solidFac = 1.0 - smoothstep(0.15, 0.85, hitLiq);
+  vec3 Lkey = normalize(vec3(-0.48, 0.82, 0.32));
+  vec3 Hkey = normalize(Lkey + V);
+  float diff = max(dot(N, Lkey), 0.0);
+  float specSharp = pow(max(dot(N, Hkey), 0.0), mix(180.0, 42.0, solidFac)) * mix(1.25, 0.55, solidFac);
+
+  // Subtle ambient occlusion in tight tucked-under meniscus crevices near y = 0
+  float ao = clamp(0.48 + 0.52 * smoothstep(0.0, 0.028, pos.y), 0.45, 1.0);
+  vec3 col = envCol * fresnel * mix(1.0, 0.72, solidFac) * ao
+           + F0 * (0.22 * diff * solidFac + specSharp * 0.55) * ao;
+
+  #ifdef TONE_MAPPING
+    col = toneMapping(col);
+  #endif
+  gl_FragColor = linearToOutputTexel(vec4(col, 1.0));
+}
+)GLSL";
+
+void uploadLiquidMetalBlobs(const LiquidMetals3DSolver& sim, const fs::TexturePtr& tex) {
+  if (!tex || !tex->floatData) return;
+  const auto& blobs = sim.blobs();
+  auto& fd = *tex->floatData;
+  constexpr int W = LiquidMetals3DSolver::kMaxBlobs;
+  if (fd.size() != static_cast<std::size_t>(W * 2 * 4)) fd.assign(static_cast<std::size_t>(W * 2 * 4), 0.0f);
+
+  for (int i = 0; i < W; ++i) {
+    const std::size_t r0 = static_cast<std::size_t>(i) * 4u;
+    const std::size_t r1 = static_cast<std::size_t>(W + i) * 4u;
+    if (i < static_cast<int>(blobs.size()) && blobs[i].active) {
+      const auto& b = blobs[i];
+      fd[r0 + 0u] = b.x;
+      fd[r0 + 1u] = b.y;
+      fd[r0 + 2u] = b.z;
+      fd[r0 + 3u] = b.radius;
+      fd[r1 + 0u] = b.is_ingot_core ? -b.flatten_y : b.flatten_y;
+      fd[r1 + 1u] = b.liquid_frac;
+      fd[r1 + 2u] = static_cast<float>(b.tint);
+      fd[r1 + 3u] = b.osc_amp * std::sin(b.osc_phase);
+    } else {
+      fd[r0 + 0u] = 0.0f; fd[r0 + 1u] = -10.0f; fd[r0 + 2u] = 0.0f; fd[r0 + 3u] = 0.0f;
+      fd[r1 + 0u] = 1.0f; fd[r1 + 1u] = 1.0f; fd[r1 + 2u] = 0.0f; fd[r1 + 3u] = 0.0f;
+    }
+  }
+  tex->needsUpdate();
+}
+
+}  // namespace
+
+void setLiquidMetalsCameraView(LiquidMetalsPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+}
+
+LiquidMetalsPeScene buildLiquidMetals3DPEScene(const LiquidMetals3DSolver& sim) {
+  LiquidMetalsPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_liquid_metals_119";
+  out.scene->background = fs::Color(0x070b14u);
+
+  // High-contrast darkroom museum lighting so gleaming liquid mercury, gallium & golden cesium shine!
+  setupStudioLightingRig(*out.scene, 0.0, 0.14, 0.0, 2.4, true);
+
+  auto slate_tex = proceduralOpticalBreadboardTexture();
+  auto metal_tex = proceduralBrushedMetalTexture();
+
+  // 1. Dark Polished Obsidian/Slate Thermal Lab Plate (y <= 0)
+  {
+    fs::MaterialParams fp{};
+    fp.color = fs::Color(0x161c28u);
+    fp.specular = fs::Color(0x475569u);
+    fp.shininess = 68.0;
+    fp.map = slate_tex;
+    auto fmat = fs::phong(fp);
+    fmat->patch = createStudioAnisoMetalPatch(0.18, 0.62, 0.0, 0.08);
+    auto table = fs::make<fs::Mesh>(fs::boxGeometry(1.45, 0.06, 1.10), fmat);
+    table->position.set(0.0, -0.03, 0.0);
+    table->receiveShadow = true;
+    out.scene->add(table);
+
+    // Glowing temperature indicator ring embedded around the heated laboratory plate (Blue 20C -> Amber 36.6C -> Red 75C!)
+    fs::MaterialParams rp{};
+    rp.color = fs::Color(0x1e293bu);
+    rp.emissive = fs::Color(0xf59e0bu);
+    rp.emissiveIntensity = 1.1;
+    out.hotplate_ring_mesh = fs::make<fs::Mesh>(fs::torusGeometry(0.45, 0.008, 12, 48), fs::phong(rp));
+    out.hotplate_ring_mesh->rotation.x = 1.57079632679;
+    out.hotplate_ring_mesh->position.set(0.0, 0.004, 0.0);
+    out.scene->add(out.hotplate_ring_mesh);
+  }
+
+  // 2. Borosilicate Glass Petri Dish Rim (Mercury Shatter & Float scenario)
+  {
+    fs::MaterialParams gp{};
+    gp.color = fs::Color(0x94d2f8u);
+    gp.specular = fs::Color(0xffffffu);
+    gp.shininess = 180.0;
+    gp.transparent = true;
+    gp.opacity = 0.34;
+    gp.depthWrite = false;
+    gp.side = fs::Side::Double;
+    out.glass_dish_rim = fs::make<fs::Mesh>(fs::cylinderGeometry(0.435, 0.435, 0.055, 48, 1, true), fs::phong(gp));
+    out.glass_dish_rim->position.set(0.0, 0.028, 0.0);
+    out.glass_dish_rim->renderOrder = 14;
+    out.scene->add(out.glass_dish_rim);
+  }
+
+  // 3. Machined Steel Hex Nut Floating on High-Density Liquid Mercury (rho=7.87 vs 13.53 g/cm3 -> 58.2% draft!)
+  {
+    fs::MaterialParams sp{};
+    sp.color = fs::Color(0x64748bu);
+    sp.specular = fs::Color(0xe2e8f0u);
+    sp.shininess = 120.0;
+    sp.map = metal_tex;
+    auto smat = fs::phong(sp);
+    smat->patch = createMetallicIblBumpPatch(0.88, 0.24, 0.10);
+    out.steel_nut_mesh = fs::make<fs::Mesh>(fs::cylinderGeometry(0.052, 0.052, 0.058, 6), smat);
+    out.steel_nut_mesh->castShadow = true;
+    out.steel_nut_mesh->receiveShadow = true;
+    out.steel_nut_mesh->renderOrder = 6;
+    out.scene->add(out.steel_nut_mesh);
+  }
+
+  // 4. Gallium + Aluminum 6061-T6 Liquid Metal Embrittlement (LME) Rig: 2 Supports, Splitting Al Beam, Finger Probe & 28 Crumbs!
+  {
+    out.lme_rig_group = fs::make<fs::Group>();
+    fs::MaterialParams sup_p{};
+    sup_p.color = fs::Color(0x334155u); sup_p.specular = fs::Color(0x94a3b8u); sup_p.shininess = 70.0;
+    auto sup_mat = fs::phong(sup_p);
+    for (double sx : {-0.20, +0.20}) {
+      auto sup = fs::make<fs::Mesh>(fs::boxGeometry(0.045, 0.145, 0.12), sup_mat);
+      sup->position.set(sx, 0.0725, 0.0);
+      sup->castShadow = true; sup->receiveShadow = true;
+      out.lme_rig_group->add(sup);
+    }
+
+    fs::MaterialParams alp{};
+    alp.color = fs::Color(0xcbd5e1u); alp.specular = fs::Color(0xffffffu); alp.shininess = 135.0; alp.map = metal_tex;
+    auto al_mat = fs::phong(alp);
+    al_mat->patch = createMetallicIblBumpPatch(0.86, 0.22, 0.08);
+    out.al_beam_left = fs::make<fs::Mesh>(fs::boxGeometry(0.245, 0.022, 0.095), al_mat);
+    out.al_beam_left->position.set(-0.1225, 0.155, 0.0);
+    out.al_beam_left->castShadow = true;
+    out.lme_rig_group->add(out.al_beam_left);
+
+    out.al_beam_right = fs::make<fs::Mesh>(fs::boxGeometry(0.245, 0.022, 0.095), al_mat);
+    out.al_beam_right->position.set(+0.1225, 0.155, 0.0);
+    out.al_beam_right->castShadow = true;
+    out.lme_rig_group->add(out.al_beam_right);
+
+    fs::MaterialParams fp_m{};
+    fp_m.color = fs::Color(0xe0a888u); fp_m.specular = fs::Color(0xfff1e6u); fp_m.shininess = 32.0;
+    out.al_finger_probe = fs::make<fs::Mesh>(fs::cylinderGeometry(0.018, 0.016, 0.10, 18), fs::phong(fp_m));
+    out.al_finger_probe->position.set(0.0, 0.27, 0.0);
+    out.lme_rig_group->add(out.al_finger_probe);
+
+    out.al_crumb_meshes.reserve(LiquidMetals3DSolver::kMaxCrumbs);
+    for (int c = 0; c < LiquidMetals3DSolver::kMaxCrumbs; ++c) {
+      auto cm = fs::make<fs::Mesh>(fs::boxGeometry(0.018, 0.015, 0.016), al_mat);
+      cm->visible = false;
+      out.lme_rig_group->add(cm);
+      out.al_crumb_meshes.push_back(std::move(cm));
+    }
+    out.scene->add(out.lme_rig_group);
+  }
+
+  // 5. True GPU 3D SDF Smooth-Min Liquid Metal Raymarcher (GL_RGBA32F 48x2 DataTexture)!
+  {
+    std::vector<float> init_f(static_cast<std::size_t>(LiquidMetals3DSolver::kMaxBlobs * 2 * 4), 0.0f);
+    out.blob_state_tex = fs::dataTextureFloat(std::move(init_f), LiquidMetals3DSolver::kMaxBlobs, 2, fs::PixelFormat::RGBA);
+    out.blob_state_tex->wrapS = fs::Wrapping::ClampToEdge;
+    out.blob_state_tex->wrapT = fs::Wrapping::ClampToEdge;
+    out.blob_state_tex->magFilter = fs::Filter::Nearest;
+    out.blob_state_tex->minFilter = fs::Filter::Nearest;
+    out.blob_state_tex->generateMipmaps = false;
+    out.blob_state_tex->flipY = false;
+
+    out.lm_params_u = fs::uniform(fs::Vector4(0.0, static_cast<double>(sim.config().scenario), 24.0, sim.config().plate_temp_c));
+    out.lm_bolt_u = fs::uniform(fs::Vector4(0.0, 0.08, 0.052, 0.029));
+
+    const double bx = 1.06, by = 0.34, bz = 0.88;
+    std::map<std::string, fs::UniformPtr> umap;
+    umap["uBlobTex"] = fs::uniform(out.blob_state_tex);
+    umap["uBoxMin"] = fs::uniform(fs::Vector3(-0.5 * bx, 0.0, -0.5 * bz));
+    umap["uBoxMax"] = fs::uniform(fs::Vector3(+0.5 * bx, by, +0.5 * bz));
+    umap["uLmParams"] = out.lm_params_u;
+    umap["uLmBolt"] = out.lm_bolt_u;
+
+    fs::MaterialParams mp{};
+    mp.transparent = true;
+    mp.depthTest = false;
+    mp.depthWrite = false;
+    mp.side = fs::Side::Back;
+    mp.blending = fs::Blending::Normal;
+    mp.toneMapped = true;
+    mp.fog = false;
+    mp.name = "lm37_sdf_chrome_raymarcher";
+
+    auto mat = fs::shaderMaterial(kLiquidMetalVS, kLiquidMetalFS, std::move(umap), mp);
+    out.liquid_metal_sdf_mesh = fs::make<fs::Mesh>(fs::boxGeometry(bx, by, bz), mat);
+    out.liquid_metal_sdf_mesh->position.set(0.0, 0.5 * by, 0.0);
+    out.liquid_metal_sdf_mesh->renderOrder = 10;
+    out.liquid_metal_sdf_mesh->frustumCulled = false;
+    out.scene->add(out.liquid_metal_sdf_mesh);
+  }
+
+  out.camera = fs::perspectiveCamera(38.0, 16.0 / 10.0, 0.02, 25.0);
+  out.camera->position.set(0.35, 0.52, 0.85);
+  out.camera->lookAt(0.0, 0.05, 0.0);
+  out.camera->updateProjectionMatrix();
+  out.camera->updateMatrixWorld(true);
+  syncLiquidMetals3DPEScene(out, sim);
+  return out;
+}
+
+void syncLiquidMetals3DPEScene(LiquidMetalsPeScene& pe_scene, const LiquidMetals3DSolver& sim) {
+  const auto& cfg = sim.config();
+  const auto& s = sim.summary();
+  const auto sc = cfg.scenario;
+
+  // Color-code the heated plate rim from cool blue (20 C) -> warm palm amber (36.6 C) -> hot crimson (75 C)!
+  if (pe_scene.hotplate_ring_mesh && pe_scene.hotplate_ring_mesh->material) {
+    const double t = cfg.plate_temp_c;
+    const std::uint32_t hex = (t < 27.0) ? 0x0284c7u : (t < 52.0 ? 0xf59e0bu : 0xef4444u);
+    pe_scene.hotplate_ring_mesh->material->emissive = fs::Color(hex);
+    pe_scene.hotplate_ring_mesh->material->emissiveIntensity = (t < 27.0) ? 0.65 : 1.35;
+  }
+
+  const bool is_hg = (sc == LiquidMetalScenario::MercuryShatterFloat);
+  const bool is_lme = (sc == LiquidMetalScenario::GalliumAluminumLME);
+
+  if (pe_scene.glass_dish_rim) pe_scene.glass_dish_rim->visible = is_hg;
+  if (pe_scene.steel_nut_mesh) {
+    pe_scene.steel_nut_mesh->visible = is_hg;
+    pe_scene.steel_nut_mesh->position.set(0.0, sim.boltPosY(), 0.0);
+    pe_scene.steel_nut_mesh->rotation.set(sim.boltTiltRad(), 0.35, sim.boltTiltRad() * 0.7);
+  }
+  if (pe_scene.lme_rig_group) {
+    pe_scene.lme_rig_group->visible = is_lme;
+    if (is_lme) {
+      const double bend = sim.lmeBeamBendM();
+      const double split = sim.lmeFracSplitM();
+      const double tilt = bend * 3.8 + split * 2.4;
+      if (pe_scene.al_beam_left) {
+        pe_scene.al_beam_left->position.set(-0.1225 - split * 0.25, 0.155 - bend * 0.55, 0.0);
+        pe_scene.al_beam_left->rotation.z = -tilt;
+      }
+      if (pe_scene.al_beam_right) {
+        pe_scene.al_beam_right->position.set(+0.1225 + split * 0.25, 0.155 - bend * 0.55, 0.0);
+        pe_scene.al_beam_right->rotation.z = +tilt;
+      }
+      if (pe_scene.al_finger_probe) {
+        pe_scene.al_finger_probe->position.set(0.0, 0.255 - bend * 1.1 - split * 0.4, 0.0);
+      }
+      const auto& crs = sim.crumbs();
+      const std::size_t n = std::min(crs.size(), pe_scene.al_crumb_meshes.size());
+      for (std::size_t i = 0; i < n; ++i) {
+        auto& cm = pe_scene.al_crumb_meshes[i];
+        cm->visible = crs[i].active;
+        if (crs[i].active) {
+          cm->position.set(crs[i].x, crs[i].y, crs[i].z);
+          cm->rotation.set(crs[i].rx, crs[i].ry, crs[i].rz);
+          const double sc_f = crs[i].size / 0.016;
+          cm->scale.set(sc_f, sc_f, sc_f);
+        }
+      }
+    }
+  }
+
+  // Upload all active liquid/melting metal blobs to GPU GL_RGBA32F DataTexture!
+  if (pe_scene.blob_state_tex) {
+    uploadLiquidMetalBlobs(sim, pe_scene.blob_state_tex);
+    int max_active_idx = 0;
+    const auto& bs = sim.blobs();
+    for (int i = 0; i < static_cast<int>(bs.size()); ++i) {
+      if (bs[i].active) max_active_idx = i + 1;
+    }
+    if (pe_scene.lm_params_u) {
+      pe_scene.lm_params_u->value = fs::Vector4(
+          s.sim_time_s, static_cast<double>(sc), static_cast<double>(max_active_idx), cfg.plate_temp_c);
+    }
+    if (pe_scene.lm_bolt_u) {
+      pe_scene.lm_bolt_u->value = fs::Vector4(is_hg ? 1.0 : 0.0, sim.boltPosY(), 0.052, 0.029);
+    }
+  }
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms

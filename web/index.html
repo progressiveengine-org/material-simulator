@@ -143,6 +143,7 @@
     <button class="tab" data-tab="wood_burning_34" data-cat="structures" data-i18n="showcase.wood_burning_34">3D Long-Term Wood Combustion (100C Steam Plateau, Arrhenius Pyrolysis, Alligator Char, Glowing Embers &amp; Log Snap)</button>
     <button class="tab" data-tab="airflow_smoke_cfd_35" data-cat="fluids" data-i18n="showcase.airflow_smoke_cfd_35">3D Navier-Stokes Air Masses &amp; Volumetric Smoke CFD (MAC Projection, Vorticity Confinement, Karman Wake &amp; Vortex Rings)</button>
     <button class="tab" data-tab="volcanic_lava_36" data-cat="fluids" data-i18n="showcase.volcanic_lava_36">3D Volcanic Lava Flow, Basalt Crust Cracking &amp; Ocean Quench (Bingham-Arrhenius, Blackbody Glow, Obsidian &amp; 3D Steam)</button>
+    <button class="tab" data-tab="liquid_metals_37" data-cat="fluids" data-i18n="showcase.liquid_metals_37">3D Liquid Metals &amp; Hand-Melting Alloys (Mercury 140° Floating Steel, Gallium 29.8°C Palm Melt, Golden Cesium &amp; Ga+Al LME)</button>
   </nav>
 
   <main class="workspace">
@@ -3545,6 +3546,54 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m75" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m75_scen">3D Liquid Metal &amp; Low-Melt Alloy Experiment</span>
+          <select id="inp-m75-scen">
+            <option value="gallium_hand_melt">Gallium Crystal (Ga, Tm = 29.76 C) Melting From 36.6 C Warm Palm Heat</option>
+            <option value="mercury_shatter_float">Liquid Mercury (Hg, 13.53 g/cm3, 140 deg): Shatter Beads, Coalescence &amp; Floating Steel Nut</option>
+            <option value="gallium_aluminum_lme">Gallium + Aluminum 6061-T6 Liquid Metal Embrittlement (Crumbles Like Cracker!)</option>
+            <option value="four_metal_melt_race">4-Metal Melt Race: Hg (-38.8 C) | Golden Cs (28.5 C) | Ga (29.8 C) | Field's Metal (62 C)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m75_view">3D Camera Framing</span>
+          <select id="inp-m75-view">
+            <option value="0">3/4 Studio Chrome Macro Hero (Softbox Reflections &amp; Contact Shadows)</option>
+            <option value="1">Low Grazing 140-deg Non-Wetting Meniscus &amp; Floating Nut Profile</option>
+            <option value="2">Top-Down Bead Shatter, Coalescence &amp; 4-Metal Phase Map</option>
+            <option value="3">Extreme Macro Close-Up (Crystal-to-Mirror Melting &amp; LME Fracture)</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m75_temp">Thermal Plate / Palm Temperature (C: 20 Room | 36.6 Palm | 75 Tea)</span>: <strong id="val-m75-temp">36.6</strong></span>
+          <input id="inp-m75-temp" type="range" min="10" max="85" step="0.2" value="36.6" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m75_imp">Impact / Drop Shatter Energy</span>: <strong id="val-m75-imp">1.0</strong></span>
+          <input id="inp-m75-imp" type="range" min="0.2" max="2.5" step="0.1" value="1.0" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m75_gam">Surface Tension Multiplier (Mercury 486 mN/m, Ga 718 mN/m)</span>: <strong id="val-m75-gam">1.0</strong></span>
+          <input id="inp-m75-gam" type="range" min="0.4" max="2.2" step="0.1" value="1.0" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m75_load">Finger Bend Force on Embrittled Al Beam (N)</span>: <strong id="val-m75-load">18</strong></span>
+          <input id="inp-m75-load" type="range" min="4" max="45" step="1" value="18" />
+        </label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:12px;cursor:pointer;">
+          <span><input id="inp-m75-coal" type="checkbox" checked style="width:auto;" /> <span data-i18n="ui.m75_coal">Droplet Coalescence (Smooth-Min Merge)</span></span>
+        </label>
+        <div class="field">
+          <span data-i18n="ui.m75_plot">Live Phase Diagram: Melting Point Tm vs Metal Temp &amp; Liquid Fraction (%)</span>
+          <canvas id="canvas-m75-plot" width="320" height="134" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#0b1120;"></canvas>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m75-p1" type="button" data-i18n="ui.m75_btn_p1">Ga Palm Melt</button>
+          <button id="btn-m75-p2" type="button" data-i18n="ui.m75_btn_p2">Mercury + Nut</button>
+          <button id="btn-m75-p3" type="button" data-i18n="ui.m75_btn_p3">Ga + Al Snap</button>
+          <button id="btn-m75-p4" type="button" data-i18n="ui.m75_btn_p4">4-Metal Race</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m75-imp" type="button" data-i18n="ui.m75_impact">Drop Nut / Press Finger!</button>
+          <button id="btn-m75-reset" type="button" class="primary" data-i18n="ui.m75_reset">Reset Liquid Metals</button>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -3650,8 +3699,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=112"></script>
+  <script src="quasiray_webgpu.js?v=113"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=112"></script>
+  <script src="app.js?v=113"></script>
 </body>
 </html>
