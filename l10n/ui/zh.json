@@ -1115,5 +1115,18 @@
   "ui.m93_btn_p2": "H -> 2e2mu",
   "ui.m93_btn_p3": "顶夸克对",
   "ui.m93_btn_p4": "铅离子 QGP",
-  "ui.m93_collide": "触发下一束团对撞!"
+  "ui.m93_collide": "触发下一束团对撞!",
+  "showcase.origami_auxetic_metamaterial_56": "3D 三浦折叠空间太阳翼、Kresling 双稳态折纸柱与负泊松比 (nu < 0) 拉胀超材料实验室",
+  "ui.m94_scen": "折纸与力学超材料模式",
+  "ui.m94_view": "3D 超材料相机视角",
+  "ui.m94_deploy": "展开度 / 单轴拉伸驱动比例",
+  "ui.m94_alpha": "扇形折角 / 内凹肋角 alpha (度)",
+  "ui.m94_stiff": "弹性折痕铰链刚度倍率",
+  "ui.m94_auto": "连续谐波展开 / 拉伸循环",
+  "ui.m94_plot": "超材料力学曲线 (泊松比 nu(u) / Kresling 双势阱 U(h) / eps_x-eps_y)",
+  "ui.m94_btn_p1": "三浦太阳翼",
+  "ui.m94_btn_p2": "Kresling 跳变",
+  "ui.m94_btn_p3": "拉胀 nu<0",
+  "ui.m94_btn_p4": "拉胀 vs 蜂窝",
+  "ui.m94_snap": "触发双稳态跳变!"
 }

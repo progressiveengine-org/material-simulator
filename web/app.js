@@ -140,6 +140,7 @@
     acoustic_levitation_hologram_53: 135,
     belousov_zhabotinsky_3d_54: 136,
     lhc_higgs_calorimeter_55: 137,
+    origami_auxetic_metamaterial_56: 138,
   };
 
   let pe3dDebounceTimer = 0;
@@ -457,6 +458,9 @@
     }
     if (activeTab === "lhc_higgs_calorimeter_55") {
       sc = 137;
+    }
+    if (activeTab === "origami_auxetic_metamaterial_56") {
+      sc = 138;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1723,6 +1727,17 @@
           ["string", "number", "number", "number", "number", "number"],
           [sc93, bz, sq, pt, ct, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "origami_auxetic_metamaterial_56") {
+        const sc94 = document.getElementById("inp-m94-scen").value;
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const dp = pNum("inp-m94-deploy", 0.62);
+        const al = pNum("inp-m94-alpha", 60.0);
+        const st = pNum("inp-m94-stiff", 1.0);
+        const au = document.getElementById("inp-m94-auto").checked ? 1 : 0;
+        pe3dMod.ccall("pe3d_set_origami_params", null,
+          ["string", "number", "number", "number", "number", "number", "number"],
+          [sc94, dp, al, st, 6, au, immediate ? 1 : 0]);
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1733,7 +1748,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52" || scope === "acoustic_levitation_hologram_53" || scope === "belousov_zhabotinsky_3d_54" || scope === "lhc_higgs_calorimeter_55");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52" || scope === "acoustic_levitation_hologram_53" || scope === "belousov_zhabotinsky_3d_54" || scope === "lhc_higgs_calorimeter_55" || scope === "origami_auxetic_metamaterial_56");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1742,7 +1757,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=142";
+  const WASM_VER = "v=143";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -5050,6 +5065,7 @@
       document.getElementById("panel-m91").classList.toggle("hidden", activeTab !== "acoustic_levitation_hologram_53");
       document.getElementById("panel-m92").classList.toggle("hidden", activeTab !== "belousov_zhabotinsky_3d_54");
       document.getElementById("panel-m93").classList.toggle("hidden", activeTab !== "lhc_higgs_calorimeter_55");
+      document.getElementById("panel-m94").classList.toggle("hidden", activeTab !== "origami_auxetic_metamaterial_56");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -13037,6 +13053,135 @@
     forceTelemetryRefresh = true;
   });
 
+  // Tab #94 (Scene 138): 3D Miura-Ori Space Solar Origami, Kresling Bistable & Auxetic Metamaterial Lab
+  function drawOrigamiMechanicsPlot(pd) {
+    const cv = document.getElementById("canvas-m94-plot");
+    if (!cv || !pd || !pd.samples || !pd.samples.length) return;
+    const c2 = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    c2.fillStyle = "#060b16"; c2.fillRect(0, 0, W, H);
+
+    const pts = pd.samples;
+    const sc = pd.scenario || "miura_solar_array";
+    let xmin = pts[0].x, xmax = pts[pts.length - 1].x;
+    if (xmax <= xmin) xmax = xmin + 1;
+    let ymin = 1e9, ymax = -1e9;
+    for (const p of pts) {
+      ymin = Math.min(ymin, p.y); ymax = Math.max(ymax, p.y);
+      if (sc !== "kresling_bistable") {
+        ymin = Math.min(ymin, p.y2); ymax = Math.max(ymax, p.y2);
+      }
+    }
+    if (ymax - ymin < 1e-4) { ymin -= 1; ymax += 1; }
+    const pad = 0.12 * (ymax - ymin);
+    ymin -= pad; ymax += pad;
+    const toX = (x) => 10 + ((x - xmin) / (xmax - xmin)) * (W - 20);
+    const toY = (y) => (H - 15) - ((y - ymin) / (ymax - ymin)) * (H - 30);
+
+    // Zero baseline if inside range
+    if (ymin < 0 && ymax > 0) {
+      c2.strokeStyle = "#334155"; c2.lineWidth = 1;
+      c2.beginPath(); c2.moveTo(10, toY(0)); c2.lineTo(W - 10, toY(0)); c2.stroke();
+    }
+    // Secondary reference curve (conventional honeycomb or normal metal nu=+0.33)
+    if (sc !== "kresling_bistable") {
+      c2.strokeStyle = "#f59e0b"; c2.lineWidth = 1.6;
+      c2.beginPath();
+      pts.forEach((p, i) => {
+        const px = toX(p.x), py = toY(p.y2);
+        if (i === 0) c2.moveTo(px, py); else c2.lineTo(px, py);
+      });
+      c2.stroke();
+    }
+    // Primary metamaterial / double-well curve!
+    c2.strokeStyle = (sc === "kresling_bistable") ? "#f97316" : "#38bdf8";
+    c2.lineWidth = 2.2;
+    c2.beginPath();
+    pts.forEach((p, i) => {
+      const px = toX(p.x), py = toY(p.y);
+      if (i === 0) c2.moveTo(px, py); else c2.lineTo(px, py);
+    });
+    c2.stroke();
+
+    // Live operating point marker
+    const curXVal = (sc === "auxetic_bowtie" || sc === "honeycomb_compare")
+      ? (-18.0 + 42.0 * Number(pd.cur_x ?? 0.62))
+      : Number(pd.cur_x ?? 0.62);
+    const mx = toX(Math.max(xmin, Math.min(xmax, curXVal)));
+    c2.strokeStyle = "#fde047"; c2.lineWidth = 1.4;
+    c2.beginPath(); c2.moveTo(mx, 14); c2.lineTo(mx, H - 15); c2.stroke();
+
+    c2.fillStyle = "#cbd5e1"; c2.font = "10px monospace";
+    const hdr = sc === "kresling_bistable"
+      ? "Kresling Double-Well Strain Energy U(h) [mJ]"
+      : (sc === "miura_solar_array"
+        ? "Miura-Ori Negative Poisson nu_xy < 0 (Cyan) vs Metal (Gold)"
+        : "Lateral eps_x vs Axial eps_y: Auxetic Cyan vs Honeycomb Gold");
+    c2.fillText(hdr, 8, 11);
+  }
+
+  function applyOrigamiPreset(scen, deploy, alpha, stiff, autoAct, viewIdx, msg) {
+    document.getElementById("inp-m94-scen").value = scen;
+    document.getElementById("inp-m94-deploy").value = String(deploy);
+    document.getElementById("val-m94-deploy").textContent = Number(deploy).toFixed(2);
+    document.getElementById("inp-m94-alpha").value = String(alpha);
+    document.getElementById("val-m94-alpha").textContent = String(Math.round(alpha));
+    document.getElementById("inp-m94-stiff").value = String(stiff);
+    document.getElementById("val-m94-stiff").textContent = Number(stiff).toFixed(1);
+    document.getElementById("inp-m94-auto").checked = !!autoAct;
+    document.getElementById("inp-m94-view").value = String(viewIdx);
+    simClockS = 0;
+    pushSlidersToPe3D("origami_auxetic_metamaterial_56", true);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_origami_set_view", null, ["number"], [viewIdx]);
+    if (msg) showPe3DInspector(msg);
+    forceTelemetryRefresh = true;
+  }
+
+  document.getElementById("inp-m94-scen").addEventListener("change", () => {
+    const s = document.getElementById("inp-m94-scen").value;
+    if (s === "kresling_bistable") applyOrigamiPreset(s, 0.56, 60, 1.0, true, 0, "KRESLING BISTABLE CYLINDER: Two zero-energy equilibria separated by a snap-through barrier & 130° chiral twist!");
+    else if (s === "auxetic_bowtie") applyOrigamiPreset(s, 0.88, 60, 1.0, false, 1, "3D RE-ENTRANT AUXETIC LATTICE (nu < 0): Stretched vertically -> EXPANDS laterally beyond the cyan reference calipers!");
+    else if (s === "honeycomb_compare") applyOrigamiPreset(s, 0.90, 60, 1.0, false, 1, "AUXETIC vs HONEYCOMB TENSILE DUEL: Left cyan auxetic bulges OUTWARD while right gold honeycomb necks INWARD!");
+    else applyOrigamiPreset(s, 0.62, 60, 1.0, true, 0, "NASA MIURA-ORI SPACE SOLAR ARRAY: Exact machine-precision rigid-foldable deployment with negative Poisson ratio nu_xy < 0!");
+  });
+  document.getElementById("inp-m94-view").addEventListener("change", () => {
+    const v = parseInt(document.getElementById("inp-m94-view").value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_origami_set_view", null, ["number"], [v]);
+  });
+  document.getElementById("inp-m94-auto").addEventListener("change", () => {
+    pushSlidersToPe3D("origami_auxetic_metamaterial_56", false);
+  });
+  ["inp-m94-deploy", "inp-m94-alpha", "inp-m94-stiff"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      const v = parseFloat(document.getElementById(id).value);
+      document.getElementById(id.replace("inp-", "val-")).textContent =
+        id === "inp-m94-deploy" ? v.toFixed(2) : (id === "inp-m94-alpha" ? String(Math.round(v)) : v.toFixed(1));
+      pushSlidersToPe3D("origami_auxetic_metamaterial_56", false);
+      forceTelemetryRefresh = true;
+    });
+  });
+  document.getElementById("btn-m94-p1").addEventListener("click", () => {
+    applyOrigamiPreset("miura_solar_array", 0.62, 60, 1.0, true, 0,
+      "NASA MIURA-ORI DEPLOYABLE SOLAR WING: Rigid-foldable 6x6 sapphire photovoltaic array (nu_xy < 0, biaxial deployment)!");
+  });
+  document.getElementById("btn-m94-p2").addEventListener("click", () => {
+    applyOrigamiPreset("kresling_bistable", 0.56, 60, 1.0, true, 0,
+      "KRESLING BISTABLE ORIGAMI TOWER: Double-well elastic potential U(h) with negative-stiffness snap-through & chiral twist!");
+  });
+  document.getElementById("btn-m94-p3").addEventListener("click", () => {
+    applyOrigamiPreset("auxetic_bowtie", 0.88, 60, 1.0, false, 1,
+      "3D RE-ENTRANT AUXETIC BOWTIE LATTICE: Pull vertically -> expands laterally past cyan reference calipers (nu < 0)!");
+  });
+  document.getElementById("btn-m94-p4").addEventListener("click", () => {
+    applyOrigamiPreset("honeycomb_compare", 0.90, 60, 1.0, false, 1,
+      "DIRECT TENSILE DUEL: Left Auxetic Metamaterial (nu = -0.41, EXPANDS!) vs Right Conventional Honeycomb (nu = +1.03, NECKS!)");
+  });
+  document.getElementById("btn-m94-snap").addEventListener("click", () => {
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_origami_snap", null, [], []);
+    showPe3DInspector("BISTABLE SNAP-THROUGH / DEPLOYMENT PULSE TRIGGERED!");
+    forceTelemetryRefresh = true;
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -15121,6 +15266,40 @@
     updateTelemetry(items, "safe", banner);
   }
 
+  function renderTab94OrigamiAuxetic56() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_origami_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_origami_plot_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.samples) drawOrigamiMechanicsPlot(pd);
+
+    ctx.fillStyle = "#060b16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#38bdf8"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 138: 3D Miura-Ori Space Solar Wing, Kresling Bistable Cylinder & Auxetic (nu < 0) Metamaterial Lab", 22, 30);
+
+    const sc = s.scenario || "miura_solar_array";
+    const items = [
+      ["Poisson's Ratio nu", `Active nu: ${Number(s.poisson_ratio ?? -0.5).toFixed(3)} | Conv. Ref: +${Number(s.poisson_ref_conv ?? 1.03).toFixed(2)}`],
+      ["Biaxial Strain & Area", `Axial eps_y: ${Number(s.axial_strain_pct ?? 0).toFixed(1)}% | Lateral eps_x: ${Number(s.lateral_strain_pct ?? 0).toFixed(1)}% | Area: ${Number(s.area_ratio ?? 2.4).toFixed(2)}x`],
+      ["Elastic Energy & Force", `Strain U: ${Number(s.strain_energy_mj ?? 12).toFixed(1)} mJ | Axial F: ${Number(s.axial_force_n ?? 0).toFixed(2)} N | Twist: ${Number(s.twist_angle_deg ?? 0).toFixed(1)}°`],
+      ["Mesh & Kinematics", `Panels: ${s.panels ?? 36} | 3D Struts: ${s.struts ?? 84} | Rigid Err: ${Number(s.max_rigid_err ?? 0).toExponential(1)}`],
+    ];
+    const banner = sc === "kresling_bistable"
+      ? (s.neg_stiffness
+        ? `KRESLING BISTABLE SNAP-THROUGH: NEGATIVE STIFFNESS REGIME! U = ${Number(s.strain_energy_mj ?? 0).toFixed(1)} mJ | Twist = ${Number(s.twist_angle_deg ?? 0).toFixed(1)}°`
+        : `KRESLING CHIRAL ORIGAMI TOWER: DOUBLE-WELL EQUILIBRIUM | U = ${Number(s.strain_energy_mj ?? 0).toFixed(1)} mJ | Twist = ${Number(s.twist_angle_deg ?? 0).toFixed(1)}°`)
+      : (sc === "honeycomb_compare"
+        ? `AUXETIC (nu = ${Number(s.poisson_ratio ?? -0.41).toFixed(2)}, +${Number(s.lateral_strain_pct ?? 12).toFixed(1)}% WIDE) vs HONEYCOMB (nu = +${Number(s.poisson_ref_conv ?? 1.03).toFixed(2)}, NECKING)!`
+        : (sc === "auxetic_bowtie"
+          ? `3D AUXETIC METAMATERIAL (nu = ${Number(s.poisson_ratio ?? -0.41).toFixed(2)}): AXIAL +${Number(s.axial_strain_pct ?? 19).toFixed(1)}% -> LATERAL EXPANSION +${Number(s.lateral_strain_pct ?? 12).toFixed(1)}%!`
+          : `NASA MIURA-ORI SOLAR ARRAY: EXACT RIGID-FOLDABLE (ERR ${Number(s.max_rigid_err ?? 0).toExponential(1)}) | nu_xy = ${Number(s.poisson_ratio ?? -0.49).toFixed(3)} | ${Number(s.area_ratio ?? 3.2).toFixed(2)}x AREA!`));
+    updateTelemetry(items, s.neg_stiffness ? "warn" : "safe", banner);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -15254,6 +15433,7 @@
     else if (activeTab === "acoustic_levitation_hologram_53") renderTab91Acoustic53();
     else if (activeTab === "belousov_zhabotinsky_3d_54") renderTab92ReactionDiff54();
     else if (activeTab === "lhc_higgs_calorimeter_55") renderTab93LhcHiggs55();
+    else if (activeTab === "origami_auxetic_metamaterial_56") renderTab94OrigamiAuxetic56();
     else renderMillingEmMultiscale();
   }
 

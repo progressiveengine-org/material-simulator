@@ -1115,5 +1115,18 @@
   "ui.m93_btn_p2": "H -> 2e2mu",
   "ui.m93_btn_p3": "Top-Antitop",
   "ui.m93_btn_p4": "Pb-Pb QGP",
-  "ui.m93_collide": "Collide Next Bunch!"
+  "ui.m93_collide": "Collide Next Bunch!",
+  "showcase.origami_auxetic_metamaterial_56": "3D Miura-Ori Space Solar Origami, Kresling Bistable Cylinder & Auxetic (nu < 0) Metamaterial Lab",
+  "ui.m94_scen": "Origami & Mechanical Metamaterial Mode",
+  "ui.m94_view": "3D Metamaterial Camera",
+  "ui.m94_deploy": "Deployment / Uniaxial Actuation Fraction",
+  "ui.m94_alpha": "Sector / Re-Entrant Rib Angle alpha (deg)",
+  "ui.m94_stiff": "Elastic Crease / Hinge Stiffness Multiplier",
+  "ui.m94_auto": "Continuous Harmonic Deployment / Tension Cycle",
+  "ui.m94_plot": "Metamaterial Mechanics Curve (Poisson nu(u) / Kresling Double-Well U(h) / eps_x vs eps_y)",
+  "ui.m94_btn_p1": "Miura Solar",
+  "ui.m94_btn_p2": "Kresling Snap",
+  "ui.m94_btn_p3": "Auxetic nu<0",
+  "ui.m94_btn_p4": "Auxetic vs Hex",
+  "ui.m94_snap": "Snap / Toggle State!"
 }

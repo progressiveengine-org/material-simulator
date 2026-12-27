@@ -80,6 +80,7 @@
 #include "physics/acoustic_levitation_3d_solver.h"
 #include "physics/reaction_diffusion_3d_solver.h"
 #include "physics/lhc_higgs_calorimeter_3d_solver.h"
+#include "physics/origami_auxetic_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -2219,6 +2220,24 @@ struct LhcHiggsCalorimeterPeScene {
 [[nodiscard]] LhcHiggsCalorimeterPeScene buildLhcHiggsCalorimeter3DPEScene(const LhcHiggsCalorimeter3DSolver& sim);
 void syncLhcHiggsCalorimeter3DPEScene(LhcHiggsCalorimeterPeScene& pe_scene, const LhcHiggsCalorimeter3DSolver& sim);
 void setLhcHiggsCalorimeterCameraView(LhcHiggsCalorimeterPeScene& pe_scene, int view_idx);
+
+/// Scene 138 (Tab #94): 3D Miura-Ori Space Solar Array, Kresling Bistable Cylinder & Auxetic Metamaterial Lab!
+struct OrigamiAuxeticPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> panels_mesh;
+  std::shared_ptr<fs::Mesh> struts_mesh;
+  std::shared_ptr<fs::Group> rig_group;
+  std::shared_ptr<fs::Mesh> top_platen;
+  std::shared_ptr<fs::Mesh> bot_platen;
+  std::shared_ptr<fs::Mesh> twist_needle;
+  std::shared_ptr<fs::Group> ref_caliper_group;
+  int view_mode = 0;  // 0=3/4 Aerospace/Lab Hero, 1=Front Elevation, 2=Top-Down Expansion/Twist View
+};
+
+[[nodiscard]] OrigamiAuxeticPeScene buildOrigamiAuxetic3DPEScene(const OrigamiAuxetic3DSolver& sim);
+void syncOrigamiAuxetic3DPEScene(OrigamiAuxeticPeScene& pe_scene, const OrigamiAuxetic3DSolver& sim);
+void setOrigamiAuxeticCameraView(OrigamiAuxeticPeScene& pe_scene, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

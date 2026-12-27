@@ -1171,6 +1171,16 @@ struct Pe3DViewportApp {
   std::string last_lhc_json = "{}";
   std::string last_lhc_plot_json = "{}";
 
+  // Scene 138 (Tab #94): 3D Miura-Ori Space Solar Array, Kresling Bistable Cylinder & Auxetic Metamaterial Lab
+  std::string ori_scen = "miura_solar_array";
+  double ori_deploy = 0.62, ori_alpha = 60.0, ori_stiff = 1.0;
+  int ori_sides = 6, ori_view = 0;
+  bool ori_auto = true;
+  std::unique_ptr<ms::OrigamiAuxetic3DSolver> ori_sim;
+  ms::OrigamiAuxeticPeScene ori_pe{};
+  std::string last_ori_json = "{}";
+  std::string last_ori_plot_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -3281,6 +3291,30 @@ struct Pe3DViewportApp {
     orbit.target_zoom = 1.0;
   }
 
+  void rebuildOrigami56() {
+    ms::OrigamiMetamaterialConfig c{};
+    c.scenario = ms::parseOrigamiScenario(ori_scen);
+    c.deploy_01 = std::clamp(ori_deploy, 0.06, 0.98);
+    c.sector_angle_deg = std::clamp(ori_alpha, 48.0, 74.0);
+    c.crease_stiffness = std::clamp(ori_stiff, 0.25, 3.0);
+    c.polygon_sides = std::clamp(ori_sides, 6, 8);
+    c.auto_actuate = ori_auto;
+    ori_sim = std::make_unique<ms::OrigamiAuxetic3DSolver>(c);
+    ori_pe = ms::buildOrigamiAuxetic3DPEScene(*ori_sim);
+    const int eff_v = ((c.scenario == ms::OrigamiMetamaterialScenario::AuxeticBowtie ||
+                        c.scenario == ms::OrigamiMetamaterialScenario::HoneycombCompare) && ori_view == 0)
+                      ? 1 : ori_view;
+    ms::setOrigamiAuxeticCameraView(ori_pe, eff_v);
+    if (eff_v == 1) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 0.06;
+    } else if (eff_v == 2) {
+      orbit.target_yaw = 0.0; orbit.target_pitch = 1.42;
+    } else {
+      orbit.target_yaw = 0.66; orbit.target_pitch = 0.48;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
   void rebuildMpmTaylor() {
     if (const auto* al = ms::findSeedMaterial("al_6061_t6")) {
       ms::MlsMpm2DConfig cfg;
@@ -5306,7 +5340,6 @@ struct Pe3DViewportApp {
         }
         break;
       case 137:  // Scene 137 (Tab #93): 3D CERN LHC CMS Detector, 3.8 T Solenoid & Higgs Boson (H -> 4l) Event!
-      default:
         if (!lhc_sim) rebuildLhcHiggs55();
         if (lhc_sim && lhc_pe.scene) {
           if (!paused) {
@@ -5316,6 +5349,20 @@ struct Pe3DViewportApp {
           sc = lhc_pe.scene.get(); cam = lhc_pe.camera.get();
           tx = 0.0; ty = 0.0; tz = 0.0;
           dist = (lhc_view == 1) ? 6.45 : ((lhc_view == 2) ? 6.25 : 6.65);
+        }
+        break;
+      case 138:  // Scene 138 (Tab #94): 3D Miura-Ori Space Solar Array, Kresling Bistable & Auxetic Metamaterial!
+      default:
+        if (!ori_sim) rebuildOrigami56();
+        if (ori_sim && ori_pe.scene) {
+          if (!paused) {
+            ori_sim->step(dt);
+            ms::syncOrigamiAuxetic3DPEScene(ori_pe, *ori_sim);
+          }
+          sc = ori_pe.scene.get(); cam = ori_pe.camera.get();
+          tx = 0.0; ty = 0.0; tz = 0.0;
+          const bool is_compare = (ori_sim->config().scenario == ms::OrigamiMetamaterialScenario::HoneycombCompare);
+          dist = (ori_view == 1) ? (is_compare ? 5.25 : 4.55) : ((ori_view == 2) ? 4.75 : 4.85);
         }
         break;
     }
@@ -6197,6 +6244,10 @@ struct Pe3DViewportApp {
         title = "CMS Sub-Detector Particle ID & Calorimeter Energy (Hadron Cyan/Gold | ECAL e+- Emerald | HCAL Jet Amber | Muon Crimson | MET Violet)"; unit = "GeV"; lo = 0.0; mid = 62.5; hi = 125.1;
         grad = "linear-gradient(90deg,#38bdf8,#10b981,#fbbf24,#f97316,#ff1e56,#d946ef)";
         break;
+      case 138:
+        title = "Origami Crease Strain & Metamaterial Poisson Regime (Auxetic Cobalt nu<0 | Miura PV Sapphire | Kresling Gold -> Snap Barrier Crimson)"; unit = "nu"; lo = -1.5; mid = 0.0; hi = 1.0;
+        grad = "linear-gradient(90deg,#0284c7,#38bdf8,#eab308,#f97316,#ef4444)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -6244,7 +6295,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 137);
+  const int next = std::clamp(scene_index, 0, 138);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -6474,6 +6525,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // 3/4 CERN CMS Architectural Cutaway Hero looking straight inside the 3.8 T Solenoid!
     g_app.orbit.target_yaw = 0.72;
     g_app.orbit.target_pitch = 0.36;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 138 && g_app.active_scene != 138) {
+    // 3/4 NASA Miura-Ori Space Solar Array & Auxetic Metamaterial Hero!
+    g_app.orbit.target_yaw = 0.66;
+    g_app.orbit.target_pitch = 0.48;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -11254,6 +11310,57 @@ PE3D_EXPORT const char* pe3d_lhc_plot_json() {
   if (!g_app.lhc_sim) g_app.rebuildLhcHiggs55();
   g_app.last_lhc_plot_json = g_app.lhc_sim ? g_app.lhc_sim->massSpectrumPlotJson() : "{}";
   return g_app.last_lhc_plot_json.c_str();
+}
+
+// Scene 138 (Tab #94): 3D Miura-Ori Space Solar Array, Kresling Bistable & Auxetic Metamaterial exports!
+PE3D_EXPORT void pe3d_set_origami_params(
+    const char* scenario, double deploy_01, double alpha_deg, double stiffness, int sides, int auto_act, int rebuild) {
+  const std::string next_scen = (scenario && scenario[0]) ? std::string(scenario) : g_app.ori_scen;
+  const bool scen_changed = (next_scen != g_app.ori_scen);
+  g_app.ori_scen = next_scen;
+  g_app.ori_deploy = std::clamp(deploy_01, 0.06, 0.98);
+  g_app.ori_alpha = std::clamp(alpha_deg, 48.0, 74.0);
+  g_app.ori_stiff = std::clamp(stiffness, 0.25, 3.0);
+  g_app.ori_sides = std::clamp(sides, 6, 8);
+  g_app.ori_auto = (auto_act != 0);
+  if (!g_app.ori_sim || rebuild != 0 || scen_changed) {
+    g_app.rebuildOrigami56();
+  } else {
+    ms::OrigamiMetamaterialConfig c = g_app.ori_sim->config();
+    c.deploy_01 = g_app.ori_deploy;
+    c.sector_angle_deg = g_app.ori_alpha;
+    c.crease_stiffness = g_app.ori_stiff;
+    c.polygon_sides = g_app.ori_sides;
+    c.auto_actuate = g_app.ori_auto;
+    g_app.ori_sim->updateLiveControls(c);
+    if (g_app.ori_pe.scene) ms::syncOrigamiAuxetic3DPEScene(g_app.ori_pe, *g_app.ori_sim);
+  }
+}
+PE3D_EXPORT void pe3d_origami_set_view(int view_idx) {
+  g_app.ori_view = std::clamp(view_idx, 0, 2);
+  if (g_app.ori_pe.scene) ms::setOrigamiAuxeticCameraView(g_app.ori_pe, g_app.ori_view);
+  if (g_app.ori_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.06; }
+  else if (g_app.ori_view == 2) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 1.42; }
+  else { g_app.orbit.target_yaw = 0.66; g_app.orbit.target_pitch = 0.48; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT void pe3d_origami_snap() {
+  if (!g_app.ori_sim) g_app.rebuildOrigami56();
+  if (g_app.ori_sim) {
+    g_app.ori_sim->triggerSnapPulse();
+    g_app.ori_deploy = g_app.ori_sim->config().deploy_01;
+    if (g_app.ori_pe.scene) ms::syncOrigamiAuxetic3DPEScene(g_app.ori_pe, *g_app.ori_sim);
+  }
+}
+PE3D_EXPORT const char* pe3d_origami_status_json() {
+  if (!g_app.ori_sim) g_app.rebuildOrigami56();
+  g_app.last_ori_json = g_app.ori_sim ? g_app.ori_sim->statusJson() : "{}";
+  return g_app.last_ori_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_origami_plot_json() {
+  if (!g_app.ori_sim) g_app.rebuildOrigami56();
+  g_app.last_ori_plot_json = g_app.ori_sim ? g_app.ori_sim->mechanicsPlotJson() : "{}";
+  return g_app.last_ori_plot_json.c_str();
 }
 
 }  // extern "C"

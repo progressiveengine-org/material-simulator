@@ -38232,6 +38232,328 @@ void syncLhcHiggsCalorimeter3DPEScene(LhcHiggsCalorimeterPeScene& pe_scene, cons
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 138 (Tab #94): 3D Miura-Ori Space Solar Array, Kresling Bistable
+// Origami Cylinder & Negative-Poisson-Ratio (nu < 0) Auxetic Metamaterial Lab!
+// ============================================================================
+namespace {
+
+void uploadOrigamiPanelsGeometry(fs::BufferGeometry& geo, const std::vector<OrigamiPanel3D>& panels) {
+  if (panels.empty()) return;
+  std::vector<float> pos, nrm, col;
+  std::vector<std::uint32_t> idx;
+  pos.reserve(panels.size() * 12);
+  nrm.reserve(panels.size() * 12);
+  col.reserve(panels.size() * 12);
+  idx.reserve(panels.size() * 6);
+
+  auto pushTri = [&](const std::array<float, 3>& a, const std::array<float, 3>& b, const std::array<float, 3>& c,
+                     float cr, float cg, float cb) {
+    const float ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const float vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    float nx = uy * vz - uz * vy;
+    float ny = uz * vx - ux * vz;
+    float nz = ux * vy - uy * vx;
+    const float nl = std::max(1.0e-6f, std::sqrt(nx * nx + ny * ny + nz * nz));
+    nx /= nl; ny /= nl; nz /= nl;
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+    for (const auto& p : {a, b, c}) {
+      pos.insert(pos.end(), {p[0], p[1], p[2]});
+      nrm.insert(nrm.end(), {nx, ny, nz});
+      col.insert(col.end(), {cr, cg, cb});
+    }
+    idx.insert(idx.end(), {base, base + 1, base + 2});
+  };
+
+  for (const auto& pn : panels) {
+    float r = 0.10f, g = 0.34f, b = 0.72f;
+    const float s = std::clamp(pn.strain_01, 0.0f, 1.0f);
+    if (pn.material_kind == 0) {
+      // NASA Monocrystalline Sapphire Photovoltaic Cell with alternating chevron glint!
+      r = 0.05f + 0.14f * s;
+      g = 0.22f + 0.28f * s;
+      b = 0.56f + 0.34f * s;
+    } else {
+      // Kresling Bistable Facets: cool satin gold-champagne at equilibrium wells -> blazing ember crimson at snap barrier!
+      r = 0.84f + 0.16f * s;
+      g = 0.68f * (1.0f - 0.68f * s) + 0.18f * s;
+      b = 0.26f * (1.0f - 0.72f * s) + 0.10f * s;
+    }
+    pushTri(pn.p0, pn.p1, pn.p2, r, g, b);
+    if (!pn.is_triangle) {
+      pushTri(pn.p0, pn.p2, pn.p3, r * 0.94f, g * 0.96f, b);
+    }
+  }
+  geo.setAttribute("position", fs::attr(std::move(pos), 3));
+  geo.setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo.setAttribute("color", fs::attr(std::move(col), 3));
+  geo.setIndex(idx);
+  geo.computeBoundingSphere();
+}
+
+void uploadOrigamiStrutsGeometry(fs::BufferGeometry& geo, const std::vector<OrigamiStrut3D>& struts) {
+  if (struts.empty()) return;
+  constexpr int kSides = 6;
+  std::vector<float> pos, nrm, col;
+  std::vector<std::uint32_t> idx;
+  pos.reserve(struts.size() * kSides * 6);
+  nrm.reserve(struts.size() * kSides * 6);
+  col.reserve(struts.size() * kSides * 6);
+  idx.reserve(struts.size() * kSides * 6);
+
+  for (const auto& st : struts) {
+    float dx = st.b[0] - st.a[0], dy = st.b[1] - st.a[1], dz = st.b[2] - st.a[2];
+    const float len = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (len < 1.0e-5f) continue;
+    dx /= len; dy /= len; dz /= len;
+
+    const float rx = (std::abs(dz) < 0.88f) ? 0.0f : 1.0f;
+    const float ry = 0.0f;
+    const float rz = (std::abs(dz) < 0.88f) ? 1.0f : 0.0f;
+    float ux = dy * rz - dz * ry, uy = dz * rx - dx * rz, uz = dx * ry - dy * rx;
+    const float ul = std::max(1.0e-5f, std::sqrt(ux * ux + uy * uy + uz * uz));
+    ux /= ul; uy /= ul; uz /= ul;
+    const float vx = dy * uz - dz * uy, vy = dz * ux - dx * uz, vz = dx * uy - dy * ux;
+
+    const float s = std::clamp(st.strain_01, 0.0f, 1.0f);
+    float cr = 0.78f, cg = 0.84f, cb = 0.92f;
+    if (st.material_kind == 1) {
+      // Electric cobalt-cyan auxetic metamaterial struts (glowing ice-cyan under high strain!)
+      cr = 0.08f + 0.36f * s;
+      cg = 0.70f + 0.24f * s;
+      cb = 0.96f;
+    } else if (st.material_kind == 2) {
+      // Anodized amber-gold conventional honeycomb / Kresling mountain crease struts!
+      cr = 0.96f;
+      cg = 0.66f - 0.32f * s;
+      cb = 0.12f;
+    } else {
+      // Titanium aerospace hinge pins
+      cr = 0.76f + 0.20f * s;
+      cg = 0.80f - 0.16f * s;
+      cb = 0.88f - 0.22f * s;
+    }
+
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+    for (int end = 0; end < 2; ++end) {
+      const auto& p = (end == 0) ? st.a : st.b;
+      for (int k = 0; k < kSides; ++k) {
+        const float ang = static_cast<float>(k) * (6.2831853f / kSides);
+        const float ca = std::cos(ang), sa = std::sin(ang);
+        const float nx = ca * ux + sa * vx;
+        const float ny = ca * uy + sa * vy;
+        const float nz = ca * uz + sa * vz;
+        pos.insert(pos.end(), {p[0] + st.radius * nx, p[1] + st.radius * ny, p[2] + st.radius * nz});
+        nrm.insert(nrm.end(), {nx, ny, nz});
+        col.insert(col.end(), {cr, cg, cb});
+      }
+    }
+    for (int k = 0; k < kSides; ++k) {
+      const std::uint32_t kn = static_cast<std::uint32_t>((k + 1) % kSides);
+      const std::uint32_t a0 = base + static_cast<std::uint32_t>(k);
+      const std::uint32_t a1 = base + kn;
+      const std::uint32_t b0 = base + kSides + static_cast<std::uint32_t>(k);
+      const std::uint32_t b1 = base + kSides + kn;
+      idx.insert(idx.end(), {a0, b0, b1, a0, b1, a1});
+    }
+  }
+  geo.setAttribute("position", fs::attr(std::move(pos), 3));
+  geo.setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo.setAttribute("color", fs::attr(std::move(col), 3));
+  geo.setIndex(idx);
+  geo.computeBoundingSphere();
+}
+
+}  // namespace
+
+void setOrigamiAuxeticCameraView(OrigamiAuxeticPeScene& pe_scene, int view_idx) {
+  pe_scene.view_mode = std::clamp(view_idx, 0, 2);
+  if (!pe_scene.camera) return;
+  if (pe_scene.view_mode == 1) {
+    // Front Elevation (ideal for Auxetic vs Honeycomb tensile comparison & Kresling twist!)
+    pe_scene.camera->position.set(0.0, 0.25, 4.75);
+    pe_scene.camera->lookAt(0.0, 0.0, 0.0);
+  } else if (pe_scene.view_mode == 2) {
+    // Top-Down Footprint Expansion / Chiral Twist View
+    pe_scene.camera->position.set(0.0, 4.65, 0.65);
+    pe_scene.camera->lookAt(0.0, 0.0, 0.0);
+  } else {
+    // 0: 3/4 Aerospace Origami / Metamaterial Studio Hero!
+    pe_scene.camera->position.set(2.85, 2.35, 3.65);
+    pe_scene.camera->lookAt(0.0, 0.0, 0.0);
+  }
+  pe_scene.camera->updateProjectionMatrix();
+}
+
+OrigamiAuxeticPeScene buildOrigamiAuxetic3DPEScene(const OrigamiAuxetic3DSolver& sim) {
+  OrigamiAuxeticPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->background = fs::Color(0x060b16u);
+  out.camera = fs::perspectiveCamera(40.0, 16.0 / 10.0, 0.05, 80.0);
+
+  out.scene->add(fs::ambientLight(fs::Color(0x94a3b8u), 0.56));
+  auto key = fs::directionalLight(fs::Color(0xfffbebu), 1.45);
+  key->position.set(4.5, 6.2, 5.2);
+  out.scene->add(key);
+  auto rim = fs::directionalLight(fs::Color(0x38bdf8u), 0.95);
+  rim->position.set(-4.8, 2.8, -3.5);
+  out.scene->add(rim);
+  auto fill = fs::directionalLight(fs::Color(0xfbbf24u), 0.45);
+  fill->position.set(2.0, -3.5, 3.0);
+  out.scene->add(fill);
+
+  // Subtle dark orbital/metrology floor grid plane below specimens
+  fs::MaterialParams floor_p{};
+  floor_p.color = fs::Color(0x0f172au);
+  floor_p.specular = fs::Color(0x334155u);
+  floor_p.shininess = 42.0;
+  auto floor_m = fs::make<fs::Mesh>(fs::cylinderGeometry(3.4, 3.4, 0.06, 48), fs::phong(floor_p));
+  floor_m->position.set(0.0, -1.85, 0.0);
+  out.scene->add(floor_m);
+
+  // Dynamic Origami Panels Mesh (Miura-Ori PV Solar Cells & Kresling Gold-Titanium Facets!)
+  {
+    auto pgeo = fs::make<fs::BufferGeometry>();
+    fs::MaterialParams pm{};
+    pm.vertexColors = true;
+    pm.specular = fs::Color(0xe2e8f0u);
+    pm.shininess = 128.0;
+    pm.side = fs::Side::Double;
+    out.panels_mesh = fs::make<fs::Mesh>(pgeo, fs::phong(pm));
+    out.scene->add(out.panels_mesh);
+  }
+
+  // Dynamic 3D Cylindrical Struts Mesh (Titanium Crease Hinges, Auxetic Cobalt & Honeycomb Amber Lattices!)
+  {
+    auto sgeo = fs::make<fs::BufferGeometry>();
+    fs::MaterialParams sm{};
+    sm.vertexColors = true;
+    sm.specular = fs::Color(0xf8fafcu);
+    sm.shininess = 112.0;
+    out.struts_mesh = fs::make<fs::Mesh>(sgeo, fs::phong(sm));
+    out.scene->add(out.struts_mesh);
+  }
+
+  // Scenario-Specific Aerospace / Universal Tensile Test Rig Hardware!
+  out.rig_group = fs::make<fs::Group>();
+  out.ref_caliper_group = fs::make<fs::Group>();
+  const auto sc = sim.config().scenario;
+
+  fs::MaterialParams steel_p{};
+  steel_p.color = fs::Color(0x475569u);
+  steel_p.specular = fs::Color(0xe2e8f0u);
+  steel_p.shininess = 130.0;
+  auto steel_mat = fs::phong(steel_p);
+
+  fs::MaterialParams gold_p{};
+  gold_p.color = fs::Color(0xd97706u);
+  gold_p.emissive = fs::Color(0x451a03u);
+  gold_p.specular = fs::Color(0xfef08au);
+  gold_p.shininess = 140.0;
+  auto gold_mat = fs::phong(gold_p);
+
+  fs::MaterialParams cyan_p{};
+  cyan_p.color = fs::Color(0x22d3eeu);
+  cyan_p.emissive = fs::Color(0x06b6d4u);
+  cyan_p.transparent = true;
+  cyan_p.opacity = 0.72;
+  auto cyan_mat = fs::phong(cyan_p);
+
+  if (sc == OrigamiMetamaterialScenario::MiuraSolarArray) {
+    // Sleek NASA/JAXA Gold-Kapton Satellite Deployment Hub + Twin Gimbal Rings below solar wing!
+    auto bus = fs::make<fs::Mesh>(fs::cylinderGeometry(0.28, 0.34, 0.42, 8), gold_mat);
+    bus->position.set(0.0, -0.82, 0.0);
+    out.rig_group->add(bus);
+    auto mast = fs::make<fs::Mesh>(fs::cylinderGeometry(0.045, 0.045, 0.62, 16), steel_mat);
+    mast->position.set(0.0, -0.42, 0.0);
+    out.rig_group->add(mast);
+    auto ring = fs::make<fs::Mesh>(fs::torusGeometry(1.55, 0.016, 10, 64), cyan_mat);
+    ring->rotation.set(1.5707963, 0.0, 0.0);
+    ring->position.set(0.0, -0.82, 0.0);
+    out.rig_group->add(ring);
+  } else if (sc == OrigamiMetamaterialScenario::KreslingBistable) {
+    // Brushed-Steel Circular Compression Platens + Glowing Cyan Chiral Twist Needle!
+    out.top_platen = fs::make<fs::Mesh>(fs::cylinderGeometry(0.94, 0.94, 0.08, 36), steel_mat);
+    out.bot_platen = fs::make<fs::Mesh>(fs::cylinderGeometry(0.98, 1.04, 0.12, 36), steel_mat);
+    out.rig_group->add(out.top_platen);
+    out.rig_group->add(out.bot_platen);
+
+    // Chiral twist-angle indicator bar mounted on top platen (rotates live with Kresling twist!)
+    out.twist_needle = fs::make<fs::Mesh>(fs::boxGeometry(1.72, 0.045, 0.065), cyan_mat);
+    out.rig_group->add(out.twist_needle);
+
+    auto deg_ring = fs::make<fs::Mesh>(fs::torusGeometry(1.06, 0.014, 8, 48), cyan_mat);
+    deg_ring->rotation.set(1.5707963, 0.0, 0.0);
+    deg_ring->position.set(0.0, -1.65, 0.0);
+    out.rig_group->add(deg_ring);
+  } else {
+    // Precision Brushed-Steel Universal Tensile Testing Machine Crossheads & Twin Guide Columns!
+    const double span = (sc == OrigamiMetamaterialScenario::HoneycombCompare) ? 3.85 : 2.75;
+    out.top_platen = fs::make<fs::Mesh>(fs::boxGeometry(span, 0.11, 0.44), steel_mat);
+    out.bot_platen = fs::make<fs::Mesh>(fs::boxGeometry(span, 0.14, 0.48), steel_mat);
+    out.rig_group->add(out.top_platen);
+    out.rig_group->add(out.bot_platen);
+
+    for (double sx : {-0.5 * span + 0.12, 0.5 * span - 0.12}) {
+      auto col_rod = fs::make<fs::Mesh>(fs::cylinderGeometry(0.045, 0.045, 3.15, 16), steel_mat);
+      col_rod->position.set(sx, 0.0, 0.0);
+      out.rig_group->add(col_rod);
+    }
+
+    // Glowing vertical reference-width calipers marking EXACT initial unstrained width!
+    // Auxetic lattice visibly bulges OUTSIDE these cyan rails while Honeycomb necks INSIDE!
+    const double hw = sim.refHalfWidth();
+    if (sc == OrigamiMetamaterialScenario::AuxeticBowtie) {
+      for (double sx : {-hw, hw}) {
+        auto bar = fs::make<fs::Mesh>(fs::cylinderGeometry(0.014, 0.014, 2.35, 10), cyan_mat);
+        bar->position.set(sx, 0.0, 0.24);
+        out.ref_caliper_group->add(bar);
+      }
+    } else {
+      for (double cx : {-1.05, 1.05}) {
+        for (double sx : {-hw, hw}) {
+          auto bar = fs::make<fs::Mesh>(fs::cylinderGeometry(0.013, 0.013, 2.35, 10), cyan_mat);
+          bar->position.set(cx + sx, 0.0, 0.24);
+          out.ref_caliper_group->add(bar);
+        }
+      }
+    }
+    out.rig_group->add(out.ref_caliper_group);
+  }
+
+  out.scene->add(out.rig_group);
+
+  const int def_view = (sc == OrigamiMetamaterialScenario::HoneycombCompare ||
+                        sc == OrigamiMetamaterialScenario::AuxeticBowtie) ? 1 : 0;
+  setOrigamiAuxeticCameraView(out, def_view);
+  syncOrigamiAuxetic3DPEScene(out, sim);
+  return out;
+}
+
+void syncOrigamiAuxetic3DPEScene(OrigamiAuxeticPeScene& pe_scene, const OrigamiAuxetic3DSolver& sim) {
+  if (pe_scene.panels_mesh && pe_scene.panels_mesh->geometry) {
+    const bool has_p = !sim.panels().empty();
+    pe_scene.panels_mesh->visible = has_p;
+    if (has_p) uploadOrigamiPanelsGeometry(*pe_scene.panels_mesh->geometry, sim.panels());
+  }
+  if (pe_scene.struts_mesh && pe_scene.struts_mesh->geometry) {
+    const bool has_s = !sim.struts().empty();
+    pe_scene.struts_mesh->visible = has_s;
+    if (has_s) uploadOrigamiStrutsGeometry(*pe_scene.struts_mesh->geometry, sim.struts());
+  }
+  if (pe_scene.top_platen) {
+    pe_scene.top_platen->position.set(0.0, sim.crossheadY() + 0.055, 0.0);
+  }
+  if (pe_scene.bot_platen) {
+    pe_scene.bot_platen->position.set(0.0, sim.baseY() - 0.065, 0.0);
+  }
+  if (pe_scene.twist_needle) {
+    pe_scene.twist_needle->position.set(0.0, sim.crossheadY() + 0.12, 0.0);
+    pe_scene.twist_needle->rotation.set(0.0, -sim.summary().twist_angle_deg * (3.14159265358979323846 / 180.0), 0.0);
+  }
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms
