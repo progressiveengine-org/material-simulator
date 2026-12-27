@@ -168,8 +168,8 @@ void VolcanicLava3DSolver::buildTerrainAndObstacles() {
   const double slope_tan = std::tan(cfg_.slope_deg * kPi / 180.0);
   const bool has_ocean = cfg_.ocean_enabled || (cfg_.scenario == LavaScenarioKind::LavaOceanQuench);
   const bool has_dam = cfg_.dam_enabled || (cfg_.scenario == LavaScenarioKind::FissureDamBreach);
-  water_y_ = 0.24;
-  shore_x_ = 0.48;
+  water_y_ = 0.32;
+  shore_x_ = 0.42;
 
   for (int k = 0; k < kNz; ++k) {
     const double z = cellZ(k);
@@ -200,11 +200,11 @@ void VolcanicLava3DSolver::buildTerrainAndObstacles() {
       // Natural rocky basalt outcrops & surface roughness
       y += terrainNoise(x, z);
 
-      // Ocean bench drop-off on the right side (x > shore_x) so lava plunges right into the sea!
+      // Crisp volcanic sea cliff dropping straight into deep ocean at x = shore_x -> instant quench & obsidian!
       if (has_ocean) {
-        const double drop = clampD((x - (shore_x_ - 0.15)) / 0.95, 0.0, 1.0);
-        y = y * (1.0 - 0.45 * drop) - 0.28 * drop * drop;
-        if (x > shore_x_ + 0.25) y = std::min(y, water_y_ - 0.14);
+        const double drop = clampD((x - (shore_x_ - 0.12)) / 0.36, 0.0, 1.0);
+        y = y * (1.0 - 0.72 * drop) - 0.18 * drop;
+        if (x > shore_x_ + 0.06) y = std::min(y, water_y_ - 0.16);
       }
 
       // Concrete volcanic diversion dam barrier across channel at x = +0.25 m (Grindavik-style chevron dike!)

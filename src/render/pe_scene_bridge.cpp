@@ -27500,8 +27500,8 @@ VolcanicLavaPeScene buildVolcanicLava3DPEScene(const VolcanicLava3DSolver& sim) 
     op.depthWrite = false;
     op.side = fs::Side::Double;
     auto omat = fs::phong(op);
-    out.ocean_mesh = fs::make<fs::Mesh>(fs::boxGeometry(2.45, 0.20, VolcanicLava3DSolver::kDomainZ + 0.10), omat);
-    out.ocean_mesh->position.set(1.26, sim.waterLevelY() - 0.10, 0.0);
+    out.ocean_mesh = fs::make<fs::Mesh>(fs::boxGeometry(1.94, 0.28, VolcanicLava3DSolver::kDomainZ - 0.04), omat);
+    out.ocean_mesh->position.set(1.31, sim.waterLevelY() - 0.14, 0.0);
     out.ocean_mesh->renderOrder = 6;
     out.scene->add(out.ocean_mesh);
   }
@@ -27598,7 +27598,7 @@ void syncVolcanicLava3DPEScene(VolcanicLavaPeScene& pe_scene, const VolcanicLava
 
   if (pe_scene.ocean_mesh) {
     pe_scene.ocean_mesh->visible = has_ocean;
-    pe_scene.ocean_mesh->position.set(1.26, sim.waterLevelY() - 0.10, 0.0);
+    pe_scene.ocean_mesh->position.set(1.31, sim.waterLevelY() - 0.14, 0.0);
   }
   if (pe_scene.dam_wall_group) {
     const bool has_dam = cfg.dam_enabled || (cfg.scenario == LavaScenarioKind::FissureDamBreach);
