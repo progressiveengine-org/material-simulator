@@ -40159,59 +40159,317 @@ void syncQuantumComputingBloch3DPEScene(QuantumComputingBlochPeScene& pe_scene, 
 
 // ============================================================================================
 // Scene 145 (Tab #101): Smartphone Lens Shape Atlas & Stray-Light Ghost Lab
+//   - Optical axis along +X (light left -> right) above a precision optical breadboard (y = 0)
+//   - Half-cutaway 3D crystal singlet (`kOpticsGlassFS`) showing both 3D dome & Z=0 cross-section
+//   - Volumetric 6-sided 3D glowing laser ray tubes (`kOpticsBeamFS`) across symmetric -h..+h fan
+//   - Real forward diverging rays + translucent violet backward virtual extensions & virtual focus ring
+//   - Live iridescent Quad-Bayer silicon CMOS sensor die (`kCmosSensorFS`) perpendicular to +X
+//   - Dynamic mechanical iris aperture blades & paraxial (emerald) vs marginal (amber) focus markers
 // ============================================================================================
 namespace {
 
-/// Revolve the current singlet's front + back sag profiles into a closed 3D glass body.
-/// The lens axis runs along +Z so the meridional ray fan (which the solver works in (y, z)) maps
-/// straight into world space without extra rotation.
-std::shared_ptr<fs::BufferGeometry> buildLensLatheGeometry(const LensShapeAtlasGhost3DSolver& sim) {
-  const auto& surfaces = sim.surfaces();
-  const auto& sum = sim.summary();
-  if (surfaces.size() < 2 || surfaces[0].semi_aperture_mm <= 0.0) {
-    return fs::make<fs::BufferGeometry>();
-  }
-  const double aper = surfaces[0].semi_aperture_mm;
-  const double thick = sum.centre_thickness_mm;
-  constexpr int kRadial = 26;
+constexpr double kLensAtlasAxisY = 0.66;
+constexpr double kLensAtlasX0 = -0.58;
 
-  // Profile in (r, z): walk the front surface out to the rim, then the back surface back to the axis.
-  std::vector<fs::Vector2> pts;
-  pts.reserve(static_cast<size_t>(kRadial) * 2 + 2);
-  for (int i = 0; i <= kRadial; ++i) {
-    const double r = aper * (static_cast<double>(i) / kRadial);
-    const double c0 = (std::abs(surfaces[0].radius_mm) < 1.0e-12) ? 0.0 : (1.0 / surfaces[0].radius_mm);
-    const double zf = evalConicAsphereSag(r, c0, surfaces[0].conic_k, surfaces[0].a4, surfaces[0].a6);
-    pts.emplace_back(r, zf);
+struct LensBeamPoly {
+  std::vector<std::array<double, 3>> pts;
+  std::array<float, 3> rgb{0.2f, 0.85f, 1.0f};
+  double radius = 0.0095;
+};
+
+double computeLensAtlasVisualRadiusMm(const LensShapeAtlasGhost3DSolver& sim) {
+  const auto& surfs = sim.surfaces();
+  const auto& sum = sim.summary();
+  if (surfs.size() < 2) return 0.80;
+  if (sim.config().scenario == LensShapeScenario::BallLensSphere) {
+    return std::max(0.20, std::abs(surfs[0].radius_mm));
   }
-  for (int i = kRadial; i >= 0; --i) {
-    const double r = aper * (static_cast<double>(i) / kRadial);
-    const double c = (std::abs(surfaces[1].radius_mm) < 1.0e-12) ? 0.0 : (1.0 / surfaces[1].radius_mm);
-    const double zb = thick + evalConicAsphereSag(r, c, surfaces[1].conic_k, surfaces[1].a4, surfaces[1].a6);
-    pts.emplace_back(r, zb);
+  const double c1 = (std::abs(surfs[0].radius_mm) < 1.0e-12) ? 0.0 : (1.0 / surfs[0].radius_mm);
+  const double c2 = (std::abs(surfs[1].radius_mm) < 1.0e-12) ? 0.0 : (1.0 / surfs[1].radius_mm);
+  auto surfCap = [](double c, double k) {
+    const double ac = std::abs(c);
+    if (ac < 1.0e-12) return 1.0e9;
+    const double k1 = 1.0 + k;
+    if (k1 > 1.0e-6) return 0.86 / (ac * std::sqrt(k1));
+    return 0.90 / ac;
+  };
+  const double cap = std::min(surfCap(c1, surfs[0].conic_k), surfCap(c2, surfs[1].conic_k));
+  const double f_abs = std::clamp(std::abs(sum.focal_length_mm), 1.5, 14.0);
+  const double aper = std::max(0.08, surfs[0].semi_aperture_mm);
+  // Real camera lens glass retains its mechanical outer diameter when the iris stops down.
+  double r_vis = std::min(std::max(aper * 1.15, std::min(f_abs / 3.0, 1.38)), cap);
+  // Knife-edge guard: never allow front and back profiles to cross on steep convex shapes.
+  const double thick = sum.centre_thickness_mm;
+  for (int it = 0; it < 20; ++it) {
+    const double zf = evalConicAsphereSag(r_vis, c1, surfs[0].conic_k, surfs[0].a4, surfs[0].a6);
+    const double zb = thick + evalConicAsphereSag(r_vis, c2, surfs[1].conic_k, surfs[1].a4, surfs[1].a6);
+    if (zb - zf >= 0.08 || r_vis <= aper * 1.01) break;
+    r_vis *= 0.92;
   }
-  // LatheGeometry expects (radius, height) and revolves about +Y, so feed (r, z) and rotate the mesh.
-  return fs::latheGeometry(pts, 64, 0.0, 6.283185307179586);
+  return std::max(0.10, r_vis);
+}
+
+double computeLensAtlasScale(const LensShapeAtlasGhost3DSolver& sim, double r_vis_mm) {
+  const double f_abs = std::clamp(std::abs(sim.summary().focal_length_mm), 1.5, 14.0);
+  return std::min(1.12 / f_abs, 0.44 / std::max(0.40, r_vis_mm));
+}
+
+void evalLensAtlasSurfaceSagSlope(
+    const LensShapeSurface& s, double r_mm, double& out_sag, double& out_dsdr) {
+  const double c = (std::abs(s.radius_mm) < 1.0e-12) ? 0.0 : (1.0 / s.radius_mm);
+  out_sag = evalConicAsphereSag(r_mm, c, s.conic_k, s.a4, s.a6);
+  if (std::abs(c) < 1.0e-12) {
+    out_dsdr = 0.0;
+    return;
+  }
+  const double arg = std::max(1.0e-4, 1.0 - (1.0 + s.conic_k) * c * c * r_mm * r_mm);
+  out_dsdr = c * r_mm / std::sqrt(arg) +
+             4.0 * s.a4 * r_mm * r_mm * r_mm +
+             6.0 * s.a6 * r_mm * r_mm * r_mm * r_mm * r_mm;
+}
+
+/// Half-cutaway 3D crystal glass singlet (Z <= 0 shell + gleaming Z = 0 cross-section cap).
+/// Matches `kOpticsGlassFS` UV conventions (u = 0 on revolved domes, u = 0.25 on rim, u = 1.0 on cut).
+std::shared_ptr<fs::BufferGeometry> buildLensAtlasHalfCutawayGeo(
+    const LensShapeAtlasGhost3DSolver& sim, double r_vis_mm, double sc) {
+  const auto& surfs = sim.surfaces();
+  const auto& sum = sim.summary();
+  if (surfs.size() < 2) return fs::make<fs::BufferGeometry>();
+
+  constexpr int kRad = 28;
+  constexpr int kPhi = 32;
+  constexpr double kPi = 3.14159265358979323846;
+  const bool is_ball = (sim.config().scenario == LensShapeScenario::BallLensSphere);
+  const double thick = sum.centre_thickness_mm;
+  const double ball_r = std::max(0.20, std::abs(surfs[0].radius_mm));
+
+  std::vector<float> pos, nrm, uvs;
+  std::vector<std::uint32_t> idx;
+
+  auto pushV = [&](double sx, double sy, double sz, double nx, double ny, double nz,
+                   double u, double v) -> std::uint32_t {
+    const auto id = static_cast<std::uint32_t>(pos.size() / 3);
+    pos.push_back(static_cast<float>(sx));
+    pos.push_back(static_cast<float>(sy));
+    pos.push_back(static_cast<float>(sz));
+    const double nl = std::sqrt(nx * nx + ny * ny + nz * nz);
+    const double inv = (nl > 1.0e-12) ? (1.0 / nl) : 1.0;
+    nrm.push_back(static_cast<float>(nx * inv));
+    nrm.push_back(static_cast<float>(ny * inv));
+    nrm.push_back(static_cast<float>(nz * inv));
+    uvs.push_back(static_cast<float>(u));
+    uvs.push_back(static_cast<float>(v));
+    return id;
+  };
+  auto pushQuad = [&](std::uint32_t a, std::uint32_t b, std::uint32_t c, std::uint32_t d) {
+    idx.push_back(a); idx.push_back(b); idx.push_back(c);
+    idx.push_back(a); idx.push_back(c); idx.push_back(d);
+  };
+
+  auto sampleFace = [&](int ir, bool is_back, double& out_r, double& out_z, double& out_nx, double& out_nr) {
+    const double fr = static_cast<double>(ir) / static_cast<double>(kRad);
+    if (is_ball) {
+      const double th = fr * (0.5 * kPi);
+      out_r = ball_r * std::sin(th);
+      out_z = is_back ? (ball_r + ball_r * std::cos(th)) : (ball_r - ball_r * std::cos(th));
+      out_nx = is_back ? std::cos(th) : -std::cos(th);
+      out_nr = std::sin(th);
+    } else {
+      out_r = fr * r_vis_mm;
+      double sag = 0.0, dsdr = 0.0;
+      evalLensAtlasSurfaceSagSlope(surfs[is_back ? 1u : 0u], out_r, sag, dsdr);
+      out_z = (is_back ? thick : 0.0) + sag;
+      out_nx = is_back ? 1.0 : -1.0;
+      out_nr = is_back ? -dsdr : dsdr;
+    }
+  };
+
+  auto addRevolvedFace = [&](bool is_back) {
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+    for (int ir = 0; ir <= kRad; ++ir) {
+      const double fr = static_cast<double>(ir) / static_cast<double>(kRad);
+      double r_mm = 0.0, z_mm = 0.0, nx_a = 0.0, nr_a = 0.0;
+      sampleFace(ir, is_back, r_mm, z_mm, nx_a, nr_a);
+      const double x_sc = kLensAtlasX0 + z_mm * sc;
+      for (int ip = 0; ip <= kPhi; ++ip) {
+        const double phi = 0.5 * kPi + kPi * (static_cast<double>(ip) / static_cast<double>(kPhi));
+        const double cp = std::cos(phi);  // <= 0 (back half Z <= 0)
+        const double sp = std::sin(phi);  // +1 .. -1 (vertical Y)
+        pushV(x_sc, kLensAtlasAxisY + r_mm * sp * sc, r_mm * cp * sc,
+              nx_a, nr_a * sp, nr_a * cp, 0.0, fr);
+      }
+    }
+    const std::uint32_t stride = static_cast<std::uint32_t>(kPhi + 1);
+    for (int ir = 0; ir < kRad; ++ir) {
+      for (int ip = 0; ip < kPhi; ++ip) {
+        const std::uint32_t a = base + static_cast<std::uint32_t>(ir) * stride + static_cast<std::uint32_t>(ip);
+        const std::uint32_t b = a + stride;
+        const std::uint32_t c = b + 1u;
+        const std::uint32_t d = a + 1u;
+        if (is_back) pushQuad(a, b, c, d);
+        else         pushQuad(a, d, c, b);
+      }
+    }
+  };
+
+  addRevolvedFace(false);
+  addRevolvedFace(true);
+
+  // Outer cylindrical glass rim connecting front and back edges (skipped for exact Ball Lens).
+  if (!is_ball) {
+    double rf = 0.0, zf = 0.0, rb = 0.0, zb = 0.0, d1 = 0.0, d2 = 0.0;
+    sampleFace(kRad, false, rf, zf, d1, d2);
+    sampleFace(kRad, true, rb, zb, d1, d2);
+    const double xf = kLensAtlasX0 + zf * sc;
+    const double xb = kLensAtlasX0 + zb * sc;
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+    for (int ip = 0; ip <= kPhi; ++ip) {
+      const double phi = 0.5 * kPi + kPi * (static_cast<double>(ip) / static_cast<double>(kPhi));
+      const double cp = std::cos(phi), sp = std::sin(phi);
+      const double y_sc = kLensAtlasAxisY + r_vis_mm * sp * sc;
+      const double z_sc = r_vis_mm * cp * sc;
+      pushV(xf, y_sc, z_sc, 0.0, sp, cp, 0.25, 1.0);
+      pushV(xb, y_sc, z_sc, 0.0, sp, cp, 0.25, 1.0);
+    }
+    for (int ip = 0; ip < kPhi; ++ip) {
+      const std::uint32_t a = base + static_cast<std::uint32_t>(ip * 2);
+      pushQuad(a, a + 1u, a + 3u, a + 2u);
+    }
+  }
+
+  // Polished planar cross-section cutaway cap on Z = 0 facing the viewer (u = 1.0 -> luminous profile!).
+  for (double y_sign : {+1.0, -1.0}) {
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+    for (int ir = 0; ir <= kRad; ++ir) {
+      const double fr = static_cast<double>(ir) / static_cast<double>(kRad);
+      double rf = 0.0, zf = 0.0, rb = 0.0, zb = 0.0, d1 = 0.0, d2 = 0.0;
+      sampleFace(ir, false, rf, zf, d1, d2);
+      sampleFace(ir, true, rb, zb, d1, d2);
+      const double xf = kLensAtlasX0 + zf * sc;
+      const double xb = kLensAtlasX0 + zb * sc;
+      const double y_sc = kLensAtlasAxisY + y_sign * rf * sc;
+      pushV(xf, y_sc, 0.0, 0.0, 0.0, 1.0, 1.0, fr);
+      pushV(xb, y_sc, 0.0, 0.0, 0.0, 1.0, 1.0, fr);
+    }
+    for (int ir = 0; ir < kRad; ++ir) {
+      const std::uint32_t a = base + static_cast<std::uint32_t>(ir * 2);
+      if (y_sign > 0.0) pushQuad(a, a + 1u, a + 3u, a + 2u);
+      else              pushQuad(a, a + 2u, a + 3u, a + 1u);
+    }
+  }
+
+  auto geo = fs::make<fs::BufferGeometry>();
+  geo->setAttribute("position", fs::attr(std::move(pos), 3));
+  geo->setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo->setAttribute("uv", fs::attr(std::move(uvs), 2));
+  geo->setIndex(idx);
+  geo->computeBoundingSphere();
+  return geo;
+}
+
+/// Build 6-sided 3D cylindrical volumetric laser beam tubes for `kOpticsBeamFS` in a single draw call.
+void populateLensAtlasBeamTubesGeo(fs::BufferGeometry& geo, const std::vector<LensBeamPoly>& beams) {
+  constexpr int kSides = 6;
+  constexpr double kTwoPi = 6.283185307179586;
+  std::vector<float> pos, nrm, col, uvs;
+  std::vector<std::uint32_t> idx;
+
+  for (const auto& b : beams) {
+    if (b.pts.size() < 2) continue;
+    double cum_len = 0.0;
+    for (std::size_t i = 0; i + 1 < b.pts.size(); ++i) {
+      const double ax = b.pts[i][0], ay = b.pts[i][1], az = b.pts[i][2];
+      const double bx = b.pts[i + 1][0], by = b.pts[i + 1][1], bz = b.pts[i + 1][2];
+      const double dx = bx - ax, dy = by - ay, dz = bz - az;
+      const double seg_l = std::sqrt(dx * dx + dy * dy + dz * dz);
+      if (seg_l < 1.0e-6) continue;
+      const double tx = dx / seg_l, ty = dy / seg_l, tz = dz / seg_l;
+      double ux = 0.0, uy = 0.0, uz = 1.0;
+      if (std::abs(tz) > 0.9) { ux = 0.0; uy = 1.0; uz = 0.0; }
+      double vx = ty * uz - tz * uy;
+      double vy = tz * ux - tx * uz;
+      double vz = tx * uy - ty * ux;
+      const double vl = std::sqrt(vx * vx + vy * vy + vz * vz);
+      if (vl < 1.0e-9) continue;
+      vx /= vl; vy /= vl; vz /= vl;
+      ux = vy * tz - vz * ty;
+      uy = vz * tx - vx * tz;
+      uz = vx * ty - vy * tx;
+
+      const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+      for (int k = 0; k < kSides; ++k) {
+        const double ang = kTwoPi * static_cast<double>(k) / static_cast<double>(kSides);
+        const double ca = std::cos(ang), sa = std::sin(ang);
+        const double nx = ux * ca + vx * sa;
+        const double ny = uy * ca + vy * sa;
+        const double nz = uz * ca + vz * sa;
+        pos.push_back(static_cast<float>(ax + nx * b.radius));
+        pos.push_back(static_cast<float>(ay + ny * b.radius));
+        pos.push_back(static_cast<float>(az + nz * b.radius));
+        nrm.push_back(static_cast<float>(nx)); nrm.push_back(static_cast<float>(ny)); nrm.push_back(static_cast<float>(nz));
+        col.push_back(b.rgb[0]); col.push_back(b.rgb[1]); col.push_back(b.rgb[2]);
+        uvs.push_back(static_cast<float>(cum_len * 3.0)); uvs.push_back(0.0f);
+
+        pos.push_back(static_cast<float>(bx + nx * b.radius));
+        pos.push_back(static_cast<float>(by + ny * b.radius));
+        pos.push_back(static_cast<float>(bz + nz * b.radius));
+        nrm.push_back(static_cast<float>(nx)); nrm.push_back(static_cast<float>(ny)); nrm.push_back(static_cast<float>(nz));
+        col.push_back(b.rgb[0]); col.push_back(b.rgb[1]); col.push_back(b.rgb[2]);
+        uvs.push_back(static_cast<float>((cum_len + seg_l) * 3.0)); uvs.push_back(1.0f);
+      }
+      for (int k = 0; k < kSides; ++k) {
+        const std::uint32_t k0 = base + static_cast<std::uint32_t>(k * 2);
+        const std::uint32_t k1 = base + static_cast<std::uint32_t>(((k + 1) % kSides) * 2);
+        idx.push_back(k0); idx.push_back(k0 + 1u); idx.push_back(k1 + 1u);
+        idx.push_back(k0); idx.push_back(k1 + 1u); idx.push_back(k1);
+      }
+      cum_len += seg_l;
+    }
+  }
+
+  if (pos.empty()) {
+    pos = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+    nrm = {0, 1, 0, 0, 1, 0, 0, 1, 0};
+    col = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+    uvs = {0, 0, 0, 0, 0, 0};
+    idx = {0, 1, 2};
+  }
+  geo.setAttribute("position", fs::attr(std::move(pos), 3));
+  geo.setAttribute("normal", fs::attr(std::move(nrm), 3));
+  geo.setAttribute("color", fs::attr(std::move(col), 3));
+  geo.setAttribute("uv", fs::attr(std::move(uvs), 2));
+  geo.setIndex(idx);
+  geo.computeBoundingSphere();
+}
+
+fs::Vector4 lensAtlasGlassTint(LensGlassKind kind, double nd) {
+  switch (kind) {
+    case LensGlassKind::FlintOKP4: return fs::Vector4(0.76, 0.36, 0.98, nd);  // Royal amethyst OKP4
+    case LensGlassKind::Sapphire:  return fs::Vector4(0.62, 0.88, 1.00, nd);  // Crystal sapphire Al2O3
+    case LensGlassKind::NBK7:      return fs::Vector4(0.14, 0.86, 0.78, nd);  // Schott N-BK7 teal
+    case LensGlassKind::CrownCOP:
+    default:                       return fs::Vector4(0.28, 0.78, 1.00, nd);  // Zeonex E48R sapphire-cyan
+  }
 }
 
 }  // namespace
 
 void setLensShapeAtlasCameraView(LensShapeAtlasPeScene& pe_scene, int view_idx) {
   if (!pe_scene.camera) return;
-  pe_scene.view_mode = std::max(0, std::min(2, view_idx));
+  pe_scene.view_mode = std::clamp(view_idx, 0, 2);
   switch (pe_scene.view_mode) {
-    case 1:  // Side elevation: the meridional ray fan reads as a textbook diagram
-      pe_scene.camera->position.set(7.4, 0.30, 0.02);
-      pe_scene.camera->lookAt(fs::Vector3(0.0, 0.16, 0.0));
+    case 1:  // Side elevation: textbook meridional ray diagram
+      pe_scene.camera->position.set(0.0, kLensAtlasAxisY + 0.04, 2.48);
+      pe_scene.camera->lookAt(fs::Vector3(0.0, kLensAtlasAxisY, 0.0));
       break;
     case 2:  // Axial close-up on the caustic / marginal focus
-      pe_scene.camera->position.set(2.05, 1.05, 2.35);
-      pe_scene.camera->lookAt(fs::Vector3(0.0, 0.16, 0.55));
+      pe_scene.camera->position.set(0.05, kLensAtlasAxisY + 0.18, 1.28);
+      pe_scene.camera->lookAt(fs::Vector3(0.45, kLensAtlasAxisY, 0.0));
       break;
     case 0:
     default:  // 3/4 cutaway hero
-      pe_scene.camera->position.set(4.35, 2.15, 4.75);
-      pe_scene.camera->lookAt(fs::Vector3(0.0, 0.02, 0.30));
+      pe_scene.camera->position.set(0.84, kLensAtlasAxisY + 0.52, 2.38);
+      pe_scene.camera->lookAt(fs::Vector3(0.0, kLensAtlasAxisY, 0.0));
       break;
   }
 }
@@ -40219,94 +40477,195 @@ void setLensShapeAtlasCameraView(LensShapeAtlasPeScene& pe_scene, int view_idx) 
 LensShapeAtlasPeScene buildLensShapeAtlas3DPEScene(const LensShapeAtlasGhost3DSolver& sim) {
   LensShapeAtlasPeScene out{};
   out.scene = fs::make<fs::Scene>();
-  out.scene->background = fs::Color(0x03060fu);
-  out.camera = fs::perspectiveCamera(40.0, 16.0 / 10.0, 0.02, 60.0);
+  out.scene->name = "ms_lens_shape_atlas_145";
+  out.scene->background = fs::Color(0x050811u);
+  out.camera = fs::perspectiveCamera(36.0, 16.0 / 10.0, 0.02, 40.0);
 
-  out.scene->add(fs::ambientLight(fs::Color(0x93a7c4u), 0.62));
-  auto key = fs::directionalLight(fs::Color(0xfdfefeu), 1.55);
-  key->position.set(3.8, 5.6, 4.9);
+  setupStudioLightingRig(*out.scene, 0.0, kLensAtlasAxisY, 0.0, 2.6, true);
+  out.scene->add(fs::hemisphereLight(fs::Color(0xdbeafeu), fs::Color(0x0f172au), 0.78));
+  auto key = fs::directionalLight(fs::Color(0xf8fafcu), 1.25);
+  key->position.set(1.2, 2.2, 1.9);
   out.scene->add(key);
-  auto rim = fs::directionalLight(fs::Color(0x60a5fau), 1.05);
-  rim->position.set(-4.4, 2.4, -3.6);
+  auto rim = fs::directionalLight(fs::Color(0x38bdf8u), 0.90);
+  rim->position.set(-1.5, 1.3, -1.2);
   out.scene->add(rim);
-  auto under = fs::directionalLight(fs::Color(0xf59e0bu), 0.55);
-  under->position.set(1.2, -3.4, 2.2);
-  out.scene->add(under);
+
+  auto metal_tex = proceduralBrushedMetalTexture();
+  auto bread_tex = proceduralOpticalBreadboardTexture();
 
   out.rig_group = fs::make<fs::Group>();
 
-  // Optical breadboard with an engraved scale strip so the millimetre geometry is legible.
-  fs::MaterialParams bench_p{};
-  bench_p.color = fs::Color(0x0a1120u);
-  bench_p.specular = fs::Color(0x475569u);
-  bench_p.shininess = 92.0;
-  auto bench = fs::make<fs::Mesh>(fs::boxGeometry(5.60, 0.055, 2.60), fs::phong(bench_p));
-  bench->position.set(0.0, -0.62, 0.10);
-  out.rig_group->add(bench);
-
-  fs::MaterialParams rail_p{};
-  rail_p.color = fs::Color(0x1e293bu);
-  rail_p.emissive = fs::Color(0x1d4ed8u);
-  rail_p.emissiveIntensity = 0.42;
-  auto rail = fs::make<fs::Mesh>(fs::boxGeometry(5.40, 0.010, 0.030), fs::phong(rail_p));
-  rail->position.set(0.0, -0.588, 1.22);
-  out.rig_group->add(rail);
-
-  // The glass singlet itself: a real body of revolution from the solver's sag profiles.
-  fs::MaterialParams glass_p{};
-  glass_p.color = fs::Color(0x9fd8f6u);
-  glass_p.specular = fs::Color(0xffffffu);
-  glass_p.shininess = 240.0;
-  glass_p.transparent = true;
-  glass_p.opacity = 0.30;
-  glass_p.depthWrite = false;
-  glass_p.side = fs::Side::Double;
-  out.lens_mesh = fs::make<fs::Mesh>(buildLensLatheGeometry(sim), fs::phong(glass_p));
-  out.lens_mesh->scale.set(0.16, 0.16, 0.16);
-  out.lens_mesh->rotation.set(-1.5707963267948966, 0.0, 0.0);
-  out.lens_mesh->position.set(0.0, 0.10, 0.0);
-  out.rig_group->add(out.lens_mesh);
-
-  // Traced ray fan: one line mesh, vertex-coloured by launch height.
+  // 1. Precision Dark Anodized Optical Breadboard Table (y <= 0) + Optical Rail
   {
-    auto rgeo = fs::make<fs::BufferGeometry>();
-    fs::MaterialParams rp{};
-    rp.vertexColors = true;
-    rp.transparent = true;
-    rp.opacity = 0.95;
-    rp.blending = fs::Blending::Additive;
-    rp.depthWrite = false;
-    rp.side = fs::Side::Double;
-    out.rays_mesh = fs::make<fs::Mesh>(rgeo, fs::basic(rp));
-    out.rig_group->add(out.rays_mesh);
+    fs::MaterialParams bp{};
+    bp.color = fs::Color(0x141a24u);
+    bp.specular = fs::Color(0x64748bu);
+    bp.shininess = 48.0;
+    bp.map = bread_tex;
+    auto bench = fs::make<fs::Mesh>(fs::boxGeometry(3.80, 0.07, 1.85), fs::phong(bp));
+    bench->position.set(-0.05, -0.035, 0.0);
+    bench->receiveShadow = true;
+    out.rig_group->add(bench);
+
+    fs::MaterialParams rail_p{};
+    rail_p.color = fs::Color(0x273244u);
+    rail_p.specular = fs::Color(0x94a3b8u);
+    rail_p.shininess = 96.0;
+    rail_p.map = metal_tex;
+    auto rail_mat = fs::phong(rail_p);
+    rail_mat->patch = createMetallicIblBumpPatch(0.84, 0.22, 0.08);
+    auto rail = fs::make<fs::Mesh>(fs::boxGeometry(3.25, 0.048, 0.26), rail_mat);
+    rail->position.set(-0.05, 0.024, -0.08);
+    out.rig_group->add(rail);
+
+    // Pedestal post under the singlet lens mount
+    auto post = fs::make<fs::Mesh>(fs::cylinderGeometry(0.038, 0.048, 0.34, 18), rail_mat);
+    post->position.set(kLensAtlasX0 + 0.12, 0.18, -0.14);
+    out.rig_group->add(post);
+
+    // Glowing cyan optical-bench scale strip along front edge
+    fs::MaterialParams strip_p{};
+    strip_p.color = fs::Color(0x22d3eeu);
+    strip_p.emissive = fs::Color(0x0284c7u);
+    strip_p.emissiveIntensity = 0.65;
+    auto strip = fs::make<fs::Mesh>(fs::boxGeometry(3.20, 0.008, 0.022), fs::phong(strip_p));
+    strip->position.set(-0.05, 0.050, 0.06);
+    out.rig_group->add(strip);
   }
 
-  // Faint stray-light path mesh, shown only when ghosts are enabled in the UI.
+  // 2. Dynamic Mechanical Iris Aperture Blades right in front of the singlet
   {
-    auto ggeo = fs::make<fs::BufferGeometry>();
-    fs::MaterialParams gp{};
-    ggeo->setAttribute("position", fs::attr(std::vector<float>{}, 3));
-    gp.vertexColors = true;
-    gp.transparent = true;
-    gp.opacity = 0.55;
-    gp.blending = fs::Blending::Additive;
-    gp.depthWrite = false;
-    out.ghost_mesh = fs::make<fs::Mesh>(ggeo, fs::basic(gp));
-    out.ghost_mesh->visible = false;
+    fs::MaterialParams baf_p{};
+    baf_p.color = fs::Color(0x161c26u);
+    baf_p.specular = fs::Color(0x475569u);
+    baf_p.shininess = 36.0;
+    auto baf_mat = fs::phong(baf_p);
+    out.stop_top_blade = fs::make<fs::Mesh>(fs::boxGeometry(0.022, 0.26, 0.20), baf_mat);
+    out.stop_top_blade->position.set(kLensAtlasX0 - 0.10, kLensAtlasAxisY + 0.32, -0.10);
+    out.rig_group->add(out.stop_top_blade);
+    out.stop_bot_blade = fs::make<fs::Mesh>(fs::boxGeometry(0.022, 0.26, 0.20), baf_mat);
+    out.stop_bot_blade->position.set(kLensAtlasX0 - 0.10, kLensAtlasAxisY - 0.32, -0.10);
+    out.rig_group->add(out.stop_bot_blade);
+  }
+
+  // 3. Half-Cutaway Crystal Glass Singlet (`kOpticsGlassFS` with live AR coating sheen & real n_d!)
+  {
+    const double r_vis = computeLensAtlasVisualRadiusMm(sim);
+    const double sc = computeLensAtlasScale(sim, r_vis);
+    out.glass_tint_u = fs::uniform(lensAtlasGlassTint(sim.config().glass, sim.summary().refractive_index));
+    out.glass_params_u = fs::uniform(fs::Vector4(0.0, sim.config().ar_coated ? 1.0 : 0.0, 0.0, 0.0));
+    std::map<std::string, fs::UniformPtr> umap;
+    umap["uGlassTint"] = out.glass_tint_u;
+    umap["uOpticsParams"] = out.glass_params_u;
+    fs::MaterialParams mp{};
+    mp.transparent = true;
+    mp.depthTest = true;
+    mp.depthWrite = false;
+    mp.side = fs::Side::Double;
+    mp.blending = fs::Blending::Normal;
+    mp.toneMapped = true;
+    mp.name = "lens_atlas_crystal_glass";
+    auto gmat = fs::shaderMaterial(kOpticsGlassVS, kOpticsGlassFS, std::move(umap), mp);
+    out.lens_mesh = fs::make<fs::Mesh>(buildLensAtlasHalfCutawayGeo(sim, r_vis, sc), std::move(gmat));
+    out.lens_mesh->renderOrder = 8;
+    out.lens_mesh->frustumCulled = false;
+    out.rig_group->add(out.lens_mesh);
+  }
+
+  // 4. Volumetric 3D Glowing Ray Fan Tubes (`kOpticsBeamFS`) + Ghost / Virtual-Extension Tubes
+  out.beam_time_u = fs::uniform(fs::Vector4(0.0, 0.0, 0.0, 0.0));
+  {
+    auto makeBeamMesh = [&](const char* name, int order) {
+      auto bgeo = fs::make<fs::BufferGeometry>();
+      std::map<std::string, fs::UniformPtr> umap;
+      umap["uBeamTime"] = out.beam_time_u;
+      fs::MaterialParams mp{};
+      mp.transparent = true;
+      mp.depthTest = true;
+      mp.depthWrite = false;
+      mp.vertexColors = true;
+      mp.side = fs::Side::Double;
+      mp.blending = fs::Blending::Additive;
+      mp.toneMapped = true;
+      mp.name = name;
+      auto bmat = fs::shaderMaterial(kOpticsBeamVS, kOpticsBeamFS, std::move(umap), mp);
+      auto mesh = fs::make<fs::Mesh>(std::move(bgeo), std::move(bmat));
+      mesh->renderOrder = order;
+      mesh->frustumCulled = false;
+      return mesh;
+    };
+    out.rays_mesh = makeBeamMesh("lens_atlas_ray_beams", 14);
+    out.rig_group->add(out.rays_mesh);
+    out.ghost_mesh = makeBeamMesh("lens_atlas_ghost_virtual_beams", 13);
     out.rig_group->add(out.ghost_mesh);
   }
 
-  // Sensor plane sitting at the paraxial focus.
-  fs::MaterialParams sp{};
-  sp.color = fs::Color(0x1f2937u);
-  sp.emissive = fs::Color(0x0891b2u);
-  sp.emissiveIntensity = 0.55;
-  sp.specular = fs::Color(0x67e8f9u);
-  sp.shininess = 180.0;
-  out.sensor_plane = fs::make<fs::Mesh>(fs::planeGeometry(1.30, 1.05), fs::phong(sp));
-  out.sensor_plane->rotation.set(0.0, 1.5707963267948966, 0.0);
-  out.sensor_plane->position.set(0.0, 0.10, 0.0);
-  out.rig_group->add(out.sensor_plane);
+  // 5. Rear Gold-Framed Iridescent Bayer Silicon CMOS Sensor Assembly (faces -X perpendicular to +X!)
+  out.sensor_group = fs::make<fs::Group>();
+  {
+    fs::MaterialParams pcb_p{};
+    pcb_p.color = fs::Color(0x0f3b2bu); pcb_p.specular = fs::Color(0x86efacu); pcb_p.shininess = 62.0;
+    auto pcb = fs::make<fs::Mesh>(fs::boxGeometry(0.042, 0.92, 0.92), fs::phong(pcb_p));
+    pcb->position.set(0.032, kLensAtlasAxisY, 0.0);
+    out.sensor_group->add(pcb);
+
+    fs::MaterialParams cer_p{};
+    cer_p.color = fs::Color(0x1e2430u); cer_p.specular = fs::Color(0x94a3b8u); cer_p.shininess = 78.0;
+    auto cer = fs::make<fs::Mesh>(fs::boxGeometry(0.024, 0.80, 0.80), fs::phong(cer_p));
+    cer->position.set(0.008, kLensAtlasAxisY, 0.0);
+    out.sensor_group->add(cer);
+
+    // Sensor support post down to optical bench
+    fs::MaterialParams post_p{};
+    post_p.color = fs::Color(0x334155u); post_p.specular = fs::Color(0xcbd5e1u); post_p.shininess = 90.0;
+    auto spost = fs::make<fs::Mesh>(fs::cylinderGeometry(0.028, 0.036, 0.22, 16), fs::phong(post_p));
+    spost->position.set(0.030, 0.12, 0.0);
+    out.sensor_group->add(spost);
+
+    out.cmos_spot_u = fs::uniform(fs::Vector4(0.0, 4.0, 0.0, 0.0));
+    out.cmos_time_u = fs::uniform(fs::Vector4(0.0, 1.0, 0.0, 0.0));
+    std::map<std::string, fs::UniformPtr> umap;
+    umap["uCmosSpot"] = out.cmos_spot_u;
+    umap["uCmosTime"] = out.cmos_time_u;
+    fs::MaterialParams cp{};
+    cp.transparent = false;
+    cp.depthTest = true;
+    cp.depthWrite = true;
+    cp.side = fs::Side::Double;
+    cp.toneMapped = true;
+    cp.name = "lens_atlas_cmos_die";
+    auto cmos_mat = fs::shaderMaterial(kCmosSensorVS, kCmosSensorFS, std::move(umap), cp);
+    out.sensor_plane = fs::make<fs::Mesh>(fs::planeGeometry(0.74, 0.74), std::move(cmos_mat));
+    out.sensor_plane->rotation.set(0.0, -1.5707963267948966, 0.0);  // Normal faces -X toward the lens!
+    out.sensor_plane->position.set(-0.006, kLensAtlasAxisY, 0.0);
+    out.sensor_group->add(out.sensor_plane);
+  }
+  out.rig_group->add(out.sensor_group);
+
+  // 6. Open Violet Virtual-Focus Reticle Ring (for diverging lenses) + Paraxial/Marginal Focus Markers
+  {
+    fs::MaterialParams vp{};
+    vp.color = fs::Color(0xa855f7u); vp.emissive = fs::Color(0x9333eau); vp.emissiveIntensity = 1.15;
+    vp.transparent = true; vp.opacity = 0.85;
+    out.virtual_focus_ring = fs::make<fs::Mesh>(fs::torusGeometry(0.14, 0.011, 10, 40), fs::phong(vp));
+    out.virtual_focus_ring->rotation.set(0.0, 1.5707963267948966, 0.0);  // Ring plane faces along +X
+    out.virtual_focus_ring->position.set(kLensAtlasX0 - 0.85, kLensAtlasAxisY, 0.0);
+    out.virtual_focus_ring->visible = false;
+    out.rig_group->add(out.virtual_focus_ring);
+
+    fs::MaterialParams pm{};
+    pm.color = fs::Color(0x22d3eeu); pm.emissive = fs::Color(0x06b6d4u); pm.emissiveIntensity = 1.45;
+    out.paraxial_marker = fs::make<fs::Mesh>(fs::sphereGeometry(0.026, 16, 12), fs::phong(pm));
+    out.paraxial_marker->position.set(0.55, kLensAtlasAxisY, 0.0);
+    out.rig_group->add(out.paraxial_marker);
+
+    fs::MaterialParams mm{};
+    mm.color = fs::Color(0xfbbf24u); mm.emissive = fs::Color(0xf59e0bu); mm.emissiveIntensity = 1.45;
+    out.marginal_marker = fs::make<fs::Mesh>(fs::torusGeometry(0.044, 0.009, 10, 28), fs::phong(mm));
+    out.marginal_marker->rotation.set(0.0, 1.5707963267948966, 0.0);
+    out.marginal_marker->position.set(0.50, kLensAtlasAxisY, 0.0);
+    out.rig_group->add(out.marginal_marker);
+  }
 
   out.lens_params_u = fs::uniform(fs::Vector4(0.0, static_cast<double>(sim.config().scenario),
                                               sim.summary().lsa_mm, sim.summary().strehl_ratio));
@@ -40318,63 +40677,195 @@ LensShapeAtlasPeScene buildLensShapeAtlas3DPEScene(const LensShapeAtlasGhost3DSo
 }
 
 void syncLensShapeAtlas3DPEScene(LensShapeAtlasPeScene& pe_scene, const LensShapeAtlasGhost3DSolver& sim) {
+  const auto& cfg = sim.config();
   const auto& sum = sim.summary();
-  // Millimetre -> scene units, with the focal length normalised so the sensor always fits on screen.
-  const double f_mm = std::max(0.4, std::abs(sum.focal_length_mm));
-  const double kScale = 1.34 / f_mm;
+  const double r_vis = computeLensAtlasVisualRadiusMm(sim);
+  const double sc = computeLensAtlasScale(sim, r_vis);
+  const bool diverging = (sum.focal_length_mm < 0.0);
+  const double hmax = std::max(0.05, sum.marginal_height_mm);
+  const double z_par = sim.traceAxialIntercept(std::max(1.0e-4, hmax * 1.0e-4));
+  const double z_marg = sim.traceAxialIntercept(hmax);
+  const double z_par_safe = std::isfinite(z_par) ? z_par : (diverging ? -3.0 : sum.focal_length_mm);
+  const double z_marg_safe = std::isfinite(z_marg) ? z_marg : z_par_safe;
 
-  if (pe_scene.lens_mesh) {
-    pe_scene.lens_mesh->scale.set(kScale, kScale, kScale);
+  // Update live shader uniforms every frame (zero GPU reallocations at 60 fps!)
+  if (pe_scene.beam_time_u) {
+    pe_scene.beam_time_u->value = fs::Vector4(sum.sim_time_s, 0.0, 0.0, 0.0);
+  }
+  if (pe_scene.glass_tint_u) {
+    pe_scene.glass_tint_u->value = lensAtlasGlassTint(cfg.glass, sum.refractive_index);
+  }
+  if (pe_scene.glass_params_u) {
+    pe_scene.glass_params_u->value = fs::Vector4(sum.sim_time_s, cfg.ar_coated ? 1.0 : 0.0, 0.0, 0.0);
+  }
+  if (pe_scene.cmos_time_u) {
+    pe_scene.cmos_time_u->value = fs::Vector4(sum.sim_time_s, 1.0, 0.0, 0.0);
+  }
+  if (pe_scene.cmos_spot_u) {
+    const double na = std::clamp(sum.numeric_aperture, 0.02, 0.95);
+    const double sin_u = na / std::sqrt(1.0 + na * na);
+    const double rms_um = diverging ? 85.0 : std::clamp(std::abs(sum.lsa_mm) * 1000.0 * sin_u, 1.2, 95.0);
+    const double spot_y = std::tan(cfg.field_angle_deg * 0.0174532925) * sum.focal_length_mm;
+    pe_scene.cmos_spot_u->value = fs::Vector4(spot_y, rms_um, rms_um * 0.35, 0.0);
   }
 
-  if (pe_scene.sensor_plane) {
-    // A diverging element forms a VIRTUAL image on the object side, so the true focus plane would
-    // sit between the camera and the glass and simply occlude the lens. For negative power the
-    // plane is therefore parked behind the element (where the eye expects a detector to live) and
-    // tinted as a virtual-focus reference rather than a real sensor.
-    const bool diverging = sum.focal_length_mm < 0.0;
-    const double z_focus = diverging ? (1.55 * kScale) : (sum.focal_length_mm * kScale);
-    pe_scene.sensor_plane->position.set(0.0, 0.10, z_focus);
-    if (pe_scene.sensor_plane->material) {
-      pe_scene.sensor_plane->material->emissive = fs::Color(diverging ? 0x7c3aedu : 0x0891b2u);
-      pe_scene.sensor_plane->material->emissiveIntensity = diverging ? 0.75 : 0.55;
+  // Position CMOS sensor assembly perpendicular to +X (exact paraxial focus for converging; rear screen for diverging)
+  const double z_screen_mm = diverging ? (sum.centre_thickness_mm + 4.0)
+                                       : std::clamp(z_par_safe, sum.centre_thickness_mm + 0.5, 16.0);
+  const double x_sensor = kLensAtlasX0 + z_screen_mm * sc;
+  if (pe_scene.sensor_group) {
+    pe_scene.sensor_group->position.set(x_sensor, 0.0, 0.0);
+  }
+
+  // Position virtual focus reticle ring (diverging) & paraxial/marginal focus markers
+  const double x_par = kLensAtlasX0 + std::clamp(z_par_safe, -8.0, 16.0) * sc;
+  const double x_marg = kLensAtlasX0 + std::clamp(z_marg_safe, -8.0, 16.0) * sc;
+  if (pe_scene.virtual_focus_ring) {
+    pe_scene.virtual_focus_ring->visible = diverging;
+    pe_scene.virtual_focus_ring->position.set(x_par, kLensAtlasAxisY, 0.0);
+  }
+  if (pe_scene.paraxial_marker) {
+    pe_scene.paraxial_marker->position.set(x_par, kLensAtlasAxisY, 0.0);
+  }
+  if (pe_scene.marginal_marker) {
+    pe_scene.marginal_marker->position.set(x_marg, kLensAtlasAxisY, 0.0);
+  }
+
+  // Mechanical iris blades close/open dynamically with working f/#
+  const double iris_r = hmax * sc;
+  if (pe_scene.stop_top_blade) {
+    pe_scene.stop_top_blade->position.set(kLensAtlasX0 - 0.10, kLensAtlasAxisY + iris_r + 0.135, -0.10);
+  }
+  if (pe_scene.stop_bot_blade) {
+    pe_scene.stop_bot_blade->position.set(kLensAtlasX0 - 0.10, kLensAtlasAxisY - iris_r - 0.135, -0.10);
+  }
+
+  // Rebuild crystal glass + volumetric 3D laser beam tubes ONLY when optical prescription changes!
+  const double ghash = static_cast<double>(cfg.scenario) * 1000.0 +
+                       static_cast<double>(cfg.glass) * 100.0 +
+                       cfg.focal_length_mm * 7.13 + cfg.f_number * 3.71 +
+                       cfg.thickness_mm * 5.29 + cfg.field_angle_deg * 0.43 +
+                       cfg.wavelength_nm * 0.017 + (cfg.ar_coated ? 11.0 : 0.0) +
+                       (cfg.show_ghosts ? 23.0 : 0.0) + (cfg.aspheric ? 37.0 : 0.0) +
+                       sum.lsa_mm * 19.3;
+  if (std::abs(ghash - pe_scene.geom_cache_hash) > 1.0e-11) {
+    pe_scene.geom_cache_hash = ghash;
+
+    if (pe_scene.lens_mesh) {
+      pe_scene.lens_mesh->geometry = buildLensAtlasHalfCutawayGeo(sim, r_vis, sc);
     }
-  }
 
-  if (pe_scene.rays_mesh && pe_scene.rays_mesh->geometry) {
-    // Rebuild the vertex-coloured line list straight from the solver's traced meridional fan.
-    const auto& rays = sim.rays();
-    std::vector<float> verts;
-    std::vector<float> cols;
-    verts.reserve(rays.size() * 8);
-    cols.reserve(rays.size() * 8);
-    for (const auto& r : rays) {
-      if (r.points_mm.size() < 2) continue;
-      const double t = std::clamp(r.height_mm / std::max(1.0e-9, sum.marginal_height_mm), 0.0, 1.0);
-      // Blue core rays -> amber marginal rays, matching the caustic colour ramp.
-      const float cr = static_cast<float>(0.25 + 0.70 * t);
-      const float cg = static_cast<float>(0.62 - 0.10 * t);
-      const float cb = static_cast<float>(0.98 - 0.72 * t);
-      for (size_t i = 0; i + 1 < r.points_mm.size(); ++i) {
-        const auto& a = r.points_mm[i];
-        const auto& b = r.points_mm[i + 1];
-        verts.insert(verts.end(), {a[1] * static_cast<float>(kScale), a[2] * static_cast<float>(kScale),
-                                   0.0f, b[1] * static_cast<float>(kScale),
-                                   b[2] * static_cast<float>(kScale), 0.0f});
-        cols.insert(cols.end(), {cr, cg, cb, cr, cg, cb});
+    std::vector<LensBeamPoly> primary_beams;
+    std::vector<LensBeamPoly> aux_beams;
+
+    // Subtle optical-axis reference centerline
+    {
+      LensBeamPoly axis{};
+      axis.radius = 0.0038;
+      axis.rgb = {0.22f, 0.45f, 0.65f};
+      const double x_lo = std::min(kLensAtlasX0 - 2.6 * sc, x_par - 0.25);
+      const double x_hi = x_sensor + 0.12;
+      axis.pts = {{x_lo, kLensAtlasAxisY, 0.0}, {x_hi, kLensAtlasAxisY, 0.0}};
+      primary_beams.push_back(std::move(axis));
+    }
+
+    // 15 symmetric meridional rays from -hmax .. +hmax traced live with the exact C++ Snell solver!
+    constexpr int kVisRays = 15;
+    const double field_deg = cfg.field_angle_deg;
+    const double z_launch = -2.4;
+    const double z_out_end = diverging ? z_screen_mm : std::max(z_screen_mm + 0.35, z_marg_safe + 0.35);
+
+    for (int i = 0; i < kVisRays; ++i) {
+      const double u = -1.0 + 2.0 * (static_cast<double>(i) / static_cast<double>(kVisRays - 1));
+      const double h = (std::abs(u) < 1.0e-6) ? 1.0e-4 : (u * hmax);
+      const LensShapeRay r = sim.traceRay(h, field_deg, true);
+      if (r.points_mm.size() < 3) continue;
+
+      const double frac = std::clamp(std::abs(u), 0.0, 1.0);
+      // Electric cyan paraxial core -> emerald mid-zone -> fiery amber marginal rays!
+      std::array<float, 3> rgb{};
+      if (frac < 0.5) {
+        const double t = frac * 2.0;
+        rgb = {static_cast<float>(0.15 + 0.15 * t),
+               static_cast<float>(0.88 + 0.07 * t),
+               static_cast<float>(1.00 - 0.40 * t)};
+      } else {
+        const double t = (frac - 0.5) * 2.0;
+        rgb = {static_cast<float>(0.30 + 0.70 * t),
+               static_cast<float>(0.95 - 0.42 * t),
+               static_cast<float>(0.60 - 0.48 * t)};
+      }
+
+      const double y0 = r.points_mm[0][1], z0 = r.points_mm[0][2];
+      const double y1 = r.points_mm[1][1], z1 = r.points_mm[1][2];
+      const double y2 = r.points_mm[2][1], z2 = r.points_mm[2][2];
+      // Extend incoming ray cleanly back to z_launch along incoming slope
+      const double in_slope = (std::abs(z1 - z0) > 1.0e-9) ? ((y1 - y0) / (z1 - z0)) : 0.0;
+      const double y_in = y1 + in_slope * (z_launch - z1);
+
+      LensBeamPoly beam{};
+      beam.rgb = rgb;
+      beam.radius = (frac > 0.85 || frac < 0.15) ? 0.0105 : 0.0085;
+      beam.pts.push_back({kLensAtlasX0 + z_launch * sc, kLensAtlasAxisY + y_in * sc, 0.0});
+      beam.pts.push_back({kLensAtlasX0 + z1 * sc, kLensAtlasAxisY + y1 * sc, 0.0});
+      beam.pts.push_back({kLensAtlasX0 + z2 * sc, kLensAtlasAxisY + y2 * sc, 0.0});
+
+      if (r.reached_axis && std::isfinite(r.axial_intercept_mm)) {
+        const double z_int = r.axial_intercept_mm;
+        const double dz_i = z_int - z2;
+        if (std::abs(dz_i) > 1.0e-6) {
+          // Exact outgoing slope dy/dz = -y2 / (z_int - z2) works identically for converging & diverging!
+          const double slope = -y2 / dz_i;
+          if (!diverging && z_int > z2 && z_int < z_out_end) {
+            beam.pts.push_back({kLensAtlasX0 + z_int * sc, kLensAtlasAxisY, 0.0});
+          }
+          const double y_end = std::clamp(y2 + slope * (z_out_end - z2), -4.5, 4.5);
+          beam.pts.push_back({kLensAtlasX0 + z_out_end * sc, kLensAtlasAxisY + y_end * sc, 0.0});
+
+          // For diverging lenses, draw translucent violet backward virtual extensions to the virtual focus!
+          if (diverging && z_int < z2 && z_int > -10.0) {
+            LensBeamPoly vray{};
+            vray.rgb = {0.62f, 0.30f, 1.00f};
+            vray.radius = 0.0052;
+            vray.pts = {
+                {kLensAtlasX0 + z2 * sc, kLensAtlasAxisY + y2 * sc, 0.0},
+                {kLensAtlasX0 + z_int * sc, kLensAtlasAxisY, 0.0}};
+            aux_beams.push_back(std::move(vray));
+          }
+        }
+      }
+      primary_beams.push_back(std::move(beam));
+
+      // Optional Fresnel double-reflection stray-light ghost path (back -> front -> rear sensor!)
+      if (cfg.show_ghosts && (i % 2 == 0) && std::abs(u) > 0.15) {
+        const float boost = cfg.ar_coated ? 0.55f : 1.00f;
+        LensBeamPoly ghost{};
+        ghost.rgb = {1.00f * boost, 0.22f * boost, 0.68f * boost};
+        ghost.radius = cfg.ar_coated ? 0.0058 : 0.0082;
+        const double y_b1 = y2 * 0.72;
+        const double y_b2 = y1 * 0.45;
+        const double z_g_end = z_screen_mm;
+        const double y_g_end = -y_b2 * (diverging ? 1.4 : 0.65);
+        ghost.pts = {
+            {kLensAtlasX0 + z2 * sc, kLensAtlasAxisY + y2 * sc, 0.0},
+            {kLensAtlasX0 + z1 * sc, kLensAtlasAxisY + y_b1 * sc, 0.0},
+            {kLensAtlasX0 + z2 * sc, kLensAtlasAxisY + y_b2 * sc, 0.0},
+            {kLensAtlasX0 + z_g_end * sc, kLensAtlasAxisY + y_g_end * sc, 0.0}};
+        aux_beams.push_back(std::move(ghost));
       }
     }
-    auto* geo = pe_scene.rays_mesh->geometry.get();
-    geo->setAttribute("position", fs::attr(std::move(verts), 3));
-    geo->setAttribute("color", fs::attr(std::move(cols), 3));
-  }
 
-  if (pe_scene.ghost_mesh) {
-    pe_scene.ghost_mesh->visible = sim.config().show_ghosts;
+    if (pe_scene.rays_mesh && pe_scene.rays_mesh->geometry) {
+      populateLensAtlasBeamTubesGeo(*pe_scene.rays_mesh->geometry, primary_beams);
+    }
+    if (pe_scene.ghost_mesh && pe_scene.ghost_mesh->geometry) {
+      populateLensAtlasBeamTubesGeo(*pe_scene.ghost_mesh->geometry, aux_beams);
+      pe_scene.ghost_mesh->visible = !aux_beams.empty();
+    }
   }
 
   if (pe_scene.lens_params_u) {
-    pe_scene.lens_params_u->value = fs::Vector4(sum.sim_time_s, static_cast<double>(sim.config().scenario),
+    pe_scene.lens_params_u->value = fs::Vector4(sum.sim_time_s, static_cast<double>(cfg.scenario),
                                                 sum.lsa_mm, sum.strehl_ratio);
   }
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);

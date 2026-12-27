@@ -2349,18 +2349,32 @@ void syncQuantumComputingBloch3DPEScene(QuantumComputingBlochPeScene& pe_scene, 
 void setQuantumComputingBlochCameraView(QuantumComputingBlochPeScene& pe_scene, int view_idx);
 
 /// Scene 145 (Tab #101): Smartphone Lens Shape Atlas & Stray-Light Ghost Lab.
-/// Six classic singlet form factors lathed into real 3D glass, with the traced meridional ray fan
-/// and the spherical-aberration caustic rendered directly from the solver.
+/// Nine classic converging & diverging singlet form factors rendered as half-cutaway crystal glass
+/// (`kOpticsGlassFS`), with volumetric glowing meridional ray tubes (`kOpticsBeamFS`), live
+/// iridescent Bayer CMOS sensor die (`kCmosSensorFS`), dynamic iris blades, and virtual focus /
+/// Fresnel ghost paths.
 struct LensShapeAtlasPeScene {
   std::shared_ptr<fs::Scene> scene;
   std::shared_ptr<fs::Camera> camera;
   std::shared_ptr<fs::Group> rig_group;
   std::shared_ptr<fs::Mesh> lens_mesh;
   std::shared_ptr<fs::Mesh> rays_mesh;
-  std::shared_ptr<fs::Mesh> sensor_plane;
   std::shared_ptr<fs::Mesh> ghost_mesh;
+  std::shared_ptr<fs::Group> sensor_group;
+  std::shared_ptr<fs::Mesh> sensor_plane;
+  std::shared_ptr<fs::Mesh> virtual_focus_ring;
+  std::shared_ptr<fs::Mesh> paraxial_marker;
+  std::shared_ptr<fs::Mesh> marginal_marker;
+  std::shared_ptr<fs::Mesh> stop_top_blade;
+  std::shared_ptr<fs::Mesh> stop_bot_blade;
+  fs::UniformPtr glass_tint_u;
+  fs::UniformPtr glass_params_u;
+  fs::UniformPtr beam_time_u;
+  fs::UniformPtr cmos_spot_u;
+  fs::UniformPtr cmos_time_u;
   fs::UniformPtr lens_params_u;
-  int view_mode = 0;  // 0 = 3/4 cutaway hero, 1 = side elevation, 2 = axial ray-fan close-up
+  double geom_cache_hash = -1.0;
+  int view_mode = 0;  // 0 = 3/4 cutaway hero, 1 = side elevation, 2 = axial caustic close-up
 };
 
 [[nodiscard]] LensShapeAtlasPeScene buildLensShapeAtlas3DPEScene(const LensShapeAtlasGhost3DSolver& sim);

@@ -3528,11 +3528,11 @@ struct Pe3DViewportApp {
     lens_pe = ms::buildLensShapeAtlas3DPEScene(*lens_sim);
     ms::setLensShapeAtlasCameraView(lens_pe, lens_view);
     if (lens_view == 1) {
-      orbit.target_yaw = 1.57; orbit.target_pitch = 0.02;
+      orbit.target_yaw = 0.0; orbit.target_pitch = 0.02;
     } else if (lens_view == 2) {
-      orbit.target_yaw = 0.72; orbit.target_pitch = 0.30;
+      orbit.target_yaw = -0.32; orbit.target_pitch = 0.14;
     } else {
-      orbit.target_yaw = 0.74; orbit.target_pitch = 0.36;
+      orbit.target_yaw = 0.34; orbit.target_pitch = 0.20;
     }
     orbit.target_zoom = 1.0;
   }
@@ -5670,8 +5670,14 @@ struct Pe3DViewportApp {
             ms::syncLensShapeAtlas3DPEScene(lens_pe, *lens_sim);
           }
           sc = lens_pe.scene.get(); cam = lens_pe.camera.get();
-          tx = 0.0; ty = 0.08; tz = 0.34;
-          dist = (lens_view == 1) ? 7.60 : ((lens_view == 2) ? 3.35 : 4.55);
+          const bool div_lens = (lens_sim->summary().focal_length_mm < 0.0);
+          if (lens_view == 2) {
+            tx = div_lens ? -0.68 : 0.48; ty = 0.66; tz = 0.0; dist = div_lens ? 1.65 : 1.32;
+          } else if (lens_view == 1) {
+            tx = div_lens ? -0.22 : 0.02; ty = 0.66; tz = 0.0; dist = 2.48;
+          } else {
+            tx = div_lens ? -0.20 : 0.02; ty = 0.64; tz = 0.0; dist = 2.58;
+          }
         }
         break;
       default:
@@ -6911,9 +6917,9 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     g_app.orbit.target_pitch = 0.36;
     g_app.orbit.target_zoom = 1.0;
   } else if (next == 145 && g_app.active_scene != 145) {
-    // 3/4 cutaway hero on the singlet with the meridional ray fan converging to the sensor.
-    g_app.orbit.target_yaw = 0.74;
-    g_app.orbit.target_pitch = 0.36;
+    // 3/4 cutaway hero on the singlet with the meridional ray fan streaming left-to-right along +X.
+    g_app.orbit.target_yaw = 0.34;
+    g_app.orbit.target_pitch = 0.20;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -12047,9 +12053,9 @@ PE3D_EXPORT void pe3d_lens_set_params(const char* scenario, const char* glass, d
 PE3D_EXPORT void pe3d_lens_set_view(int view_idx) {
   g_app.lens_view = std::clamp(view_idx, 0, 2);
   if (g_app.lens_pe.scene) ms::setLensShapeAtlasCameraView(g_app.lens_pe, g_app.lens_view);
-  if (g_app.lens_view == 1) { g_app.orbit.target_yaw = 1.57; g_app.orbit.target_pitch = 0.02; }
-  else if (g_app.lens_view == 2) { g_app.orbit.target_yaw = 0.72; g_app.orbit.target_pitch = 0.30; }
-  else { g_app.orbit.target_yaw = 0.74; g_app.orbit.target_pitch = 0.36; }
+  if (g_app.lens_view == 1) { g_app.orbit.target_yaw = 0.0; g_app.orbit.target_pitch = 0.02; }
+  else if (g_app.lens_view == 2) { g_app.orbit.target_yaw = -0.32; g_app.orbit.target_pitch = 0.14; }
+  else { g_app.orbit.target_yaw = 0.34; g_app.orbit.target_pitch = 0.20; }
   g_app.orbit.target_zoom = 1.0;
 }
 PE3D_EXPORT const char* pe3d_lens_status_json() {
