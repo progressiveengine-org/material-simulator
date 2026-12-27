@@ -197,6 +197,7 @@ jobs:
             src/physics/metamaterial_cloak_fdtd_3d_solver.cpp \
             src/physics/atmospheric_reentry_3d_solver.cpp \
             src/physics/galaxy_merger_nbody_3d_solver.cpp \
+            src/physics/lens_shape_atlas_ghost_3d_solver.cpp \
             src/physics/quantum_computing_bloch_3d_solver.cpp \
             external/progressive-engine/src/physics/pe_destructible_world.cpp \
             external/progressive-engine/src/physics/pe_glass_fracture.cpp \
