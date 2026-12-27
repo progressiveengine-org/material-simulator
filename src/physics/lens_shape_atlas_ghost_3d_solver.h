@@ -156,6 +156,9 @@ class LensShapeAtlasGhost3DSolver {
   void updateMetrics();
   [[nodiscard]] double glassIndexAtDesignWavelength() const;
   [[nodiscard]] double fresnelLossPerSurface() const;
+  /// Largest |y| the ray launched at `height_mm` reaches while crossing the two surfaces.
+  /// Used to size the clear aperture so the marginal ray is never clipped. NaN on failure.
+  [[nodiscard]] double marginalFootprint(double height_mm) const;
 
   LensShapeConfig cfg_{};
   LensShapeSummary summary_{};

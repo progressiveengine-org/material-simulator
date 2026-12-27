@@ -272,6 +272,40 @@ int main() {
               << "% error)\n";
   }
 
+  // 10. REGRESSION: every shape must report a non-zero, finite LSA. A strongly diverging meniscus
+  //     lifts the marginal ray above its launch height on the second surface, so an aperture sized
+  //     only from the launch height clipped the ray and collapsed every metric to exactly zero.
+  //     A perfect zero on a spherical singlet at f/4 is physically impossible, so it is a bug trap.
+  {
+    LensShapeConfig base{};
+    base.focal_length_mm = 4.20;
+    base.f_number = 4.00;
+    base.thickness_mm = 1.50;
+    for (const auto sc : {LensShapeScenario::BiconvexSymmetric, LensShapeScenario::PlanoconvexCurvedFirst,
+                          LensShapeScenario::PlanoconvexFlatFirst, LensShapeScenario::PositiveMeniscus,
+                          LensShapeScenario::BiconcaveSymmetric, LensShapeScenario::PlanoconcaveFlatFirst,
+                          LensShapeScenario::NegativeMeniscus}) {
+      LensShapeConfig c = base;
+      c.scenario = sc;
+      LensShapeAtlasGhost3DSolver sim(c);
+      const auto& s = sim.summary();
+      assert(s.all_finite);
+      // No spherical singlet is diffraction limited at f/4: a near-zero LSA means the ray was lost.
+      assert(std::abs(s.lsa_mm) > 1.0e-4);
+      assert(s.strehl_ratio < 0.999);
+      assert(s.rays_reaching_axis == s.rays_traced);
+    }
+    // The negative meniscus is the specific case that used to collapse to zero.
+    LensShapeConfig men{};
+    men.scenario = LensShapeScenario::NegativeMeniscus;
+    men.focal_length_mm = 4.20;
+    men.f_number = 4.00;
+    LensShapeAtlasGhost3DSolver sim_men(men);
+    assert(sim_men.summary().lsa_mm > 0.30);
+    std::cout << "[PASS] Every shape keeps a non-zero LSA (negative meniscus "
+              << sim_men.summary().lsa_mm << " mm, no clipped marginal ray)\n";
+  }
+
   std::cout << "All Smartphone Lens Shape Atlas & Stray-Light Ghost 3D tests passed!\n";
   return 0;
 }

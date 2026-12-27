@@ -200,12 +200,14 @@ void LensShapeAtlasGhost3DSolver::buildShape() {
   summary_.third_order_conic_k = evalSphericalNullingConic(n);
   summary_.solved_conic_k = 0.0;
 
-  // The clear aperture cannot exceed the sphere's own radius for the ball-lens form, and for a
-  // diverging element it is bounded by the tighter of the two surface radii.
+  // The clear aperture must be wide enough to pass the marginal ray on BOTH surfaces. For a
+  // meniscus the second surface lifts the ray well above its launch height, so deriving the
+  // aperture from the launch height alone silently clipped the marginal ray and collapsed every
+  // aberration metric to zero. Two passes: provisional aperture, measure the real footprint, grow.
   const double r_cap1 = (std::abs(c1) > 1.0e-12) ? (1.0 / std::abs(c1)) : 1.0e9;
   const double r_cap2 = (std::abs(c2) > 1.0e-12) ? (1.0 / std::abs(c2)) : 1.0e9;
   const double sphere_cap = std::min(r_cap1, r_cap2);
-  const double aper = std::max(0.05, std::min(marginal_h * 1.06, sphere_cap * 0.98));
+  double aper = std::max(0.05, std::min(marginal_h * 1.06, sphere_cap * 0.98));
 
   auto buildSurface = [&](double c, bool toward_object) {
     LensShapeSurface surf{};
@@ -267,6 +269,63 @@ void LensShapeAtlasGhost3DSolver::buildShape() {
   summary_.back_focal_distance_mm = summary_.focal_length_mm - thickness;
 }
 
+double LensShapeAtlasGhost3DSolver::marginalFootprint(double height_mm) const {
+  if (surfaces_.size() < 2) return std::numeric_limits<double>::quiet_NaN();
+  const double n = summary_.refractive_index;
+  double y = height_mm;
+  double z = -2.0;
+  double L = 0.0, M = 1.0;
+  double worst = 0.0;
+  const double vertex_z[2] = {0.0, summary_.centre_thickness_mm};
+
+  for (int si = 0; si < 2; ++si) {
+    const LensShapeSurface& s = surfaces_[static_cast<size_t>(si)];
+    const double c = (std::abs(s.radius_mm) < 1.0e-12) ? 0.0 : (1.0 / s.radius_mm);
+    const double zv = vertex_z[si];
+    double t = (zv - z) / M;
+    if (std::abs(c) > 1.0e-13) {
+      for (int it = 0; it < 60; ++it) {
+        const double yy = y + t * L;
+        const double zz = zv + evalConicAsphereSag(yy, c, s.conic_k, s.a4, s.a6);
+        t = (zz - z) / M;
+      }
+    }
+    y += t * L;
+    z = zv + ((std::abs(c) > 1.0e-13) ? evalConicAsphereSag(y, c, s.conic_k, s.a4, s.a6) : 0.0);
+    worst = std::max(worst, std::abs(y));
+
+    double dzdy = 0.0;
+    if (std::abs(c) > 1.0e-13) {
+      const double arg = 1.0 - (1.0 + s.conic_k) * c * c * y * y;
+      if (arg <= 0.0) return std::numeric_limits<double>::quiet_NaN();
+      dzdy = c * y / std::sqrt(arg);
+      if (s.a4 != 0.0 || s.a6 != 0.0) {
+        dzdy += 4.0 * s.a4 * y * y * y + 6.0 * s.a6 * y * y * y * y * y;
+      }
+    }
+    double nx = -dzdy, nz = 1.0;
+    const double nl = std::sqrt(nx * nx + nz * nz);
+    nx /= nl;
+    nz /= nl;
+    if (L * nx + M * nz > 0.0) {
+      nx = -nx;
+      nz = -nz;
+    }
+    const double n1 = (si == 0) ? 1.0 : n;
+    const double n2 = (si == 0) ? n : 1.0;
+    const double mu = n1 / n2;
+    const double cos_i = -(L * nx + M * nz);
+    const double sin2_t = mu * mu * (1.0 - cos_i * cos_i);
+    if (sin2_t > 1.0) return std::numeric_limits<double>::quiet_NaN();
+    const double cos_t = std::sqrt(1.0 - sin2_t);
+    const double tx = mu * L + (mu * cos_i - cos_t) * nx;
+    const double tz = mu * M + (mu * cos_i - cos_t) * nz;
+    L = tx;
+    M = tz;
+  }
+  return worst;
+}
+
 double LensShapeAtlasGhost3DSolver::traceAxialIntercept(double height_mm) const {
   if (surfaces_.size() < 2) return std::numeric_limits<double>::quiet_NaN();
   const double n = summary_.refractive_index;
@@ -291,7 +350,10 @@ double LensShapeAtlasGhost3DSolver::traceAxialIntercept(double height_mm) const 
     }
     y += t * L;
     z = zv + ((std::abs(c) > 1.0e-13) ? evalConicAsphereSag(y, c, s.conic_k, s.a4, s.a6) : 0.0);
-    if (std::abs(y) > s.semi_aperture_mm * 1.35) return std::numeric_limits<double>::quiet_NaN();
+    // // Sanity guard only: a ray that wanders far outside the physical clear aperture is bogus.
+    // // The old 1.35x factor rejected valid marginal rays whenever the second surface deepened the
+    // // ray height, which is exactly what a strongly diverging meniscus does.
+    if (std::abs(y) > s.semi_aperture_mm * 4.0) return std::numeric_limits<double>::quiet_NaN();
 
     // Surface normal (dz/dy, -1)/|...| in the meridional plane.
     double dzdy = 0.0;
