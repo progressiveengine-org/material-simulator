@@ -103,15 +103,17 @@ double stepSteelTemperatureC(double temp_steel_c,
     const double Tg_k = temp_gas_c + 273.15;
     const double h_rad = eps_eff * kWtcStefanBoltzmann *
                          (Tg_k * Tg_k + Ts_k * Ts_k) * (Tg_k + Ts_k);
-    const double h_surf = 22.0 + h_rad;
+    const double h_surf = 20.0 + h_rad;
     double u_eff = h_surf;
     if (d_sfrm_mm > 0.25) {
       const double k_ins = nistSfrmConductivity(0.5 * (T_cur + temp_gas_c));
       u_eff = 1.0 / (1.0 / h_surf + d_m / k_ins);
     }
     const double cp = nistSteelSpecificHeat(T_cur);
+    // Endothermic moisture dehydration lag in gypsum / SFRM around 95-145 C (NIST NCSTAR 1-6A)
+    const double moisture_lag = (d_sfrm_mm > 6.0 && T_cur >= 95.0 && T_cur <= 145.0) ? 2.2 : 1.0;
     const double q_net = u_eff * (temp_gas_c - T_cur) - h_cool_ambient * (T_cur - 20.0);
-    const double dT = (hp_over_a_m1 * q_net) / (kWtcSteelDensity * cp) * dt_sub;
+    const double dT = (hp_over_a_m1 * q_net) / (kWtcSteelDensity * cp * moisture_lag) * dt_sub;
     const double hi = std::max(temp_gas_c, T_cur);
     T_cur = std::clamp(T_cur + dT, 20.0, hi);
   }

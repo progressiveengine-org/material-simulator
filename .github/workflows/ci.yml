@@ -143,6 +143,13 @@ jobs:
           ./build/ms_cli --solver stop9 --preset standard_38m
           ./build/ms_cli --solver glass9 --preset laminated_windshield
           ./build/ms_cli --solver glass9 --preset tempered_esg
+          ./build/ms_cli --solver wtc_megasim --preset wtc1_north_aa11 --vtk-out /tmp/wtc_megasim_ci.vtk
+          ./build/ms_cli --solver wtc_megasim --preset wtc2_south_ua175
+          ./build/ms_cli --solver wtc_megasim --preset impact_only_no_fire
+          ./build/ms_cli --solver wtc_megasim --preset intact_sfrm_fireproofing
+          ./build/ms_cli --solver wtc_megasim --preset subsonic_707_design_basis
+          test -s /tmp/wtc_megasim_ci.vtk
+          grep -q "POINTS 31130 float" /tmp/wtc_megasim_ci.vtk
           grep -q "solid ms_simp_topology_3d" /tmp/simp_topo_ci.stl
           grep -q "Material Simulator 8.0" /tmp/report_3_0_ci.html
           echo "Native ms_cli 8.0 benchmark, .msjob cluster run, STL/HTML/VTK/VTU/PVD/CSV export, 150 V&V 6.0 report PASSED."

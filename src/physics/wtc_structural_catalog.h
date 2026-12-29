@@ -48,6 +48,9 @@ inline constexpr double kWtcSteelDensity = 7850.0;    // kg/m^3
 inline constexpr double kWtcLightConcDensity = 1760.0;// kg/m^3
 inline constexpr double kWtcGravity = 9.80665;        // m/s^2
 inline constexpr double kWtcStefanBoltzmann = 5.670374419e-8;
+inline constexpr double kWtcSpliceBoltTensileN = 2.1e6;       // 4x ASTM A325/A490 column splice capacity
+inline constexpr double kWtcHatTrussOutriggerCapN = 185.0e6;  // Floors 107-110 outrigger transfer cap
+inline constexpr double kWtcAcousticCeilingEqMm = 14.0;       // Mineral-fiber suspended ceiling lag
 
 enum class WtcTowerId : std::uint8_t {
   Wtc1North = 1,  // Roof 417.0 m + 110.0 m broadcast spire, core long axis East-West

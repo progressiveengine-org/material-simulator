@@ -2387,6 +2387,7 @@ void setLensShapeAtlasCameraView(LensShapeAtlasPeScene& pe_scene, int view_idx);
 struct WtcMegasimPeScene {
   std::shared_ptr<fs::Scene> scene;
   std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> sky_dome_mesh;
   std::shared_ptr<fs::Group> world_group;
   std::shared_ptr<fs::Mesh> lower_facade_mesh;
   std::shared_ptr<fs::Mesh> lower_core_mesh;
@@ -2394,7 +2395,9 @@ struct WtcMegasimPeScene {
   std::shared_ptr<fs::Mesh> upper_facade_mesh;
   std::shared_ptr<fs::Mesh> upper_core_mesh;
   std::shared_ptr<fs::Mesh> aircraft_mesh;
+  std::shared_ptr<fs::Mesh> debris_mesh;
   std::shared_ptr<fs::Mesh> particles_mesh;
+  fs::UniformPtr plume_time_u;
   double static_cache_hash = -1.0;
   double dynamic_cache_hash = -1.0;
   int split_floor_idx = 95;

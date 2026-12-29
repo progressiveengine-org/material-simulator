@@ -1887,7 +1887,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=158";
+  const WASM_VER = "v=159";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -16559,7 +16559,7 @@
 
     const items = [
       ["NIST Mass & Impact", `Tower ${s.tower ?? 1}: ${Number(s.steel_mass_t ?? 90497).toLocaleString()} t steel / ${Number(s.total_mass_t ?? 301132).toLocaleString()} t total | Aircraft ${Number(s.aircraft_mass_t ?? 124.3).toFixed(1)} t (${Number(s.impact_ke_mj ?? 2437).toFixed(0)} MJ)`],
-      ["Stage 1 Severance", `Ext severed: ${s.ext_severed ?? 0}/59 | Core severed: ${s.core_severed ?? 0}/47 | Steel: ${Number(s.e_steel_mj ?? 0).toFixed(0)} MJ | Slab: ${Number(s.e_slab_mj ?? 0).toFixed(0)} MJ`],
+      ["Stage 1 Severance", `Ext severed: ${s.ext_severed ?? 0}/59 | Core severed: ${s.core_severed ?? 0}/47 | Eng pen: ${Number(s.eng_pen_m ?? 0).toFixed(1)} m (${s.eng_exit ? "EXIT" : "ARREST"}) | Steel: ${Number(s.e_steel_mj ?? 0).toFixed(0)} MJ`],
       ["Stage 2 Post-Impact", `${s.post_impact_stable ? "SURVIVED IMPACT" : "IMMEDIATE COLLAPSE"} | Worst DCR: ${Number(s.post_impact_dcr ?? 0).toFixed(3)} | Min SF: ${Number(s.post_impact_sf ?? 2).toFixed(2)}`],
       ["Stage 3 Fire & Pull-In", `Peak T_truss: ${Number(s.peak_truss_c ?? 20).toFixed(0)} C | T_core: ${Number(s.peak_core_c ?? 20).toFixed(0)} C | Sag: ${Number(s.max_sag_m ?? 0).toFixed(2)} m | Pull-in: ${Number(s.max_pull_kn ?? 0).toFixed(1)} kN/col`],
       ["Stage 4 Outcome", s.collapsed

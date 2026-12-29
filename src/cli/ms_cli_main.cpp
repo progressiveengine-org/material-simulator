@@ -99,6 +99,7 @@
 #include "physics/virtual_material_lab_solver.h"
 #include "physics/vv_benchmark_suite.h"
 #include "physics/working_devices_v4_solver.h"
+#include "physics/wtc_megasim_3d_solver.h"
 
 namespace {
 
@@ -1088,6 +1089,17 @@ int main(int argc, char** argv) {
     std::printf("[ms_cli] glass9 OK | glass=%s cracks=%.1fm shards=%d/%d det=%d bulge=%.1fmm obsc=%.0f%% (%s)\n",
                 s.glass_name.c_str(), s.total_crack_length_m, s.cracked_shards, s.total_shards,
                 s.detached_shards, s.max_pvb_bulge_mm, s.driver_view_obscuration_pct, s.status.c_str());
+  } else if (opt.solver == "wtc_megasim") {
+    const auto sc = opt.preset.empty() ? ms::WtcMegasimScenario::Wtc1NorthAA11
+                                       : ms::parseWtcMegasimScenario(opt.preset);
+    ms::WtcMegasimConfig c = ms::defaultConfigForWtcScenario(sc);
+    ms::WtcMegasim3DSolver sol(c);
+    const auto& s = sol.summary();
+    vtkData = sol.exportVtk3D();
+    std::printf("[ms_cli] wtc_megasim OK | %s | steel=%.0ft ext=%d/59 core=%d/47 eng_pen=%.1fm | %s | init=%.1fm dur=%.1fs tilt=%.1fdeg\n",
+                s.scenario_name.c_str(), s.tower_steel_mass_t, s.ext_cols_severed, s.core_cols_severed,
+                s.max_engine_penetration_m, s.outcome_label.c_str(), s.collapse_init_time_min,
+                s.collapse_duration_s, s.max_upper_tilt_deg);
   } else {
     std::fprintf(stderr, "[ms_cli] Unknown solver '%s'\n", opt.solver.c_str());
     return 1;

@@ -5739,14 +5739,15 @@ struct Pe3DViewportApp {
           }
           sc = wtc_pe.scene.get(); cam = wtc_pe.camera.get();
           const double y_imp = wtc_sim->blueprint().floor_y_m[wtc_sim->config().impact_floor_1idx - 1] / 20.0;
+          const bool north_hit = (wtc_sim->config().tower_id == ms::WtcTowerId::Wtc1North);
           if (wtc_view == 1) {
-            tx = 0.0; ty = y_imp; tz = 0.0; dist = 9.2;
+            tx = 0.0; ty = y_imp; tz = 0.0; dist = 9.0;
           } else if (wtc_view == 2) {
-            tx = 0.0; ty = y_imp; tz = 0.0; dist = 6.6;
+            tx = 0.0; ty = y_imp; tz = 0.0; dist = 6.4;
           } else if (wtc_view == 3) {
-            tx = 0.0; ty = 11.2; tz = 0.0; dist = 17.5;
+            tx = north_hit ? 1.4 : -1.4; ty = 11.4; tz = north_hit ? 0.8 : -0.8; dist = 19.5;
           } else {
-            tx = 0.5; ty = 11.4; tz = 0.0; dist = 27.5;
+            tx = north_hit ? 1.8 : -1.8; ty = 11.6; tz = north_hit ? 0.9 : -0.9; dist = 28.5;
           }
         }
         break;
@@ -5783,17 +5784,22 @@ struct Pe3DViewportApp {
       orbit.pitch += (orbit.target_pitch - orbit.pitch) * alpha;
       orbit.zoom += (orbit.target_zoom - orbit.zoom) * alpha;
 
-      // Outdoor alpine bridge, crash, urban, forest, underground & 1-km rift Scenes 63, 88, 90..96 preserve natural daylight studio!
+      // Outdoor alpine bridge, crash, urban, forest, underground, 1-km rift & WTC 1/2 Manhattan Scene 146 preserve natural daylight studio!
       const ms::PeStudioTheme eff_theme =
           ((active_scene == 63 || active_scene == 88 || active_scene == 90 ||
             active_scene == 91 || active_scene == 92 || active_scene == 93 ||
             active_scene == 94 || active_scene == 95 || active_scene == 96 ||
-            active_scene == 98 || active_scene == 99 || active_scene == 100 || active_scene == 101) &&
+            active_scene == 98 || active_scene == 99 || active_scene == 100 ||
+            active_scene == 101 || active_scene == 146) &&
            visual.theme == ms::PeStudioTheme::DarkroomLab)
               ? ms::PeStudioTheme::DaylightStudio
               : visual.theme;
       ms::applyStudioThemeToScene(*sc, eff_theme, std::max(0.2, dist));
-      if (active_scene == 63 && br3_sim && eff_theme == ms::PeStudioTheme::DaylightStudio) {
+      if (active_scene == 146) {
+        // Clear September-morning Lower Manhattan sky dome is fog-exempt; gentle distant skyline aerial perspective!
+        sc->background = fs::Color(0x5fa4e6u);
+        sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc4dff6u), 56.0, 195.0);
+      } else if (active_scene == 63 && br3_sim && eff_theme == ms::PeStudioTheme::DaylightStudio) {
         // Crisp alpine river-valley atmospheric horizon haze (sky dome & river handle distant fade seamlessly!)
         const double sp = std::max(24.0, br3_sim->config().span_m);
         sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc8daecu), sp * 2.1, sp * 7.8);
@@ -6996,9 +7002,9 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     g_app.orbit.target_pitch = 0.20;
     g_app.orbit.target_zoom = 1.0;
   } else if (next == 146 && g_app.active_scene != 146) {
-    // Sweeping 3/4 Lower Manhattan Twin Towers hero facing the impacted facade & Boeing 767 approach!
+    // Sweeping 3/4 Lower Manhattan Twin Towers hero cleanly framing both towers side-by-side!
     const bool north_hit = (!g_app.wtc_sim || g_app.wtc_sim->config().tower_id == ms::WtcTowerId::Wtc1North);
-    g_app.orbit.target_yaw = north_hit ? 2.48 : 0.64;
+    g_app.orbit.target_yaw = north_hit ? 2.52 : -0.58;
     g_app.orbit.target_pitch = 0.14;
     g_app.orbit.target_zoom = 1.0;
   }
@@ -12173,10 +12179,10 @@ PE3D_EXPORT void pe3d_wtc_set_view(int view_idx) {
     ms::syncWtcMegasim3DPEScene(g_app.wtc_pe, *g_app.wtc_sim);
   }
   const bool north_hit = (!g_app.wtc_sim || g_app.wtc_sim->config().tower_id == ms::WtcTowerId::Wtc1North);
-  if (g_app.wtc_view == 1) { g_app.orbit.target_yaw = north_hit ? 2.48 : 0.66; g_app.orbit.target_pitch = 0.14; }
+  if (g_app.wtc_view == 1) { g_app.orbit.target_yaw = north_hit ? 2.48 : 0.62; g_app.orbit.target_pitch = 0.14; }
   else if (g_app.wtc_view == 2) { g_app.orbit.target_yaw = north_hit ? 2.40 : 0.72; g_app.orbit.target_pitch = 0.16; }
-  else if (g_app.wtc_view == 3) { g_app.orbit.target_yaw = north_hit ? 2.54 : 0.60; g_app.orbit.target_pitch = -0.36; }
-  else { g_app.orbit.target_yaw = north_hit ? 2.48 : 0.64; g_app.orbit.target_pitch = 0.14; }
+  else if (g_app.wtc_view == 3) { g_app.orbit.target_yaw = north_hit ? 2.54 : -0.56; g_app.orbit.target_pitch = -0.30; }
+  else { g_app.orbit.target_yaw = north_hit ? 2.52 : -0.58; g_app.orbit.target_pitch = 0.14; }
   g_app.orbit.target_zoom = 1.0;
 }
 PE3D_EXPORT void pe3d_wtc_jump_phase(int phase_idx) {

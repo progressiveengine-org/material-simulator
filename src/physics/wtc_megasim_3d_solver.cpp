@@ -53,7 +53,8 @@ WtcMegasimConfig defaultConfigForWtcScenario(WtcMegasimScenario scenario) noexce
   WtcMegasimConfig cfg{};
   cfg.scenario = scenario;
   cfg.dt_fire_s = 30.0;
-  cfg.max_fire_min = 150.0;
+  cfg.max_fire_min = 180.0;
+  cfg.stage4_strength_scale = 1.0;
   cfg.playback_speed = 1.0;
   switch (scenario) {
     case WtcMegasimScenario::Wtc1NorthAA11:
@@ -148,6 +149,7 @@ void WtcMegasim3DSolver::reset(const WtcMegasimConfig& cfg) {
   cfg_.base_sfrm_truss_mm = std::clamp(cfg_.base_sfrm_truss_mm, 0.0, 75.0);
   cfg_.dt_fire_s = std::clamp(cfg_.dt_fire_s, 5.0, 60.0);
   cfg_.max_fire_min = std::clamp(cfg_.max_fire_min, 30.0, 240.0);
+  cfg_.stage4_strength_scale = std::clamp(cfg_.stage4_strength_scale, 0.5, 6.0);
   cfg_.playback_speed = std::clamp(cfg_.playback_speed, 0.1, 4.0);
 
   bp_ = buildWtcTowerBlueprint(cfg_.tower_id);
@@ -167,9 +169,10 @@ void WtcMegasim3DSolver::reset(const WtcMegasimConfig& cfg) {
   perim_sfrm_mm_.assign(n_perim_tot, 22.0f);
   core_sfrm_mm_.assign(n_core_tot, 36.0f);
   truss_sfrm_mm_.assign(n_sec_tot, static_cast<float>(cfg_.base_sfrm_truss_mm));
+  ceiling_intact_.assign(n_sec_tot, 1.0f);
   truss_damage_.assign(n_sec_tot, 0.0f);
   sector_fuel_kg_.assign(n_sec_tot, 0.0f);
-  window_open_.assign(n_sec_tot, 0.12f);
+  window_open_.assign(n_sec_tot, 0.10f);
 
   perim_temp_c_.assign(n_perim_tot, 20.0f);
   core_temp_c_.assign(n_core_tot, 20.0f);
@@ -214,10 +217,10 @@ void WtcMegasim3DSolver::reset(const WtcMegasimConfig& cfg) {
 
   runFullUnscriptedPhysics();
 
-  // Reset live playback cursor to dramatic pre-impact approach (start right before impact)
+  // Reset live playback cursor to clear approach flight so Boeing 767 is unmistakably visible!
   for (auto& p : particles_) p.active = false;
   particle_cursor_ = 0;
-  play_clock_s_ = 1.25;  // 0.95 s before nose contact so user immediately sees aircraft approaching tower!
+  play_clock_s_ = 1.15;  // Mid-approach (~75 m clear of facade across blue sky!)
   interpolateLiveSnapshot();
 }
 
@@ -269,6 +272,10 @@ void WtcMegasim3DSolver::runStage1Impact() {
   double e_steel_mj = 0.0;
   double e_slab_mj = 0.0;
   double e_exit_mj = 0.0;
+  double max_eng_pen = 0.0;
+  bool eng_exited = false;
+  double mom_in_mns = ac_.total_mass_kg * cfg_.impact_speed_m_s * 1.0e-6;
+  double mom_exit_mns = 0.0;
 
   for (const auto& elem : ac_.elements) {
     std::array<double, 3> p0{};
@@ -341,6 +348,9 @@ void WtcMegasim3DSolver::runStage1Impact() {
       };
       s_dist += ds;
       if (std::abs(pos_next[0]) > kWtcHalfWidthM + 1.0 || std::abs(pos_next[2]) > kWtcHalfWidthM + 1.0) {
+        if (kind == AircraftElementKind::EngineCore && v_e > 25.0) {
+          eng_exited = true;
+        }
         break;
       }
       const int fl_idx = findFloorIndex(bp_, pos_next[1]);
@@ -368,19 +378,23 @@ void WtcMegasim3DSolver::runStage1Impact() {
         slab_drag += base_slice * (rad / 0.9);
       }
       double drag_c = 0.082;
+      double f_crush_min_n = 1.1e5;  // Minimum interior structural/partition crushing resistance [N]
       if (kind == AircraftElementKind::EngineCore || kind == AircraftElementKind::LandingGear) {
-        drag_c = 0.020;
+        drag_c = 0.016;
+        f_crush_min_n = 1.65e5;      // Heavy engine/gear shaft plowing through ducts, beams & slabs
       } else if (kind == AircraftElementKind::Fuselage || kind == AircraftElementKind::WingBox ||
                  kind == AircraftElementKind::EngineFan) {
         drag_c = 0.052;
+        f_crush_min_n = 1.4e5;
       }
-      slab_drag = std::min(ke_curr * 0.95, slab_drag + ke_curr * drag_c * ds);
+      slab_drag = std::min(ke_curr * 0.95, slab_drag + ke_curr * drag_c * ds + f_crush_min_n * ds);
       e_slab_mj += slab_drag * 1.0e-6;
 
       if (!cfg_.sfrm_intact_override && ke_curr > 0.55e6) {
         const double strip_f = std::min(1.0, slab_drag / 2.0e6);
         const std::size_t sidx = idxSec(fl_idx, best_sec);
         truss_sfrm_mm_[sidx] = static_cast<float>(std::max(0.0, truss_sfrm_mm_[sidx] * (1.0 - 0.52 * strip_f)));
+        ceiling_intact_[sidx] = static_cast<float>(std::max(0.0, ceiling_intact_[sidx] - 0.65 * strip_f));
         truss_damage_[sidx] = static_cast<float>(std::min(0.85, truss_damage_[sidx] + 0.03 * strip_f));
       }
 
@@ -415,7 +429,7 @@ void WtcMegasim3DSolver::runStage1Impact() {
           core_hit_e[idxCore(fl_idx, j)] += e_hit;
           if (!cfg_.sfrm_intact_override && e_hit > 0.35e6) {
             core_sfrm_mm_[idxCore(fl_idx, j)] =
-                static_cast<float>(std::max(5.0, core_sfrm_mm_[idxCore(fl_idx, j)] * 0.28));
+                static_cast<float>(std::max(6.0, core_sfrm_mm_[idxCore(fl_idx, j)] * 0.30));
           }
           ke_curr = std::max(0.0, ke_curr - e_hit);
           v_e = std::sqrt(2.0 * ke_curr / std::max(m_e, 1.0e-6));
@@ -424,7 +438,11 @@ void WtcMegasim3DSolver::runStage1Impact() {
       }
       pos = pos_next;
     }
+    if (kind == AircraftElementKind::EngineCore) {
+      max_eng_pen = std::max(max_eng_pen, s_dist);
+    }
     e_exit_mj += 0.5 * m_e * v_e * v_e * 1.0e-6;
+    mom_exit_mns += m_e * v_e * 1.0e-6;
   }
 
   // Evaluate severance of every perimeter & core column purely from fracture energy ratio
@@ -481,10 +499,12 @@ void WtcMegasim3DSolver::runStage1Impact() {
         if (proj > 0.0 && perp < 32.0) {
           const double cfac = std::max(0.0, 1.0 - std::pow(perp / 32.0, 1.6)) * debris_intensity;
           const float target_t =
-              static_cast<float>(std::max(1.0, cfg_.base_sfrm_truss_mm * (1.0 - 0.94 * cfac)));
+              static_cast<float>(std::max(2.0, cfg_.base_sfrm_truss_mm * (1.0 - 0.90 * cfac)));
           truss_sfrm_mm_[idxSec(fl, sec)] = std::min(truss_sfrm_mm_[idxSec(fl, sec)], target_t);
+          ceiling_intact_[idxSec(fl, sec)] =
+              std::min(ceiling_intact_[idxSec(fl, sec)], static_cast<float>(std::max(0.0, 1.0 - 0.95 * cfac)));
           if (perp < 24.0) {
-            const float target_p = static_cast<float>(std::max(4.0, 22.0 * (1.0 - 0.75 * cfac)));
+            const float target_p = static_cast<float>(std::max(5.0, 22.0 * (1.0 - 0.72 * cfac)));
             for (int c = 0; c < kWtcPerimCols; ++c) {
               if (bp_.perim_sector[c] == sec) {
                 perim_sfrm_mm_[idxPerim(fl, c)] = std::min(perim_sfrm_mm_[idxPerim(fl, c)], target_p);
@@ -498,7 +518,7 @@ void WtcMegasim3DSolver::runStage1Impact() {
         const double rz = bp_.core_z_m[j] - z_entry;
         const double perp = std::abs(rx * f_hat_[2] - rz * f_hat_[0]);
         if (perp < 19.0) {
-          const float target_c = static_cast<float>(9.0 + 18.0 * (perp / 19.0));
+          const float target_c = static_cast<float>(12.0 + 18.0 * (perp / 19.0));
           core_sfrm_mm_[idxCore(fl, j)] = std::min(core_sfrm_mm_[idxCore(fl, j)], target_c);
         }
       }
@@ -515,6 +535,10 @@ void WtcMegasim3DSolver::runStage1Impact() {
   summary_.impact_energy_steel_mj = e_steel_mj;
   summary_.impact_energy_slab_mj = e_slab_mj;
   summary_.impact_energy_exit_mj = e_exit_mj;
+  summary_.max_engine_penetration_m = max_eng_pen;
+  summary_.engine_exited_tower = eng_exited;
+  summary_.impact_momentum_in_mns = mom_in_mns;
+  summary_.impact_momentum_exit_mns = mom_exit_mns;
 }
 
 void WtcMegasim3DSolver::countMultiStoryUnbraced(
@@ -900,8 +924,8 @@ void WtcMegasim3DSolver::runStage2And3ThermalStructural() {
     return;
   }
 
-  // --- STAGE 3: NIST NCSTAR 1-5 Traveling Fire, SFRM Conduction, Creep & Truss Pull-In ---
-  std::vector<float> sec_fuel_rem(n_sec_tot, 4400.0f);
+  // --- STAGE 3: NIST NCSTAR 1-5 Traveling Fire, Suspended Ceiling Lag, SFRM Conduction & Creep ---
+  std::vector<float> sec_fuel_rem(n_sec_tot, 5400.0f);
   std::vector<std::uint8_t> sec_ignited(n_sec_tot, 0);
   std::vector<float> sec_burn_t(n_sec_tot, 0.0f);
   std::vector<float> sec_glass_heat(n_sec_tot, 0.0f);
@@ -929,23 +953,23 @@ void WtcMegasim3DSolver::runStage2And3ThermalStructural() {
         hs.time_min = t_min;
         history_.push_back(hs);
         snapshots_.push_back(captureSnapshot(t_min, gas_temp_c));
-        next_snap_min += 10.0;
+        next_snap_min += 12.0;
       }
       continue;
     }
 
-    // 1. Traveling fire spread (~13.5 min per 15.8 m sector around perimeter ring)
+    // 1. Traveling fire spread (~18 min per 15.8 m sector -> ~0.88 m/min, NIST NCSTAR 1-5)
     std::vector<std::uint8_t> new_ign = sec_ignited;
     for (int fl = impact_fl_lo_; fl <= impact_fl_hi_; ++fl) {
       for (int s = 0; s < kWtcFloorSectors; ++s) {
         const std::size_t si = idxSec(fl, s);
         if (sec_ignited[si] != 0) {
           sec_burn_t[si] += static_cast<float>(dt_fire);
-          if (sec_burn_t[si] >= 810.0f) {
+          if (sec_burn_t[si] >= 1080.0f) {
             new_ign[idxSec(fl, (s + 1) % kWtcFloorSectors)] = 1;
             new_ign[idxSec(fl, (s + kWtcFloorSectors - 1) % kWtcFloorSectors)] = 1;
           }
-          if (sec_burn_t[si] >= 960.0f && truss_damage_[si] > 0.04f && fl + 1 < kWtcFloors) {
+          if (sec_burn_t[si] >= 1200.0f && truss_damage_[si] > 0.04f && fl + 1 < kWtcFloors) {
             new_ign[idxSec(fl + 1, s)] = 1;
           }
         }
@@ -953,7 +977,7 @@ void WtcMegasim3DSolver::runStage2And3ThermalStructural() {
     }
     sec_ignited.swap(new_ign);
 
-    // 2. Kawagoe ventilation-controlled compartment gas temperatures + window breakage
+    // 2. Kawagoe ventilation-controlled compartment gas temperatures + window breakage + ceiling dropout
     std::fill(gas_temp_c.begin(), gas_temp_c.end(), 20.0f);
     for (int fl = impact_fl_lo_; fl <= impact_fl_hi_; ++fl) {
       for (int s = 0; s < kWtcFloorSectors; ++s) {
@@ -961,39 +985,43 @@ void WtcMegasim3DSolver::runStage2And3ThermalStructural() {
         if (sec_ignited[si] == 0) continue;
         if (sec_fuel_rem[si] > 0.0f) {
           const double vent = static_cast<double>(window_open_[si]);
-          const double burn_rate = 1.0 + 1.85 * vent;
+          const double burn_rate = 0.85 + 1.65 * vent;
           const double burned = std::min(static_cast<double>(sec_fuel_rem[si]), burn_rate * dt_fire);
           sec_fuel_rem[si] -= static_cast<float>(burned);
-          const double ramp = std::min(1.0, static_cast<double>(sec_burn_t[si]) / 480.0);
-          double t_target = (540.0 + 460.0 * vent) * ramp;
-          if (sector_fuel_kg_[si] > 220.0f && sec_burn_t[si] < 420.0f) {
-            t_target += 110.0 * std::sin(kPi * static_cast<double>(sec_burn_t[si]) / 420.0);
+          const double ramp = std::min(1.0, static_cast<double>(sec_burn_t[si]) / 720.0);
+          double t_target = (500.0 + 480.0 * vent) * ramp;
+          if (sector_fuel_kg_[si] > 220.0f && sec_burn_t[si] < 480.0f) {
+            t_target += 110.0 * std::sin(kPi * static_cast<double>(sec_burn_t[si]) / 480.0);
           }
           const double tg = 20.0 + t_target;
           gas_temp_c[si] = static_cast<float>(tg);
+          if (tg > 500.0 && ceiling_intact_[si] > 0.0f) {
+            ceiling_intact_[si] = static_cast<float>(std::max(0.0, ceiling_intact_[si] - dt_fire / 780.0));
+          }
           if (tg > 350.0 && window_open_[si] < 0.88f) {
             sec_glass_heat[si] += static_cast<float>((tg - 350.0) * dt_fire);
-            if (sec_glass_heat[si] > 1.35e5f) {
-              window_open_[si] = std::min(0.90f, window_open_[si] + 0.38f);
+            if (sec_glass_heat[si] > 1.8e5f) {
+              window_open_[si] = std::min(0.90f, window_open_[si] + 0.35f);
             }
           }
         } else {
-          const double decay = std::exp(-std::max(0.0, static_cast<double>(sec_burn_t[si]) - 1800.0) / 1400.0);
-          gas_temp_c[si] = static_cast<float>(std::max(140.0, 580.0 * decay));
+          const double decay = std::exp(-std::max(0.0, static_cast<double>(sec_burn_t[si]) - 2400.0) / 1600.0);
+          gas_temp_c[si] = static_cast<float>(std::max(140.0, 560.0 * decay));
         }
       }
     }
 
-    // 3. SFRM-mediated heat transfer into two-layer composite trusses, perimeter & core columns
+    // 3. SFRM + acoustic ceiling plenum heat transfer into trusses, perimeter & core columns
     for (int fl = impact_fl_lo_; fl <= impact_fl_hi_; ++fl) {
       for (int s = 0; s < kWtcFloorSectors; ++s) {
         const std::size_t si = idxSec(fl, s);
         const double tg = static_cast<double>(gas_temp_c[si]);
-        const double d_sfrm = static_cast<double>(truss_sfrm_mm_[si]);
+        const double d_eff_truss = static_cast<double>(truss_sfrm_mm_[si]) +
+                                   kWtcAcousticCeilingEqMm * static_cast<double>(ceiling_intact_[si]);
 
-        const double t_bot = stepSteelTemperatureC(truss_bot_temp_c_[si], tg, 145.0, d_sfrm, dt_fire, 0.52, 4.0);
+        const double t_bot = stepSteelTemperatureC(truss_bot_temp_c_[si], tg, 145.0, d_eff_truss, dt_fire, 0.50, 4.0);
         const double t_top =
-            stepSteelTemperatureC(truss_top_temp_c_[si], 0.85 * tg + 3.0, 38.0, d_sfrm + 8.0, dt_fire, 0.45, 6.0);
+            stepSteelTemperatureC(truss_top_temp_c_[si], 0.85 * tg + 3.0, 38.0, d_eff_truss + 8.0, dt_fire, 0.44, 6.0);
         truss_bot_temp_c_[si] = static_cast<float>(t_bot);
         truss_top_temp_c_[si] = static_cast<float>(t_top);
         summary_.peak_truss_temp_c = std::max(summary_.peak_truss_temp_c, t_bot);
@@ -1014,7 +1042,7 @@ void WtcMegasim3DSolver::runStage2And3ThermalStructural() {
         const double delta_el = (5.0 * w_truss * std::pow(l_span, 4)) / (384.0 * 200.0e9 * ke_b * 3.8e-4);
         const double excess = std::max(0.0, util_t - 0.88);
         const double dsag = (excess > 0.0)
-                                ? (2.3e-4 * std::pow(excess, 1.30) * (l_span / kWtcLongSpanM) * dt_fire)
+                                ? (2.0e-4 * std::pow(excess, 1.30) * (l_span / kWtcLongSpanM) * dt_fire)
                                 : 0.0;
         const double sag = std::min(l_span / 13.0, std::max(static_cast<double>(truss_sag_m_[si]) + dsag,
                                                             std::min(0.16, delta_el)));
@@ -1050,7 +1078,7 @@ void WtcMegasim3DSolver::runStage2And3ThermalStructural() {
         const double hp_a = (1.9 * kWtcPerimBoxOuterM) /
                             std::max(static_cast<double>(bp_.perimSection(fl, i).area_m2), 1.0e-4);
         const double tp = stepSteelTemperatureC(perim_temp_c_[idxPerim(fl, i)], tg_p, hp_a,
-                                                perim_sfrm_mm_[idxPerim(fl, i)], dt_fire, 0.45, 22.0);
+                                                perim_sfrm_mm_[idxPerim(fl, i)], dt_fire, 0.44, 24.0);
         perim_temp_c_[idxPerim(fl, i)] = static_cast<float>(tp);
         summary_.peak_perim_temp_c = std::max(summary_.peak_perim_temp_c, tp);
       }
@@ -1063,7 +1091,7 @@ void WtcMegasim3DSolver::runStage2And3ThermalStructural() {
                             0.25 * static_cast<double>(gas_temp_c[idxSec(fl, (ns + kWtcFloorSectors - 1) % kWtcFloorSectors)]);
         const double hp_a_c = 1.25 / std::max(static_cast<double>(bp_.coreSection(fl, j).area_m2), 1.0e-4);
         const double tc = stepSteelTemperatureC(core_temp_c_[idxCore(fl, j)], tg_c, hp_a_c,
-                                                core_sfrm_mm_[idxCore(fl, j)], dt_fire, 0.38, 8.0);
+                                                core_sfrm_mm_[idxCore(fl, j)], dt_fire, 0.36, 9.0);
         core_temp_c_[idxCore(fl, j)] = static_cast<float>(tc);
         summary_.peak_core_temp_c = std::max(summary_.peak_core_temp_c, tc);
       }
@@ -1194,9 +1222,10 @@ void WtcMegasim3DSolver::runStage4CollapseOrArrest() {
     }
     p_stat *= 0.68;
 
-    const double e_story_plastic = 5.2 * mp_sum + 95.0e6;
+    const double e_story_plastic = (5.2 * mp_sum + 95.0e6) * cfg_.stage4_strength_scale;
     const double f_res = (curr_fl == init_fl) ? std::min(e_story_plastic / h_s, m_upper * kWtcGravity * 0.55)
                                               : (e_story_plastic / h_s);
+    p_stat *= cfg_.stage4_strength_scale;
 
     if (curr_fl >= init_fl - 3) {
       const double tau_tilt = m_upper * kWtcGravity * std::min(14.0, tilt_mag * 2.4) * std::cos(theta_rad);
@@ -1258,25 +1287,30 @@ void WtcMegasim3DSolver::jumpToPhase(int phase_idx) {
   for (auto& p : particles_) p.active = false;
   particle_cursor_ = 0;
   if (phase_idx <= 0) {
-    play_clock_s_ = 0.8;   // Approach right into impact
+    play_clock_s_ = 1.0;   // Sleek 3D Boeing 767 clearly visible approaching tower across blue sky!
   } else if (phase_idx == 1) {
     play_clock_s_ = 4.6;   // Mid-impact fireball & penetration
   } else if (phase_idx == 2) {
-    play_clock_s_ = 16.5;  // Peak multi-floor traveling fire & bowing
+    play_clock_s_ = 17.5;  // Peak multi-floor traveling fire & bowing
   } else {
-    play_clock_s_ = 22.8;  // Emergent collapse tilt/crush OR post-burnout survival
+    play_clock_s_ = 25.0;  // Dramatic mid-collapse tilted upper block + dust cloud OR post-burnout survival
   }
   interpolateLiveSnapshot();
+  // Pre-seed volumetric plume particles so the very first frame after a phase jump is fully developed!
+  if (phase_idx >= 1) {
+    for (int k = 0; k < 22; ++k) {
+      stepVisualParticles(0.055);
+    }
+  }
 }
 
 WtcMegasimSummary WtcMegasim3DSolver::step(double dt_real_s) {
   const double dt = std::clamp(dt_real_s, 1.0e-4, 0.08);
   const double total_cycle = summary_.collapse_initiated
-                                 ? (20.5 + std::max(8.0, summary_.collapse_duration_s) + 4.5)
-                                 : 26.0;
+                                 ? (21.5 + std::max(8.0, summary_.collapse_duration_s) + 4.5)
+                                 : 27.0;
   play_clock_s_ += dt * cfg_.playback_speed;
   if (play_clock_s_ > total_cycle) {
-    // Hold smoothly at final outcome instead of abruptly snapping back (user can press Replay or Phase 0)
     play_clock_s_ = total_cycle;
   }
   interpolateLiveSnapshot();
@@ -1286,14 +1320,14 @@ WtcMegasimSummary WtcMegasim3DSolver::step(double dt_real_s) {
 
 void WtcMegasim3DSolver::interpolateLiveSnapshot() {
   // Timeline mapping:
-  //   [0.0 .. 2.2 s]   Phase 0: Approach (impact_s = -0.35 .. 0.0 s)
-  //   [2.2 .. 6.2 s]   Phase 1: Sub-second impact penetration & fireball (impact_s = 0.0 .. 0.65 s)
-  //   [6.2 .. 20.5 s]  Phase 2-3: Multi-floor fire, thermal softening, creep & bowing timelapse
-  //   [20.5 s .. end]  Phase 4: Emergent collapse / arrest dynamics OR post-burnout stable survival
-  if (play_clock_s_ < 2.2) {
+  //   [0.0 .. 3.2 s]   Phase 0: Approach (impact_s = -0.60 .. 0.0 s -> 120 m approach across blue sky!)
+  //   [3.2 .. 7.2 s]   Phase 1: Sub-second impact penetration & fireball (impact_s = 0.0 .. 0.65 s)
+  //   [7.2 .. 21.5 s]  Phase 2-3: Multi-floor fire, thermal softening, creep & bowing timelapse
+  //   [21.5 s .. end]  Phase 4: Emergent collapse / arrest dynamics OR post-burnout stable survival
+  if (play_clock_s_ < 3.2) {
     summary_.current_visual_stage = 0;
     summary_.phase_label = "STAGE 0: AIRCRAFT FINAL APPROACH";
-    summary_.playback_impact_s = -0.35 * (1.0 - play_clock_s_ / 2.2);
+    summary_.playback_impact_s = -0.60 * (1.0 - play_clock_s_ / 3.2);
     summary_.playback_time_min = 0.0;
     summary_.playback_collapse_s = 0.0;
     summary_.live_upper_drop_m = 0.0;
@@ -1313,8 +1347,8 @@ void WtcMegasim3DSolver::interpolateLiveSnapshot() {
     return;
   }
 
-  if (play_clock_s_ < 6.2) {
-    const double u = (play_clock_s_ - 2.2) / 4.0;
+  if (play_clock_s_ < 7.2) {
+    const double u = (play_clock_s_ - 3.2) / 4.0;
     summary_.current_visual_stage = 1;
     summary_.phase_label = "STAGE 1: 3D IMPACT, SEVERANCE & JET-A FIREBALL";
     summary_.playback_impact_s = 0.65 * u;
@@ -1338,7 +1372,7 @@ void WtcMegasim3DSolver::interpolateLiveSnapshot() {
   const double fire_end_min = summary_.collapse_initiated
                                   ? std::max(1.0, summary_.collapse_init_time_min)
                                   : cfg_.max_fire_min;
-  const double u_fire = std::clamp((play_clock_s_ - 6.2) / 14.3, 0.0, 1.0);
+  const double u_fire = std::clamp((play_clock_s_ - 7.2) / 14.3, 0.0, 1.0);
   const double target_min = u_fire * fire_end_min;
   summary_.playback_impact_s = 0.65;
   summary_.playback_time_min = target_min;
@@ -1391,7 +1425,7 @@ void WtcMegasim3DSolver::interpolateLiveSnapshot() {
         history_[lo].max_wall_bow_m * (1.0 - w) + history_[hi].max_wall_bow_m * w;
   }
 
-  if (play_clock_s_ < 20.5) {
+  if (play_clock_s_ < 21.5) {
     summary_.current_visual_stage = 2;
     summary_.phase_label = cfg_.fire_enabled
                                ? "STAGE 3: TRAVELING FIRE, CREEP & TRUSS PULL-IN"
@@ -1414,7 +1448,7 @@ void WtcMegasim3DSolver::interpolateLiveSnapshot() {
     return;
   }
 
-  const double col_t = play_clock_s_ - 20.5;
+  const double col_t = play_clock_s_ - 21.5;
   summary_.playback_collapse_s = std::min(col_t, summary_.collapse_duration_s);
   std::size_t hi = 0;
   while (hi + 1 < collapse_frames_.size() && collapse_frames_[hi].t_s < summary_.playback_collapse_s) {
@@ -1622,6 +1656,7 @@ std::string WtcMegasim3DSolver::statusJson() const {
       "{\"scenario\":\"%s\",\"phase\":\"%s\",\"outcome\":\"%s\",\"tower\":%d,"
       "\"steel_mass_t\":%.0f,\"total_mass_t\":%.0f,\"aircraft_mass_t\":%.1f,\"impact_ke_mj\":%.0f,"
       "\"ext_severed\":%d,\"core_severed\":%d,\"e_steel_mj\":%.0f,\"e_slab_mj\":%.0f,"
+      "\"eng_pen_m\":%.1f,\"eng_exit\":%s,"
       "\"post_impact_stable\":%s,\"post_impact_dcr\":%.3f,\"post_impact_sf\":%.2f,"
       "\"peak_truss_c\":%.0f,\"peak_perim_c\":%.0f,\"peak_core_c\":%.0f,"
       "\"max_sag_m\":%.2f,\"max_pull_kn\":%.1f,\"max_bow_cm\":%.1f,"
@@ -1635,6 +1670,7 @@ std::string WtcMegasim3DSolver::statusJson() const {
       summary_.tower_steel_mass_t, summary_.tower_total_mass_t, summary_.aircraft_mass_t, summary_.impact_ke_mj,
       summary_.ext_cols_severed, summary_.core_cols_severed,
       summary_.impact_energy_steel_mj, summary_.impact_energy_slab_mj,
+      summary_.max_engine_penetration_m, summary_.engine_exited_tower ? "true" : "false",
       summary_.post_impact_stable ? "true" : "false", summary_.post_impact_worst_dcr, summary_.post_impact_min_sf,
       summary_.peak_truss_temp_c, summary_.peak_perim_temp_c, summary_.peak_core_temp_c,
       summary_.max_truss_sag_m, summary_.max_pull_in_kn, summary_.max_wall_bow_m * 100.0,
@@ -1671,6 +1707,44 @@ std::string WtcMegasim3DSolver::plotJson() const {
     os << row;
   }
   os << "]}";
+  return os.str();
+}
+
+std::string WtcMegasim3DSolver::exportVtk3D() const {
+  // ParaView Legacy VTK 4.2 PolyData of all 110 stories x (236 perimeter + 47 core) = 31,130 column nodes!
+  constexpr int kColsPerFloor = kWtcPerimCols + kWtcCoreCols;
+  constexpr int kTotalPts = kWtcFloors * kColsPerFloor;
+  std::ostringstream os;
+  os << "# vtk DataFile Version 4.2\n"
+     << "WTC Millimeter Structural Multiphysics (NIST NCSTAR 1) - " << summary_.scenario_name << "\n"
+     << "ASCII\n"
+     << "DATASET POLYDATA\n"
+     << "POINTS " << kTotalPts << " float\n";
+  for (int fl = 0; fl < kWtcFloors; ++fl) {
+    const float y = static_cast<float>(0.5 * (bp_.floor_y_m[fl] + bp_.floor_y_m[fl + 1]));
+    for (int i = 0; i < kWtcPerimCols; ++i) {
+      os << static_cast<float>(bp_.perim_x_m[i]) << ' ' << y << ' ' << static_cast<float>(bp_.perim_z_m[i]) << '\n';
+    }
+    for (int j = 0; j < kWtcCoreCols; ++j) {
+      os << static_cast<float>(bp_.core_x_m[j]) << ' ' << y << ' ' << static_cast<float>(bp_.core_z_m[j]) << '\n';
+    }
+  }
+  os << "POINT_DATA " << kTotalPts << "\n"
+     << "SCALARS temperature_C float 1\nLOOKUP_TABLE default\n";
+  for (int fl = 0; fl < kWtcFloors; ++fl) {
+    for (int i = 0; i < kWtcPerimCols; ++i) os << perim_temp_c_[idxPerim(fl, i)] << '\n';
+    for (int j = 0; j < kWtcCoreCols; ++j) os << core_temp_c_[idxCore(fl, j)] << '\n';
+  }
+  os << "SCALARS remaining_state float 1\nLOOKUP_TABLE default\n";
+  for (int fl = 0; fl < kWtcFloors; ++fl) {
+    for (int i = 0; i < kWtcPerimCols; ++i) os << perim_state_[idxPerim(fl, i)] << '\n';
+    for (int j = 0; j < kWtcCoreCols; ++j) os << core_state_[idxCore(fl, j)] << '\n';
+  }
+  os << "SCALARS plate_thickness_mm float 1\nLOOKUP_TABLE default\n";
+  for (int fl = 0; fl < kWtcFloors; ++fl) {
+    for (int i = 0; i < kWtcPerimCols; ++i) os << bp_.perimSection(fl, i).plate_t_mm << '\n';
+    for (int j = 0; j < kWtcCoreCols; ++j) os << bp_.coreSection(fl, j).plate_t_mm << '\n';
+  }
   return os.str();
 }
 

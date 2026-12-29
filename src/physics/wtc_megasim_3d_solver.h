@@ -57,7 +57,8 @@ struct WtcMegasimConfig {
   bool fire_enabled = true;
   bool sfrm_intact_override = false;   // Counterfactual: prevent impact SFRM dislodgement
   double dt_fire_s = 30.0;             // Stage 3 thermal-structural timestep [s] (10..60 s)
-  double max_fire_min = 150.0;         // Max fire simulation horizon [min]
+  double max_fire_min = 180.0;         // Max fire simulation horizon [min]
+  double stage4_strength_scale = 1.0;  // Lower-story steel plastic hinge multiplier (1.0 = exact NIST steel)
   bool cutaway_mode = false;           // X-ray structural cutaway in 3D viewport
   double playback_speed = 1.0;         // Real-time visual playback multiplier
 };
@@ -130,6 +131,10 @@ struct WtcMegasimSummary {
   double impact_energy_steel_mj = 0.0;
   double impact_energy_slab_mj = 0.0;
   double impact_energy_exit_mj = 0.0;
+  double max_engine_penetration_m = 0.0;
+  bool engine_exited_tower = false;
+  double impact_momentum_in_mns = 0.0;
+  double impact_momentum_exit_mns = 0.0;
 
   // Stage 2 Post-Impact equilibrium (before fire)
   bool post_impact_stable = true;
@@ -220,6 +225,7 @@ class WtcMegasim3DSolver {
 
   [[nodiscard]] std::string statusJson() const;
   [[nodiscard]] std::string plotJson() const;
+  [[nodiscard]] std::string exportVtk3D() const;
 
  private:
   void runFullUnscriptedPhysics();
@@ -272,6 +278,7 @@ class WtcMegasim3DSolver {
   std::vector<float> perim_sfrm_mm_;
   std::vector<float> core_sfrm_mm_;
   std::vector<float> truss_sfrm_mm_;
+  std::vector<float> ceiling_intact_;
   std::vector<float> truss_damage_;
   std::vector<float> sector_fuel_kg_;
   std::vector<float> window_open_;
