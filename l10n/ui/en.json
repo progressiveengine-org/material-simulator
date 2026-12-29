@@ -1249,5 +1249,7 @@
   "ui.m102_ph3": "Collapse / Final",
   "ui.m102_cutaway": "Toggle X-Ray Cutaway",
   "ui.m102_fire": "Toggle Compartment Fire",
-  "ui.m102_plot": "Forensic History: Residual Capacity (Cap/W) & Steel Temperatures (C)"
+  "ui.m102_plot": "Forensic History: Residual Capacity (Cap/W) & Steel Temperatures (C)",
+  "ui.m102_scale": "Lower-Story Steel Plastic Capacity (x)",
+  "ui.m102_s6": "2.2x Arrest Test"
 }

@@ -1249,5 +1249,7 @@
   "ui.m102_ph3": "Einsturz / Ergebnis",
   "ui.m102_cutaway": "Röntgen-Kernschnitt",
   "ui.m102_fire": "Brand ein/aus",
-  "ui.m102_plot": "Verlauf: Resttragfähigkeit (Cap/W) & Stahltemperaturen (°C)"
+  "ui.m102_plot": "Verlauf: Resttragfähigkeit (Cap/W) & Stahltemperaturen (°C)",
+  "ui.m102_scale": "Plastische Kapazitaet Untergeschoss-Stahl (x)",
+  "ui.m102_s6": "2.2x Stopp-Test"
 }

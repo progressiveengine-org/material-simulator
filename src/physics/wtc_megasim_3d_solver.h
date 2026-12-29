@@ -33,6 +33,7 @@ enum class WtcMegasimScenario : std::uint8_t {
   ImpactOnlyNoFire = 2,      // Counterfactual: identical UA 175 impact with fires disabled (tests impact survival!)
   IntactSfrmFireproofing = 3,// Counterfactual: AA 11 impact + fire with undamaged SFRM (tests fireproofing role!)
   DesignBasisB707_1964 = 4,  // Historical 1964 Port Authority design basis: Boeing 707-320 @ 80.5 m/s (180 mph)
+  ReinforcedArrestDemo = 5,  // Counterfactual: WTC 1 + 2.2x lower-story steel plastic capacity -> honest arrest @ Fl 66!
 };
 
 enum class WtcCollapseOutcome : std::uint8_t {
@@ -225,6 +226,7 @@ class WtcMegasim3DSolver {
 
   [[nodiscard]] std::string statusJson() const;
   [[nodiscard]] std::string plotJson() const;
+  [[nodiscard]] std::string floorPlanJson() const;
   [[nodiscard]] std::string exportVtk3D() const;
 
  private:

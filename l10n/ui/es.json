@@ -1249,5 +1249,7 @@
   "ui.m102_ph3": "Colapso / Resultado",
   "ui.m102_cutaway": "Corte Rayos X Núcleo",
   "ui.m102_fire": "Activar/Desactivar Incendio",
-  "ui.m102_plot": "Historial Forense: Capacidad Residual (Cap/W) y Temperaturas del Acero (°C)"
+  "ui.m102_plot": "Historial Forense: Capacidad Residual (Cap/W) y Temperaturas del Acero (°C)",
+  "ui.m102_scale": "Capacidad plastica del acero inferior (x)",
+  "ui.m102_s6": "Prueba arresto 2.2x"
 }

@@ -189,14 +189,13 @@ void testWtc1AndWtc2EmergentPhysicsConvergenceAndSweeps() {
   assert(sv80.summary().impact_energy_steel_mj < sv140.summary().impact_energy_steel_mj);
   assert(sv140.summary().impact_energy_steel_mj < r2.impact_energy_steel_mj);
 
-  // Test 11: Stage 4 Honest Structural Arrest Proof!
-  // Reinforced lower-story plastic hinge resistance (3.8x) MUST honestly arrest the descending upper block!
-  auto cfg_arrest = ms::defaultConfigForWtcScenario(ms::WtcMegasimScenario::Wtc1NorthAA11);
-  cfg_arrest.stage4_strength_scale = 3.8;
-  ms::WtcMegasim3DSolver s_arr(cfg_arrest);
+  // Test 11: Stage 4 Honest Structural Arrest Proof (Preset #6: ReinforcedArrestDemo @ 2.2x lower steel)!
+  // Proves visually & numerically that arrest emerges naturally when lower steel absorbs descending KE!
+  ms::WtcMegasim3DSolver s_arr(ms::defaultConfigForWtcScenario(ms::WtcMegasimScenario::ReinforcedArrestDemo));
+  assert(ms::parseWtcMegasimScenario("reinforced_arrest_demo") == ms::WtcMegasimScenario::ReinforcedArrestDemo);
   assert(s_arr.summary().collapse_initiated);
   assert(s_arr.summary().outcome == ms::WtcCollapseOutcome::ArrestedAtLowerFloor);
-  assert(s_arr.summary().arrested_floor_1idx > 50);
+  assert(s_arr.summary().arrested_floor_1idx >= 55 && s_arr.summary().arrested_floor_1idx <= 78);
 
   // Test 12: Core 90-degree orientation sensitivity + 31,130-node ParaView VTK 4.2 export + playback
   auto cfg_rot = ms::defaultConfigForWtcScenario(ms::WtcMegasimScenario::Wtc2SouthUA175);
@@ -210,6 +209,10 @@ void testWtc1AndWtc2EmergentPhysicsConvergenceAndSweeps() {
     const auto st = s1.step(0.033);
     assert(std::isfinite(st.live_peak_temp_c) && std::isfinite(st.live_upper_drop_m));
   }
+  const std::string plan_json = s1.floorPlanJson();
+  assert(plan_json.find("\"perim\":[") != std::string::npos);
+  assert(plan_json.find("\"core\":[") != std::string::npos);
+  assert(plan_json.find("\"profile\":[") != std::string::npos);
   const std::string vtk = s1.exportVtk3D();
   assert(vtk.find("vtk DataFile Version 4.2") != std::string::npos);
   assert(vtk.find("POINTS 31130 float") != std::string::npos);

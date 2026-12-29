@@ -40998,26 +40998,30 @@ void main() {
   if (r > 1.0) discard;
 
   // 2-octave billowing cauliflower fBm turbulence in world space
-  vec3 p = vWorldPos * 0.62 + vec3(vMeta.z * 2.3, -uPlumeTime.x * 0.42, vMeta.z * 1.9);
-  float n = wtcNoise3(p) * 0.65 + wtcNoise3(p * 2.25 + vec3(4.1, 2.7, 1.3)) * 0.35;
+  vec3 p = vWorldPos * 0.56 + vec3(vMeta.z * 1.7, -uPlumeTime.x * 0.45, vMeta.z * 1.3);
+  float n = wtcNoise3(p) * 0.62 + wtcNoise3(p * 2.20 + vec3(4.1, 2.7, 1.3)) * 0.38;
 
-  float edge = smoothstep(1.0, 0.14, r + (n - 0.48) * 0.54);
+  float edge = smoothstep(1.0, 0.08, r + (n - 0.50) * 0.58);
   if (edge < 0.015) discard;
-  float core = smoothstep(0.76, 0.06, r + (n - 0.50) * 0.28);
   float life = clamp(vMeta.x, 0.0, 1.0);
   float kind = vMeta.y;
 
   vec3 col;
   float alpha;
   if (kind < 0.5) {
-    // Jet-A fireball & incandescent office flames: white-gold plasma core -> fiery orange -> charred soot rim
-    float heat = clamp(vCol.r * core * 1.15 + 0.22 * n, 0.0, 1.0);
-    vec3 rimCol  = vec3(0.14, 0.09, 0.07);
-    vec3 midCol  = vec3(1.28, 0.38, 0.04);
-    vec3 coreCol = vec3(2.25, 1.55, 0.62);
-    col = mix(rimCol, midCol, smoothstep(0.12, 0.52, heat));
-    col = mix(col, coreCol, smoothstep(0.55, 0.96, heat));
-    alpha = clamp(edge * (0.28 + 0.72 * life) * 0.86, 0.0, 0.88);
+    // Coherent world-space 3D multi-octave turbulent Jet-A fireball (zero bubble-dot artifacts!)
+    vec3 pf = vWorldPos * 0.92 + vec3(0.0, -uPlumeTime.x * 0.78, 0.0);
+    float turb = wtcNoise3(pf) * 0.58 + wtcNoise3(pf * 2.35 + vec3(2.9, 1.3, 5.1)) * 0.42;
+    float softEnv = pow(clamp(1.0 - r, 0.0, 1.0), 0.62);
+    float heat = clamp(vCol.r * (0.38 + 0.72 * turb) * (0.48 + 0.52 * softEnv), 0.0, 1.0);
+    vec3 sootCol  = vec3(0.11, 0.07, 0.05);
+    vec3 redFlame = vec3(0.95, 0.22, 0.02);
+    vec3 orgFlame = vec3(1.45, 0.52, 0.06);
+    vec3 goldCore = vec3(2.10, 1.48, 0.62);
+    col = mix(sootCol, redFlame, smoothstep(0.14, 0.40, heat));
+    col = mix(col, orgFlame, smoothstep(0.38, 0.68, heat));
+    col = mix(col, goldCore, smoothstep(0.68, 0.96, heat));
+    alpha = clamp(edge * (0.24 + 0.76 * life) * 0.80, 0.0, 0.84);
   } else if (kind < 1.5) {
     // Turbulent black/charcoal office & kerosene soot smoke plume drifting in sunlit morning breeze
     float sunRim = clamp(0.38 + 0.42 * vUv.y + 0.38 * n, 0.0, 1.0);
@@ -41684,24 +41688,33 @@ void buildCompanionTowerAndCity(fs::Group& world_group, WtcTowerId active_id) {
   const float sc = static_cast<float>(kWtcVisScale);
   const float half_w = static_cast<float>(kWtcHalfWidthM) * sc;
 
-  // 1. Lower Manhattan Austin J. Tobin Plaza + Hudson River sunlit water strip
+  // 1. Seamless Lower Manhattan Island Ground + Wide Hudson/East River Harbor fading smoothly into horizon fog!
   {
+    fs::MaterialParams river_p{};
+    river_p.color = fs::Color(0x285f8au);
+    river_p.specular = fs::Color(0xe0f2feu);
+    river_p.shininess = 96.0;
+    auto harbor = fs::make<fs::Mesh>(fs::boxGeometry(240.0, 0.12, 240.0), fs::phong(river_p));
+    harbor->position.set(0.0, -0.18, 0.0);
+    world_group.add(harbor);
+
     fs::MaterialParams plaza_p{};
-    plaza_p.color = fs::Color(0x526072u);
+    plaza_p.color = fs::Color(0x4b5563u);
     plaza_p.specular = fs::Color(0x94a3b8u);
-    plaza_p.shininess = 22.0;
-    auto plaza = fs::make<fs::Mesh>(fs::boxGeometry(44.0, 0.20, 44.0), fs::phong(plaza_p));
-    plaza->position.set(0.0, -0.10, 0.0);
+    plaza_p.shininess = 18.0;
+    auto island = fs::make<fs::Mesh>(fs::boxGeometry(54.0, 0.20, 96.0), fs::phong(plaza_p));
+    island->position.set(16.0, -0.06, -4.0);
+    island->receiveShadow = true;
+    world_group.add(island);
+
+    fs::MaterialParams deck_p{};
+    deck_p.color = fs::Color(0x64748bu);
+    deck_p.specular = fs::Color(0xcbd5e1u);
+    deck_p.shininess = 24.0;
+    auto plaza = fs::make<fs::Mesh>(fs::boxGeometry(24.0, 0.10, 24.0), fs::phong(deck_p));
+    plaza->position.set(1.5, 0.02, 0.5);
     plaza->receiveShadow = true;
     world_group.add(plaza);
-
-    fs::MaterialParams river_p{};
-    river_p.color = fs::Color(0x1e5c8cu);
-    river_p.specular = fs::Color(0xdbeafeu);
-    river_p.shininess = 110.0;
-    auto river = fs::make<fs::Mesh>(fs::boxGeometry(34.0, 0.08, 72.0), fs::phong(river_p));
-    river->position.set(-28.0, -0.06, 0.0);
-    world_group.add(river);
   }
 
   // 2. Surrounding Lower Manhattan context buildings (WTC 4/5/6/7 + WFC + Financial District skyline)

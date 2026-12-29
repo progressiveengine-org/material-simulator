@@ -1862,10 +1862,11 @@
         const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
         const sc102 = document.getElementById("inp-m102-scen").value;
         pe3dMod.ccall("pe3d_wtc_set_params", null,
-          ["string", "number", "number", "number", "number", "number", "number", "number", "number"],
+          ["string", "number", "number", "number", "number", "number", "number", "number", "number", "number"],
           [sc102, pNum("inp-m102-speed", 198), Math.round(pNum("inp-m102-floor", 96)),
            pNum("inp-m102-fuel", 30000), pNum("inp-m102-sfrm", 28),
-           wtcFireEnabled ? 1 : 0, wtcIntactSfrm ? 1 : 0, wtcCutawayMode ? 1 : 0, wtcUseDefaults ? 1 : 0]);
+           wtcFireEnabled ? 1 : 0, wtcIntactSfrm ? 1 : 0, wtcCutawayMode ? 1 : 0, wtcUseDefaults ? 1 : 0,
+           pNum("inp-m102-scale", 1.0)]);
         wtcUseDefaults = false;
       }
     };
@@ -1887,7 +1888,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=159";
+  const WASM_VER = "v=160";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -14037,11 +14038,12 @@
   let wtcCutawayMode = false;
   let wtcUseDefaults = true;
   const WTC_SCENARIO_DEFAULTS = {
-    wtc1_north_aa11: { speed: 198, floor: 96, fuel: 30000, sfrm: 28, fire: true, intact: false },
-    wtc2_south_ua175: { speed: 242, floor: 81, fuel: 27500, sfrm: 19, fire: true, intact: false },
-    impact_only_no_fire: { speed: 242, floor: 81, fuel: 27500, sfrm: 19, fire: false, intact: false },
-    intact_sfrm_fireproofing: { speed: 198, floor: 96, fuel: 30000, sfrm: 28, fire: true, intact: true },
-    subsonic_707_design_basis: { speed: 80, floor: 80, fuel: 8000, sfrm: 22, fire: true, intact: false },
+    wtc1_north_aa11: { speed: 198, floor: 96, fuel: 30000, sfrm: 28, fire: true, intact: false, scale: 1.0 },
+    wtc2_south_ua175: { speed: 242, floor: 81, fuel: 27500, sfrm: 19, fire: true, intact: false, scale: 1.0 },
+    impact_only_no_fire: { speed: 242, floor: 81, fuel: 27500, sfrm: 19, fire: false, intact: false, scale: 1.0 },
+    intact_sfrm_fireproofing: { speed: 198, floor: 96, fuel: 30000, sfrm: 28, fire: true, intact: true, scale: 1.0 },
+    subsonic_707_design_basis: { speed: 80, floor: 80, fuel: 8000, sfrm: 22, fire: true, intact: false, scale: 1.0 },
+    reinforced_arrest_demo: { speed: 198, floor: 96, fuel: 30000, sfrm: 28, fire: true, intact: false, scale: 2.2 },
   };
   const syncWtcSlidersFromPreset = (scen) => {
     const d = WTC_SCENARIO_DEFAULTS[scen] || WTC_SCENARIO_DEFAULTS.wtc1_north_aa11;
@@ -14055,6 +14057,7 @@
     setVal("inp-m102-floor", "val-m102-floor", d.floor, 0);
     setVal("inp-m102-fuel", "val-m102-fuel", d.fuel, 0);
     setVal("inp-m102-sfrm", "val-m102-sfrm", d.sfrm, 1);
+    setVal("inp-m102-scale", "val-m102-scale", d.scale ?? 1.0, 1);
     wtcFireEnabled = d.fire;
     wtcIntactSfrm = d.intact;
     const bf = document.getElementById("btn-m102-fire");
@@ -14078,6 +14081,7 @@
     ["btn-m102-s3", "impact_only_no_fire", "COUNTERFACTUAL (NO FIRE): identical UA 175 impact with fires disabled -- verifies tower survives impact alone!"],
     ["btn-m102-s4", "intact_sfrm_fireproofing", "COUNTERFACTUAL (INTACT SFRM): full fireproofing retained -- verifies thermal insulation prevents collapse!"],
     ["btn-m102-s5", "subsonic_707_design_basis", "1964 DESIGN BASIS: Boeing 707-320 @ 80.5 m/s (180 mph) -- verifies Port Authority structural margin!"],
+    ["btn-m102-s6", "reinforced_arrest_demo", "HONEST ARREST TEST (2.2x LOWER STEEL): initiates collapse at Fl 93, drops 27 stories, then HONESTLY ARRESTS at Fl 66!"],
   ];
   for (const [id, scen, msg] of wtcBtnBindings) {
     const el = document.getElementById(id);
@@ -14095,7 +14099,8 @@
     forceTelemetryRefresh = true;
   });
   for (const [sid, vid, dp] of [["inp-m102-speed", "val-m102-speed", 0], ["inp-m102-floor", "val-m102-floor", 0],
-                                ["inp-m102-fuel", "val-m102-fuel", 0], ["inp-m102-sfrm", "val-m102-sfrm", 1]]) {
+                                ["inp-m102-fuel", "val-m102-fuel", 0], ["inp-m102-sfrm", "val-m102-sfrm", 1],
+                                ["inp-m102-scale", "val-m102-scale", 1]]) {
     const se = document.getElementById(sid);
     if (se) se.addEventListener("input", () => {
       const ve = document.getElementById(vid);
@@ -16545,29 +16550,187 @@
   function renderTab102WtcMegasim64() {
     let s = {};
     let pd = null;
+    let fp = null;
     try {
       if (pe3dReady && pe3dMod) {
         s = JSON.parse(pe3dMod.ccall("pe3d_wtc_status_json", "string", [], []) || "{}");
         pd = JSON.parse(pe3dMod.ccall("pe3d_wtc_plot_json", "string", [], []) || "null");
+        fp = JSON.parse(pe3dMod.ccall("pe3d_wtc_plan_json", "string", [], []) || "null");
       }
     } catch (_e) {}
     if (pd && pd.history) drawWtcForensicPlot(pd);
 
-    ctx.fillStyle = "#030712"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "#38bdf8"; ctx.font = "600 16px system-ui, sans-serif";
-    ctx.fillText("Scene 146 (LAB #102): Unscripted Millimeter-Scale WTC 1/2 & Boeing 767-200ER Forensic Megasimulation", 22, 30);
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = "#040814"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#38bdf8"; ctx.font = "600 15px system-ui, sans-serif";
+    ctx.fillText(`Scene 146 (LAB #102): Millimeter Forensic Blueprint -- ${s.scenario || "WTC 1/2 Megasimulation"}`, 18, 26);
 
+    if (fp && Array.isArray(fp.perim) && Array.isArray(fp.core)) {
+      // --- LEFT PANEL: Millimeter Top-Down Structural Floor Plan (236 Perimeter + 47 Core Columns + 16 Truss Bays) ---
+      const planSize = Math.min(H - 96, W * 0.48);
+      const px0 = 28, py0 = 46;
+      const cx0 = px0 + planSize * 0.5, cy0 = py0 + planSize * 0.5;
+      const scaleM = (planSize * 0.84) / (fp.width_m || 63.4);
+      const toX = (xm) => cx0 + xm * scaleM;
+      const toY = (zm) => cy0 + zm * scaleM;
+
+      ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 1;
+      ctx.strokeRect(px0, py0, planSize, planSize);
+      ctx.fillStyle = "#94a3b8"; ctx.font = "600 11px system-ui, sans-serif";
+      ctx.fillText(`CRITICAL FLOOR ${fp.floor} PLAN (63.4 m x 63.4 m | 236 Perim + 47 Core | ${fp.tower === 1 ? "E-W Core" : "N-S Core"})`, px0 + 6, py0 - 6);
+
+      // 16 spatial floor truss thermal bays
+      if (Array.isArray(fp.sectors)) {
+        for (const sec of fp.sectors) {
+          const [sx, sz, sag, pull, sfrm, tb] = sec;
+          const hot = Math.max(0, Math.min(1, (tb - 40) / 860));
+          ctx.fillStyle = hot > 0.05 ? `rgba(${Math.round(180 + 75 * hot)}, ${Math.round(110 - 70 * hot)}, 20, ${0.12 + 0.34 * hot})` : "rgba(56,189,248,0.06)";
+          const bs = 14.5 * scaleM;
+          ctx.fillRect(toX(sx) - bs * 0.5, toY(sz) - bs * 0.5, bs, bs);
+        }
+      }
+
+      // Aircraft impact trajectory corridor & wingspan swath
+      if (Array.isArray(fp.p_imp) && Array.isArray(fp.f_hat)) {
+        const [ix, iz] = fp.p_imp;
+        const [fx, fz] = fp.f_hat;
+        const pen = Math.min(68.0, Number(fp.eng_pen_m || 63.4));
+        const rx = fz, rz = -fx;
+        const hw = (Number(fp.wingspan_m || 47.6) * 0.5);
+        ctx.strokeStyle = "rgba(250, 204, 21, 0.55)"; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(toX(ix - fx * 8), toY(iz - fz * 8));
+        ctx.lineTo(toX(ix + fx * pen), toY(iz + fz * pen));
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.65)"; ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(toX(ix - rx * hw), toY(iz - rz * hw));
+        ctx.lineTo(toX(ix + rx * hw), toY(iz + rz * hw));
+        ctx.stroke();
+      }
+
+      const steelCol = (st, tc) => {
+        if (st === 1) return "#ef4444";  // Severed by aircraft impact
+        if (st === 2) return "#f59e0b";  // Buckled / yielded in fire
+        if (tc > 450) return "#fb923c";
+        if (tc > 180) return "#fde047";
+        return "#cbd5e1";
+      };
+
+      // All 236 exterior box perimeter columns (exact 1.016 m spacing!)
+      for (const p of fp.perim) {
+        const [xm, zm, st, tc] = p;
+        const x = toX(xm), y = toY(zm);
+        ctx.fillStyle = steelCol(st, tc);
+        const r = st === 1 ? 2.6 : 2.1;
+        ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      // All 47 interior steel core columns (WTC 1 E-W vs WTC 2 N-S!)
+      for (const c of fp.core) {
+        const [xm, zm, st, tc] = c;
+        const x = toX(xm), y = toY(zm);
+        ctx.fillStyle = steelCol(st, tc);
+        ctx.fillRect(x - 3.6, y - 3.6, 7.2, 7.2);
+        if (st === 1) {
+          ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(x - 4, y - 4); ctx.lineTo(x + 4, y + 4);
+          ctx.moveTo(x + 4, y - 4); ctx.lineTo(x - 4, y + 4); ctx.stroke();
+        }
+      }
+      // Compass rose + legend
+      ctx.fillStyle = "#64748b"; ctx.font = "600 10px system-ui, sans-serif";
+      ctx.fillText("N (-Z)", cx0 - 14, py0 + 14);
+      ctx.fillText("S (+Z)", cx0 - 14, py0 + planSize - 6);
+      ctx.fillText("W", px0 + 6, cy0 + 4);
+      ctx.fillText("E", px0 + planSize - 14, cy0 + 4);
+      ctx.fillStyle = "#cbd5e1"; ctx.fillText("■ Intact", px0, py0 + planSize + 18);
+      ctx.fillStyle = "#fb923c"; ctx.fillText("■ Heated >450C", px0 + 58, py0 + planSize + 18);
+      ctx.fillStyle = "#f59e0b"; ctx.fillText("■ Buckled", px0 + 158, py0 + planSize + 18);
+      ctx.fillStyle = "#ef4444"; ctx.fillText("✖ Severed", px0 + 228, py0 + planSize + 18);
+
+      // --- RIGHT PANEL: 110-Story Millimeter Steel Plate Schedule & Stage 4 Energy Audit ---
+      const rx0 = px0 + planSize + 30;
+      const rw = Math.max(180, W - rx0 - 20);
+      const rh = planSize * 0.62;
+      ctx.strokeStyle = "#1e293b"; ctx.strokeRect(rx0, py0, rw, rh);
+      ctx.fillStyle = "#94a3b8"; ctx.font = "600 11px system-ui, sans-serif";
+      ctx.fillText("110-STORY MILLIMETER PLATE SCHEDULE (Perim 6.35-82.6 mm | Core 16-135 mm)", rx0 + 4, py0 - 6);
+
+      if (Array.isArray(fp.profile) && fp.profile.length > 1) {
+        const toPY = (fl1) => py0 + rh - 14 - ((fl1 - 1) / 109) * (rh - 26);
+        const toPX = (mm) => rx0 + 42 + (Math.min(140, mm) / 140) * (rw - 56);
+        // Mechanical floors + Hat Truss bands
+        for (const mf of [8, 42, 76, 108]) {
+          ctx.fillStyle = mf === 108 ? "rgba(234,179,8,0.16)" : "rgba(148,163,184,0.12)";
+          ctx.fillRect(rx0 + 1, toPY(mf + 1), rw - 2, Math.max(4, (rh - 26) * 0.025));
+        }
+        // Impact story & Arrest/Crush front markers
+        ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+        const yImp = toPY(fp.impact_fl || 96);
+        ctx.beginPath(); ctx.moveTo(rx0 + 1, yImp); ctx.lineTo(rx0 + rw - 1, yImp); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#f87171"; ctx.font = "600 10px system-ui, sans-serif";
+        ctx.fillText(`Impact Fl ${fp.impact_fl}`, rx0 + rw - 76, yImp - 3);
+        if (fp.arrest_fl > 0) {
+          const yArr = toPY(fp.arrest_fl);
+          ctx.strokeStyle = "#10b981"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(rx0 + 1, yArr); ctx.lineTo(rx0 + rw - 1, yArr); ctx.stroke();
+          ctx.fillStyle = "#34d399"; ctx.fillText(`ARREST Fl ${fp.arrest_fl}`, rx0 + rw - 84, yArr - 4);
+        }
+        // Core plate thickness curve (cyan) & Perimeter plate thickness curve (amber)
+        const drawCurve = (idx, color) => {
+          ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
+          fp.profile.forEach((pt, k) => {
+            const x = toPX(pt[idx]), y = toPY(pt[0]);
+            if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+        };
+        drawCurve(2, "#38bdf8");
+        drawCurve(1, "#f59e0b");
+        ctx.fillStyle = "#38bdf8"; ctx.fillText("Core Box/W14 t (mm)", rx0 + 46, py0 + 14);
+        ctx.fillStyle = "#f59e0b"; ctx.fillText("Perim Box t (mm)", rx0 + 165, py0 + 14);
+        ctx.fillStyle = "#64748b";
+        for (const f of [1, 40, 80, 110]) ctx.fillText(`Fl ${f}`, rx0 + 4, toPY(f) + 3);
+      }
+
+      // Bottom-right energy balance bars (Stage 1 KE + Stage 4 PE vs Plastic + Accretion)
+      const ey0 = py0 + rh + 22;
+      const eh = Math.max(70, planSize - rh - 22);
+      ctx.strokeStyle = "#1e293b"; ctx.strokeRect(rx0, ey0, rw, eh);
+      ctx.fillStyle = "#94a3b8"; ctx.font = "600 11px system-ui, sans-serif";
+      ctx.fillText(`ENERGY BALANCE & UNSCRIPTED VERDICT (Lower Steel: ${Number(s.stage4_scale ?? 1.0).toFixed(1)}x)`, rx0 + 4, ey0 - 6);
+      const bars = [
+        ["Impact KE", Number(s.impact_ke_mj || 0), 3800, "MJ", "#38bdf8"],
+        ["Steel Cut", Number(s.e_steel_mj || 0), 3800, "MJ", "#f59e0b"],
+        ["Stage 4 PE", Number(s.pe_gj || 0), 550, "GJ", "#ef4444"],
+        ["Plastic+Accr", Number(s.plastic_gj || 0) + Number(s.accretion_gj || 0), 550, "GJ", "#10b981"],
+      ];
+      bars.forEach(([lbl, val, maxv, unit, col], idx) => {
+        const by = ey0 + 12 + idx * Math.min(24, (eh - 18) / 4);
+        ctx.fillStyle = "#cbd5e1"; ctx.font = "10px system-ui, sans-serif";
+        ctx.fillText(lbl, rx0 + 8, by + 9);
+        const bw = Math.max(2, Math.min(1, val / maxv) * (rw - 148));
+        ctx.fillStyle = col; ctx.fillRect(rx0 + 78, by, bw, 11);
+        ctx.fillStyle = "#e2e8f0"; ctx.fillText(`${val.toFixed(0)} ${unit}`, rx0 + 84 + bw, by + 9);
+      });
+    }
+
+    const arrested = Number(s.arrest_floor ?? -1) > 0;
     const items = [
       ["NIST Mass & Impact", `Tower ${s.tower ?? 1}: ${Number(s.steel_mass_t ?? 90497).toLocaleString()} t steel / ${Number(s.total_mass_t ?? 301132).toLocaleString()} t total | Aircraft ${Number(s.aircraft_mass_t ?? 124.3).toFixed(1)} t (${Number(s.impact_ke_mj ?? 2437).toFixed(0)} MJ)`],
       ["Stage 1 Severance", `Ext severed: ${s.ext_severed ?? 0}/59 | Core severed: ${s.core_severed ?? 0}/47 | Eng pen: ${Number(s.eng_pen_m ?? 0).toFixed(1)} m (${s.eng_exit ? "EXIT" : "ARREST"}) | Steel: ${Number(s.e_steel_mj ?? 0).toFixed(0)} MJ`],
       ["Stage 2 Post-Impact", `${s.post_impact_stable ? "SURVIVED IMPACT" : "IMMEDIATE COLLAPSE"} | Worst DCR: ${Number(s.post_impact_dcr ?? 0).toFixed(3)} | Min SF: ${Number(s.post_impact_sf ?? 2).toFixed(2)}`],
       ["Stage 3 Fire & Pull-In", `Peak T_truss: ${Number(s.peak_truss_c ?? 20).toFixed(0)} C | T_core: ${Number(s.peak_core_c ?? 20).toFixed(0)} C | Sag: ${Number(s.max_sag_m ?? 0).toFixed(2)} m | Pull-in: ${Number(s.max_pull_kn ?? 0).toFixed(1)} kN/col`],
-      ["Stage 4 Outcome", s.collapsed
-        ? `INIT t=${Number(s.init_min ?? 0).toFixed(1)}m (Fl ${s.init_floor ?? -1}) | Dur ${Number(s.collapse_dur_s ?? 0).toFixed(1)}s | Tilt ${Number(s.max_tilt_deg ?? 0).toFixed(1)} deg @ az ${Number(s.tilt_az_deg ?? 0).toFixed(0)} deg | PE ${Number(s.pe_gj ?? 0).toFixed(0)} GJ (Plast ${Number(s.plastic_gj ?? 0).toFixed(0)} GJ)`
-        : `STRUCTURALLY STABLE -- SURVIVED FULL 150 MIN HORIZON (Live Cap/W = ${Number(s.live_cap_ratio ?? 2.0).toFixed(2)})`],
+      ["Stage 4 Outcome", arrested
+        ? `INIT t=${Number(s.init_min ?? 0).toFixed(1)}m (Fl ${s.init_floor ?? -1}) -> ARRESTED AT FLOOR ${s.arrest_floor} (${Number(s.stage4_scale ?? 2.2).toFixed(1)}x steel, Dur ${Number(s.collapse_dur_s ?? 0).toFixed(1)}s)`
+        : (s.collapsed
+          ? `INIT t=${Number(s.init_min ?? 0).toFixed(1)}m (Fl ${s.init_floor ?? -1}) | Dur ${Number(s.collapse_dur_s ?? 0).toFixed(1)}s | Tilt ${Number(s.max_tilt_deg ?? 0).toFixed(1)} deg @ az ${Number(s.tilt_az_deg ?? 0).toFixed(0)} deg | PE ${Number(s.pe_gj ?? 0).toFixed(0)} GJ (Plast ${Number(s.plastic_gj ?? 0).toFixed(0)} GJ)`
+          : `STRUCTURALLY STABLE -- SURVIVED FULL 180 MIN HORIZON (Live Cap/W = ${Number(s.live_cap_ratio ?? 2.0).toFixed(2)})`)],
     ];
     const banner = `${s.phase || "SIMULATING"} | VERDICT: ${s.outcome || "COMPUTING"} (t = ${Number(s.live_min ?? 0).toFixed(1)} min, T = ${Number(s.live_temp_c ?? 20).toFixed(0)} C)`;
-    updateTelemetry(items, s.collapsed ? "fail" : "safe", banner);
+    updateTelemetry(items, arrested ? "warn" : (s.collapsed ? "fail" : "safe"), banner);
   }
 
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore

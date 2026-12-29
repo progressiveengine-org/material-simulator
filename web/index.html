@@ -4923,6 +4923,7 @@ G01 X-110 Y20 Z-24</textarea>
             <option value="impact_only_no_fire">Counterfactual: WTC 2 Impact Only (Fires Disabled -- Tests Survival)</option>
             <option value="intact_sfrm_fireproofing">Counterfactual: WTC 1 Impact + Fire (Intact SFRM Fireproofing)</option>
             <option value="subsonic_707_design_basis">1964 Design Basis: Boeing 707-320 @ 80.5 m/s (180 mph in Fog)</option>
+            <option value="reinforced_arrest_demo">Counterfactual: WTC 1 + 2.2x Lower Steel (Honest Mid-Tower Arrest)</option>
           </select>
         </label>
         <label class="field"><span data-i18n="ui.m102_view">3D Camera View</span>
@@ -4945,12 +4946,16 @@ G01 X-110 Y20 Z-24</textarea>
         <label class="field"><span><span data-i18n="ui.m102_sfrm">Base Truss SFRM Insulation (mm)</span>: <strong id="val-m102-sfrm">28.0</strong></span>
           <input id="inp-m102-sfrm" type="range" min="0" max="65" step="1.0" value="28.0" />
         </label>
+        <label class="field"><span><span data-i18n="ui.m102_scale">Lower-Story Steel Plastic Capacity (x)</span>: <strong id="val-m102-scale">1.0</strong></span>
+          <input id="inp-m102-scale" type="range" min="1.0" max="4.0" step="0.1" value="1.0" />
+        </label>
         <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
           <button id="btn-m102-s1" type="button" data-i18n="ui.m102_s1">WTC 1 + AA 11</button>
           <button id="btn-m102-s2" type="button" data-i18n="ui.m102_s2">WTC 2 + UA 175</button>
           <button id="btn-m102-s3" type="button" data-i18n="ui.m102_s3">Impact Only</button>
           <button id="btn-m102-s4" type="button" data-i18n="ui.m102_s4">Intact SFRM</button>
           <button id="btn-m102-s5" type="button" data-i18n="ui.m102_s5">1964 B707</button>
+          <button id="btn-m102-s6" type="button" data-i18n="ui.m102_s6">2.2x Arrest Test</button>
         </div>
         <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
           <button id="btn-m102-ph0" type="button" data-i18n="ui.m102_ph0">Approach</button>
@@ -5073,8 +5078,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=159"></script>
+  <script src="quasiray_webgpu.js?v=160"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=159"></script>
+  <script src="app.js?v=160"></script>
 </body>
 </html>

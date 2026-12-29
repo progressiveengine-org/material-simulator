@@ -46,6 +46,9 @@ WtcMegasimScenario parseWtcMegasimScenario(std::string_view name) noexcept {
   if (name == "subsonic_707_design_basis" || name == "design_basis_707" || name == "b707") {
     return WtcMegasimScenario::DesignBasisB707_1964;
   }
+  if (name == "reinforced_arrest_demo" || name == "arrest_demo" || name == "arrest") {
+    return WtcMegasimScenario::ReinforcedArrestDemo;
+  }
   return WtcMegasimScenario::Wtc1NorthAA11;
 }
 
@@ -126,6 +129,21 @@ WtcMegasimConfig defaultConfigForWtcScenario(WtcMegasimScenario scenario) noexce
       cfg.base_sfrm_truss_mm = 22.0;
       cfg.fire_enabled = true;
       cfg.sfrm_intact_override = false;
+      break;
+    case WtcMegasimScenario::ReinforcedArrestDemo:
+      cfg.tower_id = WtcTowerId::Wtc1North;
+      cfg.aircraft_type = WtcAircraftType::Boeing767_200ER;
+      cfg.impact_speed_m_s = 198.0;
+      cfg.impact_floor_1idx = 96;
+      cfg.lateral_offset_m = -0.5;
+      cfg.pitch_deg = -10.6;
+      cfg.roll_deg = -25.0;
+      cfg.yaw_deg = 0.0;
+      cfg.fuel_mass_kg = 30000.0;
+      cfg.base_sfrm_truss_mm = 28.0;
+      cfg.fire_enabled = true;
+      cfg.sfrm_intact_override = false;
+      cfg.stage4_strength_scale = 2.2;  // Demonstrates genuine emergent structural arrest mid-tower!
       break;
   }
   return cfg;
@@ -208,6 +226,9 @@ void WtcMegasim3DSolver::reset(const WtcMegasimConfig& cfg) {
       break;
     case WtcMegasimScenario::DesignBasisB707_1964:
       summary_.scenario_name = "1964 Design Basis: Boeing 707-320 @ 180 mph";
+      break;
+    case WtcMegasimScenario::ReinforcedArrestDemo:
+      summary_.scenario_name = "Counterfactual: WTC 1 + 2.2x Lower Steel (Honest Arrest Test)";
       break;
   }
   summary_.tower_steel_mass_t = bp_.total_steel_mass_kg * 1.0e-3;
@@ -1293,7 +1314,11 @@ void WtcMegasim3DSolver::jumpToPhase(int phase_idx) {
   } else if (phase_idx == 2) {
     play_clock_s_ = 17.5;  // Peak multi-floor traveling fire & bowing
   } else {
-    play_clock_s_ = 25.0;  // Dramatic mid-collapse tilted upper block + dust cloud OR post-burnout survival
+    if (summary_.outcome == WtcCollapseOutcome::ArrestedAtLowerFloor) {
+      play_clock_s_ = 21.5 + summary_.collapse_duration_s + 0.4;  // Show arrested upper block halted mid-tower!
+    } else {
+      play_clock_s_ = 25.0;  // Dramatic mid-collapse tilted upper block + dust cloud OR post-burnout survival
+    }
   }
   interpolateLiveSnapshot();
   // Pre-seed volumetric plume particles so the very first frame after a phase jump is fully developed!
@@ -1664,7 +1689,7 @@ std::string WtcMegasim3DSolver::statusJson() const {
       "\"collapse_dur_s\":%.1f,\"max_tilt_deg\":%.1f,\"tilt_az_deg\":%.0f,"
       "\"pe_gj\":%.1f,\"plastic_gj\":%.1f,\"accretion_gj\":%.1f,"
       "\"stage\":%d,\"live_min\":%.1f,\"live_drop_m\":%.1f,\"live_tilt_deg\":%.1f,"
-      "\"live_crush_fl\":%d,\"live_temp_c\":%.0f,\"live_cap_ratio\":%.2f}",
+      "\"live_crush_fl\":%d,\"live_temp_c\":%.0f,\"live_cap_ratio\":%.2f,\"stage4_scale\":%.2f}",
       summary_.scenario_name.c_str(), summary_.phase_label.c_str(), summary_.outcome_label.c_str(),
       static_cast<int>(cfg_.tower_id),
       summary_.tower_steel_mass_t, summary_.tower_total_mass_t, summary_.aircraft_mass_t, summary_.impact_ke_mj,
@@ -1680,7 +1705,8 @@ std::string WtcMegasim3DSolver::statusJson() const {
       summary_.stage4_pe_released_gj, summary_.stage4_plastic_hinge_gj, summary_.stage4_accretion_gj,
       summary_.current_visual_stage, summary_.playback_time_min,
       summary_.live_upper_drop_m, summary_.live_upper_tilt_deg,
-      summary_.live_crush_floor_1idx, summary_.live_peak_temp_c, summary_.live_cap_ratio);
+      summary_.live_crush_floor_1idx, summary_.live_peak_temp_c, summary_.live_cap_ratio,
+      cfg_.stage4_strength_scale);
   return std::string(buf);
 }
 
@@ -1705,6 +1731,68 @@ std::string WtcMegasim3DSolver::plotJson() const {
     std::snprintf(row, sizeof(row), "{\"t\":%.2f,\"drop\":%.1f,\"tilt\":%.1f,\"fl\":%d}",
                   cf.t_s, cf.drop_m, cf.tilt_deg, cf.crush_floor_1idx);
     os << row;
+  }
+  os << "]}";
+  return os.str();
+}
+
+std::string WtcMegasim3DSolver::floorPlanJson() const {
+  const int rep_fl = std::clamp(
+      summary_.collapse_initiated ? (summary_.collapse_init_floor_1idx - 1) : (cfg_.impact_floor_1idx - 1),
+      0, kWtcFloors - 1);
+  std::ostringstream os;
+  char hdr[320];
+  std::snprintf(
+      hdr, sizeof(hdr),
+      "{\"floor\":%d,\"tower\":%d,\"width_m\":%.2f,\"p_imp\":[%.2f,%.2f],\"f_hat\":[%.3f,%.3f],"
+      "\"wingspan_m\":%.1f,\"eng_pen_m\":%.1f,\"eng_exit\":%s,\"impact_fl\":%d,\"crush_fl\":%d,"
+      "\"arrest_fl\":%d,\"perim\":[",
+      rep_fl + 1, static_cast<int>(cfg_.tower_id), kWtcPlanWidthM,
+      p_impact_[0], p_impact_[2], f_hat_[0], f_hat_[2],
+      ac_.wingspan_m, summary_.max_engine_penetration_m, summary_.engine_exited_tower ? "true" : "false",
+      cfg_.impact_floor_1idx, summary_.live_crush_floor_1idx, summary_.arrested_floor_1idx);
+  os << hdr;
+  for (int i = 0; i < kWtcPerimCols; ++i) {
+    if (i > 0) os << ',';
+    const std::size_t idx = idxPerim(rep_fl, i);
+    const int st = (perim_severed_[idx] != 0) ? 1 : ((perim_buckled_[idx] != 0) ? 2 : 0);
+    char r[80];
+    std::snprintf(r, sizeof(r), "[%.2f,%.2f,%d,%.0f,%.2f]",
+                  bp_.perim_x_m[i], bp_.perim_z_m[i], st, perim_temp_c_[idx],
+                  bp_.perimSection(rep_fl, i).plate_t_mm);
+    os << r;
+  }
+  os << "],\"core\":[";
+  for (int j = 0; j < kWtcCoreCols; ++j) {
+    if (j > 0) os << ',';
+    const std::size_t idx = idxCore(rep_fl, j);
+    const int st = (core_severed_[idx] != 0) ? 1 : ((core_buckled_[idx] != 0) ? 2 : 0);
+    char r[80];
+    std::snprintf(r, sizeof(r), "[%.2f,%.2f,%d,%.0f,%.1f]",
+                  bp_.core_x_m[j], bp_.core_z_m[j], st, core_temp_c_[idx],
+                  bp_.coreSection(rep_fl, j).plate_t_mm);
+    os << r;
+  }
+  os << "],\"sectors\":[";
+  for (int s = 0; s < kWtcFloorSectors; ++s) {
+    if (s > 0) os << ',';
+    const std::size_t idx = idxSec(rep_fl, s);
+    char r[96];
+    std::snprintf(r, sizeof(r), "[%.1f,%.1f,%.2f,%.1f,%.1f,%.0f]",
+                  bp_.sector_x_m[s], bp_.sector_z_m[s], truss_sag_m_[idx],
+                  truss_pull_kn_[idx], truss_sfrm_mm_[idx], truss_bot_temp_c_[idx]);
+    os << r;
+  }
+  os << "],\"profile\":[";
+  bool first_p = true;
+  for (int fl = 0; fl < kWtcFloors; fl += 5) {
+    if (!first_p) os << ',';
+    first_p = false;
+    char r[72];
+    std::snprintf(r, sizeof(r), "[%d,%.2f,%.1f,%.0f]",
+                  fl + 1, bp_.perimSection(fl, 29).plate_t_mm,
+                  bp_.coreSection(fl, 0).plate_t_mm, bp_.weight_above_n[fl] * 1.0e-6);
+    os << r;
   }
   os << "]}";
   return os.str();
