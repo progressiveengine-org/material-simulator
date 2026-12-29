@@ -170,6 +170,7 @@
     <button class="tab" data-tab="galaxy_merger_nbody_61" data-cat="multiscale" data-i18n="showcase.galaxy_merger_nbody_61">3D Symplectic N-Body Colliding Spiral Galaxies (Toomre Antennae Tidal Tails, Cartwheel Ring &amp; Vera Rubin Dark Matter)</button>
     <button class="tab" data-tab="quantum_computing_bloch_62" data-cat="quantum" data-i18n="showcase.quantum_computing_bloch_62">3D Multi-Qubit Bloch Sphere Quantum Computing Lab (Rabi Flopping, Bell CHSH Violation &amp; T1/T2 Decoherence)</button>
     <button class="tab" data-tab="lens_shape_atlas_ghost_63" data-cat="optics" data-i18n="showcase.lens_shape_atlas_ghost_63">Smartphone Lens Shape Atlas &amp; Stray-Light Ghost Lab (9 Singlet Forms Including Diverging, Conic SA Nulling, MTF &amp; Fresnel Ghosts)</button>
+    <button class="tab" data-tab="wtc_forensic_megasim_64" data-cat="civil" data-i18n="showcase.wtc_forensic_megasim_64">WTC 1/2 &amp; Boeing 767-200ER Millimeter-Scale Unscripted Forensic Megasimulation (NIST NCSTAR 1: 110 Stories, Impact, Fire, Creep &amp; Collapse/Survival)</button>
   </nav>
 
   <main class="workspace">
@@ -4914,6 +4915,59 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m102" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m102_scen">Forensic Scenario (Unscripted)</span>
+          <select id="inp-m102-scen">
+            <option value="wtc1_north_aa11">WTC 1 (North Tower) + AA Flight 11 (B767-200ER, 198 m/s, Fl 96)</option>
+            <option value="wtc2_south_ua175">WTC 2 (South Tower) + UA Flight 175 (B767-200ER, 242 m/s, Fl 81)</option>
+            <option value="impact_only_no_fire">Counterfactual: WTC 2 Impact Only (Fires Disabled -- Tests Survival)</option>
+            <option value="intact_sfrm_fireproofing">Counterfactual: WTC 1 Impact + Fire (Intact SFRM Fireproofing)</option>
+            <option value="subsonic_707_design_basis">1964 Design Basis: Boeing 707-320 @ 80.5 m/s (180 mph in Fog)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m102_view">3D Camera View</span>
+          <select id="inp-m102-view">
+            <option value="0" selected>Lower Manhattan Twin Towers Hero</option>
+            <option value="1">Impact Zone Macro (Breach, Fireball &amp; Bowing)</option>
+            <option value="2">Interior X-Ray Cutaway (47 Core Columns &amp; Sagging Trusses)</option>
+            <option value="3">Plaza Street-Level Looking Up (Collapse / Tilt)</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m102_speed">Aircraft Impact Speed (m/s)</span>: <strong id="val-m102-speed">198</strong></span>
+          <input id="inp-m102-speed" type="range" min="60" max="280" step="2" value="198" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m102_floor">Impact Story (Floor 1-110)</span>: <strong id="val-m102-floor">96</strong></span>
+          <input id="inp-m102-floor" type="range" min="65" max="103" step="1" value="96" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m102_fuel">Jet-A Fuel Mass (kg)</span>: <strong id="val-m102-fuel">30000</strong></span>
+          <input id="inp-m102-fuel" type="range" min="0" max="40000" step="500" value="30000" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m102_sfrm">Base Truss SFRM Insulation (mm)</span>: <strong id="val-m102-sfrm">28.0</strong></span>
+          <input id="inp-m102-sfrm" type="range" min="0" max="65" step="1.0" value="28.0" />
+        </label>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m102-s1" type="button" data-i18n="ui.m102_s1">WTC 1 + AA 11</button>
+          <button id="btn-m102-s2" type="button" data-i18n="ui.m102_s2">WTC 2 + UA 175</button>
+          <button id="btn-m102-s3" type="button" data-i18n="ui.m102_s3">Impact Only</button>
+          <button id="btn-m102-s4" type="button" data-i18n="ui.m102_s4">Intact SFRM</button>
+          <button id="btn-m102-s5" type="button" data-i18n="ui.m102_s5">1964 B707</button>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m102-ph0" type="button" data-i18n="ui.m102_ph0">Approach</button>
+          <button id="btn-m102-ph1" type="button" data-i18n="ui.m102_ph1">Impact Fireball</button>
+          <button id="btn-m102-ph2" type="button" data-i18n="ui.m102_ph2">Fire &amp; Bowing</button>
+          <button id="btn-m102-ph3" type="button" data-i18n="ui.m102_ph3">Collapse / Final</button>
+        </div>
+        <div class="action-row builder-actions">
+          <button id="btn-m102-cutaway" type="button" data-i18n="ui.m102_cutaway">Toggle X-Ray Cutaway</button>
+          <button id="btn-m102-fire" type="button" class="primary" data-i18n="ui.m102_fire">Toggle Compartment Fire</button>
+        </div>
+        <div class="field">
+          <span data-i18n="ui.m102_plot">Forensic History: Residual Capacity (Cap/W) &amp; Steel Temperatures (C)</span>
+          <canvas id="canvas-m102-plot" width="320" height="110" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#02040d;"></canvas>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -5019,8 +5073,8 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=157"></script>
+  <script src="quasiray_webgpu.js?v=158"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=157"></script>
+  <script src="app.js?v=158"></script>
 </body>
 </html>

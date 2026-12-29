@@ -148,6 +148,7 @@
     galaxy_merger_nbody_61: 143,
     quantum_computing_bloch_62: 144,
     lens_shape_atlas_ghost_63: 145,
+    wtc_forensic_megasim_64: 146,
   };
 
   let pe3dDebounceTimer = 0;
@@ -489,6 +490,9 @@
     }
     if (activeTab === "lens_shape_atlas_ghost_63") {
       sc = 145;
+    }
+    if (activeTab === "wtc_forensic_megasim_64") {
+      sc = 146;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1854,6 +1858,16 @@
            pNum("inp-m101-field", 0.0), pNum("inp-m101-lam", 587.6),
            lensArCoated ? 1 : 0, lensShowGhosts ? 1 : 0, lensAspheric ? 1 : 0, immediate ? 1 : 0]);
       }
+      if (scope === "all" || scope === "wtc_forensic_megasim_64") {
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const sc102 = document.getElementById("inp-m102-scen").value;
+        pe3dMod.ccall("pe3d_wtc_set_params", null,
+          ["string", "number", "number", "number", "number", "number", "number", "number", "number"],
+          [sc102, pNum("inp-m102-speed", 198), Math.round(pNum("inp-m102-floor", 96)),
+           pNum("inp-m102-fuel", 30000), pNum("inp-m102-sfrm", 28),
+           wtcFireEnabled ? 1 : 0, wtcIntactSfrm ? 1 : 0, wtcCutawayMode ? 1 : 0, wtcUseDefaults ? 1 : 0]);
+        wtcUseDefaults = false;
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1864,7 +1878,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52" || scope === "acoustic_levitation_hologram_53" || scope === "belousov_zhabotinsky_3d_54" || scope === "lhc_higgs_calorimeter_55" || scope === "origami_auxetic_metamaterial_56" || scope === "seismic_tmd_skyscraper_57" || scope === "double_pendulum_chaos_58" || scope === "metamaterial_cloak_fdtd_59" || scope === "atmospheric_reentry_plasma_60" || scope === "galaxy_merger_nbody_61" || scope === "quantum_computing_bloch_62" || scope === "lens_shape_atlas_ghost_63");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52" || scope === "acoustic_levitation_hologram_53" || scope === "belousov_zhabotinsky_3d_54" || scope === "lhc_higgs_calorimeter_55" || scope === "origami_auxetic_metamaterial_56" || scope === "seismic_tmd_skyscraper_57" || scope === "double_pendulum_chaos_58" || scope === "metamaterial_cloak_fdtd_59" || scope === "atmospheric_reentry_plasma_60" || scope === "galaxy_merger_nbody_61" || scope === "quantum_computing_bloch_62" || scope === "lens_shape_atlas_ghost_63" || scope === "wtc_forensic_megasim_64");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1873,7 +1887,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=157";
+  const WASM_VER = "v=158";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -5189,6 +5203,7 @@
       document.getElementById("panel-m99").classList.toggle("hidden", activeTab !== "galaxy_merger_nbody_61");
       document.getElementById("panel-m100").classList.toggle("hidden", activeTab !== "quantum_computing_bloch_62");
       document.getElementById("panel-m101").classList.toggle("hidden", activeTab !== "lens_shape_atlas_ghost_63");
+      document.getElementById("panel-m102").classList.toggle("hidden", activeTab !== "wtc_forensic_megasim_64");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -14016,6 +14031,100 @@
       : "GHOST PATH OFF: only the primary transmitted fan is shown!");
   });
 
+  // ---- Scene 146 (Tab #102) Unscripted WTC 1/2 & Boeing 767-200ER Megasimulation UI ----
+  let wtcFireEnabled = true;
+  let wtcIntactSfrm = false;
+  let wtcCutawayMode = false;
+  let wtcUseDefaults = true;
+  const WTC_SCENARIO_DEFAULTS = {
+    wtc1_north_aa11: { speed: 198, floor: 96, fuel: 30000, sfrm: 28, fire: true, intact: false },
+    wtc2_south_ua175: { speed: 242, floor: 81, fuel: 27500, sfrm: 19, fire: true, intact: false },
+    impact_only_no_fire: { speed: 242, floor: 81, fuel: 27500, sfrm: 19, fire: false, intact: false },
+    intact_sfrm_fireproofing: { speed: 198, floor: 96, fuel: 30000, sfrm: 28, fire: true, intact: true },
+    subsonic_707_design_basis: { speed: 80, floor: 80, fuel: 8000, sfrm: 22, fire: true, intact: false },
+  };
+  const syncWtcSlidersFromPreset = (scen) => {
+    const d = WTC_SCENARIO_DEFAULTS[scen] || WTC_SCENARIO_DEFAULTS.wtc1_north_aa11;
+    const setVal = (id, vid, v, dp) => {
+      const e = document.getElementById(id);
+      const ve = document.getElementById(vid);
+      if (e) e.value = String(v);
+      if (ve) ve.textContent = dp > 0 ? Number(v).toFixed(dp) : String(Math.round(v));
+    };
+    setVal("inp-m102-speed", "val-m102-speed", d.speed, 0);
+    setVal("inp-m102-floor", "val-m102-floor", d.floor, 0);
+    setVal("inp-m102-fuel", "val-m102-fuel", d.fuel, 0);
+    setVal("inp-m102-sfrm", "val-m102-sfrm", d.sfrm, 1);
+    wtcFireEnabled = d.fire;
+    wtcIntactSfrm = d.intact;
+    const bf = document.getElementById("btn-m102-fire");
+    if (bf) bf.classList.toggle("primary", wtcFireEnabled);
+  };
+  const pushWtcParams = (immediate, useDef) => {
+    wtcUseDefaults = !!useDef;
+    if (pe3dReady && pe3dMod) pushSlidersToPe3D("wtc_forensic_megasim_64", !!immediate);
+    forceTelemetryRefresh = true;
+  };
+  const applyWtcPreset = (scen, msg) => {
+    const sel = document.getElementById("inp-m102-scen");
+    if (sel) sel.value = scen;
+    syncWtcSlidersFromPreset(scen);
+    pushWtcParams(true, true);
+    if (msg) showPe3DInspector(msg);
+  };
+  const wtcBtnBindings = [
+    ["btn-m102-s1", "wtc1_north_aa11", "WTC 1 (NORTH TOWER) + AA FLIGHT 11: 198 m/s, Fl 96, E-W core, 100% unscripted 4-stage physics!"],
+    ["btn-m102-s2", "wtc2_south_ua175", "WTC 2 (SOUTH TOWER) + UA FLIGHT 175: 242 m/s, Fl 81, SE offset, N-S core, asymmetric tilt!"],
+    ["btn-m102-s3", "impact_only_no_fire", "COUNTERFACTUAL (NO FIRE): identical UA 175 impact with fires disabled -- verifies tower survives impact alone!"],
+    ["btn-m102-s4", "intact_sfrm_fireproofing", "COUNTERFACTUAL (INTACT SFRM): full fireproofing retained -- verifies thermal insulation prevents collapse!"],
+    ["btn-m102-s5", "subsonic_707_design_basis", "1964 DESIGN BASIS: Boeing 707-320 @ 80.5 m/s (180 mph) -- verifies Port Authority structural margin!"],
+  ];
+  for (const [id, scen, msg] of wtcBtnBindings) {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("click", () => applyWtcPreset(scen, msg));
+  }
+  const m102Scen = document.getElementById("inp-m102-scen");
+  if (m102Scen) m102Scen.addEventListener("change", () => {
+    syncWtcSlidersFromPreset(m102Scen.value);
+    pushWtcParams(true, true);
+  });
+  const m102View = document.getElementById("inp-m102-view");
+  if (m102View) m102View.addEventListener("change", () => {
+    const v = parseInt(m102View.value, 10) || 0;
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_wtc_set_view", null, ["number"], [v]);
+    forceTelemetryRefresh = true;
+  });
+  for (const [sid, vid, dp] of [["inp-m102-speed", "val-m102-speed", 0], ["inp-m102-floor", "val-m102-floor", 0],
+                                ["inp-m102-fuel", "val-m102-fuel", 0], ["inp-m102-sfrm", "val-m102-sfrm", 1]]) {
+    const se = document.getElementById(sid);
+    if (se) se.addEventListener("input", () => {
+      const ve = document.getElementById(vid);
+      if (ve) ve.textContent = dp > 0 ? Number(se.value).toFixed(dp) : String(Math.round(Number(se.value)));
+      wtcIntactSfrm = false;
+      pushWtcParams(false, false);
+    });
+  }
+  for (const [bid, ph] of [["btn-m102-ph0", 0], ["btn-m102-ph1", 1], ["btn-m102-ph2", 2], ["btn-m102-ph3", 3]]) {
+    const el = document.getElementById(bid);
+    if (el) el.addEventListener("click", () => {
+      if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_wtc_jump_phase", null, ["number"], [ph]);
+      forceTelemetryRefresh = true;
+    });
+  }
+  const m102Cut = document.getElementById("btn-m102-cutaway");
+  if (m102Cut) m102Cut.addEventListener("click", () => {
+    wtcCutawayMode = !wtcCutawayMode;
+    m102Cut.classList.toggle("primary", wtcCutawayMode);
+    if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_wtc_toggle_cutaway", null, ["number"], [wtcCutawayMode ? 1 : 0]);
+    forceTelemetryRefresh = true;
+  });
+  const m102Fire = document.getElementById("btn-m102-fire");
+  if (m102Fire) m102Fire.addEventListener("click", () => {
+    wtcFireEnabled = !wtcFireEnabled;
+    m102Fire.classList.toggle("primary", wtcFireEnabled);
+    pushWtcParams(true, false);
+  });
+
   function renderTab39SparseFemDestruct8() {
     const mode = document.getElementById("inp-m39-mode").value;
     let s = {};
@@ -16386,6 +16495,81 @@
     updateTelemetry(items, state, banner);
   }
 
+  function drawWtcForensicPlot(pd) {
+    if (!pd || !Array.isArray(pd.history) || pd.history.length < 2) return;
+    const cv = document.getElementById("canvas-m102-plot");
+    if (!cv) return;
+    const g = cv.getContext("2d");
+    if (!g) return;
+    const W = cv.width, H = cv.height;
+    g.clearRect(0, 0, W, H);
+    g.fillStyle = "#02040d"; g.fillRect(0, 0, W, H);
+    const hist = pd.history;
+    const maxT = Math.max(10, Number(hist[hist.length - 1].t ?? 30));
+    const padL = 28, padR = 8, padT = 14, padB = 18;
+    const pw = W - padL - padR, ph = H - padT - padB;
+    const toX = (t) => padL + (Math.min(t, maxT) / maxT) * pw;
+    const toYTemp = (tc) => padT + ph * (1 - Math.min(1, Math.max(0, tc / 1000)));
+    const toYSf = (sf) => padT + ph * (1 - Math.min(1, Math.max(0, sf / 3.0)));
+
+    // Instability threshold line Cap/W = 1.0
+    g.strokeStyle = "rgba(239,68,68,0.45)";
+    g.setLineDash([4, 3]);
+    g.beginPath();
+    g.moveTo(padL, toYSf(1.0));
+    g.lineTo(W - padR, toYSf(1.0));
+    g.stroke();
+    g.setLineDash([]);
+
+    const drawCurve = (getter, toY, color) => {
+      g.strokeStyle = color; g.lineWidth = 1.8;
+      g.beginPath();
+      for (let i = 0; i < hist.length; ++i) {
+        const x = toX(Number(hist[i].t ?? 0));
+        const y = toY(getter(hist[i]));
+        if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.stroke();
+    };
+    drawCurve((r) => Number(r.tt ?? 20), toYTemp, "#fb923c");
+    drawCurve((r) => Number(r.tc ?? 20), toYTemp, "#f43f5e");
+    drawCurve((r) => Number(r.sf ?? 2.0), toYSf, "#22d3ee");
+
+    g.fillStyle = "#94a3b8"; g.font = "9px system-ui, sans-serif";
+    g.fillText("Cap/W (cyan) | T_truss (orange) | T_core (red)", 6, 10);
+    g.fillText(`0m`, padL, H - 4);
+    g.fillText(`${maxT.toFixed(0)}m`, W - 30, H - 4);
+    g.fillText("1.0", 4, toYSf(1.0) + 3);
+  }
+
+  function renderTab102WtcMegasim64() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_wtc_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_wtc_plot_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.history) drawWtcForensicPlot(pd);
+
+    ctx.fillStyle = "#030712"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#38bdf8"; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText("Scene 146 (LAB #102): Unscripted Millimeter-Scale WTC 1/2 & Boeing 767-200ER Forensic Megasimulation", 22, 30);
+
+    const items = [
+      ["NIST Mass & Impact", `Tower ${s.tower ?? 1}: ${Number(s.steel_mass_t ?? 90497).toLocaleString()} t steel / ${Number(s.total_mass_t ?? 301132).toLocaleString()} t total | Aircraft ${Number(s.aircraft_mass_t ?? 124.3).toFixed(1)} t (${Number(s.impact_ke_mj ?? 2437).toFixed(0)} MJ)`],
+      ["Stage 1 Severance", `Ext severed: ${s.ext_severed ?? 0}/59 | Core severed: ${s.core_severed ?? 0}/47 | Steel: ${Number(s.e_steel_mj ?? 0).toFixed(0)} MJ | Slab: ${Number(s.e_slab_mj ?? 0).toFixed(0)} MJ`],
+      ["Stage 2 Post-Impact", `${s.post_impact_stable ? "SURVIVED IMPACT" : "IMMEDIATE COLLAPSE"} | Worst DCR: ${Number(s.post_impact_dcr ?? 0).toFixed(3)} | Min SF: ${Number(s.post_impact_sf ?? 2).toFixed(2)}`],
+      ["Stage 3 Fire & Pull-In", `Peak T_truss: ${Number(s.peak_truss_c ?? 20).toFixed(0)} C | T_core: ${Number(s.peak_core_c ?? 20).toFixed(0)} C | Sag: ${Number(s.max_sag_m ?? 0).toFixed(2)} m | Pull-in: ${Number(s.max_pull_kn ?? 0).toFixed(1)} kN/col`],
+      ["Stage 4 Outcome", s.collapsed
+        ? `INIT t=${Number(s.init_min ?? 0).toFixed(1)}m (Fl ${s.init_floor ?? -1}) | Dur ${Number(s.collapse_dur_s ?? 0).toFixed(1)}s | Tilt ${Number(s.max_tilt_deg ?? 0).toFixed(1)} deg @ az ${Number(s.tilt_az_deg ?? 0).toFixed(0)} deg | PE ${Number(s.pe_gj ?? 0).toFixed(0)} GJ (Plast ${Number(s.plastic_gj ?? 0).toFixed(0)} GJ)`
+        : `STRUCTURALLY STABLE -- SURVIVED FULL 150 MIN HORIZON (Live Cap/W = ${Number(s.live_cap_ratio ?? 2.0).toFixed(2)})`],
+    ];
+    const banner = `${s.phase || "SIMULATING"} | VERDICT: ${s.outcome || "COMPUTING"} (t = ${Number(s.live_min ?? 0).toFixed(1)} min, T = ${Number(s.live_temp_c ?? 20).toFixed(0)} C)`;
+    updateTelemetry(items, s.collapsed ? "fail" : "safe", banner);
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -16527,6 +16711,7 @@
     else if (activeTab === "galaxy_merger_nbody_61") renderTab99Galaxy61();
     else if (activeTab === "quantum_computing_bloch_62") renderTab100QuantumComputing62();
     else if (activeTab === "lens_shape_atlas_ghost_63") renderTab101LensShapeAtlas63();
+    else if (activeTab === "wtc_forensic_megasim_64") renderTab102WtcMegasim64();
     else renderMillingEmMultiscale();
   }
 

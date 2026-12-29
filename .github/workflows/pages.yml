@@ -199,6 +199,8 @@ jobs:
             src/physics/galaxy_merger_nbody_3d_solver.cpp \
             src/physics/lens_shape_atlas_ghost_3d_solver.cpp \
             src/physics/quantum_computing_bloch_3d_solver.cpp \
+            src/physics/wtc_structural_catalog.cpp \
+            src/physics/wtc_megasim_3d_solver.cpp \
             external/progressive-engine/src/physics/pe_destructible_world.cpp \
             external/progressive-engine/src/physics/pe_glass_fracture.cpp \
             src/physics/vv_benchmark_suite.cpp \

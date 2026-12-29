@@ -1250,6 +1250,21 @@ struct Pe3DViewportApp {
   std::string last_lens_json = "{}";
   std::string last_lens_plot_json = "{}";
 
+  // Scene 146 (Tab #102): Unscripted Millimeter-Scale WTC 1/2 & Boeing 767-200ER Megasimulation
+  std::string wtc_scen = "wtc1_north_aa11";
+  double wtc_speed = 198.0;
+  int wtc_floor = 96;
+  double wtc_fuel = 30000.0;
+  double wtc_sfrm = 28.0;
+  bool wtc_fire = true;
+  bool wtc_intact_sfrm = false;
+  bool wtc_cutaway = false;
+  int wtc_view = 0;
+  std::unique_ptr<ms::WtcMegasim3DSolver> wtc_sim;
+  ms::WtcMegasimPeScene wtc_pe{};
+  std::string last_wtc_json = "{}";
+  std::string last_wtc_plot_json = "{}";
+
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
   ms::QuasiRaySceneStats qr_stats{};
@@ -3537,6 +3552,41 @@ struct Pe3DViewportApp {
     orbit.target_zoom = 1.0;
   }
 
+  void rebuildWtcMegasim64(bool use_scenario_defaults) {
+    const auto sc_enum = ms::parseWtcMegasimScenario(wtc_scen);
+    ms::WtcMegasimConfig c = ms::defaultConfigForWtcScenario(sc_enum);
+    if (use_scenario_defaults) {
+      wtc_speed = c.impact_speed_m_s;
+      wtc_floor = c.impact_floor_1idx;
+      wtc_fuel = c.fuel_mass_kg;
+      wtc_sfrm = c.base_sfrm_truss_mm;
+      wtc_fire = c.fire_enabled;
+      wtc_intact_sfrm = c.sfrm_intact_override;
+    } else {
+      c.impact_speed_m_s = std::clamp(wtc_speed, 40.0, 320.0);
+      c.impact_floor_1idx = std::clamp(wtc_floor, 40, 105);
+      c.fuel_mass_kg = std::clamp(wtc_fuel, 0.0, 45000.0);
+      c.base_sfrm_truss_mm = std::clamp(wtc_sfrm, 0.0, 75.0);
+      c.fire_enabled = wtc_fire;
+      c.sfrm_intact_override = wtc_intact_sfrm;
+    }
+    c.cutaway_mode = wtc_cutaway;
+    wtc_sim = std::make_unique<ms::WtcMegasim3DSolver>(c);
+    wtc_pe = ms::buildWtcMegasim3DPEScene(*wtc_sim);
+    ms::setWtcMegasimCameraView(wtc_pe, *wtc_sim, wtc_view);
+    const bool north_hit = (c.tower_id == ms::WtcTowerId::Wtc1North);
+    if (wtc_view == 1) {
+      orbit.target_yaw = north_hit ? 2.48 : 0.66; orbit.target_pitch = 0.14;
+    } else if (wtc_view == 2) {
+      orbit.target_yaw = north_hit ? 2.40 : 0.72; orbit.target_pitch = 0.16;
+    } else if (wtc_view == 3) {
+      orbit.target_yaw = north_hit ? 2.54 : 0.60; orbit.target_pitch = -0.36;
+    } else {
+      orbit.target_yaw = north_hit ? 2.48 : 0.64; orbit.target_pitch = 0.14;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
   void rebuildMpmTaylor() {
     if (const auto* al = ms::findSeedMaterial("al_6061_t6")) {
       ms::MlsMpm2DConfig cfg;
@@ -5680,6 +5730,26 @@ struct Pe3DViewportApp {
           }
         }
         break;
+      case 146:  // Scene 146 (Tab #102): Unscripted Millimeter-Scale WTC 1/2 & Boeing 767-200ER Megasimulation!
+        if (!wtc_sim) rebuildWtcMegasim64(true);
+        if (wtc_sim && wtc_pe.scene) {
+          if (!paused) {
+            wtc_sim->step(dt);
+            ms::syncWtcMegasim3DPEScene(wtc_pe, *wtc_sim);
+          }
+          sc = wtc_pe.scene.get(); cam = wtc_pe.camera.get();
+          const double y_imp = wtc_sim->blueprint().floor_y_m[wtc_sim->config().impact_floor_1idx - 1] / 20.0;
+          if (wtc_view == 1) {
+            tx = 0.0; ty = y_imp; tz = 0.0; dist = 9.2;
+          } else if (wtc_view == 2) {
+            tx = 0.0; ty = y_imp; tz = 0.0; dist = 6.6;
+          } else if (wtc_view == 3) {
+            tx = 0.0; ty = 11.2; tz = 0.0; dist = 17.5;
+          } else {
+            tx = 0.5; ty = 11.4; tz = 0.0; dist = 27.5;
+          }
+        }
+        break;
       default:
         if (!qc_sim) rebuildQuantumComputer62();
         if (qc_sim && qc_pe.scene) {
@@ -6599,13 +6669,17 @@ struct Pe3DViewportApp {
         title = "Qubit State Purity & Entanglement (Mixed Slate | Ground |0> Emerald | Excited |1> Crimson | Bell Entangled Magenta-Cyan)"; unit = "|r|"; lo = 0.0; mid = 0.5; hi = 1.0;
         grad = "linear-gradient(90deg,#334155,#10b981,#fde047,#f43f5e,#d946ef,#22d3ee)";
         break;
-      default:
-        title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
-        grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
-        break;
       case 145:
         title = "Lens Shape Factor q & Spherical Aberration LSA (Best-Form Cyan <-> Biconvex Amber <-> Flat-First Crimson)"; unit = "mm LSA"; lo = -0.40; mid = 0.0; hi = 0.40;
         grad = "linear-gradient(90deg,#06b6d4,#38bdf8,#fbbf24,#fb923c,#ef4444)";
+        break;
+      case 146:
+        title = "WTC Structural Steel Temperature & Thermal Softening (NIST NCSTAR 1-3D: 20 C Silver -> 500 C Amber -> 900 C Incandescent)"; unit = "deg C"; lo = 20.0; mid = 480.0; hi = 950.0;
+        grad = "linear-gradient(90deg,#94a3b8,#cbd5e1,#f59e0b,#ea580c,#ef4444,#fef08a)";
+        break;
+      default:
+        title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
+        grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
         break;
     }
     char jbuf[320];
@@ -6650,7 +6724,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 145);
+  const int next = std::clamp(scene_index, 0, 146);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -6920,6 +6994,12 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // 3/4 cutaway hero on the singlet with the meridional ray fan streaming left-to-right along +X.
     g_app.orbit.target_yaw = 0.34;
     g_app.orbit.target_pitch = 0.20;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 146 && g_app.active_scene != 146) {
+    // Sweeping 3/4 Lower Manhattan Twin Towers hero facing the impacted facade & Boeing 767 approach!
+    const bool north_hit = (!g_app.wtc_sim || g_app.wtc_sim->config().tower_id == ms::WtcTowerId::Wtc1North);
+    g_app.orbit.target_yaw = north_hit ? 2.48 : 0.64;
+    g_app.orbit.target_pitch = 0.14;
     g_app.orbit.target_zoom = 1.0;
   }
   g_app.active_scene = next;
@@ -12067,6 +12147,62 @@ PE3D_EXPORT const char* pe3d_lens_plot_json() {
   if (!g_app.lens_sim) g_app.rebuildLensAtlas();
   g_app.last_lens_plot_json = g_app.lens_sim ? g_app.lens_sim->shapeAtlasPlotJson() : "{}";
   return g_app.last_lens_plot_json.c_str();
+}
+
+// ---- Scene 146 (Tab #102): Unscripted Millimeter-Scale WTC 1/2 & Boeing 767-200ER Megasimulation ----
+PE3D_EXPORT void pe3d_wtc_set_params(const char* scenario, double speed_m_s, int impact_floor,
+                                     double fuel_kg, double sfrm_mm, int fire_enabled,
+                                     int intact_sfrm, int cutaway_mode, int use_defaults) {
+  const std::string next_scen = (scenario && scenario[0]) ? std::string(scenario) : g_app.wtc_scen;
+  const bool scen_changed = (next_scen != g_app.wtc_scen);
+  g_app.wtc_scen = next_scen;
+  g_app.wtc_speed = std::clamp(speed_m_s, 40.0, 320.0);
+  g_app.wtc_floor = std::clamp(impact_floor, 40, 105);
+  g_app.wtc_fuel = std::clamp(fuel_kg, 0.0, 45000.0);
+  g_app.wtc_sfrm = std::clamp(sfrm_mm, 0.0, 75.0);
+  g_app.wtc_fire = (fire_enabled != 0);
+  g_app.wtc_intact_sfrm = (intact_sfrm != 0);
+  g_app.wtc_cutaway = (cutaway_mode != 0);
+  g_app.rebuildWtcMegasim64(scen_changed || (use_defaults != 0));
+}
+PE3D_EXPORT void pe3d_wtc_set_view(int view_idx) {
+  g_app.wtc_view = std::clamp(view_idx, 0, 3);
+  if (!g_app.wtc_sim) g_app.rebuildWtcMegasim64(true);
+  if (g_app.wtc_sim && g_app.wtc_pe.scene) {
+    ms::setWtcMegasimCameraView(g_app.wtc_pe, *g_app.wtc_sim, g_app.wtc_view);
+    ms::syncWtcMegasim3DPEScene(g_app.wtc_pe, *g_app.wtc_sim);
+  }
+  const bool north_hit = (!g_app.wtc_sim || g_app.wtc_sim->config().tower_id == ms::WtcTowerId::Wtc1North);
+  if (g_app.wtc_view == 1) { g_app.orbit.target_yaw = north_hit ? 2.48 : 0.66; g_app.orbit.target_pitch = 0.14; }
+  else if (g_app.wtc_view == 2) { g_app.orbit.target_yaw = north_hit ? 2.40 : 0.72; g_app.orbit.target_pitch = 0.16; }
+  else if (g_app.wtc_view == 3) { g_app.orbit.target_yaw = north_hit ? 2.54 : 0.60; g_app.orbit.target_pitch = -0.36; }
+  else { g_app.orbit.target_yaw = north_hit ? 2.48 : 0.64; g_app.orbit.target_pitch = 0.14; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT void pe3d_wtc_jump_phase(int phase_idx) {
+  if (!g_app.wtc_sim) g_app.rebuildWtcMegasim64(true);
+  if (g_app.wtc_sim) {
+    g_app.wtc_sim->jumpToPhase(phase_idx);
+    if (g_app.wtc_pe.scene) ms::syncWtcMegasim3DPEScene(g_app.wtc_pe, *g_app.wtc_sim);
+  }
+}
+PE3D_EXPORT void pe3d_wtc_toggle_cutaway(int enabled) {
+  g_app.wtc_cutaway = (enabled != 0);
+  if (!g_app.wtc_sim) g_app.rebuildWtcMegasim64(true);
+  if (g_app.wtc_sim) {
+    g_app.wtc_sim->setCutawayMode(g_app.wtc_cutaway);
+    if (g_app.wtc_pe.scene) ms::syncWtcMegasim3DPEScene(g_app.wtc_pe, *g_app.wtc_sim);
+  }
+}
+PE3D_EXPORT const char* pe3d_wtc_status_json() {
+  if (!g_app.wtc_sim) g_app.rebuildWtcMegasim64(true);
+  g_app.last_wtc_json = g_app.wtc_sim ? g_app.wtc_sim->statusJson() : "{}";
+  return g_app.last_wtc_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_wtc_plot_json() {
+  if (!g_app.wtc_sim) g_app.rebuildWtcMegasim64(true);
+  g_app.last_wtc_plot_json = g_app.wtc_sim ? g_app.wtc_sim->plotJson() : "{}";
+  return g_app.last_wtc_plot_json.c_str();
 }
 
 }  // extern "C"

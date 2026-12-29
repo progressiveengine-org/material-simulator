@@ -88,6 +88,7 @@
 #include "physics/galaxy_merger_nbody_3d_solver.h"
 #include "physics/lens_shape_atlas_ghost_3d_solver.h"
 #include "physics/quantum_computing_bloch_3d_solver.h"
+#include "physics/wtc_megasim_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -2380,6 +2381,29 @@ struct LensShapeAtlasPeScene {
 [[nodiscard]] LensShapeAtlasPeScene buildLensShapeAtlas3DPEScene(const LensShapeAtlasGhost3DSolver& sim);
 void syncLensShapeAtlas3DPEScene(LensShapeAtlasPeScene& pe_scene, const LensShapeAtlasGhost3DSolver& sim);
 void setLensShapeAtlasCameraView(LensShapeAtlasPeScene& pe_scene, int view_idx);
+
+/// Scene 146 (Tab #102): Unscripted Millimeter-Scale WTC 1 / WTC 2 & Boeing 767-200ER
+/// 4-Stage Forensic Multiphysics Simulator (NIST NCSTAR 1-1..1-8).
+struct WtcMegasimPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Group> world_group;
+  std::shared_ptr<fs::Mesh> lower_facade_mesh;
+  std::shared_ptr<fs::Mesh> lower_core_mesh;
+  std::shared_ptr<fs::Group> upper_block_group;
+  std::shared_ptr<fs::Mesh> upper_facade_mesh;
+  std::shared_ptr<fs::Mesh> upper_core_mesh;
+  std::shared_ptr<fs::Mesh> aircraft_mesh;
+  std::shared_ptr<fs::Mesh> particles_mesh;
+  double static_cache_hash = -1.0;
+  double dynamic_cache_hash = -1.0;
+  int split_floor_idx = 95;
+  int view_mode = 0;  // 0=Manhattan Hero, 1=Impact Macro, 2=Core & Truss X-Ray Cutaway, 3=Plaza Looking Up
+};
+
+[[nodiscard]] WtcMegasimPeScene buildWtcMegasim3DPEScene(const WtcMegasim3DSolver& sim);
+void syncWtcMegasim3DPEScene(WtcMegasimPeScene& pe_scene, const WtcMegasim3DSolver& sim);
+void setWtcMegasimCameraView(WtcMegasimPeScene& pe_scene, const WtcMegasim3DSolver& sim, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

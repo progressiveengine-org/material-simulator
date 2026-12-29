@@ -40871,6 +40871,715 @@ void syncLensShapeAtlas3DPEScene(LensShapeAtlasPeScene& pe_scene, const LensShap
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
 }
 
+// ============================================================================
+// Scene 146 (Tab #102): Unscripted Millimeter-Scale WTC 1 / WTC 2 & Boeing 767-200ER
+// 4-Stage Forensic Structural Multiphysics Simulator (NIST NCSTAR 1-1..1-8)
+// ============================================================================
+namespace {
+
+constexpr double kWtcVisScale = 1.0 / 20.0;  // 1 world unit = 20.0 m (417 m tower = 20.85 u)
+
+struct WtcBatchBuffers {
+  std::vector<float> pos;
+  std::vector<float> nrm;
+  std::vector<float> col;
+  std::vector<std::uint32_t> idx;
+
+  void reserveQuads(std::size_t nq) {
+    pos.reserve(nq * 12);
+    nrm.reserve(nq * 12);
+    col.reserve(nq * 12);
+    idx.reserve(nq * 6);
+  }
+
+  void addQuad(const std::array<float, 3>& a, const std::array<float, 3>& b,
+               const std::array<float, 3>& c, const std::array<float, 3>& d,
+               const std::array<float, 3>& n, const std::array<float, 3>& rgb) {
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+    const std::array<std::array<float, 3>, 4> pts = {a, b, c, d};
+    for (const auto& p : pts) {
+      pos.push_back(p[0]); pos.push_back(p[1]); pos.push_back(p[2]);
+      nrm.push_back(n[0]); nrm.push_back(n[1]); nrm.push_back(n[2]);
+      col.push_back(rgb[0]); col.push_back(rgb[1]); col.push_back(rgb[2]);
+    }
+    idx.push_back(base); idx.push_back(base + 1u); idx.push_back(base + 2u);
+    idx.push_back(base); idx.push_back(base + 2u); idx.push_back(base + 3u);
+  }
+
+  void addBox(float cx, float cy, float cz, float sx, float sy, float sz,
+              const std::array<float, 3>& rgb) {
+    const float hx = sx * 0.5f, hy = sy * 0.5f, hz = sz * 0.5f;
+    const float x0 = cx - hx, x1 = cx + hx;
+    const float y0 = cy - hy, y1 = cy + hy;
+    const float z0 = cz - hz, z1 = cz + hz;
+    // Slight architectural top/side shading variation
+    const std::array<float, 3> c_top = {std::min(1.0f, rgb[0] * 1.08f), std::min(1.0f, rgb[1] * 1.08f), std::min(1.0f, rgb[2] * 1.08f)};
+    const std::array<float, 3> c_side = {rgb[0] * 0.92f, rgb[1] * 0.92f, rgb[2] * 0.92f};
+    addQuad({x0, y0, z1}, {x1, y0, z1}, {x1, y1, z1}, {x0, y1, z1}, {0, 0, 1}, rgb);
+    addQuad({x1, y0, z0}, {x0, y0, z0}, {x0, y1, z0}, {x1, y1, z0}, {0, 0, -1}, rgb);
+    addQuad({x1, y0, z1}, {x1, y0, z0}, {x1, y1, z0}, {x1, y1, z1}, {1, 0, 0}, c_side);
+    addQuad({x0, y0, z0}, {x0, y0, z1}, {x0, y1, z1}, {x0, y1, z0}, {-1, 0, 0}, c_side);
+    addQuad({x0, y1, z1}, {x1, y1, z1}, {x1, y1, z0}, {x0, y1, z0}, {0, 1, 0}, c_top);
+    addQuad({x0, y0, z0}, {x1, y0, z0}, {x1, y0, z1}, {x0, y0, z1}, {0, -1, 0}, c_side);
+  }
+
+  void addOrientedBox(const std::array<float, 3>& c,
+                      const std::array<float, 3>& ax,
+                      const std::array<float, 3>& ay,
+                      const std::array<float, 3>& az,
+                      float sx, float sy, float sz,
+                      const std::array<float, 3>& rgb) {
+    const float hx = sx * 0.5f, hy = sy * 0.5f, hz = sz * 0.5f;
+    auto pt = [&](float ex, float ey, float ez) -> std::array<float, 3> {
+      return {c[0] + ex * hx * ax[0] + ey * hy * ay[0] + ez * hz * az[0],
+              c[1] + ex * hx * ax[1] + ey * hy * ay[1] + ez * hz * az[1],
+              c[2] + ex * hx * ax[2] + ey * hy * ay[2] + ez * hz * az[2]};
+    };
+    const std::array<float, 3> nx = {-ax[0], -ax[1], -ax[2]};
+    const std::array<float, 3> ny = {-ay[0], -ay[1], -ay[2]};
+    const std::array<float, 3> nz = {-az[0], -az[1], -az[2]};
+    addQuad(pt(-1, -1, 1), pt(1, -1, 1), pt(1, 1, 1), pt(-1, 1, 1), az, rgb);
+    addQuad(pt(1, -1, -1), pt(-1, -1, -1), pt(-1, 1, -1), pt(1, 1, -1), nz, rgb);
+    addQuad(pt(1, -1, 1), pt(1, -1, -1), pt(1, 1, -1), pt(1, 1, 1), ax, rgb);
+    addQuad(pt(-1, -1, -1), pt(-1, -1, 1), pt(-1, 1, 1), pt(-1, 1, -1), nx, rgb);
+    addQuad(pt(-1, 1, 1), pt(1, 1, 1), pt(1, 1, -1), pt(-1, 1, -1), ay, rgb);
+    addQuad(pt(-1, -1, -1), pt(1, -1, -1), pt(1, -1, 1), pt(-1, -1, 1), ny, rgb);
+  }
+
+  void addStrut(const std::array<float, 3>& a, const std::array<float, 3>& b,
+                float thick, const std::array<float, 3>& rgb) {
+    const float dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+    const float len = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (len < 1.0e-5f) return;
+    const std::array<float, 3> az = {dx / len, dy / len, dz / len};
+    std::array<float, 3> up = (std::abs(az[1]) > 0.9f) ? std::array<float, 3>{1, 0, 0} : std::array<float, 3>{0, 1, 0};
+    std::array<float, 3> ax = {up[1] * az[2] - up[2] * az[1], up[2] * az[0] - up[0] * az[2], up[0] * az[1] - up[1] * az[0]};
+    const float al = std::sqrt(ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2]);
+    ax[0] /= al; ax[1] /= al; ax[2] /= al;
+    const std::array<float, 3> ay = {az[1] * ax[2] - az[2] * ax[1], az[2] * ax[0] - az[0] * ax[2], az[0] * ax[1] - az[1] * ax[0]};
+    const std::array<float, 3> mid = {0.5f * (a[0] + b[0]), 0.5f * (a[1] + b[1]), 0.5f * (a[2] + b[2])};
+    addOrientedBox(mid, ax, ay, az, thick, thick, len, rgb);
+  }
+
+  void addOctahedron(float cx, float cy, float cz, float r, const std::array<float, 3>& rgb) {
+    const std::uint32_t base = static_cast<std::uint32_t>(pos.size() / 3);
+    const std::array<std::array<float, 3>, 6> verts = {{
+        {cx, cy + r, cz}, {cx, cy - r, cz}, {cx + r, cy, cz},
+        {cx - r, cy, cz}, {cx, cy, cz + r}, {cx, cy, cz - r}
+    }};
+    const std::array<std::array<float, 3>, 6> norms = {{
+        {0, 1, 0}, {0, -1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}
+    }};
+    for (int i = 0; i < 6; ++i) {
+      pos.push_back(verts[i][0]); pos.push_back(verts[i][1]); pos.push_back(verts[i][2]);
+      nrm.push_back(norms[i][0]); nrm.push_back(norms[i][1]); nrm.push_back(norms[i][2]);
+      col.push_back(rgb[0]); col.push_back(rgb[1]); col.push_back(rgb[2]);
+    }
+    const std::uint32_t tris[24] = {
+        0, 4, 2,  0, 2, 5,  0, 5, 3,  0, 3, 4,
+        1, 2, 4,  1, 5, 2,  1, 3, 5,  1, 4, 3
+    };
+    for (std::uint32_t t : tris) idx.push_back(base + t);
+  }
+
+  void uploadTo(fs::BufferGeometry& geo) {
+    if (pos.empty()) {
+      pos = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+      nrm = {0, 1, 0, 0, 1, 0, 0, 1, 0};
+      col = {0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f};
+      idx = {0, 1, 2};
+    }
+    geo.setAttribute("position", fs::attr(std::move(pos), 3));
+    geo.setAttribute("normal", fs::attr(std::move(nrm), 3));
+    geo.setAttribute("color", fs::attr(std::move(col), 3));
+    geo.setIndex(idx);
+    geo.computeBoundingSphere();
+  }
+};
+
+std::array<float, 3> wtcThermalColor(float temp_c, const std::array<float, 3>& cold_rgb) {
+  if (temp_c <= 80.0f) return cold_rgb;
+  const float u = std::clamp((temp_c - 80.0f) / 720.0f, 0.0f, 1.0f);
+  if (u < 0.45f) {
+    const float t = u / 0.45f;
+    return {cold_rgb[0] * (1.0f - t) + 0.92f * t,
+            cold_rgb[1] * (1.0f - t) + 0.46f * t,
+            cold_rgb[2] * (1.0f - t) + 0.14f * t};
+  }
+  const float t = (u - 0.45f) / 0.55f;
+  return {0.92f + 0.08f * t, 0.46f + 0.36f * t, 0.14f + 0.16f * t};
+}
+
+void buildWtcTowerRangeGeometry(const WtcMegasim3DSolver& sim,
+                                int fl_start, int fl_end, double y_origin_m,
+                                bool include_spire, bool cutaway,
+                                WtcBatchBuffers& facade_buf,
+                                WtcBatchBuffers& core_buf) {
+  const auto& bp = sim.blueprint();
+  const auto& snap = sim.liveRenderSnapshot();
+  const auto& cfg = sim.config();
+  const auto& sum = sim.summary();
+  const float sc = static_cast<float>(kWtcVisScale);
+  const float half_w = static_cast<float>(kWtcHalfWidthM) * sc;
+  const bool show_breach = (sum.current_visual_stage >= 1);
+  const int imp_fl = cfg.impact_floor_1idx - 1;
+  const int imp_face = (cfg.tower_id == WtcTowerId::Wtc1North) ? 0 : 2;
+
+  const std::array<float, 3> col_silver = {0.76f, 0.80f, 0.85f};
+  const std::array<float, 3> col_mech = {0.26f, 0.30f, 0.36f};
+  const std::array<float, 3> col_glass = {0.22f, 0.28f, 0.36f};
+  const std::array<float, 3> col_core_steel = {0.42f, 0.52f, 0.66f};
+  const std::array<float, 3> col_hat = {0.82f, 0.68f, 0.26f};
+
+  for (int fl = fl_start; fl <= fl_end; ++fl) {
+    if (fl < 0 || fl >= kWtcFloors) continue;
+    const float y0 = static_cast<float>(bp.floor_y_m[fl] - y_origin_m) * sc;
+    const float h = static_cast<float>(bp.story_h_m[fl]) * sc;
+    const float yc = y0 + h * 0.5f;
+    const bool in_imp_band = (fl >= imp_fl - 7 && fl <= imp_fl + 6);
+    const bool is_mech = bp.is_mechanical_floor[fl];
+    const bool is_trident = (fl < 6);
+    const bool is_hat = bp.is_hat_truss_floor[fl];
+
+    // 1. Exterior Perimeter Framed Tube (all 4 faces)
+    if (!in_imp_band && !cutaway) {
+      // Crisp architectural story band + iconic vertical aluminum pinstripe ribs every 4th column
+      const float fl_temp = snap.floor_peak_temp_c[fl];
+      const auto base_c = is_mech ? col_mech : (is_trident ? std::array<float, 3>{0.82f, 0.85f, 0.89f} : col_silver);
+      const auto story_c = wtcThermalColor(fl_temp, base_c);
+      // Inner glass/window core box recessed slightly inside the vertical fins
+      facade_buf.addBox(0.0f, yc, 0.0f, half_w * 1.94f, h * 0.94f, half_w * 1.94f,
+                        is_mech ? col_mech : wtcThermalColor(fl_temp * 0.8f, col_glass));
+      // Spandrel horizontal belt at floor line
+      facade_buf.addBox(0.0f, y0 + h * 0.14f, 0.0f, half_w * 2.02f, h * 0.28f, half_w * 2.02f, story_c);
+      // Iconic vertical aluminum facade fins (15 crisp fins per face for classic Twin Towers silhouette!)
+      const int n_fins = is_trident ? 9 : 15;
+      for (int k = 0; k < n_fins; ++k) {
+        const float u = -0.94f + 1.88f * (static_cast<float>(k) / static_cast<float>(n_fins - 1));
+        const float s_pos = u * half_w;
+        const float fin_w = is_trident ? 0.075f : 0.048f;
+        facade_buf.addBox(s_pos, yc, -half_w, fin_w, h, 0.065f, story_c);
+        facade_buf.addBox(s_pos, yc, half_w, fin_w, h, 0.065f, story_c);
+        facade_buf.addBox(half_w, yc, s_pos, 0.065f, h, fin_w, story_c);
+        facade_buf.addBox(-half_w, yc, s_pos, 0.065f, h, fin_w, story_c);
+      }
+    } else {
+      // High-detail column-by-column impact / fire / cutaway zone!
+      // Renders 30 column pairs per face mapped directly to the exact 59 millimeter columns!
+      for (int face = 0; face < 4; ++face) {
+        // In X-ray Cutaway mode, open the front-facing walls around the impact & hat truss zones
+        const bool cut_this_face = cutaway && (face == imp_face || face == 1) && (in_imp_band || is_hat);
+        if (cut_this_face) continue;
+
+        const std::size_t fi = static_cast<std::size_t>(fl) * 4 + static_cast<std::size_t>(face);
+        const float face_t = snap.face_temp_c[fi];
+        // Exaggerate bowing gently (2.5x) so real 15-100 cm inward bowing is unmistakably visible at 417 m scale!
+        const float bow_vis = std::min(0.28f, snap.face_bow_m[fi] * sc * 3.0f);
+        const auto wall_c = wtcThermalColor(face_t, is_mech ? col_mech : col_silver);
+
+        constexpr int kVisCols = 29;
+        for (int vk = 0; vk < kVisCols; ++vk) {
+          const int col_a = face * kWtcPerimPerFace + std::min(kWtcPerimPerFace - 1, vk * 2);
+          const int col_b = face * kWtcPerimPerFace + std::min(kWtcPerimPerFace - 1, vk * 2 + 1);
+          const bool sev_a = show_breach && sim.isPerimSevered(fl, col_a);
+          const bool sev_b = show_breach && sim.isPerimSevered(fl, col_b);
+          if (sev_a && sev_b) {
+            // Physically severed opening! Render tiny charred stub at floor edge only
+            continue;
+          }
+          const float u = -0.96f + 1.92f * (static_cast<float>(vk) / static_cast<float>(kVisCols - 1));
+          const float bow_arch = bow_vis * std::max(0.0f, 1.0f - u * u);
+          const float s_pos = u * half_w;
+          const bool partial_dmg = sev_a || sev_b || (show_breach && sim.perimState(fl, col_a) < 0.35f);
+          const auto c_rgb = partial_dmg ? std::array<float, 3>{0.22f, 0.14f, 0.10f} : wall_c;
+
+          float cx = 0.0f, cz = 0.0f, sx = 0.055f, sz = 0.055f;
+          if (face == 0) {
+            cx = s_pos; cz = -half_w + bow_arch; sx = 0.052f; sz = 0.072f;
+          } else if (face == 1) {
+            cx = half_w - bow_arch; cz = s_pos; sx = 0.072f; sz = 0.052f;
+          } else if (face == 2) {
+            cx = -s_pos; cz = half_w - bow_arch; sx = 0.052f; sz = 0.072f;
+          } else {
+            cx = -half_w + bow_arch; cz = -s_pos; sx = 0.072f; sz = 0.052f;
+          }
+          facade_buf.addBox(cx, yc, cz, sx, h, sz, c_rgb);
+          // Connecting spandrel plate segment between surviving adjacent columns
+          if (!partial_dmg) {
+            const float sp_w = (half_w * 2.0f) / static_cast<float>(kVisCols);
+            facade_buf.addBox(cx, y0 + h * 0.16f, cz,
+                              (face == 0 || face == 2) ? sp_w : 0.045f,
+                              h * 0.30f,
+                              (face == 1 || face == 3) ? sp_w : 0.045f,
+                              c_rgb);
+          }
+        }
+      }
+    }
+
+    // 2. Interior 47-Column Steel Core, Open-Web Floor Trusses & Hat Truss (Floors 107-110)!
+    const bool draw_interior = in_imp_band || is_hat || (cutaway && (fl % 2 == 0));
+    if (draw_interior) {
+      const float ct = snap.core_temp_c[fl];
+      const auto c_col = wtcThermalColor(ct, col_core_steel);
+      // Draw core columns (all 47 in impact/hat bands, stride 2 elsewhere in cutaway for fast frame times)
+      const int stride = (in_imp_band || is_hat) ? 1 : 2;
+      for (int j = 0; j < kWtcCoreCols; j += stride) {
+        if (show_breach && sim.isCoreSevered(fl, j)) continue;
+        const float cx = static_cast<float>(bp.core_x_m[j]) * sc;
+        const float cz = static_cast<float>(bp.core_z_m[j]) * sc;
+        const auto& sec = bp.coreSection(fl, j);
+        const float bw = std::max(0.032f, (sec.outer_w_mm * 1.0e-3f) * sc * 1.6f);
+        const float bd = std::max(0.032f, (sec.outer_d_mm * 1.0e-3f) * sc * 1.6f);
+        core_buf.addBox(cx, yc, cz, bw, h, bd, c_col);
+      }
+
+      // Open-web sagging floor trusses + glowing office floor deck inside impact/fire band!
+      if (in_imp_band) {
+        const float fire_glow = snap.floor_fire_intensity[fl];
+        if (fire_glow > 0.05f) {
+          const std::array<float, 3> glow_c = {
+              0.95f * fire_glow + 0.18f * (1.0f - fire_glow),
+              0.42f * fire_glow + 0.18f * (1.0f - fire_glow),
+              0.08f * fire_glow + 0.22f * (1.0f - fire_glow)};
+          core_buf.addBox(0.0f, y0 + h * 0.08f, 0.0f, half_w * 1.84f, h * 0.14f, half_w * 1.84f, glow_c);
+        }
+        // Visible 3D open-web floor trusses spanning core -> exterior wall with real thermal sag!
+        for (int face = 0; face < 4; ++face) {
+          const std::size_t fi = static_cast<std::size_t>(fl) * 4 + static_cast<std::size_t>(face);
+          const float sag_vis = std::min(h * 0.85f, snap.face_truss_sag_m[fi] * sc * 3.5f);
+          const auto tr_c = wtcThermalColor(snap.face_temp_c[fi], {0.58f, 0.64f, 0.72f});
+          for (int k = -2; k <= 2; ++k) {
+            const float off = static_cast<float>(k) * 0.42f;
+            const float r_core = (bp.sector_is_long_span[face * 4]) ? 0.66f : 1.04f;
+            std::array<float, 3> p_in{}, p_mid{}, p_out{};
+            if (face == 0) {
+              p_in = {off, y0 + h * 0.88f, -r_core};
+              p_out = {off, y0 + h * 0.88f, -half_w * 0.96f};
+            } else if (face == 1) {
+              p_in = {r_core, y0 + h * 0.88f, off};
+              p_out = {half_w * 0.96f, y0 + h * 0.88f, off};
+            } else if (face == 2) {
+              p_in = {off, y0 + h * 0.88f, r_core};
+              p_out = {off, y0 + h * 0.88f, half_w * 0.96f};
+            } else {
+              p_in = {-r_core, y0 + h * 0.88f, off};
+              p_out = {-half_w * 0.96f, y0 + h * 0.88f, off};
+            }
+            p_mid = {0.5f * (p_in[0] + p_out[0]), y0 + h * 0.88f - sag_vis, 0.5f * (p_in[2] + p_out[2])};
+            core_buf.addStrut(p_in, p_mid, 0.024f, tr_c);
+            core_buf.addStrut(p_mid, p_out, 0.024f, tr_c);
+          }
+        }
+      }
+
+      // Floors 107-110 Space-Frame Hat Truss heavy diagonal outriggers tying core to perimeter!
+      if (is_hat && fl == 108) {
+        const float y_bot = static_cast<float>(bp.floor_y_m[106] - y_origin_m) * sc;
+        const float y_top = static_cast<float>(bp.floor_y_m[kWtcFloors] - y_origin_m) * sc;
+        for (double sgn : {-1.0, 1.0}) {
+          const float sx = static_cast<float>(sgn);
+          core_buf.addStrut({0.0f, y_top, 0.0f}, {sx * half_w * 0.94f, y_bot, 0.0f}, 0.065f, col_hat);
+          core_buf.addStrut({0.0f, y_top, 0.0f}, {0.0f, y_bot, sx * half_w * 0.94f}, 0.065f, col_hat);
+          core_buf.addStrut({sx * 0.72f, y_top, sx * 0.72f}, {sx * half_w * 0.92f, y_bot, sx * half_w * 0.92f}, 0.055f, col_hat);
+        }
+      }
+    }
+  }
+
+  // Roof deck & WTC 1 110 m broadcast spire (attached to upper block so it tilts & drops physically!)
+  if (include_spire) {
+    const float y_roof = static_cast<float>(bp.roof_height_m - y_origin_m) * sc;
+    facade_buf.addBox(0.0f, y_roof + 0.04f, 0.0f, half_w * 2.02f, 0.08f, half_w * 2.02f, {0.52f, 0.56f, 0.62f});
+    if (bp.spire_height_m > 1.0) {
+      const float sh = static_cast<float>(bp.spire_height_m) * sc;
+      // Stepped tubular TV/radio broadcast mast + observation deck parapet
+      facade_buf.addBox(0.0f, y_roof + sh * 0.14f, 0.0f, 0.22f, sh * 0.28f, 0.22f, {0.82f, 0.85f, 0.90f});
+      facade_buf.addBox(0.0f, y_roof + sh * 0.48f, 0.0f, 0.13f, sh * 0.42f, 0.13f, {0.88f, 0.90f, 0.94f});
+      facade_buf.addBox(0.0f, y_roof + sh * 0.84f, 0.0f, 0.06f, sh * 0.34f, 0.06f, {0.95f, 0.32f, 0.26f});
+    }
+  }
+}
+
+void buildAircraftGeometry(const WtcMegasim3DSolver& sim, WtcBatchBuffers& buf) {
+  const auto pose = sim.liveAircraftPose();
+  if (!pose.visible) return;
+  const float sc = static_cast<float>(kWtcVisScale);
+  const auto& ac = sim.aircraft();
+  const bool is_707 = (ac.type == WtcAircraftType::Boeing707_320);
+
+  const std::array<float, 3> cg = {pose.cx * sc, pose.cy * sc, pose.cz * sc};
+  const std::array<float, 3> ax = {pose.rx, pose.ry, pose.rz};
+  const std::array<float, 3> ay = {pose.ux, pose.uy, pose.uz};
+  const std::array<float, 3> az = {pose.fx, pose.fy, pose.fz};
+
+  auto worldPt = [&](float lx_m, float ly_m, float lz_m) -> std::array<float, 3> {
+    return {cg[0] + (lx_m * ax[0] + ly_m * ay[0] + lz_m * az[0]) * sc,
+            cg[1] + (lx_m * ax[1] + ly_m * ay[1] + lz_m * az[1]) * sc,
+            cg[2] + (lx_m * ax[2] + ly_m * ay[2] + lz_m * az[2]) * sc};
+  };
+
+  // Clip portions that have already passed inside the tower entry plane so the plane smoothly penetrates!
+  const bool north_hit = (sim.config().tower_id == WtcTowerId::Wtc1North);
+  const float z_wall = static_cast<float>(north_hit ? -kWtcHalfWidthM : kWtcHalfWidthM) * sc;
+  auto outsideWall = [&](const std::array<float, 3>& p) -> bool {
+    return north_hit ? (p[2] <= z_wall + 0.08f) : (p[2] >= z_wall - 0.08f);
+  };
+
+  const std::array<float, 3> c_fus = {0.90f, 0.92f, 0.96f};
+  const std::array<float, 3> c_stripe = {0.16f, 0.32f, 0.62f};
+  const std::array<float, 3> c_wing = {0.78f, 0.82f, 0.88f};
+  const std::array<float, 3> c_eng = {0.26f, 0.30f, 0.36f};
+  const std::array<float, 3> c_tail = {0.82f, 0.22f, 0.20f};
+
+  // Fuselage segmented along length (so nose disappears naturally into the impact opening!)
+  constexpr int kFusSegs = 12;
+  const float len = static_cast<float>(ac.length_m);
+  for (int i = 0; i < kFusSegs; ++i) {
+    const float u = (static_cast<float>(i) + 0.5f) / static_cast<float>(kFusSegs);
+    const float lz = len * (0.5f - u);
+    const auto p = worldPt(0.0f, 0.0f, lz);
+    if (!outsideWall(p)) continue;
+    float d_m = 5.03f;
+    if (u < 0.14f) d_m *= std::sqrt(std::max(0.15f, u / 0.14f));
+    else if (u > 0.80f) d_m *= std::max(0.28f, 1.0f - (u - 0.80f) / 0.24f);
+    buf.addOrientedBox(p, ax, ay, az, d_m * sc, d_m * sc, (len / kFusSegs) * 1.04f * sc,
+                       (i == 0) ? c_eng : ((i == 1) ? c_stripe : c_fus));
+  }
+
+  // Swept tapered wings (10 span stations per side)
+  const float half_span = static_cast<float>(ac.wingspan_m) * 0.5f;
+  const float tan_sw = std::tan(static_cast<float>(ac.sweep_deg) * 0.0174532925f);
+  for (float side : {-1.0f, 1.0f}) {
+    for (int s = 0; s < 8; ++s) {
+      const float eta = (static_cast<float>(s) + 0.5f) / 8.0f;
+      const float lx = side * (2.5f + eta * (half_span - 2.5f));
+      const float lz = 3.5f - std::abs(lx - side * 2.5f) * tan_sw;
+      const float ly = -0.55f + eta * 1.35f;
+      const auto p = worldPt(lx, ly, lz);
+      if (!outsideWall(p)) continue;
+      const float chord = (8.2f * (1.0f - eta) + 2.2f * eta) * sc;
+      const float thick = (1.15f * (1.0f - eta) + 0.35f * eta) * sc;
+      const float seg_w = ((half_span - 2.5f) / 8.0f) * 1.15f * sc;
+      buf.addOrientedBox(p, ax, ay, az, seg_w, thick, chord, c_wing);
+    }
+    // Under-wing turbofan engines (2 on 767, 4 on 707)
+    const std::vector<float> eng_x = is_707 ? std::vector<float>{7.5f, 13.8f} : std::vector<float>{7.85f};
+    for (float ex : eng_x) {
+      const auto pe = worldPt(side * ex, -1.75f, 2.8f - (ex - 7.5f) * 0.45f);
+      if (outsideWall(pe)) {
+        buf.addOrientedBox(pe, ax, ay, az, 2.5f * sc, 2.5f * sc, 4.8f * sc, c_eng);
+      }
+    }
+  }
+
+  // Empennage (vertical fin + horizontal stabilizers)
+  const auto p_fin = worldPt(0.0f, 5.8f, -20.5f);
+  if (outsideWall(p_fin)) {
+    buf.addOrientedBox(p_fin, ax, ay, az, 0.85f * sc, 10.2f * sc, 6.4f * sc, c_tail);
+  }
+  const auto p_hs = worldPt(0.0f, 0.8f, -21.2f);
+  if (outsideWall(p_hs)) {
+    buf.addOrientedBox(p_hs, ax, ay, az, 18.6f * sc, 0.65f * sc, 4.2f * sc, c_wing);
+  }
+}
+
+void buildParticlesGeometry(const WtcMegasim3DSolver& sim, WtcBatchBuffers& buf) {
+  const float sc = static_cast<float>(kWtcVisScale);
+  for (const auto& p : sim.particles()) {
+    if (!p.active) continue;
+    const float life = std::clamp(1.0f - p.age_s / std::max(0.05f, p.max_age_s), 0.0f, 1.0f);
+    const float rad = std::max(0.04f, p.radius * sc * (0.45f + 0.55f * life));
+    std::array<float, 3> rgb{};
+    if (p.kind == 0) {
+      // Incandescent fireball: white-yellow -> fiery orange -> ember crimson
+      const float t = std::clamp(p.temp_norm, 0.0f, 1.0f);
+      rgb = {0.98f, 0.25f + 0.72f * t, 0.06f + 0.55f * t * t};
+    } else if (p.kind == 1) {
+      // Dark turbulent soot smoke plume
+      const float g = 0.14f + 0.12f * (1.0f - life);
+      rgb = {g, g, g * 1.04f};
+    } else if (p.kind == 2) {
+      // Flying structural steel / aluminum facade shards
+      rgb = {0.62f, 0.66f, 0.72f};
+    } else {
+      // Billowing pale concrete dust cloud during progressive collapse
+      const float g = 0.70f + 0.16f * life;
+      rgb = {g, g * 0.98f, g * 0.94f};
+    }
+    buf.addOctahedron(p.x * sc, p.y * sc, p.z * sc, rad, rgb);
+  }
+}
+
+void buildCompanionTowerAndCity(fs::Group& world_group, WtcTowerId active_id) {
+  const float sc = static_cast<float>(kWtcVisScale);
+  const float half_w = static_cast<float>(kWtcHalfWidthM) * sc;
+
+  // 1. Lower Manhattan Austin J. Tobin Plaza + Hudson River water strip
+  {
+    fs::MaterialParams plaza_p{};
+    plaza_p.color = fs::Color(0x475569u);
+    plaza_p.specular = fs::Color(0x64748bu);
+    plaza_p.shininess = 18.0;
+    auto plaza = fs::make<fs::Mesh>(fs::boxGeometry(36.0, 0.20, 36.0), fs::phong(plaza_p));
+    plaza->position.set(0.0, -0.10, 0.0);
+    plaza->receiveShadow = true;
+    world_group.add(plaza);
+
+    fs::MaterialParams river_p{};
+    river_p.color = fs::Color(0x1d4e78u);
+    river_p.specular = fs::Color(0x93c5fdu);
+    river_p.shininess = 96.0;
+    auto river = fs::make<fs::Mesh>(fs::boxGeometry(22.0, 0.06, 48.0), fs::phong(river_p));
+    river->position.set(-22.0, -0.06, 0.0);
+    world_group.add(river);
+  }
+
+  // 2. Surrounding Lower Manhattan context buildings (WTC 4/5/6/7 + skyline blocks for 417 m scale!)
+  {
+    WtcBatchBuffers city;
+    const std::array<float, 3> c_wtc_low = {0.36f, 0.40f, 0.46f};
+    const std::array<float, 3> c_wtc7 = {0.54f, 0.36f, 0.34f};
+    const std::array<float, 3> c_ctx = {0.48f, 0.54f, 0.62f};
+    city.addBox(4.8f, 0.85f, 3.6f, 3.4f, 1.7f, 2.8f, c_wtc_low);    // WTC 4
+    city.addBox(4.6f, 0.85f, -4.4f, 3.2f, 1.7f, 2.6f, c_wtc_low);   // WTC 5
+    city.addBox(-3.6f, 0.75f, -3.4f, 2.6f, 1.5f, 2.6f, c_wtc_low);  // WTC 6
+    city.addBox(1.8f, 4.65f, -7.8f, 3.6f, 9.3f, 2.2f, c_wtc7);      // WTC 7 (186 m, 47 stories)
+    city.addBox(-7.4f, 3.4f, -0.8f, 2.6f, 6.8f, 2.6f, c_ctx);       // WFC 2
+    city.addBox(-7.4f, 4.4f, 3.2f, 2.6f, 8.8f, 2.6f, c_ctx);        // WFC 3
+    city.addBox(9.2f, 5.2f, 2.5f, 2.8f, 10.4f, 2.8f, c_ctx);        // Financial District East
+    city.addBox(9.8f, 3.8f, -3.5f, 2.6f, 7.6f, 2.6f, c_ctx);
+    city.addBox(1.4f, 3.1f, 8.8f, 2.8f, 6.2f, 2.4f, c_ctx);
+    auto geo = fs::make<fs::BufferGeometry>();
+    city.uploadTo(*geo);
+    fs::MaterialParams mp{};
+    mp.vertexColors = true;
+    mp.specular = fs::Color(0x94a3b8u);
+    mp.shininess = 32.0;
+    world_group.add(fs::make<fs::Mesh>(std::move(geo), fs::phong(mp)));
+  }
+
+  // 3. Companion Twin Tower (diagonal offset matching real WTC plaza layout!)
+  {
+    const bool companion_is_wtc1 = (active_id == WtcTowerId::Wtc2South);
+    const float ox = companion_is_wtc1 ? -4.8f : 4.8f;
+    const float oz = companion_is_wtc1 ? -3.4f : 3.4f;
+    const float h_comp = (companion_is_wtc1 ? 417.0f : 415.1f) * sc;
+    WtcBatchBuffers comp;
+    const std::array<float, 3> c_sil = {0.72f, 0.77f, 0.83f};
+    const std::array<float, 3> c_mech = {0.25f, 0.30f, 0.37f};
+    comp.addBox(ox, h_comp * 0.5f, oz, half_w * 2.0f, h_comp, half_w * 2.0f, c_sil);
+    // Mechanical louver bands on companion tower (Floors 7-8, 41-42, 75-76, 108-109)
+    for (float yf : {0.08f, 0.38f, 0.69f, 0.98f}) {
+      comp.addBox(ox, h_comp * yf, oz, half_w * 2.03f, 0.44f, half_w * 2.03f, c_mech);
+    }
+    if (companion_is_wtc1) {
+      const float sh = 110.0f * sc;
+      comp.addBox(ox, h_comp + sh * 0.45f, oz, 0.14f, sh * 0.90f, 0.14f, {0.86f, 0.89f, 0.94f});
+    }
+    auto geo = fs::make<fs::BufferGeometry>();
+    comp.uploadTo(*geo);
+    fs::MaterialParams mp{};
+    mp.vertexColors = true;
+    mp.specular = fs::Color(0xe2e8f0u);
+    mp.shininess = 72.0;
+    world_group.add(fs::make<fs::Mesh>(std::move(geo), fs::phong(mp)));
+  }
+}
+
+}  // namespace
+
+void setWtcMegasimCameraView(WtcMegasimPeScene& pe_scene, const WtcMegasim3DSolver& sim, int view_idx) {
+  if (!pe_scene.camera) return;
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+  const float sc = static_cast<float>(kWtcVisScale);
+  const float y_imp = static_cast<float>(sim.blueprint().floor_y_m[sim.config().impact_floor_1idx - 1]) * sc;
+  const float z_sgn = (sim.config().tower_id == WtcTowerId::Wtc1North) ? -1.0f : 1.0f;
+  switch (pe_scene.view_mode) {
+    case 1:  // Impact Zone Macro (Floors 75-102 Breach, Fireball & Bowing)
+      pe_scene.camera->position.set(5.4f, y_imp + 1.2f, z_sgn * 7.2f);
+      pe_scene.camera->lookAt(fs::Vector3(0.0, y_imp, 0.0));
+      break;
+    case 2:  // Interior X-Ray Structural Core & Sagging Trusses Cutaway
+      pe_scene.camera->position.set(4.2f, y_imp + 0.8f, z_sgn * 4.8f);
+      pe_scene.camera->lookAt(fs::Vector3(0.0, y_imp, 0.0));
+      break;
+    case 3:  // Plaza Street-Level Looking Up (Collapse / Tilt Dynamics)
+      pe_scene.camera->position.set(9.5f, 3.4f, z_sgn * 13.5f);
+      pe_scene.camera->lookAt(fs::Vector3(0.0, 11.5, 0.0));
+      break;
+    case 0:
+    default:  // Lower Manhattan Hero (Full 417 m Twin Towers + Aircraft Approach)
+      pe_scene.camera->position.set(16.0f, 15.2f, z_sgn * 21.5f);
+      pe_scene.camera->lookAt(fs::Vector3(0.5, 11.2, 0.0));
+      break;
+  }
+}
+
+WtcMegasimPeScene buildWtcMegasim3DPEScene(const WtcMegasim3DSolver& sim) {
+  WtcMegasimPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_wtc_megasim_146";
+  out.scene->background = fs::Color(0x63a4deu);  // Clear September-morning Lower Manhattan sky
+  out.camera = fs::perspectiveCamera(42.0, 16.0 / 10.0, 0.15, 220.0);
+
+  // Bright morning sunlight + crisp cool sky bounce lighting
+  out.scene->add(fs::hemisphereLight(fs::Color(0xdbeafeu), fs::Color(0x334155u), 0.88));
+  auto sun = fs::directionalLight(fs::Color(0xfff6e5u), 1.48);
+  sun->position.set(22.0, 34.0, 18.0);
+  out.scene->add(sun);
+  auto fill = fs::directionalLight(fs::Color(0x93c5fdu), 0.65);
+  fill->position.set(-20.0, 18.0, -22.0);
+  out.scene->add(fill);
+
+  out.world_group = fs::make<fs::Group>();
+  buildCompanionTowerAndCity(*out.world_group, sim.config().tower_id);
+  out.scene->add(out.world_group);
+
+  auto makeVColMat = [](float shininess, float emissive_i, bool double_side) {
+    fs::MaterialParams mp{};
+    mp.vertexColors = true;
+    mp.specular = fs::Color(0xe2e8f0u);
+    mp.shininess = shininess;
+    mp.emissive = fs::Color(0x111111u);
+    mp.emissiveIntensity = emissive_i;
+    mp.side = double_side ? fs::Side::Double : fs::Side::Front;
+    return fs::phong(mp);
+  };
+
+  out.lower_facade_mesh = fs::make<fs::Mesh>(fs::make<fs::BufferGeometry>(), makeVColMat(76.0f, 0.08f, true));
+  out.lower_facade_mesh->frustumCulled = false;
+  out.scene->add(out.lower_facade_mesh);
+
+  out.lower_core_mesh = fs::make<fs::Mesh>(fs::make<fs::BufferGeometry>(), makeVColMat(54.0f, 0.16f, true));
+  out.lower_core_mesh->frustumCulled = false;
+  out.scene->add(out.lower_core_mesh);
+
+  out.upper_block_group = fs::make<fs::Group>();
+  out.upper_facade_mesh = fs::make<fs::Mesh>(fs::make<fs::BufferGeometry>(), makeVColMat(76.0f, 0.08f, true));
+  out.upper_facade_mesh->frustumCulled = false;
+  out.upper_block_group->add(out.upper_facade_mesh);
+
+  out.upper_core_mesh = fs::make<fs::Mesh>(fs::make<fs::BufferGeometry>(), makeVColMat(54.0f, 0.16f, true));
+  out.upper_core_mesh->frustumCulled = false;
+  out.upper_block_group->add(out.upper_core_mesh);
+  out.scene->add(out.upper_block_group);
+
+  out.aircraft_mesh = fs::make<fs::Mesh>(fs::make<fs::BufferGeometry>(), makeVColMat(92.0f, 0.05f, true));
+  out.aircraft_mesh->frustumCulled = false;
+  out.scene->add(out.aircraft_mesh);
+
+  fs::MaterialParams pp{};
+  pp.vertexColors = true;
+  pp.specular = fs::Color(0x222222u);
+  pp.shininess = 8.0;
+  pp.emissive = fs::Color(0x331808u);
+  pp.emissiveIntensity = 0.25;
+  pp.side = fs::Side::Double;
+  out.particles_mesh = fs::make<fs::Mesh>(fs::make<fs::BufferGeometry>(), fs::phong(pp));
+  out.particles_mesh->frustumCulled = false;
+  out.scene->add(out.particles_mesh);
+
+  out.split_floor_idx = sim.summary().collapse_initiated
+                            ? std::clamp(sim.summary().collapse_init_floor_1idx - 1, 10, kWtcFloors - 5)
+                            : std::clamp(sim.config().impact_floor_1idx, 10, kWtcFloors - 5);
+
+  setWtcMegasimCameraView(out, sim, 0);
+  syncWtcMegasim3DPEScene(out, sim);
+  return out;
+}
+
+void syncWtcMegasim3DPEScene(WtcMegasimPeScene& pe_scene, const WtcMegasim3DSolver& sim) {
+  const auto& bp = sim.blueprint();
+  const auto& sum = sim.summary();
+  const auto& cfg = sim.config();
+  const bool cutaway = cfg.cutaway_mode || (pe_scene.view_mode == 2);
+
+  const int split_fl = sum.collapse_initiated
+                           ? std::clamp(sum.collapse_init_floor_1idx - 1, 10, kWtcFloors - 5)
+                           : std::clamp(cfg.impact_floor_1idx, 10, kWtcFloors - 5);
+  pe_scene.split_floor_idx = split_fl;
+
+  const int crush_top_fl = (sum.current_visual_stage >= 3 && sum.collapse_initiated)
+                               ? std::clamp(sum.live_crush_floor_1idx - 1, -1, split_fl - 1)
+                               : (split_fl - 1);
+
+  // Quantize dynamic tower rebuild key (~3-4 Hz visual thermal/crush refresh for silky 60 fps in WASM!)
+  const double dyn_hash = static_cast<double>(sum.current_visual_stage) * 10000.0 +
+                          std::round(sum.live_peak_temp_c / 20.0) * 100.0 +
+                          static_cast<double>(crush_top_fl) * 17.0 +
+                          (cutaway ? 50000.0 : 0.0) +
+                          std::round(sum.playback_time_min * 2.0) * 3.1;
+
+  if (std::abs(dyn_hash - pe_scene.dynamic_cache_hash) > 1.0e-6) {
+    pe_scene.dynamic_cache_hash = dyn_hash;
+
+    WtcBatchBuffers lo_fac, lo_core;
+    if (crush_top_fl >= 0) {
+      buildWtcTowerRangeGeometry(sim, 0, crush_top_fl, 0.0, false, cutaway, lo_fac, lo_core);
+    }
+    if (pe_scene.lower_facade_mesh && pe_scene.lower_facade_mesh->geometry) {
+      lo_fac.uploadTo(*pe_scene.lower_facade_mesh->geometry);
+    }
+    if (pe_scene.lower_core_mesh && pe_scene.lower_core_mesh->geometry) {
+      lo_core.uploadTo(*pe_scene.lower_core_mesh->geometry);
+    }
+
+    WtcBatchBuffers hi_fac, hi_core;
+    const double y_pivot_m = bp.floor_y_m[split_fl];
+    buildWtcTowerRangeGeometry(sim, split_fl, kWtcFloors - 1, y_pivot_m, true, cutaway, hi_fac, hi_core);
+    if (pe_scene.upper_facade_mesh && pe_scene.upper_facade_mesh->geometry) {
+      hi_fac.uploadTo(*pe_scene.upper_facade_mesh->geometry);
+    }
+    if (pe_scene.upper_core_mesh && pe_scene.upper_core_mesh->geometry) {
+      hi_core.uploadTo(*pe_scene.upper_core_mesh->geometry);
+    }
+  }
+
+  // Position & tilt the Upper Tower Block strictly from emergent Stage 4 rigid-body kinematics!
+  if (pe_scene.upper_block_group) {
+    const double y_pivot_m = bp.floor_y_m[split_fl];
+    const double y_now_m = std::max(0.0, y_pivot_m - sum.live_upper_drop_m);
+    pe_scene.upper_block_group->position.set(0.0, y_now_m * kWtcVisScale, 0.0);
+    if (sum.collapse_initiated && sum.current_visual_stage >= 3 && sum.live_upper_tilt_deg > 0.01) {
+      // Tilt upper block toward exact azimuth (0=+Z South, +90=+X East)!
+      const double tilt_r = std::min(38.0, sum.live_upper_tilt_deg) * 0.0174532925;
+      const double az_r = sum.tilt_azimuth_deg * 0.0174532925;
+      // Rotation around X tilts toward +Z; rotation around -Z tilts toward +X
+      const double rx = tilt_r * std::cos(az_r);
+      const double rz = -tilt_r * std::sin(az_r);
+      pe_scene.upper_block_group->rotation.set(rx, 0.0, rz);
+      // Gradually hide upper block once it is pulverized at plaza grade
+      const bool buried = (sum.outcome == WtcCollapseOutcome::ProgressiveCollapseToGrade &&
+                           sum.live_crush_floor_1idx <= 1 &&
+                           sum.live_upper_drop_m > y_pivot_m * 0.92);
+      pe_scene.upper_block_group->visible = !buried;
+    } else {
+      pe_scene.upper_block_group->rotation.set(0.0, 0.0, 0.0);
+      pe_scene.upper_block_group->visible = true;
+    }
+  }
+
+  // Update 3D Boeing 767-200ER / 707-320 aircraft geometry every frame during Approach & Impact
+  if (pe_scene.aircraft_mesh && pe_scene.aircraft_mesh->geometry) {
+    WtcBatchBuffers ac_buf;
+    buildAircraftGeometry(sim, ac_buf);
+    pe_scene.aircraft_mesh->visible = sim.liveAircraftPose().visible;
+    if (pe_scene.aircraft_mesh->visible) {
+      ac_buf.uploadTo(*pe_scene.aircraft_mesh->geometry);
+    }
+  }
+
+  // Update dynamic fireball, smoke plume, flying debris & collapse dust cloud!
+  if (pe_scene.particles_mesh && pe_scene.particles_mesh->geometry) {
+    WtcBatchBuffers p_buf;
+    buildParticlesGeometry(sim, p_buf);
+    p_buf.uploadTo(*pe_scene.particles_mesh->geometry);
+  }
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 
 }  // namespace ms
