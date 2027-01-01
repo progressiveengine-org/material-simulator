@@ -115,6 +115,7 @@
 #include "physics/vehicle_chassis_fatigue_3d_solver.h"
 #include "physics/virtual_material_lab_solver.h"
 #include "physics/vv_benchmark_suite.h"
+#include "physics/paper_combustion_3d_solver.h"
 #include "platform/glhost.h"
 #include "render/pe_quasiray_bridge.h"
 #include "render/pe_scene_bridge.h"
@@ -1266,6 +1267,19 @@ struct Pe3DViewportApp {
   std::string last_wtc_json = "{}";
   std::string last_wtc_plot_json = "{}";
   std::string last_wtc_plan_json = "{}";
+
+  // Scene 147 (Tab #103): Real-Time 3D Photorealistic Burning Paper Lab (nk412/burn, MIT)
+  std::string paper_preset = "coated_photo";
+  double paper_wind = 0.25;
+  double paper_pace = 1.0;
+  double paper_draft = 12.0;
+  bool paper_fan = false;
+  bool paper_day = false;
+  int paper_view = 0;
+  std::unique_ptr<ms::PaperCombustion3DSolver> paper_sim;
+  ms::PaperBurnPeScene paper_pe{};
+  std::string last_paper_json = "{}";
+  std::string last_paper_plot_json = "{}";
 
   // Progressive Engine QuasiRay++ (pe_gi) TLAS/BLAS BVH + Surfel GI + 3D Fluid/Caustics state
   fs::gi::PackedScene qr_scene{};
@@ -3591,6 +3605,41 @@ struct Pe3DViewportApp {
     orbit.target_zoom = 1.0;
   }
 
+  void rebuildPaperBurn64(bool auto_ignite) {
+    ms::PaperBurnConfig c{};
+    if (paper_preset == "dry_letter") {
+      c.preset = ms::PaperBurnPreset::DryLetterSheet;
+    } else if (paper_preset == "thin_tissue") {
+      c.preset = ms::PaperBurnPreset::ThinTissueWisp;
+    } else if (paper_preset == "wind_photo") {
+      c.preset = ms::PaperBurnPreset::WindFannedPhoto;
+    } else {
+      c.preset = ms::PaperBurnPreset::CoatedPhotoPrint;
+    }
+    c.wind_leven = std::clamp(paper_wind, 0.02, 0.90);
+    c.pace_scale = std::clamp(paper_pace, 0.15, 4.0);
+    c.ambient_draft_cm_s = std::clamp(paper_draft, 0.0, 60.0);
+    c.wind_fan_enabled = paper_fan;
+    c.day_mode = paper_day;
+    paper_sim = std::make_unique<ms::PaperCombustion3DSolver>(c);
+    if (auto_ignite) {
+      paper_sim->igniteDemo();
+      for (int k = 0; k < 36; ++k) (void)paper_sim->step(0.022);
+    }
+    paper_pe = ms::buildPaperBurn3DPEScene(*paper_sim);
+    ms::setPaperBurnCameraView(paper_pe, *paper_sim, paper_view);
+    if (paper_view == 1) {
+      orbit.target_yaw = 0.24; orbit.target_pitch = 0.18;
+    } else if (paper_view == 2) {
+      orbit.target_yaw = -0.18; orbit.target_pitch = 0.10;
+    } else if (paper_view == 3) {
+      orbit.target_yaw = 0.95; orbit.target_pitch = 0.16;
+    } else {
+      orbit.target_yaw = 0.34; orbit.target_pitch = 0.14;
+    }
+    orbit.target_zoom = 1.0;
+  }
+
   void rebuildMpmTaylor() {
     if (const auto* al = ms::findSeedMaterial("al_6061_t6")) {
       ms::MlsMpm2DConfig cfg;
@@ -5755,6 +5804,18 @@ struct Pe3DViewportApp {
           }
         }
         break;
+      case 147:  // Scene 147 (Tab #103): Real-Time 3D Photorealistic Burning Paper Lab (nk412/burn, MIT)!
+        if (!paper_sim) rebuildPaperBurn64(false);
+        if (paper_sim && paper_pe.scene) {
+          if (!paused) {
+            (void)paper_sim->step(dt);
+            ms::syncPaperBurn3DPEScene(paper_pe, *paper_sim);
+          }
+          sc = paper_pe.scene.get(); cam = paper_pe.camera.get();
+          tx = 0.0; ty = 0.0; tz = 0.0;
+          dist = (paper_view == 1) ? 6.2 : ((paper_view == 2) ? 8.8 : ((paper_view == 3) ? 7.8 : 12.4));
+        }
+        break;
       default:
         if (!qc_sim) rebuildQuantumComputer62();
         if (qc_sim && qc_pe.scene) {
@@ -5794,7 +5855,7 @@ struct Pe3DViewportApp {
             active_scene == 91 || active_scene == 92 || active_scene == 93 ||
             active_scene == 94 || active_scene == 95 || active_scene == 96 ||
             active_scene == 98 || active_scene == 99 || active_scene == 100 ||
-            active_scene == 101 || active_scene == 146) &&
+            active_scene == 101 || active_scene == 146 || active_scene == 147) &&
            visual.theme == ms::PeStudioTheme::DarkroomLab)
               ? ms::PeStudioTheme::DaylightStudio
               : visual.theme;
@@ -5803,6 +5864,10 @@ struct Pe3DViewportApp {
         // Clear September-morning Lower Manhattan sky dome is fog-exempt; gentle distant skyline aerial perspective!
         sc->background = fs::Color(0x5fa4e6u);
         sc->fog = std::make_shared<fs::Fog>(fs::Color(0xc4dff6u), 56.0, 195.0);
+      } else if (active_scene == 147) {
+        // Warm darkroom / evening studio tabletop for photorealistic burning paper against teal wall
+        sc->background = fs::Color(paper_day ? 0xe8eef5u : 0x121419u);
+        sc->fog.reset();
       } else if (active_scene == 63 && br3_sim && eff_theme == ms::PeStudioTheme::DaylightStudio) {
         // Crisp alpine river-valley atmospheric horizon haze (sky dome & river handle distant fade seamlessly!)
         const double sp = std::max(24.0, br3_sim->config().span_m);
@@ -6687,6 +6752,10 @@ struct Pe3DViewportApp {
         title = "WTC Structural Steel Temperature & Thermal Softening (NIST NCSTAR 1-3D: 20 C Silver -> 500 C Amber -> 900 C Incandescent)"; unit = "deg C"; lo = 20.0; mid = 480.0; hi = 950.0;
         grad = "linear-gradient(90deg,#94a3b8,#cbd5e1,#f59e0b,#ea580c,#ef4444,#fef08a)";
         break;
+      case 147:
+        title = "Burning Paper Thermal & Char Front (Paper 20 C <-> Brown Stain 120 C <-> Black Char 400 C <-> Incandescent Flame 800 C)"; unit = "norm"; lo = 0.0; mid = 0.5; hi = 1.0;
+        grad = "linear-gradient(90deg,#efeadb,#b3884a,#3b281d,#ff6612,#ffe89e)";
+        break;
       default:
         title = "Plastic Strain"; unit = "eps_p"; lo = 0.0; mid = 0.45; hi = 0.95;
         grad = "linear-gradient(90deg,#388bfd,#58f0ff,#ff9f43,#f85149)";
@@ -6734,7 +6803,7 @@ PE3D_EXPORT void pe3d_resize(int width, int height) {
 }
 
 PE3D_EXPORT void pe3d_set_scene(int scene_index) {
-  const int next = std::clamp(scene_index, 0, 146);
+  const int next = std::clamp(scene_index, 0, 147);
   if (next == 63 && g_app.active_scene != 63) {
     // Cinematic low-angle riverbank hero framing across the reflective river looking up at the bridge & mountains!
     g_app.orbit.target_yaw = 0.44;
@@ -7009,6 +7078,11 @@ PE3D_EXPORT void pe3d_set_scene(int scene_index) {
     // Sweeping 3/4 Lower Manhattan Twin Towers hero cleanly framing both towers side-by-side!
     const bool north_hit = (!g_app.wtc_sim || g_app.wtc_sim->config().tower_id == ms::WtcTowerId::Wtc1North);
     g_app.orbit.target_yaw = north_hit ? 2.52 : -0.58;
+    g_app.orbit.target_pitch = 0.14;
+    g_app.orbit.target_zoom = 1.0;
+  } else if (next == 147 && g_app.active_scene != 147) {
+    // Studio 3/4 macro tabletop hero on the burning photo print against dark-teal wall!
+    g_app.orbit.target_yaw = 0.34;
     g_app.orbit.target_pitch = 0.14;
     g_app.orbit.target_zoom = 1.0;
   }
@@ -12220,6 +12294,98 @@ PE3D_EXPORT const char* pe3d_wtc_plan_json() {
   if (!g_app.wtc_sim) g_app.rebuildWtcMegasim64(true);
   g_app.last_wtc_plan_json = g_app.wtc_sim ? g_app.wtc_sim->floorPlanJson() : "{}";
   return g_app.last_wtc_plan_json.c_str();
+}
+
+// ---- Scene 147 (Tab #103): Real-Time 3D Photorealistic Burning Paper Lab (nk412/burn, MIT) ----
+PE3D_EXPORT void pe3d_paper_set_params(const char* preset, double wind_leven, double pace_scale,
+                                       double draft_cm_s, int wind_fan, int day_mode, int reset_flag,
+                                       int auto_ignite) {
+  const std::string np = (preset && preset[0]) ? std::string(preset) : "coated_photo";
+  const bool changed = (np != g_app.paper_preset) ||
+                       (std::abs(wind_leven - g_app.paper_wind) > 1.0e-3) ||
+                       (std::abs(pace_scale - g_app.paper_pace) > 1.0e-3) ||
+                       (std::abs(draft_cm_s - g_app.paper_draft) > 1.0e-2) ||
+                       ((wind_fan != 0) != g_app.paper_fan) ||
+                       ((day_mode != 0) != g_app.paper_day);
+  g_app.paper_preset = np;
+  g_app.paper_wind = std::clamp(wind_leven, 0.02, 0.90);
+  g_app.paper_pace = std::clamp(pace_scale, 0.15, 4.0);
+  g_app.paper_draft = std::clamp(draft_cm_s, 0.0, 60.0);
+  g_app.paper_fan = (wind_fan != 0);
+  g_app.paper_day = (day_mode != 0);
+  if (changed || reset_flag != 0) {
+    g_app.rebuildPaperBurn64(false);
+    if (auto_ignite != 0 && g_app.paper_sim) {
+      g_app.paper_sim->igniteDemo();
+      for (int k = 0; k < 36; ++k) (void)g_app.paper_sim->step(0.022);
+      if (g_app.paper_pe.scene) ms::syncPaperBurn3DPEScene(g_app.paper_pe, *g_app.paper_sim);
+    }
+  } else if (auto_ignite != 0 && g_app.paper_sim && !g_app.paper_sim->summary().ignited) {
+    g_app.paper_sim->igniteDemo();
+  }
+}
+PE3D_EXPORT void pe3d_paper_ignite(void) {
+  if (!g_app.paper_sim) g_app.rebuildPaperBurn64(false);
+  if (g_app.paper_sim) {
+    g_app.paper_sim->igniteDemo();
+    for (int k = 0; k < 24; ++k) (void)g_app.paper_sim->step(0.022);
+    if (g_app.paper_pe.scene) ms::syncPaperBurn3DPEScene(g_app.paper_pe, *g_app.paper_sim);
+  }
+}
+PE3D_EXPORT void pe3d_paper_reset(int auto_ignite) {
+  if (!g_app.paper_sim) {
+    g_app.rebuildPaperBurn64(false);
+  } else {
+    g_app.paper_sim->reset();
+    if (auto_ignite != 0) {
+      g_app.paper_sim->igniteDemo();
+      for (int k = 0; k < 28; ++k) (void)g_app.paper_sim->step(0.022);
+    }
+  }
+  if (g_app.paper_sim && g_app.paper_pe.scene) ms::syncPaperBurn3DPEScene(g_app.paper_pe, *g_app.paper_sim);
+}
+PE3D_EXPORT void pe3d_paper_fan(double factor) {
+  if (!g_app.paper_sim) g_app.rebuildPaperBurn64(false);
+  if (g_app.paper_sim) {
+    g_app.paper_sim->fanPaper(0.0, 0.0, g_app.paper_sim->halfWidthCm(), g_app.paper_sim->halfHeightCm(), factor);
+  }
+}
+PE3D_EXPORT void pe3d_paper_set_view(int view_idx) {
+  g_app.paper_view = std::clamp(view_idx, 0, 3);
+  if (!g_app.paper_sim) g_app.rebuildPaperBurn64(false);
+  if (g_app.paper_sim && g_app.paper_pe.scene) {
+    ms::setPaperBurnCameraView(g_app.paper_pe, *g_app.paper_sim, g_app.paper_view);
+    ms::syncPaperBurn3DPEScene(g_app.paper_pe, *g_app.paper_sim);
+  }
+  if (g_app.paper_view == 1) { g_app.orbit.target_yaw = 0.24; g_app.orbit.target_pitch = 0.18; }
+  else if (g_app.paper_view == 2) { g_app.orbit.target_yaw = -0.18; g_app.orbit.target_pitch = 0.10; }
+  else if (g_app.paper_view == 3) { g_app.orbit.target_yaw = 0.95; g_app.orbit.target_pitch = 0.16; }
+  else { g_app.orbit.target_yaw = 0.34; g_app.orbit.target_pitch = 0.14; }
+  g_app.orbit.target_zoom = 1.0;
+}
+PE3D_EXPORT void pe3d_paper_jump_stage(int stage_idx) {
+  if (!g_app.paper_sim) g_app.rebuildPaperBurn64(false);
+  if (!g_app.paper_sim) return;
+  g_app.paper_sim->reset();
+  if (stage_idx <= 0) {
+    // Clean unlit photo print
+    if (g_app.paper_pe.scene) ms::syncPaperBurn3DPEScene(g_app.paper_pe, *g_app.paper_sim);
+    return;
+  }
+  g_app.paper_sim->igniteDemo();
+  const int target_steps = (stage_idx == 1) ? 120 : ((stage_idx == 2) ? 280 : 520);
+  for (int k = 0; k < target_steps; ++k) (void)g_app.paper_sim->step(0.025);
+  if (g_app.paper_pe.scene) ms::syncPaperBurn3DPEScene(g_app.paper_pe, *g_app.paper_sim);
+}
+PE3D_EXPORT const char* pe3d_paper_status_json() {
+  if (!g_app.paper_sim) g_app.rebuildPaperBurn64(false);
+  g_app.last_paper_json = g_app.paper_sim ? g_app.paper_sim->statusJson() : "{}";
+  return g_app.last_paper_json.c_str();
+}
+PE3D_EXPORT const char* pe3d_paper_plot_json() {
+  if (!g_app.paper_sim) g_app.rebuildPaperBurn64(false);
+  g_app.last_paper_plot_json = g_app.paper_sim ? g_app.paper_sim->plotJson() : "{}";
+  return g_app.last_paper_plot_json.c_str();
 }
 
 }  // extern "C"

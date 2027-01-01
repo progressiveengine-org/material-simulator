@@ -89,6 +89,7 @@
 #include "physics/lens_shape_atlas_ghost_3d_solver.h"
 #include "physics/quantum_computing_bloch_3d_solver.h"
 #include "physics/wtc_megasim_3d_solver.h"
+#include "physics/paper_combustion_3d_solver.h"
 #include "physics/machining_joining_v3_solver.h"
 #include "physics/manufacturing_fibers_solver.h"
 #include "physics/manufacturing_slm_forming_solver.h"
@@ -2407,6 +2408,37 @@ struct WtcMegasimPeScene {
 [[nodiscard]] WtcMegasimPeScene buildWtcMegasim3DPEScene(const WtcMegasim3DSolver& sim);
 void syncWtcMegasim3DPEScene(WtcMegasimPeScene& pe_scene, const WtcMegasim3DSolver& sim);
 void setWtcMegasimCameraView(WtcMegasimPeScene& pe_scene, const WtcMegasim3DSolver& sim, int view_idx);
+
+/// Scene 147 (Tab #103): Real-Time 3D Photorealistic Burning Paper Lab (adapted from nk412/burn, MIT).
+/// 0.4 mm 2D burn field (conduction, wind-leaned flame climb, pyrolysis, scorch, yellow-brown stain,
+/// chamfer distance holes & cracks) + 1.72 mm PBD deformable sheet (buckling, limpness, shrink, curl,
+/// tearing, detached 6-DOF burning flakes) + GPU 3D volumetric flame raymarcher + folded smoke wisps +
+/// ember/ash streaks + 8-block firelight!
+struct PaperBurnPeScene {
+  std::shared_ptr<fs::Scene> scene;
+  std::shared_ptr<fs::Camera> camera;
+  std::shared_ptr<fs::Mesh> sheet_mesh;
+  std::shared_ptr<fs::Mesh> flake_mesh;
+  std::shared_ptr<fs::Mesh> flame_volume_mesh;
+  std::shared_ptr<fs::Mesh> wisp_mesh;
+  std::shared_ptr<fs::Points> speck_points;
+  fs::LightPtr fire_light;
+  fs::TexturePtr burn_tex_a;      // nx x ny RGBA32F: R=T, G=F, B=C, A=S
+  fs::TexturePtr burn_tex_b;      // nx x ny RGBA32F: R=Y, G=D, B=0, A=1
+  fs::TexturePtr surface_tex;     // 256x256 RGBA8 procedural paper grain slope map
+  fs::TexturePtr flame_vol_tex;   // 16x24x12 RGBA8 3D gas/flame volume
+  fs::TexturePtr wall_light_tex;  // 64x48 RGBA8 firelight map
+  fs::UniformPtr sheet_params_u;
+  fs::UniformPtr flame_params_u;
+  fs::UniformPtr wisp_time_u;
+  fs::UniformPtr speck_time_u;
+  std::size_t static_sheet_indices_size = 0;
+  int view_mode = 0;  // 0=Studio Hero 3/4, 1=Macro Char & Flame Edge, 2=Holes vs Teal Wall, 3=Side Curl & Flakes
+};
+
+[[nodiscard]] PaperBurnPeScene buildPaperBurn3DPEScene(const PaperCombustion3DSolver& sim);
+void syncPaperBurn3DPEScene(PaperBurnPeScene& pe_scene, const PaperCombustion3DSolver& sim);
+void setPaperBurnCameraView(PaperBurnPeScene& pe_scene, const PaperCombustion3DSolver& sim, int view_idx);
 
 #endif  // MS_HAS_PROGRESSIVE_ENGINE
 

@@ -148,7 +148,7 @@ class AirFluid3DSolver {
 
   std::vector<float> u_, v_, w_, u_tmp_, v_tmp_, w_tmp_, aux_a_, aux_b_;
   std::vector<float> temp_, temp_tmp_, dens_, dens_tmp_;
-  std::vector<float> p_, div_, wx_, wy_, wz_, vort_mag_, light_;
+  std::vector<float> p_, p_prev_, div_, wx_, wy_, wz_, vort_mag_, light_;
   std::vector<std::uint8_t> solid_;
 
   std::vector<VolumetricSmokePuff3D> puffs_;

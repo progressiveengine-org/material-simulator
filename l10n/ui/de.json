@@ -1251,5 +1251,20 @@
   "ui.m102_fire": "Brand ein/aus",
   "ui.m102_plot": "Verlauf: Resttragfähigkeit (Cap/W) & Stahltemperaturen (°C)",
   "ui.m102_scale": "Plastische Kapazitaet Untergeschoss-Stahl (x)",
-  "ui.m102_s6": "2.2x Stopp-Test"
+  "ui.m102_s6": "2.2x Stopp-Test",
+  "showcase.burning_paper_3d_65": "Echtzeit-3D-Papierverbrennungslabor (0.4 mm Brandfeld, Flammenaufstieg, Versengung/Flecken, PBD-Krümmung & Reißen, Flocken & volumetrische 3D-Flamme)",
+  "ui.m103_preset": "Papiersorte & Brandmodus",
+  "ui.m103_view": "3D-Kameraansicht",
+  "ui.m103_wind": "Windneigungsfaktor",
+  "ui.m103_pace": "Abbrandgeschwindigkeit (x)",
+  "ui.m103_draft": "Seitlicher Luftzug (cm/s)",
+  "ui.m103_ignite": "Papier entzünden",
+  "ui.m103_reset": "Druck zurücksetzen",
+  "ui.m103_fan": "Luft blasen (2.4x)",
+  "ui.m103_day": "Tag / Dämmerung",
+  "ui.m103_st0": "Sauberer Druck",
+  "ui.m103_st1": "Frühe Versengung",
+  "ui.m103_st2": "Verkohlung & Krümmung",
+  "ui.m103_st3": "Fortgeschrittener Abbrand",
+  "ui.m103_plot": "Brandhistorie: Papierfläche (%), Flammenrate & Blattkrümmung (cm)"
 }

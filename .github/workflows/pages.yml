@@ -39,7 +39,7 @@ jobs:
       - name: Compile C++26 Physics Core + Progressive Engine 3D WebGL2 (.wasm)
         run: |
           mkdir -p site/wasm site/l10n/ui site/data site/game_assets
-          cp web/index.html web/styles.css web/app.js web/hp_worker.js web/webgpu_mpm_compute.js web/quasiray_webgpu.js web/physics_audio.js web/manifest.webmanifest web/sw.js site/
+          cp web/index.html web/styles.css web/app.js web/hp_worker.js web/webgpu_mpm_compute.js web/quasiray_webgpu.js web/physics_audio.js web/finish_webm.js web/manifest.webmanifest web/sw.js site/
           cp web/data/materials_index.json site/data/
           cp web/game_assets/*.glb site/game_assets/
           cp l10n/ui/*.json site/l10n/ui/
@@ -201,6 +201,7 @@ jobs:
             src/physics/quantum_computing_bloch_3d_solver.cpp \
             src/physics/wtc_structural_catalog.cpp \
             src/physics/wtc_megasim_3d_solver.cpp \
+            src/physics/paper_combustion_3d_solver.cpp \
             external/progressive-engine/src/physics/pe_destructible_world.cpp \
             external/progressive-engine/src/physics/pe_glass_fracture.cpp \
             src/physics/vv_benchmark_suite.cpp \

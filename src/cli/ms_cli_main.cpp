@@ -100,6 +100,7 @@
 #include "physics/vv_benchmark_suite.h"
 #include "physics/working_devices_v4_solver.h"
 #include "physics/wtc_megasim_3d_solver.h"
+#include "physics/paper_combustion_3d_solver.h"
 
 namespace {
 
@@ -1100,6 +1101,19 @@ int main(int argc, char** argv) {
                 s.scenario_name.c_str(), s.tower_steel_mass_t, s.ext_cols_severed, s.core_cols_severed,
                 s.max_engine_penetration_m, s.outcome_label.c_str(), s.collapse_init_time_min,
                 s.collapse_duration_s, s.max_upper_tilt_deg);
+  } else if (opt.solver == "paper_burn") {
+    ms::PaperBurnConfig pc{};
+    if (opt.preset == "dry_letter") pc.preset = ms::PaperBurnPreset::DryLetterSheet;
+    else if (opt.preset == "thin_tissue") pc.preset = ms::PaperBurnPreset::ThinTissueWisp;
+    else if (opt.preset == "wind_photo") pc.preset = ms::PaperBurnPreset::WindFannedPhoto;
+    else pc.preset = ms::PaperBurnPreset::CoatedPhotoPrint;
+    ms::PaperCombustion3DSolver sol(pc);
+    sol.igniteDemo();
+    ms::PaperBurnSummary s{};
+    for (int k = 0; k < 160; ++k) s = sol.step(0.025);
+    std::printf("[ms_cli] paper_burn OK | %s | solid=%.1f%% mass=%.1f%% char=%.1f%% flaming=%.2f cm2/s wisps=%d embers=%d ash=%d curl=%.2fcm\n",
+                s.preset_name.c_str(), s.solid_area_pct, s.remaining_mass_pct, s.charred_area_pct,
+                s.flaming_rate_cm2_s, s.active_wisps, s.active_embers, s.active_ash, s.sheet_max_curl_cm);
   } else {
     std::fprintf(stderr, "[ms_cli] Unknown solver '%s'\n", opt.solver.c_str());
     return 1;

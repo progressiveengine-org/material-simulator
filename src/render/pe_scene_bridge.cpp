@@ -6,6 +6,7 @@
 #include <cmath>
 #include <fstream>
 #include <initializer_list>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -42015,6 +42016,944 @@ void syncWtcMegasim3DPEScene(WtcMegasimPeScene& pe_scene, const WtcMegasim3DSolv
     WtcVolBuffers vol_buf;
     buildVolumetricPlumesGeometry(sim, vol_buf);
     vol_buf.uploadTo(*pe_scene.particles_mesh->geometry);
+  }
+
+  if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);
+}
+
+// ============================================================================
+// Scene 147 (Tab #103): Real-Time 3D Photorealistic Burning Paper Lab
+// Adapted to Progressive Engine C++26/WebGL2 from nk412/burn (MIT License,
+// Copyright 2026 Nagarjuna Kumarappan): 0.4 mm burn field + PBD deformable
+// curling/tearing sheet + 3D volumetric flame raymarcher + folded smoke wisps
+// + ember/ash streaks + 8-block firelight!
+// ============================================================================
+namespace {
+
+// Paper surface material: deformed 3D sheet with real burn/stain blend, blister/char micro-shading,
+// self-shadow AO, warm firelight bounce, and clean alpha hole discard!
+const char* const kPaper3DVS = R"GLSL(
+varying vec2 vUv;
+varying vec3 vWorldPos;
+varying vec3 vWorldNorm;
+void main() {
+  vUv = uv;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vWorldNorm = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)GLSL";
+
+const char* const kPaper3DFS = R"GLSL(
+varying vec2 vUv;
+varying vec3 vWorldPos;
+varying vec3 vWorldNorm;
+uniform sampler2D uBurnTex;    // RGBA32F: R=T, G=F, B=C, A=S+D
+uniform sampler2D uStainTex;   // RGBA8: R=Y(brown), G=soot, B=D, A=1
+uniform sampler2D uSurfaceTex; // RGBA8 paper grain slope map
+uniform sampler2D uWallLight;  // RGBA8 firelight map
+uniform vec4 uPaperParams;     // x=time_s, y=halfW_cm, z=halfH_cm, w=dayMode
+uniform vec4 uPaperStyle;      // x=curlStrength, y=blisterGain, z=fireGlowGain, w=unused
+
+void main() {
+  vec2 buv = vUv;
+  vec4 burn = texture2D(uBurnTex, buv);
+  vec4 stain = texture2D(uStainTex, buv);
+  float solid = burn.b;
+  float fuel = burn.g;
+  float heat = burn.r;
+  float scorch = clamp(max(burn.a * 2.0 - stain.b, 0.0), 0.0, 1.0);
+  float char01 = clamp(1.0 - fuel, 0.0, 1.0);
+  float brown = clamp(stain.r, 0.0, 1.0);
+  float soot = clamp(stain.g, 0.0, 1.0);
+
+  // Burn away completely when C < 0.08 (paper hole with soft antialiased edge)
+  if (solid < 0.08) discard;
+  float edgeGlow = smoothstep(0.12, 0.26, solid) * (1.0 - smoothstep(0.30, 0.62, solid));
+
+  // Paper base albedo (resin-coated photo stock vs matte paper)
+  vec3 paperClean = vec3(0.855, 0.850, 0.832);
+  // Add subtle printed portrait/color hint gradient so the print reads like a real photo sheet
+  float photoTone = 0.5 + 0.5 * sin(buv.x * 5.2 + 0.8) * cos(buv.y * 4.0 - 0.5);
+  // Slight warm archival print tone near top/center when clean
+  vec3 photoInk = mix(vec3(0.16, 0.30, 0.44), vec3(0.76, 0.58, 0.42), photoTone * 0.65 + buv.y * 0.25);
+  float photoMask = smoothstep(0.04, 0.10, buv.x) * smoothstep(0.96, 0.90, buv.x) *
+                    smoothstep(0.05, 0.12, buv.y) * smoothstep(0.95, 0.88, buv.y) * 0.72;
+  vec3 baseCol = mix(paperClean, mix(paperClean, photoInk, 0.78), photoMask);
+
+  // Yellow -> tan -> brown stain ahead of fire + black soot
+  vec3 stainedCol = mix(baseCol, vec3(0.52, 0.34, 0.14), clamp(brown * 0.92, 0.0, 0.92));
+  stainedCol = mix(stainedCol, vec3(0.14, 0.11, 0.09), clamp(soot * 0.78, 0.0, 0.85));
+
+  // Charred black porous carbon with subtle warm ash grey highlights
+  vec3 charCol = vec3(0.032, 0.028, 0.026);
+  vec3 ashCol = vec3(0.22, 0.21, 0.20);
+  float charMix = smoothstep(0.18, 0.85, char01);
+  vec3 col = mix(stainedCol, charCol, charMix);
+
+  // Surface grain normal perturbation + char blisters/crackle
+  vec3 tooth = texture2D(uSurfaceTex, vUv * 4.0).rgb;
+  vec2 slope = (tooth.rg * 2.0 - 1.0) * 0.55;
+  vec3 N = normalize(vWorldNorm);
+  vec3 T1 = normalize(abs(N.z) < 0.9 ? cross(N, vec3(0.0, 0.0, 1.0)) : cross(N, vec3(1.0, 0.0, 0.0)));
+  vec3 B1 = cross(N, T1);
+  col = mix(col, col * 0.55, smoothstep(0.55, 1.0, scorch) * 0.35);
+  N = normalize(N + (T1 * slope.x + B1 * slope.y) * (0.22 + 0.48 * char01));
+
+  // Studio key lighting (raking upper-left daylight/task lamp) + cool fill
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  vec3 Lkey = normalize(vec3(-0.55, 0.65, 0.78));
+  vec3 Lfill = normalize(vec3(0.65, -0.10, 0.65));
+  float ndl = max(dot(N, Lkey), 0.0);
+  float ndf = max(dot(N, Lfill), 0.0);
+  float wrap = max((dot(N, Lkey) + 0.35) / 1.35, 0.0);
+  vec3 lit = col * (vec3(1.65, 1.56, 1.42) * (0.45 * ndl + 0.55 * wrap) +
+                    vec3(0.36, 0.44, 0.58) * ndf + vec3(0.16, 0.19, 0.24));
+
+  // Subtle sheen on resin-coated clean areas (mattes off as char takes over)
+  vec3 H = normalize(Lkey + V);
+  float specBase = mix(0.26, 0.03, charMix) * (1.0 - 0.75 * scorch);
+  float spec = pow(max(dot(N, H), 0.0), mix(42.0, 9.0, charMix)) * specBase;
+  lit += vec3(0.98, 0.96, 0.92) * spec * 0.55;
+
+  // Roughness / blistering visual contrast in scorched zone
+  float blisterPat = texture2D(uSurfaceTex, vUv * 1.7 + 0.31).r;
+  float blister = smoothstep(0.35, 0.90, scorch) * (1.0 - 0.65 * charMix);
+  lit *= 1.0 + (blisterPat - 0.5) * 0.55 * blister * uPaperStyle.y;
+
+  // Warm firelight emitted from active flames glowing on sheet & walls
+  float fireLight = texture2D(uWallLight, clamp(buv * 0.5 + 0.5, 0.0, 1.0)).r;
+  lit += vec3(1.15, 0.44, 0.09) * fireLight * (1.0 - 0.35 * charMix) * uPaperStyle.z;
+
+  // Incandescent smoldering edge glow at the active pyrolysis/char front (orange-red-black crack!)
+  float frontGlow = edgeGlow * smoothstep(0.18, 0.55, heat + char01 * 0.45);
+  vec3 emberRim = mix(vec3(1.45, 0.34, 0.04), vec3(2.40, 1.30, 0.42), clamp(heat * 1.1, 0.0, 1.0));
+  // Subtle glowing orange veins along crumbling char cracks (C between 0.08 and 0.35)
+  float crackVein = smoothstep(0.45, 0.12, solid) * smoothstep(0.25, 0.75, char01) * smoothstep(0.15, 0.55, heat);
+  lit += emberRim * (frontGlow * 1.25 + crackVein * 0.85);
+
+  // Self-shadow darkening on underside/curled concave folds
+  float nz = clamp(N.z, -1.0, 1.0);
+  lit *= mix(0.62, 1.06, smoothstep(-0.65, 0.75, nz));
+
+  #ifdef TONE_MAPPING
+    lit = toneMapping(lit);
+  #endif
+  gl_FragColor = linearToOutputTexel(vec4(lit, 1.0));
+}
+)GLSL";
+
+// Volumetric 3D Flame Gas Raymarcher (texture3D from solver's 16x24x12 gas/flame volume!)
+const char* const kPaperFlameVS = R"GLSL(
+varying vec3 vWorldPos;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)GLSL";
+
+const char* const kPaperFlameFS = R"GLSL(
+varying vec3 vWorldPos;
+uniform sampler3D uFlameTex;   // R=dens, G=gas/temp, B=soot, A=lick
+uniform vec3 uFlameMin;
+uniform vec3 uFlameMax;
+uniform vec4 uFlameParams;     // x=time_s, y=power, z=dayMode, w=0
+uniform vec4 uFlameStyle;      // x=glowGain, y=sootGain, z=flutter, w=0
+
+float pfHash3(vec3 p) {
+  p = fract(p * 0.1031);
+  p += dot(p, p.yzx + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+float pfNoise3(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float n000 = pfHash3(i);
+  float n100 = pfHash3(i + vec3(1, 0, 0));
+  float n010 = pfHash3(i + vec3(0, 1, 0));
+  float n110 = pfHash3(i + vec3(1, 1, 0));
+  float n001 = pfHash3(i + vec3(0, 0, 1));
+  float n101 = pfHash3(i + vec3(1, 0, 1));
+  float n011 = pfHash3(i + vec3(0, 1, 1));
+  float n111 = pfHash3(i + vec3(1, 1, 1));
+  float nx00 = mix(n000, n100, f.x);
+  float nx10 = mix(n010, n110, f.x);
+  float nx01 = mix(n001, n101, f.x);
+  float nx11 = mix(n011, n111, f.x);
+  return mix(mix(nx00, nx10, f.y), mix(nx01, nx11, f.y), f.z);
+}
+
+void main() {
+  vec3 ro = cameraPosition;
+  vec3 rd = normalize(vWorldPos - ro);
+  vec3 bmin = uFlameMin;
+  vec3 bmax = uFlameMax;
+  vec3 safeRd = vec3(abs(rd.x) < 1e-5 ? 1e-5 : rd.x,
+                     abs(rd.y) < 1e-5 ? 1e-5 : rd.y,
+                     abs(rd.z) < 1e-5 ? 1e-5 : rd.z);
+  vec3 t0 = (bmin - ro) / safeRd;
+  vec3 t1 = (bmax - ro) / safeRd;
+  vec3 tsm = min(t0, t1), tbg = max(t0, t1);
+  float tn = max(max(tsm.x, tsm.y), tsm.z);
+  float tf = min(min(tbg.x, tbg.y), tbg.z);
+  if (tn > tf || tf <= 0.0) discard;
+  tn = max(tn, 0.0);
+  float span = tf - tn;
+  const int STEPS = 36;
+  float dt = span / float(STEPS);
+  float t = uFlameParams.x;
+  float power = uFlameParams.y;
+  if (power < 0.008) discard;
+
+  vec3 acc = vec3(0.0);
+  float trans = 1.0;
+  for (int s = 0; s < STEPS; ++s) {
+    float tt = tn + (float(s) + 0.5) * dt;
+    vec3 p = ro + rd * tt;
+    vec3 uvw = (p - bmin) / (bmax - bmin);
+    // Time-scrolling turbulent flame sample
+    vec3 flow = vec3(sin(t * 7.3 + p.y * 4.5) * 0.015, -t * 0.12, 0.0);
+    vec4 raw = texture(uFlameTex, clamp(uvw + flow, 0.0, 1.0));
+    float n1 = pfNoise3(p * 5.2 + vec3(0.0, -t * 2.4, t * 0.4));
+    float n2 = pfNoise3(p * 11.5 + vec3(t * 0.8, -t * 3.8, 2.1));
+    float billow = n1 * 0.62 + n2 * 0.38;
+    float dens = raw.r * (0.55 + 0.75 * billow);
+    if (dens < 0.015) continue;
+    // Thin blue-unlit base vs bright golden-white body vs orange tips (nk412/burn palette!)
+    float gasRoot = smoothstep(0.05, 0.42, raw.g);
+    float unlit = smoothstep(0.55, 0.95, raw.b);
+    float fl = clamp(gasRoot * (0.65 + 0.55 * billow) * (1.0 - 0.55 * unlit), 0.0, 1.0);
+    // Real flame on film palette: dark orange-red thin tips -> amber body -> gold -> cream hottest core
+    vec3 flameCol = mix(vec3(1.15, 0.20, 0.02), vec3(1.45, 0.52, 0.06), smoothstep(0.15, 0.55, fl));
+    flameCol = mix(flameCol, vec3(1.95, 1.28, 0.42), smoothstep(0.55, 0.95, fl));
+    // Dark soot absorption
+    float sootAbs = raw.b * uFlameStyle.y * (0.35 + 0.65 * billow) * dt * 2.8;
+    float emit = fl * dens * dt * 5.8 * uFlameStyle.x * power;
+    acc += trans * flameCol * emit;
+    trans *= exp(-(sootAbs + fl * dens * dt * 1.6));
+    if (trans < 0.02) break;
+  }
+  float alpha = clamp(1.0 - trans, 0.0, 1.0);
+  if (alpha < 0.008 && length(acc) < 0.005) discard;
+  // Premultiplied-friendly alpha output for Normal blending
+  vec3 outCol = acc + vec3(0.06, 0.06, 0.07) * (1.0 - trans) * 0.35;
+  #ifdef TONE_MAPPING
+    outCol = toneMapping(outCol);
+  #endif
+  gl_FragColor = linearToOutputTexel(vec4(outCol, clamp(alpha * 0.92 + length(acc) * 0.25, 0.0, 0.96)));
+}
+)GLSL";
+
+// Folded Thin Sheet Smoke Wisps (nk412/burn signature edge-on bright silver/warm filaments!)
+const char* const kWispVS = R"GLSL(
+attribute vec3 facing;
+attribute vec3 along;
+attribute vec4 look;
+varying vec3 vNormal;
+varying vec3 vAlong;
+varying vec4 vLook;
+varying vec3 vWorldPos;
+void main() {
+  vNormal = normalize(facing + vec3(1e-5));
+  vAlong = normalize(along + vec3(1e-5));
+  vLook = look;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+)GLSL";
+
+const char* const kWispFS = R"GLSL(
+varying vec3 vNormal;
+varying vec3 vAlong;
+varying vec4 vLook;
+varying vec3 vWorldPos;
+uniform vec4 uWispParams;  // x=dayMode, y=roomLight, z=time, w=0
+void main() {
+  if (vLook.a < 0.004) discard;
+  vec3 N = normalize(vNormal);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  float flatOn = abs(dot(N, V));
+  // Seen flat the sheet is barely visible; folded edge-on it catches light as a crisp thin thread!
+  float cover = 1.0 - exp(-vLook.a * 0.62 / (flatOn * 0.85 + 0.14));
+  cover = clamp(cover, 0.0, 0.82);
+  vec3 smokeCol = mix(vec3(0.34, 0.36, 0.40), vec3(0.72, 0.70, 0.68), 1.0 - flatOn);
+  // Warm firelight tint near glowing char base
+  smokeCol += vec3(1.15, 0.46, 0.12) * vLook.r * (1.0 - flatOn * 0.4);
+  #ifdef TONE_MAPPING
+    smokeCol = toneMapping(smokeCol);
+  #endif
+  gl_FragColor = linearToOutputTexel(vec4(smokeCol, cover * 0.72));
+}
+)GLSL";
+
+// Ember & Pale Ash Streak Points (custom shader: glow embers + crisp ash flecks with motion streaks)
+const char* const kSpeckVS = R"GLSL(
+attribute vec4 look;    // rgb=light, a=size_scale
+attribute vec4 travel;  // xyz=velocity, w=emberFlag
+uniform vec4 uSpeckParams; // x=time_s, y=dayMode, z=0, w=0
+varying vec3 vColor;
+varying float vEmber;
+varying float vSeed;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vec4 mvPos = viewMatrix * wp;
+  gl_Position = projectionMatrix * mvPos;
+  vColor = look.rgb;
+  vEmber = travel.w;
+  vSeed = dot(position, vec3(17.3, 31.7, 11.9));
+  float dist = max(0.25, -mvPos.z);
+  float baseSize = mix(1.8, 3.6, look.a) * (vEmber > 0.5 ? 1.25 : 1.0);
+  gl_PointSize = clamp(baseSize * (2.4 / dist), 1.6, 28.0);
+}
+)GLSL";
+
+const char* const kSpeckFS = R"GLSL(
+uniform vec4 uSpeckParams;
+varying vec3 vColor;
+varying float vEmber;
+varying float vSeed;
+void main() {
+  if (uSpeckParams.y > 0.5 && vEmber > 0.5 && vColor.r < 0.05) discard;
+  vec2 p = gl_PointCoord * 2.0 - 1.0;
+  float r2 = dot(p, p);
+  if (r2 > 1.0) discard;
+  float core = exp(-r2 * 3.8);
+  vec3 col = vColor * (0.65 + 0.85 * core);
+  float alpha = clamp(core * (vEmber > 0.5 ? 1.0 : 0.85), 0.0, 1.0);
+  #ifdef TONE_MAPPING
+    col = toneMapping(col);
+  #endif
+  gl_FragColor = linearToOutputTexel(vec4(col, alpha));
+}
+)GLSL";
+
+// Procedural 256x256 Tileable Paper Grain Slope Map (port of nk412/burn tools/make_textures.py FFT band-limited noise)
+fs::TexturePtr proceduralPaperGrainTexture() {
+  constexpr int N = 256;
+  std::vector<std::uint8_t> px(static_cast<std::size_t>(N * N) * 4u, 0u);
+  // Multi-octave tileable periodic hash noise matching paper tooth slope
+  auto tile_noise = [](double u, double v, double freq, std::uint32_t seed) -> float {
+    const double fx = u * freq, fy = v * freq;
+    const int ix = static_cast<int>(std::floor(fx)), iy = static_cast<int>(std::floor(fy));
+    const double tx = fx - ix, ty = fy - iy;
+    const double sx = tx * tx * (3.0 - 2.0 * tx), sy = ty * ty * (3.0 - 2.0 * ty);
+    auto p = [&](int a, int b) -> float {
+      std::uint32_t s = static_cast<std::uint32_t>(a) * 374761393u +
+                        static_cast<std::uint32_t>(b) * 668265263u + seed * 1442695041u;
+      s = (s ^ (s >> 13u)) * 1274126177u; s ^= (s >> 16u);
+      return static_cast<float>((s & 0xFFFFu) / 65535.0);
+    };
+    const float n00 = p(ix, iy), n10 = p(ix + 1, iy), n01 = p(ix, iy + 1), n11 = p(ix + 1, iy + 1);
+    return (n00 + static_cast<float>(sx) * (n10 - n00)) * (1.0f - static_cast<float>(sy)) +
+           (n01 + static_cast<float>(sx) * (n11 - n01)) * static_cast<float>(sy);
+  };
+  for (int y = 0; y < N; ++y) {
+    const double v = static_cast<double>(y) / N;
+    for (int x = 0; x < N; ++x) {
+      const double u = static_cast<double>(x) / N;
+      const float h = 0.55f * tile_noise(u, v, 28.0, 412u) + 0.30f * tile_noise(u, v, 64.0, 913u) +
+                      0.15f * tile_noise(u, v, 128.0, 1777u);
+      const float hx = 0.55f * tile_noise(u + 1.0 / N, v, 28.0, 412u) + 0.30f * tile_noise(u + 1.0 / N, v, 64.0, 913u) +
+                       0.15f * tile_noise(u + 1.0 / N, v, 128.0, 1777u);
+      const float hy = 0.55f * tile_noise(u, v + 1.0 / N, 28.0, 412u) + 0.30f * tile_noise(u, v + 1.0 / N, 64.0, 913u) +
+                       0.15f * tile_noise(u, v + 1.0 / N, 128.0, 1777u);
+      const float sx = std::clamp((hx - h) * 8.0f, -0.5f, 0.5f);
+      const float sy = std::clamp((hy - h) * 8.0f, -0.5f, 0.5f);
+      const float rough = std::clamp(sx * sx + sy * sy, 0.0f, 1.0f);
+      const std::size_t o = static_cast<std::size_t>(y * N + x) * 4u;
+      px[o + 0] = static_cast<std::uint8_t>((sx * 0.5f + 0.5f) * 255.0f + 0.5f);
+      px[o + 1] = static_cast<std::uint8_t>((sy * 0.5f + 0.5f) * 255.0f + 0.5f);
+      px[o + 2] = static_cast<std::uint8_t>(rough * 255.0f + 0.5f);
+      px[o + 3] = 255u;
+    }
+  }
+  auto tex = fs::dataTexture(std::move(px), N, N, fs::PixelFormat::RGBA);
+  tex->wrapS = fs::Wrapping::Repeat;
+  tex->wrapT = fs::Wrapping::Repeat;
+  tex->magFilter = fs::Filter::Linear;
+  tex->minFilter = fs::Filter::LinearMipmapLinear;
+  tex->generateMipmaps = true;
+  tex->flipY = false;
+  tex->name = "paper_procedural_grain_256";
+  return tex;
+}
+
+void uploadPaperBurnTextures(const PaperCombustion3DSolver& sim,
+                             const fs::TexturePtr& burn_tex_a,
+                             const fs::TexturePtr& burn_tex_b) {
+  if (!burn_tex_a || !burn_tex_b) return;
+  const int nx = sim.burnNx(), ny = sim.burnNy();
+  auto& fa = *burn_tex_a->floatData;
+  const auto& bp = sim.burnPixelsRGBA();
+  const std::size_t n = static_cast<std::size_t>(nx * ny) * 4u;
+  if (fa.size() != n) fa.resize(n, 0.0f);
+  for (std::size_t i = 0; i < n; ++i) fa[i] = static_cast<float>(bp[i]) / 255.0f;
+  burn_tex_a->needsUpdate();
+
+  auto& fb = *burn_tex_b->floatData;
+  const auto& st = sim.stainPixelsRGBA();
+  if (fb.size() != n) fb.resize(n, 0.0f);
+  for (std::size_t i = 0; i < n; ++i) fb[i] = static_cast<float>(st[i]) / 255.0f;
+  burn_tex_b->needsUpdate();
+}
+
+void uploadPaperFlameVolume(const PaperCombustion3DSolver& sim, const fs::TexturePtr& tex) {
+  if (!tex || !tex->data) return;
+  const auto& src = sim.gas3DVolumeRGBA();
+  auto& dst = *tex->data;
+  if (dst.size() != src.size()) dst.resize(src.size(), 0u);
+  for (std::size_t i = 0; i < src.size(); ++i) {
+    dst[i] = static_cast<std::uint8_t>(std::clamp(src[i], 0.0f, 1.0f) * 255.0f + 0.5f);
+  }
+  tex->needsUpdate();
+}
+
+}  // namespace
+
+void setPaperBurnCameraView(PaperBurnPeScene& pe_scene, const PaperCombustion3DSolver& sim, int view_idx) {
+  if (!pe_scene.camera) return;
+  pe_scene.view_mode = std::clamp(view_idx, 0, 3);
+  const double hw = sim.halfWidthCm();
+  const double hh = sim.halfHeightCm();
+  switch (pe_scene.view_mode) {
+    case 1:  // Macro Char & Flame Edge close-up
+      pe_scene.camera->position.set(2.2, -hh * 0.45, 5.6);
+      pe_scene.camera->lookAt(fs::Vector3(0.0, -hh * 0.2, 0.0));
+      break;
+    case 2:  // Holes burned through against teal wall
+      pe_scene.camera->position.set(-1.5, 0.6, 8.2);
+      pe_scene.camera->lookAt(fs::Vector3(0.0, 0.0, -2.0));
+      break;
+    case 3:  // Side angle revealing 3D thermal curl, blister & detached flakes
+      pe_scene.camera->position.set(hw + 5.2, 0.4, 3.6);
+      pe_scene.camera->lookAt(fs::Vector3(-0.4, -0.2, 0.0));
+      break;
+    case 0:
+    default:  // Studio 3/4 Hero framing the 15.2 cm burning print & wall firelight
+      pe_scene.camera->position.set(4.8, 1.1, 11.4);
+      pe_scene.camera->lookAt(fs::Vector3(0.0, 0.15, -0.8));
+      break;
+  }
+}
+
+PaperBurnPeScene buildPaperBurn3DPEScene(const PaperCombustion3DSolver& sim) {
+  PaperBurnPeScene out{};
+  out.scene = fs::make<fs::Scene>();
+  out.scene->name = "ms_paper_combustion_147";
+  out.scene->background = fs::Color(0x14161bu);
+  out.camera = fs::perspectiveCamera(38.0, 16.0 / 10.0, 0.1, 120.0);
+
+  // Warm outdoor/dusk key light + cool fill + real fireside PointLight
+  auto amb = fs::ambientLight(fs::Color(0x303848u), 0.62);
+  out.scene->add(amb);
+  auto key = fs::directionalLight(fs::Color(0xfff1dcu), 1.15);
+  key->position.set(-7.5, 9.5, 11.0);
+  out.scene->add(key);
+  auto fill = fs::directionalLight(fs::Color(0x7aa8d8u), 0.45);
+  fill->position.set(8.0, -2.0, 9.0);
+  out.scene->add(fill);
+
+  out.fire_light = fs::pointLight(fs::Color(0xff7c22u), 1.6, 14.0, 1.6);
+  out.fire_light->position.set(0.0, -2.2, 1.35);
+  out.scene->add(out.fire_light);
+
+  // Studio table + backing teal/charcoal wall matching nk412/burn showcase
+  {
+    fs::MaterialParams bp{};
+    bp.color = fs::Color(0x16242eu);
+    bp.specular = fs::Color(0x3f5c70u);
+    bp.shininess = 32.0;
+    auto wall_mesh = fs::make<fs::Mesh>(fs::boxGeometry(28.0, 20.0, 0.25), fs::phong(bp));
+    wall_mesh->position.set(0.0, 0.0, -3.6);
+    out.scene->add(wall_mesh);
+
+    fs::MaterialParams tb{};
+    tb.color = fs::Color(0x181a1fu);
+    tb.specular = fs::Color(0x4a5568u);
+    tb.shininess = 46.0;
+    auto table = fs::make<fs::Mesh>(fs::boxGeometry(28.0, 0.25, 10.0), fs::phong(tb));
+    table->position.set(0.0, -sim.halfHeightCm() - 1.15, 1.4);
+    out.scene->add(table);
+
+    // Soft studio cream mat/frame resting behind the photo so burnt holes reveal warm backlit paper backdrop!
+    fs::MaterialParams bk{};
+    bk.color = fs::Color(0xc8c4b8u);
+    bk.specular = fs::Color(0xffffffu);
+    bk.shininess = 18.0;
+    auto backdrop = fs::make<fs::Mesh>(fs::planeGeometry(sim.halfWidthCm() * 2.7, sim.halfHeightCm() * 2.7), fs::phong(bk));
+    backdrop->position.set(0.0, 0.0, -0.42);
+    out.scene->add(backdrop);
+  }
+
+  // 1. Dynamic Deformable PBD Paper Sheet Mesh (initialized with static indices, updated each sync)
+  {
+    const int gx = sim.sheetGx(), gy = sim.sheetGy();
+    std::vector<float> pos, nrm, uvs;
+    std::vector<std::uint32_t> idx;
+    pos.reserve(static_cast<std::size_t>(gx * gy) * 3u);
+    nrm.reserve(static_cast<std::size_t>(gx * gy) * 3u);
+    uvs.reserve(static_cast<std::size_t>(gx * gy) * 2u);
+    const auto& sp = sim.sheetPosXYZW();
+    const auto& sn = sim.sheetNormalXYZ();
+    for (int j = 0; j < gy; ++j) {
+      for (int i = 0; i < gx; ++i) {
+        const int k = j * gx + i;
+        pos.push_back(sp[static_cast<std::size_t>(k) * 4u + 0u]);
+        pos.push_back(sp[static_cast<std::size_t>(k) * 4u + 1u]);
+        pos.push_back(sp[static_cast<std::size_t>(k) * 4u + 2u]);
+        nrm.push_back(sn[static_cast<std::size_t>(k) * 3u + 0u]);
+        nrm.push_back(sn[static_cast<std::size_t>(k) * 3u + 1u]);
+        nrm.push_back(sn[static_cast<std::size_t>(k) * 3u + 2u]);
+        uvs.push_back(static_cast<float>(i) / static_cast<float>(std::max(1, gx - 1)));
+        uvs.push_back(static_cast<float>(j) / static_cast<float>(std::max(1, gy - 1)));
+      }
+    }
+    const auto& mem = sim.sheetMember();
+    for (int j = 0; j + 1 < gy; ++j) {
+      for (int i = 0; i + 1 < gx; ++i) {
+        const int k00 = j * gx + i, k10 = k00 + 1, k01 = k00 + gx, k11 = k01 + 1;
+        if (!mem[static_cast<std::size_t>(k00)] || !mem[static_cast<std::size_t>(k10)] ||
+            !mem[static_cast<std::size_t>(k01)] || !mem[static_cast<std::size_t>(k11)]) continue;
+        idx.push_back(static_cast<std::uint32_t>(k00));
+        idx.push_back(static_cast<std::uint32_t>(k10));
+        idx.push_back(static_cast<std::uint32_t>(k11));
+        idx.push_back(static_cast<std::uint32_t>(k00));
+        idx.push_back(static_cast<std::uint32_t>(k11));
+        idx.push_back(static_cast<std::uint32_t>(k01));
+      }
+    }
+    out.static_sheet_indices_size = idx.size();
+
+    out.burn_tex_a = fs::dataTextureFloat(
+        std::vector<float>(static_cast<std::size_t>(sim.burnNx() * sim.burnNy()) * 4u, 0.0f),
+        sim.burnNx(), sim.burnNy(), fs::PixelFormat::RGBA);
+    out.burn_tex_a->magFilter = fs::Filter::Linear;
+    out.burn_tex_a->minFilter = fs::Filter::Linear;
+    out.burn_tex_a->generateMipmaps = false;
+    out.burn_tex_a->wrapS = fs::Wrapping::ClampToEdge;
+    out.burn_tex_a->wrapT = fs::Wrapping::ClampToEdge;
+    out.burn_tex_a->flipY = false;
+
+    out.burn_tex_b = fs::dataTextureFloat(
+        std::vector<float>(static_cast<std::size_t>(sim.burnNx() * sim.burnNy()) * 4u, 0.0f),
+        sim.burnNx(), sim.burnNy(), fs::PixelFormat::RGBA);
+    out.burn_tex_b->magFilter = fs::Filter::Linear;
+    out.burn_tex_b->minFilter = fs::Filter::Linear;
+    out.burn_tex_b->generateMipmaps = false;
+    out.burn_tex_b->wrapS = fs::Wrapping::ClampToEdge;
+    out.burn_tex_b->wrapT = fs::Wrapping::ClampToEdge;
+    out.burn_tex_b->flipY = false;
+
+    out.surface_tex = proceduralPaperGrainTexture();
+    out.wall_light_tex = fs::dataTexture(
+        std::vector<std::uint8_t>(static_cast<std::size_t>(PaperCombustion3DSolver::kLightMapW *
+                                                           PaperCombustion3DSolver::kLightMapH) * 4u, 0u),
+        PaperCombustion3DSolver::kLightMapW, PaperCombustion3DSolver::kLightMapH, fs::PixelFormat::RGBA);
+    out.wall_light_tex->wrapS = fs::Wrapping::ClampToEdge;
+    out.wall_light_tex->wrapT = fs::Wrapping::ClampToEdge;
+    out.wall_light_tex->magFilter = fs::Filter::Linear;
+    out.wall_light_tex->minFilter = fs::Filter::Linear;
+    out.wall_light_tex->generateMipmaps = false;
+    out.wall_light_tex->flipY = false;
+
+    out.sheet_params_u = fs::uniform(fs::Vector4(0.0, sim.halfWidthCm(), sim.halfHeightCm(), 0.0));
+    std::map<std::string, fs::UniformPtr> umap;
+    umap["uBurnTex"] = fs::uniform(out.burn_tex_a);
+    umap["uStainTex"] = fs::uniform(out.burn_tex_b);
+    umap["uSurfaceTex"] = fs::uniform(out.surface_tex);
+    umap["uWallLight"] = fs::uniform(out.wall_light_tex);
+    umap["uPaperParams"] = out.sheet_params_u;
+    umap["uPaperStyle"] = fs::uniform(fs::Vector4(1.0, 1.0, 1.0, 0.0));
+    fs::MaterialParams mp{};
+    mp.side = fs::Side::Double;
+    mp.transparent = false;
+    mp.toneMapped = true;
+    mp.name = "paper_burn_sheet_3d";
+    auto smat = fs::shaderMaterial(kPaper3DVS, kPaper3DFS, std::move(umap), mp);
+    auto geo = fs::make<fs::BufferGeometry>();
+    auto pa = fs::attr(std::move(pos), 3); pa->setDynamic();
+    auto na = fs::attr(std::move(nrm), 3); na->setDynamic();
+    geo->setAttribute("position", std::move(pa));
+    geo->setAttribute("normal", std::move(na));
+    geo->setAttribute("uv", fs::attr(std::move(uvs), 2));
+    geo->setIndex(idx);
+    geo->computeBoundingSphere();
+    out.sheet_mesh = fs::make<fs::Mesh>(std::move(geo), std::move(smat));
+    out.sheet_mesh->frustumCulled = false;
+    out.scene->add(out.sheet_mesh);
+
+    // 2. Torn-off Flakes Mesh (dynamic rebuilt geometry each sync, char->ash vertex colors!)
+    fs::MaterialParams fmp{};
+    fmp.vertexColors = true;
+    fmp.specular = fs::Color(0x666666u);
+    fmp.shininess = 12.0;
+    fmp.emissive = fs::Color(0x3a1002u);
+    fmp.emissiveIntensity = 0.55;
+    fmp.side = fs::Side::Double;
+    fmp.name = "paper_burn_flakes";
+    out.flake_mesh = fs::make<fs::Mesh>(fs::make<fs::BufferGeometry>(), fs::phong(fmp));
+    out.flake_mesh->frustumCulled = false;
+    out.scene->add(out.flake_mesh);
+
+    // 3. 3D Volumetric Flame Gas Raymarcher
+    out.flame_vol_tex = fs::dataTexture3D(
+        std::vector<std::uint8_t>(static_cast<std::size_t>(PaperCombustion3DSolver::kGasNx *
+                                                           PaperCombustion3DSolver::kGasNy *
+                                                           PaperCombustion3DSolver::kGasNz) * 4u, 0u),
+        PaperCombustion3DSolver::kGasNx, PaperCombustion3DSolver::kGasNy, PaperCombustion3DSolver::kGasNz,
+        fs::PixelFormat::RGBA);
+    out.flame_vol_tex->wrapS = fs::Wrapping::ClampToEdge;
+    out.flame_vol_tex->wrapT = fs::Wrapping::ClampToEdge;
+    out.flame_vol_tex->wrapR = fs::Wrapping::ClampToEdge;
+    out.flame_vol_tex->magFilter = fs::Filter::Linear;
+    out.flame_vol_tex->minFilter = fs::Filter::Linear;
+    out.flame_vol_tex->generateMipmaps = false;
+    out.flame_vol_tex->flipY = false;
+
+    const double fw = sim.halfWidthCm() * 2.1;
+    const double fh = sim.halfHeightCm() * 2.4;
+    const double fd = 4.6;
+    out.flame_params_u = fs::uniform(fs::Vector4(0.0, 1.0, 0.0, 0.0));
+    std::map<std::string, fs::UniformPtr> f_umap;
+    f_umap["uFlameTex"] = fs::uniform(out.flame_vol_tex);
+    f_umap["uFlameMin"] = fs::uniform(fs::Vector3(-0.5 * fw, -0.5 * fh, -0.45 * fd));
+    f_umap["uFlameMax"] = fs::uniform(fs::Vector3(+0.5 * fw, +0.5 * fh + 2.6, +0.45 * fd));
+    f_umap["uFlameParams"] = out.flame_params_u;
+    f_umap["uFlameStyle"] = fs::uniform(fs::Vector4(1.15, 0.85, 1.0, 0.0));
+    fs::MaterialParams fp{};
+    fp.transparent = true;
+    fp.depthTest = true;
+    fp.depthWrite = false;
+    fp.side = fs::Side::Front;
+    fp.blending = fs::Blending::Normal;
+    fp.toneMapped = true;
+    fp.fog = false;
+    fp.name = "paper_flame_3d_raymarcher";
+    auto fmat = fs::shaderMaterial(kPaperFlameVS, kPaperFlameFS, std::move(f_umap), fp);
+    out.flame_volume_mesh = fs::make<fs::Mesh>(fs::boxGeometry(fw, fh, fd), std::move(fmat));
+    out.flame_volume_mesh->position.set(0.0, 1.25, 0.0);
+    out.flame_volume_mesh->renderOrder = 22;
+    out.flame_volume_mesh->frustumCulled = false;
+    out.scene->add(out.flame_volume_mesh);
+
+    // 4. Folded Thin-Sheet Smoke Wisps Mesh
+    {
+      const int nv = sim.wispVertCount();
+      const int wisps = PaperCombustion3DSolver::kMaxWisps;
+      const int rows = PaperCombustion3DSolver::kWispRows;
+      const int across = PaperCombustion3DSolver::kWispAcross;
+      std::vector<float> wpos(nv * 3, 0.0f), wface(nv * 3, 0.0f), walong(nv * 3, 0.0f), wlook(nv * 4, 0.0f);
+      std::vector<std::uint32_t> widx;
+      widx.reserve(static_cast<std::size_t>(wisps * (rows - 1) * (across - 1)) * 6u);
+      for (int n = 0; n < wisps; ++n) {
+        const std::uint32_t base = static_cast<std::uint32_t>(n * rows * across);
+        for (int r = 0; r + 1 < rows; ++r) {
+          for (int c = 0; c + 1 < across; ++c) {
+            const std::uint32_t v00 = base + static_cast<std::uint32_t>(r * across + c);
+            const std::uint32_t v10 = v00 + 1u;
+            const std::uint32_t v01 = v00 + static_cast<std::uint32_t>(across);
+            const std::uint32_t v11 = v01 + 1u;
+            widx.push_back(v00); widx.push_back(v10); widx.push_back(v11);
+            widx.push_back(v00); widx.push_back(v11); widx.push_back(v01);
+          }
+        }
+      }
+      std::map<std::string, fs::UniformPtr> w_umap;
+      out.wisp_time_u = fs::uniform(fs::Vector4(0.0, 0.0, 0.0, 0.0));
+      w_umap["uWispParams"] = out.wisp_time_u;
+      fs::MaterialParams wp{};
+      wp.transparent = true;
+      wp.depthTest = true;
+      wp.depthWrite = false;
+      wp.side = fs::Side::Double;
+      wp.blending = fs::Blending::Normal;
+      wp.toneMapped = true;
+      wp.fog = false;
+      wp.name = "paper_smoke_wisps_3d";
+      auto wmat = fs::shaderMaterial(kWispVS, kWispFS, std::move(w_umap), wp);
+      auto wgeo = fs::make<fs::BufferGeometry>();
+      auto pa = fs::attr(std::move(wpos), 3); pa->setDynamic();
+      auto fa = fs::attr(std::move(wface), 3); fa->setDynamic();
+      auto aa = fs::attr(std::move(walong), 3); aa->setDynamic();
+      auto la = fs::attr(std::move(wlook), 4); la->setDynamic();
+      wgeo->setAttribute("position", std::move(pa));
+      wgeo->setAttribute("facing", std::move(fa));
+      wgeo->setAttribute("along", std::move(aa));
+      wgeo->setAttribute("look", std::move(la));
+      wgeo->setIndex(widx);
+      out.wisp_mesh = fs::make<fs::Mesh>(std::move(wgeo), std::move(wmat));
+      out.wisp_mesh->renderOrder = 26;
+      out.wisp_mesh->frustumCulled = false;
+      out.scene->add(out.wisp_mesh);
+    }
+
+    // 5. Ember & Pale Ash Streak Point Cloud
+    {
+      out.speck_time_u = fs::uniform(fs::Vector4(0.0, 0.0, 0.0, 0.0));
+      std::map<std::string, fs::UniformPtr> s_umap;
+      s_umap["uSpeckParams"] = out.speck_time_u;
+      fs::MaterialParams sp{};
+      sp.transparent = true;
+      sp.depthTest = true;
+      sp.depthWrite = false;
+      sp.blending = fs::Blending::Additive;
+      sp.toneMapped = true;
+      sp.fog = false;
+      sp.name = "paper_embers_ash_points";
+      auto smat = fs::shaderMaterial(kSpeckVS, kSpeckFS, std::move(s_umap), sp);
+      auto sgeo = fs::make<fs::BufferGeometry>();
+      auto pa = fs::attr(std::vector<float>(1024 * 3, 0.0f), 3); pa->setDynamic();
+      auto la = fs::attr(std::vector<float>(1024 * 4, 0.0f), 4); la->setDynamic();
+      auto ta = fs::attr(std::vector<float>(1024 * 4, 0.0f), 4); ta->setDynamic();
+      sgeo->setAttribute("position", std::move(pa));
+      sgeo->setAttribute("look", std::move(la));
+      sgeo->setAttribute("travel", std::move(ta));
+      auto pts = fs::make<fs::Points>(std::move(sgeo), std::move(smat));
+      pts->frustumCulled = false;
+      pts->visible = false;
+      out.speck_points = pts;
+      out.scene->add(out.speck_points);
+    }
+  }
+
+  setPaperBurnCameraView(out, sim, 0);
+  syncPaperBurn3DPEScene(out, sim);
+  return out;
+}
+
+void syncPaperBurn3DPEScene(PaperBurnPeScene& pe_scene, const PaperCombustion3DSolver& sim) {
+  const auto& sum = sim.summary();
+
+  // 1. Upload burn field float textures, stain/soot, 3D flame gas, and wall firelight map
+  uploadPaperBurnTextures(sim, pe_scene.burn_tex_a, pe_scene.burn_tex_b);
+  uploadPaperFlameVolume(sim, pe_scene.flame_vol_tex);
+  if (pe_scene.wall_light_tex && pe_scene.wall_light_tex->data) {
+    const auto& wl = sim.wallFirelightRGBA();
+    auto& dst = *pe_scene.wall_light_tex->data;
+    if (dst.size() == wl.size()) {
+      dst = wl;
+      pe_scene.wall_light_tex->needsUpdate();
+    }
+  }
+
+  // 2. Update deformable PBD sheet positions & normals
+  if (pe_scene.sheet_mesh && pe_scene.sheet_mesh->geometry) {
+    auto* geo = pe_scene.sheet_mesh->geometry.get();
+    const auto& sp = sim.sheetPosXYZW();
+    const auto& sn = sim.sheetNormalXYZ();
+    const int gx = sim.sheetGx(), gy = sim.sheetGy();
+    const auto& mem = sim.sheetMember();
+    if (auto pa = geo->getAttribute("position")) {
+      if (pa->f32.size() == static_cast<std::size_t>(gx * gy) * 3u) {
+        for (int k = 0; k < gx * gy; ++k) {
+          pa->f32[static_cast<std::size_t>(k) * 3u + 0u] = sp[static_cast<std::size_t>(k) * 4u + 0u];
+          pa->f32[static_cast<std::size_t>(k) * 3u + 1u] = sp[static_cast<std::size_t>(k) * 4u + 1u];
+          pa->f32[static_cast<std::size_t>(k) * 3u + 2u] = sp[static_cast<std::size_t>(k) * 4u + 2u];
+        }
+        pa->needsUpdate();
+      }
+    }
+    if (auto na = geo->getAttribute("normal")) {
+      if (na->f32.size() == static_cast<std::size_t>(gx * gy) * 3u) {
+        for (int k = 0; k < gx * gy; ++k) {
+          na->f32[static_cast<std::size_t>(k) * 3u + 0u] = sn[static_cast<std::size_t>(k) * 3u + 0u];
+          na->f32[static_cast<std::size_t>(k) * 3u + 1u] = sn[static_cast<std::size_t>(k) * 3u + 1u];
+          na->f32[static_cast<std::size_t>(k) * 3u + 2u] = sn[static_cast<std::size_t>(k) * 3u + 2u];
+        }
+        na->needsUpdate();
+      }
+    }
+    // Rebuild index buffer only when a flake detaches (member mask changes)
+    std::vector<std::uint32_t> idx;
+    idx.reserve(static_cast<std::size_t>(pe_scene.static_sheet_indices_size));
+    for (int j = 0; j + 1 < gy; ++j) {
+      for (int i = 0; i + 1 < gx; ++i) {
+        const int k00 = j * gx + i, k10 = k00 + 1, k01 = k00 + gx, k11 = k01 + 1;
+        if (!mem[static_cast<std::size_t>(k00)] || !mem[static_cast<std::size_t>(k10)] ||
+            !mem[static_cast<std::size_t>(k01)] || !mem[static_cast<std::size_t>(k11)]) continue;
+        idx.push_back(static_cast<std::uint32_t>(k00));
+        idx.push_back(static_cast<std::uint32_t>(k10));
+        idx.push_back(static_cast<std::uint32_t>(k11));
+        idx.push_back(static_cast<std::uint32_t>(k00));
+        idx.push_back(static_cast<std::uint32_t>(k11));
+        idx.push_back(static_cast<std::uint32_t>(k01));
+      }
+    }
+    if (idx.empty()) {
+      idx = {0, 0, 0};
+    }
+    geo->setIndex(idx);
+  }
+
+  // 3. Update detached torn burning flakes mesh (transforms every alive flake's vertices + char->ash colors)
+  if (pe_scene.flake_mesh && pe_scene.flake_mesh->geometry) {
+    std::vector<float> fpos, fnrm, fuv, fcol;
+    const auto& poses = sim.flakes();
+    const auto& flp = sim.flakeLocalPosXYZW();
+    const auto& fln = sim.flakeLocalNormalXYZ();
+    const auto& flc = sim.flakeLocalChar();
+    const auto& fli = sim.flakeIndices();
+    int alive_vertex_total = 0;
+    for (const auto& p : poses) {
+      if (p.alive && p.vertex_count > 0) alive_vertex_total += p.vertex_count;
+    }
+    fpos.reserve(static_cast<std::size_t>(alive_vertex_total) * 3u);
+    fnrm.reserve(static_cast<std::size_t>(alive_vertex_total) * 3u);
+    fuv.reserve(static_cast<std::size_t>(alive_vertex_total) * 2u);
+    fcol.reserve(static_cast<std::size_t>(alive_vertex_total) * 3u);
+    for (std::size_t fi = 0; fi < poses.size(); ++fi) {
+      const auto& p = poses[fi];
+      if (!p.alive || p.vertex_count <= 0) continue;
+      const std::size_t voff = static_cast<std::size_t>(p.vertex_offset) * 4u;
+      const std::uint32_t base = static_cast<std::uint32_t>(fpos.size() / 3u);
+      const float qx = p.qx, qy = p.qy, qz = p.qz, qw = p.qw;
+      const float ash = std::clamp(p.ash, 0.0f, 1.0f);
+      const float cr = 0.035f + (0.58f - 0.035f) * ash;
+      const float cg = 0.030f + (0.56f - 0.030f) * ash;
+      const float cb = 0.028f + (0.54f - 0.028f) * ash;
+      for (int vi = 0; vi < p.vertex_count; ++vi) {
+        const std::size_t off = voff + static_cast<std::size_t>(vi) * 4u;
+        float lx = flp[off + 0u], ly = flp[off + 1u], lz = flp[off + 2u];
+        lz += 0.03f * (lx * lx + ly * ly) * 0.1f;
+        const float tx = 2.0f * (qy * lz - qz * ly);
+        const float ty = 2.0f * (qz * lx - qx * lz);
+        const float tz = 2.0f * (qx * ly - qy * lx);
+        const float wx = p.cx + lx + qw * tx + (qy * tz - qz * ty);
+        const float wy = p.cy + ly + qw * ty + (qz * tx - qx * tz);
+        const float wz = p.cz + lz + qw * tz + (qx * ty - qy * tx);
+        fpos.push_back(wx); fpos.push_back(wy); fpos.push_back(wz);
+        const std::size_t voff3 = static_cast<std::size_t>(p.vertex_offset) * 3u;
+        const std::size_t noff = voff3 + static_cast<std::size_t>(vi) * 3u;
+        if (noff + 2u < fln.size()) {
+          // Rotate local normal by flake quaternion
+          const float nx = fln[noff + 0u], ny = fln[noff + 1u], nz = fln[noff + 2u];
+          const float ntx = 2.0f * (qy * nz - qz * ny);
+          const float nty = 2.0f * (qz * nx - qx * nz);
+          const float ntz = 2.0f * (qx * ny - qy * nx);
+          fnrm.push_back(nx + qw * ntx + (qy * ntz - qz * nty));
+          fnrm.push_back(ny + qw * nty + (qz * ntx - qx * ntz));
+          fnrm.push_back(nz + qw * ntz + (qx * nty - qy * ntx));
+        } else {
+          fnrm.push_back(0.0f); fnrm.push_back(0.0f); fnrm.push_back(1.0f);
+        }
+        const std::size_t coff = voff3 + static_cast<std::size_t>(vi);
+        const float ch = (coff < flc.size()) ? (static_cast<float>(flc[coff]) / 255.0f) : 0.8f;
+        // Slightly lighter grey on charred edges
+        fcol.push_back(cr * (0.85f + 0.30f * ch));
+        fcol.push_back(cg * (0.85f + 0.30f * ch));
+        fcol.push_back(cb * (0.85f + 0.30f * ch));
+        fuv.push_back(static_cast<float>(vi % 2));
+        fuv.push_back(static_cast<float>((vi / 2) % 2));
+      }
+      // Direct use of solver's prebuilt quad indices (global vertex offsets match poses order!)
+      if (base == p.vertex_offset) {
+        (void)base;
+      }
+    }
+    std::vector<std::uint32_t> fidx;
+    if (alive_vertex_total > 0 && !fli.empty()) {
+      fidx.reserve(fli.size());
+      for (std::uint32_t idx_v : fli) {
+        if (static_cast<int>(idx_v) < alive_vertex_total) fidx.push_back(idx_v);
+      }
+    }
+    if (fpos.empty() || fidx.empty()) {
+      fpos = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+      fnrm = {0, 0, 1, 0, 0, 1, 0, 0, 1};
+      fcol = {0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f};
+      fuv = {0, 0, 1, 0, 0, 1};
+      fidx = {0, 1, 2};
+    }
+    auto& fgeo = *pe_scene.flake_mesh->geometry;
+    fgeo.setAttribute("position", fs::attr(std::move(fpos), 3));
+    fgeo.setAttribute("normal", fs::attr(std::move(fnrm), 3));
+    fgeo.setAttribute("color", fs::attr(std::move(fcol), 3));
+    fgeo.setAttribute("uv", fs::attr(std::move(fuv), 2));
+    fgeo.setIndex(fidx);
+    fgeo.computeBoundingSphere();
+    pe_scene.flake_mesh->visible = (alive_vertex_total > 0 && !fli.empty());
+  }
+
+  // 4. Update volumetric flame params & firelight
+  if (pe_scene.sheet_params_u) {
+    pe_scene.sheet_params_u->value = fs::Vector4(sum.sim_time_s, sim.halfWidthCm(), sim.halfHeightCm(), sum.day_mode ? 1.0 : 0.0);
+  }
+  if (pe_scene.flame_params_u) {
+    pe_scene.flame_params_u->value = fs::Vector4(sum.sim_time_s, std::max(0.01, sum.fire_block_power_sum * 8.0), sum.day_mode ? 1.0 : 0.0, 0.0);
+  }
+  if (pe_scene.flame_volume_mesh) {
+    pe_scene.flame_volume_mesh->visible = (sum.fire_block_power_sum > 0.002f);
+  }
+  if (pe_scene.fire_light) {
+    // Place point light at hottest burning fire block centroid
+    double px = 0.0, py = -sim.halfHeightCm() * 0.5, pw_sum = 1e-4;
+    for (const auto& b : sim.fireBlocks()) {
+      if (b.power > 0.005f) {
+        px += b.x_cm * b.power;
+        py += b.y_cm * b.power;
+        pw_sum += b.power;
+      }
+    }
+    pe_scene.fire_light->position.set(px / pw_sum, py / pw_sum + 0.6, 1.5);
+    pe_scene.fire_light->intensity = std::clamp(1.2 + sum.fire_block_power_sum * 16.0, 0.4, 3.8);
+  }
+
+  // 5. Update folded smoke wisps geometry & uniforms
+  if (pe_scene.wisp_time_u) {
+    pe_scene.wisp_time_u->value = fs::Vector4(sum.day_mode ? 1.0 : 0.0, 0.5, sum.sim_time_s, 0.0);
+  }
+  if (pe_scene.wisp_mesh && pe_scene.wisp_mesh->geometry) {
+    auto* wgeo = pe_scene.wisp_mesh->geometry.get();
+    const auto& wp = sim.wispPositionsXYZ();
+    const auto& wf = sim.wispFacingXYZ();
+    const auto& wa = sim.wispAlongXYZ();
+    const auto& wl = sim.wispLookRGBA();
+    if (auto pa = wgeo->getAttribute("position")) {
+      if (pa->f32.size() == wp.size()) { pa->f32 = wp; pa->needsUpdate(); }
+    }
+    if (auto fa = wgeo->getAttribute("facing")) {
+      if (fa->f32.size() == wf.size()) { fa->f32 = wf; fa->needsUpdate(); }
+    }
+    if (auto aa = wgeo->getAttribute("along")) {
+      if (aa->f32.size() == wa.size()) { aa->f32 = wa; aa->needsUpdate(); }
+    }
+    if (auto la = wgeo->getAttribute("look")) {
+      if (la->f32.size() == wl.size()) { la->f32 = wl; la->needsUpdate(); }
+    }
+    pe_scene.wisp_mesh->visible = (sum.active_wisps > 0);
+  }
+
+  // 6. Update ember & ash streak points
+  if (pe_scene.speck_time_u) {
+    pe_scene.speck_time_u->value = fs::Vector4(sum.sim_time_s, sum.day_mode ? 1.0 : 0.0, 0.0, 0.0);
+  }
+  if (pe_scene.speck_points && pe_scene.speck_points->geometry) {
+    auto* sgeo = pe_scene.speck_points->geometry.get();
+    std::vector<float> sp_pos, sp_look, sp_trav;
+    sp_pos.reserve(1024 * 3);
+    sp_look.reserve(1024 * 4);
+    sp_trav.reserve(1024 * 4);
+    for (const auto& s : sim.specks()) {
+      if (!s.alive || sp_pos.size() >= 1024 * 3) continue;
+      sp_pos.push_back(s.x); sp_pos.push_back(s.y); sp_pos.push_back(s.z);
+      sp_look.push_back(s.r); sp_look.push_back(s.g); sp_look.push_back(s.b); sp_look.push_back(s.size_scale);
+      sp_trav.push_back(s.vx); sp_trav.push_back(s.vy); sp_trav.push_back(s.vz); sp_trav.push_back(s.ember);
+    }
+    const int cnt = static_cast<int>(sp_pos.size() / 3u);
+    if (cnt < 3) {
+      sp_pos = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+      sp_look = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+      sp_trav = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    }
+    sgeo->setAttribute("position", fs::attr(std::move(sp_pos), 3));
+    sgeo->setAttribute("look", fs::attr(std::move(sp_look), 4));
+    sgeo->setAttribute("travel", fs::attr(std::move(sp_trav), 4));
+    sgeo->setDrawRange(0, cnt < 3 ? 0 : cnt);
+    pe_scene.speck_points->visible = (cnt > 0);
   }
 
   if (pe_scene.scene) pe_scene.scene->updateMatrixWorld(true);

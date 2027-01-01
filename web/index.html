@@ -171,6 +171,7 @@
     <button class="tab" data-tab="quantum_computing_bloch_62" data-cat="quantum" data-i18n="showcase.quantum_computing_bloch_62">3D Multi-Qubit Bloch Sphere Quantum Computing Lab (Rabi Flopping, Bell CHSH Violation &amp; T1/T2 Decoherence)</button>
     <button class="tab" data-tab="lens_shape_atlas_ghost_63" data-cat="optics" data-i18n="showcase.lens_shape_atlas_ghost_63">Smartphone Lens Shape Atlas &amp; Stray-Light Ghost Lab (9 Singlet Forms Including Diverging, Conic SA Nulling, MTF &amp; Fresnel Ghosts)</button>
     <button class="tab" data-tab="wtc_forensic_megasim_64" data-cat="civil" data-i18n="showcase.wtc_forensic_megasim_64">WTC 1/2 &amp; Boeing 767-200ER Millimeter-Scale Unscripted Forensic Megasimulation (NIST NCSTAR 1: 110 Stories, Impact, Fire, Creep &amp; Collapse/Survival)</button>
+    <button class="tab" data-tab="burning_paper_3d_65" data-cat="structures" data-i18n="showcase.burning_paper_3d_65">Real-Time 3D Burning Paper Lab (0.4 mm Burn Field, Flame Climb, Scorch/Stain, PBD Curl &amp; Tearing, Flakes &amp; 3D Volumetric Flame)</button>
   </nav>
 
   <main class="workspace">
@@ -4973,6 +4974,50 @@ G01 X-110 Y20 Z-24</textarea>
         </div>
       </div>
 
+      <div id="panel-m103" class="control-panel hidden">
+        <label class="field"><span data-i18n="ui.m103_preset">Paper Stock &amp; Burn Regime</span>
+          <select id="inp-m103-preset">
+            <option value="coated_photo">Resin-Coated 6-Inch Photo Print (Blister Coat, Natural Curl)</option>
+            <option value="dry_letter">Uncoated Dry Letter Sheet (Rapid Propagation &amp; Brittle Crack)</option>
+            <option value="thin_tissue">Thin Translucent Tissue Sheet (Fast Burn, Tight Curl &amp; Flakes)</option>
+            <option value="wind_photo">Wind-Fanned Coated Photo Print (Strong Draught)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="ui.m103_view">3D Camera View</span>
+          <select id="inp-m103-view">
+            <option value="0" selected>Studio 3/4 Hero (Burning Print &amp; Firelight)</option>
+            <option value="1">Macro Char Edge &amp; Flame Front</option>
+            <option value="2">Holes Burned Through vs Backdrop</option>
+            <option value="3">Side Elevation (Thermal Curl &amp; Detached Flakes)</option>
+          </select>
+        </label>
+        <label class="field"><span><span data-i18n="ui.m103_wind">Wind Lean Factor</span>: <strong id="val-m103-wind">0.25</strong></span>
+          <input id="inp-m103-wind" type="range" min="0.05" max="0.85" step="0.01" value="0.25" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m103_pace">Burn Rate Scale (x)</span>: <strong id="val-m103-pace">1.00</strong></span>
+          <input id="inp-m103-pace" type="range" min="0.25" max="3.00" step="0.05" value="1.00" />
+        </label>
+        <label class="field"><span><span data-i18n="ui.m103_draft">Ambient Draft Advection (cm/s)</span>: <strong id="val-m103-draft">12</strong></span>
+          <input id="inp-m103-draft" type="range" min="0" max="45" step="1" value="12" />
+        </label>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m103-ignite" type="button" class="primary" data-i18n="ui.m103_ignite">Ignite Paper</button>
+          <button id="btn-m103-reset" type="button" data-i18n="ui.m103_reset">Reset Print</button>
+          <button id="btn-m103-fan" type="button" data-i18n="ui.m103_fan">Blow Air (Fan 2.4x)</button>
+          <button id="btn-m103-day" type="button" data-i18n="ui.m103_day">Toggle Day / Dusk</button>
+        </div>
+        <div class="action-row builder-actions" style="flex-wrap:wrap;gap:5px;">
+          <button id="btn-m103-st0" type="button" data-i18n="ui.m103_st0">Clean Print</button>
+          <button id="btn-m103-st1" type="button" data-i18n="ui.m103_st1">Early Scorch</button>
+          <button id="btn-m103-st2" type="button" data-i18n="ui.m103_st2">Mid Char &amp; Curl</button>
+          <button id="btn-m103-st3" type="button" data-i18n="ui.m103_st3">Advanced Burnout</button>
+        </div>
+        <div class="field">
+          <span data-i18n="ui.m103_plot">Burn History: Solid Area (%), Flaming Rate &amp; Sheet Curl (cm)</span>
+          <canvas id="canvas-m103-plot" width="320" height="110" style="width:100%;height:auto;border-radius:8px;border:1px solid #334155;margin-top:4px;background:#02040d;"></canvas>
+        </div>
+      </div>
+
       <div id="telemetry-grid" class="telemetry-grid"></div>
       <div id="status-banner" class="status-banner safe" data-i18n="ui.status_safe">INTACT / SAFE</div>
     </aside>
@@ -5078,8 +5123,9 @@ G01 X-110 Y20 Z-24</textarea>
   </section>
 
   <script src="webgpu_mpm_compute.js?v=28"></script>
-  <script src="quasiray_webgpu.js?v=160"></script>
+  <script src="quasiray_webgpu.js?v=161"></script>
   <script src="physics_audio.js?v=28"></script>
-  <script src="app.js?v=160"></script>
+  <script src="finish_webm.js?v=1"></script>
+  <script src="app.js?v=161"></script>
 </body>
 </html>

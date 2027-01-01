@@ -141,6 +141,7 @@ set(MS_PHYSICS_SOURCES
   src/physics/quantum_computing_bloch_3d_solver.cpp
   src/physics/wtc_structural_catalog.cpp
   src/physics/wtc_megasim_3d_solver.cpp
+  src/physics/paper_combustion_3d_solver.cpp
   src/physics/implicit_fem_phase_field_3d.cpp
   src/physics/interactive_crt_v5_solver.cpp
   src/physics/inverse_calibration_solver.cpp
@@ -357,6 +358,7 @@ if(MS_TESTS)
       ferrofluid_lenz_3d_test
       wood_combustion_longterm_3d_test
       air_fluid_3d_test
+      paper_combustion_3d_test
       volcanic_lava_3d_test
       liquid_metals_3d_test
       solar_surface_3d_test

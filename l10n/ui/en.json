@@ -1251,5 +1251,20 @@
   "ui.m102_fire": "Toggle Compartment Fire",
   "ui.m102_plot": "Forensic History: Residual Capacity (Cap/W) & Steel Temperatures (C)",
   "ui.m102_scale": "Lower-Story Steel Plastic Capacity (x)",
-  "ui.m102_s6": "2.2x Arrest Test"
+  "ui.m102_s6": "2.2x Arrest Test",
+  "showcase.burning_paper_3d_65": "Real-Time 3D Burning Paper Lab (0.4 mm Burn Field, Flame Climb, Scorch/Stain, PBD Curl & Tearing, Flakes & 3D Volumetric Flame)",
+  "ui.m103_preset": "Paper Stock & Burn Regime",
+  "ui.m103_view": "3D Camera View",
+  "ui.m103_wind": "Wind Lean Factor",
+  "ui.m103_pace": "Burn Rate Scale (x)",
+  "ui.m103_draft": "Ambient Draft Advection (cm/s)",
+  "ui.m103_ignite": "Ignite Paper",
+  "ui.m103_reset": "Reset Print",
+  "ui.m103_fan": "Blow Air (Fan 2.4x)",
+  "ui.m103_day": "Toggle Day / Dusk",
+  "ui.m103_st0": "Clean Print",
+  "ui.m103_st1": "Early Scorch",
+  "ui.m103_st2": "Mid Char & Curl",
+  "ui.m103_st3": "Advanced Burnout",
+  "ui.m103_plot": "Burn History: Solid Area (%), Flaming Rate & Sheet Curl (cm)"
 }

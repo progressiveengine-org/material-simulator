@@ -149,6 +149,7 @@
     quantum_computing_bloch_62: 144,
     lens_shape_atlas_ghost_63: 145,
     wtc_forensic_megasim_64: 146,
+    burning_paper_3d_65: 147,
   };
 
   let pe3dDebounceTimer = 0;
@@ -493,6 +494,9 @@
     }
     if (activeTab === "wtc_forensic_megasim_64") {
       sc = 146;
+    }
+    if (activeTab === "burning_paper_3d_65") {
+      sc = 147;
     }
     pe3dMod.ccall("pe3d_set_scene", null, ["number"], [sc]);
     updatePe3DColorbar();
@@ -1869,6 +1873,15 @@
            pNum("inp-m102-scale", 1.0)]);
         wtcUseDefaults = false;
       }
+      if (scope === "all" || scope === "burning_paper_3d_65") {
+        const pNum = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
+        const pr103 = document.getElementById("inp-m103-preset").value;
+        pe3dMod.ccall("pe3d_paper_set_params", null,
+          ["string", "number", "number", "number", "number", "number", "number", "number"],
+          [pr103, pNum("inp-m103-wind", 0.25), pNum("inp-m103-pace", 1.0), pNum("inp-m103-draft", 12),
+           paperFanEnabled ? 1 : 0, paperDayMode ? 1 : 0, paperResetPending ? 1 : 0, paperAutoIgnite ? 1 : 0]);
+        paperResetPending = false;
+      }
     };
 
     const applyHeavySafe = () => {
@@ -1879,7 +1892,7 @@
       }
     };
     try { applyFast(); } catch (err) { console.warn("pushSlidersToPe3D fast error:", err); }
-    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52" || scope === "acoustic_levitation_hologram_53" || scope === "belousov_zhabotinsky_3d_54" || scope === "lhc_higgs_calorimeter_55" || scope === "origami_auxetic_metamaterial_56" || scope === "seismic_tmd_skyscraper_57" || scope === "double_pendulum_chaos_58" || scope === "metamaterial_cloak_fdtd_59" || scope === "atmospheric_reentry_plasma_60" || scope === "galaxy_merger_nbody_61" || scope === "quantum_computing_bloch_62" || scope === "lens_shape_atlas_ghost_63" || scope === "wtc_forensic_megasim_64");
+    const isHeavy = (scope === "all" || scope === "ballistics" || scope === "bending" || scope === "multiphysics" || scope === "mpm" || scope === "milling_em" || scope === "fem3d_mpm3d" || scope === "blast_em3d" || scope === "atom_cpfem_gpu" || scope === "builder_fluids" || scope === "assembly_cohesive" || scope === "tet10_heat_fatigue_shells" || scope === "devices_slm_quantum_vv" || scope === "auto_arch_cad_cal" || scope === "acoustics_crt2_devices" || scope === "plasma_chem_quantum2" || scope === "tank_forming_machining" || scope === "civil_auto_devices_v3" || scope === "soft_fsi_alloy_quantum3" || scope === "sandbox_ab_pareto_vv25" || scope === "adaptive_pf_exact_cad" || scope === "cnc5_press3_devices4" || scope === "collapse_road3_bal4" || scope === "cea_quantum4_bio_vv50" || scope === "bridges_3d" || scope === "powertrain_cnc_voxel" || scope === "armor_range_vlab" || scope === "crt5_replay_player" || scope === "ecosystem_vv75_studio" || scope === "cad_drop_press_7" || scope === "building_izba_7" || scope === "tank_xray_asphalt_7" || scope === "soft_em_quantum_7" || scope === "exact_drivesim_map_7" || scope === "sparse_fem_destruct_8" || scope === "codecheck_vehicle_8" || scope === "megastruct_aero_8" || scope === "quantum_tdse_fit_8" || scope === "tube_roadside_9" || scope === "drivesim_stop_9" || scope === "glass_fracture_9" || scope === "hydraulic_press_9" || scope === "renault_ft_10" || scope === "rebar_collapse_10" || scope === "tree_blast_11" || scope === "urban_blast_12" || scope === "underground_blast_13" || scope === "kilometer_rift_14" || scope === "deep_armor_15" || scope === "zob_railing_16" || scope === "destructible_world_17" || scope === "tank_bleve_18" || scope === "rail_derail_19" || scope === "armor_regime_tester_20" || scope === "shaped_charge_era_21" || scope === "spall_liner_rubber_22" || scope === "hydrodynamic_ram_23" || scope === "thermal_ablation_shock_24" || scope === "granular_sandbags_25" || scope === "bullet_collision_26" || scope === "chladni_cymatics_27" || scope === "ipc_contact_28" || scope === "surface_tension_29" || scope === "pc_airflow_30" || scope === "salt_crystal_31" || scope === "fire_collapse_32" || scope === "ferrofluid_lenz_33" || scope === "wood_burning_34" || scope === "airflow_smoke_cfd_35" || scope === "volcanic_lava_36" || scope === "liquid_metals_37" || scope === "solar_surface_38" || scope === "m249_meltdown_39" || scope === "smartphone_optics_40" || scope === "supersonic_schlieren_41" || scope === "dielectric_breakdown_42" || scope === "soap_film_optics_43" || scope === "black_hole_gr_lensing_44" || scope === "quantum_wavepacket_45" || scope === "sonoluminescence_cavitation_46" || scope === "superconductor_levitation_47" || scope === "atmospheric_optics_aurora_48" || scope === "tokamak_plasma_fusion_49" || scope === "crystal_birefringence_caustics_50" || scope === "fluid_instabilities_lif_51" || scope === "gravitational_waves_chirp_52" || scope === "acoustic_levitation_hologram_53" || scope === "belousov_zhabotinsky_3d_54" || scope === "lhc_higgs_calorimeter_55" || scope === "origami_auxetic_metamaterial_56" || scope === "seismic_tmd_skyscraper_57" || scope === "double_pendulum_chaos_58" || scope === "metamaterial_cloak_fdtd_59" || scope === "atmospheric_reentry_plasma_60" || scope === "galaxy_merger_nbody_61" || scope === "quantum_computing_bloch_62" || scope === "lens_shape_atlas_ghost_63" || scope === "wtc_forensic_megasim_64" || scope === "burning_paper_3d_65");
     if (isHeavy) {
       if (pe3dDebounceTimer) clearTimeout(pe3dDebounceTimer);
       if (immediate) applyHeavySafe();
@@ -1888,7 +1901,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=160";
+  const WASM_VER = "v=161";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -5205,6 +5218,7 @@
       document.getElementById("panel-m100").classList.toggle("hidden", activeTab !== "quantum_computing_bloch_62");
       document.getElementById("panel-m101").classList.toggle("hidden", activeTab !== "lens_shape_atlas_ghost_63");
       document.getElementById("panel-m102").classList.toggle("hidden", activeTab !== "wtc_forensic_megasim_64");
+      document.getElementById("panel-m103").classList.toggle("hidden", activeTab !== "burning_paper_3d_65");
       if (activeTab !== "chladni_cymatics_27" && typeof stopChladniTone === "function") stopChladniTone();
       document.getElementById("canvas-hint").classList.toggle("hidden", usePe3D || activeTab !== "masonry");
       showPe3DInspector("");
@@ -6676,8 +6690,11 @@
       const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm";
       webmRecorder = new MediaRecorder(stream, { mimeType: mime });
       webmRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) webmChunks.push(e.data); };
-      webmRecorder.onstop = () => {
-        const blob = new Blob(webmChunks, { type: "video/webm" });
+      webmRecorder.onstop = async () => {
+        let blob = new Blob(webmChunks, { type: "video/webm" });
+        if (typeof window.finishRecordedVideo === "function") {
+          try { blob = await window.finishRecordedVideo(blob); } catch (_e) {}
+        }
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
@@ -14034,6 +14051,10 @@
 
   // ---- Scene 146 (Tab #102) Unscripted WTC 1/2 & Boeing 767-200ER Megasimulation UI ----
   let wtcFireEnabled = true;
+  let paperFanEnabled = false;
+  let paperDayMode = false;
+  let paperResetPending = false;
+  let paperAutoIgnite = true;
   let wtcIntactSfrm = false;
   let wtcCutawayMode = false;
   let wtcUseDefaults = true;
@@ -16733,6 +16754,193 @@
     updateTelemetry(items, arrested ? "warn" : (s.collapsed ? "fail" : "safe"), banner);
   }
 
+  // ---- Scene 147 (Tab #103) Real-Time 3D Photorealistic Burning Paper Lab (nk412/burn, MIT) ----
+  function drawPaperBurnPlot(pd) {
+    const cv = document.getElementById("canvas-m103-plot");
+    if (!cv) return;
+    const g = cv.getContext("2d");
+    if (!g) return;
+    const W = cv.width, H = cv.height;
+    g.fillStyle = "#02040d"; g.fillRect(0, 0, W, H);
+    const hist = Array.isArray(pd?.history) ? pd.history : [];
+    if (!hist.length) {
+      g.fillStyle = "#64748b"; g.font = "11px system-ui, sans-serif";
+      g.fillText("Ignite paper to record flame, curl & remaining mass history...", 12, H * 0.52);
+      return;
+    }
+    const maxT = Math.max(1.0, hist[hist.length - 1][0]);
+    const padL = 28, padR = 10, padT = 10, padB = 18;
+    g.strokeStyle = "#1e293b"; g.lineWidth = 1;
+    g.strokeRect(padL, padT, W - padL - padR, H - padT - padB);
+    const toX = (t) => padL + (t / maxT) * (W - padL - padR);
+    const toY = (v) => H - padB - Math.min(1.0, Math.max(0.0, v)) * (H - padT - padB);
+    const plotCurve = (idx, scale, col) => {
+      g.strokeStyle = col; g.lineWidth = 1.8; g.beginPath();
+      hist.forEach((pt, k) => {
+        const x = toX(pt[0]), y = toY(pt[idx] * scale);
+        if (k === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      });
+      g.stroke();
+    };
+    plotCurve(1, 10.0, "#fb923c");  // mean heat scaled for visibility
+    plotCurve(2, 0.25, "#ef4444");  // flaming rate
+    plotCurve(3, 2.2, "#38bdf8");   // curl displacement
+    g.fillStyle = "#94a3b8"; g.font = "10px system-ui, sans-serif";
+    g.fillText("Heat", 4, toY(0.85) + 3);
+    g.fillText("1.0", 4, toY(1.0) + 3);
+    g.fillText("0", 4, H - 4);
+    g.fillText(`${maxT.toFixed(1)}s`, W - 36, H - 4);
+  }
+
+  function renderTab103PaperBurn65() {
+    let s = {};
+    let pd = null;
+    try {
+      if (pe3dReady && pe3dMod) {
+        s = JSON.parse(pe3dMod.ccall("pe3d_paper_status_json", "string", [], []) || "{}");
+        pd = JSON.parse(pe3dMod.ccall("pe3d_paper_plot_json", "string", [], []) || "null");
+      }
+    } catch (_e) {}
+    if (pd && pd.history) drawPaperBurnPlot(pd);
+
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = "#090b10"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#fb923c"; ctx.font = "600 15px system-ui, sans-serif";
+    ctx.fillText(`Scene 147 (LAB #103): Photorealistic 3D Burning Paper -- ${s.preset_name || "Paper Combustion"}`, 18, 26);
+
+    // Left: live 2D heat & solid-area profile summary bar visual
+    const px0 = 28, py0 = 46, pw0 = Math.min(H - 92, W * 0.44);
+    ctx.strokeStyle = "#1e293b"; ctx.strokeRect(px0, py0, pw0, pw0);
+    ctx.fillStyle = "#94a3b8"; ctx.font = "600 11px system-ui, sans-serif";
+    ctx.fillText("COMBUSTION STATE TELEMETRY (0.4 mm BURN FIELD + 1.72 mm PBD SHEET)", px0, py0 - 6);
+
+    const metrics = [
+      ["Solid Area", Number(s.solid_area_pct ?? 100) / 100, "#e5e7eb"],
+      ["Remaining Mass", Number(s.remaining_mass_pct ?? 100) / 100, "#f59e0b"],
+      ["Brown Stain", Number(s.stained_area_pct ?? 0) / 100, "#a16207"],
+      ["Scorched Wave", Number(s.scorched_area_pct ?? 0) / 100, "#c2410c"],
+      ["Charred Black", Number(s.charred_area_pct ?? 0) / 100, "#1f2937"],
+      ["Mean Heat", Math.min(1, Number(s.mean_heat_01 ?? 0) * 4), "#ef4444"],
+      ["Smoke Plume", Math.min(1, Number(s.smoke_height_cm ?? 0) / 22), "#64748b"],
+      ["Sheet Curl", Math.min(1, Number(s.sheet_curl_cm ?? 0) / 4.0), "#38bdf8"],
+    ];
+    const barH = 16, gap = 8;
+    metrics.forEach(([lbl, val, col], idx) => {
+      const y = py0 + 14 + idx * (barH + gap);
+      ctx.fillStyle = "#cbd5e1"; ctx.font = "11px system-ui, sans-serif";
+      ctx.fillText(lbl, px0 + 10, y + 12);
+      const bx = px0 + 112, bwMax = pw0 - 178;
+      ctx.fillStyle = "#111827"; ctx.fillRect(bx, y, bwMax, barH);
+      ctx.fillStyle = col; ctx.fillRect(bx, y, Math.max(2, Math.min(1, val) * bwMax), barH);
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillText(`${(Math.min(1, val) * 100).toFixed(0)}%`, bx + bwMax + 8, y + 12);
+    });
+
+    // Right panel: process breakdown & active particles
+    const rx0 = px0 + pw0 + 28;
+    const rw = Math.max(180, W - rx0 - 18);
+    ctx.strokeStyle = "#1e293b"; ctx.strokeRect(rx0, py0, rw, pw0);
+    ctx.fillStyle = "#94a3b8"; ctx.font = "600 11px system-ui, sans-serif";
+    ctx.fillText("MULTIPHYSICS PROCESS STATUS (nk412/burn PHYSICS)", rx0 + 8, py0 + 18);
+
+    const lines = [
+      `Phase: ${s.phase_label || "--"}`,
+      `Verdict: ${s.outcome_label || "--"}`,
+      `Grid: ${s.burn_nx || 0} x ${s.burn_ny || 0} burn cells (0.40 mm/cell)`,
+      `PBD Sheet: ${s.sheet_gx || 0} x ${s.sheet_gy || 0} particles (${s.sheet_links || 0} links)`,
+      `Crack Tips: ${s.active_cracks || 0} | Crumble Cells: ${s.crumbled_cells || 0}`,
+      `Torn Flakes: ${s.active_flakes || 0} active / ${s.torn_flakes || 0} total`,
+      `Embers / Ash: ${s.active_embers || 0} glowing / ${s.active_ash || 0} ash`,
+      `Smoke Wisps: ${s.active_wisps || 0} (max h = ${Number(s.smoke_height_cm || 0).toFixed(1)} cm)`,
+      `Sheet Curl / Disp: ${Number(s.sheet_curl_cm || 0).toFixed(2)} cm / ${Number(s.sheet_disp_cm || 0).toFixed(2)} cm`,
+      `Peak Heat: ${Number(s.peak_temp_c || 20).toFixed(0)} C`,
+      `Flaming Rate: ${Number(s.flaming_cm2_s || 0).toFixed(2)} cm2/s`,
+      `Sheet Stretch: ${Number(s.sheet_stretch || 1).toFixed(2)}x`,
+    ];
+    lines.forEach((txt, idx) => {
+      ctx.fillStyle = idx < 2 ? "#fb923c" : "#e2e8f0";
+      ctx.font = `${idx < 2 ? "600 " : ""}11px system-ui, sans-serif`;
+      ctx.fillText(txt, rx0 + 10, py0 + 40 + idx * 18);
+    });
+
+    const items = [
+      ["Burn Field (0.4 mm)", `Grid ${s.burn_nx ?? 0}x${s.burn_ny ?? 0} | Solid ${Number(s.solid_area_pct ?? 100).toFixed(1)}% | Mass ${Number(s.remaining_mass_pct ?? 100).toFixed(1)}% | Stain ${Number(s.stained_area_pct ?? 0).toFixed(1)}% | Scorch ${Number(s.scorched_area_pct ?? 0).toFixed(1)}% | Char ${Number(s.charred_area_pct ?? 0).toFixed(1)}%`],
+      ["Pyrolysis & Cracks", `Flaming ${Number(s.flaming_cm2_s ?? 0).toFixed(2)} cm2/s | Glowing ${Number(s.glowing_cm2 ?? 0).toFixed(2)} cm2 | Cracks ${s.active_cracks ?? 0} | Crumbled ${s.crumbled_cells ?? 0} | Peak T ${Number(s.peak_temp_c ?? 20).toFixed(0)} C`],
+      ["PBD Curl & Tearing", `Sheet ${s.sheet_gx ?? 0}x${s.sheet_gy ?? 0} (${s.sheet_links ?? 0} links) | Curl ${Number(s.sheet_curl_cm ?? 0).toFixed(2)} cm | Disp ${Number(s.sheet_disp_cm ?? 0).toFixed(2)} cm | Stretch ${Number(s.sheet_stretch ?? 1).toFixed(2)}x | Flakes ${s.active_flakes ?? 0}`],
+      ["Embers, Smoke & Flame", `Wisps ${s.active_wisps ?? 0} (h=${Number(s.smoke_height_cm ?? 0).toFixed(1)} cm) | Embers ${s.active_embers ?? 0} | Ash ${s.active_ash ?? 0} | FirePower ${Number(s.fire_power ?? 0).toFixed(2)}`],
+    ];
+    const banner = `${s.phase_label || "SIMULATING"} | ${Number(s.solid_area_pct ?? 100).toFixed(1)}% solid | ${Number(s.remaining_mass_pct ?? 100).toFixed(1)}% mass | curl ${Number(s.sheet_curl_cm ?? 0).toFixed(2)} cm | ${Number(s.sim_time_s ?? 0).toFixed(2)} s`;
+    updateTelemetry(items, s.fully_burned ? "warn" : (s.ignited ? "safe" : "info"), banner);
+  }
+
+  // Panel-m103 (Tab #103) event listeners
+  {
+    const pSel = document.getElementById("inp-m103-preset");
+    if (pSel) pSel.addEventListener("change", () => {
+      paperResetPending = true;
+      paperAutoIgnite = true;
+      pushSlidersToPe3D("burning_paper_3d_65", true);
+    });
+    const vSel = document.getElementById("inp-m103-view");
+    if (vSel) vSel.addEventListener("change", () => {
+      const v = parseInt(vSel.value, 10) || 0;
+      if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_paper_set_view", null, ["number"], [v]);
+      forceTelemetryRefresh = true;
+    });
+    for (const [sid, vid, dp] of [["inp-m103-wind", "val-m103-wind", 2], ["inp-m103-pace", "val-m103-pace", 2], ["inp-m103-draft", "val-m103-draft", 0]]) {
+      const el = document.getElementById(sid);
+      if (el) el.addEventListener("input", () => {
+        const ve = document.getElementById(vid);
+        const v = parseFloat(el.value);
+        if (ve) ve.textContent = dp > 0 ? v.toFixed(dp) : String(Math.round(v));
+        pushSlidersToPe3D("burning_paper_3d_65", false);
+        forceTelemetryRefresh = true;
+      });
+    }
+    const bIgn = document.getElementById("btn-m103-ignite");
+    if (bIgn) bIgn.addEventListener("click", () => {
+      paperAutoIgnite = true;
+      if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_paper_ignite", null, [], []);
+      showPe3DInspector("Ignited resin-coated paper print! Watch scorch/brown wave, flame climb, char crack, PBD curl & 3D volumetric flame.");
+      forceTelemetryRefresh = true;
+    });
+    const bRst = document.getElementById("btn-m103-reset");
+    if (bRst) bRst.addEventListener("click", () => {
+      paperAutoIgnite = false;
+      if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_paper_reset", null, ["number"], [0]);
+      forceTelemetryRefresh = true;
+    });
+    const bFan = document.getElementById("btn-m103-fan");
+    if (bFan) bFan.addEventListener("click", () => {
+      paperFanEnabled = !paperFanEnabled;
+      bFan.classList.toggle("primary", paperFanEnabled);
+      if (pe3dReady && pe3dMod) {
+        pe3dMod.ccall("pe3d_paper_set_params", null,
+          ["string", "number", "number", "number", "number", "number", "number", "number"],
+          [pSel ? pSel.value : "coated_photo", parseFloat(document.getElementById("inp-m103-wind").value),
+           parseFloat(document.getElementById("inp-m103-pace").value), parseFloat(document.getElementById("inp-m103-draft").value),
+           paperFanEnabled ? 1 : 0, paperDayMode ? 1 : 0, 0, paperAutoIgnite ? 1 : 0]);
+        pe3dMod.ccall("pe3d_paper_fan", null, ["number"], [2.4]);
+      }
+      forceTelemetryRefresh = true;
+    });
+    const bDay = document.getElementById("btn-m103-day");
+    if (bDay) bDay.addEventListener("click", () => {
+      paperDayMode = !paperDayMode;
+      bDay.classList.toggle("primary", paperDayMode);
+      pushSlidersToPe3D("burning_paper_3d_65", true);
+      forceTelemetryRefresh = true;
+    });
+    for (const [bid, stIdx] of [["btn-m103-st0", 0], ["btn-m103-st1", 1], ["btn-m103-st2", 2], ["btn-m103-st3", 3]]) {
+      const b = document.getElementById(bid);
+      if (b) b.addEventListener("click", () => {
+        paperAutoIgnite = stIdx > 0;
+        if (pe3dReady && pe3dMod) pe3dMod.ccall("pe3d_paper_jump_stage", null, ["number"], [stIdx]);
+        forceTelemetryRefresh = true;
+      });
+    }
+  }
+
   // Detect browser locale automatically across all 5 languages (EN, RU, DE, ZH, ES) + URL preset restore
   const urlParams = new URLSearchParams(window.location.search);
   const langs = navigator.languages || [navigator.language || "en"];
@@ -16875,6 +17083,7 @@
     else if (activeTab === "quantum_computing_bloch_62") renderTab100QuantumComputing62();
     else if (activeTab === "lens_shape_atlas_ghost_63") renderTab101LensShapeAtlas63();
     else if (activeTab === "wtc_forensic_megasim_64") renderTab102WtcMegasim64();
+    else if (activeTab === "burning_paper_3d_65") renderTab103PaperBurn65();
     else renderMillingEmMultiscale();
   }
 

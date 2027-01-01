@@ -151,6 +151,10 @@ jobs:
           ./build/ms_cli --solver wtc_megasim --preset reinforced_arrest_demo
           test -s /tmp/wtc_megasim_ci.vtk
           grep -q "POINTS 31130 float" /tmp/wtc_megasim_ci.vtk
+          ./build/ms_cli --solver paper_burn --preset coated_photo
+          ./build/ms_cli --solver paper_burn --preset dry_letter
+          ./build/ms_cli --solver paper_burn --preset thin_tissue
+          ./build/ms_cli --solver paper_burn --preset wind_photo
           grep -q "solid ms_simp_topology_3d" /tmp/simp_topo_ci.stl
           grep -q "Material Simulator 8.0" /tmp/report_3_0_ci.html
           echo "Native ms_cli 8.0 benchmark, .msjob cluster run, STL/HTML/VTK/VTU/PVD/CSV export, 150 V&V 6.0 report PASSED."
@@ -168,6 +172,7 @@ jobs:
       - name: Audit Web Lab JS, DOM IDs, and 5-language l10n parity
         run: |
           node --check web/app.js
+          node --check web/finish_webm.js
           node --check web/hp_worker.js
           node --check web/webgpu_mpm_compute.js
           node --check web/physics_audio.js
@@ -189,7 +194,7 @@ jobs:
               assert not (keys - set(data)), f"Missing {code.upper()} keys: {keys - set(data)}"
               assert set(data.keys()) == set(locales["en"].keys()), f"Key parity mismatch in {code}"
           tabs = re.findall(r'data-tab="([^"]+)"', html)
-          assert len(tabs) == 102, f"Expected 102 tabs, got {len(tabs)}"
+          assert len(tabs) == 103, f"Expected 103 tabs, got {len(tabs)}"
           print(f"Web Lab 9.0 audit passed: {len(tabs)} tabs, {len(js_ids)} DOM refs, {len(keys)} keys x 5 locales, {mdb['total']} indexed materials")
           PY
 

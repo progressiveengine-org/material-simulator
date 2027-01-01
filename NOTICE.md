@@ -5,6 +5,7 @@ Material Simulator is licensed under **GNU Affero General Public License v3.0 on
 ## Engine Foundation
 
 - **Progressive Engine** (`https://github.com/progressiveengine-org/progressive-engine`), licensed under `AGPL-3.0-only`, embedded via `external/progressive-engine`.
+- **nk412/burn** (`https://github.com/nk412/burn`, Copyright 2026 Nagarjuna Kumarappan), licensed under `MIT`. Physics concepts and algorithms (0.4 mm paper burn field, PBD sheet buckling/curl/tear, 3D raymarched flame gas, folded smoke wisps, 512-cone firelight, and WebM/MP4 finish.js muxer) are ported/adapted to C++26 WebGL2 (`PaperCombustion3DSolver`, Scene 147, and `web/finish_webm.js`).
 
 ## Open Scientific Literature & Data Repositories
 

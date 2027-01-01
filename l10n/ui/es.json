@@ -1251,5 +1251,20 @@
   "ui.m102_fire": "Activar/Desactivar Incendio",
   "ui.m102_plot": "Historial Forense: Capacidad Residual (Cap/W) y Temperaturas del Acero (°C)",
   "ui.m102_scale": "Capacidad plastica del acero inferior (x)",
-  "ui.m102_s6": "Prueba arresto 2.2x"
+  "ui.m102_s6": "Prueba arresto 2.2x",
+  "showcase.burning_paper_3d_65": "Laboratorio 3D de Combustión de Papel en Tiempo Real (campo 0.4 mm, subida de llama, chamuscado/mancha, curvatura y desgarro PBD, fragmentos y llama volumétrica 3D)",
+  "ui.m103_preset": "Tipo de papel y régimen de combustión",
+  "ui.m103_view": "Vista de cámara 3D",
+  "ui.m103_wind": "Factor de inclinación por viento",
+  "ui.m103_pace": "Escala de velocidad de combustión (x)",
+  "ui.m103_draft": "Corriente lateral ambiental (cm/s)",
+  "ui.m103_ignite": "Encender papel",
+  "ui.m103_reset": "Restablecer foto",
+  "ui.m103_fan": "Soplar aire (2.4x)",
+  "ui.m103_day": "Día / Atardecer",
+  "ui.m103_st0": "Foto limpia",
+  "ui.m103_st1": "Chamuscado inicial",
+  "ui.m103_st2": "Carbonización y curvatura",
+  "ui.m103_st3": "Combustión avanzada",
+  "ui.m103_plot": "Historial de combustión: área sólida (%), tasa de llama y curvatura (cm)"
 }
