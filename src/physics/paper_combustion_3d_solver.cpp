@@ -378,7 +378,8 @@ void PaperCombustion3DSolver::initSheet() {
 
   auto add_link = [&](int ka, int kb, bool structural) {
     const int l = static_cast<int>(raw.size());
-    raw.push_back({static_cast<std::uint16_t>(ka), static_cast<std::uint16_t>(kb), structural ? 1u : 0u});
+    raw.push_back({static_cast<std::uint16_t>(ka), static_cast<std::uint16_t>(kb),
+                   structural ? std::uint8_t{1} : std::uint8_t{0}});
     return l;
   };
   for (int j = 0; j < gy_; ++j) {
@@ -1063,7 +1064,7 @@ void PaperCombustion3DSolver::sheetSample() {
 
 void PaperCombustion3DSolver::sheetBuckle(double dt) {
   // Drying side contracts toward front, lifting/blistering the edge ahead of fire.
-  const float target = std::min(1.0f, dt * 2.4f);
+  (void)dt;
   for (int k : sh_nearby_) {
     const float d = sh_dry_[k];
     if (d < 0.04f) continue;
@@ -1072,7 +1073,6 @@ void PaperCombustion3DSolver::sheetBuckle(double dt) {
     sh_rest_[static_cast<std::size_t>(k) * 3u + 0u] = sh_shape_[static_cast<std::size_t>(k) * 3u + 0u] * (1.0f - 0.025f * d);
     sh_rest_[static_cast<std::size_t>(k) * 3u + 1u] = sh_shape_[static_cast<std::size_t>(k) * 3u + 1u] * (1.0f - 0.025f * d);
   }
-  (void)target;
 }
 
 void PaperCombustion3DSolver::sheetTear() {
@@ -2189,8 +2189,8 @@ PaperBurnSummary PaperCombustion3DSolver::step(double dt_s) {
   hist_timer_ += static_cast<float>(dt);
   if (hist_timer_ >= 0.15f || history_.empty()) {
     hist_timer_ = 0.0f;
-    history_.push_back({static_cast<float>(clock_), sum_.mean_heat_01,
-                        sum_.flaming_rate_cm2_s, sum_.sheet_max_curl_cm});
+    history_.push_back({static_cast<double>(clock_), sum_.mean_heat_01,
+                        sum_.flaming_rate_cm2_s, static_cast<double>(sum_.sheet_max_curl_cm)});
     if (history_.size() > 400u) history_.erase(history_.begin());
   }
   (void)ux; (void)uy;

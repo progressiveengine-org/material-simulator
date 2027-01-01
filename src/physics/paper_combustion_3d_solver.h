@@ -188,7 +188,7 @@ class PaperCombustion3DSolver {
   [[nodiscard]] const std::vector<std::uint8_t>& sheetBodyId() const noexcept { return sh_body_id_; }
 
   // === Torn flakes, specks, smoke wisps, firelight ===
-  [[nodiscard]] const std::vector<PaperFlakePose>& flakes() const noexcept { return flakes_; }
+  [[nodiscard]] const std::vector<PaperFlakePose>& flakes() const noexcept { return flake_poses_; }
   [[nodiscard]] const std::vector<float>& flakeLocalPosXYZW() const noexcept { return flake_local_pos_; }
   [[nodiscard]] const std::vector<float>& flakeLocalRestXYZ() const noexcept { return flake_local_rest_; }
   [[nodiscard]] const std::vector<float>& flakeLocalNormalXYZ() const noexcept { return flake_local_normal_; }
@@ -338,7 +338,7 @@ class PaperCombustion3DSolver {
   std::vector<float> gas_, rising_, plume_, licking_, soot_;
   std::vector<std::uint8_t> burn_pixels_, stain_pixels_;
   std::vector<float> gas_grid_;
-  std::vector<std::uint8_t> gas3d_rgba_;
+  std::vector<float> gas3d_rgba_;
   std::vector<CrackTip> crack_tips_;
 
   // === PBD sheet ===
@@ -397,10 +397,10 @@ class PaperCombustion3DSolver {
   std::array<std::uint32_t, 2> pad_unused_{};
   int piece_tick_ = 0;
   struct HistPt {
-    float t = 0.0f;
-    float heat = 0.0f;
-    float flame = 0.0f;
-    float disp = 0.0f;
+    double t = 0.0;
+    double heat = 0.0;
+    double flame = 0.0;
+    double disp = 0.0;
   };
   std::vector<HistPt> history_;
   float hist_timer_ = 0.0f;
