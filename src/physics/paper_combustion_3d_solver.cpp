@@ -94,16 +94,6 @@ void quatNormalize(Quat& q) noexcept {
     q.x = q.y = q.z = 0.0f; q.w = 1.0f;
   }
 }
-void quatRotate(const Quat& q, float vx, float vy, float vz,
-                float& ox, float& oy, float& oz) noexcept {
-  // v' = q * (0, v) * q^-1
-  const float tx = 2.0f * (q.y * vz - q.z * vy);
-  const float ty = 2.0f * (q.z * vx - q.x * vz);
-  const float tz = 2.0f * (q.x * vy - q.y * vx);
-  ox = vx + q.w * tx + (q.y * tz - q.z * ty);
-  oy = vy + q.w * ty + (q.z * tx - q.x * tz);
-  oz = vz + q.w * tz + (q.x * ty - q.y * tx);
-}
 
 }  // namespace
 
@@ -657,12 +647,15 @@ void PaperCombustion3DSolver::substepBurn(double dt, double ux, double uy, bool 
         if (j < ny0) ny0 = j;
         if (j > ny1) ny1 = j;
       }
-      if (gas_here > 0.0f && last) {
+      if (gas_here > 0.0f) {
         const std::size_t pidx = static_cast<std::size_t>(pj) * pw_ + pi;
-        gas_grid_[pidx * 4u + 0u] += gas_here / dtf / static_cast<float>(kBlock * kBlock);
-        gas_grid_[pidx * 4u + 1u] += static_cast<float>(i * kCellCm);
-        gas_grid_[pidx * 4u + 2u] += static_cast<float>(j * kCellCm);
-        gas_grid_[pidx * 4u + 3u] += gas_here;
+        gas_[pidx] += gas_here / dtf / static_cast<float>(kBlock * kBlock);
+        if (last) {
+          gas_grid_[pidx * 4u + 0u] += gas_here / dtf / static_cast<float>(kBlock * kBlock);
+          gas_grid_[pidx * 4u + 1u] += static_cast<float>(i * kCellCm);
+          gas_grid_[pidx * 4u + 2u] += static_cast<float>(j * kCellCm);
+          gas_grid_[pidx * 4u + 3u] += gas_here;
+        }
       }
     }
   }
@@ -963,6 +956,7 @@ void PaperCombustion3DSolver::stepBurn(double dt_s, double ux, double uy) {
   const double dt_scaled = dt_s * kPace * static_cast<double>(burn_rate_ * rate_multiplier_) * cfg_.pace_scale;
   const int steps = std::max(1, static_cast<int>(std::ceil(dt_scaled / kMaxStep)));
   const double sub_dt = dt_scaled / static_cast<double>(steps);
+  std::fill(gas_.begin(), gas_.end(), 0.0f);
   if (++unmeasured_ >= 10) {
     unmeasured_ = 0;
     computeDistance();
@@ -1706,7 +1700,6 @@ void PaperCombustion3DSolver::stepSpecks(float dt, float studio) {
     if (!s.alive) continue;
     s.age += dt;
     if (s.age >= s.max_age) { s.alive = false; continue; }
-    const float t = s.age / s.max_age;
     const float drift = s.age * 1.6f;
     const float air = best ? best->power * 55.0f / (1.0f + (s.x - fx) * (s.x - fx) + (s.y - fy) * (s.y - fy)) : 0.0f;
     const float pull = std::min(1.0f, dt * (s.ember > 0.5f ? 3.5f : 5.0f));
@@ -1790,7 +1783,6 @@ void PaperCombustion3DSolver::stepWisps(float dt) {
   const float lean = static_cast<float>(cfg_.wind_leven);
   wisp_living_ = 0;
   float max_h = 0.0f;
-  float warm_sum = 0.0f;
   std::fill(wisp_look_.begin(), wisp_look_.end(), 0.0f);
 
   for (int n = 0; n < kMaxWisps; ++n) {
@@ -1883,8 +1875,6 @@ void PaperCombustion3DSolver::stepWisps(float dt) {
       const float end = std::max(0.0f, 1.0f - age_01) * (w.feeding ? 1.0f : std::max(0.0f, w.left / kWispFade));
       const float young = std::min(1.0f, 0.25f + static_cast<float>(r) / 4.0f);
       const float alpha_d = std::clamp(w.strength * end * std::sqrt(end) * young, 0.0f, 1.0f);
-      const std::size_t mid = row_a + static_cast<std::size_t>(across >> 1) * 3u;
-      const float mx = wisp_pos_[mid + 0u], my = wisp_pos_[mid + 1u], mz = wisp_pos_[mid + 2u];
       for (int c = 0; c < across; ++c) {
         const std::size_t a = row_a + static_cast<std::size_t>(c) * 3u;
         const std::size_t a_l = (c > 0) ? (a - 3u) : a;
@@ -1911,8 +1901,6 @@ void PaperCombustion3DSolver::stepWisps(float dt) {
         wisp_look_[lq + 2u] = warm * 0.24f;
         wisp_look_[lq + 3u] = look_a;
       }
-      warm_sum += w.strength * end * static_cast<float>(across);
-      (void)mx; (void)my; (void)mz;
     }
   }
   sum_.active_wisps = wisp_living_;
