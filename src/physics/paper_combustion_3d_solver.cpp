@@ -268,7 +268,8 @@ void PaperCombustion3DSolver::initBurnField() {
       const float broad = valueNoise2(x * 0.55, y * 0.55, cfg_.seed + 1u);
       const float mid = valueNoise2(x * 1.90 + 40.0, y * 1.90, cfg_.seed + 2u);
       const float fine = valueNoise2(x * 6.00 + 90.0, y * 6.00, cfg_.seed + 3u);
-      speed_[k] = preset_speed * (0.35f + 1.30f * (0.45f * broad + 0.35f * mid + 0.20f * fine));
+      const float n01 = 0.5f + 0.5f * (0.45f * broad + 0.35f * mid + 0.20f * fine);
+      speed_[k] = preset_speed * (0.35f + 1.30f * n01);
       // Keep burn speed positive
       speed_[k] = std::max(0.22f, speed_[k]);
       const float lim_n = valueNoise2(x * 1.10, y * 1.10 + 70.0, cfg_.seed + 4u);

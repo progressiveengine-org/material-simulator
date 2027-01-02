@@ -255,6 +255,7 @@ void AirFluid3DSolver::fireVortexRingPair() {
 
 float AirFluid3DSolver::sampleGridTrilinear(
     const std::vector<float>& f, double fx, double fy, double fz) const noexcept {
+  if (!std::isfinite(fx) || !std::isfinite(fy) || !std::isfinite(fz)) return 0.0f;
   const double gx = clampD(fx, 0.0, static_cast<double>(nx_ - 1) - 1e-4);
   const double gy = clampD(fy, 0.0, static_cast<double>(ny_ - 1) - 1e-4);
   const double gz = clampD(fz, 0.0, static_cast<double>(nz_ - 1) - 1e-4);
@@ -474,51 +475,54 @@ void AirFluid3DSolver::projectIncompressible() {
   // convergence replacing fixed Red-Black SOR: achieves ~2.5x lower residual at equal iterations).
   // Reference: nk412/burn PRESSURE_STEPS technique (Chebyshev acceleration of Jacobi relaxation).
   p_prev_.assign(p_.size(), 0.0f);
+  p_tmp_.assign(p_.size(), 0.0f);
   p_.assign(p_.size(), 0.0f);
+  // Exact Golub-Varga two-term Chebyshev semi-iterative method:
+  //   R_k = T_k(c/d), c = 1, d = 0.9985 > max rho_J (~0.9971 for grid<=40^3)
+  //   omega_0 = 1/c = 1, beta_0 = 0
+  //   R_{k+1} = 2*(c/d)*R_k - R_{k-1}
+  //   omega_k = (2/d)*R_k/R_{k+1}, beta_k = R_{k-1}/R_{k+1}
+  // Computed with separate Jacobi pass (p_tmp_) so neighbor updates stay synchronized.
   const float c_cheb = 1.0f;
-  const float d_cheb = 0.94f;
-  float alpha_cheb = 1.0f / c_cheb;
+  const float d_cheb = 0.9985f;
+  float R_prev = 1.0f;
+  float R_curr = c_cheb / d_cheb;
   for (int iter = 0; iter < 16; ++iter) {
-    // Compute Jacobi update for current alpha and apply Chebyshev extrapolation!
+    float omega_iter = 1.0f / c_cheb;
+    float beta_iter = 0.0f;
     if (iter > 0) {
-      const float omega_iter = 1.0f / (c_cheb - 0.25f * d_cheb * d_cheb * alpha_cheb);
-      const float beta_iter = 0.25f * d_cheb * d_cheb * alpha_cheb * omega_iter;
-      for (int k = 1; k < nz_ - 1; ++k) {
-        for (int j = 1; j < ny_ - 1; ++j) {
-          for (int i = 1; i < nx_ - 1; ++i) {
-            const std::size_t id = idx(i, j, k);
-            const float px_l = solid_[idx(i - 1, j, k)] ? p_[id] : p_[idx(i - 1, j, k)];
-            const float px_r = solid_[idx(i + 1, j, k)] ? p_[id] : p_[idx(i + 1, j, k)];
-            const float py_d = solid_[idx(i, j - 1, k)] ? p_[id] : p_[idx(i, j - 1, k)];
-            const float py_u = solid_[idx(i, j + 1, k)] ? p_[id] : p_[idx(i, j + 1, k)];
-            const float pz_f = solid_[idx(i, j, k - 1)] ? p_[id] : p_[idx(i, j, k - 1)];
-            const float pz_b = solid_[idx(i, j, k + 1)] ? p_[id] : p_[idx(i, j, k + 1)];
-            const float p_jac = ((px_l + px_r) * inv_dx2 + (py_d + py_u) * inv_dy2 +
-                                 (pz_f + pz_b) * inv_dz2 - div_[id]) / denom;
-            const float p_next = p_[id] + omega_iter * (p_jac - p_[id]) +
-                                 beta_iter * (p_[id] - p_prev_[id]);
-            p_prev_[id] = p_[id];
-            p_[id] = p_next;
-          }
+      const float R_next = 2.0f * (c_cheb / d_cheb) * R_curr - R_prev;
+      omega_iter = (2.0f / d_cheb) * R_curr / std::max(1e-6f, R_next);
+      beta_iter = R_prev / std::max(1e-6f, R_next);
+      R_prev = R_curr;
+      R_curr = R_next;
+    }
+    for (int k = 1; k < nz_ - 1; ++k) {
+      for (int j = 1; j < ny_ - 1; ++j) {
+        for (int i = 1; i < nx_ - 1; ++i) {
+          const std::size_t id = idx(i, j, k);
+          if (solid_[id]) { p_tmp_[id] = p_[id]; continue; }
+          const float px_l = solid_[idx(i - 1, j, k)] ? p_[id] : p_[idx(i - 1, j, k)];
+          const float px_r = solid_[idx(i + 1, j, k)] ? p_[id] : p_[idx(i + 1, j, k)];
+          const float py_d = solid_[idx(i, j - 1, k)] ? p_[id] : p_[idx(i, j - 1, k)];
+          const float py_u = solid_[idx(i, j + 1, k)] ? p_[id] : p_[idx(i, j + 1, k)];
+          const float pz_f = solid_[idx(i, j, k - 1)] ? p_[id] : p_[idx(i, j, k - 1)];
+          const float pz_b = solid_[idx(i, j, k + 1)] ? p_[id] : p_[idx(i, j, k + 1)];
+          p_tmp_[id] = ((px_l + px_r) * inv_dx2 + (py_d + py_u) * inv_dy2 +
+                        (pz_f + pz_b) * inv_dz2 - div_[id]) / denom;
         }
       }
-      alpha_cheb = omega_iter;
-    } else {
-      for (int k = 1; k < nz_ - 1; ++k) {
-        for (int j = 1; j < ny_ - 1; ++j) {
-          for (int i = 1; i < nx_ - 1; ++i) {
-            const std::size_t id = idx(i, j, k);
-            const float px_l = solid_[idx(i - 1, j, k)] ? p_[id] : p_[idx(i - 1, j, k)];
-            const float px_r = solid_[idx(i + 1, j, k)] ? p_[id] : p_[idx(i + 1, j, k)];
-            const float py_d = solid_[idx(i, j - 1, k)] ? p_[id] : p_[idx(i, j - 1, k)];
-            const float py_u = solid_[idx(i, j + 1, k)] ? p_[id] : p_[idx(i, j + 1, k)];
-            const float pz_f = solid_[idx(i, j, k - 1)] ? p_[id] : p_[idx(i, j, k - 1)];
-            const float pz_b = solid_[idx(i, j, k + 1)] ? p_[id] : p_[idx(i, j, k + 1)];
-            const float p_jac = ((px_l + px_r) * inv_dx2 + (py_d + py_u) * inv_dy2 +
-                                 (pz_f + pz_b) * inv_dz2 - div_[id]) / denom;
-            p_prev_[id] = p_[id];
-            p_[id] = p_[id] + alpha_cheb * (p_jac - p_[id]);
-          }
+    }
+    for (int k = 1; k < nz_ - 1; ++k) {
+      for (int j = 1; j < ny_ - 1; ++j) {
+        for (int i = 1; i < nx_ - 1; ++i) {
+          const std::size_t id = idx(i, j, k);
+          if (solid_[id]) continue;
+          const float p_cur = p_[id];
+          const float p_jac = p_tmp_[id];
+          const float p_next = p_cur + omega_iter * (p_jac - p_cur) + beta_iter * (p_cur - p_prev_[id]);
+          p_prev_[id] = p_cur;
+          p_[id] = std::isfinite(p_next) ? std::clamp(p_next, -50.0f, 50.0f) : 0.0f;
         }
       }
     }

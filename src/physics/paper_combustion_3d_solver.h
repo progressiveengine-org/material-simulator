@@ -394,7 +394,6 @@ class PaperCombustion3DSolver {
   float fire_power_smooth_ = 0.0f;
 
   // === History for diagnostic plot ===
-  std::array<std::uint32_t, 2> pad_unused_{};
   int piece_tick_ = 0;
   struct HistPt {
     double t = 0.0;
