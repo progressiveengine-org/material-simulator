@@ -128,9 +128,13 @@ int main() {
   {
     PaperBurnConfig c{};
     PaperCombustion3DSolver s(c);
-    s.erasePaper(0.0, 0.0, 0.8, 0.8);
+    s.erasePaper(0.0, 0.0, 2.2, 2.2);
     auto st = s.step(0.0);
-    check(st.solid_area_pct < 96.0, "erasePaper must remove solid cells");
+    check(st.solid_area_pct < 92.0, "erasePaper must remove solid cells");
+    const float after_erase = st.solid_area_pct;
+    s.cutPaper(-5.0, 0.0, 5.0, 0.0);
+    st = s.step(0.0);
+    check(st.solid_area_pct < after_erase, "cutPaper must further remove solid cells");
     const std::string js = s.statusJson();
     const std::string pj = s.plotJson();
     check(js.find("\"preset_name\"") != std::string::npos && js.find("\"solid_area_pct\"") != std::string::npos,

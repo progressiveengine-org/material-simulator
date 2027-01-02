@@ -447,6 +447,8 @@ void PaperCombustion3DSolver::cutPaper(double xa, double ya, double xb, double y
     C_[k] = 0.0f;
     if (i + 1 < w_) C_[k + 1] = 0.0f;
   }
+  writeBurnPixels(1, nx_, 1, ny_);
+  updateSummary();
 }
 
 void PaperCombustion3DSolver::erasePaper(double x_cm, double y_cm, double rx_cm, double ry_cm) {
@@ -458,6 +460,7 @@ void PaperCombustion3DSolver::erasePaper(double x_cm, double y_cm, double rx_cm,
     for (int i = i0; i <= i1; ++i) C_[idxB(i, j)] = 0.0f;
   }
   writeBurnPixels(i0, i1, j0, j1);
+  updateSummary();
 }
 
 void PaperCombustion3DSolver::fanPaper(double x_cm, double y_cm, double rx_cm, double ry_cm, double factor) {
