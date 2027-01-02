@@ -122,22 +122,18 @@ void PaperCombustion3DSolver::configure(const PaperBurnConfig& cfg) {
     case PaperBurnPreset::DryLetterSheet:
       cfg_.half_width_cm = 7.40;
       cfg_.half_height_cm = 5.20;
-      cfg_.wind_leven = 0.22;
-      cfg_.ambient_draft_cm_s = 14.0;
       if (cfg_.pace_scale == 1.0) cfg_.pace_scale = 1.35;
       break;
     case PaperBurnPreset::ThinTissueWisp:
       cfg_.half_width_cm = 5.80;
       cfg_.half_height_cm = 4.40;
-      cfg_.wind_leven = 0.32;
-      cfg_.ambient_draft_cm_s = 16.0;
       if (cfg_.pace_scale == 1.0) cfg_.pace_scale = 1.65;
       break;
     case PaperBurnPreset::WindFannedPhoto:
       cfg_.half_width_cm = 7.60;
       cfg_.half_height_cm = 5.50;
-      cfg_.wind_leven = 0.58;
-      cfg_.ambient_draft_cm_s = 26.0;
+      cfg_.wind_leven = std::max(cfg_.wind_leven, 0.58);
+      cfg_.ambient_draft_cm_s = std::max(cfg_.ambient_draft_cm_s, 26.0);
       cfg_.wind_fan_enabled = true;
       if (cfg_.pace_scale == 1.0) cfg_.pace_scale = 1.15;
       break;
@@ -145,8 +141,6 @@ void PaperCombustion3DSolver::configure(const PaperBurnConfig& cfg) {
     default:
       cfg_.half_width_cm = 7.60;
       cfg_.half_height_cm = 5.50;
-      cfg_.wind_leven = 0.25;
-      cfg_.ambient_draft_cm_s = 12.0;
       break;
   }
   cfg_.half_width_cm = clampD(cfg_.half_width_cm, 2.0, 18.0);

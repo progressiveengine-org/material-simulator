@@ -485,13 +485,13 @@ void AirFluid3DSolver::projectIncompressible() {
   //   omega_k = (2/d)*R_k/R_{k+1}, beta_k = R_{k-1}/R_{k+1}
   // Computed with separate Jacobi pass (p_tmp_) so neighbor updates stay synchronized.
   const double ix = inv_dx2, iy = inv_dy2, iz = inv_dz2;
-  const double rho_j = (ix * std::cos(kPi / (nx_ + 1.0)) + iy * std::cos(kPi / (ny_ + 1.0)) +
+  const double rho_j = (ix * std::cos(kPi / (nx_ + 1.0)) + iy * std::cos(kPi / static_cast<double>(ny_)) +
                         iz * std::cos(kPi / (nz_ + 1.0))) / std::max(1e-12, ix + iy + iz);
   const float c_cheb = 1.0f;
-  const float d_cheb = static_cast<float>(std::clamp(rho_j + 0.0025, 0.85, 0.9994));
+  const float d_cheb = static_cast<float>(std::clamp(rho_j + 0.0015, 0.85, 0.9994));
   float R_prev = 1.0f;
   float R_curr = c_cheb / d_cheb;
-  for (int iter = 0; iter < 20; ++iter) {
+  for (int iter = 0; iter < 26; ++iter) {
     float omega_iter = 1.0f / c_cheb;
     float beta_iter = 0.0f;
     if (iter > 0) {
