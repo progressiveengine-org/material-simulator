@@ -42072,24 +42072,22 @@ void main() {
   if (solid < 0.08) discard;
   float edgeGlow = smoothstep(0.12, 0.26, solid) * (1.0 - smoothstep(0.30, 0.62, solid));
 
-  // Paper base albedo (resin-coated photo stock vs matte paper)
-  vec3 paperClean = vec3(0.855, 0.850, 0.832);
-  // Add subtle printed portrait/color hint gradient so the print reads like a real photo sheet
-  float photoTone = 0.5 + 0.5 * sin(buv.x * 5.2 + 0.8) * cos(buv.y * 4.0 - 0.5);
-  // Slight warm archival print tone near top/center when clean
-  vec3 photoInk = mix(vec3(0.16, 0.30, 0.44), vec3(0.76, 0.58, 0.42), photoTone * 0.65 + buv.y * 0.25);
-  float photoMask = smoothstep(0.04, 0.10, buv.x) * smoothstep(0.96, 0.90, buv.x) *
-                    smoothstep(0.05, 0.12, buv.y) * smoothstep(0.95, 0.88, buv.y) * 0.72;
-  vec3 baseCol = mix(paperClean, mix(paperClean, photoInk, 0.78), photoMask);
+  // Paper base albedo (balanced matte/coated photographic stock, NOT pure clipped white!)
+  vec3 paperClean = vec3(0.46, 0.45, 0.43);
+  // Subtle archival print landscape / warm-toned photograph so the 6-inch print reads immediately
+  float photoTone = 0.5 + 0.5 * sin(buv.x * 4.6 + 0.9) * cos(buv.y * 3.5 - 0.4);
+  vec3 photoInk = mix(vec3(0.12, 0.23, 0.34), vec3(0.42, 0.30, 0.20), photoTone * 0.65 + buv.y * 0.25);
+  float photoMask = smoothstep(0.05, 0.10, buv.x) * smoothstep(0.95, 0.90, buv.x) *
+                    smoothstep(0.06, 0.12, buv.y) * smoothstep(0.94, 0.88, buv.y) * 0.85;
+  vec3 baseCol = mix(paperClean, mix(paperClean, photoInk, 0.82), photoMask);
 
   // Yellow -> tan -> brown stain ahead of fire + black soot
-  vec3 stainedCol = mix(baseCol, vec3(0.52, 0.34, 0.14), clamp(brown * 0.92, 0.0, 0.92));
-  stainedCol = mix(stainedCol, vec3(0.14, 0.11, 0.09), clamp(soot * 0.78, 0.0, 0.85));
+  vec3 stainedCol = mix(baseCol, vec3(0.36, 0.22, 0.08), clamp(brown * 0.95, 0.0, 0.94));
+  stainedCol = mix(stainedCol, vec3(0.09, 0.07, 0.055), clamp(soot * 0.85, 0.0, 0.90));
 
   // Charred black porous carbon with subtle warm ash grey highlights
-  vec3 charCol = vec3(0.032, 0.028, 0.026);
-  vec3 ashCol = vec3(0.22, 0.21, 0.20);
-  float charMix = smoothstep(0.18, 0.85, char01);
+  vec3 charCol = vec3(0.022, 0.019, 0.018);
+  float charMix = smoothstep(0.16, 0.82, char01);
   vec3 col = mix(stainedCol, charCol, charMix);
 
   // Surface grain normal perturbation + char blisters/crackle
@@ -42098,44 +42096,44 @@ void main() {
   vec3 N = normalize(vWorldNorm);
   vec3 T1 = normalize(abs(N.z) < 0.9 ? cross(N, vec3(0.0, 0.0, 1.0)) : cross(N, vec3(1.0, 0.0, 0.0)));
   vec3 B1 = cross(N, T1);
-  col = mix(col, col * 0.55, smoothstep(0.55, 1.0, scorch) * 0.35);
+  col = mix(col, col * 0.52, smoothstep(0.50, 1.0, scorch) * 0.42);
   N = normalize(N + (T1 * slope.x + B1 * slope.y) * (0.22 + 0.48 * char01));
 
-  // Studio key lighting (raking upper-left daylight/task lamp) + cool fill
+  // Dramatic studio key lighting (raking upper-left) + cool fill (preserves contrast & detail!)
   vec3 V = normalize(cameraPosition - vWorldPos);
-  vec3 Lkey = normalize(vec3(-0.55, 0.65, 0.78));
-  vec3 Lfill = normalize(vec3(0.65, -0.10, 0.65));
+  vec3 Lkey = normalize(vec3(-0.58, 0.66, 0.74));
+  vec3 Lfill = normalize(vec3(0.62, -0.15, 0.68));
   float ndl = max(dot(N, Lkey), 0.0);
   float ndf = max(dot(N, Lfill), 0.0);
-  float wrap = max((dot(N, Lkey) + 0.35) / 1.35, 0.0);
-  vec3 lit = col * (vec3(1.65, 1.56, 1.42) * (0.45 * ndl + 0.55 * wrap) +
-                    vec3(0.36, 0.44, 0.58) * ndf + vec3(0.16, 0.19, 0.24));
+  float wrap = max((dot(N, Lkey) + 0.28) / 1.28, 0.0);
+  vec3 lit = col * (vec3(1.22, 1.16, 1.06) * (0.52 * ndl + 0.48 * wrap) +
+                    vec3(0.24, 0.30, 0.40) * ndf + vec3(0.08, 0.095, 0.125));
 
   // Subtle sheen on resin-coated clean areas (mattes off as char takes over)
   vec3 H = normalize(Lkey + V);
-  float specBase = mix(0.26, 0.03, charMix) * (1.0 - 0.75 * scorch);
-  float spec = pow(max(dot(N, H), 0.0), mix(42.0, 9.0, charMix)) * specBase;
-  lit += vec3(0.98, 0.96, 0.92) * spec * 0.55;
+  float specBase = mix(0.34, 0.03, charMix) * (1.0 - 0.75 * scorch);
+  float spec = pow(max(dot(N, H), 0.0), mix(46.0, 9.0, charMix)) * specBase;
+  lit += vec3(0.98, 0.96, 0.92) * spec * 0.50;
 
   // Roughness / blistering visual contrast in scorched zone
   float blisterPat = texture2D(uSurfaceTex, vUv * 1.7 + 0.31).r;
   float blister = smoothstep(0.35, 0.90, scorch) * (1.0 - 0.65 * charMix);
-  lit *= 1.0 + (blisterPat - 0.5) * 0.55 * blister * uPaperStyle.y;
+  lit *= 1.0 + (blisterPat - 0.5) * 0.65 * blister * uPaperStyle.y;
 
   // Warm firelight emitted from active flames glowing on sheet & walls
   float fireLight = texture2D(uWallLight, clamp(buv * 0.5 + 0.5, 0.0, 1.0)).r;
-  lit += vec3(1.15, 0.44, 0.09) * fireLight * (1.0 - 0.35 * charMix) * uPaperStyle.z;
+  lit += vec3(0.85, 0.30, 0.05) * fireLight * (1.0 - 0.35 * charMix) * uPaperStyle.z;
 
   // Incandescent smoldering edge glow at the active pyrolysis/char front (orange-red-black crack!)
   float frontGlow = edgeGlow * smoothstep(0.18, 0.55, heat + char01 * 0.45);
-  vec3 emberRim = mix(vec3(1.45, 0.34, 0.04), vec3(2.40, 1.30, 0.42), clamp(heat * 1.1, 0.0, 1.0));
+  vec3 emberRim = mix(vec3(1.55, 0.34, 0.03), vec3(2.55, 1.25, 0.32), clamp(heat * 1.15, 0.0, 1.0));
   // Subtle glowing orange veins along crumbling char cracks (C between 0.08 and 0.35)
   float crackVein = smoothstep(0.45, 0.12, solid) * smoothstep(0.25, 0.75, char01) * smoothstep(0.15, 0.55, heat);
-  lit += emberRim * (frontGlow * 1.25 + crackVein * 0.85);
+  lit += emberRim * (frontGlow * 1.35 + crackVein * 0.90);
 
   // Self-shadow darkening on underside/curled concave folds
   float nz = clamp(N.z, -1.0, 1.0);
-  lit *= mix(0.62, 1.06, smoothstep(-0.65, 0.75, nz));
+  lit *= mix(0.48, 1.08, smoothstep(-0.55, 0.75, nz));
 
   #ifdef TONE_MAPPING
     lit = toneMapping(lit);
@@ -42222,24 +42220,22 @@ void main() {
     float billow = n1 * 0.62 + n2 * 0.38;
     float dens = raw.r * (0.55 + 0.75 * billow);
     if (dens < 0.015) continue;
-    // Thin blue-unlit base vs bright golden-white body vs orange tips (nk412/burn palette!)
-    float gasRoot = smoothstep(0.05, 0.42, raw.g);
+    // Flame palette: rich amber-orange outer flame -> bright gold-white core (never clipped white blob!)
+    float gasRoot = smoothstep(0.06, 0.55, raw.g);
     float unlit = smoothstep(0.55, 0.95, raw.b);
-    float fl = clamp(gasRoot * (0.65 + 0.55 * billow) * (1.0 - 0.55 * unlit), 0.0, 1.0);
-    // Real flame on film palette: dark orange-red thin tips -> amber body -> gold -> cream hottest core
-    vec3 flameCol = mix(vec3(1.15, 0.20, 0.02), vec3(1.45, 0.52, 0.06), smoothstep(0.15, 0.55, fl));
-    flameCol = mix(flameCol, vec3(1.95, 1.28, 0.42), smoothstep(0.55, 0.95, fl));
+    float fl = clamp(gasRoot * (0.65 + 0.55 * billow) * (1.0 - 0.50 * unlit), 0.0, 1.0);
+    vec3 flameCol = mix(vec3(0.85, 0.12, 0.01), vec3(1.15, 0.38, 0.04), smoothstep(0.15, 0.55, fl));
+    flameCol = mix(flameCol, vec3(1.55, 0.88, 0.24), smoothstep(0.55, 0.95, fl));
     // Dark soot absorption
-    float sootAbs = raw.b * uFlameStyle.y * (0.35 + 0.65 * billow) * dt * 2.8;
-    float emit = fl * dens * dt * 5.8 * uFlameStyle.x * power;
+    float sootAbs = raw.b * uFlameStyle.y * (0.35 + 0.65 * billow) * dt * 3.4;
+    float emit = fl * dens * dt * 3.2 * uFlameStyle.x * power;
     acc += trans * flameCol * emit;
-    trans *= exp(-(sootAbs + fl * dens * dt * 1.6));
+    trans *= exp(-(sootAbs + fl * dens * dt * 1.8));
     if (trans < 0.02) break;
   }
   float alpha = clamp(1.0 - trans, 0.0, 1.0);
   if (alpha < 0.008 && length(acc) < 0.005) discard;
-  // Premultiplied-friendly alpha output for Normal blending
-  vec3 outCol = acc + vec3(0.06, 0.06, 0.07) * (1.0 - trans) * 0.35;
+  vec3 outCol = acc + vec3(0.04, 0.035, 0.03) * (1.0 - trans) * 0.30;
   #ifdef TONE_MAPPING
     outCol = toneMapping(outCol);
   #endif
@@ -42421,21 +42417,21 @@ void setPaperBurnCameraView(PaperBurnPeScene& pe_scene, const PaperCombustion3DS
   const double hh = sim.halfHeightCm();
   switch (pe_scene.view_mode) {
     case 1:  // Macro Char & Flame Edge close-up
-      pe_scene.camera->position.set(2.2, -hh * 0.45, 5.6);
-      pe_scene.camera->lookAt(fs::Vector3(0.0, -hh * 0.2, 0.0));
+      pe_scene.camera->position.set(2.2, -hh * 0.35, 6.8);
+      pe_scene.camera->lookAt(fs::Vector3(0.0, -hh * 0.18, 0.0));
       break;
-    case 2:  // Holes burned through against teal wall
-      pe_scene.camera->position.set(-1.5, 0.6, 8.2);
-      pe_scene.camera->lookAt(fs::Vector3(0.0, 0.0, -2.0));
+    case 2:  // Holes burned through against dark matte teal backdrop
+      pe_scene.camera->position.set(-1.2, 0.6, 9.2);
+      pe_scene.camera->lookAt(fs::Vector3(0.0, 0.2, -0.6));
       break;
     case 3:  // Side angle revealing 3D thermal curl, blister & detached flakes
-      pe_scene.camera->position.set(hw + 5.2, 0.4, 3.6);
-      pe_scene.camera->lookAt(fs::Vector3(-0.4, -0.2, 0.0));
+      pe_scene.camera->position.set(hw + 6.2, 0.4, 4.8);
+      pe_scene.camera->lookAt(fs::Vector3(-0.4, 0.0, 0.0));
       break;
     case 0:
     default:  // Studio 3/4 Hero framing the 15.2 cm burning print & wall firelight
-      pe_scene.camera->position.set(4.8, 1.1, 11.4);
-      pe_scene.camera->lookAt(fs::Vector3(0.0, 0.15, -0.8));
+      pe_scene.camera->position.set(4.8, 1.1, 12.2);
+      pe_scene.camera->lookAt(fs::Vector3(0.0, 0.3, -0.4));
       break;
   }
 }
@@ -42479,14 +42475,23 @@ PaperBurnPeScene buildPaperBurn3DPEScene(const PaperCombustion3DSolver& sim) {
     table->position.set(0.0, -sim.halfHeightCm() - 1.15, 1.4);
     out.scene->add(table);
 
-    // Soft studio cream mat/frame resting behind the photo so burnt holes reveal warm backlit paper backdrop!
+    // Studio table + dark matte blue-green velvet backdrop (high darkroom contrast behind burnt holes!)
     fs::MaterialParams bk{};
-    bk.color = fs::Color(0xc8c4b8u);
-    bk.specular = fs::Color(0xffffffu);
-    bk.shininess = 18.0;
-    auto backdrop = fs::make<fs::Mesh>(fs::planeGeometry(sim.halfWidthCm() * 2.7, sim.halfHeightCm() * 2.7), fs::phong(bk));
-    backdrop->position.set(0.0, 0.0, -0.42);
+    bk.color = fs::Color(0x162630u);
+    bk.specular = fs::Color(0x2c4252u);
+    bk.shininess = 26.0;
+    auto backdrop = fs::make<fs::Mesh>(fs::planeGeometry(sim.halfWidthCm() * 2.8, sim.halfHeightCm() * 2.8), fs::phong(bk));
+    backdrop->position.set(0.0, 0.0, -1.15);
     out.scene->add(backdrop);
+
+    // Subtle studio tabletop mat edge underneath
+    fs::MaterialParams matp{};
+    matp.color = fs::Color(0x242a34u);
+    matp.specular = fs::Color(0x3c4858u);
+    matp.shininess = 20.0;
+    auto easel = fs::make<fs::Mesh>(fs::boxGeometry(sim.halfWidthCm() * 2.15, sim.halfHeightCm() * 2.15, 0.08), fs::phong(matp));
+    easel->position.set(0.0, 0.0, -0.75);
+    out.scene->add(easel);
   }
 
   // 1. Dynamic Deformable PBD Paper Sheet Mesh (initialized with static indices, updated each sync)
@@ -42614,16 +42619,16 @@ PaperBurnPeScene buildPaperBurn3DPEScene(const PaperCombustion3DSolver& sim) {
     out.flame_vol_tex->generateMipmaps = false;
     out.flame_vol_tex->flipY = false;
 
-    const double fw = sim.halfWidthCm() * 2.1;
-    const double fh = sim.halfHeightCm() * 2.4;
-    const double fd = 4.6;
+    const double fw = sim.halfWidthCm() * 2.0;
+    const double fh = sim.halfHeightCm() * 2.0 + 10.0;
+    const double fd = 3.0;
     out.flame_params_u = fs::uniform(fs::Vector4(0.0, 1.0, 0.0, 0.0));
     std::map<std::string, fs::UniformPtr> f_umap;
     f_umap["uFlameTex"] = fs::uniform(out.flame_vol_tex);
-    f_umap["uFlameMin"] = fs::uniform(fs::Vector3(-0.5 * fw, -0.5 * fh, -0.45 * fd));
-    f_umap["uFlameMax"] = fs::uniform(fs::Vector3(+0.5 * fw, +0.5 * fh + 2.6, +0.45 * fd));
+    f_umap["uFlameMin"] = fs::uniform(fs::Vector3(-0.5 * fw, -0.5 * fh, -0.5 * fd));
+    f_umap["uFlameMax"] = fs::uniform(fs::Vector3(+0.5 * fw, +0.5 * fh, +0.5 * fd));
     f_umap["uFlameParams"] = out.flame_params_u;
-    f_umap["uFlameStyle"] = fs::uniform(fs::Vector4(1.15, 0.85, 1.0, 0.0));
+    f_umap["uFlameStyle"] = fs::uniform(fs::Vector4(1.10, 0.85, 1.0, 0.0));
     fs::MaterialParams fp{};
     fp.transparent = true;
     fp.depthTest = true;
@@ -42635,7 +42640,7 @@ PaperBurnPeScene buildPaperBurn3DPEScene(const PaperCombustion3DSolver& sim) {
     fp.name = "paper_flame_3d_raymarcher";
     auto fmat = fs::shaderMaterial(kPaperFlameVS, kPaperFlameFS, std::move(f_umap), fp);
     out.flame_volume_mesh = fs::make<fs::Mesh>(fs::boxGeometry(fw, fh, fd), std::move(fmat));
-    out.flame_volume_mesh->position.set(0.0, 1.25, 0.0);
+    out.flame_volume_mesh->position.set(0.0, 5.0, 0.0);
     out.flame_volume_mesh->renderOrder = 22;
     out.flame_volume_mesh->frustumCulled = false;
     out.scene->add(out.flame_volume_mesh);
@@ -42789,9 +42794,10 @@ void syncPaperBurn3DPEScene(PaperBurnPeScene& pe_scene, const PaperCombustion3DS
     geo->setIndex(idx);
   }
 
-  // 3. Update detached torn burning flakes mesh (transforms every alive flake's vertices + char->ash colors)
+  // 3. Update detached torn burning flakes mesh (transforms every alive flake's vertices + remaps per-flake quad indices!)
   if (pe_scene.flake_mesh && pe_scene.flake_mesh->geometry) {
     std::vector<float> fpos, fnrm, fuv, fcol;
+    std::vector<std::uint32_t> fidx;
     const auto& poses = sim.flakes();
     const auto& flp = sim.flakeLocalPosXYZW();
     const auto& fln = sim.flakeLocalNormalXYZ();
@@ -42829,7 +42835,6 @@ void syncPaperBurn3DPEScene(PaperBurnPeScene& pe_scene, const PaperCombustion3DS
         const std::size_t voff3 = static_cast<std::size_t>(p.vertex_offset) * 3u;
         const std::size_t noff = voff3 + static_cast<std::size_t>(vi) * 3u;
         if (noff + 2u < fln.size()) {
-          // Rotate local normal by flake quaternion
           const float nx = fln[noff + 0u], ny = fln[noff + 1u], nz = fln[noff + 2u];
           const float ntx = 2.0f * (qy * nz - qz * ny);
           const float nty = 2.0f * (qz * nx - qx * nz);
@@ -42842,23 +42847,18 @@ void syncPaperBurn3DPEScene(PaperBurnPeScene& pe_scene, const PaperCombustion3DS
         }
         const std::size_t coff = voff3 + static_cast<std::size_t>(vi);
         const float ch = (coff < flc.size()) ? (static_cast<float>(flc[coff]) / 255.0f) : 0.8f;
-        // Slightly lighter grey on charred edges
         fcol.push_back(cr * (0.85f + 0.30f * ch));
         fcol.push_back(cg * (0.85f + 0.30f * ch));
         fcol.push_back(cb * (0.85f + 0.30f * ch));
         fuv.push_back(static_cast<float>(vi % 2));
         fuv.push_back(static_cast<float>((vi / 2) % 2));
       }
-      // Direct use of solver's prebuilt quad indices (global vertex offsets match poses order!)
-      if (base == p.vertex_offset) {
-        (void)base;
-      }
-    }
-    std::vector<std::uint32_t> fidx;
-    if (alive_vertex_total > 0 && !fli.empty()) {
-      fidx.reserve(fli.size());
-      for (std::uint32_t idx_v : fli) {
-        if (static_cast<int>(idx_v) < alive_vertex_total) fidx.push_back(idx_v);
+      // Emit exact quad indices for this flake, remapped from local offset 0 -> base
+      if (p.index_count > 0 && p.index_offset >= 0) {
+        const int iend = std::min(static_cast<int>(fli.size()), p.index_offset + p.index_count);
+        for (int idx_k = p.index_offset; idx_k < iend; ++idx_k) {
+          fidx.push_back(base + fli[static_cast<std::size_t>(idx_k)]);
+        }
       }
     }
     if (fpos.empty() || fidx.empty()) {
@@ -42875,7 +42875,7 @@ void syncPaperBurn3DPEScene(PaperBurnPeScene& pe_scene, const PaperCombustion3DS
     fgeo.setAttribute("uv", fs::attr(std::move(fuv), 2));
     fgeo.setIndex(fidx);
     fgeo.computeBoundingSphere();
-    pe_scene.flake_mesh->visible = (alive_vertex_total > 0 && !fli.empty());
+    pe_scene.flake_mesh->visible = (alive_vertex_total > 0 && !fidx.empty());
   }
 
   // 4. Update volumetric flame params & firelight
@@ -42883,10 +42883,11 @@ void syncPaperBurn3DPEScene(PaperBurnPeScene& pe_scene, const PaperCombustion3DS
     pe_scene.sheet_params_u->value = fs::Vector4(sum.sim_time_s, sim.halfWidthCm(), sim.halfHeightCm(), sum.day_mode ? 1.0 : 0.0);
   }
   if (pe_scene.flame_params_u) {
-    pe_scene.flame_params_u->value = fs::Vector4(sum.sim_time_s, std::max(0.01, sum.fire_block_power_sum * 8.0), sum.day_mode ? 1.0 : 0.0, 0.0);
+    const double flame_pw = std::clamp(sum.fire_block_power_sum * 4.5, 0.05, 1.8);
+    pe_scene.flame_params_u->value = fs::Vector4(sum.sim_time_s, flame_pw, sum.day_mode ? 1.0 : 0.0, 0.0);
   }
   if (pe_scene.flame_volume_mesh) {
-    pe_scene.flame_volume_mesh->visible = (sum.fire_block_power_sum > 0.002f);
+    pe_scene.flame_volume_mesh->visible = (sum.fire_block_power_sum > 0.004f);
   }
   if (pe_scene.fire_light) {
     // Place point light at hottest burning fire block centroid

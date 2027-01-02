@@ -12373,7 +12373,7 @@ PE3D_EXPORT void pe3d_paper_jump_stage(int stage_idx) {
     return;
   }
   g_app.paper_sim->igniteDemo();
-  const int target_steps = (stage_idx == 1) ? 120 : ((stage_idx == 2) ? 280 : 520);
+  const int target_steps = (stage_idx == 1) ? 55 : ((stage_idx == 2) ? 145 : 245);
   for (int k = 0; k < target_steps; ++k) (void)g_app.paper_sim->step(0.025);
   if (g_app.paper_pe.scene) ms::syncPaperBurn3DPEScene(g_app.paper_pe, *g_app.paper_sim);
 }

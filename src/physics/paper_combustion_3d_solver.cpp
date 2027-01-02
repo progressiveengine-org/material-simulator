@@ -51,6 +51,11 @@ inline float clampF(float v, float lo, float hi) noexcept {
   return (v < lo) ? lo : ((v > hi) ? hi : v);
 }
 
+inline float smoothstepF(float e0, float e1, float x) noexcept {
+  const float t = clampF((x - e0) / std::max(1e-6f, e1 - e0), 0.0f, 1.0f);
+  return t * t * (3.0f - 2.0f * t);
+}
+
 // Smooth 2D value noise for heterogeneous paper burn speed & natural sheet waviness.
 float valueNoise2(double x, double y, std::uint32_t seed) noexcept {
   const double fx = std::floor(x);
@@ -679,11 +684,12 @@ void PaperCombustion3DSolver::substepBurn(double dt, double ux, double uy, bool 
           fire_blocks_[bid].power *= 0.5f;
         }
       }
-      if (crumbled_cells_ < 40 && rng_ % 270u == 0u) {
-        // Spawn an ember speck from a random hot cell in fire_blocks
+      if (crumbled_cells_ >= 20 && (rng_ & 7u) == 0u) {
+        // Spawn an ember or ash speck from a burning fire block continuously during combustion
         for (const auto& b : fire_blocks_) {
-          if (b.power > 0.02f) {
-            spawnSpeck(b.x_cm, b.y_cm, 0.35f, true);
+          if (b.power > 0.008f) {
+            const bool make_ember = ((rng_ >> 4u) & 3u) != 0u;
+            spawnSpeck(b.x_cm + (rand01() - 0.5f) * 1.4f, b.y_cm + 0.25f, 0.38f, make_ember);
             break;
           }
         }
@@ -897,32 +903,39 @@ void PaperCombustion3DSolver::writeBurnPixels(int x0, int x1, int y0, int y1) {
 }
 
 void PaperCombustion3DSolver::buildGas3D() {
-  // Project 2D plume flame + soot + 8-block heat into a lightweight 16x24x12 3D volume for GPU raymarching.
+  // Map the 2D climb plume into a 16x24x12 3D flame volume tightly wrapping the paper + rising flames:
+  //   x in [-halfW, +halfW], y in [-halfH, +halfH + 10.0 cm], z in [-1.5, +1.5] cm.
+  const float hw = static_cast<float>(cfg_.half_width_cm);
+  const float hh = static_cast<float>(cfg_.half_height_cm);
+  const float y_span = 2.0f * hh + 10.0f;
   for (int kz = 0; kz < kGasNz; ++kz) {
-    const float zc = (static_cast<float>(kz) + 0.5f) / static_cast<float>(kGasNz);  // 0..1
-    const float z_prof = std::exp(-std::pow((zc - 0.5f) * 2.8f, 2.0f));
+    const float zc = (static_cast<float>(kz) + 0.5f) / static_cast<float>(kGasNz);
+    const float z_prof = std::exp(-std::pow((zc - 0.5f) * 3.8f, 2.0f));
     for (int ky = 0; ky < kGasNy; ++ky) {
-      const float yn = static_cast<float>(ky) / static_cast<float>(kGasNy);
+      const float yn = (static_cast<float>(ky) + 0.5f) / static_cast<float>(kGasNy);
+      const float y_cm = -hh + yn * y_span;
       const int pj = std::clamp(static_cast<int>(yn * static_cast<float>(ph_)), 0, ph_ - 1);
       for (int kx = 0; kx < kGasNx; ++kx) {
-        const float xn = static_cast<float>(kx) / static_cast<float>(kGasNx);
-        // Lean horizontally with wind as height increases
-        const float lean_shift = -cfg_.wind_leven * 0.16f * yn;
-        const float xm = std::clamp(xn + lean_shift, 0.0f, 1.0f);
-        const int pi = std::clamp(1 + static_cast<int>(xm * static_cast<float>(pw_ - 2)), 0, pw_ - 1);
+        const float xn = (static_cast<float>(kx) + 0.5f) / static_cast<float>(kGasNx);
+        const float x_cm = -hw + xn * (2.0f * hw);
+        // Wind lean shifts upper plume towards -X or +X depending on height above ignition
+        const float lean_x = -cfg_.wind_leven * 0.12f * (y_cm + 0.5f * hh);
+        const float xm_lean = std::clamp(x_cm + lean_x, -hw, hw);
+        const float u_norm = (xm_lean + hw) / std::max(0.1f, 2.0f * hw);
+        const int pi = std::clamp(1 + static_cast<int>(u_norm * static_cast<float>(pw_ - 2)), 0, pw_ - 1);
         const std::size_t idx = static_cast<std::size_t>(pj) * pw_ + pi;
-        const float gas_v = clampF(gas_[idx] / kMaxPlume, 0.0f, 1.0f);
-        const float rise_v = clampF(rising_[idx] / kMaxPlume, 0.0f, 1.0f);
-        const float lick_v = clampF(licking_[idx] / kMaxPlume, 0.0f, 1.0f);
-        const float soot_v = clampF(soot_[idx], 0.0f, 1.0f);
-        const float dens = clampF((rise_v * 0.85f + gas_v * 0.45f) * z_prof, 0.0f, 1.0f);
-        const float temp = clampF((gas_v * 0.6f + rise_v) * (0.45f + 0.55f * z_prof), 0.0f, 1.0f);
-        const float yfade = std::sin(std::min(1.0f, yn * 8.0f) * 1.5708f) * std::pow(1.0f - yn * 0.65f, 1.1f);
+        const float active_fire = clampF(rising_[idx] * 0.85f + plume_[idx] * 0.45f, 0.0f, 1.0f);
+        const float lick_v = clampF(licking_[idx] * 0.75f, 0.0f, 1.0f);
+        const float soot_v = clampF(soot_[idx] * 1.1f, 0.0f, 1.0f);
+        // Smooth fade above the burning sheet: active flames rise ~5-7 cm, soot fades above 10 cm
+        const float y_local = y_cm + hh;
+        const float y_fade = smoothstepF(0.0f, 1.6f, y_local) * std::pow(std::max(0.0f, 1.0f - yn * 0.92f), 1.35f);
         const std::size_t o = static_cast<std::size_t>((kz * kGasNy + ky) * kGasNx + kx) * 4u;
-        gas3d_rgba_[o + 0u] = dens * yfade;
-        gas3d_rgba_[o + 1u] = temp * yfade;
-        gas3d_rgba_[o + 2u] = soot_v * yfade;
-        gas3d_rgba_[o + 3u] = lick_v * yfade;
+        // Channels: R=flame density, G=gas/temp, B=soot absorption, A=licking
+        gas3d_rgba_[o + 0u] = clampF(active_fire * z_prof * y_fade, 0.0f, 1.0f);
+        gas3d_rgba_[o + 1u] = clampF(active_fire * 0.9f * z_prof * y_fade, 0.0f, 1.0f);
+        gas3d_rgba_[o + 2u] = clampF(soot_v * z_prof * y_fade * 0.55f, 0.0f, 1.0f);
+        gas3d_rgba_[o + 3u] = clampF(lick_v * z_prof * y_fade, 0.0f, 1.0f);
       }
     }
   }
@@ -1044,8 +1057,9 @@ void PaperCombustion3DSolver::sheetSample() {
     }
     const float cur = sh_char_[k];
     const float temp_curl = std::max(0.0f, sh_temper_[k]);
-    const float curl_scale = (cfg_.preset == PaperBurnPreset::ThinTissueWisp) ? 1.35f : static_cast<float>(kCurlBase);
-    sh_curl_[k] = (cur * cur * 1.15f + sh_warmth_[k] * 0.12f) * curl_scale * 0.12f * (cur > 0.18f ? temp_curl : 0.0f);
+    const float curl_scale = (cfg_.preset == PaperBurnPreset::ThinTissueWisp) ? 2.6f : 1.85f;
+    sh_curl_[k] = clampF(cur * cur * 0.85f + sh_warmth_[k] * 0.08f, 0.0f, 0.45f) * curl_scale * 0.055f *
+                  (cur > 0.18f ? temp_curl : 0.0f);
     // Dryness advances monotonically (never recovers) and drives buckling
     if (sh_warmth_[k] > 0.02f) {
       const float dr = sh_dry_[k] + (sh_warmth_[k] - sh_dry_[k]) * std::min(1.0f, 2.2f * sh_warmth_[k]);
@@ -1068,11 +1082,15 @@ void PaperCombustion3DSolver::sheetBuckle(double dt) {
 }
 
 void PaperCombustion3DSolver::sheetTear() {
-  const float tear_stretch = static_cast<float>(kTearStretch);
+  const float tear_stretch = 1.70f;
   for (int l = 0; l < n_links_; ++l) {
     if (!sh_whole_[l]) continue;
     const int i = sh_a_[static_cast<std::size_t>(l)];
     const int j = sh_b_[static_cast<std::size_t>(l)];
+    if (!sh_member_[static_cast<std::size_t>(i)] || !sh_member_[static_cast<std::size_t>(j)]) {
+      sh_whole_[static_cast<std::size_t>(l)] = 0u;
+      continue;
+    }
     if (sh_soft_[static_cast<std::size_t>(i)] < 0.5f && sh_soft_[static_cast<std::size_t>(j)] < 0.5f) continue;
     // Sample solid along link midpoint
     const int ci = sh_cell_idx_[static_cast<std::size_t>(i)];
@@ -1181,7 +1199,7 @@ void PaperCombustion3DSolver::stepSheet(double dt_s) {
     const float ch = sh_char_[static_cast<std::size_t>(k)];
     const float ht = sh_heat_[static_cast<std::size_t>(k)];
     const float push = (ch > 0.05f)
-                           ? 34.0f * ch * std::min(1.0f, ht + 0.18f) *
+                           ? 5.5f * ch * std::min(1.0f, ht + 0.18f) *
                                  (valueNoise2(sh_shape_[q] * 0.4 + 50.0, sh_shape_[q + 1u] * 0.4 - sheet_time_ * 0.8f, 77u))
                            : 0.0f;
     for (int c = 0; c < 3; ++c) {
@@ -1210,9 +1228,9 @@ void PaperCombustion3DSolver::stepSheet(double dt_s) {
   for (int k : sh_nearby_) {
     const std::size_t p = static_cast<std::size_t>(k) * 4u;
     const std::size_t q = static_cast<std::size_t>(k) * 3u;
-    const float nx_p = clampF(sh_work_[p], -30.0f, 30.0f);
-    const float ny_p = clampF(sh_work_[p + 1u], -25.0f, 25.0f);
-    const float nz_p = clampF(sh_work_[p + 2u], -18.0f, 18.0f);
+    const float nx_p = clampF(sh_work_[p], static_cast<float>(-cfg_.half_width_cm - 1.5), static_cast<float>(cfg_.half_width_cm + 1.5));
+    const float ny_p = clampF(sh_work_[p + 1u], static_cast<float>(-cfg_.half_height_cm - 1.5), static_cast<float>(cfg_.half_height_cm + 2.5));
+    const float nz_p = clampF(sh_work_[p + 2u], -2.2f, 2.8f);
     if (sh_soft_[k] >= 0.02f) {
       sh_old_[q + 0u] = sh_pos_[p + 0u];
       sh_old_[q + 1u] = sh_pos_[p + 1u];
@@ -1283,15 +1301,22 @@ void PaperCombustion3DSolver::sheetSolveLinks() {
   for (int l : sh_link_cur_) {
     const int i = sh_a_[static_cast<std::size_t>(l)];
     const int j = sh_b_[static_cast<std::size_t>(l)];
+    if (!sh_member_[static_cast<std::size_t>(i)] || !sh_member_[static_cast<std::size_t>(j)]) {
+      sh_whole_[static_cast<std::size_t>(l)] = 0u;
+      continue;
+    }
     if (sh_soft_[static_cast<std::size_t>(i)] < 0.02f && sh_soft_[static_cast<std::size_t>(j)] < 0.02f) continue;
     const float si = sh_soft_[static_cast<std::size_t>(i)];
     const float sj = sh_soft_[static_cast<std::size_t>(j)];
     const bool struct_l = sh_structural_[static_cast<std::size_t>(l)] != 0u;
-    // Shear links are softer (0.18x) so paper can roll & fold without locking rigid
-    const float stiff = struct_l ? 1.0f : 0.16f;
+    // Shear links are softer (0.14x) so paper can roll & fold without locking rigid
+    const float stiff = struct_l ? 0.85f : 0.14f;
+    // Only apply thermal char shrinkage when BOTH endpoints are charred (prevents pull spikes at burning edge)
+    const float both_char = (sh_char_[static_cast<std::size_t>(i)] > 0.25f && sh_char_[static_cast<std::size_t>(j)] > 0.25f)
+                                ? (sh_char_[static_cast<std::size_t>(i)] + sh_char_[static_cast<std::size_t>(j)])
+                                : 0.0f;
     const float target = sh_length_[static_cast<std::size_t>(l)] *
-                         (1.0f - static_cast<float>(kShrink) * 0.5f *
-                                     (sh_char_[static_cast<std::size_t>(i)] + sh_char_[static_cast<std::size_t>(j)]));
+                         (1.0f - static_cast<float>(kShrink) * 0.5f * both_char);
     const std::size_t pi = static_cast<std::size_t>(i) * 4u;
     const std::size_t pj = static_cast<std::size_t>(j) * 4u;
     const float dx = work[pj + 0u] - work[pi + 0u];
@@ -1299,7 +1324,7 @@ void PaperCombustion3DSolver::sheetSolveLinks() {
     const float dz = work[pj + 2u] - work[pi + 2u];
     const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
     if (dist < 1e-6f) continue;
-    const float diff = (dist - target) / dist * stiff;
+    const float diff = clampF((dist - target) / dist * stiff, -0.22f, 0.22f);
     // Char becomes very elastic/limp; stiffness scales with (1 - 0.85*char)
     const float wi = (1.0f - 0.15f * si) * (1.0f - 0.65f * sh_char_[static_cast<std::size_t>(i)]);
     const float wj = (1.0f - 0.15f * sj) * (1.0f - 0.65f * sh_char_[static_cast<std::size_t>(j)]);
@@ -1312,17 +1337,16 @@ void PaperCombustion3DSolver::sheetSolveLinks() {
 }
 
 void PaperCombustion3DSolver::sheetSolveCurl() {
-  // Curl bends three particles (i, k, j) into an arch with curvature c along normal at k.
+  // Gentle out-of-plane (+Z) thermal curl toward viewer around charred regions (stable, no normal flips!)
   auto& work = sh_work_;
   for (int k : sh_nearby_) {
-    if (sh_soft_[k] < 0.05f) continue;
-    const float c = sh_curl_[k];
+    if (sh_soft_[k] < 0.08f) continue;
+    const float c = std::min(0.16f, sh_curl_[k]);
     if (c <= 0.002f) continue;
     const int i = k % gx_;
     const int j = k / gx_;
     const std::size_t pk = static_cast<std::size_t>(k) * 4u;
-    const std::size_t nk = static_cast<std::size_t>(k) * 3u;
-    const float nx = sh_normal_[nk + 0u], ny = sh_normal_[nk + 1u], nz = sh_normal_[nk + 2u];
+    const float hw_c = sh_char_[k];
     auto do_arch = [&](int ia, int ib, float spacing) {
       if (ia < 0 || ib < 0 || ia >= n_sheet_ || ib >= n_sheet_) return;
       const std::size_t pa = static_cast<std::size_t>(ia) * 4u;
@@ -1330,21 +1354,17 @@ void PaperCombustion3DSolver::sheetSolveCurl() {
       const float mx = 0.5f * (work[pa + 0u] + work[pb + 0u]);
       const float my = 0.5f * (work[pa + 1u] + work[pb + 1u]);
       const float mz = 0.5f * (work[pa + 2u] + work[pb + 2u]);
-      const float lift = -0.42f * c * spacing * spacing;
-      const float tx = mx + nx * lift;
-      const float ty = my + ny * lift;
-      const float tz = mz + nz * lift;
-      const float w = 0.45f * (1.0f - 0.55f * sh_char_[static_cast<std::size_t>(k)]);
-      work[pk + 0u] += (tx - work[pk + 0u]) * w;
-      work[pk + 1u] += (ty - work[pk + 1u]) * w;
-      work[pk + 2u] += (tz - work[pk + 2u]) * w;
+      const float lift = 0.22f * c * spacing * spacing;
+      const float tx = mx;
+      const float ty = my;
+      const float tz = mz + lift;
+      const float w = 0.35f * (1.0f - 0.45f * hw_c);
+      work[pk + 0u] += clampF(tx - work[pk + 0u], -0.04f, 0.04f) * w;
+      work[pk + 1u] += clampF(ty - work[pk + 1u], -0.04f, 0.04f) * w;
+      work[pk + 2u] += clampF(tz - work[pk + 2u], -0.03f, 0.03f) * w;
     };
     if (i > 0 && i < gx_ - 1) do_arch(k - 1, k + 1, dx_sh_);
     if (j > 0 && j < gy_ - 1) do_arch(k - gx_, k + gx_, dy_sh_);
-    if (i > 0 && i < gx_ - 1 && j > 0 && j < gy_ - 1) {
-      do_arch(k - gx_ - 1, k + gx_ + 1, std::hypot(dx_sh_, dy_sh_));
-      do_arch(k - gx_ + 1, k + gx_ - 1, std::hypot(dx_sh_, dy_sh_));
-    }
   }
 }
 
@@ -1425,7 +1445,7 @@ void PaperCombustion3DSolver::sheetSolveTouching() {
             const int mi = m % gx_, mj = m / gx_;
             if (std::abs(mi - ki) < kBaside && std::abs(mj - kj) < kBaside) continue;
             const float d = std::sqrt(d2);
-            const float push = (apart - d) * 0.35f / d;
+            const float push = std::min(0.012f, (apart - d) * 0.14f / d);
             work[pk + 0u] += ex * push;
             work[pk + 1u] += ey * push;
             work[pk + 2u] += ez * push;
@@ -1533,7 +1553,7 @@ void PaperCombustion3DSolver::sheetDetectPieces(bool allow_detach) {
     comps.push_back(q);
   }
   if (comps.size() < 2) return;
-  // Keep largest component(s) holding >= 24 particles on the main sheet
+  // Keep largest component on the main sheet; detach any smaller island cleanly
   std::sort(comps.begin(), comps.end(), [](const auto& a, const auto& b) { return a.size() > b.size(); });
   const int new_body_id = static_cast<int>(flakes_.size()) + 1;
   if (comps[0].size() >= 24) {
@@ -1545,14 +1565,23 @@ void PaperCombustion3DSolver::sheetDetectPieces(bool allow_detach) {
         sh_member_[static_cast<std::size_t>(k)] = 0u;
       }
     }
+    // Break any PBD link touching a detached particle so spikes/catapults cannot form!
+    for (int l = 0; l < n_links_; ++l) {
+      if (!sh_whole_[static_cast<std::size_t>(l)]) continue;
+      const int a = sh_a_[static_cast<std::size_t>(l)];
+      const int b = sh_b_[static_cast<std::size_t>(l)];
+      if (!sh_member_[static_cast<std::size_t>(a)] || !sh_member_[static_cast<std::size_t>(b)]) {
+        sh_whole_[static_cast<std::size_t>(l)] = 0u;
+      }
+    }
   }
-  // Spawn a flake for detached pieces of size >= 10 particles (keep up to 4 active flakes)
+  // Spawn a flake for detached pieces of size >= 10 particles (keep up to 6 active flakes)
   int added = 0;
   for (std::size_t ci = 0; ci < comps.size(); ++ci) {
     const bool is_main = (ci == 0 && comps[0].size() >= 24);
     if (is_main) continue;
     if (comps[ci].size() < 10) continue;
-    if (added >= 4) continue;
+    if (added >= 6) continue;
     // Compute centroid
     float cx = 0, cy = 0, cz = 0;
     for (int k : comps[ci]) {
@@ -1629,6 +1658,7 @@ void PaperCombustion3DSolver::rebuildFlakeMeshes() {
       }
     }
     // Emit proper 2D quad triangles where all 4 neighbors belong to this flake.
+    pose.index_offset = static_cast<int>(flake_indices_.size());
     int tcount = 0;
     for (int j = 0; j + 1 < gy_; ++j) {
       for (int i = 0; i + 1 < gx_; ++i) {
@@ -1650,6 +1680,7 @@ void PaperCombustion3DSolver::rebuildFlakeMeshes() {
         tcount += 2;
       }
     }
+    pose.index_count = static_cast<int>(flake_indices_.size()) - pose.index_offset;
     pose.vertex_count = vcount;
     pose.triangle_count = tcount;
     pose.member_count = vcount;
@@ -1754,7 +1785,7 @@ void PaperCombustion3DSolver::stepWisps(float dt) {
         if (!is_smoulder(k)) continue;
         const int pj = std::clamp((j - 1) / kBlock, 0, ph_ - 1);
         const int pi = std::clamp((i - 1) / kBlock + 1, 0, pw_ - 1);
-        if (rising_[static_cast<std::size_t>(pj) * pw_ + pi] > 0.52f) continue;
+        if (rising_[static_cast<std::size_t>(pj) * pw_ + pi] > 1.65f) continue;
         for (auto& w : wisps_) {
           if (w.alive) continue;
           const float xc = cellX(i), yc = cellY(j);
@@ -1839,25 +1870,26 @@ void PaperCombustion3DSolver::stepWisps(float dt) {
         wisp_pos_[a + 2u] = 0.15f;
       }
     }
-    const float rise = 6.0f + 11.0f * std::min(1.0f, w.age / 0.45f);
-    const float updraught = 14.0f * std::min(1.0f, fire_power_smooth_ * 0.35f) * std::exp(-(w.x * w.x) / 18.0f);
+    const float pulse = 0.65f + 0.35f * std::sin(wisp_time_ * 5.6f);
+    const float rise = (3.2f + 4.6f * std::min(1.0f, w.age / 0.45f)) * pulse;
+    const float updraught = 6.0f * std::min(1.0f, fire_power_smooth_ * 0.35f) * std::exp(-(w.x * w.x) / 18.0f) * pulse;
     for (int r = 1; r < rows; ++r) {
       const float age_r = r * static_cast<float>(kWispEvery);
-      const float spread = 0.35f * std::min(1.0f, age_r / 0.35f);
+      const float spread = 0.28f * std::min(1.0f, age_r / 0.45f);
       const std::size_t a = start + static_cast<std::size_t>(r * across) * 3u;
       for (int c = 0; c < across; ++c) {
         const std::size_t q = a + static_cast<std::size_t>(c) * 3u;
         float px = wisp_pos_[q + 0u], py = wisp_pos_[q + 1u], pz = wisp_pos_[q + 2u];
-        const float wx = 4.0f * valueNoise2(px * 0.35f, py * 0.35f - wisp_time_ * 2.2f, 33u);
-        const float wy = 3.0f * valueNoise2(px * 0.35f + 11.0f, py * 0.35f - wisp_time_ * 1.9f, 44u);
-        const float wz = 3.5f * valueNoise2(px * 0.35f + 23.0f, py * 0.35f - wisp_time_ * 2.1f, 55u);
-        px += (wx + wind * 0.45f + lean * (rise + updraught) + (static_cast<float>(c) - 0.5f * (across - 1)) * spread) * dt;
+        const float wx = 2.4f * valueNoise2(px * 0.35f, py * 0.35f - wisp_time_ * 2.2f, 33u);
+        const float wy = 1.8f * valueNoise2(px * 0.35f + 11.0f, py * 0.35f - wisp_time_ * 1.9f, 44u);
+        const float wz = 2.2f * valueNoise2(px * 0.35f + 23.0f, py * 0.35f - wisp_time_ * 2.1f, 55u);
+        px += (wx + wind * 0.35f + lean * (rise + updraught) + (static_cast<float>(c) - 0.5f * (across - 1)) * spread) * dt;
         py += (rise + updraught + wy) * dt;
         pz += (wz + (pz - 0.15f) * 0.5f) * dt;
-        wisp_pos_[q + 0u] = px;
-        wisp_pos_[q + 1u] = py;
-        wisp_pos_[q + 2u] = pz;
-        const float h_cm = py - static_cast<float>(-cfg_.half_height_cm);
+        wisp_pos_[q + 0u] = std::clamp(px, static_cast<float>(-cfg_.half_width_cm - 4.0), static_cast<float>(cfg_.half_width_cm + 4.0));
+        wisp_pos_[q + 1u] = std::min(static_cast<float>(cfg_.half_height_cm) + 12.0f, py);
+        wisp_pos_[q + 2u] = std::clamp(pz, -1.2f, 1.8f);
+        const float h_cm = wisp_pos_[q + 1u] - static_cast<float>(-cfg_.half_height_cm);
         if (h_cm > max_h) max_h = h_cm;
       }
     }
@@ -2056,8 +2088,9 @@ void PaperCombustion3DSolver::updateSummary() {
   sum_.scorched_area_pct = scorch_n * inv_n;
   sum_.stained_area_pct = stain_n * inv_n;
   sum_.mean_heat_01 = heat_sum / static_cast<double>(std::max(1, nx_ * ny_));
-  sum_.max_heat_01 = max_heat;
-  sum_.peak_steel_equiv_c = 20.0 + 1050.0 * static_cast<double>(max_heat);
+  const float base_cur = (max_heat > 0.001f) ? (max_heat / static_cast<float>(kHeatRange)) : 0.0f;
+  sum_.max_heat_01 = clampF(base_cur, 0.0f, 1.0f);
+  sum_.peak_steel_equiv_c = 20.0 + 1050.0 * static_cast<double>(sum_.max_heat_01);
   sum_.flaming_rate_cm2_s = flaming_;
   sum_.glowing_area_cm2 = glowing_;
   sum_.active_cracks = static_cast<int>(crack_tips_.size());

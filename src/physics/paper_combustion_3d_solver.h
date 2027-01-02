@@ -39,6 +39,8 @@ struct PaperFlakePose {
   int vertex_count = 0;
   int triangle_count = 0;
   int member_count = 0;
+  int index_offset = 0;
+  int index_count = 0;
   float cx = 0.0f, cy = 0.0f, cz = 0.0f;
   float qx = 0.0f, qy = 0.0f, qz = 0.0f, qw = 1.0f;
   float ash = 0.0f;

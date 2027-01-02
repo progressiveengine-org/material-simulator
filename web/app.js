@@ -1901,7 +1901,7 @@
   }
 
   let pe3dGpuLabel = "PE WebGL2";
-  const WASM_VER = "v=161";
+  const WASM_VER = "v=162";
   let driveSimVehGlbsStarted = false;
   async function loadDriveSimVehicleGlbsIntoPe3D() {
     if (driveSimVehGlbsStarted || !pe3dReady || !pe3dMod) return;
@@ -14054,7 +14054,7 @@
   let paperFanEnabled = false;
   let paperDayMode = false;
   let paperResetPending = false;
-  let paperAutoIgnite = true;
+  let paperAutoIgnite = false;
   let wtcIntactSfrm = false;
   let wtcCutawayMode = false;
   let wtcUseDefaults = true;
